@@ -55,6 +55,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".AppShellActivity"
+            android:exported="false" />
+
         <!-- This phone (launch brief C5): the first native Compose screen; opened from the app, not the launcher. -->
         <activity
             android:name=".ThisPhoneActivity"

@@ -253,6 +253,19 @@ async def text(request):
 
 _streams = {}   # session -> the request token of its streaming chat reply, for /api/v1/chat/stop
 _streams_lock = threading.Lock()
+_DEEP_UNAVAILABLE = "The deep brain isn't running: start it in Models."
+
+
+def _deep_running():
+    from httpx import InvalidURL
+
+    from jarvis_core import colibri_engine, models
+
+    settings = state.load_settings()
+    try:
+        return models.deep_brain_ready(settings) and colibri_engine.running(settings)
+    except (ValueError, InvalidURL):
+        return False
 
 
 async def text_stream(request):
@@ -274,6 +287,14 @@ async def text_stream(request):
     language = data.get("lang", "en")
     if not command or len(command) > 2000 or language not in {"en", "ta", "auto"}:
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
+    deep = data.get("brain") == "deep"
+    if deep and not await anyio.to_thread.run_sync(_deep_running):
+        return StreamingResponse(
+            iter((json.dumps({"type": "error", "error": _DEEP_UNAVAILABLE}) + "\n",)),
+            media_type="application/x-ndjson",
+            headers={"Cache-Control": "no-store"},
+        )
+    brain_options = {"deep": True} if deep else {}
     if not srv._turn_lock.acquire(blocking=False):
         return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
     session = web.session_token(request)
@@ -298,10 +319,11 @@ async def text_stream(request):
         # let a second request start while this one still runs.
         started = time.monotonic()
         try:
-            srv.ensure_ollama()
+            if not deep:
+                srv.ensure_ollama()
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
                                                      speak=data.get("speak") is True, on_text=on_text,
-                                                     on_request=on_request)
+                                                     on_request=on_request, **brain_options)
             state.audit("voice_call", "text_turn", {"chars": len(command), "tools": tools, "streamed": True})
             send({"type": "done", "heard": command, "reply": reply, "tools": tools, "audio": audio,
                   "more_audio": more, "brain": srv.LIVE["last_brain"],

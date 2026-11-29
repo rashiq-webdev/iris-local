@@ -745,7 +745,7 @@ def preload_speech():
             state.audit("speech", "preload_failed", {"model": load.__name__, "error": str(error)[:200]})
 
 
-def answer(text, language, session, spoken=False, cancel=None):
+def answer(text, language, session, spoken=False, cancel=None, *, deep=False):
     """Run one request with the last two exchanges of this call as context."""
     # (Was named `spoken`, which overwrote the flag below: every typed request then used the voice-call model.)
     normalized = text.strip(" .!").casefold().replace(",", "")
@@ -759,12 +759,12 @@ def answer(text, language, session, spoken=False, cancel=None):
     info = {}
     content, trace, _ = assistant.run_request(
         text, assistant.MODELS[0], "phone", language=language, confirmer=phone_confirm, observer=record_step,
-        info=info, spoken=spoken, cancel=cancel)
+        info=info, spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}))
     LIVE["last_brain"] = info
     return content, [f"{item['name']} {'ok' if item['success'] else 'denied/failed'}" for item in trace]
 
 
-def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, on_request=None):
+def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, on_request=None, *, deep=False):
     """One request. on_text(kind, piece) receives the reply as the local model writes it (see models.streamed_chat);
     on_request(token) receives this request's token, so that only this request can be stopped."""
     request = state.start_request("phone")  # the phone's Stop ends this request only (v2 2.9)
@@ -779,7 +779,8 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
     started = time.monotonic()
     try:
         thinking = time.monotonic()
-        reply, tools = answer(text, reply_language, session, spoken=spoken, cancel=request)
+        reply, tools = answer(text, reply_language, session, spoken=spoken, cancel=request,
+                              **({"deep": True} if deep else {}))
         LIVE.setdefault("timing", {})["think"] = round(time.monotonic() - thinking, 1)
         if request.cancelled:  # Stop on the phone: nothing more is done or said for this request
             record_step("done", "stopped by you")
@@ -812,13 +813,13 @@ def build_app():
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[cors], routes=[
-        *api_v1.ROUTES, *files.routes(), *mirror.routes(),
+        *api_v1.ROUTES, *model_manager.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
         Route("/push/key", push.push_key), Route("/push/subscribe", push.push_subscribe, methods=["POST"]),

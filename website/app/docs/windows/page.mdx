@@ -26,11 +26,28 @@ After setup, Jarvis starts at sign-in through the `Jarvis-Server` scheduled task
 
 For local AI, open **Models** and select **Install** on a model recommended for your PC.
 
-To use Claude or Groq, enter your own key under **Settings > Your keys**. Jarvis stores it in Windows Credential Manager
-and never displays it again. Saving a key leaves the cloud brain off until you turn it on.
-
 Developers can run `.\scripts\install.ps1` from the repository in PowerShell.
 It accepts `-Speech`, `-GpuSpeech`, `-Ollama` and `-DownloadPython`.
+
+## Quick ask
+
+Choose **Quick ask** from the Jarvis tray menu or press **Ctrl+Alt+J**. Press **Esc** to hide it.
+
+## Files
+
+Open **Files** to browse shared folders in the two-pane view. You can upload files to a shared folder.
+To delete a file, confirm the deletion when prompted. Jarvis moves it to the Recycle Bin.
+
+## Check for updates
+
+Open **About** and press **Check for updates**. Jarvis checks only when you press the button and never
+installs updates automatically.
+
+## Your keys
+
+To use Claude or Groq, enter your own API key under **Settings > Your keys**. Jarvis stores the key in
+Windows Credential Manager and never displays it again. Turn on the cloud brain separately when you
+want to use it.
 
 ## Stop or remove
 

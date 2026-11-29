@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-from . import state
+from . import models, state
 from .broker import Broker
 from .tooling import to_openjarvis
 
@@ -115,6 +115,8 @@ KEYWORDS = {
     "dev": r"\bgit\b|commit|\bdiff\b|branch|\bbuild\b|\btests?\b|\bnpm\b|\bnode\b|python|\bgo\b|golang|project|"
            r"server|\bdev\b|\bcode\b|repo|expo|react|docker|dependenc|health|localhost|pytest|lint|compile",
     "android": r"phone|android|mobile|\bcall\b|\bdial|\bsms\b|whatsapp|contact|\badb\b|mirror|\bapk\b",
+    # Paired devices through Jarvis Connect (b05): send a link or text, ring, media keys, battery.
+    "connect": r"\bphone|\bpaired\b|\bring (?:my|the)\b|send (?:this |the |a )?(?:link|text)|\bbattery\b|media|\bpause\b|next song|previous song",
     "comms": r"message|e-?mail|\bsms\b|whatsapp|\bdraft|\btext (?:mom|dad|my|him|her)",
     "skills": r"\bskills?\b|learn (?:a|to|how)\b|teach (?:you|jarvis)",
     "browser": r"\bclick|\bfill\b|\bform\b|sign in|log ?in|\bbutton|\btabs?\b|on (?:the|this) (?:page|site|website)|"
@@ -181,14 +183,15 @@ def select_groups_info(prompt, mode):
 
 
 def all_tools(engine_factory):
-    from . import (tools_android, tools_browser, tools_calls, tools_desktop, tools_files, tools_memory, tools_misc,
+    from . import (tools_android, tools_browser, tools_calls, tools_connect, tools_desktop, tools_files, tools_memory,
+                   tools_misc,
                    tools_skills, tools_system, tools_terminal)
 
     from . import mcp_client
 
     built_in = [*tools_misc.tools(engine_factory), *tools_system.TOOLS, *tools_desktop.TOOLS, *tools_files.TOOLS,
                 *tools_terminal.TOOLS, *tools_android.TOOLS, *tools_calls.TOOLS, *tools_browser.TOOLS,
-                *tools_skills.TOOLS, *tools_memory.TOOLS]
+                *tools_skills.TOOLS, *tools_memory.TOOLS, *tools_connect.TOOLS]
     # MCP tools the user approved (v2 7.2), built from the approved snapshot: this starts no server.
     return built_in + mcp_client.tool_defs(taken={tool.name for tool in built_in})
 
@@ -250,10 +253,10 @@ def followup_groups(groups):
 
 
 def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, language="en", observer=None,
-          context="", cloud_context="", prior=None, last_brain=None, spoken=False, cancel=None):
+          context="", cloud_context="", prior=None, last_brain=None, spoken=False, cancel=None, deep=False):
     """Return (agent, engine, broker, groups) for one request.
 
-    The brain (local Ollama or the optional Groq cloud) is chosen from the user's own words only. `context`
+    An explicit deep request uses Colibri. Otherwise the user's own words guide brain selection. `context`
     (earlier exchanges) is attached afterwards; for the cloud only `cloud_context`, which holds exchanges that
     were themselves cloud-safe. The agent carries .jarvis_brain and .jarvis_input for the caller.
     """
@@ -271,7 +274,9 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     if prior and prior.get("groups"):
         # A follow-up ("continue", "try again") keeps the previous task's tools, and stays local if it was local.
         groups = followup_groups(prior["groups"])
-        if cloud_for_all(settings):
+        if deep:
+            brain = "deep"
+        elif cloud_for_all(settings):
             brain = "cloud"
         else:
             brain = "local" if prior.get("brain") != "cloud" else choose_brain(prior.get("user", ""), groups, True,
@@ -280,7 +285,10 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 groups = [group for group in groups if group in CLOUD_GROUPS] or ["web"]
     else:
         groups, matched = select_groups_info(prompt, broker.mode)
-        brain, groups = choose_brain(prompt, groups, matched, settings, last_brain)
+        if deep:
+            brain = "deep"
+        else:
+            brain, groups = choose_brain(prompt, groups, matched, settings, last_brain)
     # Teachable skills: matching skills add their instructions and tools. Skills never add permissions (the broker
     # still checks every call), and a skill needing a non-cloud-safe tool keeps the request on the local brain.
     from . import skills as skill_files
@@ -292,9 +300,10 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         chosen = [by_name[name] for skill in active_skills for name in skill.tools if name in by_name]
         chosen.append(by_name["jarvis_status"])
         groups = ["skill:" + skill.name for skill in active_skills]
-        cloud_ok = all(tool.name in CLOUD_SAFE_TOOLS for tool in chosen) and not PRIVATE_HINTS.search(prompt)
-        brain = "cloud" if cloud_for_all(settings) or (
-            cloud_ready(settings) and cloud_ok and not (prior and prior.get("brain") != "cloud")) else "local"
+        if not deep:
+            cloud_ok = all(tool.name in CLOUD_SAFE_TOOLS for tool in chosen) and not PRIVATE_HINTS.search(prompt)
+            brain = "cloud" if cloud_for_all(settings) or (
+                cloud_ready(settings) and cloud_ok and not (prior and prior.get("brain") != "cloud")) else "local"
     else:
         chosen = pick_tools(tools, groups)
         if active_skills:
@@ -306,8 +315,6 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 brain = "local"
             chosen = chosen + extra
     if brain == "cloud":
-        from . import models
-
         models.ensure_cloud_allowed(settings, everything=cloud_for_all(settings))  # v2 5.4: on, and consent if all
         provider, cloud_model = cloud_choice(settings, spoken)
         engine, run_model = make_cloud_engine(cloud_model), cloud_model
@@ -317,11 +324,16 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             chosen = [tool for tool in chosen if tool.name in CLOUD_SAFE_TOOLS]
             full_prompt = f"{cloud_context}\n{prompt}".strip() if cloud_context else prompt
     else:
-        from . import models
-
-        if models.local_provider(settings) == "llamacpp":  # the user's own llama.cpp server on this PC (v2 5.3)
+        if deep:
+            engine, run_model = models.make_colibri_engine(settings), settings["colibri_model"]
+        elif models.local_provider(settings) == "llamacpp":  # the user's own llama.cpp server on this PC (v2 5.3)
             engine, run_model = models.make_llamacpp_engine(settings, profile), settings["llamacpp_model"]
         else:
+            # The everyday (Fast) model the user chose in Models (b03); an explicitly requested model still wins.
+            from .model_choice import everyday_model
+
+            if model == MODELS[0]:
+                model = everyday_model(settings)
             engine, run_model = make_engine(model, profile), model
         full_prompt = f"{context}\n{prompt}".strip() if context else prompt
     broker.tools = {tool.name: tool for tool in chosen}
@@ -349,10 +361,9 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         label, vendor = brain_label(cloud_choice(settings)[0], run_model)
         agent.jarvis_brain = {"brain": brain, "model": run_model, "label": label, "provider": vendor}
     else:
-        from . import models
-
+        vendor = "Colibri" if deep else models.label_of(run_model, settings)[1]
         agent.jarvis_brain = {"brain": brain, "model": run_model, "label": run_model,
-                              "provider": models.label_of(run_model, settings)[1]}
+                              "provider": vendor}
     agent.jarvis_input = full_prompt
     agent.jarvis_brain["skills"] = [skill.name for skill in active_skills]
     agent.jarvis_system = system

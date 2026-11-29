@@ -1,0 +1,370 @@
+package com.jarvis.local
+
+import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.core.content.ContextCompat
+import com.jarvis.local.PhoneOverview.Permission
+import com.jarvis.local.PhoneOverview.Switch as PhoneSwitch
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URL
+import org.json.JSONException
+import org.json.JSONObject
+import kotlin.concurrent.thread
+
+class AppShellActivity : ComponentActivity() {
+    private enum class Tab { Home, AI, Devices, Activity, Settings }
+
+    private val handler = Handler(android.os.Looper.getMainLooper())
+    @Volatile private var pollGeneration = 0
+    private var home by mutableStateOf<HomeState>(HomeState.Loading)
+    private var ai by mutableStateOf(AiState())
+    private var devices by mutableStateOf(DevicesState(emptyList(), emptyList()))
+    private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
+    private lateinit var overview: androidx.compose.runtime.MutableState<PhoneOverview>
+    private var updateState by mutableStateOf<SettingsUpdateState>(SettingsUpdateState.Idle)
+    private var status: JSONObject? = null
+    private var tasks: JSONObject? = null
+
+    private val statusPoll = Poll("/api/v1/status", 3_000, ::applyStatus)
+    private val tasksPoll = Poll("/api/v1/tasks", 10_000) { tasks = it.json(); refreshActivity() }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        Jarvis.appContext = applicationContext
+        enableEdgeToEdge()
+        overview = mutableStateOf(readOverview())
+        setContent {
+            var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+            val savedTabs = rememberSaveableStateHolder()
+            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
+                Scaffold(modifier = Modifier.fillMaxSize(), bottomBar = {
+                    NavigationBar {
+                        Tab.entries.forEach { item ->
+                            NavigationBarItem(
+                                selected = tab == item,
+                                onClick = { tab = item },
+                                icon = {},
+                                label = { Text(item.name) },
+                            )
+                        }
+                    }
+                }) { padding ->
+                    val modifier = Modifier.padding(padding).consumeWindowInsets(padding)
+                    savedTabs.SaveableStateProvider(tab.name) {
+                        when (tab) {
+                            Tab.Home -> HomeScreen(
+                                state = home, onTalk = ::talk,
+                                onAsk = { tab = Tab.AI },
+                                onPcScreen = { openClassic("screen") },
+                                onSetPaused = { post("/api/v1/pause", JSONObject().put("paused", it)) },
+                                onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
+                                onRefresh = statusPoll::refresh,
+                                modifier = modifier,
+                            )
+                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, modifier)
+                            Tab.Devices -> DevicesScreen(devices, ::sharePhoneScreen, { openClassic("pc") }, modifier)
+                            Tab.Activity -> ActivityScreen(activity, modifier)
+                            Tab.Settings -> SettingsScreen(
+                                overview = overview.value,
+                                openSettings = ::openSettings,
+                                changeSwitch = ::changeSwitch,
+                                saveAddress = ::saveAddress,
+                                onSetup = { startActivity(Intent(this, SetupActivity::class.java)) },
+                                updateState = updateState,
+                                onCheckForUpdates = ::checkForUpdates,
+                                onOpenRelease = ::openRelease,
+                                onClassicView = { openClassic("home") },
+                                appVersion = BuildConfig.VERSION_NAME,
+                                modifier = modifier,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        overview.value = readOverview()
+        statusPoll.run()
+        tasksPoll.run()
+    }
+
+    override fun onPause() {
+        pollGeneration++
+        handler.removeCallbacks(statusPoll)
+        handler.removeCallbacks(tasksPoll)
+        super.onPause()
+    }
+
+    private inner class Poll(
+        private val path: String,
+        private val periodMs: Long,
+        private val consume: (Jarvis.Reply?) -> Unit,
+    ) : Runnable {
+        private var running = false
+        override fun run() {
+            refresh()
+            handler.postDelayed(this, periodMs)
+        }
+
+        fun refresh() {
+            if (running) return
+            running = true
+            val generation = pollGeneration
+            request(path, timeoutMs = 5_000, shouldStart = { generation == pollGeneration }) { reply ->
+                running = false
+                if (generation == pollGeneration) consume(reply)
+            }
+        }
+    }
+
+    private fun applyStatus(reply: Jarvis.Reply?) {
+        home = when {
+            reply == null -> HomeState.Failed.UNREACHABLE
+            reply.status !in 200..299 -> HomeState.Failed.REJECTED
+            else -> reply.json()?.let(::parseHomeStatus) ?: HomeState.Failed.INVALID_STATUS
+        }
+        status = reply.json()?.takeUnless { it.has("error") }
+        val phone = DeviceStatus.collect(this)
+        devices = DevicesModel.parse(status, DevicesPhoneStatus(
+            batteryPercent = phone.opt("battery") as? Int,
+            charging = phone.opt("charging") as? Boolean,
+            network = phone.optString("network"),
+            androidVersion = phone.optString("os"),
+            appVersion = phone.optString("app_version"),
+        ))
+        refreshActivity()
+    }
+
+    private fun refreshActivity() {
+        activity = ActivityModel.parse(tasks, status, System.currentTimeMillis() / 1000)
+    }
+
+    private fun sendChat(text: String) {
+        val next = ai.addUserMessage(text)
+        if (next === ai) return
+        ai = next
+        request("/api/v1/chat", JSONObject().put("text", text.trim()).put("lang", "en")) { reply ->
+            ai = reply.json()?.let(ai::applyReply) ?: ai.applyError(reply?.status)
+        }
+    }
+
+    private fun post(path: String, body: JSONObject) {
+        request(path, body) { reply ->
+            if (reply == null || reply.status !in 200..299 || reply.json()?.has("error") == true) toast("The PC couldn't apply the change")
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
+        }
+    }
+
+    private fun request(
+        path: String,
+        body: JSONObject? = null,
+        timeoutMs: Int = 30_000,
+        shouldStart: () -> Boolean = { true },
+        done: (Jarvis.Reply?) -> Unit,
+    ) {
+        thread {
+            val reply = try {
+                if (shouldStart()) Jarvis.call(
+                    path,
+                    method = if (body == null) "GET" else "POST",
+                    body = body?.toString()?.toByteArray(Charsets.UTF_8),
+                    deviceKey = Jarvis.deviceKey(this),
+                    timeoutMs = timeoutMs,
+                ) else null
+            } catch (_: IOException) {
+                null
+            }
+            runOnUiThread { if (!isDestroyed && !isFinishing) done(reply) }
+        }
+    }
+
+    private fun Jarvis.Reply?.json(): JSONObject? {
+        if (this == null || status !in 200..299) return null
+        return try {
+            JSONObject(body)
+        } catch (_: JSONException) {
+            null
+        }
+    }
+
+    private fun talk() {
+        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
+            toast("Allow microphone access in Settings")
+            return
+        }
+        ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction("talk"))
+    }
+
+    private fun openClassic(tab: String) {
+        startActivity(Intent(this, MainActivity::class.java).putExtra("tab", tab))
+    }
+
+    private val capturePhoneScreen = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == RESULT_OK && result.data != null) {
+            ContextCompat.startForegroundService(
+                this,
+                Intent(this, MirrorService::class.java).setAction(MirrorService.START)
+                    .putExtra(MirrorService.EXTRA_RESULT, result.resultCode)
+                    .putExtra(MirrorService.EXTRA_DATA, result.data),
+            )
+        }
+    }
+
+    private fun sharePhoneScreen() {
+        val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+        capturePhoneScreen.launch(manager.createScreenCaptureIntent())
+    }
+
+    private fun saveAddress(address: String): Boolean {
+        val oldAddress = Jarvis.base
+        val pairingDropped = Jarvis.setAddress(this, address)
+        overview.value = readOverview()
+        if (oldAddress == Jarvis.base) return pairingDropped
+        pollGeneration++
+        status = null
+        tasks = null
+        home = HomeState.Loading
+        devices = devices.copy(pc = emptyList())
+        refreshActivity()
+        return pairingDropped
+    }
+
+    private fun readOverview(): PhoneOverview {
+        val missing = Calls.permissionsMissing(this)
+        return PhoneOverview(
+            paired = Jarvis.deviceKey(this) != null,
+            pcAddress = Jarvis.base,
+            switches = linkedMapOf(
+                PhoneSwitch.RING_MEDIA to Continuity.ringAndMediaAllowed(this),
+                PhoneSwitch.CALLS to Calls.allowed(this),
+                PhoneSwitch.NOTIFICATIONS to JarvisNotifications.enabled(this),
+                PhoneSwitch.MIRROR_CONTROL to MirrorService.controlAllowed(this),
+            ),
+            permissions = buildMap {
+                put(Permission.MICROPHONE, hasPermission(Manifest.permission.RECORD_AUDIO))
+                if (Build.VERSION.SDK_INT >= 33) {
+                    put(Permission.NOTIFICATIONS, hasPermission(Manifest.permission.POST_NOTIFICATIONS))
+                }
+                put(Permission.NOTIFICATION_LISTENER, JarvisNotifications.accessGranted(this@AppShellActivity))
+                put(Permission.PHONE_CONTROL, phoneControlEnabled(this@AppShellActivity))
+                put(Permission.MAKE_CALLS, Manifest.permission.CALL_PHONE !in missing)
+                put(Permission.ANSWER_CALLS, Manifest.permission.ANSWER_PHONE_CALLS !in missing)
+                put(Permission.PHONE_STATE, Manifest.permission.READ_PHONE_STATE !in missing)
+                put(Permission.OVERLAY, Settings.canDrawOverlays(this@AppShellActivity))
+            },
+        )
+    }
+
+    private fun changeSwitch(id: PhoneSwitch, enabled: Boolean) {
+        when (id) {
+            PhoneSwitch.RING_MEDIA -> Continuity.setRingAndMediaAllowed(this, enabled)
+            PhoneSwitch.CALLS -> Calls.setAllowed(this, enabled)
+            PhoneSwitch.NOTIFICATIONS -> JarvisNotifications.setEnabled(this, enabled)
+            PhoneSwitch.MIRROR_CONTROL -> MirrorService.setControlAllowed(this, enabled)
+        }
+        overview.value = readOverview()
+    }
+
+    private fun hasPermission(permission: String): Boolean =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun openSettings(destination: PhoneOverview.Settings) {
+        val app = Uri.fromParts("package", packageName, null)
+        val intent = when (destination) {
+            PhoneOverview.Settings.APP -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
+            PhoneOverview.Settings.NOTIFICATIONS -> Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+            PhoneOverview.Settings.NOTIFICATION_LISTENER -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            PhoneOverview.Settings.ACCESSIBILITY -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            PhoneOverview.Settings.OVERLAY -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, app)
+        }
+        launchExternal(intent, "This settings screen is unavailable")
+    }
+
+    private fun openRelease(url: String) {
+        launchExternal(Intent(Intent.ACTION_VIEW, Uri.parse(url)), "No browser is available")
+    }
+
+    private fun launchExternal(intent: Intent, unavailable: String) {
+        try {
+            startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            toast(unavailable)
+        }
+    }
+
+    private fun toast(message: String) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+    }
+
+    private fun checkForUpdates() {
+        if (updateState == SettingsUpdateState.Checking) return
+        updateState = SettingsUpdateState.Checking
+        thread {
+            val result = try {
+                fetchUpdate()
+            } catch (_: IOException) {
+                AndroidUpdates.Result.Failed
+            } catch (_: JSONException) {
+                AndroidUpdates.Result.Failed
+            }
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) updateState = SettingsUpdateState.Finished(result)
+            }
+        }
+    }
+
+    private fun fetchUpdate(): AndroidUpdates.Result {
+        val endpoint = URL("https://api.github.com/repos/rashiq-webdev/jarvis/releases/latest")
+        val connection = endpoint.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        try {
+            connection.requestMethod = "GET"
+            connection.instanceFollowRedirects = false
+            connection.useCaches = false
+            connection.connectTimeout = 5_000
+            connection.readTimeout = 5_000
+            connection.setRequestProperty("User-Agent", "Jarvis-Android")
+            val status = connection.responseCode
+            val release = if (status == HttpURLConnection.HTTP_OK) {
+                val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                JSONObject(body).toUpdateMetadata()
+            } else null
+            return AndroidUpdates.evaluate(BuildConfig.VERSION_NAME, status, release)
+        } finally {
+            connection.disconnect()
+        }
+    }
+}

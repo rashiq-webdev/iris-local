@@ -96,6 +96,7 @@ ACTIONS = {
     "settings.keys": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     "devices.revoke": Rule(while_paused=True),
     "models.unload": Rule(while_paused=True),
+    "models.select": Rule(this_pc_only=True),  # the everyday local model, or warming one up (b03)
     "models.install": Rule(this_pc_only=True, confirm=True),
     "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
                         while_paused=lambda data: data.get("action") == "stop"),
@@ -173,7 +174,7 @@ ROUTES = {
     "/api/v1/settings/roots": "settings.roots", "/api/v1/settings/keys": "settings.keys",
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
-    "/api/v1/models/install": "models.install",
+    "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
     "/voice/enroll": "voice.enroll", "/voice/save": "voice.enroll", "/voice/lock": "voice.lock",
     "/api/v1/voice/enroll": "voice.enroll", "/api/v1/voice/save": "voice.enroll", "/api/v1/voice/lock": "voice.lock",
     "/api/v1/memory/forget": "memory.forget", "/api/v1/memory/folders": "memory.folders",

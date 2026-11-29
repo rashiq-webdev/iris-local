@@ -1,0 +1,26 @@
+# First public beta release candidate
+
+Record the candidate version, commit, Windows build and Android device and OS with the results.
+Use a clean Windows PC or VM and a real Android phone. Record Pass, Fail or Untested and link evidence for each row.
+
+Build with `.\scripts\build-release.ps1` using the release key, then prepare the metadata in a new local folder.
+
+```powershell
+python scripts/prepare_release.py <installer.exe> <app-release.apk> <app-release.aab> <release-folder> --aapt <path-to-aapt.exe>
+```
+
+Use the Android SDK build-tools copy of `aapt.exe`. Keep the three original build files with the generated metadata when checking the candidate.
+
+| Check | Acceptance criteria | Result |
+|---|---|---|
+| Desktop install | Install the NSIS candidate on clean Windows. Launch from Start and confirm the Desktop app opens and connects after setup. Record prompts and any prerequisites. | |
+| Desktop uninstall | Uninstall through Windows Settings. Verify that the installed app and shortcuts are removed. Record any remaining services, startup entries and user data. Reinstall and launch. | |
+| Android install and signing | Verify the APK with `apksigner verify --print-certs` and the AAB with `jarsigner -verify -verbose -certs`. Check both against the expected Android release certificate. Install the APK on a phone and launch it. | |
+| Onboarding | Complete first-run setup with a fresh profile. Confirm the phone asks for the user's PC address, permission prompts explain their purpose, and setup can finish without entering cloud keys. | |
+| Pairing | Pair the phone with the PC, run an allowed action, then revoke the device and verify that access is denied. | |
+| Voice | Speak a short request on the PC and phone. Verify transcription, reply and playback. Deny microphone permission once and verify that the app explains how to recover. | |
+| Wake word | Try “Hey Jarvis” in quiet and in ordinary conversation on the PC and the signed phone build. Record missed and false wakes. Check requests spoken after a pause and in the same breath. | |
+| Update check | Check from the installed candidate using the configured beta feed. Record the current-version outcome and test discovery of a newer beta when available. | |
+| Version, checksums and privacy | Confirm all versions match `VERSION`. Compare every candidate file against `SHA256SUMS.txt`. Run `scripts/check_release_privacy.py` on the candidate, generated metadata and unpacked Desktop payload. Require zero findings. | |
+| Licences | Confirm `LICENSE`, `NOTICE` and applicable third-party notices are present. Review what actually ships against [Open-source readiness](OPEN_SOURCE_READINESS.md), including model and binary redistribution terms. | |
+| Untested coverage | Record any unrun OS or device combinations, previous-version upgrades, Google Play delivery from the AAB and untested update-feed paths. Mark any gaps that block approval. | |

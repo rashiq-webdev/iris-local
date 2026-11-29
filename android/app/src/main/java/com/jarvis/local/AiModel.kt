@@ -1,0 +1,57 @@
+package com.jarvis.local
+
+import java.util.Collections
+import org.json.JSONObject
+
+internal sealed interface AiMessage {
+    val text: String
+
+    data class User(override val text: String) : AiMessage
+
+    data class Jarvis(
+        override val text: String,
+        val brainLabel: String?,
+        val seconds: Double?,
+        val tools: List<String>,
+    ) : AiMessage
+}
+
+internal class AiState private constructor(
+    val messages: List<AiMessage>,
+    val sending: Boolean,
+    val error: String?,
+) {
+    constructor() : this(emptyList(), false, null)
+
+    fun addUserMessage(text: String): AiState {
+        val trimmed = text.trim()
+        if (sending || trimmed.isEmpty()) return this
+        return append(AiMessage.User(trimmed), sending = true)
+    }
+
+    /**
+     * Apply a successful reply from POST /api/v1/chat with body
+     * `{"text": "<trimmed user message>", "lang": "en"}`.
+     * For an HTTP or transport failure, call [applyError] instead.
+     */
+    fun applyReply(json: JSONObject): AiState {
+        val reply = (json.opt("reply") as? String)?.takeIf { it.isNotBlank() }
+            ?: return applyError()
+        val brain = (json.optJSONObject("brain")?.opt("label") as? String)
+            ?.trim()?.takeIf { it.isNotEmpty() }
+        val seconds = (json.opt("seconds") as? Number)?.toDouble()
+            ?.takeIf { it.isFinite() && it >= 0.0 }
+        val tools = json.optJSONArray("tools")
+        val names = List(tools?.length() ?: 0) { index -> tools?.opt(index) }
+            .filterIsInstance<String>().map(String::trim).filter(String::isNotEmpty).distinct()
+        return append(AiMessage.Jarvis(reply, brain, seconds, Collections.unmodifiableList(names)), sending = false)
+    }
+
+    fun applyError(status: Int? = null): AiState {
+        val message = if (status == 409) "Jarvis is busy" else "Could not get a reply from Jarvis"
+        return AiState(messages, false, message)
+    }
+
+    private fun append(message: AiMessage, sending: Boolean): AiState =
+        AiState(Collections.unmodifiableList((messages + message).takeLast(50)), sending, null)
+}

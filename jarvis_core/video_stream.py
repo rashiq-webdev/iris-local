@@ -1,7 +1,7 @@
 """Remote desktop v2 for Jarvis Connect (C3): the PC screen as H.264 video.
 
-- Capture: DXGI Desktop Duplication through FFmpeg's ddagrab (PyAV's lavfi input), converted and scaled in the same
-  filter graph; GDI (remote_screen.shot) when duplication isn't available for that screen (another adapter, the
+- Capture: DXGI Desktop Duplication through FFmpeg's ddagrab (PyAV's lavfi input), followed by PyAV's swscale
+  reformatter; GDI (remote_screen.shot) when duplication isn't available for that screen (another adapter, the
   other Windows account's screen, a secure desktop that duplication can't see; never bypassed).
 - Encode: NVENC, then Quick Sync, then x264, low-latency settings (no B-frames, one frame in flight). Keyframes come
   on demand (a new viewer, a decoder error); SPS/PPS go with every keyframe so a decoder can start there.
@@ -14,12 +14,15 @@ viewer keeps up: no backlog, no dropped delta frames. An unchanged screen isn't 
 """
 import ctypes
 import ctypes.wintypes
+from collections import deque
 from fractions import Fraction
 import json
+import math
 import struct
 import subprocess
 import sys
 import threading
+import time
 
 ENCODERS = ("h264_nvenc", "h264_qsv", "libx264")
 
@@ -86,6 +89,7 @@ class Capture:
         self.fps, self.pix_fmt = fps, pix_fmt
         self.width, self.height = scaled_size(self.monitor["w"], self.monitor["h"], longest)
         self.kind, self.container, self.frames, self._pending = "gdi", None, None, None
+        self.timing_ms = {}
         if not force_gdi:
             try:
                 self._open_dxgi(self.monitor["index"])
@@ -107,11 +111,26 @@ class Capture:
         if size != (self.monitor["w"], self.monitor["h"]):
             raise RuntimeError(f"output {output} is {size}, the monitor is {self.monitor['w']}x{self.monitor['h']}")
         graph = (f"ddagrab=output_idx={output}:framerate={self.fps}:draw_mouse=1:dup_frames=1,hwdownload,"
-                 f"format=bgra,scale={self.width}:{self.height}:flags=fast_bilinear,format={self.pix_fmt}")
+                 "format=bgra")
         self.container = av.open(graph, format="lavfi")
         self.frames = self.container.decode(video=0)
-        self._pending = next(self.frames)
+        self._reformatter = av.video.reformatter.VideoReformatter()
+        self._pending = self._dxgi_frame()
         self.kind = "dxgi"
+
+    def _dxgi_frame(self):
+        from av.video.reformatter import Interpolation
+
+        started = time.perf_counter()
+        source = next(self.frames)
+        captured = time.perf_counter()
+        frame = self._reformatter.reformat(source, width=self.width, height=self.height,
+                                           format=self.pix_fmt, interpolation=Interpolation.FAST_BILINEAR)
+        self.timing_ms = {
+            "capture": (captured - started) * 1000,
+            "convert_scale": (time.perf_counter() - captured) * 1000,
+        }
+        return frame
 
     def read(self):
         """The next frame (an av.VideoFrame). Raises when the capture source is gone (re-create the Capture)."""
@@ -119,26 +138,32 @@ class Capture:
             if self._pending is not None:
                 frame, self._pending = self._pending, None
                 return frame
-            return next(self.frames)
+            return self._dxgi_frame()
         return self._gdi_frame()
 
     def _gdi_frame(self):
-        import time
-
         import av
         from PIL import Image
 
         from jarvis_core import remote_screen
 
         started = time.monotonic()
+        grabbing = time.perf_counter()
         image = remote_screen.shot()
+        captured = time.perf_counter()
         left, top, *_ = remote_screen.virtual_screen()
         m = self.monitor
         image = image.crop((m["x"] - left, m["y"] - top, m["x"] - left + m["w"], m["y"] - top + m["h"]))
         if image.size != (self.width, self.height):
             image = image.resize((self.width, self.height), Image.BILINEAR)
         frame = av.VideoFrame.from_image(image.convert("RGB")).reformat(format=self.pix_fmt)
+        converted = time.perf_counter()
         time.sleep(max(0.0, 1 / self.fps - (time.monotonic() - started)))
+        self.timing_ms = {
+            "capture": (captured - grabbing) * 1000,
+            "convert_scale": (converted - captured) * 1000,
+            "pacing": (time.perf_counter() - converted) * 1000,
+        }
         return frame
 
     def close(self):
@@ -252,6 +277,61 @@ MAX_VIEWERS = 2  # concurrent video viewers (each is a worker process and an enc
 _viewers = threading.BoundedSemaphore(MAX_VIEWERS)
 
 
+class VideoTimings:
+    """Rolling wall-clock measurements. Missing stages have zero samples and null percentiles."""
+
+    WINDOW_SECONDS = 10
+    STAGES = ("capture", "convert_scale", "change_check", "encode", "pacing",
+              "send", "ack_wait", "ack_window_wait")
+
+    def __init__(self):
+        self._started = time.monotonic()
+        self._samples = {stage: deque() for stage in self.STAGES}
+        self._sent = deque()
+        self._lock = threading.Lock()
+
+    def _trim(self, samples, now):
+        cutoff = now - self.WINDOW_SECONDS
+        while samples and samples[0][0] <= cutoff:
+            samples.popleft()
+
+    def record(self, **timing_ms):
+        """Record durations in milliseconds at completion."""
+        with self._lock:
+            now = time.monotonic()
+            for stage, duration in timing_ms.items():
+                samples = self._samples.get(stage)
+                if samples is None or not isinstance(duration, (int, float)):
+                    continue  # a newer worker's stage, or a bad value: never break the stream over a measurement
+                self._trim(samples, now)
+                samples.append((now, duration))
+
+    def sent(self):
+        """Count a successfully sent frame (a locally emitted frame in the benchmark)."""
+        with self._lock:
+            now = time.monotonic()
+            self._trim(self._sent, now)
+            self._sent.append((now, None))
+
+    def snapshot(self):
+        with self._lock:
+            now = time.monotonic()
+            elapsed = min(now - self._started, self.WINDOW_SECONDS)
+            self._trim(self._sent, now)
+            fps = round(len(self._sent) / elapsed, 2) if elapsed > 0 else 0.0
+            stages = {}
+            for stage, samples in self._samples.items():
+                self._trim(samples, now)
+                values = sorted(value for _, value in samples)
+                count = len(values)
+                stages[stage] = {
+                    "samples": count,
+                    "p50": round(values[math.ceil(count * .50) - 1], 2) if count else None,
+                    "p95": round(values[math.ceil(count * .95) - 1], 2) if count else None,
+                }
+        return {"window_seconds": self.WINDOW_SECONDS, "fps": fps, "stages_ms": stages}
+
+
 class VideoSession:
     """The server's side of one viewer's worker process (blocking calls: run them in a thread).
 
@@ -261,6 +341,7 @@ class VideoSession:
     TIMEOUT = 8.0  # seconds one frame may take (opening capture + encoder takes about 1 s): longer means it hangs
 
     def __init__(self, monitor=0, profile="balanced", synthetic=False, extra=()):
+        self.timings = VideoTimings()
         if not _viewers.acquire(blocking=False):
             raise RuntimeError(f"{MAX_VIEWERS} people are already watching. Try again in a moment.")
         self._held = True
@@ -317,7 +398,11 @@ class VideoSession:
         size = int(header.get("size", 0))
         if not 0 <= size <= 20_000_000:
             raise EOFError("bad frame from the video worker")
-        return header, self._read(size) if size else b""
+        payload = self._read(size) if size else b""
+        timing = header.pop("timing_ms", None)
+        if timing:
+            self.timings.record(**timing)
+        return header, payload
 
     def set_profile(self, name):
         if name in PROFILES:

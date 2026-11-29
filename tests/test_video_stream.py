@@ -56,6 +56,27 @@ class EncoderTests(unittest.TestCase):
         self.assertTrue(worker.unchanged(frame))
 
 
+class TimingTests(unittest.TestCase):
+    def test_rolling_percentiles_and_sent_fps_expire(self):
+        with mock.patch.object(video_stream.time, "monotonic", return_value=100) as clock:
+            timing = video_stream.VideoTimings()
+            clock.return_value = 101
+            for duration in range(1, 21):
+                timing.record(capture=duration)
+            timing.record(encode=3, send=2, ack_wait=70, ack_window_wait=20)
+            timing.sent()
+            clock.return_value = 102
+            result = timing.snapshot()
+            self.assertEqual(result["fps"], .5)
+            self.assertEqual(result["stages_ms"]["capture"], {"samples": 20, "p50": 10, "p95": 19})
+            self.assertEqual(result["stages_ms"]["encode"]["samples"], 1)
+            self.assertEqual(result["stages_ms"]["ack_wait"]["p95"], 70)
+            self.assertIsNone(result["stages_ms"]["pacing"]["p95"])
+            clock.return_value = 111
+            self.assertEqual(timing.snapshot()["fps"], 0)
+            self.assertEqual(timing.snapshot()["stages_ms"]["capture"]["samples"], 0)
+
+
 class SessionTests(unittest.TestCase):
     def test_the_worker_process_sends_a_keyframe_first_and_frames_after(self):
         session = video_stream.VideoSession(0, "low", synthetic=True)
@@ -63,6 +84,11 @@ class SessionTests(unittest.TestCase):
             header, payload = session.next(key=True)
             self.assertEqual((header["type"], header["key"], header["encoder"]), ("frame", True, "libx264"))
             self.assertTrue(header["codec"].startswith("avc1."))
+            self.assertNotIn("timing_ms", header)
+            stages = session.timings.snapshot()["stages_ms"]
+            for stage in ("capture", "convert_scale", "change_check", "encode"):
+                self.assertEqual(stages[stage]["samples"], 1)
+                self.assertGreaterEqual(stages[stage]["p50"], 0)
             kinds = [session.next()[0]["type"] for _ in range(5)]
             self.assertEqual(kinds, ["frame"] * 5)                                  # it keeps moving
             self.assertEqual(len(decode_from([payload])), 1)

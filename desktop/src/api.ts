@@ -114,12 +114,14 @@ export class JarvisClient {
 
   async chatStream(
     text: string,
-    options: { speak?: boolean; lang?: string },
+    options: { speak?: boolean; lang?: string; brain?: "deep" },
     onEvent: (event: ChatStreamEvent) => void,
   ): Promise<TurnResult> {
     const reply = await this.requestResponse("/api/v1/chat/stream", {
       method: "POST",
-      body: JSON.stringify({ text, speak: options.speak === true, lang: options.lang ?? "en" }),
+      // brain "deep": only when the user ticked Deep (the server refuses if Colibri isn't running; never automatic)
+      body: JSON.stringify({ text, speak: options.speak === true, lang: options.lang ?? "en",
+        ...(options.brain ? { brain: options.brain } : {}) }),
     });
 
     function readLines(lines: string[]): TurnResult | undefined {

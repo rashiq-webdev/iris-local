@@ -74,6 +74,7 @@ class JarvisService : Service() {
         const val STOP = "stop"
         const val MUTE = "mute"
         const val UNMUTE = "unmute"
+        const val TALK = "talk"
         const val APP_OPEN = "app_open"
         const val APP_CLOSED = "app_closed"
         const val PAGE_MIC_ON = "page_mic_on"
@@ -487,6 +488,16 @@ class JarvisService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent.action == TALK) {
+            synchronized(talkRequested) {
+                val reason = talkBlockedReason()
+                if (reason != null) logIgnoredTalk(reason)
+                else if (!talkRequested.compareAndSet(false, true)) logIgnoredTalk("already queued")
+            }
+            if (running) return START_STICKY
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         getSystemService(NotificationManager::class.java).cancel(CLOSED_ID)
         when (intent.action) {
             STOP -> { stopEverything(); return START_NOT_STICKY }
@@ -597,6 +608,24 @@ class JarvisService : Service() {
 
     @Volatile private var listenJob: Job? = null
     @Volatile private var micBlocked = false
+    @Volatile private var micLoopReady = false
+    @Volatile private var phoneConversationActive = false
+    @Volatile private var woke = false  // The PC-backed wake path is recording a request.
+    private val talkRequested = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    private fun talkBlockedReason(): String? = when {
+        !running || !micLoopReady || micBlocked -> "microphone loop unavailable"
+        muted -> "microphone muted"
+        pageMic -> "page is using the microphone"
+        teaching -> "wake training is using the microphone"
+        phoneConversationActive || woke || speaking || brainBusy.get() ||
+            System.currentTimeMillis() < followUpUntil -> "conversation active"
+        else -> null
+    }
+
+    private fun logIgnoredTalk(reason: String) {
+        android.util.Log.i("JarvisWake", "talk ignored: $reason")
+    }
 
     /** listenLoop, but a failure ends in a visible "can't hear you" notification instead of silence. */
     private fun listenSafely() {
@@ -636,7 +665,6 @@ class JarvisService : Service() {
         val preroll = ArrayDeque<ShortArray>()
         val sentence = ArrayList<ShortArray>()
         var wakeHint = 0f            // best on-phone wake score in this sentence
-        var woke = false             // "Hey Jarvis" heard on the phone: the card is up, recording the request
         var wokeAt = 0L
         var voicedAfterWake = 0
         var lastPreview = 0L
@@ -655,11 +683,46 @@ class JarvisService : Service() {
             wakeHint = 0f; woke = false; voicedAfterWake = 0
             checks = 0; voicedAtCheck = 0; sentenceId.incrementAndGet(); pcWake.set(0)
         }
+        fun runPhoneWake(quiet: Boolean, manual: Boolean = false): Boolean {
+            synchronized(talkRequested) {
+                if (manual) {
+                    if (!talkRequested.getAndSet(false)) return false
+                    val reason = talkBlockedReason()
+                    if (reason != null) {
+                        logIgnoredTalk(reason)
+                        return false
+                    }
+                } else if (talkRequested.getAndSet(false)) {
+                    logIgnoredTalk("conversation active")
+                }
+                phoneConversationActive = true
+            }
+            try {
+                if (!quiet) onWake(keepWords = false)
+                recorder.stop()  // the microphone goes to speech recognition
+                val trigger = if (manual) emptyList() else preroll.toList()
+                try {
+                    if (!phoneConversation(quiet, trigger) && !manual) trainer().saveFalseWake(trigger)
+                } catch (error: Exception) {
+                    android.util.Log.e("JarvisWake", "conversation failed", error)
+                    overlay.show(status = "Something went wrong.", working = false, hideAfterMs = 3_000)
+                }
+                detector?.reset(); clear(); preroll.clear()
+                if (manual) wake.reset()
+                cooldownUntil = System.currentTimeMillis() + 1_500
+                progressTitle = null; updateStatus()
+                return true
+            } finally {
+                phoneConversationActive = false
+            }
+        }
         recorder.startRecording()
+        micLoopReady = recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING
         try {
             while (running) {
                 // "Hey Jarvis" works with the window open too; only the window's own call takes the microphone.
                 if (pageMic || teaching) {  // the window's call, or recording wake-word samples, has the microphone
+                    if (talkRequested.getAndSet(false)) logIgnoredTalk("microphone in use by the page or wake training")
                     if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) recorder.stop()
                     clear(); preroll.clear(); paused = true
                     Thread.sleep(200)
@@ -673,6 +736,7 @@ class JarvisService : Service() {
                     android.util.Log.e("JarvisWake", "microphone gives only silence: blocked by Android")
                     micBlocked = true; break
                 }
+                if (talkRequested.get() && runPhoneWake(quiet = false, manual = true)) continue
                 if (muted || speaking) {  // paused: muted, or Jarvis is talking
                     clear(); preroll.clear(); paused = true
                     continue
@@ -715,16 +779,7 @@ class JarvisService : Service() {
                     if (decided.woke) {
                         val quiet = decided.quiet
                         android.util.Log.i("JarvisWake", "wake (phone${if (quiet) ", quiet" else ""}): $score")
-                        if (!quiet) onWake(keepWords = false)
-                        recorder.stop()  // the microphone goes to speech recognition
-                        val trigger = preroll.toList()  // the sound that woke it (the last 2 s)
-                        try { if (!phoneConversation(quiet, trigger)) trainer().saveFalseWake(trigger) } catch (error: Exception) {
-                            android.util.Log.e("JarvisWake", "conversation failed", error)
-                            overlay.show(status = "Something went wrong.", working = false, hideAfterMs = 3_000)
-                        }
-                        detector?.reset(); clear(); preroll.clear()
-                        cooldownUntil = System.currentTimeMillis() + 1_500
-                        progressTitle = null; updateStatus()
+                        runPhoneWake(quiet)
                     }
                     continue
                 }
@@ -806,6 +861,11 @@ class JarvisService : Service() {
                 }
             }
         } finally {
+            synchronized(talkRequested) {
+                micLoopReady = false
+                if (talkRequested.getAndSet(false)) logIgnoredTalk("microphone loop stopped")
+            }
+            woke = false
             detector?.close()
             recorder.stop()
             recorder.release()

@@ -213,12 +213,25 @@
   #screenWrap.full #screenImg { flex-shrink:0; }
   #screenWrap.full #screenView:not(.zoomed) { justify-content:center; }
   #screenWrap.full #screenView:not(.zoomed) #screenImg { width:auto; max-width:100%; max-height:100%; }
-  #zoomBar { display:flex; align-items:center; gap:6px; padding:6px; background:#050a14; flex-wrap:wrap; }
-  #zoomBar button { padding:6px 12px; font-size:14px; min-width:40px; }
-  #zoomLevel { color:#8fb4ff; font-size:12px; min-width:44px; text-align:center; }
+  #zoomBar { display:flex; align-items:center; gap:6px; padding:6px; overflow-x:auto;
+    background:#050a14; white-space:nowrap; }
+  #zoomBar > [role="group"] { display:flex; flex:none; align-items:center; gap:4px; }
+  #zoomBar > [role="group"] + [role="group"] { border-left:1px solid var(--edge); padding-left:6px; }
+  #zoomBar button, #zoomBar select { min-height:44px; padding:6px 8px; font-size:12px; }
+  #zoomBar button { min-width:44px; }
+  #liveMonitor { max-width:9em; }
+  #zoomLevel { color:#8fb4ff; font-size:12px; min-width:36px; text-align:center; }
+  #screenWrap.full #zoomBar { position:absolute; z-index:2; top:env(safe-area-inset-top);
+    left:env(safe-area-inset-left); right:env(safe-area-inset-right); background:rgba(5,10,20,.94); }
+  #screenWrap.full #keyBar { position:absolute; z-index:3; bottom:env(safe-area-inset-bottom);
+    left:env(safe-area-inset-left); right:env(safe-area-inset-right); margin:0;
+    max-height:45vh; overflow:auto; padding:8px; background:#050a14; border-top:1px solid var(--edge); }
+  #screenWrap.full #padArea { height:clamp(56px, 20vh, 150px); }
   #tapMark { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
     border:2px solid #fff; background:rgba(79,134,255,.45); pointer-events:none; opacity:0; transition:opacity .35s; }
   #keyBar { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  #keyBar .keyTextRow { display:flex; flex:1 0 100%; gap:6px; }
+  #keyText { font-size:16px; }
   #trackpad { margin-top:8px; display:grid; gap:8px; }
   #padRow { display:flex; gap:8px; }
   #padArea { flex:1; height:clamp(150px, 30vh, 260px); border-radius:14px; border:1px solid #2a3b55; touch-action:none;
@@ -410,7 +423,8 @@
   <section class="panel" id="thisPhoneCard" aria-label="This phone" hidden>
     <h2>This phone</h2>
     <p class="muted" style="margin:0 0 8px">What the PC may do on this phone, and which Android permissions Jarvis has.</p>
-    <div class="row" style="justify-content:flex-start"><button id="thisPhoneOpen">Open This phone</button></div>
+    <div class="row" style="justify-content:flex-start"><button id="thisPhoneOpen">Open This phone</button>
+      <button id="nativeAppOpen" hidden>Try the new app (preview)</button></div>
   </section>
 
   <section class="panel" id="notifyCard" aria-label="Phone notifications on the PC" hidden>
@@ -485,20 +499,37 @@
       <button id="liveBtn" class="primary" aria-pressed="false">Watch live</button>
       <button id="screenBtn">Snapshot</button>
       <button id="controlBtn" aria-pressed="false" title="Tap to click, hold to right-click, hold then slide to drag, two fingers to scroll">Control: off</button>
-      <button id="fullBtn" title="Fullscreen">⛶</button>
+      <button id="fullBtn" title="Fullscreen" aria-label="Full screen">⛶</button>
       <button id="privacyBtn" aria-pressed="false" hidden title="The PC's own screen goes dark while you control it">Privacy: off</button>
-      <select id="liveQuality" aria-label="Live view quality">
-        <option value="saver">Data saver</option><option value="low">Fast</option><option value="" selected>Balanced</option><option value="high">Sharp</option>
-      </select>
-      <select id="liveMonitor" aria-label="Which monitor" hidden></select>
       <span class="pill" id="liveInfo" hidden></span>
     </div>
     <div id="screenWrap" hidden>
       <div id="screenView"><canvas id="screenImg" role="img" aria-label="The PC screen" width="16" height="9"></canvas><div id="tapMark"></div></div>
-      <div id="zoomBar">
-        <button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLevel">100%</span>
-        <button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomFit">Fit</button>
-        <button id="fullToggle">⛶ Full screen</button>
+      <div id="zoomBar" role="group" aria-label="Remote desktop toolbar">
+        <div role="group" aria-label="View">
+          <button id="fullToggle" aria-label="Full screen" title="Full screen">⛶</button>
+          <button id="zoomFit" aria-label="Fit screen">Fit</button>
+          <button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLevel">100%</span>
+          <button id="zoomIn" aria-label="Zoom in">+</button>
+          <select id="liveMonitor" aria-label="Monitor" hidden></select>
+        </div>
+        <div role="group" aria-label="Input">
+          <button id="padMode" aria-pressed="false" title="Switch between touch and trackpad">Mode: Touch</button>
+          <button id="keyboardToggle" aria-expanded="false" aria-controls="keyBar" disabled>Keyboard</button>
+        </div>
+        <div id="screenShortcuts" role="group" aria-label="Shortcuts" hidden>
+          <button data-key="copy" aria-label="Copy, Control C">Ctrl+C</button>
+          <button data-key="paste" aria-label="Paste, Control V">Ctrl+V</button>
+          <button data-key="alt_tab">Alt+Tab</button>
+          <button data-key="win">Win</button>
+          <button data-key="escape">Esc</button>
+        </div>
+        <div role="group" aria-label="Quality">
+          <select id="liveQuality" aria-label="Live view quality">
+            <option value="" selected>Auto</option><option value="saver">Data saver</option>
+            <option value="low">Fast</option><option value="high">Sharp</option>
+          </select>
+        </div>
       </div>
       <div id="trackpad" hidden>
         <div id="padRow">
@@ -513,10 +544,12 @@
           <button id="padRight">Right click</button>
         </div>
       </div>
-      <div id="keyBar" hidden>
-        <button id="padMode" aria-pressed="false" title="Touch: act where you touch. Trackpad: move the PC's pointer like a laptop trackpad.">Mode: Touch</button>
-        <input id="keyText" placeholder="Type on the PC…" autocomplete="off" autocapitalize="off">
-        <button data-type="1">Type</button>
+      <div id="keyBar" role="group" aria-label="PC keyboard" hidden>
+        <div class="keyTextRow">
+          <input id="keyText" aria-label="Text to type on the PC" placeholder="Type on the PC…" autocomplete="off" autocapitalize="off">
+          <button data-type="1">Type</button>
+          <button id="keyboardClose" aria-label="Close PC keyboard">Close</button>
+        </div>
         <button data-key="enter">Enter ⏎</button><button data-key="backspace">⌫</button>
         <button data-key="escape">Esc</button><button data-key="tab">Tab</button>
         <button data-key="up">↑</button><button data-key="down">↓</button>
@@ -1784,6 +1817,7 @@ function setLive(on, reason) {
   liveOn = on; clearTimeout(liveTimer);
   $("liveBtn").textContent = on ? "Stop feed" : "Watch live";
   $("liveBtn").setAttribute("aria-pressed", String(on)); $("liveInfo").hidden = !on;
+  $("liveMonitor").hidden = true;
   stopSocket();
   if (on) {
     liveStarted = Date.now(); liveFrames = []; liveBytes = []; $("screenWrap").hidden = false; $("screenImg").hidden = false;
@@ -1938,6 +1972,17 @@ if (window.JarvisApp && window.JarvisApp.openThisPhone) {
   $("thisPhoneCard").hidden = false;
   $("thisPhoneOpen").addEventListener("click", () => window.JarvisApp.openThisPhone());
 }
+// The native Android app (Home/AI/Devices/Activity/Settings): a preview next to this page, only in an app that has it.
+if (window.JarvisApp && window.JarvisApp.openNativeApp) {
+  $("nativeAppOpen").hidden = false;
+  $("nativeAppOpen").addEventListener("click", () => window.JarvisApp.openNativeApp());
+}
+// The native app's links back to this page ("PC screen", "Classic view") land on the named tab.
+window.openJarvisTab = (name) => {
+  if (!["home", "screen", "pc"].includes(name) || !document.body.classList.contains("tabbed")) return false;
+  showTab(name);
+  return true;
+};
 function setSwitch(el, label, on) {
   el.textContent = label;
   el.setAttribute("role", "switch");
@@ -2060,11 +2105,23 @@ $("screenBtn").addEventListener("click", async () => {
 // ---- remote control. Touch mode: tap = click, double-tap = double-click, hold = right-click, hold + slide = drag,
 // two fingers = scroll. Trackpad mode: see setPadMode.
 let controlOn = false;
+function setKeyboard(open) {
+  $("keyBar").hidden = !open;
+  $("keyboardToggle").setAttribute("aria-expanded", String(open));
+  showScreenToolbar();
+}
+$("keyboardToggle").addEventListener("click", () => {
+  if (controlOn) setKeyboard($("keyBar").hidden);
+});
+$("keyboardClose").addEventListener("click", () => { setKeyboard(false); $("keyboardToggle").focus(); });
 function setControl(on) {
   controlOn = on;
   $("controlBtn").textContent = on ? "Control: ON" : "Control: off";
   $("controlBtn").setAttribute("aria-pressed", String(on));
-  $("screenWrap").classList.toggle("control", on); $("keyBar").hidden = !on;
+  $("screenWrap").classList.toggle("control", on);
+  if (!on) setKeyboard(false);
+  $("keyboardToggle").disabled = !on;
+  $("screenShortcuts").hidden = !on;
   if ($("trackpad")) $("trackpad").hidden = !(on && padMode);
   if (on && !liveOn) setLive(true);
   say(on ? (padMode ? "Control on, trackpad: use the pad below the picture. Its buttons click; Drag holds the button down."
@@ -2073,7 +2130,34 @@ function setControl(on) {
 }
 $("controlBtn").addEventListener("click", () => setControl(!controlOn));
 // ---- full screen and zoom
-let fullOn = false, zoom = 1, feedHome = null;
+let fullOn = false, zoom = 1, feedHome = null, toolbarTimer = null;
+function scheduleToolbarHide() {
+  clearTimeout(toolbarTimer);
+  if (!fullOn || !$("keyBar").hidden) return;
+  toolbarTimer = setTimeout(() => {
+    if (!$("zoomBar").querySelector(":focus-visible")) $("zoomBar").hidden = true;
+  }, 3000);
+}
+function showScreenToolbar() {
+  $("zoomBar").hidden = false;
+  scheduleToolbarHide();
+}
+const screenWrap = $("screenWrap");
+screenWrap.addEventListener("touchstart", () => clearTimeout(toolbarTimer), { passive: true });
+for (const event of ["touchend", "touchcancel"]) {
+  screenWrap.addEventListener(event, (e) => {
+    if (!e.touches.length) scheduleToolbarHide();
+  }, { passive: true });
+}
+$("zoomBar").addEventListener("focusout", scheduleToolbarHide);
+$("zoomBar").addEventListener("click", scheduleToolbarHide);
+$("zoomBar").addEventListener("change", scheduleToolbarHide);
+// Mouse and assistive-technology clicks can also reveal the controls.
+$("screenView").addEventListener("click", () => { if (fullOn) showScreenToolbar(); });
+// A mouse never loses a click to the hidden toolbar: moving it brings the toolbar back and keeps it up.
+screenWrap.addEventListener("mousemove", (e) => {
+  if (fullOn && !e.sourceCapabilities?.firesTouchEvents) showScreenToolbar();
+});
 function setFull(on) {
   fullOn = on;
   const wrap = $("screenWrap"); wrap.hidden = false;
@@ -2083,7 +2167,10 @@ function setFull(on) {
   if (!on && feedHome) { feedHome.parent.insertBefore(wrap, feedHome.next); feedHome = null; }
   wrap.classList.toggle("full", on);
   document.body.style.overflow = on ? "hidden" : "";
-  $("fullToggle").textContent = on ? "✕ Exit full screen" : "⛶ Full screen";
+  const fullLabel = on ? "Exit full screen" : "Full screen";
+  $("fullToggle").textContent = on ? "✕" : "⛶";
+  $("fullToggle").setAttribute("aria-label", fullLabel);
+  $("fullToggle").title = fullLabel; showScreenToolbar();
   try { if (window.JarvisApp && window.JarvisApp.fullscreen) window.JarvisApp.fullscreen(on); } catch (_) {}
   if (!window.JarvisApp) {  // a normal browser: also its real fullscreen
     if (on && !document.fullscreenElement && wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
@@ -2221,6 +2308,12 @@ try { if (localStorage.getItem("jarvis.padMode") === "1") setPadMode(true); } ca
     if (e.touches.length < 2) pinch = null;
     const moved = drag && drag.moved;
     if (e.touches.length === 0) drag = null;
+    if (fullOn && $("zoomBar").hidden && !wasPinch && !moved && !press?.long && !e.touches.length) {
+      clearTimeout(longTimer); clearTimeout(tapTimer);
+      press = null; lastTap = { t: 0, x: 0, y: 0 };
+      showScreenToolbar();
+      return;
+    }
     if (!touching()) {
       if (wasPinch || moved || e.touches.length) return;
       const t = e.changedTouches[0], now = Date.now();
@@ -2347,15 +2440,19 @@ try { if (localStorage.getItem("jarvis.padMode") === "1") setPadMode(true); } ca
   $("padMode").addEventListener("click", () => { if (!padMode) drop(); });
   $("controlBtn").addEventListener("click", () => { if (!controlOn) drop(); });
 })();
+$("screenShortcuts").addEventListener("click", (e) => {
+  const button = e.target.closest("button[data-key]");
+  if (controlOn && button) remote({ action: "key", key: button.dataset.key });
+});
 $("keyBar").addEventListener("click", (e) => {
-  const button = e.target.closest("button"); if (!button) return;
+  const button = e.target.closest("button"); if (!controlOn || !button) return;
   if (button.dataset.type) {
     const value = $("keyText").value; if (!value) return;
     $("keyText").value = ""; remote({ action: "type", text: value });
   } else if (button.dataset.key) remote({ action: "key", key: button.dataset.key });
 });
 $("keyText").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {  // Enter in the box: type the text, then press Enter on the PC
+  if (controlOn && e.key === "Enter" && !e.isComposing) {  // Type the text, then press Enter on the PC.
     e.preventDefault(); const value = $("keyText").value; $("keyText").value = "";
     (value ? remote({ action: "type", text: value }) : Promise.resolve()).then(() => remote({ action: "key", key: "enter" }));
   }

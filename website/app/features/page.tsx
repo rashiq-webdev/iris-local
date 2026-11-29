@@ -15,8 +15,12 @@ export default function Features() {
     <>
       <h1 className="text-3xl font-bold">Features</h1>
       <p className="mt-3 max-w-2xl text-muted">
-        “Works today” means tested on a real Windows PC and Android phone. Experimental features are built and tested
-        but still being checked on more devices. Nothing here needs an account or a subscription.
+        “Works today” means verified on the hardware the feature uses. Experimental features are still being checked.
+        Nothing here needs an account or a subscription.
+      </p>
+      <p className="mt-3 max-w-2xl text-muted">
+        See the <a className="underline" href="/docs/windows/">Windows guide</a> for Quick ask, shared files,
+        update checks, and using your own API keys.
       </p>
       {areas.map((area) => (
         <section key={area} aria-labelledby={`area-${area}`} className="mt-10">

@@ -100,14 +100,49 @@ export class Recorder {
 }
 
 /** Play base64 WAV audio from Jarvis; resolves when it ends. */
-export function playWav(base64: string): { done: Promise<void>; stop: () => void } {
+export function playWav(base64: string, meter = false): {
+  done: Promise<void>;
+  stop: () => void;
+  readLevel: () => number;
+} {
   const audio = new Audio(`data:audio/wav;base64,${base64}`);
+  let context: AudioContext | undefined;
+  let readLevel = () => 0;
+  if (meter) {
+    try {
+      context = new AudioContext();
+      const analyser = context.createAnalyser();
+      const samples = new Float32Array(analyser.fftSize);
+      analyser.connect(context.destination);
+      context.createMediaElementSource(audio).connect(analyser);
+      void context.resume().catch(() => undefined);
+      readLevel = () => {
+        if (audio.paused || audio.ended) return 0;
+        analyser.getFloatTimeDomainData(samples);
+        let peak = 0;
+        for (const sample of samples) peak = Math.max(peak, Math.abs(sample));
+        return peak;
+      };
+    } catch {
+      // The reply can still play through the media element if metering is unavailable.
+      void context?.close().catch(() => undefined);
+      context = undefined;
+    }
+  }
+  let finish = () => {};
   const done = new Promise<void>((resolve) => {
-    audio.onended = () => resolve();
-    audio.onerror = () => resolve();
+    finish = () => {
+      audio.onended = null;
+      audio.onerror = null;
+      void context?.close().catch(() => undefined);
+      context = undefined;
+      resolve();
+    };
+    audio.onended = finish;
+    audio.onerror = finish;
   });
-  void audio.play().catch(() => undefined);
-  return { done, stop: () => audio.pause() };
+  void audio.play().catch(finish);
+  return { done, readLevel: () => readLevel(), stop: () => { audio.pause(); finish(); } };
 }
 
 /**

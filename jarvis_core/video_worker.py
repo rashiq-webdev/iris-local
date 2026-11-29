@@ -7,8 +7,8 @@ Protocol (the server is the parent; jarvis_core/video_stream.VideoSession):
   {"op": "stop"}.
 - stdout, one message per request: 4-byte big-endian header length, the JSON header (with "size", the payload's
   length), then the payload.
-  {"type": "frame", "key", "codec", "w", "h", "encoder", "capture", "ms"} + Annex B H.264;
-  {"type": "idle"} when the screen didn't change (nothing encoded, nothing to send);
+  {"type": "frame", "key", "codec", "w", "h", "encoder", "capture", "ms", "timing_ms"} + Annex B H.264;
+  {"type": "idle", "timing_ms": {...}} when nothing was encoded, or an idle/reopen notice without timings;
   {"type": "error", "message"} when capture or encoding can't continue.
 
 Started as: python -m jarvis_core.video_worker <monitor> <profile> [--synthetic]
@@ -38,11 +38,18 @@ class Synthetic:
         import av
         import numpy
 
+        started = time.perf_counter()
         self.n += 1
         picture = numpy.zeros((self.height, self.width, 3), numpy.uint8)
         x = (self.n * 8) % self.width
         picture[:, x:x + 32] = (200, 80, 40)
-        return av.VideoFrame.from_ndarray(picture, format="rgb24").reformat(format=self.pix_fmt)
+        captured = time.perf_counter()
+        frame = av.VideoFrame.from_ndarray(picture, format="rgb24").reformat(format=self.pix_fmt)
+        self.timing_ms = {
+            "capture": (captured - started) * 1000,
+            "convert_scale": (time.perf_counter() - captured) * 1000,
+        }
+        return frame
 
     def close(self):
         pass
@@ -118,21 +125,25 @@ class Worker:
             time.sleep(min(2.0, 0.25 * 2 ** self.failures))
             return {"type": "idle", "reopen": True}, b""
         key = key or self.need_key
-        if not key and self.unchanged(picture):
-            return {"type": "idle"}, b""
-        if key:
-            self.unchanged(picture)  # remember it as the reference
+        timing = dict(self.capture.timing_ms)
+        checked = time.perf_counter()
+        same = self.unchanged(picture)  # also remember a forced keyframe as the reference
+        timing["change_check"] = (time.perf_counter() - checked) * 1000
+        if not key and same:
+            return {"type": "idle", "timing_ms": timing}, b""
+        encoding = time.perf_counter()
         try:
             data = b"".join(bytes(packet) for packet in self.encoder.encode(picture, key=key))
         except Exception as error:  # noqa: BLE001
             self.close()
             return {"type": "error", "message": f"Encoding failed: {error}"[:200]}, b""
+        timing["encode"] = (time.perf_counter() - encoding) * 1000
         if not data:
-            return {"type": "idle"}, b""
+            return {"type": "idle", "timing_ms": timing}, b""
         self.need_key = False
         self.failures = 0
         header = {"type": "frame", "key": bool(key), "w": self.capture.width, "h": self.capture.height,
-                  "encoder": self.encoder.name, "capture": self.capture.kind,
+                  "encoder": self.encoder.name, "capture": self.capture.kind, "timing_ms": timing,
                   "ms": round((time.monotonic() - started) * 1000, 1)}
         if key:
             header["codec"] = self.vs.codec_string(data)

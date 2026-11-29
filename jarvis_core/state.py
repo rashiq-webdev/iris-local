@@ -21,7 +21,7 @@ MODES = ("safe", "assistant", "advanced")
 # Consequential tools a user may pre-approve. Calls, messages, shell, deletion,
 # power actions and installs are deliberately absent and always ask.
 GRANTABLE = ("file_write_overwrite", "android_input", "desktop_click_sensitive", "desktop_input", "screen_capture",
-             "dev_execute", "android_files")
+             "dev_execute", "android_files", "connect_send", "connect_ring", "connect_media")
 DEFAULTS = {
     "mode": "assistant",
     "approved_roots": [],

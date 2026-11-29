@@ -34,6 +34,7 @@ function renderModels(recommendation: HardwareAdvice | null, install: InstallSta
       recommendation,
     }),
     deepBrain: async () => ({ configured: false, running: false }),
+    request: async () => ({ selected: "qwen3.5:9b", options: [] }),  // the everyday-model card (ModelChoice)
     installStatus: async () => install,
   } as unknown as JarvisClient;
   render(<Models client={client} />);

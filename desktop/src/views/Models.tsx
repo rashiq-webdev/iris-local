@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { DeepBrainStatus, InstallStatus, ModelInfo } from "../types";
 import { confirmAsk } from "../ui/ask";
+import ModelChoice from "./ModelChoice";
 
 /** The brains Jarvis can use: local models on this PC (with their GPU memory) and the providers (Intelligence). */
 export default function Models({ client }: { client: JarvisClient }) {
@@ -162,6 +163,7 @@ export default function Models({ client }: { client: JarvisClient }) {
           </>
         ) : <p className="muted">{models ? "Couldn't check this PC's hardware." : "Checking this PC…"}</p>}
       </section>
+      <ModelChoice client={client} models={models} onLoad={() => void refresh()} />
     <section className="card">
       <h2>Local models</h2>
       {!models ? <p className="muted">Loading…</p> : models.error ? <p className="error">{models.error}</p> : (

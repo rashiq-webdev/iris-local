@@ -26,10 +26,12 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var registering = false
     private var feedFullscreen = false
+    private var pendingTab: String? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingTab = requestedTab(intent)
         // Test builds only: lets the PC inspect this page (chrome://inspect) to check touch gestures.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this)
@@ -99,6 +101,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.startsWith("http")) retryDelay = 3_000L  // reached the PC: next outage starts fresh
                 if (Jarvis.deviceKey(this@MainActivity) == null) registerDevice()
+                openPendingTab()
             }
 
             // The PC can't be reached (Tailscale reconnecting, PC asleep, Wi-Fi switching): instead of the browser's
@@ -118,6 +121,13 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun openThisPhone() = runOnUiThread {
                 startActivity(Intent(this@MainActivity, ThisPhoneActivity::class.java))
+            }
+
+            @android.webkit.JavascriptInterface
+            fun openNativeApp() = runOnUiThread {
+                if (Jarvis.trustedPage(web.url) && !isFinishing && !isDestroyed) {
+                    startActivity(Intent(this@MainActivity, AppShellActivity::class.java))
+                }
             }
 
             /** Phone notifications on the PC (Connect C6): the owner's switch (default off) and Android's access. */
@@ -449,6 +459,23 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handlePairIntent(intent)
+        requestedTab(intent)?.let {
+            pendingTab = it
+            openPendingTab()
+        }
+    }
+
+    private fun requestedTab(intent: Intent?): String? =
+        intent?.getStringExtra("tab")?.takeIf { it == "screen" || it == "pc" || it == "home" }
+
+    private fun openPendingTab() {
+        val tab = pendingTab ?: return
+        val url = web.url ?: return
+        if (openedPc != Jarvis.base || !url.startsWith("https://") || !Jarvis.trustedPage(url)) return
+        val script = "typeof window.openJarvisTab === 'function' && window.openJarvisTab(${JSONObject.quote(tab)}) === true"
+        web.evaluateJavascript(script) { result ->
+            if (result == "true" && pendingTab == tab) pendingTab = null
+        }
     }
 
     /** A jarvis-connect://pair link (the QR code in Jarvis Desktop): checked, then the owner confirms. */

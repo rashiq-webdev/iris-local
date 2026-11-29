@@ -89,6 +89,12 @@ def check_export(out, python=None):
         print("Tests in the export:", " ".join(summary) or tests.stderr[-2000:])
         if tests.returncode:
             print("The tests fail inside the export.")
+            # Which tests, and the end of each traceback: enough to fix without re-running the export by hand.
+            blocks = tests.stderr.split("=" * 70)
+            for block in blocks:
+                if block.lstrip().startswith(("ERROR:", "FAIL:")):
+                    lines = block.strip().splitlines()
+                    print("\n".join([lines[0], *lines[-6:]]))
             return 1
     return 0
 

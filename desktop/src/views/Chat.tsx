@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
+import { DeepBrainToggle } from "./DeepBrainToggle";
 import type { JarvisClient } from "../api";
 import { LiveListener, playWav, Recorder } from "../audio";
 import { inline } from "../markdown";
 import { describeTool } from "../tools";
 import type { Status, TurnResult } from "../types";
+import Visualizer, { type CallStatus } from "../ui/Visualizer";
 
 interface Message {
   id: number;
@@ -36,11 +38,16 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
   const [speakReplies, setSpeakReplies] = useState(false);
+  const [deep, setDeep] = useState(false);  // this chat's requests go to the deep brain (Colibri) when ticked
+  const deepStatus = useCallback(async () => ({ running: (await client.deepBrain()).running }), [client]);
   const [lang, setLang] = useState("en");
   const recorder = useRef<Recorder | null>(null);
   const live = useRef<LiveListener | null>(null);
   const [inCall, setInCall] = useState(false);
-  const [callState, setCallState] = useState("");
+  const [callState, setCallState] = useState<CallStatus>("");
+  const micLevel = useRef(0);
+  const playbackLevel = useRef<() => number>(() => 0);
+  const readCallLevel = useRef((source: "mic" | "playback") => source === "mic" ? micLevel.current : playbackLevel.current());
   const stopAudio = useRef<() => void>(() => {});
   // Spoken approvals in a Live call: the approval being answered by voice, the one already asked about (each is
   // asked once), and whether this call's own request is in flight (only then is a waiting approval ours).
@@ -118,6 +125,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       }
       if (result.why === "unclear" && asking.tries < 1 && answering.current === asking) {
         asking.tries += 1;
+        setCallState("Asking you…");
         await say("Please say yes or no.");
         if (answering.current === asking && live.current === listener) {
           listener.resume();
@@ -149,21 +157,33 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     setMessages((list) => [...list, { ...message, id }]);
   }
 
-  async function play(result: TurnResult) {
-    if (!result.audio) return;
-    const first = playWav(result.audio);
+  async function play(result: TurnResult, listener?: LiveListener) {
+    if (!result.audio || (listener && live.current !== listener)) return;
+    const first = playWav(result.audio, Boolean(listener));
     stopAudio.current = first.stop;
+    if (listener) {
+      playbackLevel.current = first.readLevel;
+      setCallState("Speaking…");
+    }
     const rest = result.more_audio ? client.moreAudio(result.more_audio) : Promise.resolve("");
     await first.done;
+    if (listener && live.current === listener) {
+      playbackLevel.current = () => 0;
+      setCallState("Thinking…");
+    }
     const more = await rest;
-    if (more) {
-      const second = playWav(more);
+    if (more && (!listener || live.current === listener)) {
+      const second = playWav(more, Boolean(listener));
       stopAudio.current = second.stop;
+      if (listener) {
+        playbackLevel.current = second.readLevel;
+        setCallState("Speaking…");
+      }
       await second.done;
     }
   }
 
-  function show(result: TurnResult, spoken: boolean, quietNoise = false): Promise<void> {
+  function show(result: TurnResult, spoken: boolean, quietNoise = false, listener?: LiveListener): Promise<void> {
     if (result.ignored || (!result.reply && !result.heard)) {
       const noise = ["background voice or noise", "no speech", "no clear speech"].includes(result.ignored ?? "");
       if (!(quietNoise && noise)) add({ from: "note", text: result.note ?? `Not sent to Jarvis: ${result.ignored ?? "nothing heard"}.` });
@@ -180,18 +200,21 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       brain: brainLabel(result),
       seconds: result.seconds,
     });
-    return play(result);
+    return play(result, listener);
   }
 
   /** Live call: listen hands-free; each sentence goes to Jarvis, the reply is spoken, then it listens again. */
   async function toggleCall() {
     if (inCall) {
-      await live.current?.stop();
+      const listener = live.current;
       live.current = null;
       stopAudio.current();
       setInCall(false);
       setCallState("");
       setLevel(0);
+      micLevel.current = 0;
+      playbackLevel.current = () => 0;
+      await listener?.stop();
       return;
     }
     const listener = new LiveListener(async (pcm) => {
@@ -207,8 +230,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       try {
         const result = await client.voice(pcm, lang);
         setWaiting(false);
-        setCallState("Speaking…");
-        await show(result, true, true);
+        await show(result, true, true, listener);
       } catch (error) {
         add({ from: "note", text: error instanceof Error ? error.message : String(error) });
       } finally {
@@ -216,11 +238,14 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
         answering.current = null;
         setWaiting(false);
         if (live.current === listener) {
+          playbackLevel.current = () => 0;
           listener.resume();
           setCallState("Listening…");
         }
       }
-    }, setLevel);
+    }, (value) => {
+      if (live.current === listener) micLevel.current = value;
+    });
     try {
       await listener.start();
       live.current = listener;
@@ -242,7 +267,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     setWaiting(true);
     setDraftReply("");
     try {
-      const result = await client.chatStream(command, { speak: speakReplies, lang }, (event) => {
+      const result = await client.chatStream(command, { speak: speakReplies, lang, ...(deep ? { brain: "deep" as const } : {}) }, (event) => {
         if (event.type === "text") setDraftReply((draft) => (draft ?? "") + event.text);
         if (event.type === "reset") setDraftReply("");
       });
@@ -312,6 +337,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
             <input type="checkbox" checked={speakReplies} onChange={(event) => setSpeakReplies(event.target.checked)} />
             Speak replies
           </label>
+          <DeepBrainToggle selected={deep} onChange={setDeep} getStatus={deepStatus} />
           <select value={lang} onChange={(event) => setLang(event.target.value)} aria-label="Language">
             {LANGUAGES.map((item) => (
               <option key={item.id} value={item.id}>
@@ -400,6 +426,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
         <div ref={end} />
       </div>
 
+      <Visualizer inCall={inCall} status={callState} readLevel={readCallLevel.current} />
       <form
         className="composer"
         onSubmit={(event) => {
