@@ -1687,9 +1687,15 @@ function stopSocket() {
 // a few before showing any), so the PC never runs ahead. After any decoder problem, frames are skipped until the next
 // keyframe, which is asked for. Falls back to the tile stream when the phone can't decode it or the PC says so (4010).
 let liveDecoder = null, videoMonitor = null, videoCodec = "", videoWaitKey = true, videoStamp = 0, videoInfo = "";
+const videoSubmits = new Map();
+let videoPcMs = null, videoDecodeMs = null, videoStartedAt = 0;
 const PROFILE_NAMES = { high: "SHARP 60", balanced: "BALANCED 30", low: "FAST 720p", saver: "DATA SAVER" };
 function stopDecoder() {
   if (liveDecoder) { try { liveDecoder.close(); } catch (_) {} }
+  videoSubmits.clear();
+  videoDecodeMs = null;
+  $("liveInfo").style.removeProperty("white-space");
+  $("liveInfo").removeAttribute("title");
   liveDecoder = null; videoCodec = ""; videoWaitKey = true;
 }
 function videoSupported() { return !!(window.VideoDecoder && window.EncodedVideoChunk && window.WebSocket); }
@@ -1697,6 +1703,11 @@ function newDecoder(socket) {
   const canvas = $("screenImg"), ctx = canvas.getContext("2d");
   return new VideoDecoder({
     output: (frame) => {
+      const outputAt = performance.now();
+      if (liveSocket !== socket) { frame.close(); return; }
+      const submitted = videoSubmits.get(frame.timestamp);
+      videoSubmits.delete(frame.timestamp);
+      if (submitted !== undefined) videoDecodeMs = outputAt - submitted;
       if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
         canvas.width = frame.displayWidth; canvas.height = frame.displayHeight;
       }
@@ -1714,10 +1725,25 @@ function startVideo(quality) {
   const url = new URL(`screen/video?q=${quality || "balanced"}&m=${monitor}`, location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; liveSocket = socket;
+  videoStartedAt = performance.now();
+  videoPcMs = null;
+  videoInfo = "";
+  liveFrames = []; liveBytes = [];
+  window.jarvisVideoStats = null;
   let got = false;
   socket.onmessage = (event) => {
-    got = true;
+    if (liveSocket !== socket) return;
     const data = event.data;
+    if (typeof data === "string") {
+      let report;
+      try { report = JSON.parse(data); } catch (_) { return; }
+      if (report?.type === "stats") {
+        window.jarvisVideoStats = report;
+        showVideoInfo();
+      }
+      return;
+    }
+    got = true;
     liveChain = liveChain.then(async () => {
       if (liveSocket !== socket) return;
       const view = new DataView(data), size = view.getUint32(0);
@@ -1732,7 +1758,10 @@ function startVideo(quality) {
         pick.value = String(head.monitor); pick.hidden = head.monitors.length < 2;
         return;
       }
-      if (head.type !== "frame") { showVideoInfo(head); return; }
+      if (head.type !== "frame") {
+        if (head.type === "alive") showVideoInfo();
+        return;
+      }
       if (head.key) {
         const config = { codec: head.codec, codedWidth: head.w, codedHeight: head.h, optimizeForLatency: true };
         const shape = `${head.codec} ${head.w}x${head.h}`;  // a new profile or monitor: configure again
@@ -1744,13 +1773,19 @@ function startVideo(quality) {
         videoWaitKey = false;
       }
       if (!videoWaitKey && liveDecoder && liveDecoder.state === "configured") {
-        liveDecoder.decode(new EncodedVideoChunk({ type: head.key ? "key" : "delta", timestamp: (videoStamp += 33333), data: payload }));
+        const chunk = new EncodedVideoChunk({ type: head.key ? "key" : "delta", timestamp: (videoStamp += 33333), data: payload });
+        // A decoder can consume a chunk without producing an output. Bound the timing history.
+        if (videoSubmits.size >= 128) videoSubmits.delete(videoSubmits.keys().next().value);
+        videoSubmits.set(chunk.timestamp, performance.now());
+        liveDecoder.decode(chunk);
         // Ack on submit; if the decoder queue is building up, wait for it to take one first.
         if (liveDecoder.decodeQueueSize > 4) await new Promise((done) => liveDecoder.addEventListener("dequeue", done, { once: true }));
       }
       if (socket.readyState === 1) socket.send("ack");
+      if (liveSocket !== socket) return;
+      videoPcMs = head.ms;
       videoInfo = `H.264 · ${head.encoder === "h264_nvenc" ? "NVENC" : head.encoder === "h264_qsv" ? "QUICK SYNC" : "x264"} · ${PROFILE_NAMES[head.profile] || head.profile}`;
-      showVideoInfo(head);
+      showVideoInfo();
     }).catch(() => { videoWaitKey = true; if (socket.readyState === 1) { socket.send("ack"); socket.send("key"); } });
   };
   socket.onclose = (event) => {
@@ -1765,9 +1800,18 @@ function startVideo(quality) {
     liveTimer = setTimeout(() => { if (liveOn) startVideo($("liveQuality").value); }, 1500);
   };
 }
-function showVideoInfo(head) {
-  const now = performance.now(), rate = liveBytes.reduce((sum, x) => sum + x[1], 0) / 3 / 1024;
-  $("liveInfo").textContent = `${privacyOn ? "🔒 PRIVATE · " : ""}● LIVE ${(liveFrames.filter((t) => now - t < 3000).length / 3).toFixed(0)} FPS · ${Math.round(rate)} KB/S · ${videoInfo} · ${head.lag ?? 0} MS`;
+function showVideoInfo() {
+  const now = performance.now();
+  const seconds = Math.min(3000, Math.max(1, now - videoStartedAt)) / 1000;
+  const fps = liveFrames.filter((t) => now - t < 3000).length / seconds;
+  const rate = liveBytes.reduce((sum, [t, bytes]) => sum + (now - t < 3000 ? bytes : 0), 0) / seconds / 1024;
+  const linkMs = window.jarvisVideoStats?.stages_ms?.ack_wait?.p50;
+  const ms = (value) => Number.isFinite(value) ? `${Math.round(value)} ms` : "—";
+  const pill = $("liveInfo");
+  pill.style.whiteSpace = "normal";
+  pill.title = `${videoInfo} · ${Math.round(rate)} KB/S`;
+  pill.textContent = `${privacyOn ? "🔒 PRIVATE · " : ""}${Math.round(fps)} fps, PC ${ms(videoPcMs)}, ` +
+    `decode ${ms(videoDecodeMs)}, link ${ms(linkMs)}`;
 }
 function fallbackToTiles() {
   if (liveSocket) { const old = liveSocket; liveSocket = null; old.onclose = null; try { old.close(); } catch (_) {} }

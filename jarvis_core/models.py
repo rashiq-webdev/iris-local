@@ -15,6 +15,8 @@ from dataclasses import dataclass
 import json
 from typing import Callable
 
+from ollama_runtime import request_keep_alive
+
 from . import state
 
 ENDPOINT = "http://127.0.0.1:11436"
@@ -297,6 +299,9 @@ def make_engine(model, profile="balanced"):
             request = state.current_request()
             sink = getattr(request, "on_text", None)
             payload = kwargs.get("json")
+            if url == "/api/chat" and isinstance(payload, dict) and payload.get("keep_alive") is None:
+                payload = {**payload, "keep_alive": request_keep_alive()}
+                kwargs["json"] = payload
             if (sink is not None and url == "/api/chat" and isinstance(payload, dict) and not args
                     and payload.get("stream") is False and "format" not in payload):
                 return streamed_chat(self, payload, sink, request)
@@ -323,6 +328,11 @@ def make_engine(model, profile="balanced"):
                 raise RuntimeError(f"Local model is unavailable: {model}")
             kwargs["num_ctx"] = settings["num_ctx"]
             kwargs["think"] = False
+            if kwargs.get("tools"):
+                # Both the native template and the JSON fallback render the schemas as prompt text.
+                # Canonicalize a copy, including property maps supplied by approved MCP tools.
+                ordered = sorted(kwargs["tools"], key=lambda tool: tool["function"]["name"])
+                kwargs["tools"] = json.loads(json.dumps(ordered, sort_keys=True))
             from . import gpu
 
             loaded = gpu.loaded_models()

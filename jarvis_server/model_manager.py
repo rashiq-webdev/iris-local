@@ -25,9 +25,12 @@ def _access_error(request):
 def _installed():
     # Apply the same eligibility checks as LocalEngine.generate.
     catalog = tools_misc._ollama("/api/tags")["models"]
+    if not isinstance(catalog, list):
+        raise ValueError("unexpected model list from Ollama")
     return {
         item["name"] for item in catalog
-        if item.get("name") in models.MODELS and item.get("size", 0) > 0
+        if isinstance(item, dict) and item.get("name") in models.MODELS
+        and isinstance(item.get("size"), (int, float)) and item["size"] > 0
         and not item.get("remote_model") and not item.get("remote_host")
     }
 
@@ -49,14 +52,14 @@ async def choices(request):
         return refused
     try:
         return JSONResponse(await run_in_threadpool(_choices))
-    except (httpx.HTTPError, KeyError, ValueError):
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
         return _error("Couldn't read the local Ollama models.", 502)
 
 
 def _apply(action, model):
     try:
         installed = _installed()
-    except (httpx.HTTPError, KeyError, ValueError):
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
         return _error("Couldn't read the local Ollama models.", 502)
     if model not in installed:
         return _error("Install this model before using it.", 400)
@@ -76,7 +79,8 @@ def _apply(action, model):
                 "options": {"num_ctx": options["num_ctx"]},
             })
             response.raise_for_status()
-            if response.json().get("done_reason") != "load":
+            reply = response.json()
+            if not isinstance(reply, dict) or reply.get("done_reason") != "load":
                 return _error("Ollama didn't report that the model loaded.", 502)
     except (httpx.HTTPError, ValueError):
         return _error("Couldn't load the model in Ollama.", 502)

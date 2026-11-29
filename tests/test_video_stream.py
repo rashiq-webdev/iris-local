@@ -174,22 +174,35 @@ class RouteTests(IsolatedState):
         size = struct.unpack(">I", data[:4])[0]
         return json.loads(data[4:4 + size]), data[4 + size:]
 
+    def receive_packet(self, socket):
+        from starlette.websockets import WebSocketDisconnect
+        import json
+
+        while True:
+            message = socket.receive()
+            if message["type"] == "websocket.close":
+                raise WebSocketDisconnect(message["code"], message.get("reason", ""))
+            if message.get("bytes") is not None:
+                return self.unpack(message["bytes"])
+            self.assertEqual(json.loads(message["text"])["type"], "stats")
+
     def test_hello_then_a_keyframe_paced_by_acks(self):
         with self.phone.websocket_connect("/screen/video?q=low", headers=self.headers) as socket:
-            hello, _ = self.unpack(socket.receive_bytes())
+            hello, _ = self.receive_packet(socket)
             self.assertEqual((hello["type"], hello["profile"], len(hello["monitors"])), ("hello", "low", 1))
-            first, payload = self.unpack(socket.receive_bytes())
+            first, payload = self.receive_packet(socket)
             self.assertEqual((first["type"], first["key"]), ("frame", True))
             self.assertTrue(first["codec"].startswith("avc1."))
             self.assertEqual(len(decode_from([payload])), 1)
-            socket.receive_bytes(); socket.receive_bytes()                          # three in flight, then it waits
+            self.receive_packet(socket)
+            self.receive_packet(socket)                                             # three in flight, then it waits
             socket.send_text("ack")
-            following, _ = self.unpack(socket.receive_bytes())
+            following, _ = self.receive_packet(socket)
             self.assertEqual((following["type"], following["key"]), ("frame", False))
             socket.send_text("key")
             for _ in range(3):
                 socket.send_text("ack")
-            keys = [self.unpack(socket.receive_bytes())[0].get("key") for _ in range(3)]
+            keys = [self.receive_packet(socket)[0].get("key") for _ in range(3)]
             self.assertIn(True, keys)                                                # asked for: a keyframe comes
 
     def test_a_device_without_the_grant_gets_nothing(self):
@@ -212,7 +225,7 @@ class RouteTests(IsolatedState):
             ended = time.monotonic() + 6
             with self.assertRaises(WebSocketDisconnect) as stopped:
                 while time.monotonic() < ended:
-                    socket.receive_bytes()
+                    self.receive_packet(socket)
                     socket.send_text("ack")
             self.assertEqual(stopped.exception.code, 4000)
 

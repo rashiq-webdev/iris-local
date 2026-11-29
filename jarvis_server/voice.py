@@ -223,21 +223,29 @@ async def text(request):
     if state.paused():
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     data = await request.json()
+    if not isinstance(data, dict):
+        return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
     command = str(data.get("text", "")).strip()
     language = data.get("lang", "en")
     if not command or len(command) > 2000 or language not in {"en", "ta", "auto"}:
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
+    deep = data.get("brain") == "deep"
+    if deep and not await anyio.to_thread.run_sync(_deep_running):
+        return JSONResponse({"error": _DEEP_UNAVAILABLE}, status_code=409)
+    brain_options = {"deep": True} if deep else {}
     if not srv._turn_lock.acquire(blocking=False):
         return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
     session = web.session_token(request)
     try:
         def work():
             started = time.monotonic()
-            srv.ensure_ollama()
+            if not deep:
+                srv.ensure_ollama()
             # spoken: the phone's "Hey Jarvis" sends what was said as text (the user's rule, 2026-11-26: only
             # PC requests reach the PC): answer like a voice turn (the voice model, short spoken replies).
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
-                                           speak=data.get("speak") is True, spoken=data.get("spoken") is True)
+                                           speak=data.get("speak") is True, spoken=data.get("spoken") is True,
+                                           **brain_options)
             return {"heard": command, "reply": reply, "tools": tools, "audio": audio, "more_audio": more,
                     "brain": srv.LIVE["last_brain"],
                     "seconds": round(time.monotonic() - started, 1)}
@@ -254,6 +262,14 @@ async def text(request):
 _streams = {}   # session -> the request token of its streaming chat reply, for /api/v1/chat/stop
 _streams_lock = threading.Lock()
 _DEEP_UNAVAILABLE = "The deep brain isn't running: start it in Models."
+
+
+def _stream_key(request):
+    """Whose streaming reply this is, for /api/v1/chat/stop: a paired device by its id (device-key requests carry no
+    session), anyone else by their session. Two callers never share a key, so one can't stop the other's reply."""
+    if request.headers.get("x-jarvis-device"):
+        return "device:" + web.request_device(request)
+    return "session:" + web.session_token(request)
 
 
 def _deep_running():
@@ -298,6 +314,7 @@ async def text_stream(request):
     if not srv._turn_lock.acquire(blocking=False):
         return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
     session = web.session_token(request)
+    stream_key = _stream_key(request)
     loop = asyncio.get_running_loop()
     events = asyncio.Queue()
 
@@ -312,7 +329,7 @@ async def text_stream(request):
     def on_request(token):
         mine.append(token)
         with _streams_lock:
-            _streams[session] = token
+            _streams[stream_key] = token
 
     def work():
         # The turn lock is released when the work ends, not when the response does: a client that goes away doesn't
@@ -332,8 +349,8 @@ async def text_stream(request):
             send({"type": "error", "error": f"Jarvis error: {error}"})
         finally:
             with _streams_lock:
-                if mine and _streams.get(session) is mine[0]:
-                    del _streams[session]
+                if mine and _streams.get(stream_key) is mine[0]:
+                    del _streams[stream_key]
             srv._turn_lock.release()
 
     try:
@@ -360,7 +377,7 @@ async def text_stream_stop(request):
     if refused:
         return refused
     with _streams_lock:
-        token = _streams.get(web.session_token(request))
+        token = _streams.get(_stream_key(request))
     if token is None:
         return JSONResponse({"ok": True, "stopped": False})
     token.cancel()

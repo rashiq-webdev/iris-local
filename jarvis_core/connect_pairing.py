@@ -38,7 +38,8 @@ def _hash(value):
 
 
 def start(now=None):
-    """A new pairing (replacing any open one): {"code", "secret", "expires_in"}. Shown once to the owner."""
+    """A new pairing (replacing any open one, whose code and link stop working): {"code", "secret", "expires_in"}.
+    Shown once to the owner."""
     now = time.time() if now is None else now
     code = f"{secrets.randbelow(10 ** 6):06d}"
     secret = secrets.token_urlsafe(24)

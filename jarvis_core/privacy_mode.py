@@ -13,9 +13,14 @@ overlay, never "monitor off" presented as privacy.
   after sleep). Win+P and the PC's own sign-in keep working: local emergency control is never taken away.
 - At server start, an open journal means Jarvis stopped while private: restore and lock.
 """
+import ctypes
 import json
+import os
 import subprocess
 import time
+from contextlib import ExitStack, contextmanager
+from ctypes import wintypes
+from uuid import UUID, uuid4
 
 from . import state
 
@@ -23,6 +28,85 @@ FOLDER = state.ROOT / "connect"
 JOURNAL = FOLDER / "privacy.json"
 HEARTBEAT = FOLDER / "privacy-heartbeat"
 HEARTBEAT_SECONDS = 30  # a viewer that disappears longer than this ends Privacy Mode (reconnects fit inside)
+
+
+@contextmanager
+def _operation_lock():
+    import msvcrt
+
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    with (FOLDER / "privacy.lock").open("a+b") as lock_file:
+        lock_file.seek(0)
+        msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+        try:
+            yield
+        finally:
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+
+
+def _com_method(interface, slot, result, *parameters):
+    vtable = ctypes.cast(interface, ctypes.POINTER(ctypes.POINTER(ctypes.c_void_p))).contents
+    return ctypes.WINFUNCTYPE(result, ctypes.c_void_p, *parameters)(vtable[slot])
+
+
+def _check_hresult(result):
+    if result < 0:
+        raise OSError(f"Windows audio returned HRESULT 0x{result & 0xffffffff:08x}.")
+
+
+def _endpoint_mute(endpoint=None, muted=None):
+    """Read the default playback endpoint's ID and mute state, or set mute on a recorded endpoint."""
+    ole = ctypes.windll.ole32
+    with ExitStack() as cleanup:
+        result = ole.CoInitializeEx(None, 0)
+        if result != -2147417850:  # RPC_E_CHANGED_MODE: use the thread's existing COM apartment
+            _check_hresult(result)
+            cleanup.callback(ole.CoUninitialize)
+
+        enumerator = ctypes.c_void_p()
+        clsid = (ctypes.c_byte * 16).from_buffer_copy(UUID("bcde0395-e52f-467c-8e3d-c4579291692e").bytes_le)
+        iid = (ctypes.c_byte * 16).from_buffer_copy(UUID("a95664d2-9614-4f35-a746-de8db63617e6").bytes_le)
+        _check_hresult(ole.CoCreateInstance(ctypes.byref(clsid), None, 1, ctypes.byref(iid),
+                                            ctypes.byref(enumerator)))
+        cleanup.callback(_com_method(enumerator, 2, wintypes.ULONG), enumerator)  # IUnknown::Release
+
+        device = ctypes.c_void_p()
+        if endpoint is None:
+            get_default = _com_method(enumerator, 4, ctypes.c_long, ctypes.c_int, ctypes.c_int, ctypes.c_void_p)
+            _check_hresult(get_default(enumerator, 0, 1, ctypes.byref(device)))  # eRender, eMultimedia
+        else:
+            get_device = _com_method(enumerator, 5, ctypes.c_long, wintypes.LPCWSTR, ctypes.c_void_p)
+            _check_hresult(get_device(enumerator, endpoint, ctypes.byref(device)))
+        cleanup.callback(_com_method(device, 2, wintypes.ULONG), device)
+
+        volume = ctypes.c_void_p()
+        volume_iid = (ctypes.c_byte * 16).from_buffer_copy(UUID("5cdf2c82-841e-4546-9722-0cf74078229a").bytes_le)
+        activate = _com_method(device, 3, ctypes.c_long, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p, ctypes.c_void_p)
+        _check_hresult(activate(device, ctypes.byref(volume_iid), 23, None, ctypes.byref(volume)))
+        cleanup.callback(_com_method(volume, 2, wintypes.ULONG), volume)
+        if muted is not None:
+            set_mute = _com_method(volume, 14, ctypes.c_long, wintypes.BOOL, ctypes.c_void_p)
+            _check_hresult(set_mute(volume, muted, None))
+            return
+
+        identifier = ctypes.c_void_p()
+        get_id = _com_method(device, 5, ctypes.c_long, ctypes.c_void_p)
+        _check_hresult(get_id(device, ctypes.byref(identifier)))
+        cleanup.callback(ole.CoTaskMemFree, identifier)
+        current = wintypes.BOOL()
+        get_mute = _com_method(volume, 15, ctypes.c_long, ctypes.c_void_p)
+        _check_hresult(get_mute(volume, ctypes.byref(current)))
+        return ctypes.wstring_at(identifier.value), bool(current.value)
+
+
+def _restore_audio(entries):
+    pending = []
+    for entry in entries:
+        try:
+            _endpoint_mute(entry["endpoint"], entry["muted"])
+        except OSError:
+            pending.append(entry)
+    return pending
 
 
 def _journal():
@@ -87,7 +171,8 @@ def start_watchdog(parent_pid):
     from .video_stream import console_python
     from pathlib import Path
 
-    return subprocess.Popen([console_python(), "-m", "jarvis_core.privacy_watchdog", str(int(parent_pid))],
+    args = [console_python(), "-m", "jarvis_core.privacy_watchdog", str(int(parent_pid)), _journal()["session"]]
+    return subprocess.Popen(args,
                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                             cwd=str(Path(__file__).resolve().parents[1]),
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -95,45 +180,75 @@ def start_watchdog(parent_pid):
 
 def turn_on(device="", channel="", parent_pid=None):
     """Hide the PC's screens. Returns status(); raises RuntimeError with the reason when it can't be done."""
-    import os
-
     from . import display_topology
 
-    if _journal().get("on"):
+    with _operation_lock():
+        previous = _journal()
+        if previous.get("on"):
+            return status()
+        supported, why = support()
+        if not supported:
+            raise RuntimeError(why)
+        audio = _restore_audio(previous.get("audio", []))
+        try:
+            endpoint, muted = _endpoint_mute()
+        except OSError:
+            endpoint = None
+        if endpoint is not None and all(entry["endpoint"] != endpoint for entry in audio):
+            audio.append({"endpoint": endpoint, "muted": muted})
+        data = {"on": True, "starting": True, "session": uuid4().hex, "audio": audio,
+                "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "device": device, "channel": channel}
+        _write(data)
+        try:
+            heartbeat()
+            start_watchdog(parent_pid or os.getpid())
+        except (OSError, RuntimeError):
+            _write({"on": False, "audio": audio})
+            raise
+        try:
+            if endpoint is not None:
+                _endpoint_mute(endpoint, True)
+            display_topology.apply_only_virtual()
+            _write({**data, "starting": False})
+        except (OSError, RuntimeError):
+            _turn_off(data, "Privacy Mode could not start", lock=False)
+            raise
+        state.audit("privacy_mode", "on", {"device": device, "channel": channel})
         return status()
-    supported, why = support()
-    if not supported:
-        raise RuntimeError(why)
-    display_topology.apply_only_virtual()  # checks itself and undoes the change if a physical screen stays on
-    _write({"on": True, "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "device": device, "channel": channel})
-    FOLDER.mkdir(parents=True, exist_ok=True)
-    HEARTBEAT.write_text(str(time.time()), encoding="utf-8")
-    start_watchdog(parent_pid or os.getpid())
-    state.audit("privacy_mode", "on", {"device": device, "channel": channel})
-    return status()
 
 
-def turn_off(reason="turned off", lock=True):
+def turn_off(reason="turned off", lock=True, *, session=None):
     """Bring the PC's screens back, then lock Windows. Safe to call when it is already off."""
+    with _operation_lock():
+        data = _journal()
+        if not data.get("on") or (session is not None and data.get("session") != session):
+            return status()
+        return _turn_off(data, reason, lock)
+
+
+def _turn_off(data, reason, lock):
     from . import display_topology
 
-    data = _journal()
-    if not data.get("on") or data.get("ending"):
-        return status()
-    # Say "ending" before the screens come back, so the watchdog doesn't take the returning screen for someone at
-    # the PC and end it a second time with the wrong reason (seen on hardware, 2026-11-28).
-    _write({**data, "ending": True})
-    code = display_topology.restore()
-    time.sleep(0.5)
+    _write({**data, "starting": False, "ending": True, "end_reason": reason})
     try:
-        back = display_topology.summary()["physical"]
-    except OSError:
-        back = []
-    if not back:  # the saved layout didn't bring a screen back: extend as a last resort
-        subprocess.run(["DisplaySwitch.exe", "/extend"], check=False,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    locked = lock_pc() if lock else False
-    _write({"on": False, "ended": time.strftime("%Y-%m-%dT%H:%M:%S"), "end_reason": reason})
+        code = display_topology.restore()
+        time.sleep(0.5)
+        try:
+            back = display_topology.summary()["physical"]
+        except OSError:
+            back = []
+        if not back:
+            subprocess.run(["DisplaySwitch.exe", "/extend"], check=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            try:
+                back = display_topology.summary()["physical"]
+            except OSError:
+                back = []
+    finally:
+        locked = lock_pc() if lock else False
+        audio = _restore_audio(data.get("audio", []))
+    _write({"on": False, "ended": time.strftime("%Y-%m-%dT%H:%M:%S"),
+            "end_reason": reason, "audio": audio})
     state.audit("privacy_mode", "off", {"reason": reason, "restore_code": code, "locked": locked,
                                         "screens_back": bool(back)})
     return status()
@@ -141,9 +256,11 @@ def turn_off(reason="turned off", lock=True):
 
 def recover():
     """At server start: if Jarvis stopped while private, bring the screens back and lock."""
-    data = _journal()
-    if data.get("on"):
-        _write({**data, "ending": False})  # also when Jarvis stopped half-way through ending it
-        turn_off("Jarvis restarted while Privacy Mode was on", lock=True)
-        return True
-    return False
+    with _operation_lock():
+        data = _journal()
+        if data.get("on"):
+            _turn_off(data, "Jarvis restarted while Privacy Mode was on", lock=True)
+            return True
+        if data.get("audio"):
+            _write({**data, "audio": _restore_audio(data["audio"])})
+        return False

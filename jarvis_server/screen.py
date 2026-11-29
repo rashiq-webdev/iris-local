@@ -228,6 +228,7 @@ async def screen_ws(websocket):
 
 
 TILES = 4010  # close code: use the tile stream instead (the other Windows account, too many viewers, no encoder)
+_VIDEO_STATS_INTERVAL = 2.0
 
 
 async def screen_video(websocket):
@@ -293,13 +294,24 @@ async def screen_video(websocket):
     level = {"index": floor, "lag": 0.1, "good_since": time.monotonic(), "key": True}
     inflight = deque()
     closed = anyio.Event()
+    window_since = None
+
+    def finish_window_wait(now):
+        nonlocal window_since
+        if window_since is not None:
+            session.timings.record(ack_window_wait=(now - window_since) * 1000)
+            window_since = None
 
     async def receive():
         try:
             while True:
                 message = await websocket.receive_text()
                 if message == "ack" and inflight:
-                    level["lag"] = level["lag"] * 0.7 + (time.monotonic() - inflight.popleft()) * 0.3
+                    now = time.monotonic()
+                    elapsed = now - inflight.popleft()
+                    finish_window_wait(now)
+                    level["lag"] = level["lag"] * 0.7 + elapsed * 0.3
+                    session.timings.record(ack_wait=elapsed * 1000)
                 elif message == "key":
                     level["key"] = True
         except (WebSocketDisconnect, RuntimeError):
@@ -307,9 +319,20 @@ async def screen_video(websocket):
         finally:
             closed.set()
 
+    async def publish_stats():
+        # Only one report can be pending. A slow text write never gates the capture loop.
+        while not closed.is_set():
+            await anyio.sleep(_VIDEO_STATS_INTERVAL)
+            try:
+                snapshot = await anyio.to_thread.run_sync(session.timings.snapshot)
+                await websocket.send_text(json.dumps({"type": "stats", **snapshot}))
+            except (OSError, RuntimeError, WebSocketDisconnect):
+                return
+
     stats = {"frames": 0, "encoder": "", "capture": "", "why": "viewer left"}
 
     async def send():
+        nonlocal window_since
         started = last_check = last_sent = time.monotonic()
         reason, code = "Live view stopped after 15 minutes. Tap Watch live to continue.", 4000
         while not closed.is_set():
@@ -341,8 +364,11 @@ async def screen_video(websocket):
                 level.update(index=level["index"] - 1, good_since=now, key=True)
                 await anyio.to_thread.run_sync(session.set_profile, ladder[level["index"]])
             if len(inflight) >= 3:
+                if window_since is None:
+                    window_since = time.monotonic()
                 if now - inflight[0] > 10:  # a lost ack: don't stall forever
                     inflight.clear()
+                    finish_window_wait(time.monotonic())
                     level["key"] = True
                 await anyio.sleep(0.005)
                 continue
@@ -368,17 +394,22 @@ async def screen_video(websocket):
                 continue
             header.update(profile=ladder[level["index"]], lag=round(level["lag"] * 1000))
             stats.update(frames=stats["frames"] + 1, encoder=header.get("encoder", ""), capture=header.get("capture", ""))
-            inflight.append(time.monotonic())
-            last_sent = time.monotonic()
             try:
-                await websocket.send_bytes(remote_screen.pack(header, payload))
+                packet = remote_screen.pack(header, payload)
+                last_sent = time.monotonic()
+                inflight.append(last_sent)  # an ACK may arrive while send_bytes is yielding
+                await websocket.send_bytes(packet)
             except (WebSocketDisconnect, RuntimeError):
                 break
+            session.timings.record(send=(time.monotonic() - last_sent) * 1000)
+            session.timings.sent()
+        finish_window_wait(time.monotonic())
         return reason, code
 
     try:
         async with anyio.create_task_group() as group:
             group.start_soon(receive)
+            group.start_soon(publish_stats)
             reason, code = await send()
             group.cancel_scope.cancel()
     finally:

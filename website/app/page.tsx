@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { FEATURES, STATE_LABEL } from "./features";
+import Screenshots from "./Screenshots";
 
 export default function Home() {
   const highlights = FEATURES.filter((feature) => feature.state === "verified").slice(0, 6);
@@ -38,6 +39,8 @@ export default function Home() {
         </div>
         <p className="mt-5"><Link href="/features/">All features, including experimental and upcoming ones →</Link></p>
       </section>
+
+      <Screenshots />
 
       <section aria-labelledby="principles" className="grid gap-4 py-10 sm:grid-cols-3">
         <h2 id="principles" className="sr-only">Principles</h2>

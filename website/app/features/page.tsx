@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { FEATURES, STATE_LABEL, type State } from "../features";
+import Screenshots from "../Screenshots";
 
 export const metadata: Metadata = { title: "Features" };
 
@@ -38,6 +39,8 @@ export default function Features() {
           </div>
         </section>
       ))}
+
+      <Screenshots />
     </>
   );
 }

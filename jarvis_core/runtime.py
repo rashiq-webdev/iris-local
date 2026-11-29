@@ -218,7 +218,7 @@ def pick_tools(tools, groups):
     return selected + ([status] if status.name not in names else [])
 
 
-SYSTEM_PROMPT = (
+BASE_SYSTEM_PROMPT = (
     "You are Jarvis, a local assistant that operates the user's Windows PC and Android phone. "
     "Do tasks by calling tools instead of explaining how. Use several tool calls in sequence when a task needs it, "
     "and check each result before the next step. Say an action happened only when a tool result confirms it. "
@@ -238,13 +238,31 @@ SYSTEM_PROMPT = (
     "you can do. Ask only when the request is truly ambiguous and the choice matters. Before saying something is "
     "done, confirm it with a tool result. If you can't finish, say exactly what is left. "
     "An Android emulator is not the user's phone. Keep answers short and keep units. "
-    "Time zone Asia/Kolkata. Now: {now}."
+    "Time zone Asia/Kolkata."
 )
+SYSTEM_PROMPT = BASE_SYSTEM_PROMPT + " Now: {now}."
 
 
 SPOKEN_STYLE = ("\n\nThis reply will be spoken aloud on a voice call. Answer in one to three short, natural sentences: "
                 "the key fact or result first, no lists, tables, markdown, emoji or links, and round numbers sensibly. "
                 "Give more detail only if the user asks for it.")
+
+
+def turn_prompts(prompt, context, active_skills, language, spoken, *, ollama, now):
+    """Build the system and user messages after routing has selected the permitted history."""
+    stamp = now.strftime("%A %d %B %Y %H:%M")
+    if ollama:
+        system = BASE_SYSTEM_PROMPT
+        prompt = f"Now: {stamp}.\n{prompt}"
+    else:
+        system = SYSTEM_PROMPT.format(now=stamp)
+    for skill in active_skills:
+        system += f"\n\nActive skill '{skill.name}':\n{skill.instructions}"
+    if language == "ta":
+        system += " Reply in Tamil."
+    if spoken:
+        system += SPOKEN_STYLE
+    return system, f"{context}\n{prompt}".strip() if context else prompt
 
 
 def followup_groups(groups):
@@ -314,15 +332,14 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                     and any(tool.name not in CLOUD_SAFE_TOOLS for tool in extra):
                 brain = "local"
             chosen = chosen + extra
+    ollama = False
     if brain == "cloud":
         models.ensure_cloud_allowed(settings, everything=cloud_for_all(settings))  # v2 5.4: on, and consent if all
         provider, cloud_model = cloud_choice(settings, spoken)
         engine, run_model = make_cloud_engine(cloud_model), cloud_model
-        if cloud_for_all(settings):  # the user's choice: every tool, and the whole conversation so far
-            full_prompt = f"{context}\n{prompt}".strip() if context else prompt
-        else:
+        if not cloud_for_all(settings):
             chosen = [tool for tool in chosen if tool.name in CLOUD_SAFE_TOOLS]
-            full_prompt = f"{cloud_context}\n{prompt}".strip() if cloud_context else prompt
+            context = cloud_context
     else:
         if deep:
             engine, run_model = models.make_colibri_engine(settings), settings["colibri_model"]
@@ -335,7 +352,9 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             if model == MODELS[0]:
                 model = everyday_model(settings)
             engine, run_model = make_engine(model, profile), model
-        full_prompt = f"{context}\n{prompt}".strip() if context else prompt
+            ollama = True
+            # Selection (including priority, caps and skill grants) is complete before presentation.
+            chosen = sorted(chosen, key=lambda tool: tool.name)
     broker.tools = {tool.name: tool for tool in chosen}
 
     class JarvisAgent(OrchestratorAgent):
@@ -345,13 +364,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 denial.content = f"Denied: {broker.last_denial}. Tell the user; do not work around it."
             return denial
 
-    system = SYSTEM_PROMPT.format(now=datetime.now(state.IST).strftime("%A %d %B %Y %H:%M"))
-    for skill in active_skills:
-        system += f"\n\nActive skill '{skill.name}':\n{skill.instructions}"
-    if language == "ta":
-        system += " Reply in Tamil."
-    if spoken:  # a voice call: the reply is read aloud, so keep it short (faster to think and to speak)
-        system += SPOKEN_STYLE
+    system, full_prompt = turn_prompts(prompt, context, active_skills, language, spoken,
+                                       ollama=ollama, now=datetime.now(state.IST))
     agent = JarvisAgent(
         engine, run_model, tools=[to_openjarvis(tool, broker) for tool in chosen], max_turns=MAX_TURNS,
         temperature=0.3, max_tokens=PROFILES[profile]["max_tokens"] if brain == "local" else 2048,

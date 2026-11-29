@@ -32,6 +32,9 @@ OUTBOUND = {
     "android_sms_draft": "message", "android_whatsapp_draft": "message", "draft_email": "body",
     "browser_type": "text", "claude_code_send": "message", "claude_code_start": "task",
 }
+# Actions on the owner's paired phones (Jarvis Connect tools): after untrusted content, always the owner's OK, even
+# with a standing grant and even for a link copied unchanged from the page; only words the owner typed are exempt.
+CONNECT_OUT = {"connect_send_text": "text", "connect_send_link": "url", "connect_ring": None, "connect_media": None}
 MCP_PREFIX = "mcp_"  # tools from MCP servers the user added (v2 7.2, mcp_client.py)
 
 
@@ -93,6 +96,14 @@ def needs_approval(tool_name, args, request_text, tainted, seen_urls=()):
         # Any argument of an outside server's tool can carry data off the PC, whatever risk the user gave it.
         return (f"after reading untrusted content ({', '.join(sorted(tainted))}), Jarvis wants to call the MCP "
                 f"tool {tool_name} with {json.dumps(args or {}, ensure_ascii=False)[:200]}")
+    if tainted and tool_name in CONNECT_OUT:
+        field = CONNECT_OUT[tool_name]
+        value = (args or {}).get(field, "") if field else ""
+        if field and user_gave(value, request_text):
+            return None
+        what = f" {str(value)[:200]!r}" if field else f" ({(args or {}).get('action', '')})"
+        return (f"after reading untrusted content ({', '.join(sorted(tainted))}), Jarvis wants to {tool_name} on "
+                f"phone {(args or {}).get('device', '')}{what}, which you didn't ask for in those words")
     if tainted and tool_name in PERSIST:
         value = (args or {}).get(PERSIST[tool_name], "")
         if user_gave(value, request_text):

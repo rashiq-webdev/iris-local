@@ -86,7 +86,7 @@ class AppShellActivity : ComponentActivity() {
                                 state = home, onTalk = ::talk,
                                 onAsk = { tab = Tab.AI },
                                 onPcScreen = { openClassic("screen") },
-                                onSetPaused = { post("/api/v1/pause", JSONObject().put("paused", it)) },
+                                onSetPaused = { post("/api/v1/control", JSONObject().put("action", if (it) "pause" else "resume")) },
                                 onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
                                 onRefresh = statusPoll::refresh,
                                 modifier = modifier,
@@ -229,7 +229,8 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun openClassic(tab: String) {
-        startActivity(Intent(this, MainActivity::class.java).putExtra("tab", tab))
+        MainActivity.internalTab = tab
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 
     private val capturePhoneScreen = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->

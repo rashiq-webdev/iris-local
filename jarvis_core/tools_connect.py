@@ -2,6 +2,7 @@
 from . import app_devices, connect_continuity, device_commands
 from .tooling import Assessment, ToolDef
 
+TEXT_MAX = 2000  # fits the Windows confirmation in full, with its wording (broker.DIALOG_MAX)
 PHONE = {"device": {"type": "string", "maxLength": 64, "description": "Phone ID from connect_phones"}}
 MEDIA_ACTIONS = ("play_pause", "next", "previous")
 RING_ACTIONS = {"start": "ring", "stop": "ring_stop"}
@@ -72,7 +73,7 @@ TOOLS = [
             lambda args: Assessment("consequential", f"Send this link to phone {args['device']}:\n{args['url']!r}",
                                     grant="connect_send"), ("connect",)),
     ToolDef("connect_send_text", "Queue text as a notification on a paired phone.", send_text,
-            {**PHONE, "text": {"type": "string", "maxLength": 5000}}, ("device", "text"),
+            {**PHONE, "text": {"type": "string", "maxLength": TEXT_MAX}}, ("device", "text"),
             lambda args: Assessment("consequential", f"Send this text to phone {args['device']}:\n{args['text']!r}",
                                     grant="connect_send"), ("connect",)),
     ToolDef("connect_ring", "Queue a command to start or stop ringing a paired phone.", ring,

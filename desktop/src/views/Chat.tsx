@@ -24,9 +24,14 @@ const LANGUAGES = [
   { id: "auto", label: "Auto" },
 ];
 
-function brainLabel(result: TurnResult): string {
-  const brain = result.brain as { label?: string; brain?: string } | undefined;
-  return brain?.label ?? (brain?.brain === "local" ? "Local" : "");
+const DEEP_STORAGE_KEY = "jarvis.chat.deep";
+
+function brainLabel(result: TurnResult): string | undefined {
+  const brain = result.brain as { label?: unknown; model?: unknown; brain?: unknown } | undefined;
+  for (const name of [brain?.label, brain?.model]) {
+    if (typeof name === "string" && name.trim()) return name.trim();
+  }
+  return brain?.brain === "local" ? "Local" : undefined;  // as before: a local reply without a model name
 }
 
 export default function Chat({ client, status }: { client: JarvisClient; status: Status | null }) {
@@ -38,7 +43,20 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
   const [speakReplies, setSpeakReplies] = useState(false);
-  const [deep, setDeep] = useState(false);  // this chat's requests go to the deep brain (Colibri) when ticked
+  const [deep, setDeep] = useState(() => {
+    try {
+      return window.sessionStorage.getItem(DEEP_STORAGE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(DEEP_STORAGE_KEY, String(deep));
+    } catch {
+      // The toggle still works for this view when storage is unavailable.
+    }
+  }, [deep]);
   const deepStatus = useCallback(async () => ({ running: (await client.deepBrain()).running }), [client]);
   const [lang, setLang] = useState("en");
   const recorder = useRef<Recorder | null>(null);

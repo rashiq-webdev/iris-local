@@ -31,6 +31,8 @@ def grants():
 
 
 MAX_PER_DEVICE = 50
+# While Jarvis is paused (emergency stop) only commands that end something are delivered.
+WHILE_PAUSED = {"ring_stop", "hangup"}
 
 _lock = threading.Lock()
 _queues = {}
@@ -57,14 +59,19 @@ def take(device_id, now=None):
     """The device's commands that are still fresh and still allowed (each kind's grant, checked now)."""
     from . import app_devices
 
+    from . import state
+
     now = now or time.time()
     with _lock:
         items = list(_queues.pop(device_id, ()))
+    paused = state.paused()
     out = []
     allowed = {}
     for item in items:
         if item["_expires"] < now:
             continue
+        if paused and item["type"] not in WHILE_PAUSED:
+            continue  # emergency stop: dropped, not held (it must not go off after Resume either)
         grant = KINDS[item["type"]][0]
         if grant not in allowed:
             allowed[grant] = app_devices.allowed(device_id, grant)

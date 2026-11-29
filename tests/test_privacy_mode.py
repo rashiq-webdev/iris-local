@@ -15,13 +15,14 @@ from tests.test_core import IsolatedState  # noqa: E402
 
 LOCAL = ("127.0.0.1", 50123)
 VIRTUAL = {"name": "VDD by MTT", "virtual": True, "source": (0, 1, 0)}
-PANEL = {"name": "Panel", "virtual": False, "source": (0, 1, 0)}
+PANEL = {"name": "Panel", "virtual": False, "source": (0, 1, 0), "x": 0, "y": 0, "w": 1920, "h": 1080}
 
 
 def layout(virtual=True, physical=True):
-    paths = ([VIRTUAL] if virtual else []) + ([PANEL] if physical else [])
+    physical_paths = [PANEL] if physical is True else physical or []
+    paths = ([VIRTUAL] if virtual else []) + physical_paths
     return {"paths": paths, "virtual": [p for p in paths if p["virtual"]],
-            "physical": [p for p in paths if not p["virtual"]], "duplicated": virtual and physical}
+            "physical": physical_paths, "duplicated": len({p["source"] for p in paths}) < len(paths)}
 
 
 class Fake(IsolatedState):
@@ -29,6 +30,9 @@ class Fake(IsolatedState):
         super().setUp()
         folder = self.root / "connect"
         self.screen = {"virtual": True, "physical": True}
+        self.saved = [PANEL]
+        self.connected = {PANEL["name"]}
+        self.muted = False
         self.calls = []
 
         def apply():
@@ -38,8 +42,14 @@ class Fake(IsolatedState):
 
         def restore():
             self.calls.append("restore")
-            self.screen["physical"] = True
+            self.screen["physical"] = [path for path in self.saved if path["name"] in self.connected]
             return 0
+
+        def endpoint_mute(endpoint=None, muted=None):
+            if endpoint is None:
+                return "speakers", self.muted
+            self.assertEqual(endpoint, "speakers")
+            self.muted = muted
 
         for patch in (mock.patch.object(privacy_mode, "FOLDER", folder),
                       mock.patch.object(privacy_mode, "JOURNAL", folder / "privacy.json"),
@@ -50,6 +60,8 @@ class Fake(IsolatedState):
                       mock.patch.object(privacy_mode, "lock_pc", side_effect=lambda: self.calls.append("lock") or True),
                       mock.patch.object(privacy_mode, "start_watchdog",
                                         side_effect=lambda pid: self.calls.append("watchdog")),
+                      mock.patch.object(privacy_mode, "_endpoint_mute", side_effect=endpoint_mute),
+                      mock.patch.object(privacy_mode.subprocess, "run"),
                       mock.patch.object(privacy_mode.time, "sleep")):
             patch.start()
             self.addCleanup(patch.stop)
@@ -77,7 +89,7 @@ class ModeTests(Fake):
     def test_on_then_off_restores_and_locks(self):
         status = privacy_mode.turn_on("dev1", "phone")
         self.assertTrue(status["on"])
-        self.assertEqual(self.calls, ["apply", "watchdog"])
+        self.assertEqual(self.calls, ["watchdog", "apply"])
         self.assertLess(privacy_mode.heartbeat_age(), 5)
         status = privacy_mode.turn_off("turned off from phone")
         self.assertFalse(status["on"])
@@ -187,8 +199,12 @@ class RouteTests(Fake):
         on = desk.post("/api/v1/connect/privacy", json={"on": True, "confirmed": True}, headers=auth)
         self.assertEqual(on.status_code, 200, on.text)
         self.assertTrue(on.json()["on"])
+        state.pause()
+        self.addCleanup(state.resume)
+        self.screen["virtual"] = False
         off = desk.post("/api/v1/connect/privacy", json={"on": False}, headers=auth)
         self.assertEqual(off.status_code, 200)
+        self.assertFalse(off.json()["on"])
         self.assertEqual(self.calls[-2:], ["restore", "lock"])
 
     def test_unsupported_is_said_plainly(self):

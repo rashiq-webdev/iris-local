@@ -26,11 +26,26 @@ def terminal_confirm(summary):
     return input().strip() == "YES"
 
 
+DIALOG_MAX = 3000  # characters a Windows message box shows reliably
+
+
+def audit_args(name, args):
+    """Tool arguments as written to the audit log: a link sent to a phone keeps only its host (a reset or download
+    token in the path or query must not live on in the log)."""
+    if name == "connect_send_link" and isinstance(args, dict) and "url" in args:
+        from urllib.parse import urlsplit
+
+        return {**args, "url": urlsplit(str(args["url"])).hostname or ""}
+    return args
+
+
 def dialog_confirm(summary):
     """Native Windows message box owned by the Jarvis process. Defaults to No."""
     flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000  # YESNO | WARNING | DEFBUTTON2 | TOPMOST | SETFOREGROUND
     text = f"{summary}\n\nAllow Jarvis to do this?"
-    return ctypes.windll.user32.MessageBoxW(None, text[:3000], "Jarvis approval", flags) == 6
+    if len(text) > DIALOG_MAX:  # never approve what the owner can't see in full
+        return False
+    return ctypes.windll.user32.MessageBoxW(None, text, "Jarvis approval", flags) == 6
 
 
 class Broker:
@@ -109,7 +124,8 @@ class Broker:
         state.bind_request(self.cancel)  # this thread works for the broker's request (it may be a worker thread)
         allowed, reason = self.decide(name, args)
         state.audit("approval", "allowed" if allowed else "denied",
-                    {"tool": name, "args": args, "reason": reason, "channel": self.channel, "mode": self.mode})
+                    {"tool": name, "args": audit_args(name, args), "reason": reason, "channel": self.channel,
+                     "mode": self.mode})
         if allowed:
             with self._lock:
                 self._approved.append((name, json.dumps(args, sort_keys=True)))

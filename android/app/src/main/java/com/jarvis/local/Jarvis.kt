@@ -90,7 +90,16 @@ object Jarvis {
         cookie: String? = null,
         timeoutMs: Int = 30_000,
     ): Reply {
-        val pc = base
+        // The address and the key are read together, under the lock setAddress holds: a key read before the owner
+        // changed the PC address is never sent to the new PC (setAddress clears the key).
+        val pc = synchronized(this) {
+            val current = base
+            val context = appContext
+            if (deviceKey != null && context != null && deviceKey(context) != deviceKey) {
+                throw java.io.IOException("The PC address changed. Sign in again.")
+            }
+            current
+        }
         if (pc.isEmpty()) throw java.io.IOException("Set the PC address first")
         if (deviceKey != null && cookie == null) {
             val lan = LanClient.current(appContext)  // only after ConnectSync.probe checked it on this Wi-Fi

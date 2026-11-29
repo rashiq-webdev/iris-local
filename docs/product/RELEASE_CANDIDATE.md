@@ -11,6 +11,18 @@ python scripts/prepare_release.py <installer.exe> <app-release.apk> <app-release
 
 Use the Android SDK build-tools copy of `aapt.exe`. Keep the three original build files with the generated metadata when checking the candidate.
 
+## Automated checks
+
+Run from the repository root with the Jarvis Python environment, Desktop dependencies available, and `JAVA_HOME` and `ANDROID_HOME` set.
+
+```powershell
+python scripts/acceptance_check.py --report <report.md> <installer.exe> <app-release.apk> <app-release.aab> <release-folder> <unpacked-desktop-payload>
+```
+
+Use `--list <private-list>` to override the privacy scanner's default list. The command exits with status 1 if any check fails or is skipped. Keep the report with the manual results below.
+
+## Manual checks
+
 | Check | Acceptance criteria | Result |
 |---|---|---|
 | Desktop install | Install the NSIS candidate on clean Windows. Launch from Start and confirm the Desktop app opens and connects after setup. Record prompts and any prerequisites. | |

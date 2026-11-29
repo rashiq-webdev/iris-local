@@ -319,16 +319,21 @@ class VideoTimings:
             elapsed = min(now - self._started, self.WINDOW_SECONDS)
             self._trim(self._sent, now)
             fps = round(len(self._sent) / elapsed, 2) if elapsed > 0 else 0.0
-            stages = {}
+            recent = {}
             for stage, samples in self._samples.items():
                 self._trim(samples, now)
-                values = sorted(value for _, value in samples)
-                count = len(values)
-                stages[stage] = {
-                    "samples": count,
-                    "p50": round(values[math.ceil(count * .50) - 1], 2) if count else None,
-                    "p95": round(values[math.ceil(count * .95) - 1], 2) if count else None,
-                }
+                recent[stage] = tuple(samples)
+
+        # Recording can continue while the reporting thread computes percentiles.
+        stages = {}
+        for stage, samples in recent.items():
+            values = sorted(value for _, value in samples)
+            count = len(values)
+            stages[stage] = {
+                "samples": count,
+                "p50": round(values[math.ceil(count * .50) - 1], 2) if count else None,
+                "p95": round(values[math.ceil(count * .95) - 1], 2) if count else None,
+            }
         return {"window_seconds": self.WINDOW_SECONDS, "fps": fps, "stages_ms": stages}
 
 

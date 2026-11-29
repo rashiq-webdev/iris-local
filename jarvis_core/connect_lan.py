@@ -37,6 +37,9 @@ CLOSED = ("/login", "/local-login", "/app/login", "/app/register", "/api/v1/sess
 OPEN = {("POST", "/connect/pair"), ("GET", "/api/v1/health")}  # no device key needed
 REFUSED_HEADERS = (b"authorization", b"cookie", b"x-forwarded-for", b"forwarded", b"tailscale-user-login",
                    b"tailscale-user-name", b"x-real-ip")
+_PRIVATE_IPV4 = tuple(ipaddress.IPv4Network(block) for block in
+                      ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
+_PRIVATE_IPV6 = ipaddress.IPv6Network("fc00::/7")
 
 _state = {"server": None, "task": None, "zeroconf": None, "error": "", "port": 0, "addresses": []}
 
@@ -109,7 +112,9 @@ def private_address(host):
         return False
     if address.version == 6 and address.ipv4_mapped:
         address = address.ipv4_mapped
-    return address.is_private and not (address.is_loopback or address.is_link_local or address.is_unspecified)
+    if address.version == 4:
+        return any(address in network for network in _PRIVATE_IPV4)
+    return address in _PRIVATE_IPV6
 
 
 _profile_cache = {"at": -1e9, "addresses": [], "busy": False}
@@ -202,7 +207,57 @@ class LanGuard:
 
             marked["jarvis_device_ok"] = True
             app_devices.mark_seen(why[1], "lan")
+            if kind == "websocket":
+                return await self._websocket(marked, receive, send, why[1])
         return await self.app(marked, receive, send)
+
+    async def _websocket(self, scope, receive, send, device_id):
+        from . import app_devices
+
+        key = dict(scope["headers"])[b"x-jarvis-device"].decode("latin-1")
+        finished = False
+
+        class DeviceRemoved(Exception):
+            pass
+
+        def check_device():
+            item = app_devices.device(key)
+            if not item or item["id"] != device_id or not item.get("public_key"):
+                raise DeviceRemoved
+
+        async def checked_receive():
+            nonlocal finished
+            message = await receive()
+            if message["type"] == "websocket.disconnect":
+                finished = True
+            return message
+
+        async def checked_send(message):
+            nonlocal finished
+            if message["type"] == "websocket.close" or (
+                    message["type"] == "websocket.http.response.body" and not message.get("more_body")):
+                finished = True
+            await send(message)
+
+        # The registry is read from disk, so it's checked once a second, not per message (a video stream sends
+        # many frames a second): a removed device is cut off within about a second.
+        task = asyncio.create_task(self.app(scope, checked_receive, checked_send))
+        try:
+            while True:
+                done, _ = await asyncio.wait((task,), timeout=1)
+                if done:
+                    return task.result()
+                if not finished:
+                    check_device()
+        except DeviceRemoved:
+            task.cancel()
+            if not finished:
+                await send({"type": "websocket.close", "code": 4403})
+        finally:
+            if not task.done():
+                task.cancel()
+                with contextlib.suppress(asyncio.CancelledError, DeviceRemoved):
+                    await task
 
     @staticmethod
     def refusal(scope):
@@ -211,7 +266,7 @@ class LanGuard:
         if not private_address(client[0]):
             return 403, "Only devices on this home network."
         local = (scope.get("server") or ("", 0))[0]
-        if local not in home_addresses():
+        if not private_address(local) or local not in home_addresses():
             return 403, "This network isn't a Private network in Windows."
         headers = dict(scope.get("headers") or [])
         if any(name in headers for name in REFUSED_HEADERS):
@@ -220,7 +275,7 @@ class LanGuard:
         if any(path == closed or (closed.endswith("/") and path.startswith(closed)) for closed in CLOSED):
             return 403, "Not on the local network connection."
         method = scope.get("method", "GET") if scope.get("type") == "http" else "GET"
-        if (method, path) in OPEN:
+        if scope.get("type") == "http" and (method, path) in OPEN:
             return None
         key = headers.get(b"x-jarvis-device", b"").decode("latin-1")
         if not key:

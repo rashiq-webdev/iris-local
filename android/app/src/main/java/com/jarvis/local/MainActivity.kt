@@ -21,7 +21,16 @@ import kotlin.concurrent.thread
  * its own device key and signs itself in with it (web sign-ins end whenever the PC's server restarts).
  */
 class MainActivity : Activity() {
-    companion object { private const val SPEECH_REQUEST = 41; private const val FILE_REQUEST = 42; private const val MIRROR_REQUEST = 43 }
+    companion object {
+        private const val SPEECH_REQUEST = 41; private const val FILE_REQUEST = 42; private const val MIRROR_REQUEST = 43
+
+        /** A tab asked for by this app's own native screens. In memory, never an intent extra: MainActivity is the
+         *  exported launcher, so another app could add an extra (e.g. "screen" would start live viewing). */
+        @Volatile internal var internalTab: String? = null
+
+        internal fun takeTab(): String? = internalTab.also { internalTab = null }
+            ?.takeIf { it == "screen" || it == "pc" || it == "home" }
+    }
     private var fileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
     private lateinit var web: WebView
     private var registering = false
@@ -31,7 +40,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingTab = requestedTab(intent)
+        pendingTab = takeTab()
         // Test builds only: lets the PC inspect this page (chrome://inspect) to check touch gestures.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this)
@@ -268,7 +277,7 @@ class MainActivity : Activity() {
         }
         LanClient.load(this)
         if (Jarvis.hasAddress) openAndOfferPairing()
-        if (intent?.getStringExtra("card_test") == "1") sendToService(JarvisService.CARD_TEST)
+        if (BuildConfig.DEBUG && intent?.getStringExtra("card_test") == "1") sendToService(JarvisService.CARD_TEST)
         // The PIN sign-in happens inside the page without loading a new one, so keep checking until registered.
         val handler = android.os.Handler(mainLooper)
         handler.post(object : Runnable {
@@ -459,14 +468,12 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handlePairIntent(intent)
-        requestedTab(intent)?.let {
+        takeTab()?.let {
             pendingTab = it
             openPendingTab()
         }
     }
 
-    private fun requestedTab(intent: Intent?): String? =
-        intent?.getStringExtra("tab")?.takeIf { it == "screen" || it == "pc" || it == "home" }
 
     private fun openPendingTab() {
         val tab = pendingTab ?: return
@@ -534,16 +541,27 @@ class MainActivity : Activity() {
                 val body = JSONObject().put("code", code).put("secret", secret)
                     .put("name", "${Build.MANUFACTURER} ${Build.MODEL}").put("type", if (tablet) "tablet" else "phone")
                     .put("public_key", DeviceIdentity.publicKey()).toString().toByteArray()
+                val pc = Jarvis.base
                 val reply = Jarvis.call("/connect/pair", "POST", body)
                 val answer = try { JSONObject(reply.body) } catch (_: Exception) { JSONObject() }
                 if (reply.status == 200) {
-                    Jarvis.saveDeviceKey(this, answer.getString("device_key"))
-                    LanClient.update(this) { data ->
-                        data.put("identity", "pinned")
-                        data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")  // a new PC: ask it
+                    // The PC address may have changed while this was in flight: a key from the old PC is never kept
+                    // (it would be sent to the new one).
+                    val kept = synchronized(Jarvis) {
+                        if (pc != Jarvis.base) false else {
+                            Jarvis.saveDeviceKey(this, answer.getString("device_key"))
+                            LanClient.update(this) { data ->
+                                data.put("identity", "pinned")
+                                data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")  // a new PC: ask it
+                            }
+                            true
+                        }
                     }
-                    runOnUiThread { openJarvis() }
-                    "Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}"
+                    if (!kept) "The PC address changed while pairing. Pair again."
+                    else {
+                        runOnUiThread { openJarvis() }
+                        "Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}"
+                    }
                 } else answer.optString("error", "Pairing didn't work (${reply.status}).")
             } catch (_: Exception) {
                 "Couldn't reach the PC. Check that Tailscale or the home Wi-Fi is on, then try again."

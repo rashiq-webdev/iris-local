@@ -16,12 +16,21 @@ SETTINGS = {
     "OLLAMA_CONTEXT_LENGTH": "4096",
     "OLLAMA_NUM_PARALLEL": "1",
     "OLLAMA_MAX_LOADED_MODELS": "1",
-    "OLLAMA_KEEP_ALIVE": "5m",
+    "OLLAMA_KEEP_ALIVE": os.environ.get("OLLAMA_KEEP_ALIVE") or "5m",
     # Flash attention + an 8-bit context cache: about half the GPU memory per token of context, so the model keeps
     # more of the conversation and tool results in view without spilling off the GPU next to the speech models.
     "OLLAMA_FLASH_ATTENTION": "1",
     "OLLAMA_KV_CACHE_TYPE": "q8_0",
 }
+
+
+def request_keep_alive():
+    """Ollama accepts numeric seconds or a duration string in a chat request."""
+    value = SETTINGS["OLLAMA_KEEP_ALIVE"]
+    try:
+        return int(value)
+    except ValueError:
+        return value
 
 
 def command():
