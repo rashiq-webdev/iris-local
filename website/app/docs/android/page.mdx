@@ -2,25 +2,25 @@
 
 ## Get the app
 
-Until the public beta, the app is built from source (see [Build from source](/docs/building/)) and installed on your
-phone. The public beta will offer a signed APK on the [Download](/download/) page.
+The companion app requires Android 8 or later. Builds will be available from GitHub Releases in the
+[Jarvis repository](https://github.com/rashiq-webdev/jarvis) when the first beta is published. Until then, see [Build from source](/docs/building/).
 
 ## Pair with your PC
 
-1. In Jarvis Desktop, open **My devices** and choose **Pair a new device**.
-2. In the phone app, enter the code or scan the QR code. The phone gets its own key, kept in the Android Keystore.
-3. Choose what this phone may do. New abilities start off; you can change or revoke them at any time.
+1. In Jarvis Desktop, open **My devices > Pair** for this PC's address and the setup steps.
+2. Connect the PC and phone to your own [Tailscale](https://tailscale.com) network. On the PC, run
+   `.\scripts\remote-call.ps1 Enable` to make Jarvis reachable only on that network.
+3. In the phone app's setup, enter the PC's address. Enter the 6-digit pairing code or scan the QR code shown in Jarvis Desktop.
+4. In **My devices**, switch on the abilities you want to give the phone. Each device gets only the abilities you enable for it.
 
-> Being finished: pairing with a code or QR code is built but still being tested on real phones, and today the app is
-> built for one PC address. The public beta will pair any PC from the app itself.
-
-The phone reaches your PC over your own [Tailscale](https://tailscale.com) network, or directly on your home Wi-Fi when
-you turn on **Local network connection** in My devices.
+Depending on the abilities you enable, you can view either device's screen on the other, access files from shared folders,
+share links, text and clipboard contents, ring a device or control media. You can also see phone notifications and place
+calls from the PC.
 
 ## Permissions the app asks for
 
-Each is asked for only when you use the feature that needs it: the microphone for "Hey Jarvis", notification access to
-show your notifications on the PC, screen capture to mirror the phone, and accessibility to let the PC tap on the phone.
+The microphone is for “Hey Jarvis”. Notification access lets the app show phone notifications on the PC.
+Screen capture lets the app show the phone screen on the PC.
 
 Some phone makers stop background apps to save battery. Allow Jarvis to run in the background so the wake word and the
 connection keep working.
