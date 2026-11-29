@@ -38,6 +38,7 @@ internal class PhoneOverview(
             val settings: Settings?
                 get() = permission.settings.takeUnless { allowed }
         }
+        data object CheckForUpdates : Row
     }
 
     data class Section(val title: String, val rows: List<Row>)
@@ -57,6 +58,10 @@ internal class PhoneOverview(
         Section(
             "Android permissions",
             permissions.map { (permission, allowed) -> Row.PermissionState(permission, allowed) },
+        ),
+        Section(
+            "App updates",
+            listOf(Row.CheckForUpdates),
         ),
     )
 }

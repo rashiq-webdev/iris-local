@@ -38,6 +38,7 @@ call the same code.
     POST /api/v1/settings/grants {"grants": [...]}                   standing approvals (only the grantable ones)
     GET  /api/v1/settings/keys  which of the user's keys are stored (never the keys) and the Claude endpoint;
                                 POST {"action": "set"|"remove"|"endpoint", "name"?, "value"?, "url"?} (this PC only)
+    GET  /api/v1/updates        check GitHub for a release on request (Desktop on this PC only)
     GET  /api/v1/health         {"ok", "api": 1} (no sign-in; for the app's first-run check)
     WS   /api/v1/events         first message {"session"}; then {"type": "status", ...} whenever something changes
 """
@@ -64,6 +65,21 @@ DESKTOP_SESSION_SECONDS = 7 * 24 * 3600
 
 async def health(request):
     return JSONResponse({"ok": True, "api": API_VERSION, "build": srv.page_build()})
+
+
+async def check_updates(request):
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc or not web.bearer(request):
+        return _error("Updates can only be checked from Jarvis Desktop on this PC.", 403)
+    if request.method != "GET":
+        return JSONResponse({"error": "Use GET to check for updates."}, status_code=405, headers={"Allow": "GET"})
+    from jarvis_core import updates
+
+    result = await anyio.to_thread.run_sync(updates.check)
+    if "error" in result:
+        return _error(result["error"], 502)
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
 async def session(request):
@@ -1239,6 +1255,7 @@ A = "assistant"  # the grant a paired device needs for these read routes (Connec
 
 ROUTES = [
     Route("/api/v1/health", health), Route("/api/v1/session", session, methods=["POST"]),
+    Route("/api/v1/updates", web.needs(A, check_updates)),
     Route("/api/v1/status", web.needs(A, status)), Route("/api/v1/chat", chat, methods=["POST"]),
     Route("/api/v1/chat/stream", chat_stream, methods=["POST"]), Route("/api/v1/chat/stop", chat_stop, methods=["POST"]),
     Route("/api/v1/voice", speak, methods=["POST"]), Route("/api/v1/voice/more", web.needs(A, speak_more)),

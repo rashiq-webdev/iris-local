@@ -96,12 +96,12 @@ class WakeDecisionTest {
     }
 
     @Test
-    fun withoutAPersonalModelLiveKitDecidesAndOnlyAClearOneShowsTheCardAtOnce() {
+    fun withoutAPersonalModelLiveKitDecidesAndShowsTheCardAtOnce() {
         val decision = WakeDecision()
         val clear = decision.step(0.0f, 0.8f, 1_000, 0.2f, false, true, 0L)
         assertTrue(clear.woke && !clear.quiet)
         val soft = WakeDecision().step(0.0f, 0.55f, 1_000, 0.2f, false, true, 0L)
-        assertTrue(soft.woke && soft.quiet)  // listens first, shows the card when speech is heard
+        assertTrue(soft.woke && !soft.quiet)  // no silent listening: it lost requests said in the same breath
         assertFalse(WakeDecision().step(0.0f, 0.45f, 1_000, 0.2f, false, true, 0L).woke)
     }
 

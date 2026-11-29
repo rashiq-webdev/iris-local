@@ -30,6 +30,7 @@ class PhoneOverviewTest {
                     listOf(Row.Toggle(Switch.CALLS, true), Row.Toggle(Switch.NOTIFICATIONS, false)),
                 ),
                 Section("Android permissions", emptyList()),
+                Section("App updates", listOf(Row.CheckForUpdates)),
             ),
             sections,
         )
@@ -45,7 +46,7 @@ class PhoneOverviewTest {
         ).sections()
 
         assertEquals(Row.Status("Paired with PC", "Not paired"), sections.first().rows.first())
-        val rows = sections.last().rows.map { it as Row.PermissionState }
+        val rows = sections.first { it.title == "Android permissions" }.rows.map { it as Row.PermissionState }
         assertEquals(listOf(Permission.MICROPHONE, Permission.PHONE_CONTROL), rows.map { it.permission })
         assertEquals(listOf(null, Settings.ACCESSIBILITY), rows.map { it.settings })
     }

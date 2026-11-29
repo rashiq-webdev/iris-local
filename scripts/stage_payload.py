@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 INCLUDE = [
     "*.py", "voice_call.html", "jarvis_core/*.py", "jarvis_server/*.py", "jarvis_skills/*/SKILL.md",
     "skills/*/SKILL.md", "skills/*/README.md", "skills/*/scripts/*.py", "skills/*/*.example.json",
-    "static/*", "static/**/*", "config/config.example.toml", "requirements/*.txt", "requirements/*.json", "requirements.lock",
+    "static/*", "static/**/*", "config/config.example.toml", "VERSION", "requirements/*.txt", "requirements/*.json", "requirements.lock",
     "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "SECURITY.md", "README.md",
     # The scripts a user runs after installing
     "scripts/install.ps1", "scripts/jarvis-settings.ps1", "scripts/jarvis.ps1", "scripts/remote-call.ps1",

@@ -43,16 +43,52 @@ if (-not $SkipAndroid) {
             New-Item -ItemType Directory -Force (Split-Path $llamaLink) | Out-Null
             New-Item -ItemType Junction -Path $llamaLink -Target $llamaReal | Out-Null
         }
-        # -PjarvisUrl= (empty) overrides local.properties: the public APK carries no PC address.
+        # Signed when the release key exists (scripts/android_signing.py): its details go to Gradle in the
+        # environment for this build only, from a temporary file that is deleted at once; never printed.
+        $signed = $false
+        $envFile = Join-Path $env:TEMP "jarvis-signing-$PID.txt"
+        $env:JARVIS_SIGNING_ENV_FILE = $envFile
         $ErrorActionPreference = 'Continue'
-        .\gradlew.bat assembleRelease -PjarvisUrl= "-PllamaSrc=$llamaLink" 2>&1 | ForEach-Object { "$_" }
+        & $python (Join-Path $repo 'scripts\android_signing.py') env 2>$null | Out-Null
         $ErrorActionPreference = 'Stop'
-        if ($LASTEXITCODE -ne 0) { throw "gradle assembleRelease failed ($LASTEXITCODE)" }
+        Remove-Item Env:JARVIS_SIGNING_ENV_FILE
+        if (Test-Path -LiteralPath $envFile) {
+            $keystore, $alias, $password = Get-Content -LiteralPath $envFile
+            Remove-Item -LiteralPath $envFile -Force
+            $env:JARVIS_KEYSTORE = $keystore; $env:JARVIS_KEY_ALIAS = $alias; $env:JARVIS_KEYSTORE_PASSWORD = $password
+            $signed = $true
+        } else {
+            Write-Output 'No Android release key (python scripts\android_signing.py create): the APK stays unsigned.'
+        }
+        try {
+            # -PjarvisUrl= (empty) overrides local.properties: the public APK carries no PC address.
+            # bundleRelease: the AAB for Google Play, signed with the same key.
+            $ErrorActionPreference = 'Continue'
+            .\gradlew.bat assembleRelease bundleRelease -PjarvisUrl= "-PllamaSrc=$llamaLink" 2>&1 | ForEach-Object { "$_" }
+            $ErrorActionPreference = 'Stop'
+            if ($LASTEXITCODE -ne 0) { throw "gradle assembleRelease bundleRelease failed ($LASTEXITCODE)" }
+        } finally {
+            Remove-Item Env:JARVIS_KEYSTORE, Env:JARVIS_KEY_ALIAS, Env:JARVIS_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
+        }
     } finally { Pop-Location }
-    $build = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\android-build\app\outputs\apk\release'
-    $outputs += Get-ChildItem (Join-Path $build '*.apk') | ForEach-Object FullName
+    $build = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\android-build\app\outputs'
+    $apks = Get-ChildItem (Join-Path $build 'apk\release\*.apk') | ForEach-Object FullName
+    $outputs += $apks
+    $outputs += Get-ChildItem (Join-Path $build 'bundle\release\*.aab') -ErrorAction SilentlyContinue | ForEach-Object FullName
+    if ($signed) {
+        # The signature must check out with Android's own tool before anything is called signed.
+        $apksigner = Get-ChildItem (Join-Path $env:ANDROID_HOME 'build-tools') -Recurse -Filter apksigner.bat |
+            Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+        foreach ($apk in $apks) {
+            $ErrorActionPreference = 'Continue'
+            & $apksigner verify --print-certs $apk 2>&1 | Select-String 'Signer #1 certificate DN' | ForEach-Object { "$_" }
+            $code = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($code -ne 0) { throw "apksigner could not verify $apk" }
+        }
+    }
 }
 
 & $python (Join-Path $repo 'scripts\check_release_privacy.py') @outputs
 if ($LASTEXITCODE -ne 0) { throw 'Personal values found in the release files (see above). Nothing is ready to publish.' }
-Write-Output 'Release files built and checked: no personal values found. Not signed, not published.'
+Write-Output 'Release files built and checked: no personal values found. Not published.'

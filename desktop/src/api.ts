@@ -3,6 +3,7 @@
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
 import type { CallsOverview, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, PrivacyStatus, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { UpdateCheck } from "./types";
 
 export const BASE = "http://127.0.0.1:8765";
 
@@ -83,6 +84,10 @@ export class JarvisClient {
 
   status(): Promise<Status> {
     return this.request<Status>("/api/v1/status");
+  }
+
+  checkUpdates(): Promise<UpdateCheck> {
+    return this.request<UpdateCheck>("/api/v1/updates", { cache: "no-store" });
   }
 
   keys(): Promise<KeysStatus> {
@@ -512,6 +517,49 @@ export class JarvisClient {
       method: "POST",
       body: JSON.stringify(body),
     });
+  }
+
+  listFiles(share: string, path: string) {
+    const query = new URLSearchParams({ share, path });
+    return this.request<{ items: { name: string; dir: boolean; size: number; modified: number; hidden: boolean; cloud: boolean }[] }>(
+      `/api/v1/connect/files/list?${query}`,
+    );
+  }
+
+  deleteFile(share: string, path: string) {
+    return this.request<{ ok: boolean }>("/api/v1/connect/files/change", {
+      method: "POST",
+      body: JSON.stringify({ op: "delete", share, path, confirmed: true }),
+    });
+  }
+
+  async uploadFile(share: string, dir: string, file: File) {
+    const base = "/api/v1/connect/files/upload";
+    const { id, offset: start } = await this.request<{ id: string; offset: number }>(base, {
+      method: "POST",
+      body: JSON.stringify({ share, dir, name: file.name, size: file.size }),
+    });
+    const upload = `${base}/${encodeURIComponent(id)}`;
+    try {
+      let offset = start;
+      while (offset < file.size) {
+        const end = Math.min(file.size, offset + 1024 * 1024);
+        const chunk = await this.request<{ offset: number }>(`${upload}/chunk?offset=${offset}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/octet-stream" },
+          body: file.slice(offset, end),
+        });
+        if (chunk.offset !== end) throw new Error("Unexpected upload offset.");
+        offset = chunk.offset;
+      }
+      await this.request<{ ok: boolean }>(`${upload}/finish`, {
+        method: "POST",
+        body: JSON.stringify({ conflict: "rename" }),
+      });
+    } catch (error) {
+      await this.request(`${upload}/cancel`, { method: "POST" }).catch(() => undefined);
+      throw error;
+    }
   }
 
   /** Phone access over the user's own Tailscale: this PC's address for the phone's setup, or what to set up. */

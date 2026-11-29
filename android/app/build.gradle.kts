@@ -10,13 +10,37 @@ android {
     namespace = "com.jarvis.local"
     compileSdk = 35
 
+    // Release signing (launch brief D4): only when scripts/build-release.ps1 passes the key in the environment
+    // (scripts/android_signing.py keeps it outside the repository, its password in Windows Credential Manager).
+    // Without it the release APK is unsigned, as before; debug builds always use the debug key.
+    val signingFile = System.getenv("JARVIS_KEYSTORE")
+    signingConfigs {
+        if (signingFile != null) {
+            create("release") {
+                storeFile = file(signingFile)
+                storePassword = System.getenv("JARVIS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("JARVIS_KEY_ALIAS")
+                keyPassword = System.getenv("JARVIS_KEYSTORE_PASSWORD")
+            }
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            if (signingFile != null) signingConfig = signingConfigs.getByName("release")
+        }
+    }
+
     defaultConfig {
         ndk { abiFilters += listOf("arm64-v8a") }  // phones only: keeps ONNX Runtime from adding ~60 MB
         applicationId = "com.jarvis.local"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // One version for every part of Jarvis: the repository's VERSION file (tests/test_version.py checks the others).
+        // versionCode from it (2.0.0 -> 20000), so each release installs over the last.
+        val release = rootProject.file("../VERSION").readText().trim()
+        val (major, minor, patch) = release.split(".").map { it.toInt() }
+        versionCode = major * 10_000 + minor * 100 + patch
+        versionName = release
         // The Jarvis PC on your Tailscale network (HTTPS, tailnet-only): `jarvis.url=https://<your-pc>.<tailnet>.ts.net`
         // in android/local.properties (not committed), or -PjarvisUrl=... on the command line. `-PjarvisUrl=` (empty)
         // builds without an address even when local.properties has one: public builds (scripts/build-release.ps1).

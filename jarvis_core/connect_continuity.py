@@ -61,8 +61,17 @@ def _refuse_address(address):
 
 
 def check_url(raw):
-    """The URL rebuilt from its parts, or ValueError: http/https only, no credentials, no control characters, not
-    this PC (loopback, its own names, the tailnet: a signed-in Jarvis page may be open there), not link-local."""
+    """Return the rebuilt HTTP(S) URL and its host, or raise ValueError.
+
+    Refused: this PC (loopback, its own names), link-local, the tailnet (a signed-in Jarvis page may be open there),
+    local-network name suffixes, non-standard ports, names that don't resolve. The home network stays allowed on
+    purpose (the owner's router page, a printer). For a hostname, both resolver calls must pass those checks and
+    return the same IP versions. The system resolver may cache the first answer. The
+    browser resolves the name again later and can receive a private address.
+    It can also follow redirects to private destinations. Full protection
+    would need an enforcing proxy that connects only to validated addresses
+    and applies the same restrictions to redirected requests.
+    """
     text = str(raw or "").strip()
     if not text or len(text) > URL_MAX or any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
         raise ValueError("That isn't a link Jarvis opens.")
@@ -71,8 +80,18 @@ def check_url(raw):
         raise ValueError("Only web links (http or https) open on the PC.")
     if parts.username or parts.password or "@" in parts.netloc:
         raise ValueError("Links with a name or password in them don't open on the PC.")
-    host = parts.hostname.casefold().rstrip(".")
-    if host in _own_names() or host.endswith(".ts.net") or host.endswith(".localhost"):
+    if "\\" in text or "%" in parts.netloc or any(ch.isspace() for ch in parts.netloc):
+        raise ValueError("That isn't a link Jarvis opens.")
+    scheme = parts.scheme.lower()
+    port = parts.port
+    if port is not None and port != {"http": 80, "https": 443}[scheme]:
+        raise ValueError("Only standard web ports open from a phone.")
+    try:
+        host = parts.hostname.encode("idna").decode("ascii").lower().rstrip(".")
+    except UnicodeError as error:
+        raise ValueError("That isn't a valid web hostname.") from error
+    local_suffixes = (".ts.net", ".local", ".internal", ".lan", ".home", ".arpa", ".localhost")
+    if not host or host.casefold() in _own_names() or ("." + host).endswith(local_suffixes):
         raise ValueError("Links to this PC don't open from a phone.")
     # Browsers read 2130706433, 127.1 or 0x7f.0.0.1 as 127.0.0.1: a host made only of digits, dots or hex parts must
     # be a plain four-part address, or it isn't opened.
@@ -80,25 +99,31 @@ def check_url(raw):
         if not re.fullmatch(r"(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(\.(25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)){3}", host):
             raise ValueError("That address isn't a plain one, so it isn't opened.")
     try:
-        _refuse_address(ipaddress.ip_address(host))
-        literal = True
-    except ValueError as error:
-        if "open" in str(error):
-            raise
-        literal = False
-    if not literal:
-        # A public name can point at this PC (localtest.me and the like): look it up first. The browser looks it up
-        # again when it opens, so a name whose DNS answers differently the second time is still the residual risk
-        # (docs/connect/SECURITY_REVIEW.md); the device grant and the rate limit stay the other guards.
-        try:
-            found = {info[4][0].split("%")[0] for info in socket.getaddrinfo(host, None)}
-        except (socket.gaierror, UnicodeError, OSError):
-            found = set()  # doesn't resolve: the browser can't open it either
-        for value in found:
-            _refuse_address(ipaddress.ip_address(value))
+        address = ipaddress.ip_address(host)
+    except ValueError:
+        if parts.netloc.startswith("["):
+            raise ValueError("That isn't a valid IP address.") from None
+        versions = []
+        for attempt in range(2):
+            if attempt:
+                time.sleep(0.05)
+            try:
+                found = {ipaddress.ip_address(info[4][0].split("%", 1)[0])
+                         for info in socket.getaddrinfo(host, None)}
+            except OSError as error:
+                raise ValueError("Jarvis couldn't resolve that web hostname.") from error
+            if not found:
+                raise ValueError("Jarvis couldn't resolve that web hostname.")
+            for resolved in found:
+                _refuse_address(resolved)
+            versions.append({resolved.version for resolved in found})
+        if versions[0] != versions[1]:
+            raise ValueError("The web hostname returned different address families.")
+    else:
+        _refuse_address(address)
     shown = f"[{host}]" if ":" in host else host  # IPv6 keeps its brackets
-    netloc = shown if parts.port is None else f"{shown}:{parts.port}"
-    return urlunsplit((parts.scheme.lower(), netloc, parts.path, parts.query, parts.fragment)), host
+    netloc = shown if port is None else f"{shown}:{port}"
+    return urlunsplit((scheme, netloc, parts.path, parts.query, parts.fragment)), host
 
 
 def open_on_pc(raw, now=None):

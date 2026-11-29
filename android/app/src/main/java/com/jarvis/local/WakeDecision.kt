@@ -39,8 +39,11 @@ class WakeDecision {
         highRun = 0
         candidateUntil = 0L
         softUntil = 0L
-        // A clear "Hey Jarvis" opens the card at once; a borderline one (no personal model) listens silently first.
-        val quiet = !hasPersonal && (if (hasConfirm) second < CONFIRM_CLEAR else score < WAKE_CLEAR)
+        // The card opens at once, except for a borderline generic-model wake, which listens silently first. LiveKit
+        // deciding alone (public builds, no personal model) always shows the card: on the owner's phone (2026-11-29)
+        // it scored real "Hey Jarvis" 0.5-0.7 and had no false wakes at 0.5, while listening silently first lost 5
+        // of 6 requests said in the same breath ("Hey Jarvis, what's the time": over before listening began).
+        val quiet = !hasPersonal && !hasConfirm && score < WAKE_CLEAR
         return Result(true, quiet = quiet)
     }
 
@@ -67,7 +70,6 @@ class WakeDecision {
         const val FIRST_SOFT = 0.8f      // the personal model's floor when LiveKit is clearly sure
         const val CONFIRM_WAKE = 0.35f   // LiveKit second check after the personal model (false wakes scored <= 0.31)
         const val CONFIRM_ALONE = 0.5f   // LiveKit alone (no personal model): no room false wakes at 0.5
-        const val CONFIRM_CLEAR = 0.7f   // LiveKit alone: at or above opens the card at once
         const val WAKE_CLEAR = 0.5f      // generic model alone: at or above, card and chime at once
     }
 }

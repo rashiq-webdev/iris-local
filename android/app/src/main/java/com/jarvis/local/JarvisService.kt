@@ -18,7 +18,9 @@ import android.media.audiofx.AutomaticGainControl
 import android.media.audiofx.NoiseSuppressor
 import android.os.Build
 import android.os.IBinder
+import android.os.ParcelFileDescriptor
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Base64
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -219,14 +221,53 @@ class JarvisService : Service() {
      * Hear one request with Android's speech recognition (the microphone is handed over by the caller). Shows the
      * words live in the card. Returns the text, or "" when nothing was said. Must not run on the main thread.
      */
-    private fun recognize(timeoutMs: Long = 15_000, quiet: Boolean = false): String {
+    private fun recognize(timeoutMs: Long = 15_000, quiet: Boolean = false): String =
+        recognizeAttempt(timeoutMs, quiet).orEmpty()
+
+    @android.annotation.TargetApi(33)
+    private fun recognizeWithPreroll(preroll: List<ShortArray>, quiet: Boolean): String {
+        val replay = selectWakeReplayFrames(preroll)
+        val pipe = try {
+            ParcelFileDescriptor.createPipe()
+        } catch (error: java.io.IOException) {
+            android.util.Log.w("JarvisWake", "could not create speech audio pipe", error)
+            return recognize(quiet = quiet)
+        }
+        val writer = Thread({ writeRecognitionAudio(pipe[1], replay) }, "jarvis-speech-audio")
+        val heard = try {
+            writer.start()
+            recognizeAttempt(15_000, quiet, pipe[0])
+        } finally {
+            writer.interrupt()
+            try {
+                pipe[0].close()
+            } finally {
+                // The writer releases the microphone before a live-mic retry can start.
+                writer.join()
+                pipe[1].close()
+            }
+        }
+        return heard ?: recognize(quiet = quiet)
+    }
+
+    // A null result requests one retry with the recognizer's own microphone.
+    private fun recognizeAttempt(
+        timeoutMs: Long,
+        quiet: Boolean,
+        audioSource: ParcelFileDescriptor? = null
+    ): String? {
         val done = java.util.concurrent.CountDownLatch(1)
         var heard = ""
+        var retryLive = false
+        var ready = false
+        var startedAt = 0L
         var recognizer: android.speech.SpeechRecognizer? = null
         val main = android.os.Handler(mainLooper)
         main.post {
             try {
-                recognizer = android.speech.SpeechRecognizer.createSpeechRecognizer(this).apply {
+                val active = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
+                recognizer = active
+                active.apply {
                     setRecognitionListener(object : android.speech.RecognitionListener {
                         override fun onResults(results: android.os.Bundle?) {
                             heard = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
@@ -237,27 +278,98 @@ class JarvisService : Service() {
                                 ?.firstOrNull()?.takeIf { it.isNotBlank() }
                                 ?.let { overlay.show(you = it, status = "Listening…", fresh = quiet) }  // quiet wake: the card appears now
                         }
-                        override fun onError(error: Int) { done.countDown() }
+                        override fun onError(error: Int) {
+                            retryLive = audioSource != null && SystemClock.elapsedRealtime() - startedAt <= 500 &&
+                                (!ready || error == android.speech.SpeechRecognizer.ERROR_CLIENT ||
+                                    error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
+                            done.countDown()
+                        }
                         override fun onRmsChanged(rms: Float) { overlay.level(((rms + 2f) / 12f).coerceIn(0f, 1f)) }
-                        override fun onReadyForSpeech(params: android.os.Bundle?) {}
+                        override fun onReadyForSpeech(params: android.os.Bundle?) { ready = true }
                         override fun onBeginningOfSpeech() {}
                         override fun onBufferReceived(buffer: ByteArray?) {}
                         override fun onEndOfSpeech() {}
                         override fun onEvent(type: Int, params: android.os.Bundle?) {}
                     })
-                    startListening(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                         .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                             android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                         .putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                        .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName))
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+                    if (Build.VERSION.SDK_INT >= 33 && audioSource != null) {
+                        intent.putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE, audioSource)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE)
+                    }
+                    startedAt = SystemClock.elapsedRealtime()
+                    startListening(intent)
                 }
             } catch (error: Exception) {
                 android.util.Log.e("JarvisWake", "speech recognition unavailable", error); done.countDown()
             }
         }
-        done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
-        main.post { try { recognizer?.destroy() } catch (_: Exception) { } }
-        return heard.trim()
+        return try {
+            if (!done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) ""
+            else if (retryLive) null else heard.trim()
+        } finally {
+            main.post { try { recognizer?.destroy() } catch (_: Exception) { } }
+        }
+    }
+
+    @SuppressLint("MissingPermission")  // The wake loop already has microphone permission.
+    private fun writeRecognitionAudio(output: ParcelFileDescriptor, replay: List<ShortArray>) {
+        val worker = Thread.currentThread()
+        var recorder: AudioRecord? = null
+        try {
+            val fd = output.fileDescriptor
+            // A provider can leave the read end open without consuming audio.
+            android.system.Os.fcntlInt(fd, android.system.OsConstants.F_SETFL, android.system.OsConstants.O_NONBLOCK)
+            val encoding = AudioFormat.ENCODING_PCM_16BIT
+            val channel = AudioFormat.CHANNEL_IN_MONO
+            val bufferSize = AudioRecord.getMinBufferSize(RATE, channel, encoding)
+            if (worker.isInterrupted) return
+            val mic = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, channel, encoding, max(bufferSize, RATE * 2))
+            recorder = mic
+            mic.startRecording()  // Capture live audio while the pipe drains the replay.
+            val samples = ShortArray(RATE / 10)
+            val pcm = ByteArray(samples.size * 2)
+            fun write(frame: ShortArray, count: Int) {
+                for (i in 0 until count) {
+                    val sample = frame[i].toInt()
+                    pcm[2 * i] = sample.toByte()
+                    pcm[2 * i + 1] = (sample shr 8).toByte()
+                }
+                var offset = 0
+                while (offset < count * 2 && !worker.isInterrupted) {
+                    try {
+                        offset += android.system.Os.write(fd, pcm, offset, count * 2 - offset)
+                    } catch (error: android.system.ErrnoException) {
+                        if (error.errno != android.system.OsConstants.EAGAIN) throw error
+                        Thread.sleep(5)
+                    }
+                }
+            }
+            for (frame in replay) {
+                if (worker.isInterrupted) return
+                write(frame, frame.size)
+            }
+            while (!worker.isInterrupted) {
+                val count = mic.read(samples, 0, samples.size, AudioRecord.READ_NON_BLOCKING)
+                if (count < 0) break
+                if (count == 0) Thread.sleep(5) else write(samples, count)
+            }
+        } catch (_: InterruptedException) {
+            // Recognition finished.
+        } catch (error: Exception) {
+            if (!worker.isInterrupted) android.util.Log.w("JarvisWake", "speech audio stopped", error)
+        } finally {
+            try {
+                recorder?.release()
+            } finally {
+                output.close()
+            }
+        }
     }
 
     /**
@@ -266,14 +378,19 @@ class JarvisService : Service() {
      * its own microphone is stopped.
      */
     /** Returns whether anything was said after the wake (false = a false wake: nobody spoke). */
-    private fun phoneConversation(quietStart: Boolean = false): Boolean {
+    private fun phoneConversation(quietStart: Boolean = false, preroll: List<ShortArray> = emptyList()): Boolean {
         val gen = cancelGen
         var first = true
         var spoke = false
         while (running && gen == cancelGen) {
             if (!first) overlay.show(status = "Listening… (say \"stop\" to finish)", working = true)
             val listening = System.currentTimeMillis()
-            val heard = recognize(quiet = first && quietStart)
+            val quiet = first && quietStart
+            val heard = if (first && preroll.isNotEmpty() && Build.VERSION.SDK_INT >= 33) {
+                recognizeWithPreroll(preroll, quiet)
+            } else {
+                recognize(quiet = quiet)
+            }
             if (first && quietStart && heard.isBlank()) {
                 android.util.Log.i("JarvisWake", "quiet wake: nothing said, nothing shown")
                 return false
@@ -601,7 +718,7 @@ class JarvisService : Service() {
                         if (!quiet) onWake(keepWords = false)
                         recorder.stop()  // the microphone goes to speech recognition
                         val trigger = preroll.toList()  // the sound that woke it (the last 2 s)
-                        try { if (!phoneConversation(quiet)) trainer().saveFalseWake(trigger) } catch (error: Exception) {
+                        try { if (!phoneConversation(quiet, trigger)) trainer().saveFalseWake(trigger) } catch (error: Exception) {
                             android.util.Log.e("JarvisWake", "conversation failed", error)
                             overlay.show(status = "Something went wrong.", working = false, hideAfterMs = 3_000)
                         }

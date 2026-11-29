@@ -3,6 +3,7 @@ import type { JarvisClient } from "../api";
 import type { FileShares } from "../types";
 import { relative } from "../time";
 import { confirmAsk } from "../ui/ask";
+import FilePanes from "./FilePanes";
 
 const QUICK: { label: string; path: string }[] = [
   { label: "Downloads", path: "known:downloads" }, { label: "Pictures", path: "known:pictures" },
@@ -109,6 +110,8 @@ export default function Files({ client }: { client: JarvisClient }) {
           </ul>
         )}
       </section>
+
+      {data && <FilePanes client={client} shares={data.shares} refreshHistory={refresh} />}
 
       <section className="card">
         <h2>Transfers</h2>

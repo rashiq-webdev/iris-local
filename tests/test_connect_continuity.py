@@ -19,16 +19,19 @@ LOCAL = ("127.0.0.1", 50123)
 
 class UrlTests(unittest.TestCase):
     def test_only_plain_web_links_open_on_the_pc(self):
-        self.assertEqual(cc.check_url("https://Example.com/a?b=1#c")[0], "https://example.com/a?b=1#c")
-        self.assertEqual(cc.check_url("http://192.168.1.1/")[1], "192.168.1.1")        # the home router: allowed
-        self.assertEqual(cc.check_url("http://[2606:4700::1111]:8080/x")[0], "http://[2606:4700::1111]:8080/x")
-        self.assertEqual(cc.check_url("https://cdn.example.com/x")[1], "cdn.example.com")  # letters a-f: still a name
+        public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
+        with mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
+                mock.patch.object(cc.time, "sleep"):
+            self.assertEqual(cc.check_url("https://Example.com/a?b=1#c")[0], "https://example.com/a?b=1#c")
+            self.assertEqual(cc.check_url("https://cdn.example.com/x")[1], "cdn.example.com")
+        self.assertEqual(cc.check_url("http://[2606:4700::1111]:80/x")[0], "http://[2606:4700::1111]:80/x")
+        self.assertEqual(cc.check_url("https://[2606:4700::1111]:443/x")[0], "https://[2606:4700::1111]:443/x")
         refused = ["javascript:alert(1)", "file:///C:/Windows", "ftp://x.com", "https://user:pw@example.com",
                    "https://example.com/\x07", "http://localhost:8765/", "http://127.0.0.1:8765/", "http://[::1]/",
                    "https://jarvis-pc.tailnet-0000.ts.net/", "http://100.101.102.103/", "http://169.254.1.1/",
                    "https://" + "a" * 3000 + ".com", "", "notaurl",
                    "http://2130706433:8765/", "http://127.1/", "http://0x7f.0.0.1/", "http://017700000001/",
-                   "http://[::ffff:127.0.0.1]/"]
+                   "http://[::ffff:127.0.0.1]/", "https://[2606:4700::1111]:8080/x"]
         for url in refused:
             with self.assertRaises(ValueError, msg=url):
                 cc.check_url(url)
@@ -48,17 +51,45 @@ class UrlTests(unittest.TestCase):
                 raise socket.gaierror("not found")
             return [(2, 1, 6, "", (answers[host], 0))]
 
-        with mock.patch.object(cc.socket, "getaddrinfo", side_effect=fake_dns):
-            for host in ("localtest.me", "evil.example", "tail.example"):
+        with mock.patch.object(cc.socket, "getaddrinfo", side_effect=fake_dns), \
+                mock.patch.object(cc.time, "sleep"):
+            for host in ("localtest.me", "evil.example", "tail.example", "nowhere.example"):
                 with self.assertRaises(ValueError, msg=host):
                     cc.check_url(f"https://{host}/")
-            self.assertEqual(cc.check_url("http://router.example/")[1], "router.example")   # the home router
             self.assertEqual(cc.check_url("https://news.example/a")[1], "news.example")
-            self.assertEqual(cc.check_url("https://nowhere.example/")[1], "nowhere.example")  # can't resolve
+
+    def test_both_dns_answers_must_be_public_and_have_matching_address_families(self):
+        public = [(2, 1, 6, "", ("93.184.215.14", 0))]
+        private = [(2, 1, 6, "", ("127.0.0.1", 0))]   # rebinding to this PC
+        ipv6 = [(cc.socket.AF_INET6, 1, 6, "", ("2606:4700::1111", 0, 0, 0))]
+        rotated_public = [(2, 1, 6, "", ("1.1.1.1", 0))]
+        url = "https://news.example/a"
+        for second, allowed in ((private, False), (ipv6, False), ([], False),
+                                (public, True), (rotated_public, True)):
+            with self.subTest(second=second), \
+                    mock.patch.object(cc.socket, "getaddrinfo", side_effect=[public, second]) as resolve, \
+                    mock.patch.object(cc.time, "sleep"):
+                if allowed:
+                    self.assertEqual(cc.check_url(url), (url, "news.example"))
+                else:
+                    with self.assertRaises(ValueError):
+                        cc.check_url(url)
+                self.assertEqual(resolve.call_args_list, [mock.call("news.example", None)] * 2)
+
+    def test_local_suffixes_are_refused_before_resolution(self):
+        with mock.patch.object(cc, "_own_names", return_value={"localhost"}), \
+                mock.patch.object(cc.socket, "getaddrinfo") as resolve:
+            for suffix in ("local", "internal", "lan", "home", "arpa", "localhost"):
+                with self.assertRaises(ValueError, msg=suffix):
+                    cc.check_url(f"https://printer.{suffix.upper()}./")
+        resolve.assert_not_called()
 
     def test_opening_is_rate_limited_and_never_through_a_shell(self):
         cc._opened.clear()  # noqa: SLF001
-        with mock.patch.object(cc.os, "startfile") as start:
+        public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
+        with mock.patch.object(cc.os, "startfile") as start, \
+                mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
+                mock.patch.object(cc.time, "sleep"):
             for _ in range(cc.OPEN_PER_MINUTE):
                 cc.open_on_pc("https://example.com/")
             with self.assertRaises(ValueError):
@@ -204,7 +235,10 @@ class RouteTests(Base):
                                          headers=self.headers).status_code, 403)
         app_devices.update(self.device, grants=["continuity"])
         lines = []
+        public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
         with mock.patch.object(cc.os, "startfile") as start, \
+                mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
+                mock.patch.object(cc.time, "sleep"), \
                 mock.patch.object(state, "audit", side_effect=lambda *a, **k: lines.append(json.dumps(a))):
             ok = self.phone.post("/api/v1/connect/continuity/pc", json={"kind": "open_link", "url": url}, headers=self.headers)
             self.assertEqual(ok.status_code, 200, ok.text)
@@ -225,3 +259,14 @@ class RouteTests(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HomeNetworkLinksTests(unittest.TestCase):
+    """The home network stays reachable from the phone on purpose (router page, printer); this PC and the tailnet don't."""
+
+    def test_home_network_addresses_and_names_still_open(self):
+        self.assertEqual(cc.check_url("http://192.168.1.1/")[1], "192.168.1.1")
+        home = [(2, 1, 6, "", ("192.168.1.1", 0))]
+        with mock.patch.object(cc.socket, "getaddrinfo", return_value=home), mock.patch.object(cc.time, "sleep"):
+            self.assertEqual(cc.check_url("http://router.example/")[1], "router.example")
+

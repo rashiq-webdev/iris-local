@@ -1,0 +1,48 @@
+.file-panes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.file-panes-error {
+  grid-column: 1 / -1;
+}
+
+.file-pane {
+  min-width: 0;
+}
+
+.file-pane select,
+.file-pane input {
+  max-width: 100%;
+}
+
+.file-pane [role="listbox"] {
+  max-height: 24rem;
+  min-height: 2rem;
+  overflow: auto;
+}
+
+.file-pane-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: .5rem;
+  padding: .35rem;
+  overflow-wrap: anywhere;
+}
+
+.file-pane [aria-selected="true"] {
+  background: Highlight;
+  color: HighlightText;
+}
+
+.file-pane [role="listbox"]:focus [data-active="true"] {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+
+@media (width < 900px) {
+  .file-panes {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

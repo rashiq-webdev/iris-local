@@ -49,3 +49,9 @@ class StagePayloadTests(unittest.TestCase):
                 stage_payload.selected(["backup/claude-code/proxy-key.cmd"])
         finally:
             stage_payload.INCLUDE = original
+
+
+class VersionShipsTests(unittest.TestCase):
+    def test_the_version_file_ships(self):
+        # jarvis_core/updates.py reads it on the user's PC (Check for updates).
+        self.assertIn("VERSION", stage_payload.selected(stage_payload.tracked()))

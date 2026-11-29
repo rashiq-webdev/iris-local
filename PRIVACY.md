@@ -24,6 +24,7 @@ Only these, and only when you use or turn on the feature:
 | Claude status card | status.claude.com | When the Claude Code card is shown |
 | Phone notifications ("Jarvis calls you") | Your browser's push service | Only if you enable them |
 | Remote access between your devices | Your own Tailscale network (end-to-end encrypted) or your home Wi-Fi | When you pair and connect devices |
+| Check for updates | GitHub Releases (release metadata request with a generic `Jarvis-Desktop` User-Agent) | When you press Check for updates in Jarvis Desktop |
 | Downloads | Model and engine sites (Hugging Face, Ollama, GitHub) | When you install a model or engine |
 | YouTube, apps, sites you ask to open | That site | When you ask |
 

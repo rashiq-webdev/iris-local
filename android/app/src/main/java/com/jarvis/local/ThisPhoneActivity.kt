@@ -47,10 +47,16 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.jarvis.local.PhoneOverview.Permission
 import com.jarvis.local.PhoneOverview.Switch as PhoneSwitch
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.Proxy
+import java.net.URL
+import org.json.JSONException
 
 /** Refresh the overview when the user returns from Android settings. */
 class ThisPhoneActivity : ComponentActivity() {
     private val sections = mutableStateOf(emptyList<PhoneOverview.Section>())
+    private var updateState by mutableStateOf<UpdateCheckState>(UpdateCheckState.Idle)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,6 +73,9 @@ class ThisPhoneActivity : ComponentActivity() {
                     pairingDropped
                 },
                 onSetup = { startActivity(Intent(this, SetupActivity::class.java)) },
+                updateState = updateState,
+                onCheckForUpdates = ::checkForUpdates,
+                onOpenRelease = ::openRelease,
                 onBack = ::finish,
             )
         }
@@ -75,6 +84,31 @@ class ThisPhoneActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sections.value = readOverview()
+    }
+
+    private fun checkForUpdates() {
+        if (updateState == UpdateCheckState.Checking) return
+        updateState = UpdateCheckState.Checking
+        Thread {
+            val result = try {
+                fetchAndroidUpdate()
+            } catch (_: IOException) {
+                AndroidUpdates.Result.Failed
+            } catch (_: JSONException) {
+                AndroidUpdates.Result.Failed
+            }
+            runOnUiThread {
+                if (!isDestroyed && !isFinishing) updateState = UpdateCheckState.Finished(result)
+            }
+        }.start()
+    }
+
+    private fun openRelease(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "No browser is available", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun readOverview(): List<PhoneOverview.Section> {
@@ -134,6 +168,69 @@ class ThisPhoneActivity : ComponentActivity() {
     }
 }
 
+private sealed interface UpdateCheckState {
+    data object Idle : UpdateCheckState
+    data object Checking : UpdateCheckState
+    data class Finished(val result: AndroidUpdates.Result) : UpdateCheckState
+}
+
+private fun fetchAndroidUpdate(): AndroidUpdates.Result {
+    val endpoint = URL("https://api.github.com/repos/rashiq-webdev/jarvis/releases/latest")
+    val connection = endpoint.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+    try {
+        connection.requestMethod = "GET"
+        connection.instanceFollowRedirects = false
+        connection.useCaches = false
+        connection.connectTimeout = 5_000
+        connection.readTimeout = 5_000
+        connection.setRequestProperty("User-Agent", "Jarvis-Android")
+        val status = connection.responseCode
+        val release = if (status == HttpURLConnection.HTTP_OK) {
+            val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            org.json.JSONObject(body).toUpdateMetadata()
+        } else {
+            null
+        }
+        return AndroidUpdates.evaluate(BuildConfig.VERSION_NAME, status, release)
+    } finally {
+        connection.disconnect()
+    }
+}
+
+@Composable
+private fun UpdateCheckRow(
+    state: UpdateCheckState,
+    onCheck: () -> Unit,
+    onOpenRelease: (String) -> Unit,
+) {
+    ListItem(
+        headlineContent = {
+            TextButton(onClick = onCheck, enabled = state != UpdateCheckState.Checking) {
+                Text("Check for updates")
+            }
+        },
+        supportingContent = {
+            when (state) {
+                UpdateCheckState.Idle -> Unit
+                UpdateCheckState.Checking -> Text("Checking for updates...")
+                is UpdateCheckState.Finished -> when (val result = state.result) {
+                    AndroidUpdates.Result.UpToDate -> Text("Jarvis is up to date")
+                    AndroidUpdates.Result.Failed -> Text("Couldn't check for updates. Try again.")
+                    is AndroidUpdates.Result.Available -> Column {
+                        Text("Jarvis ${result.version} is available")
+                        val apk = result.apk
+                        if (apk == null) Text("No APK with verified release metadata is listed")
+                        else Text("${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}")
+                        TextButton(onClick = { onOpenRelease(result.releaseUrl) }) {
+                            Text("Open release page")
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ThisPhoneScreen(
@@ -142,6 +239,9 @@ private fun ThisPhoneScreen(
     changeSwitch: (PhoneSwitch, Boolean) -> Unit,
     saveAddress: (String) -> Boolean,
     onSetup: () -> Unit,
+    updateState: UpdateCheckState,
+    onCheckForUpdates: () -> Unit,
+    onOpenRelease: (String) -> Unit,
     onBack: () -> Unit,
 ) {
     var pendingSwitch by rememberSaveable { mutableStateOf<PhoneSwitch?>(null) }
@@ -245,6 +345,11 @@ private fun ThisPhoneScreen(
                                 trailingContent = row.settings?.let { destination ->
                                     { TextButton(onClick = { openSettings(destination) }) { Text("Open settings") } }
                                 },
+                            )
+                            PhoneOverview.Row.CheckForUpdates -> UpdateCheckRow(
+                                state = updateState,
+                                onCheck = onCheckForUpdates,
+                                onOpenRelease = onOpenRelease,
                             )
                         }
                     }

@@ -1,10 +1,14 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
+import type { UpdateCheck } from "../types";
 
 export default function About({ client }: { client: JarvisClient }) {
   const [version, setVersion] = useState("unknown");
   const [build, setBuild] = useState("unknown");
+  const [checking, setChecking] = useState(false);
+  const [update, setUpdate] = useState<UpdateCheck | null>(null);
+  const [updateError, setUpdateError] = useState("");
 
   useEffect(() => {
     let current = true;
@@ -22,6 +26,19 @@ export default function About({ client }: { client: JarvisClient }) {
     return () => { current = false; };
   }, [client]);
 
+  async function checkUpdates() {
+    setChecking(true);
+    setUpdate(null);
+    setUpdateError("");
+    try {
+      setUpdate(await client.checkUpdates());
+    } catch (error) {
+      setUpdateError(error instanceof Error ? error.message : "Couldn't check for updates.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
   return (
     <section className="card">
       <h2>About Jarvis</h2>
@@ -35,6 +52,31 @@ export default function About({ client }: { client: JarvisClient }) {
         <dt>Your data</dt>
         <dd className="muted small">Stored on this PC in <span className="mono">%LOCALAPPDATA%\OpenJarvisLocal</span>. Nothing is sent to the Jarvis project.</dd>
       </dl>
+      <button type="button" onClick={checkUpdates} disabled={checking} aria-describedby="update-privacy">
+        Check for updates
+      </button>
+      <p id="update-privacy" className="muted small">Asks GitHub for the latest Jarvis release; nothing else is sent.</p>
+      <div role="status">
+        {checking && <p>Checking for updates…</p>}
+        {updateError && <p>{updateError}</p>}
+        {update && !update.newer && <p>You have the latest version ({update.current}).</p>}
+        {update?.newer && (
+          <>
+            <p>Jarvis {update.latest} is available</p>
+            {update.url && <a href={update.url} target="_blank" rel="noreferrer">View release on GitHub</a>}
+            {update.assets.length > 0 && (
+              <ul>
+                {update.assets.map((asset) => (
+                  <li key={asset.url}>
+                    {asset.name} ({asset.size.toLocaleString()} bytes)<br />
+                    SHA-256 <code style={{ overflowWrap: "anywhere" }}>{asset.sha256}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }

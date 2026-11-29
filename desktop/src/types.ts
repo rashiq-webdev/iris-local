@@ -1,5 +1,13 @@
 // Shapes returned by /api/v1 (only the fields the app reads).
 
+export interface UpdateCheck {
+  current: string;
+  latest: string | null;
+  newer: boolean;
+  url: string | null;
+  assets: { name: string; size: number; sha256: string; url: string }[];
+}
+
 export interface Step {
   [key: string]: unknown;
 }
