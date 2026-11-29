@@ -1,0 +1,582 @@
+// The Jarvis Desktop client for /api/v1 (Jarvis 2.0 milestone 6.1).
+// Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
+// session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
+import type { VoiceStatus } from "./views/VoiceLock";
+import type { CallsOverview, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, PrivacyStatus, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+
+export const BASE = "http://127.0.0.1:8765";
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export type TokenSource = () => Promise<string>;
+type Fetcher = (input: string, init?: RequestInit) => Promise<Response>;
+type SocketFactory = (url: string) => WebSocket;
+
+async function tauriToken(): Promise<string> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string>("local_token");
+}
+
+export interface PhoneWatch {
+  send: (command: Record<string, unknown>) => void;
+  close: () => void;
+}
+
+export class JarvisClient {
+  private session = "";
+
+  constructor(
+    private base: string = BASE,
+    private token: TokenSource = tauriToken,
+    private fetcher: Fetcher = (input, init) => fetch(input, init),
+    private socket: SocketFactory = (url) => new WebSocket(url),
+  ) {}
+
+  get signedIn(): boolean {
+    return this.session !== "";
+  }
+
+  async health(): Promise<{ ok: boolean; api: number; build?: string }> {
+    const reply = await this.fetcher(`${this.base}/api/v1/health`);
+    if (!reply.ok) throw new ApiError(reply.status, "Jarvis answered, but not as expected.");
+    return reply.json();
+  }
+
+  async signIn(): Promise<void> {
+    const token = await this.token();
+    const reply = await this.fetcher(`${this.base}/api/v1/session`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ token }),
+    });
+    const data = await reply.json().catch(() => ({}));
+    if (!reply.ok || !data.session) throw new ApiError(reply.status, data.error ?? "Sign-in failed.");
+    this.session = data.session;
+  }
+
+  async request<T>(path: string, init: RequestInit = {}, retry = true): Promise<T> {
+    return (await this.requestResponse(path, init, retry)).json().catch(() => ({}));
+  }
+
+  /** A signed-in request; on 401 (the server restarted with a new PIN, or the session expired) sign in once more. */
+  private async requestResponse(path: string, init: RequestInit, retry = true): Promise<Response> {
+    if (!this.session) await this.signIn();
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${this.session}`);
+    if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+    const reply = await this.fetcher(`${this.base}${path}`, { ...init, headers });
+    if (reply.status === 401 && retry) {
+      this.session = "";
+      void reply.body?.cancel().catch(() => {});
+      return this.requestResponse(path, init, false);
+    }
+    if (!reply.ok) {
+      const data = await reply.json().catch(() => ({}));
+      throw new ApiError(reply.status, data?.error ?? `Jarvis returned ${reply.status}.`);
+    }
+    return reply;
+  }
+
+  status(): Promise<Status> {
+    return this.request<Status>("/api/v1/status");
+  }
+
+  keys(): Promise<KeysStatus> {
+    return this.request<KeysStatus>("/api/v1/settings/keys");
+  }
+
+  changeKeys(body:
+    | { action: "set"; name: KeysStatus["keys"][number]["name"]; value: string }
+    | { action: "remove"; name: KeysStatus["keys"][number]["name"] }
+    | { action: "endpoint"; url: string }
+  ): Promise<KeysStatus> {
+    return this.request<KeysStatus>("/api/v1/settings/keys", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  chat(text: string, options: { speak?: boolean; lang?: string } = {}): Promise<TurnResult> {
+    return this.request("/api/v1/chat", {
+      method: "POST",
+      body: JSON.stringify({ text, speak: options.speak === true, lang: options.lang ?? "en" }),
+    });
+  }
+
+  async chatStream(
+    text: string,
+    options: { speak?: boolean; lang?: string },
+    onEvent: (event: ChatStreamEvent) => void,
+  ): Promise<TurnResult> {
+    const reply = await this.requestResponse("/api/v1/chat/stream", {
+      method: "POST",
+      body: JSON.stringify({ text, speak: options.speak === true, lang: options.lang ?? "en" }),
+    });
+
+    function readLines(lines: string[]): TurnResult | undefined {
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        let event: ChatStreamEvent;
+        try {
+          event = JSON.parse(line);
+        } catch {
+          throw new ApiError(reply.status, "Jarvis sent an invalid chat update.");
+        }
+        onEvent(event);
+        if (event.type === "error") throw new ApiError(reply.status, event.error);
+        if (event.type === "done") {
+          const { type, ...result } = event;
+          return result;
+        }
+      }
+    }
+
+    if (!reply.body) {
+      const result = readLines((await reply.text()).split("\n"));
+      if (result) return result;
+    } else {
+      const reader = reply.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            const result = readLines((pending + decoder.decode()).split("\n"));
+            if (result) return result;
+            break;
+          }
+          pending += decoder.decode(value, { stream: true });
+          const lines = pending.split("\n");
+          pending = lines.pop() ?? "";
+          const result = readLines(lines);
+          if (result) return result;
+        }
+      } finally {
+        void reader.cancel().catch(() => {});
+        reader.releaseLock();
+      }
+    }
+    throw new ApiError(reply.status, "The chat reply ended before it was complete.");
+  }
+
+  stopChat(): Promise<{ ok: boolean; stopped: boolean }> {
+    return this.request("/api/v1/chat/stop", { method: "POST", body: "{}" });
+  }
+
+  /** A spoken request: 16 kHz 16-bit mono PCM. */
+  voice(pcm: ArrayBuffer, lang = "en"): Promise<TurnResult> {
+    return this.request(`/api/v1/voice?lang=${encodeURIComponent(lang)}`, {
+      method: "POST",
+      body: pcm,
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+  }
+
+  /** The rest of a long spoken reply (base64 WAV, or "" when there is none). */
+  async moreAudio(token: string): Promise<string> {
+    try {
+      return (await this.request<{ audio: string }>(`/api/v1/voice/more?token=${encodeURIComponent(token)}`)).audio;
+    } catch {
+      return "";
+    }
+  }
+
+  approve(id: string, allow: boolean): Promise<{ ok: boolean }> {
+    return this.request("/api/v1/approve", { method: "POST", body: JSON.stringify({ id, allow }) });
+  }
+
+  /** Answer the waiting approval by voice (Live call): only the owner's clear yes/no counts (voice lock). */
+  approveVoice(pcm: ArrayBuffer, id: string, lang = "en"): Promise<VoiceAnswer> {
+    return this.request(`/api/v1/approve/voice?id=${encodeURIComponent(id)}&lang=${encodeURIComponent(lang)}`, {
+      method: "POST",
+      body: pcm,
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+  }
+
+  stop(): Promise<{ ok: boolean; paused: boolean }> {
+    return this.request("/api/v1/stop", { method: "POST" });
+  }
+
+  async tasks(): Promise<Task[]> {
+    return (await this.request<{ tasks: Task[] }>("/api/v1/tasks")).tasks;
+  }
+
+  task(id: string): Promise<{ task: Task; events: TaskEvent[] }> {
+    return this.request(`/api/v1/tasks/${encodeURIComponent(id)}`);
+  }
+
+  cancelTask(id: string): Promise<{ ok: boolean }> {
+    return this.request(`/api/v1/tasks/${encodeURIComponent(id)}/cancel`, { method: "POST" });
+  }
+
+  answerTask(id: string, approvalId: string, allow: boolean): Promise<{ ok: boolean }> {
+    return this.request(`/api/v1/tasks/${encodeURIComponent(id)}/answer`, {
+      method: "POST",
+      body: JSON.stringify({ approval_id: approvalId, allow }),
+    });
+  }
+
+  /** Answer a Claude Code / Codex prompt: a choice ("allow", "deny", ...) or, for questions, the answers. */
+  answerAgent(id: string, answer: { decision?: string; message?: string; answers?: Record<string, string | string[]> }) {
+    return this.request<{ ok: boolean }>("/api/v1/agents/answer", { method: "POST", body: JSON.stringify({ id, ...answer }) });
+  }
+
+  /** Send to a Claude Code session; the caller has shown the user the message and they confirmed. */
+  claudeSend(session: string, message: string, idleAction: "" | "wait" | "copy" = "") {
+    return this.request<{ ok: boolean; needs_choice?: boolean; delivery?: string; error?: string }>("/api/v1/claude/send", {
+      method: "POST",
+      body: JSON.stringify({ session, message, idle_action: idleAction, confirmed: true }),
+    });
+  }
+
+  claudeStart(task: string) {
+    return this.request<{ ok: boolean; error?: string }>("/api/v1/claude/start", {
+      method: "POST",
+      body: JSON.stringify({ task, confirmed: true }),
+    });
+  }
+
+  codexSend(session: string, message: string) {
+    return this.request<{ ok: boolean; output?: string }>("/api/v1/codex/send", {
+      method: "POST",
+      body: JSON.stringify({ session, message, confirmed: true }),
+    });
+  }
+
+  async devProcesses(): Promise<DevProcess[]> {
+    return (await this.request<{ managed_processes: DevProcess[] }>("/api/v1/dev/processes")).managed_processes;
+  }
+
+  devOutput(name: string) {
+    return this.request<{ output: string; running: boolean }>(`/api/v1/dev/processes/${encodeURIComponent(name)}/output`);
+  }
+
+  devStop(name: string) {
+    return this.request<{ ok: boolean }>(`/api/v1/dev/processes/${encodeURIComponent(name)}/stop`, {
+      method: "POST",
+      body: JSON.stringify({ confirmed: true }),
+    });
+  }
+
+  /** One of the HUD's controls: brain_set, scope_set (with confirmed for "all"), wake_set, keep_awake_on/off,
+   *  pause, resume. */
+  control(action: string, extra: Record<string, unknown> = {}) {
+    return this.request<{ ok: boolean }>("/api/v1/control", { method: "POST", body: JSON.stringify({ action, ...extra }) });
+  }
+
+  setMode(mode: string, confirmed = false) {
+    return this.request<{ ok: boolean; mode: string }>("/api/v1/settings/mode", {
+      method: "POST",
+      body: JSON.stringify({ mode, confirmed }),
+    });
+  }
+
+  security() {
+    return this.request<SecurityReport>("/api/v1/security");
+  }
+
+  async devices(): Promise<Device[]> {
+    return (await this.request<{ devices: Device[] }>("/api/v1/devices")).devices;
+  }
+
+  revokeDevice(id: string) {
+    return this.request<{ ok: boolean }>("/api/v1/devices/revoke", { method: "POST", body: JSON.stringify({ id }) });
+  }
+
+  models() {
+    return this.request<ModelInfo>("/api/v1/models");
+  }
+
+  unloadModel(model: string) {
+    return this.request<{ ok: boolean }>("/api/v1/models/unload", { method: "POST", body: JSON.stringify({ model }) });
+  }
+
+  /** The optional Colibri deep brain: status, and start (the caller asked the user first) / stop. */
+  installStatus() {
+    return this.request<InstallStatus>("/api/v1/models/install");
+  }
+
+  installModel(model: string) {
+    return this.request<InstallStatus>("/api/v1/models/install", {
+      method: "POST",
+      body: JSON.stringify({ model, confirmed: true }),
+    });
+  }
+
+  deepBrain() {
+    return this.request<DeepBrainStatus>("/api/v1/models/deep");
+  }
+
+  setDeepBrain(action: "start" | "stop") {
+    return this.request<{ ok: boolean; running: boolean }>("/api/v1/models/deep", {
+      method: "POST",
+      body: JSON.stringify(action === "start" ? { action, confirmed: true } : { action }),
+    });
+  }
+
+  memory() {
+    return this.request<MemoryOverview>("/api/v1/memory");
+  }
+
+  async searchMemory(query: string): Promise<MemoryHit[]> {
+    return (await this.request<{ results: MemoryHit[] }>("/api/v1/memory/search", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    })).results;
+  }
+
+  forgetNote(id: number) {
+    return this.request<{ forgotten: boolean }>("/api/v1/memory/forget", {
+      method: "POST",
+      body: JSON.stringify({ id, confirmed: true }),
+    });
+  }
+
+  memoryFolder(action: "add" | "remove", path: string) {
+    return this.request<{ ok: boolean; indexed?: Record<string, number> }>("/api/v1/memory/folders", {
+      method: "POST",
+      body: JSON.stringify({ action, path }),
+    });
+  }
+
+  reminders() {
+    return this.request<RemindersOverview>("/api/v1/reminders");
+  }
+
+  addReminder(when: string, message: string, repeat: string) {
+    return this.request<{ ok: boolean }>("/api/v1/reminders/add", { method: "POST", body: JSON.stringify({ when, message, repeat }) });
+  }
+
+  reminderAction(id: number, action: "pause" | "resume" | "delete") {
+    return this.request<{ ok: boolean }>(`/api/v1/reminders/${id}/action`, { method: "POST", body: JSON.stringify({ action }) });
+  }
+
+  deleteWatch(id: number) {
+    return this.request<{ ok: boolean }>(`/api/v1/watches/${id}/delete`, { method: "POST" });
+  }
+
+  preferences() {
+    return this.request<{ enabled: boolean; items: Record<string, string> }>("/api/v1/preferences");
+  }
+
+  setPreference(name: string, value: string) {
+    return this.request<{ ok: boolean }>("/api/v1/preferences/set", { method: "POST", body: JSON.stringify({ name, value }) });
+  }
+
+  forgetPreference(name: string) {
+    return this.request<{ removed: boolean }>("/api/v1/preferences/forget", { method: "POST", body: JSON.stringify({ name }) });
+  }
+
+  preferencesEnabled(on: boolean) {
+    return this.request<{ ok: boolean }>("/api/v1/preferences/enabled", { method: "POST", body: JSON.stringify({ on }) });
+  }
+
+  approvedFolder(action: "add" | "remove", path: string) {
+    return this.request<{ approved_roots: string[] }>("/api/v1/settings/roots", { method: "POST", body: JSON.stringify({ action, path }) });
+  }
+
+  setGrants(grants: string[]) {
+    return this.request<{ grants: string[] }>("/api/v1/settings/grants", { method: "POST", body: JSON.stringify({ grants }) });
+  }
+
+  voiceStatus() {
+    return this.request<VoiceStatus>("/api/v1/voice/status");
+  }
+
+  /** One teaching phrase (16 kHz 16-bit mono PCM) for this PC's voiceprint. */
+  voiceEnroll(index: number, pcm: ArrayBuffer) {
+    return this.request<{ ok: boolean }>(`/api/v1/voice/enroll?index=${index}`, {
+      method: "POST",
+      body: pcm,
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+  }
+
+  voiceSave() {
+    return this.request<VoiceStatus>("/api/v1/voice/save", { method: "POST" });
+  }
+
+  voiceLock(action: "on" | "off" | "reset_desktop") {
+    return this.request<VoiceStatus>("/api/v1/voice/lock", { method: "POST", body: JSON.stringify({ action }) });
+  }
+
+  /** Privacy Mode on this PC (Connect C4). */
+  privacyStatus() {
+    return this.request<PrivacyStatus>("/api/v1/connect/privacy");
+  }
+
+  /** Turn Privacy Mode on (the caller showed what happens and the user confirmed) or off (screens back, Windows locks). */
+  setPrivacy(on: boolean) {
+    return this.request<PrivacyStatus & { ok: boolean }>("/api/v1/connect/privacy", {
+      method: "POST",
+      body: JSON.stringify(on ? { on, confirmed: true } : { on }),
+    });
+  }
+
+  connectDevices() {
+    return this.request<ConnectDevices>("/api/v1/connect/devices");
+  }
+
+  /** The owner's changes to one device (name, type, trusted, preferred, grants). */
+  /** Start pairing a new device: a 6-digit code and a QR code, valid for a few minutes (Connect C2). */
+  startPairing() {
+    return this.request<PairingStart>("/api/v1/connect/pair/start", { method: "POST", body: "{}" });
+  }
+
+  /** Continuity (Connect C9): send a link, text or file, ring, or media control to a device. "sent" = queued. */
+  sendToDevice(device: string, body: Record<string, unknown>) {
+    return this.request<{ ok: boolean; sent: boolean }>("/api/v1/connect/continuity/send", {
+      method: "POST",
+      body: JSON.stringify({ device, ...body }),
+    });
+  }
+
+  /** Calls and replies (Connect C10): each phone's call state and how the last command went. */
+  callsOverview() {
+    return this.request<CallsOverview>("/api/v1/connect/calls");
+  }
+
+  /** dial | answer | decline | hangup | reply. "sent" means queued (the phone's switch and permissions decide). */
+  callCommand(device: string, body: Record<string, unknown>) {
+    return this.request<{ ok: boolean; sent: boolean }>("/api/v1/connect/calls", {
+      method: "POST",
+      body: JSON.stringify({ device, ...body }),
+    });
+  }
+
+  /** Phones mirroring their screen now (Connect C8). */
+  mirrorStatus() {
+    return this.request<{ streams: MirrorStream[] }>("/api/v1/connect/mirror");
+  }
+
+  /** Watch one phone's screen: frames come in (header + H.264), control goes out. */
+  watchPhone(device: string, handlers: {
+    onFrame: (head: Record<string, unknown>, payload: Uint8Array) => void | Promise<void>;
+    onRefused: (why: string) => void;
+    onClose: (reason: string) => void;
+  }): PhoneWatch {
+    const ws = this.socket(`${this.base.replace(/^http/, "ws")}/api/v1/connect/mirror/view`);
+    ws.binaryType = "arraybuffer";
+    let chain = Promise.resolve();
+    ws.onopen = () => ws.send(JSON.stringify({ session: this.session, device }));
+    ws.onmessage = (event) => {
+      if (typeof event.data === "string") {
+        const message = JSON.parse(event.data);
+        if (message.type === "refused") handlers.onRefused(String(message.why));
+        return;
+      }
+      const data = event.data as ArrayBuffer;
+      const size = new DataView(data).getUint32(0);
+      const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size)));
+      const payload = new Uint8Array(data, 4 + size);
+      chain = chain.then(() => handlers.onFrame(head, payload)).catch(() => undefined);
+    };
+    ws.onclose = (event) => handlers.onClose(event.reason);
+    return {
+      send: (command) => { if (ws.readyState === 1) ws.send(JSON.stringify(command)); },
+      close: () => { ws.onclose = null; ws.close(); },
+    };
+  }
+
+  /** The shared clipboard (Connect C7; this PC only). */
+  clipboardState() {
+    return this.request<ClipboardState>("/api/v1/connect/clipboard");
+  }
+
+  changeClipboard(body: Record<string, unknown>) {
+    return this.request<{ ok: boolean }>("/api/v1/connect/clipboard", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  /** Phone notifications (Connect C6; this PC only, memory only). */
+  phoneNotifications() {
+    return this.request<PhoneNotifications>("/api/v1/connect/notifications");
+  }
+
+  changePhoneNotifications(body: Record<string, unknown>) {
+    return this.request<{ ok: boolean }>("/api/v1/connect/notifications", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  /** Shared folders and the transfer history (Connect C5; this PC only). */
+  fileShares() {
+    return this.request<FileShares>("/api/v1/connect/files/shares");
+  }
+
+  changeShares(body: Record<string, unknown>) {
+    return this.request<{ ok: boolean; shares: FileShare[] }>("/api/v1/connect/files/shares", {
+      method: "POST",
+      body: JSON.stringify(body),
+    });
+  }
+
+  /** Phone access over the user's own Tailscale: this PC's address for the phone's setup, or what to set up. */
+  remoteAccess() {
+    return this.request<RemoteAccess>("/api/v1/connect/remote");
+  }
+
+  /** The local-network connection (Connect C2; off by default). */
+  lanStatus() {
+    return this.request<LanStatus>("/api/v1/connect/lan");
+  }
+
+  setLan(enabled: boolean) {
+    return this.request<LanStatus & { ok: boolean }>("/api/v1/connect/lan", { method: "POST", body: JSON.stringify({ enabled }) });
+  }
+
+  cancelPairing() {
+    return this.request<{ ok: boolean }>("/api/v1/connect/pair/cancel", { method: "POST", body: "{}" });
+  }
+
+  updateDevice(id: string, change: { name?: string; type?: string; trusted?: boolean; preferred?: boolean; grants?: string[]; accept_key?: boolean }) {
+    return this.request<{ ok: boolean; device: ConnectDevice }>(`/api/v1/connect/devices/${encodeURIComponent(id)}`, {
+      method: "POST",
+      body: JSON.stringify(change),
+    });
+  }
+
+  /** Live status pushed by the server. Reconnects with backoff; returns a function that ends it. */
+  events(onStatus: (status: Status) => void, onConnection: (connected: boolean) => void): () => void {
+    let closed = false;
+    let delay = 1000;
+    let current: WebSocket | null = null;
+
+    const connect = async () => {
+      if (closed) return;
+      try {
+        if (!this.session) await this.signIn();
+      } catch {
+        onConnection(false);
+        setTimeout(connect, (delay = Math.min(delay * 2, 15000)));
+        return;
+      }
+      const ws = this.socket(`${this.base.replace(/^http/, "ws")}/api/v1/events`);
+      current = ws;
+      ws.onopen = () => ws.send(JSON.stringify({ session: this.session }));
+      ws.onmessage = (event) => {
+        const message = JSON.parse(String(event.data));
+        if (message.type === "hello") {
+          delay = 1000;
+          onConnection(true);
+        } else if (message.type === "status") {
+          onStatus(message as Status);
+        } else if (message.type === "error") {
+          this.session = ""; // sign in again on the next try
+        }
+      };
+      ws.onclose = () => {
+        onConnection(false);
+        if (!closed) setTimeout(connect, (delay = Math.min(delay * 2, 15000)));
+      };
+    };
+    void connect();
+    return () => {
+      closed = true;
+      current?.close();
+    };
+  }
+}

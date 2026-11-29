@@ -1,0 +1,54 @@
+{
+  "_comment": "Speech models scripts/install.ps1 -Speech downloads on the user's PC (never bundled), each checked against its SHA-256. Checksums recorded 2026-11-29 from copies downloaded from these same URLs (sizes match the servers' to the byte).",
+  "models": [
+    {
+      "path": "speech-model/config.json",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/config.json",
+      "size": 2309,
+      "sha256": "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a",
+      "licence": "Whisper base (faster-whisper conversion), MIT"
+    },
+    {
+      "path": "speech-model/model.bin",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/model.bin",
+      "size": 145217532,
+      "sha256": "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9",
+      "licence": "Whisper base (faster-whisper conversion), MIT"
+    },
+    {
+      "path": "speech-model/tokenizer.json",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/tokenizer.json",
+      "size": 2203239,
+      "sha256": "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab",
+      "licence": "Whisper base (faster-whisper conversion), MIT"
+    },
+    {
+      "path": "speech-model/vocabulary.txt",
+      "url": "https://huggingface.co/Systran/faster-whisper-base/resolve/main/vocabulary.txt",
+      "size": 459861,
+      "sha256": "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913",
+      "licence": "Whisper base (faster-whisper conversion), MIT"
+    },
+    {
+      "path": "tts/kokoro/kokoro-v1.0.onnx",
+      "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx",
+      "size": 325532387,
+      "sha256": "7d5df8ecf7d4b1878015a32686053fd0eebe2bc377234608764cc0ef3636a6c5",
+      "licence": "Kokoro-82M v1.0, Apache-2.0"
+    },
+    {
+      "path": "tts/kokoro/voices-v1.0.bin",
+      "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+      "size": 28214398,
+      "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d",
+      "licence": "Kokoro-82M v1.0, Apache-2.0"
+    },
+    {
+      "path": "speaker-model/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+      "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_zh_en_16k-common_advanced.onnx",
+      "size": 28281165,
+      "sha256": "53cab20ba8f2eb2f6e2d89ecc18e88ef3222169b61b4419cbc13666744a4574b",
+      "licence": "3D-Speaker CAM++, Apache-2.0"
+    }
+  ]
+}

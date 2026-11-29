@@ -1,0 +1,118 @@
+param(
+    [ValidateSet('Install','Start','Stop','Enable','Disable','Status','Pin','NewPin','SetPin','AllowLogin','EnableStartup','DisableStartup')]
+    [string]$Action = 'Status',
+    [string]$Login = '',
+    [string]$Pin = ''
+)
+# Talk to Jarvis from your phone over your private Tailscale network.
+#   Install    Install Tailscale (official winget package; Windows asks for approval), then run 'tailscale up' to sign in.
+#   Start      Start the local voice-call server (127.0.0.1:8765 only).
+#   Enable     Start the server and publish it to your tailnet with 'tailscale serve' (HTTPS, tailnet only, never Funnel).
+#   Disable    Remove the tailnet HTTPS listener this script added, and stop the server.
+#   Status / Pin / NewPin / AllowLogin -Login you@example.com
+$ErrorActionPreference = 'Stop'
+$project = Split-Path $PSScriptRoot
+$venv = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts'
+$server = Join-Path $project 'voice_call_server.py'
+$startupTask = 'OpenJarvis-VoiceCallServer'
+
+function Get-StartupTask {
+    $job = Get-ScheduledTask -TaskName $startupTask -ErrorAction SilentlyContinue
+    if ($job -and ($job.Actions.Count -ne 1 -or $job.Actions[0].Arguments -ne ('"{0}"' -f $server))) {
+        throw "A scheduled task named $startupTask belongs to another installation."
+    }
+    return $job
+}
+
+function Enable-LoginStart {
+    if (-not (Get-StartupTask)) {
+        $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
+        $run = New-ScheduledTaskAction -Execute (Join-Path $venv 'pythonw.exe') -Argument ('"{0}"' -f $server) -WorkingDirectory $project
+        $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
+        $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+        $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1)
+        Register-ScheduledTask -TaskName $startupTask -Action $run -Trigger $trigger -Principal $principal -Settings $settings -ErrorAction Stop | Out-Null
+    } else {
+        Enable-ScheduledTask -TaskName $startupTask -ErrorAction Stop | Out-Null
+    }
+    if (-not (Get-StartupTask)) { throw "Could not register $startupTask for this account." }
+}
+
+function Disable-LoginStart {
+    if (Get-StartupTask) { Unregister-ScheduledTask -TaskName $startupTask -Confirm:$false }
+}
+
+function Get-Tailscale {
+    $command = Get-Command tailscale -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    $default = Join-Path $env:ProgramFiles 'Tailscale/tailscale.exe'
+    if (Test-Path -LiteralPath $default) { return $default }
+    return $null
+}
+
+function Test-Server {
+    try { Invoke-RestMethod -TimeoutSec 2 -Uri 'http://127.0.0.1:8765/status' | Out-Null; return $true } catch { return $false }
+}
+
+function Start-CallServer {
+    if (Test-Server) { return }
+    Start-Process -FilePath (Join-Path $venv 'pythonw.exe') -ArgumentList ('"{0}"' -f $server) -WorkingDirectory $project -WindowStyle Hidden
+    for ($i = 0; $i -lt 60; $i++) { if (Test-Server) { return }; Start-Sleep -Milliseconds 500 }
+    throw 'The voice-call server did not start. Run it in a terminal to see the error: ' + (Join-Path $venv 'python.exe') + " $server"
+}
+
+switch ($Action) {
+    'Install' {
+        if (Get-Tailscale) { Write-Output 'Tailscale is already installed.'; break }
+        winget install --id Tailscale.Tailscale --exact --source winget --accept-package-agreements
+        if ($LASTEXITCODE -ne 0) { throw "Tailscale installation did not complete (winget exit code $LASTEXITCODE). Approve the Windows UAC prompt when it appears and try again." }
+        Write-Output 'Next: run "tailscale up" and sign in, then install Tailscale on your phone with the same account.'
+    }
+    'Start' { Start-CallServer; Write-Output 'Voice-call server running on http://127.0.0.1:8765 (this PC only).' }
+    'Stop' {
+        Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
+            Where-Object { $_.CommandLine -like "*voice_call_server.py*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+        Write-Output 'Voice-call server stopped (the tailnet listener, if enabled, stays configured).'
+    }
+    'Enable' {
+        $tailscale = Get-Tailscale
+        if (-not $tailscale) { throw 'Tailscale is not installed. Run: .\scripts\remote-call.ps1 Install' }
+        Start-CallServer
+        & $tailscale serve --bg --https=443 http://127.0.0.1:8765
+        if ($LASTEXITCODE -ne 0) { throw 'tailscale serve failed. Run "tailscale up" first, and enable HTTPS certificates for your tailnet in the Tailscale admin console.' }
+        $self = (& $tailscale status --json | ConvertFrom-Json).Self.DNSName.TrimEnd('.')
+        $pin = (& (Join-Path $venv 'python.exe') $server --show-pin | ConvertFrom-Json).pin
+        Write-Output "On your phone (Tailscale connected), open:  https://$self/"
+        Write-Output "Call PIN: $pin   (rotate with: .\scripts\remote-call.ps1 NewPin)"
+    }
+    'Disable' {
+        $tailscale = Get-Tailscale
+        if ($tailscale) { & $tailscale serve --https=443 off }
+        Disable-LoginStart
+        Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
+            Where-Object { $_.CommandLine -like "*voice_call_server.py*" } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+        Write-Output 'Remote voice calls are disabled.'
+    }
+    'EnableStartup' {
+        Enable-LoginStart
+        Start-CallServer
+        Write-Output "The voice-call server now starts at login ($startupTask, your account, no admin) and is running."
+    }
+    'DisableStartup' { Disable-LoginStart; Write-Output 'The voice-call server no longer starts at login.' }
+    'Status' {
+        $job = Get-StartupTask
+        [pscustomobject]@{
+            TailscaleInstalled = [bool](Get-Tailscale)
+            ServerRunning      = Test-Server
+            StartsAtLogin      = if ($job) { "$($job.State)" } else { 'no' }
+        }
+        $tailscale = Get-Tailscale
+        if ($tailscale) { & $tailscale serve status }
+    }
+    'Pin' { & (Join-Path $venv 'python.exe') $server --show-pin }
+    'NewPin' { & (Join-Path $venv 'python.exe') $server --new-pin }
+    'SetPin' { & (Join-Path $venv 'python.exe') $server --set-pin $Pin }
+    'AllowLogin' { & (Join-Path $venv 'python.exe') $server --allow-login $Login }
+}

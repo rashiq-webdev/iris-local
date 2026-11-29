@@ -1,0 +1,27 @@
+import type { Metadata } from "next";
+import Advisor from "./Advisor";
+
+export const metadata: Metadata = { title: "Hardware" };
+
+export default function Hardware() {
+  return (
+    <>
+      <h1 className="text-3xl font-bold">What your PC needs</h1>
+      <p className="mt-3 max-w-2xl text-muted">
+        Jarvis is tested on Windows 11, x64 (Windows 10 22H2 should work but hasn't been tested yet). The AI part depends on your hardware; everything else —
+        remote desktop, files, notifications, Privacy Mode — works without a dedicated graphics card.
+      </p>
+      <div className="mt-8"><Advisor /></div>
+      <section className="prose mt-10 max-w-3xl">
+        <h2>Without a graphics card</h2>
+        <ul>
+          <li>Connecting your phone, remote desktop, files, notifications and the clipboard work on any supported PC.</li>
+          <li>Remote desktop video uses NVIDIA&apos;s or Intel&apos;s video encoder when there is one, and the processor otherwise (more CPU; AMD cards use the processor for now).</li>
+          <li>The local AI works on the processor, slowly. You can also choose an optional cloud brain.</li>
+        </ul>
+        <h2>Android</h2>
+        <p>Tested on Android 16 (realme). Other phones are being tested. Some phone makers stop background apps to save battery; allowing Jarvis to run in the background keeps the wake word and connection working.</p>
+      </section>
+    </>
+  );
+}

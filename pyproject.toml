@@ -1,0 +1,49 @@
+# Jarvis — your private AI agent for work, development and everyday life.
+# Direct dependencies with the ranges the code is tested against. The exact, reproducible set is requirements.lock
+# (install it with --no-deps: see its header and AGENTS.md about onnxruntime-gpu).
+[project]
+name = "local-jarvis"
+version = "2.0.0.dev0"
+description = "Local-first personal AI agent for Windows: local models, voice, PC control, coding-agent approvals."
+requires-python = ">=3.11,<3.12"
+readme = "README.md"
+dependencies = [
+    "OpenJarvis[server]==1.0.4",      # agent loop, tools adapter, injection scanner, SSRF check
+    "starlette>=1.10,<2",
+    "uvicorn>=0.54,<1",
+    "anyio>=4.16,<5",
+    "httpx>=0.28,<0.29",
+    "psutil>=7.2,<8",
+    "pywin32==312",
+    "pywinauto==0.6.9",
+    "pillow>=13,<14",
+    "numpy>=2.4,<3",
+    "cryptography>=50,<51",
+    "pywebpush>=2.5,<3",
+    "py-vapid>=1.9,<2",
+]
+
+[project.optional-dependencies]
+# Cloud brain (Claude). Optional: Jarvis works without it.
+cloud = ["anthropic>=2.12,<3"]
+# Local speech on the GPU: Whisper, Kokoro, wake word, voice lock. Install onnxruntime-gpu==1.23.2 yourself
+# (never plain onnxruntime) and the CUDA 12 wheels below.
+speech = [
+    "faster-whisper==1.2.1",
+    "kokoro-onnx==0.6.1",
+    "openwakeword==0.6.0",
+    "sherpa-onnx==2.0.3",
+    "onnxruntime-gpu==1.23.2",
+    "nvidia-cublas-cu12==12.9.2.10",
+    "nvidia-cudnn-cu12==9.28.1.4",
+    "transformers>=5.24,<6",
+    "torch==2.15.0",                   # CPU build (download.pytorch.org/whl/cpu): Tamil MMS voice
+    "scikit-learn>=1.9,<2",            # personal wake-word training
+    "scipy>=1.17,<2",
+]
+# Desktop HUD window and Jarvis's own browser.
+desktop = ["pywebview>=6.2,<7", "playwright>=1.65,<2"]
+
+[tool.jarvis]
+# Not packaged for installation yet (Phase 8): this file documents and pins the environment.
+tests = "python -m unittest discover -s tests"

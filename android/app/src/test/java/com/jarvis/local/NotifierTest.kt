@@ -1,0 +1,51 @@
+package com.jarvis.local
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What the phone shows for Claude Code / Codex prompts and in its status line. */
+class NotifierTest {
+    @Test
+    fun noIsAlwaysOfferedAndAtMostThreeButtons() {
+        // Claude Code's permission dialog: Yes, two "don't ask again" rules, No.
+        val options = listOf("allow" to "Yes", "always-0" to "Yes, and don't ask again for npm test in this project",
+            "always-1" to "Yes, and allow all edits this session", "deny" to "No")
+        val shown = Notifier.buttons(options)
+        assertEquals(3, shown.size)
+        assertEquals("deny", shown.last().first)                          // never pushed out by longer lists
+        assertEquals(listOf("allow", "always-0", "deny"), shown.map { it.first })
+        assertTrue(shown.all { it.second.length <= 29 })                  // shortened to fit a button
+        assertTrue(shown[1].second.endsWith("…"))
+        // A plan: the three choices fit; "Tell Claude what to change" counts as the "no".
+        val plan = Notifier.buttons(listOf("yes_auto" to "Yes, and use auto mode", "yes_manual" to "Yes, manually approve edits",
+            "change" to "Tell Claude what to change"))
+        assertEquals(listOf("yes_auto", "yes_manual", "change"), plan.map { it.first })
+        // No options from the hook: plain Yes / No.
+        assertEquals(listOf("allow" to "Yes", "deny" to "No"), Notifier.buttons(emptyList()))
+    }
+
+    @Test
+    fun onlySimpleQuestionsAreAnsweredFromTheNotification() {
+        assertTrue(Notifier.questionFits(1, false, 3))
+        assertFalse(Notifier.questionFits(1, false, 4))   // too many options: open Jarvis
+        assertFalse(Notifier.questionFits(1, true, 2))    // several can be picked
+        assertFalse(Notifier.questionFits(2, false, 2))   // two questions at once
+    }
+
+    @Test
+    fun statusLineSaysWhatTheListenerIsDoing() {
+        val idle = Notifier.Status(false, false, false, null, "", "", "")
+        assertEquals("Jarvis is listening", Notifier.statusText(idle).first)
+        val blocked = Notifier.statusText(idle.copy(micBlocked = true))
+        assertEquals("Jarvis can't hear you", blocked.first)
+        assertTrue(blocked.second.startsWith("Android paused the microphone"))
+        assertTrue(Notifier.statusText(idle.copy(muted = true)).second.startsWith("Muted"))
+        val working = Notifier.statusText(idle.copy(progressTitle = "Jarvis needs your OK", progressText = "Open Notepad"))
+        assertEquals("Jarvis needs your OK" to "Open Notepad", working.first to working.second)
+        val after = Notifier.statusText(idle.copy(lastHeard = "what time is it", lastReply = "It's 8:03."))
+        assertEquals("Jarvis: It's 8:03.", after.first)
+        assertTrue(after.third.startsWith("You: what time is it\nJarvis: It's 8:03."))
+    }
+}

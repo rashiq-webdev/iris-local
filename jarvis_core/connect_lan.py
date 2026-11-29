@@ -1,0 +1,336 @@
+"""The local-network connection for Jarvis Connect (C2): HTTPS on the home Wi-Fi, so a paired phone at home doesn't
+need Tailscale and gets more speed. OFF by default (setting connect_lan_enabled); the owner turns it on in Jarvis
+Desktop > My devices.
+
+- TLS with a self-signed certificate made once for this install (EC P-256, in %LOCALAPPDATA%\\OpenJarvisLocal\\connect,
+  like the push key). Its SHA-256 fingerprint goes to the phone at pairing; the phone pins it, so no certificate
+  authority is involved and a different server can't pose as this PC.
+- Default-deny (LanGuard): only on networks Windows calls Private (the owner's home Wi-Fi; never a Public network
+  such as a cafe, where strangers also have private addresses), only from private addresses; never a desktop session, cookie, forwarded or Tailscale
+  header; never the sign-in pages. Every request needs a paired device's key AND a fresh signature by the key pinned
+  for it (web.device_ok); devices without a pinned key keep using Tailscale. Only pairing and health need no key.
+- Discovery: the listener is advertised over mDNS / DNS-SD as _jarvis-connect._tcp with an install id and the
+  certificate fingerprint prefix; no PC or user name is broadcast. The phone treats it as a hint; the pin decides.
+
+Runs inside the main server's event loop as a second uvicorn server; a failure here never stops the main server.
+"""
+import asyncio
+import contextlib
+import datetime
+import hashlib
+import ipaddress
+import json
+import secrets
+import socket
+import threading
+
+from . import state
+
+DEFAULT_PORT = 8766
+SERVICE = "_jarvis-connect._tcp.local."
+FOLDER = state.ROOT / "connect"
+CERT = FOLDER / "lan-cert.pem"
+KEY = FOLDER / "lan-key.pem"
+INSTALL_ID = FOLDER / "install-id"
+# Paths that never answer on the local network: web sign-ins, the desktop app's session and helpers (this PC only).
+CLOSED = ("/login", "/local-login", "/app/login", "/app/register", "/api/v1/session", "/api/v1/events", "/helper/")
+OPEN = {("POST", "/connect/pair"), ("GET", "/api/v1/health")}  # no device key needed
+REFUSED_HEADERS = (b"authorization", b"cookie", b"x-forwarded-for", b"forwarded", b"tailscale-user-login",
+                   b"tailscale-user-name", b"x-real-ip")
+
+_state = {"server": None, "task": None, "zeroconf": None, "error": "", "port": 0, "addresses": []}
+
+
+def settings():
+    data = state.load_settings()
+    try:
+        port = int(data.get("connect_lan_port") or DEFAULT_PORT)
+    except (TypeError, ValueError):
+        port = DEFAULT_PORT
+    return {"enabled": data.get("connect_lan_enabled") is True, "port": port if 1024 <= port <= 65535 else DEFAULT_PORT}
+
+
+def install_id():
+    """A random id for this install, used in the mDNS name (not the PC or user name)."""
+    try:
+        value = INSTALL_ID.read_text(encoding="utf-8").strip()
+        if len(value) == 8:
+            return value
+    except OSError:
+        pass
+    value = secrets.token_hex(4)
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    state.atomic_write(INSTALL_ID, value)
+    return value
+
+
+def ensure_cert():
+    """The listener's certificate and key, made once (EC P-256, 5 years). Returns the certificate fingerprint."""
+    if not (CERT.is_file() and KEY.is_file()):
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.x509.oid import NameOID
+
+        key = ec.generate_private_key(ec.SECP256R1())
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"Jarvis Connect {install_id()}")])
+        now = datetime.datetime.now(datetime.timezone.utc)
+        cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+                .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))
+                .not_valid_after(now + datetime.timedelta(days=5 * 365))
+                .add_extension(x509.SubjectAlternativeName([x509.DNSName(f"jarvis-{install_id()}.local")]), False)
+                .add_extension(x509.BasicConstraints(ca=False, path_length=None), True)
+                .sign(key, hashes.SHA256()))
+        FOLDER.mkdir(parents=True, exist_ok=True)
+        state.atomic_write(KEY, key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                                  serialization.NoEncryption()).decode("ascii"))
+        state.atomic_write(CERT, cert.public_bytes(serialization.Encoding.PEM).decode("ascii"))
+        state.audit("connect_lan", "certificate_created", {"fingerprint": fingerprint()[:23]})
+    return fingerprint()
+
+
+def fingerprint():
+    """SHA-256 of the certificate (DER), upper-case hex: what the phone pins. "" before the certificate exists."""
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import serialization
+
+        cert = x509.load_pem_x509_certificate(CERT.read_bytes())
+        return hashlib.sha256(cert.public_bytes(serialization.Encoding.DER)).hexdigest().upper()
+    except (OSError, ValueError):
+        return ""
+
+
+def private_address(host):
+    """A home-network address: private, not loopback, not link-local, not Tailscale's 100.64/10."""
+    try:
+        address = ipaddress.ip_address(str(host).split("%")[0])
+    except ValueError:
+        return False
+    if address.version == 6 and address.ipv4_mapped:
+        address = address.ipv4_mapped
+    return address.is_private and not (address.is_loopback or address.is_link_local or address.is_unspecified)
+
+
+_profile_cache = {"at": -1e9, "addresses": [], "busy": False}
+_profile_lock = threading.Lock()
+
+
+def home_addresses(max_age=60):
+    """This PC's IPv4 addresses on networks Windows marks Private. The listener only answers on these: on a Public
+    network (a cafe or hotel) it refuses everything. Never blocks: it returns the cached list and refreshes it in
+    the background once it is older than `max_age` seconds (refresh_home_addresses does the slow part)."""
+    import time
+
+    with _profile_lock:
+        stale = time.monotonic() - _profile_cache["at"] >= max_age
+        start = stale and not _profile_cache["busy"]
+        if start:
+            _profile_cache["busy"] = True
+        cached = list(_profile_cache["addresses"])
+    if start:
+        threading.Thread(target=refresh_home_addresses, daemon=True, name="jarvis-lan-profile").start()
+    return cached
+
+
+def refresh_home_addresses():
+    """Ask Windows which networks are Private (a few hundred ms to seconds: call it off the event loop)."""
+    import subprocess
+    import time
+
+    script = ("Get-NetIPAddress -AddressFamily IPv4 | Where-Object { (Get-NetConnectionProfile -InterfaceIndex "
+              "$_.InterfaceIndex -ErrorAction SilentlyContinue).NetworkCategory -eq 'Private' } | "
+              "Select-Object -ExpandProperty IPAddress")
+    try:
+        out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                             capture_output=True, text=True, timeout=20,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        found = [line.strip() for line in out.splitlines() if private_address(line.strip())]
+    except (OSError, subprocess.SubprocessError):
+        found = []
+    with _profile_lock:
+        _profile_cache.update(at=time.monotonic(), addresses=found, busy=False)
+    return found
+
+
+def lan_addresses():
+    """This PC's private IPv4 addresses on any network (home_addresses narrows them to Private networks)."""
+    found = []
+    try:
+        import ifaddr
+
+        for adapter in ifaddr.get_adapters():
+            for ip in adapter.ips:
+                if isinstance(ip.ip, str) and private_address(ip.ip) and ip.ip not in found:
+                    found.append(ip.ip)
+    except Exception:  # noqa: BLE001 - discovery is best effort
+        pass
+    return found
+
+
+async def _refuse(send, status, message):
+    body = json.dumps({"error": message}).encode()
+    await send({"type": "http.response.start", "status": status,
+                "headers": [(b"content-type", b"application/json"), (b"content-length", str(len(body)).encode()),
+                            (b"x-jarvis-lan-refused", b"1")]})  # nothing ran: the phone falls back to Tailscale
+    await send({"type": "http.response.body", "body": body})
+
+
+class LanGuard:
+    """ASGI wrapper for the local-network listener: default-deny (module docstring). It marks allowed requests with
+    scope["jarvis_transport"] = "lan", which web.transport reads; nothing else can set it."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        kind = scope.get("type")
+        if kind == "lifespan":
+            return await self.app(scope, receive, send)
+        if kind not in ("http", "websocket"):
+            return None
+        why = self.refusal(scope)
+        if why and why[0] != "ok":
+            state.audit("connect_lan", "refused", {"why": why[1], "path": scope.get("path", "")[:80]})
+            if kind == "websocket":
+                await send({"type": "websocket.close", "code": 4403})
+                return None
+            return await _refuse(send, *why)
+        marked = {**scope, "jarvis_transport": "lan"}
+        if why:  # a paired device with its pinned key and a fresh signature: web.device_ok uses this result
+            from . import app_devices
+
+            marked["jarvis_device_ok"] = True
+            app_devices.mark_seen(why[1], "lan")
+        return await self.app(marked, receive, send)
+
+    @staticmethod
+    def refusal(scope):
+        """A refusal (status, why), None for the few routes open without a key, or ("ok", device id)."""
+        client = scope.get("client") or ("", 0)
+        if not private_address(client[0]):
+            return 403, "Only devices on this home network."
+        local = (scope.get("server") or ("", 0))[0]
+        if local not in home_addresses():
+            return 403, "This network isn't a Private network in Windows."
+        headers = dict(scope.get("headers") or [])
+        if any(name in headers for name in REFUSED_HEADERS):
+            return 403, "Not on the local network connection."
+        path = scope.get("path", "")
+        if any(path == closed or (closed.endswith("/") and path.startswith(closed)) for closed in CLOSED):
+            return 403, "Not on the local network connection."
+        method = scope.get("method", "GET") if scope.get("type") == "http" else "GET"
+        if (method, path) in OPEN:
+            return None
+        key = headers.get(b"x-jarvis-device", b"").decode("latin-1")
+        if not key:
+            return 401, "Paired devices only."
+        from . import app_devices, connect_identity
+
+        item = app_devices.device(key)
+        if item is None:
+            return 401, "Unknown device."
+        if not item.get("public_key"):
+            return 401, "This device has no pinned key yet."
+        good, why = connect_identity.verify(item["public_key"], method, connect_identity.path_of(scope),
+                                            headers.get(connect_identity.HEADER.encode(), b"").decode("latin-1"))
+        if not good:
+            return 401, why
+        return "ok", item["id"]
+
+
+async def _advertise(port, fp):
+    try:
+        from zeroconf import ServiceInfo
+        from zeroconf.asyncio import AsyncZeroconf
+    except ImportError:
+        return None, []
+    addresses = home_addresses()
+    if not addresses:
+        return None, []
+    name = f"Jarvis-{install_id()}"
+    info = ServiceInfo(SERVICE, f"{name}.{SERVICE}", port=port, server=f"jarvis-{install_id()}.local.",
+                       addresses=[socket.inet_aton(a) for a in addresses], properties={"v": "1", "fp": fp[:16]})
+    zc = AsyncZeroconf(interfaces=addresses)
+    await zc.async_register_service(info)
+    return (zc, info), addresses
+
+
+async def stop():
+    server, task, advert = _state["server"], _state["task"], _state["zeroconf"]
+    _state.update(server=None, task=None, zeroconf=None, port=0, addresses=[])
+    if advert:
+        try:
+            await advert[0].async_unregister_service(advert[1])
+            await advert[0].async_close()
+        except Exception:  # noqa: BLE001
+            pass
+    if server is not None:
+        server.should_exit = True
+        if task is not None:
+            try:
+                await asyncio.wait_for(task, 5)
+            except (asyncio.TimeoutError, Exception):  # noqa: BLE001
+                task.cancel()
+        state.audit("connect_lan", "stopped", {})
+
+
+async def apply(app_factory):
+    """Start or stop the listener to match the settings (called at server start and when the owner toggles it).
+    `app_factory` builds the ASGI app (voice_call_server.build_app)."""
+    wanted = settings()
+    running = _state["server"] is not None
+    if running and (not wanted["enabled"] or wanted["port"] != _state["port"]):
+        await stop()
+        running = False
+    if not wanted["enabled"] or running:
+        return status()
+    import uvicorn
+
+    await asyncio.to_thread(refresh_home_addresses)
+    try:
+        fp = await asyncio.to_thread(ensure_cert)
+    except Exception as error:  # noqa: BLE001
+        _state["error"] = f"Couldn't make the certificate: {error}"[:200]
+        return status()
+    config = uvicorn.Config(LanGuard(app_factory()), host="0.0.0.0", port=wanted["port"], log_level="warning",
+                            ssl_certfile=str(CERT), ssl_keyfile=str(KEY), proxy_headers=False,
+                            server_header=False, log_config=None, timeout_graceful_shutdown=3, lifespan="off")
+    server = uvicorn.Server(config)
+    server.capture_signals = contextlib.nullcontext  # the main server owns Ctrl+C / shutdown signals
+
+    async def run():
+        try:
+            await server.serve()
+        except (SystemExit, Exception) as error:  # noqa: BLE001 - e.g. the port is taken; keep the main server up
+            _state["error"] = f"The local network connection stopped: {error!r}"[:200]
+            state.audit("connect_lan", "failed", {"error": repr(error)[:200]})
+
+    _state.update(server=server, task=asyncio.create_task(run()), port=wanted["port"], error="")
+    for _ in range(50):  # wait until it listens (or failed)
+        if server.started or _state["task"].done():
+            break
+        await asyncio.sleep(0.1)
+    if not server.started:
+        await stop()
+        _state["error"] = _state["error"] or f"Port {wanted['port']} didn't open."
+        return status()
+    try:
+        advert, addresses = await _advertise(wanted["port"], fp)
+        _state.update(zeroconf=advert, addresses=addresses)
+    except Exception as error:  # noqa: BLE001 - discovery is optional; the phone can use the last address
+        _state["error"] = f"Discovery is off: {error}"[:200]
+    state.audit("connect_lan", "started", {"port": wanted["port"], "addresses": len(_state["addresses"])})
+    return status()
+
+
+def status():
+    wanted = settings()
+    home = home_addresses() if wanted["enabled"] else []
+    error = _state["error"]
+    if wanted["enabled"] and not home:
+        error = ("No Private network: in Windows Settings > Network > your Wi-Fi, set the network profile to Private "
+                 "(only on your home Wi-Fi). Until then the local network connection answers nothing.")
+    return {"enabled": wanted["enabled"], "running": _state["server"] is not None, "port": wanted["port"],
+            "addresses": home, "fingerprint": fingerprint(), "discovery": _state["zeroconf"] is not None,
+            "error": error}

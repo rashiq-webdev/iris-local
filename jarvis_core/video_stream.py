@@ -1,0 +1,361 @@
+"""Remote desktop v2 for Jarvis Connect (C3): the PC screen as H.264 video.
+
+- Capture: DXGI Desktop Duplication through FFmpeg's ddagrab (PyAV's lavfi input), converted and scaled in the same
+  filter graph; GDI (remote_screen.shot) when duplication isn't available for that screen (another adapter, the
+  other Windows account's screen, a secure desktop that duplication can't see; never bypassed).
+- Encode: NVENC, then Quick Sync, then x264, low-latency settings (no B-frames, one frame in flight). Keyframes come
+  on demand (a new viewer, a decoder error); SPS/PPS go with every keyframe so a decoder can start there.
+- The browser decodes with WebCodecs (VideoDecoder, Annex B); codec_string() makes its "avc1.PPCCLL" from the SPS.
+
+Capture and encoding run in a child process per viewer (video_worker, driven by VideoSession here), on one
+thread, so a native crash or hang never reaches the voice server. The WebSocket that carries it
+(jarvis_server/screen.py: screen_video) acknowledges every frame, so frames are only captured and encoded when the
+viewer keeps up: no backlog, no dropped delta frames. An unchanged screen isn't encoded at all.
+"""
+import ctypes
+import ctypes.wintypes
+from fractions import Fraction
+import json
+import struct
+import subprocess
+import sys
+import threading
+
+ENCODERS = ("h264_nvenc", "h264_qsv", "libx264")
+
+# Quality profiles (the viewer picks one; the server steps down within it when the link is slow).
+# name: (longest side, frames per second, bits per second)
+PROFILES = {
+    "high": (1920, 60, 12_000_000),
+    "balanced": (1920, 30, 6_000_000),
+    "low": (1280, 30, 2_500_000),
+    "saver": (960, 15, 900_000),
+}
+LADDER = ("high", "balanced", "low", "saver")
+
+_encoder_choice = {"name": None}
+_choice_lock = threading.Lock()
+
+
+def monitors():
+    """The PC's monitors: [{"index", "x", "y", "w", "h", "primary"}], primary first (Windows display coordinates,
+    physical pixels)."""
+    from jarvis_core import remote_screen
+
+    found = []
+    user32 = ctypes.windll.user32
+
+    class MONITORINFO(ctypes.Structure):
+        _fields_ = [("cbSize", ctypes.wintypes.DWORD), ("rcMonitor", ctypes.wintypes.RECT),
+                    ("rcWork", ctypes.wintypes.RECT), ("dwFlags", ctypes.wintypes.DWORD)]
+
+    def callback(handle, _dc, _rect, _data):
+        info = MONITORINFO()
+        info.cbSize = ctypes.sizeof(MONITORINFO)
+        if user32.GetMonitorInfoW(handle, ctypes.byref(info)):
+            r = info.rcMonitor
+            found.append({"x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top,
+                          "primary": bool(info.dwFlags & 1)})
+        return True
+
+    proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.wintypes.HMONITOR, ctypes.wintypes.HDC,
+                              ctypes.POINTER(ctypes.wintypes.RECT), ctypes.wintypes.LPARAM)
+    with remote_screen._DpiAware():  # noqa: SLF001 - physical pixels, like every other capture here
+        user32.EnumDisplayMonitors(None, None, proc(callback), 0)
+    found.sort(key=lambda m: (not m["primary"], m["x"], m["y"]))
+    for index, monitor in enumerate(found):
+        monitor["index"] = index
+    return found
+
+
+def scaled_size(width, height, longest):
+    """Even dimensions no larger than `longest` on the long side (H.264 needs even sizes)."""
+    scale = min(1.0, longest / max(width, height))
+    return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
+
+
+class Capture:
+    """Frames of one monitor, already scaled and in the encoder's pixel format. DXGI duplication when it works for
+    this monitor, else GDI. `kind` says which."""
+
+    def __init__(self, index=0, fps=30, longest=1920, pix_fmt="nv12", force_gdi=False):
+        screens = monitors()
+        if not screens:
+            raise RuntimeError("No monitor found.")
+        self.monitor = screens[index] if 0 <= index < len(screens) else screens[0]
+        self.fps, self.pix_fmt = fps, pix_fmt
+        self.width, self.height = scaled_size(self.monitor["w"], self.monitor["h"], longest)
+        self.kind, self.container, self.frames, self._pending = "gdi", None, None, None
+        if not force_gdi:
+            try:
+                self._open_dxgi(self.monitor["index"])
+            except Exception:  # noqa: BLE001 - duplication unavailable here: GDI below
+                self.close()
+                self.kind = "gdi"
+
+    def _open_dxgi(self, output):
+        import av
+
+        # ddagrab numbers DXGI outputs of the first adapter; check that this output really has this monitor's
+        # size before trusting it (unscaled), else use GDI for this monitor.
+        probe = av.open(f"ddagrab=output_idx={output}:framerate=5,hwdownload,format=bgra", format="lavfi")
+        try:
+            first = next(probe.decode(video=0))
+            size = (first.width, first.height)
+        finally:
+            probe.close()
+        if size != (self.monitor["w"], self.monitor["h"]):
+            raise RuntimeError(f"output {output} is {size}, the monitor is {self.monitor['w']}x{self.monitor['h']}")
+        graph = (f"ddagrab=output_idx={output}:framerate={self.fps}:draw_mouse=1:dup_frames=1,hwdownload,"
+                 f"format=bgra,scale={self.width}:{self.height}:flags=fast_bilinear,format={self.pix_fmt}")
+        self.container = av.open(graph, format="lavfi")
+        self.frames = self.container.decode(video=0)
+        self._pending = next(self.frames)
+        self.kind = "dxgi"
+
+    def read(self):
+        """The next frame (an av.VideoFrame). Raises when the capture source is gone (re-create the Capture)."""
+        if self.kind == "dxgi":
+            if self._pending is not None:
+                frame, self._pending = self._pending, None
+                return frame
+            return next(self.frames)
+        return self._gdi_frame()
+
+    def _gdi_frame(self):
+        import time
+
+        import av
+        from PIL import Image
+
+        from jarvis_core import remote_screen
+
+        started = time.monotonic()
+        image = remote_screen.shot()
+        left, top, *_ = remote_screen.virtual_screen()
+        m = self.monitor
+        image = image.crop((m["x"] - left, m["y"] - top, m["x"] - left + m["w"], m["y"] - top + m["h"]))
+        if image.size != (self.width, self.height):
+            image = image.resize((self.width, self.height), Image.BILINEAR)
+        frame = av.VideoFrame.from_image(image.convert("RGB")).reformat(format=self.pix_fmt)
+        time.sleep(max(0.0, 1 / self.fps - (time.monotonic() - started)))
+        return frame
+
+    def close(self):
+        if self.container is not None:
+            try:
+                self.container.close()
+            except Exception:  # noqa: BLE001
+                pass
+        self.container, self.frames, self._pending = None, None, None
+
+
+def _options(name, fps):
+    if name == "h264_nvenc":  # capped VBR: CBR padded a still screen to the full rate (measured 6.8 Mbps)
+        return {"preset": "p2", "tune": "ull", "zerolatency": "1", "rc": "vbr", "delay": "0", "forced-idr": "1"}
+    if name == "h264_qsv":
+        return {"preset": "veryfast", "look_ahead": "0", "async_depth": "1", "forced_idr": "1"}
+    return {"preset": "ultrafast", "tune": "zerolatency", "x264-params": "repeat-headers=1:keyint=infinite"}
+
+
+class Encoder:
+    """One H.264 encoder session. encode(frame, key=False) returns the packets for that frame (Annex B)."""
+
+    def __init__(self, name, width, height, fps, bitrate):
+        import av
+
+        self.name = name
+        context = av.CodecContext.create(name, "w")
+        context.width, context.height = width, height
+        context.pix_fmt = "yuv420p" if name == "libx264" else "nv12"
+        context.time_base = Fraction(1, fps)
+        context.framerate = Fraction(fps, 1)
+        context.bit_rate = bitrate * 2 // 3
+        context.gop_size = fps * 600  # keyframes on demand only
+        context.max_b_frames = 0
+        # Capped: a peak of `bitrate`, a buffer of about half a second (low latency).
+        context.options = {**_options(name, fps), "maxrate": str(bitrate), "bufsize": str(bitrate // 2)}
+        context.open()
+        self.context, self.pts, self.pix_fmt = context, 0, context.pix_fmt
+
+    def encode(self, frame, key=False):
+        import av
+
+        if frame.format.name != self.pix_fmt or frame.width != self.context.width:
+            frame = frame.reformat(width=self.context.width, height=self.context.height, format=self.pix_fmt)
+        frame.pts = self.pts
+        self.pts += 1
+        frame.pict_type = av.video.frame.PictureType.I if key else av.video.frame.PictureType.NONE
+        return self.context.encode(frame)
+
+    def close(self):
+        try:
+            for _ in self.context.encode(None):
+                pass
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def best_encoder(width=1280, height=720, fps=30):
+    """The first encoder in ENCODERS that opens on this PC (remembered)."""
+    with _choice_lock:
+        if _encoder_choice["name"]:
+            return _encoder_choice["name"]
+        for name in ENCODERS:
+            try:
+                Encoder(name, width, height, fps, 2_000_000).close()
+            except Exception:  # noqa: BLE001
+                continue
+            _encoder_choice["name"] = name
+            return name
+    raise RuntimeError("No H.264 encoder works on this PC.")
+
+
+def nal_units(data):
+    """The NAL units of an Annex B buffer: [(type, payload bytes)]."""
+    units, i, n = [], 0, len(data)
+    starts = []
+    while i < n - 3:
+        if data[i] == 0 and data[i + 1] == 0 and (data[i + 2] == 1 or (data[i + 2] == 0 and i + 3 < n and data[i + 3] == 1)):
+            length = 3 if data[i + 2] == 1 else 4
+            starts.append((i, i + length))
+            i += length
+        else:
+            i += 1
+    for k, (_begin, payload) in enumerate(starts):
+        end = starts[k + 1][0] if k + 1 < len(starts) else n
+        if payload < end:
+            units.append((data[payload] & 0x1F, bytes(data[payload:end])))
+    return units
+
+
+def codec_string(data):
+    """WebCodecs' codec string ("avc1.PPCCLL") from the SPS in a keyframe, or None without an SPS."""
+    for kind, unit in nal_units(data):
+        if kind == 7 and len(unit) >= 4:
+            return f"avc1.{unit[1]:02X}{unit[2]:02X}{unit[3]:02X}"
+    return None
+
+
+def console_python():
+    """The interpreter for the worker: python.exe next to this one. The server runs under pythonw.exe, which has no
+    console streams; the worker talks over stdin/stdout."""
+    from pathlib import Path
+
+    current = Path(sys.executable)
+    if current.name.lower() == "pythonw.exe" and (current.parent / "python.exe").is_file():
+        return str(current.parent / "python.exe")
+    return str(current)
+
+
+MAX_VIEWERS = 2  # concurrent video viewers (each is a worker process and an encoder session)
+_viewers = threading.BoundedSemaphore(MAX_VIEWERS)
+
+
+class VideoSession:
+    """The server's side of one viewer's worker process (blocking calls: run them in a thread).
+
+    next(key) returns (header, payload) for one frame; set_profile(name) switches the profile (the next frame is
+    a keyframe); close() stops the worker (and kills it if it doesn't stop)."""
+
+    TIMEOUT = 8.0  # seconds one frame may take (opening capture + encoder takes about 1 s): longer means it hangs
+
+    def __init__(self, monitor=0, profile="balanced", synthetic=False, extra=()):
+        if not _viewers.acquire(blocking=False):
+            raise RuntimeError(f"{MAX_VIEWERS} people are already watching. Try again in a moment.")
+        self._held = True
+        args = [console_python(), "-m", "jarvis_core.video_worker", str(int(monitor)), profile, *extra]
+        if synthetic:
+            args.append("--synthetic")
+        from pathlib import Path
+
+        from . import state
+
+        state.ROOT.mkdir(parents=True, exist_ok=True)
+        self._log = open(state.ROOT / "video-worker.log", "ab")  # noqa: SIM115 - the worker's errors, for diagnosis
+        try:
+            self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._log,
+                                            cwd=str(Path(__file__).resolve().parents[1]),
+                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        except Exception:
+            self._log.close()
+            self._held = False
+            _viewers.release()
+            raise
+        self._lock = threading.Lock()
+
+    def _ask(self, request):
+        self.process.stdin.write((json.dumps(request) + "\n").encode("utf-8"))
+        self.process.stdin.flush()
+
+    def _read(self, size):
+        data = b""
+        while len(data) < size:
+            chunk = self.process.stdout.read(size - len(data))
+            if not chunk:
+                raise EOFError("the video worker stopped")
+            data += chunk
+        return data
+
+    def next(self, key=False, timeout=None):
+        """One frame. A worker that takes longer than `timeout` is killed (EOFError): a hang never parks the stream."""
+        with self._lock:
+            watchdog = threading.Timer(timeout or self.TIMEOUT, self._kill_tree)
+            watchdog.daemon = True
+            watchdog.start()
+            try:
+                return self._next(key)
+            finally:
+                watchdog.cancel()
+
+    def _next(self, key):
+        self._ask({"op": "next", "key": bool(key)})
+        length = struct.unpack(">I", self._read(4))[0]
+        if length > 1_000_000:
+            raise EOFError("bad message from the video worker")
+        header = json.loads(self._read(length))
+        size = int(header.get("size", 0))
+        if not 0 <= size <= 20_000_000:
+            raise EOFError("bad frame from the video worker")
+        return header, self._read(size) if size else b""
+
+    def set_profile(self, name):
+        if name in PROFILES:
+            with self._lock:
+                try:
+                    self._ask({"op": "profile", "name": name})
+                except OSError as error:  # the worker is gone: the next frame request says so
+                    raise EOFError("the video worker stopped") from error
+
+    def _kill_tree(self):
+        """The venv's python.exe is a launcher that runs the real interpreter as its child: stop both."""
+        try:
+            import psutil
+
+            launcher = psutil.Process(self.process.pid)
+            for child in launcher.children(recursive=True):
+                child.kill()
+        except Exception:  # noqa: BLE001
+            pass
+        self.process.kill()
+
+    def close(self):
+        try:
+            if self.process.poll() is None:
+                try:
+                    self._ask({"op": "stop"})
+                except OSError:
+                    pass
+                try:
+                    self.process.wait(3)
+                except subprocess.TimeoutExpired:
+                    self._kill_tree()
+        finally:
+            for pipe in (self.process.stdin, self.process.stdout, self._log):
+                try:
+                    pipe.close()
+                except OSError:
+                    pass
+            if self._held:
+                self._held = False
+                _viewers.release()

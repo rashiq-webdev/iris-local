@@ -1,0 +1,61 @@
+# Jarvis tests on every push and pull request (Jarvis 2.0 milestone 8.1).
+# Windows, because Jarvis is Windows-only (ctypes.windll, pywinauto, PowerShell). No GPU here: the CUDA wheels,
+# onnxruntime-gpu and torch are left out and the plain onnxruntime is used instead (on the owner's PC never install
+# plain onnxruntime: see AGENTS.md). Nothing here talks to the owner's PC, phone or accounts; tests mock those.
+name: tests
+
+on:
+  push:
+    branches: [main, jarvis-v2]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install the locked packages (without the GPU-only ones)
+        shell: pwsh
+        run: |
+          Get-Content requirements.lock |
+            Where-Object { $_ -match '==' -and $_ -notmatch '^(#|nvidia-|onnxruntime-gpu|torch==)' } |
+            Set-Content ci-requirements.txt
+          Add-Content ci-requirements.txt 'onnxruntime==1.23.2'
+          python -m pip install --disable-pip-version-check --no-deps -r ci-requirements.txt
+      - name: Compile everything
+        run: python -m compileall -q .
+      - name: Unit tests (includes the offline routing eval, tests/test_routing_eval.py)
+        run: python -m unittest discover -s tests -v
+      - name: Security checks (secret scan, code rules, security test suite)
+        run: python scripts/security_check.py
+
+  desktop:
+    # Jarvis Desktop's web layer: type check and component/unit tests (jsdom). Platform-independent, so Linux.
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Install (exact versions from the lock file)
+        run: npm ci
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Tests
+        run: npx vitest run

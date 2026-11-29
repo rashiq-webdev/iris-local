@@ -1,0 +1,395 @@
+// Shapes returned by /api/v1 (only the fields the app reads).
+
+export interface Step {
+  [key: string]: unknown;
+}
+
+export interface ClaudeSession {
+  session: string;
+  session_id: string;
+  name?: string;
+  project?: string;
+  state: string;
+  folder?: string;
+  needs?: string;
+  tool?: string;
+  detail?: string;
+  seconds_ago?: number | null;
+  can_continue?: boolean;
+}
+
+export interface CodexSession {
+  session: string;
+  project?: string;
+  account?: string;
+  state: string;
+  request?: string;
+  step?: string;
+  last_message?: string;
+  needs?: string;
+  seconds_ago?: number;
+}
+
+export interface AgentOption {
+  id: string;
+  label: string;
+}
+
+export interface AgentQuestion {
+  question: string;
+  header?: string;
+  multiSelect?: boolean;
+  options?: { label: string; description?: string }[];
+}
+
+export interface AgentPrompt {
+  id: string;
+  agent?: string;
+  project?: string;
+  tool?: string;
+  action?: string;
+  kind: "permission" | "question" | "plan" | string;
+  options: AgentOption[];
+  questions?: AgentQuestion[];
+  plan?: string;
+}
+
+export interface DevProcess {
+  name: string;
+  running: boolean;
+  command: string;
+  cwd: string;
+}
+
+export interface Gpu {
+  name: string;
+  temperature_c: string;
+  vram_used_mib: string;
+  vram_total_mib: string;
+  utilization_percent: string;
+}
+
+export interface SystemOverview {
+  cpu_percent?: number;
+  ram_used_gib?: number;
+  ram_total_gib?: number;
+  ram_percent?: number;
+  disks?: { drive: string; free_gib: number; total_gib: number; used_percent: number }[];
+  gpu?: Gpu[];
+  uptime_hours?: number;
+  error?: string;
+}
+
+export interface Status {
+  busy: boolean;
+  request: string;
+  stage?: string;
+  steps: Step[];
+  last_reply?: string;
+  pending: { id: string; summary: string } | null;
+  paused: boolean;
+  mode: string;
+  locked?: boolean;
+  microphone_muted?: boolean;
+  claude_code?: ClaudeSession[];
+  claude_approvals?: AgentPrompt[];
+  codex?: CodexSession[];
+  cloud?: { on: boolean; label?: string; vendor?: string };
+  pc?: { system?: SystemOverview; active_window?: { title: string; app: string } | null } | null;
+  build?: string;
+}
+
+export interface Task {
+  id: string;
+  kind: string;
+  title?: string;
+  channel?: string;
+  state: "queued" | "running" | "waiting_approval" | "done" | "failed" | "cancelled" | string;
+  attempts: number;
+  max_attempts?: number;
+  next_run?: number;
+  created: number;
+  updated: number;
+  result?: unknown;
+  error?: string | null;
+  cancel_requested?: number;
+  approval?: { id: string; summary: string } | null;
+}
+
+export interface TaskEvent {
+  id: number;
+  time: number;
+  kind: string;
+  data: string | Record<string, unknown>;
+}
+
+export interface TurnResult {
+  heard?: string;
+  reply: string;
+  tools?: string[]; // "web_search ok", "android_call denied/failed"
+  brain?: { label?: string; brain?: string } | Record<string, unknown>;
+  seconds?: number;
+  audio?: string | null;
+  more_audio?: string | null;
+  ignored?: string;
+  note?: string;
+  error?: string;
+  loudness?: number;
+  speech_seconds?: number;
+}
+
+export type ChatStreamEvent =
+  | { type: "text"; text: string }
+  | { type: "reset" }
+  | ({ type: "done" } & TurnResult)
+  | { type: "error"; error: string };
+
+/** A spoken answer to an approval: "yes"/"no" when it decided, otherwise why not (unclear, not_your_voice, ...). */
+export interface VoiceAnswer {
+  answer: "yes" | "no" | null;
+  why: string;
+  heard: string;
+  note: string;
+}
+
+export interface Device {
+  id: string;
+  name: string;
+  created: string;
+  expires: string;
+  last_seen?: string;
+}
+
+/** The optional Colibri deep brain (Models page). */
+export interface DeepBrainStatus {
+  configured: boolean;
+  running: boolean;
+  model: string;
+  url: string;
+  vram_gb: number;
+  note: string;
+}
+
+export interface ModelInfo {
+  installed: { name: string; size_gib?: number; parameters?: string; quantization?: string; approved?: boolean }[];
+  loaded: { name: string; vram_gib?: number; expires?: string }[];
+  free_vram_mb?: number | null;
+  error?: string;
+  providers?: { id: string; label: string; kind: string; ready: boolean; active?: boolean | null; models: { id: string; label: string }[] }[];
+  recommendation?: HardwareAdvice | null;
+}
+
+export interface InstallStatus {
+  model: string | null;
+  running: boolean;
+  status: string;
+  completed: number;
+  total: number;
+  error: string | null;
+}
+
+export interface KeysStatus {
+  keys: {
+    name: "anthropic" | "groq" | "google";
+    label: string;
+    stored: boolean;
+  }[];
+  claude_endpoint: string;
+}
+
+export interface HardwareAdvice {
+  hardware: {
+    ram_gb: number | null;
+    cpu: string | null;
+    cores: number | null;
+    gpu: string | null;
+    vram_gb: number | null;
+    driver: string | null;
+  };
+  tier: string;
+  model: string;
+  profile: string;
+  speech: string;
+  why: string;
+  differs: string[];
+}
+
+export interface Note {
+  id: number;
+  text: string;
+  created: string;
+}
+
+export interface MemoryOverview {
+  status: { notes: number; folders: number; files: number; chunks: number; with_vectors: number; embed_model: string };
+  notes: Note[];
+  folders: { id: number; path: string; added: string; files: number }[];
+}
+
+export interface MemoryHit {
+  kind: "note" | "document";
+  id: number;
+  text: string;
+  where: string;
+}
+
+export interface BrainOption {
+  id: string;
+  label: string;
+  vendor?: string;
+}
+
+export interface SecurityReport {
+  mode: string;
+  modes: string[];
+  grants: string[];
+  grantable: string[];
+  approved_roots: string[];
+  paused: boolean;
+  cloud: { on: boolean; label?: string; vendor?: string; current?: string; options?: BrainOption[]; scope: string; consent_since?: string | null };
+  voice_lock: { enrolled: boolean; lock: boolean; clips: number };
+  auto_sign_in: boolean;
+  devices: number;
+  skills: Record<string, { version?: string; highest_risk?: string; approved?: string }>;
+  mcp_servers: Record<string, { tools: Record<string, string>; approved: string }>;
+  wake_word: boolean;
+  audit: { time: string; kind: string; outcome: string; details: unknown }[];
+}
+
+export interface Reminder {
+  id: number;
+  due: string;
+  message: string;
+  delivered: boolean;
+  repeat: string;
+  paused: boolean;
+}
+
+export interface Watch {
+  id: number;
+  kind: string;
+  threshold: number;
+  target: string;
+}
+
+export interface RemindersOverview {
+  reminders: Reminder[];
+  watches: Watch[];
+  notifications: { at: string; source: string; message: string }[];
+}
+
+/** Privacy Mode (Connect C4): the PC's physical screens dark while a paired device works on the virtual monitor. */
+export interface PrivacyStatus {
+  supported: boolean;
+  why: string;
+  on: boolean;
+  since: string;
+  device: string;
+  ended: string;
+  end_reason: string;
+}
+
+export interface ConnectDevice {
+  id: string;
+  name: string;
+  type: "phone" | "tablet" | "pc" | string;
+  created: string;
+  expires: string;
+  last_seen?: string;
+  trusted: boolean;
+  preferred: boolean;
+  grants: string[];
+  status?: { battery?: number; charging?: boolean; os?: string; model?: string; app_version?: string; network?: string; at?: string };
+  /** Connect C2: the device's pinned key (or one it offered, waiting for the owner). */
+  identity?: { state: "pinned" | "offered" | "none"; fingerprint: string };
+  online?: boolean;
+  transport?: "tailscale" | "lan" | "local" | "";
+}
+
+/** Phone access over the user's own Tailscale (read-only status). */
+export interface RemoteAccess {
+  installed: boolean;
+  running: boolean;
+  certificates: boolean;
+  serving: boolean;
+  address: string;
+  next: string[];
+  error?: string;
+}
+
+export interface LanStatus {
+  enabled: boolean;
+  running: boolean;
+  port: number;
+  addresses: string[];
+  fingerprint: string;
+  discovery: boolean;
+  error: string;
+}
+
+export interface FileShare {
+  id: string;
+  path: string;
+  name: string;
+  write: boolean;
+  inbox: boolean;
+  available: boolean;
+}
+
+export interface FileShares {
+  shares: FileShare[];
+  history: { time: string; kind: string; share: string; path: string; size: number; device: string; outcome: string }[];
+}
+
+export interface CallsOverview {
+  devices: Record<string, { call: { state: "ringing" | "offhook" | "idle"; at: number }; last?: { command: string; result: string; at: number } | null }>;
+}
+
+export interface PhoneNotification {
+  reply?: boolean;
+  key: string;
+  package: string;
+  app: string;
+  title: string;
+  text: string;
+  hidden: boolean;
+  time: number;
+}
+
+export interface PhoneNotifications {
+  devices: { id: string; name: string; items: PhoneNotification[] }[];
+  muted: string[];
+  toast: boolean;
+}
+
+export interface ClipboardState {
+  auto: string[];
+  history: { time: number; direction: string; device: string; held: string; text: string; length: number }[];
+}
+
+export interface MirrorStream {
+  device: string;
+  name: string;
+  since: number;
+  frames: number;
+  width: number;
+  height: number;
+  codec: string;
+  control: boolean;
+  watched: boolean;
+}
+
+export interface PairingStart {
+  ok: boolean;
+  code: string;
+  expires_in: number;
+  qr_svg: string;
+  link: string;
+}
+
+export interface ConnectDevices {
+  devices: ConnectDevice[];
+  capabilities: Record<string, string>;
+  max: number;
+  types: string[];
+}

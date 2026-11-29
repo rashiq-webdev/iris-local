@@ -1,0 +1,93 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+    id("org.jetbrains.kotlin.plugin.compose")
+}
+
+android {
+    namespace = "com.jarvis.local"
+    compileSdk = 35
+
+    defaultConfig {
+        ndk { abiFilters += listOf("arm64-v8a") }  // phones only: keeps ONNX Runtime from adding ~60 MB
+        applicationId = "com.jarvis.local"
+        minSdk = 26
+        targetSdk = 35
+        versionCode = 1
+        versionName = "1.0"
+        // The Jarvis PC on your Tailscale network (HTTPS, tailnet-only): `jarvis.url=https://<your-pc>.<tailnet>.ts.net`
+        // in android/local.properties (not committed), or -PjarvisUrl=... on the command line. `-PjarvisUrl=` (empty)
+        // builds without an address even when local.properties has one: public builds (scripts/build-release.ps1).
+        val localProps = Properties().apply {
+            val file = rootProject.file("local.properties")
+            if (file.isFile) file.inputStream().use { load(it) }
+        }
+        val jarvisUrl = ((project.findProperty("jarvisUrl") as String?) ?: localProps.getProperty("jarvis.url"))
+            ?.trim()?.ifEmpty { null }
+        if (jarvisUrl == null) {
+            logger.warn("jarvis.url is not set in android/local.properties: the app will ask for the PC address")
+        } else {
+            require(jarvisUrl.startsWith("https://")) { "jarvis.url must be an https:// address" }
+        }
+        buildConfigField("String", "JARVIS_URL", "\"${jarvisUrl.orEmpty()}\"")
+        // The on-phone model's engine (llama.cpp, src/main/cpp): its source lives outside this project.
+        externalNativeBuild {
+            cmake {
+                val llama = (project.findProperty("llamaSrc") as String?)
+                    ?: File(System.getProperty("user.home"), "sdk/llama.cpp-v1.0.0").path
+                arguments += listOf("-DLLAMA_SRC=" + llama.replace('\\', '/'), "-DCMAKE_BUILD_TYPE=Release")
+                // Build-machine paths (which name the Windows account) stay out of the libraries: every path under
+                // the home folder is written as "~" (public launch: no personal values in release files).
+                val noHome = "-ffile-prefix-map=" + System.getProperty("user.home").replace('\\', '/') + "=~"
+                cppFlags += listOf("-O3", noHome)
+                cFlags += listOf(noHome)
+            }
+        }
+    }
+
+    ndkVersion = "27.2.12479018"
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+            // CMake's working files outside OneDrive too (OneDrive turned its libraries into unreadable placeholders).
+            buildStagingDirectory = File(System.getenv("LOCALAPPDATA") ?: System.getProperty("java.io.tmpdir"),
+                "OpenJarvisLocal/android-build/cxx")
+        }
+    }
+
+    buildFeatures {
+        buildConfig = true
+        compose = true
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    // Native screens in Jetpack Compose + Material 3, introduced beside the WebView (launch brief C5).
+    implementation(platform("androidx.compose:compose-bom:2024.10.01"))
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-tooling-preview")
+    debugImplementation("androidx.compose.ui:ui-tooling")
+    implementation("androidx.core:core-ktx:1.13.1")
+    // One coroutine scope for the background service's work (Jarvis 2.0 milestone 3.8).
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    // On-phone "Hey Jarvis" detection (openWakeWord models in assets/wakeword), like Gemini's instant response.
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    // The phone's own brain when the PC can't be reached: Claude, called directly from the phone (PhoneBrain.kt).
+    implementation("com.anthropic:anthropic-java:3.3.0")
+    // WebSocket for mirroring the screen (Connect C8); already pulled in by anthropic-java, declared on purpose
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Plain JVM unit tests for the app's pure logic (Jarvis 2.0 milestone 3.8): gradlew testDebugUnitTest
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")  // the real org.json (Android's is a stub in JVM tests)
+}

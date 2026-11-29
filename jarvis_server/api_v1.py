@@ -1,0 +1,1302 @@
+"""/api/v1: the API Jarvis Desktop uses (Jarvis 2.0 milestones 3.4 + 6.1).
+
+Signing in: the desktop app runs on this PC and reads the local token file (only this Windows account can read it),
+then POST /api/v1/session {"token"} returns a session token it sends as "Authorization: Bearer <session>". Bearer
+sessions work only from this PC (127.0.0.1, nothing forwarded by Tailscale) and are marked as the desktop's, so the
+token is useless elsewhere. Every approval and safety rule is the same as for the HUD and the phone: these handlers
+call the same code.
+
+    POST /api/v1/session        {"token"} -> {"session", "expires"}
+    GET  /api/v1/status         what the HUD shows (busy, steps, pending approval, Claude sessions, PC metrics, ...)
+    POST /api/v1/chat           {"text", "lang"?, "speak"?} -> {"reply", "tools", "brain", "seconds", "audio"?}
+    POST /api/v1/chat/stream    the same, with the reply as it is written (one JSON event per line: text, reset,
+                                done/error); POST /api/v1/chat/stop ends only that reply
+    POST /api/v1/voice?lang=    raw 16 kHz 16-bit mono PCM -> like chat, plus "heard" (same voice lock and noise gate)
+    GET  /api/v1/voice/more?token=   the rest of a long spoken reply
+    POST /api/v1/approve        {"id", "allow"}
+    POST /api/v1/stop           emergency stop
+    GET  /api/v1/tasks          recent tasks; /api/v1/tasks/{id} with its events
+    POST /api/v1/tasks/{id}/cancel                   stop a task (queued or waiting: now; running: at its next check)
+    POST /api/v1/tasks/{id}/answer {"approval_id", "allow"}   answer the question a task is waiting on
+    POST /api/v1/agents/answer  a Claude Code / Codex prompt's answer (only options that prompt offered)
+    POST /api/v1/claude/send | /api/v1/claude/start | /api/v1/codex/send   {"confirmed": true, ...} like the HUD
+    GET  /api/v1/dev/processes  processes Jarvis started; /{name}/output (secrets scrubbed); POST /{name}/stop
+    POST /api/v1/control        the HUD's controls (brain, cloud scope with consent, wake word, keep awake, pause/resume)
+    POST /api/v1/settings/mode  {"mode", "confirmed"?}  advanced needs confirmed; while paused only down to safe
+    GET  /api/v1/devices        paired devices; POST /api/v1/devices/revoke {"id"}
+    GET  /api/v1/models         installed and loaded local models, free video memory; POST /models/unload {"model"}
+                                POST /models/install {"model", "confirmed": true} (recommended models only); GET it
+                                for the download's progress
+    GET  /api/v1/memory         notes, folders, counts; POST /memory/search {"query"}; /memory/forget {"id", "confirmed"};
+                                /memory/folders {"action": "add"|"remove", "path"}
+    GET  /api/v1/security       mode, grants, cloud consent, voice lock, skills, MCP servers, recent audit (redacted)
+    GET  /api/v1/reminders      reminders, watches, notification history; POST /reminders {"when", "message", "repeat"};
+                                POST /reminders/{id}/action {"action": "pause"|"resume"|"delete"}; /watches/{id}/delete
+    GET  /api/v1/preferences    saved preferences + on/off; POST /preferences {"name", "value"}; /preferences/forget
+                                {"name"}; /preferences/enabled {"on"}
+    POST /api/v1/settings/roots {"action": "add"|"remove", "path"}   extra folders Jarvis's file tools may use
+    POST /api/v1/settings/grants {"grants": [...]}                   standing approvals (only the grantable ones)
+    GET  /api/v1/settings/keys  which of the user's keys are stored (never the keys) and the Claude endpoint;
+                                POST {"action": "set"|"remove"|"endpoint", "name"?, "value"?, "url"?} (this PC only)
+    GET  /api/v1/health         {"ok", "api": 1} (no sign-in; for the app's first-run check)
+    WS   /api/v1/events         first message {"session"}; then {"type": "status", ...} whenever something changes
+"""
+import asyncio
+import hashlib
+import hmac
+import json
+import secrets
+import time
+
+import anyio
+from starlette.responses import JSONResponse
+from starlette.routing import Route, WebSocketRoute
+
+import voice_call_server as srv
+from jarvis_core import state
+from jarvis_server import agents, control as control_module, live, phone_app, voice, web
+
+API_VERSION = 1
+# The desktop app's own origins (Tauri on Windows serves the UI from http://tauri.localhost; Vite dev on :1420).
+ORIGINS = ("http://tauri.localhost", "https://tauri.localhost", "tauri://localhost", "http://localhost:1420")
+DESKTOP_SESSION_SECONDS = 7 * 24 * 3600
+
+
+async def health(request):
+    return JSONResponse({"ok": True, "api": API_VERSION, "build": srv.page_build()})
+
+
+async def session(request):
+    """Trade the local token for a desktop session. This PC only; the token never leaves it."""
+    if not web.helper_local(request):
+        return JSONResponse({"error": "The desktop sign-in only works on the PC itself."}, status_code=403)
+    try:
+        data = await request.json()
+        expected = srv.LOCAL_TOKEN.read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return JSONResponse({"error": "Jarvis isn't set up for desktop sign-in yet."}, status_code=403)
+    if not expected or not hmac.compare_digest(str(data.get("token", "")), expected):
+        state.audit("api", "desktop_login_denied", {})
+        return JSONResponse({"error": "Invalid local token."}, status_code=403)
+    token = secrets.token_urlsafe(32)
+    expires = time.time() + DESKTOP_SESSION_SECONDS
+    srv._sessions.add(token, expires, "desktop")
+    state.audit("api", "desktop_login", {})
+    return JSONResponse({"session": token, "expires": int(expires)})
+
+
+async def status(request):
+    return await live.live(request)
+
+
+async def chat(request):
+    return await voice.text(request)
+
+
+async def chat_stream(request):
+    return await voice.text_stream(request)
+
+
+async def chat_stop(request):
+    return await voice.text_stream_stop(request)
+
+
+async def speak(request):
+    return await voice.turn(request)
+
+
+async def speak_more(request):
+    return await voice.turn_audio(request)
+
+
+async def voice_status(request):
+    return await voice.voice_status(request)
+
+
+async def voice_enroll(request):
+    return await voice.voice_enroll(request)
+
+
+async def voice_save(request):
+    return await voice.voice_save(request)
+
+
+async def voice_lock(request):
+    return await voice.voice_lock(request)
+
+
+async def approve(request):
+    return await live.approve(request)
+
+
+async def stop(request):
+    return await live.stop(request)
+
+
+async def approve_voice(request):
+    return await live.approve_voice(request)
+
+
+def _task_view(task):
+    """What the app shows; the payload and checkpoint (a task's own working data) stay on the server."""
+    keep = ("id", "kind", "title", "state", "attempts", "max_attempts", "next_run", "created", "updated", "channel",
+            "result", "error", "cancel_requested")
+    view = {key: task.get(key) for key in keep}
+    approval = task.get("approval") or {}
+    view["approval"] = ({"id": approval.get("id"), "summary": approval.get("summary", "")}
+                        if task.get("state") == "waiting_approval" and approval.get("id") else None)
+    return view
+
+
+async def tasks_list(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import tasks
+
+    rows = await anyio.to_thread.run_sync(lambda: tasks.listing(limit=50))
+    return JSONResponse({"tasks": [_task_view(task) for task in rows]})
+
+
+async def task_detail(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import tasks
+
+    task_id = request.path_params["task_id"]
+    task = await anyio.to_thread.run_sync(lambda: tasks.get(task_id))
+    if not task:
+        return JSONResponse({"error": "No such task."}, status_code=404)
+    events = await anyio.to_thread.run_sync(lambda: tasks.events(task_id))
+    return JSONResponse({"task": _task_view(task), "events": events[-100:]})
+
+
+async def task_cancel(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "task.cancel")
+    if refused:
+        return refused
+    task_id = request.path_params["task_id"]
+    stopped = await anyio.to_thread.run_sync(lambda: srv.task_engine().cancel(task_id))
+    state.audit("api", "task_cancel", {"task": task_id[:12], "stopped": bool(stopped)})
+    if not stopped:
+        return JSONResponse({"error": "That task already finished."}, status_code=409)
+    return JSONResponse({"ok": True})
+
+
+async def task_answer(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "task.answer")
+    if refused:
+        return refused
+    data = await request.json()
+    task_id = request.path_params["task_id"]
+    allowed = data.get("allow") is True
+    answered = await anyio.to_thread.run_sync(
+        lambda: srv.task_engine().answer(task_id, str(data.get("approval_id", "")), allowed))
+    state.audit("api", "task_answer", {"task": task_id[:12], "allowed": allowed, "taken": bool(answered)})
+    if not answered:
+        return JSONResponse({"error": "That question is no longer waiting."}, status_code=409)
+    return JSONResponse({"ok": True, "allowed": allowed})
+
+
+async def agent_answer(request):
+    return await agents.claude_approve(request)
+
+
+async def claude_send(request):
+    return await agents.claude_send(request)
+
+
+async def claude_start(request):
+    return await agents.claude_start(request)
+
+
+async def codex_send(request):
+    return await agents.codex_send(request)
+
+
+async def dev_processes(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import tools_terminal
+
+    return JSONResponse(await anyio.to_thread.run_sync(tools_terminal.list_processes))
+
+
+async def dev_output(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import tools_terminal
+
+    name = request.path_params["name"]
+    try:
+        return JSONResponse(await anyio.to_thread.run_sync(lambda: tools_terminal.process_output(name, 80)))
+    except (LookupError, OSError) as error:
+        return JSONResponse({"error": str(error)}, status_code=404)
+
+
+async def dev_stop(request):
+    """Stop a process Jarvis started (only those; the app confirms first)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "dev.stop")
+    if refused:
+        return refused
+    from jarvis_core import tools_terminal
+
+    name = request.path_params["name"]
+    try:
+        result = await anyio.to_thread.run_sync(lambda: tools_terminal.stop_process(name))
+    except (LookupError, OSError) as error:
+        return JSONResponse({"error": str(error)}, status_code=404)
+    state.audit("api", "dev_process_stop", {"name": name[:40], "stopped": result.get("stopped")})
+    srv.record_step("done", f"stopped {name}")
+    return JSONResponse(result)
+
+
+async def control(request):
+    return await control_module.control(request)
+
+
+async def devices(request):
+    return await phone_app.app_devices_list(request)
+
+
+async def devices_revoke(request):
+    return await phone_app.app_devices_revoke(request)
+
+
+async def set_mode(request):
+    """Change the permission mode from the desktop app. Advanced needs an explicit confirm; while Jarvis is paused
+    only lowering to safe is allowed (the emergency stop wins)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.mode")
+    if refused:
+        return refused
+    data = await request.json()
+    mode = data.get("mode")
+    if mode not in state.MODES:
+        return JSONResponse({"error": "Unknown mode."}, status_code=400)
+    previous = state.load_settings()["mode"]
+    state.save_settings({"mode": mode})
+    state.audit("mode", "changed", {"from": previous, "to": mode, "channel": "desktop"})
+    srv.record_step("done", f"mode: {mode}")
+    return JSONResponse({"ok": True, "mode": mode})
+
+
+async def models(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import gpu, tools_misc
+
+    def gather():
+        try:
+            found = tools_misc.local_models()
+        except Exception as error:  # noqa: BLE001 - Ollama not running: say so
+            found = {"installed": [], "loaded": [], "error": f"The local model server isn't answering ({error})"[:200]}
+        try:
+            found["free_vram_mb"] = gpu.free_mb()
+        except Exception:  # noqa: BLE001
+            found["free_vram_mb"] = None
+        from jarvis_core import hardware
+        from jarvis_core import models as model_registry
+
+        try:
+            found["recommendation"] = hardware.recommendation()
+        except Exception:  # noqa: BLE001
+            found["recommendation"] = None
+
+        found["providers"] = model_registry.catalog(state.load_settings())  # which brains can be used (v2 5.4)
+        return found
+
+    return JSONResponse(await anyio.to_thread.run_sync(gather))
+
+
+def _deep_configured(settings):
+    return settings.get("deep_brain") == "colibri" and bool(settings.get("colibri_model"))
+
+
+async def models_deep(request):
+    """The optional Colibri deep brain: set up? running? (Jarvis Desktop on this PC only; never the key.)"""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only Jarvis Desktop on this PC manages the deep brain.", 403)
+    from jarvis_core import colibri_engine, models as model_registry
+
+    def gather():
+        settings = state.load_settings()
+        configured = _deep_configured(settings)
+        return {"configured": configured, "running": colibri_engine.running(settings),
+                "model": str(settings.get("colibri_model") or ""), "url": model_registry.colibri_url(settings) or "",
+                "vram_gb": float(settings.get("colibri_vram_gb", 5)),
+                "note": "" if configured else "Colibri is not set up."}
+
+    return JSONResponse(await anyio.to_thread.run_sync(gather))
+
+
+async def models_deep_control(request):
+    """Start (confirmed, this PC only; can take minutes) or stop (also while paused) the Colibri deep brain."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "models.deep")
+    if refused:
+        return refused
+    from jarvis_core import colibri_engine
+
+    data = await request.json()
+    action = data.get("action") if isinstance(data, dict) else None
+    if action not in ("start", "stop"):
+        return _error("Expected action to be start or stop.")
+    try:
+        if action == "start":
+            settings = await anyio.to_thread.run_sync(state.load_settings)
+            if not _deep_configured(settings):
+                return _error("Colibri is not set up. Run: jarvis-settings deep-brain colibri --model-dir <folder>", 409)
+            await anyio.to_thread.run_sync(colibri_engine.start, settings)
+        else:
+            await anyio.to_thread.run_sync(colibri_engine.stop)
+    except RuntimeError as error:
+        return _error(str(error), 409)
+    return JSONResponse({"ok": True, "running": action == "start"})
+
+
+async def models_unload(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "models.unload")
+    if refused:
+        return refused
+    from jarvis_core import tools_misc
+
+    name = str((await request.json()).get("model", ""))
+
+    def unload():
+        loaded = {item["name"] for item in tools_misc.local_models()["loaded"]}
+        if name not in loaded:
+            raise LookupError("That model isn't loaded.")
+        return tools_misc.unload_model(name)
+
+    try:
+        result = await anyio.to_thread.run_sync(unload)
+    except LookupError as error:
+        return JSONResponse({"error": str(error)}, status_code=404)
+    state.audit("api", "model_unloaded", {"model": name[:60]})
+    return JSONResponse(result)
+
+
+async def models_install_status(request):
+    from jarvis_core import tools_misc
+
+    return JSONResponse(tools_misc.pull_status())
+
+
+async def models_install(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "models.install")
+    if refused:
+        return refused
+    from jarvis_core import tools_misc
+
+    data = await request.json()
+    name = str(data.get("model", "")) if isinstance(data, dict) else ""
+    try:
+        result = await anyio.to_thread.run_sync(tools_misc.start_pull, name)
+    except ValueError as error:
+        return _error(str(error))
+    except RuntimeError as error:
+        return _error(str(error), 409)
+    state.audit("api", "model_install_started", {"model": name[:60]})
+    return JSONResponse(result)
+
+
+# The keys a user can bring (Credential Manager names) and what each one is for. Storing a key never turns a cloud
+# brain on: that stays a separate choice, with its own consent.
+KEYS = {"anthropic": "Claude", "groq": "Groq", "google": "Google AI Studio (Gemini voices)"}
+
+
+def _keys_view():
+    from jarvis_core import secret_store
+
+    settings = state.load_settings()
+    return {"keys": [{"name": name, "label": label, "stored": secret_store.has_secret(name)}
+                     for name, label in KEYS.items()],
+            "claude_endpoint": str(settings.get("claude_base_url") or "")}
+
+
+async def connect_remote(request):
+    """GET /api/v1/connect/remote: phone access over the user's own Tailscale (read-only; this PC only): installed,
+    signed in, HTTPS certificates, whether Jarvis is published to the tailnet, this PC's address, next steps."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only on the PC itself (Jarvis Desktop).", 403)
+    from jarvis_core import remote_access
+
+    return JSONResponse(await anyio.to_thread.run_sync(remote_access.status))
+
+
+async def settings_keys(request):
+    """GET /api/v1/settings/keys: which keys are stored (yes/no only: a key is never sent back) and the Claude
+    endpoint."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Keys can only be managed on the PC itself (Jarvis Desktop).", 403)
+    return JSONResponse(await anyio.to_thread.run_sync(_keys_view))
+
+
+async def settings_keys_change(request):
+    """POST /api/v1/settings/keys {"action": "set", "name", "value"} | {"action": "remove", "name"} |
+    {"action": "endpoint", "url"} ("" = Anthropic directly). The same storage and side effects as jarvis-settings."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.keys")
+    if refused:
+        return refused
+    from jarvis_core import runtime, secret_store
+
+    data = await request.json()
+    if not isinstance(data, dict):
+        return _error("Expected a JSON object.")
+    action, name = data.get("action"), data.get("name")
+    if action in ("set", "remove") and name not in KEYS:
+        return _error("Unknown key.")
+
+    def change():
+        if action == "set":
+            secret_store.set_secret(name, str(data.get("value") or ""))   # ValueError if it isn't key-shaped
+        elif action == "remove":
+            secret_store.delete_secret(name)
+            settings = state.load_settings()
+            if name == "anthropic" and settings.get("cloud_provider") == "claude":
+                state.save_settings({"cloud_provider": "groq"})
+            elif name == "groq":
+                state.save_settings({"cloud_brain": False})
+            elif name == "google":
+                state.save_settings({"tamil_voice": "local", "english_voice": "local"})
+        elif action == "endpoint":
+            url = str(data.get("url") or "").strip()
+            try:
+                runtime.claude_base_url({"claude_base_url": url})   # only a proxy on this PC, or https
+            except RuntimeError as error:
+                raise ValueError(str(error)) from error
+            state.save_settings({"claude_base_url": url})
+        else:
+            raise ValueError("action must be set, remove or endpoint.")
+        return _keys_view()
+
+    try:
+        result = await anyio.to_thread.run_sync(change)
+    except ValueError as error:
+        return _error(str(error))
+    state.audit("api", f"key_{action}", {"name": name} if action != "endpoint" else {"endpoint_set": bool(
+        str(data.get("url") or "").strip())})
+    return JSONResponse(result)
+
+
+async def memory_overview(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import memory
+
+    def gather():
+        return {"status": memory.status(), "notes": memory.notes(100), "folders": memory.folders()}
+
+    return JSONResponse(await anyio.to_thread.run_sync(gather))
+
+
+async def memory_search(request):
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import memory
+
+    query = str((await request.json()).get("query", ""))[:300]
+    try:
+        return JSONResponse({"results": await anyio.to_thread.run_sync(lambda: memory.search(query, 10))})
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+
+
+async def memory_forget(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "memory.forget")
+    if refused:
+        return refused
+    from jarvis_core import memory
+
+    data = await request.json()
+    try:
+        note_id = int(data.get("id"))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "Which note?"}, status_code=400)
+    return JSONResponse(await anyio.to_thread.run_sync(lambda: memory.forget_note(note_id)))
+
+
+async def memory_folders(request):
+    """Add or remove an indexed folder (the user's own choice in the app, like `jarvis-settings memory`)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "memory.folders")
+    if refused:
+        return refused
+    from jarvis_core import memory
+
+    data = await request.json()
+    action, path = data.get("action"), str(data.get("path", "")).strip()
+    try:
+        if action == "add":
+            folder = await anyio.to_thread.run_sync(lambda: memory.add_folder(path))
+            counts = await anyio.to_thread.run_sync(memory.reindex)
+            return JSONResponse({"ok": True, "folder": folder, "indexed": counts})
+        if action == "remove":
+            removed = await anyio.to_thread.run_sync(lambda: memory.remove_folder(path))
+            return JSONResponse({"ok": True, "folder": removed})
+    except (ValueError, PermissionError, LookupError) as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    return JSONResponse({"error": "Unknown action."}, status_code=400)
+
+
+async def security(request):
+    if not web.authorized(request):
+        return web.denied()
+
+    def gather():
+        from jarvis_core import app_devices, diagnostics, mcp_client, skill_store, voiceprint
+
+        settings = state.load_settings()
+        consent = settings.get("cloud_consent") or {}
+        servers = {name: {"tools": {tool: info.get("risk", "consequential")
+                                    for tool, info in record.get("tools", {}).items()},
+                          "approved": record.get("approved", "")}
+                   for name, record in mcp_client.registry().items()}
+        skills = {name: {"version": record.get("version"), "highest_risk": record.get("highest_risk"),
+                         "approved": record.get("approved")} for name, record in skill_store.registry().items()}
+        recent = diagnostics.recent_audit(60)[::-1]
+        return {"mode": settings["mode"], "modes": list(state.MODES), "grants": settings.get("grants", []),
+                "grantable": list(state.GRANTABLE), "approved_roots": settings.get("approved_roots", []),
+                "paused": state.paused(),
+                "cloud": {**srv._cloud_status(settings), "scope": settings.get("cloud_scope", "safe"),
+                          "consent_since": consent.get("since")},
+                "voice_lock": voiceprint.status(), "auto_sign_in": srv.AUTO_SIGN_IN.exists(),
+                "devices": len(app_devices.devices()), "skills": skills, "mcp_servers": servers,
+                "wake_word": bool(settings.get("wake_word")), "audit": recent[:40]}
+
+    return JSONResponse(await anyio.to_thread.run_sync(gather), headers={"Cache-Control": "no-store"})
+
+
+def _error(error, status=400):
+    return JSONResponse({"error": str(error)}, status_code=status)
+
+
+async def reminders_overview(request):
+    if not web.authorized(request):
+        return web.denied()
+    import reminders
+
+    def gather():
+        return {"reminders": reminders.list_reminders(state.ROOT)[-100:], "watches": reminders.list_watches(state.ROOT),
+                "notifications": reminders.history(state.ROOT, 30)}
+
+    return JSONResponse(await anyio.to_thread.run_sync(gather))
+
+
+async def reminders_add(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "reminders.add")
+    if refused:
+        return refused
+    import reminders
+
+    data = await request.json()
+    when, message, repeat = str(data.get("when", "")).strip(), str(data.get("message", "")).strip(), data.get("repeat", "none")
+    try:
+        added = await anyio.to_thread.run_sync(lambda: reminders.add(state.ROOT, when, message, repeat=repeat))
+    except (ValueError, OSError) as error:
+        return _error(error)
+    state.audit("api", "reminder_added", {"repeat": repeat})
+    return JSONResponse({"ok": True, "reminder": added})
+
+
+async def reminders_action(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "reminders.change")
+    if refused:
+        return refused
+    import reminders
+
+    action = (await request.json()).get("action")
+    try:
+        entry = int(request.path_params["entry_id"])
+    except ValueError:
+        return _error("Which reminder?")
+    if action == "delete":
+        await anyio.to_thread.run_sync(lambda: reminders.remove(state.ROOT, entry))
+    elif action in ("pause", "resume"):
+        await anyio.to_thread.run_sync(lambda: reminders.set_paused(state.ROOT, entry, action == "pause"))
+    else:
+        return _error("Unknown action.")
+    return JSONResponse({"ok": True})
+
+
+async def watches_delete(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "watches.delete")
+    if refused:
+        return refused
+    import reminders
+
+    try:
+        watch = int(request.path_params["watch_id"])
+    except ValueError:
+        return _error("Which watch?")
+    await anyio.to_thread.run_sync(lambda: reminders.remove_watch(state.ROOT, watch))
+    return JSONResponse({"ok": True})
+
+
+async def preferences(request):
+    if not web.authorized(request):
+        return web.denied()
+    import personal_memory
+
+    enabled = not (state.ROOT / "memory-disabled").exists()
+    items = await anyio.to_thread.run_sync(lambda: personal_memory.run("list", root=state.ROOT)) if enabled else {}
+    return JSONResponse({"enabled": enabled, "items": items})
+
+
+async def preferences_set(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "preferences.set")
+    if refused:
+        return refused
+    import personal_memory
+
+    data = await request.json()
+    try:
+        result = await anyio.to_thread.run_sync(
+            lambda: personal_memory.run("set", str(data.get("name", "")), str(data.get("value", "")), root=state.ROOT))
+    except ValueError as error:
+        return _error(error)
+    return JSONResponse({"ok": True, **result})
+
+
+async def preferences_forget(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "preferences.forget")
+    if refused:
+        return refused
+    import personal_memory
+
+    name = str((await request.json()).get("name", ""))
+    try:
+        return JSONResponse(await anyio.to_thread.run_sync(lambda: personal_memory.run("forget", name, root=state.ROOT)))
+    except ValueError as error:
+        return _error(error)
+
+
+async def preferences_enabled(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "preferences.enabled")
+    if refused:
+        return refused
+    import personal_memory
+
+    on = (await request.json()).get("on") is True
+    await anyio.to_thread.run_sync(lambda: personal_memory.run("enable" if on else "disable", root=state.ROOT))
+    state.audit("api", "preferences_enabled", {"on": on})
+    return JSONResponse({"ok": True, "enabled": on})
+
+
+def check_root(path):
+    """An extra folder for Jarvis's file tools: an existing local folder, never a drive root, a network share,
+    Windows, Program Files or Jarvis's own data (the classic dashboard's rules, plus the last two)."""
+    import os
+    from pathlib import Path
+
+    raw = str(path or "").strip().strip('"')
+    if not raw or raw.startswith(("\\\\", "//")):
+        raise ValueError("Use a folder on this PC (not a network share).")
+    folder = Path(os.path.abspath(raw))
+    if not folder.is_dir():
+        raise ValueError(f"{folder} isn't a folder.")
+    folder = folder.resolve()
+    blocked = [Path(os.environ.get("SystemRoot", r"C:\Windows")), Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
+               Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")), state.ROOT]
+    if folder == Path(folder.anchor) or any(folder == b.resolve() or b.resolve() in folder.parents for b in blocked):
+        raise PermissionError("Drive roots, Windows, Program Files and Jarvis's own data can't be approved.")
+    return str(folder)
+
+
+async def settings_roots(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.roots")
+    if refused:
+        return refused
+    data = await request.json()
+    roots = list(state.load_settings()["approved_roots"])
+    try:
+        if data.get("action") == "add":
+            folder = check_root(data.get("path"))
+            roots = sorted({*roots, folder})
+        elif data.get("action") == "remove":
+            target = str(data.get("path", ""))
+            roots = [item for item in roots if item != target]
+        else:
+            return _error("Unknown action.")
+    except (ValueError, PermissionError) as error:
+        return _error(error)
+    state.save_settings({"approved_roots": roots})
+    state.audit("api", "approved_roots", {"action": data.get("action"), "count": len(roots)})
+    return JSONResponse({"ok": True, "approved_roots": roots})
+
+
+async def settings_grants(request):
+    if not web.authorized(request):
+        return web.denied()
+    grants = (await request.json()).get("grants")
+    if not isinstance(grants, list) or any(grant not in state.GRANTABLE for grant in grants):
+        return _error(f"Grants must be from: {', '.join(state.GRANTABLE)}")
+    adds = bool(set(grants) - set(state.load_settings().get("grants", [])))
+    refused = await web.check(request, "settings.grants", {"adds": adds})  # while paused: only taken away
+    if refused:
+        return refused
+    state.save_settings({"grants": sorted(set(grants))})
+    state.audit("api", "grants", {"grants": sorted(set(grants))})
+    return JSONResponse({"ok": True, "grants": sorted(set(grants))})
+
+
+async def connect_devices(request):
+    """Every paired device with its type, status and permission grants, and the capability labels (Connect C1)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import app_devices
+
+    return JSONResponse({"devices": app_devices.devices(), "capabilities": app_devices.CAPABILITIES,
+                         "max": app_devices.max_devices(), "types": list(app_devices.TYPES)})
+
+
+async def connect_device_update(request):
+    """The owner's changes to one device: name, type, trusted, preferred, grants (only from this PC)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import app_devices
+
+    device_id = request.path_params["device_id"]
+    data = await request.json()
+    current = app_devices.info(device_id)
+    grants = data.get("grants")
+    adds = isinstance(grants, list) and bool(set(grants) - set((current or {}).get("grants", [])))
+    refused = await web.check(request, "connect.device", {"adds": adds})  # while paused: grants only taken away
+    if refused:
+        return refused
+    if current is None:
+        return _error("No such device.", 404)
+    try:
+        updated = app_devices.update(device_id, name=data.get("name"), trusted=data.get("trusted"),
+                                     preferred=data.get("preferred"), grants=grants, kind=data.get("type"),
+                                     accept_key=data.get("accept_key"))
+    except (ValueError, LookupError) as error:
+        return _error(error)
+    return JSONResponse({"ok": True, "device": updated})
+
+
+async def connect_lan_status(request):
+    """The local-network connection: on/off, port, this PC's home-network addresses, certificate fingerprint."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import connect_lan
+
+    return JSONResponse(await anyio.to_thread.run_sync(connect_lan.status))
+
+
+async def connect_lan_set(request):
+    """Turn the local-network connection on or off (this PC only; while paused only off)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.lan")  # first, before anything about the request is answered
+    if refused:
+        return refused
+    data = await request.json()
+    if not isinstance(data, dict) or not isinstance(data.get("enabled"), bool):
+        return _error("Send {\"enabled\": true or false}.")
+    from jarvis_core import connect_lan
+
+    change = {"connect_lan_enabled": data["enabled"]}
+    if data.get("port") is not None:
+        try:
+            port = int(data["port"])
+        except (TypeError, ValueError):
+            return _error("The port must be a number.")
+        if not 1024 <= port <= 65535 or port == srv.PORT:
+            return _error("Choose a port from 1024 to 65535 (not Jarvis's own).")
+        change["connect_lan_port"] = port
+    state.save_settings(change)
+    state.audit("connect_lan", "turned_on" if data["enabled"] else "turned_off", {})
+    return JSONResponse({"ok": True, **(await connect_lan.apply(srv.build_app))})
+
+
+async def privacy_status(request):
+    """Privacy Mode: supported here (and why not), on or off, since when, why it last ended."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import privacy_mode
+
+    return JSONResponse(await anyio.to_thread.run_sync(privacy_mode.status))
+
+
+async def privacy_set(request):
+    """Turn Privacy Mode on (the PC's screens go dark, only the virtual monitor stays) or off (screens back, then
+    Windows locks). Needs the device's "privacy" grant; turning it on must be confirmed; while paused only off."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "privacy.set")
+    if refused:
+        return refused
+    data = await request.json()
+    if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
+        return _error("Send {\"on\": true or false}.")
+    if data["on"] and srv.pc_locked():
+        return _error("The PC is locked. Sign in on the PC first.", 423)
+    from jarvis_core import privacy_mode
+
+    who = web.caller(request)
+    try:
+        if data["on"]:
+            result = await anyio.to_thread.run_sync(lambda: privacy_mode.turn_on(who.device, who.channel))
+        else:
+            result = await anyio.to_thread.run_sync(lambda: privacy_mode.turn_off("turned off from " + who.channel))
+    except RuntimeError as error:
+        return _error(str(error), 409)
+    except OSError as error:
+        return _error(f"Windows refused the display change: {error}", 500)
+    return JSONResponse({"ok": True, **result})
+
+
+async def notifications_list(request):
+    """The phones' recent notifications, for Jarvis Desktop on this PC only (memory only; never logged)."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only Jarvis Desktop on this PC shows phone notifications.", 403)
+    from jarvis_core import app_devices, connect_notifications
+
+    names = {d["id"]: d["name"] for d in app_devices.devices()}
+    listed = await anyio.to_thread.run_sync(connect_notifications.listing)
+    return JSONResponse({"devices": [{"id": device, "name": names.get(device, "Phone"), "items": items}
+                                     for device, items in listed.items()],
+                         **connect_notifications.settings()})
+
+
+async def notifications_change(request):
+    """{"op": "dismiss", "device", "key"} | {"op": "mute", "package", "muted"} | {"op": "toast", "on"} |
+    {"op": "clear"}: only at the PC."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.notifications")
+    if refused:
+        return refused
+    from jarvis_core import connect_notifications
+
+    data = await request.json()
+    op = data.get("op")
+    try:
+        if op == "dismiss":
+            connect_notifications.dismiss(str(data.get("device", "")), data.get("key"))
+        elif op == "mute":
+            connect_notifications.set_muted(data.get("package"), data.get("muted") is True)
+        elif op == "toast":
+            connect_notifications.set_toast(data.get("on") is True)
+        elif op == "clear":
+            connect_notifications.clear()
+        else:
+            return _error("op must be dismiss, mute, toast or clear.")
+    except ValueError as error:
+        return _error(error)
+    if op in ("mute", "toast"):
+        state.audit("connect_notifications", op, {"on": data.get("on") if op == "toast" else data.get("muted")})
+    return JSONResponse({"ok": True, **connect_notifications.settings()})
+
+
+def _clipboard_refused():
+    """Never while the PC is locked, Jarvis is paused or the other Windows account is on screen."""
+    from jarvis_core import sessions
+
+    if state.paused():
+        return _error("Jarvis is paused.", 409)
+    if srv.pc_locked():
+        return _error("The PC is locked.", 423)
+    if sessions.delegate(sessions.SCREEN):
+        return _error("The other Windows account is on screen.", 409)
+    return None
+
+
+async def clipboard_pc_read(request):
+    """The PC's clipboard for a device with the "clipboard" grant: {"text"}, or {"held": why} (password managers'
+    private copies, files, sign-in links, password-like text: best effort), or {"empty": true}. Audited without
+    content."""
+    refused = _clipboard_refused()
+    if refused:
+        return refused
+    from jarvis_core import connect_clipboard
+
+    try:
+        found = await anyio.to_thread.run_sync(connect_clipboard.read_pc)
+    except OSError as error:
+        return _error(error, 409)
+    who = web.caller(request)
+    connect_clipboard.record("to phone", who.device or "this-pc", found.get("text", ""), found.get("held", ""))
+    state.audit("connect_clipboard", "read", {"device": who.device, "held": bool(found.get("held")),
+                                               "length": len(found.get("text", ""))})
+    return JSONResponse(found)
+
+
+async def clipboard_pc_write(request):
+    """Put a device's text on the PC's clipboard (kept out of Windows' clipboard history and cloud clipboard)."""
+    refused = await web.check(request, "clipboard.write")
+    if refused:
+        return refused
+    refused = _clipboard_refused()
+    if refused:
+        return refused
+    from jarvis_core import connect_clipboard
+
+    data = await request.json()
+    text = data.get("text") if isinstance(data, dict) else None
+    if not isinstance(text, str) or not text:
+        return _error("Send {\"text\": ...}.")
+    if len(text) > connect_clipboard.TEXT_MAX:
+        return _error(f"At most {connect_clipboard.TEXT_MAX} characters.", 413)
+    try:
+        await anyio.to_thread.run_sync(connect_clipboard.write_pc, text)
+    except OSError as error:
+        return _error(error, 409)
+    who = web.caller(request)
+    connect_clipboard.record("to PC", who.device or "this-pc", text)
+    state.audit("connect_clipboard", "written", {"device": who.device, "length": len(text)})
+    return JSONResponse({"ok": True})
+
+
+async def clipboard_settings(request):
+    """For Jarvis Desktop on this PC: which devices get the PC's copies by themselves, and what crossed lately."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only Jarvis Desktop on this PC shows the clipboard history.", 403)
+    from jarvis_core import connect_clipboard
+
+    return JSONResponse({"auto": connect_clipboard.auto_devices(), "history": connect_clipboard.history()})
+
+
+async def clipboard_settings_change(request):
+    """{"device", "on"}: send the PC's copies to that device by itself (latest only, a minute at most), or stop;
+    {"op": "clear"}: forget the history. Only at the PC; while paused only off."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.clipboard")
+    if refused:
+        return refused
+    from jarvis_core import app_devices, connect_clipboard
+
+    data = await request.json()
+    if data.get("op") == "clear":
+        connect_clipboard.clear()
+        return JSONResponse({"ok": True})
+    device = str(data.get("device", ""))
+    if app_devices.info(device) is None:
+        return _error("No such device.", 404)
+    on = data.get("on") is True
+    if on and not app_devices.allowed(device, "clipboard"):
+        return _error("Allow \"Share the clipboard\" for that device in My devices first.", 409)
+    auto = connect_clipboard.set_auto(device, on)
+    state.audit("connect_clipboard", "auto_on" if on else "auto_off", {"device": device})
+    return JSONResponse({"ok": True, "auto": auto})
+
+
+async def continuity_send(request):
+    """From Jarvis Desktop to a phone (C9): {"device", "kind": "link"|"text"|"file"|"ring"|"ring_stop"|"media",
+    "url"|"text"|"path"|"action"}. Queued with an expiry; delivered only while the device keeps its grant.
+    "Sent" means queued, not that the phone acted (ringing and media also need the phone's own switch)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.continuity")
+    if refused:
+        return refused
+    from jarvis_core import app_devices, connect_continuity, device_commands
+
+    data = await request.json()
+    device, kind = str(data.get("device", "")), data.get("kind")
+    if app_devices.info(device) is None:
+        return _error("No such device.", 404)
+    if not app_devices.allowed(device, "continuity"):
+        return _error("Allow \"Send links, text and files; ring the phone; media controls\" for it in My devices.", 409)
+    try:
+        if kind == "link":
+            url, host = connect_continuity.check_url(data.get("url"))
+            device_commands.queue(device, "link", url=url)
+            detail = {"host": host}
+        elif kind == "text":
+            text = str(data.get("text") or "")[:5000]
+            if not text:
+                return _error("Type something to send.")
+            device_commands.queue(device, "text", text=text)
+            detail = {"length": len(text)}
+        elif kind == "file":
+            sent = await anyio.to_thread.run_sync(connect_continuity.outbox_add, device, data.get("path"))
+            device_commands.queue(device, "file", url=f"/app/outbox/{sent['token']}", name=sent["name"], size=sent["size"])
+            detail = {"size": sent["size"]}
+        elif kind in ("ring", "ring_stop"):
+            device_commands.queue(device, kind)
+            detail = {}
+        elif kind == "media":
+            action = data.get("action")
+            if action not in ("play_pause", "next", "previous"):
+                return _error("action must be play_pause, next or previous.")
+            device_commands.queue(device, "media", action=action)
+            detail = {"action": action}
+        else:
+            return _error("kind must be link, text, file, ring, ring_stop or media.")
+    except (ValueError, PermissionError, FileNotFoundError) as error:
+        return _error(error)
+    state.audit("connect_continuity", f"to_phone_{kind}", {"device": device, **detail})
+    return JSONResponse({"ok": True, "sent": True})
+
+
+async def continuity_pc(request):
+    """From a phone to this PC (C9): {"kind": "open_link", "url"} | {"kind": "media", "action"}. The device's
+    "continuity" grant; not in safe mode; never while locked, paused or with the other account on screen."""
+    refused = await web.check(request, "continuity.pc")
+    if refused:
+        return refused
+    refused = _clipboard_refused()
+    if refused:
+        return refused
+    from jarvis_core import connect_continuity
+
+    data = await request.json()
+    who = web.caller(request)
+    try:
+        if data.get("kind") == "open_link":
+            host = await anyio.to_thread.run_sync(connect_continuity.open_on_pc, data.get("url"))
+            state.audit("connect_continuity", "opened_on_pc", {"device": who.device, "host": host})
+        elif data.get("kind") == "media":
+            await anyio.to_thread.run_sync(connect_continuity.press_media, data.get("action"))
+            state.audit("connect_continuity", "pc_media", {"device": who.device, "action": data.get("action")})
+        else:
+            return _error("kind must be open_link or media.")
+    except ValueError as error:
+        return _error(error)
+    except OSError as error:
+        return _error(f"The PC couldn't do that: {error}", 409)
+    return JSONResponse({"ok": True})
+
+
+async def calls_overview(request):
+    """Each phone's call state and how the last command went (Jarvis Desktop on this PC only)."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only Jarvis Desktop on this PC shows calls.", 403)
+    from jarvis_core import connect_calls
+
+    return JSONResponse({"devices": connect_calls.overview()})
+
+
+async def calls_command(request):
+    """{"device", "kind": "dial"|"answer"|"decline"|"hangup"|"reply", "number" | "key", "title", "text"}: only from
+    Jarvis Desktop; dialling confirmed; answer/decline only while that phone is ringing. "Sent" means queued."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.calls")
+    if refused:
+        return refused
+    from jarvis_core import app_devices, connect_calls, device_commands
+
+    data = await request.json()
+    device, kind = str(data.get("device", "")), data.get("kind")
+    if app_devices.info(device) is None:
+        return _error("No such device.", 404)
+    if not app_devices.allowed(device, "calls"):
+        return _error("Allow \"Calls and messages from the PC\" for it in My devices.", 409)
+    try:
+        if kind == "dial":
+            device_commands.queue(device, "dial", number=connect_calls.check_number(data.get("number")))
+        elif kind in ("answer", "decline"):
+            if not connect_calls.ringing(device):
+                return _error("That phone isn't ringing.", 409)
+            device_commands.queue(device, kind)
+        elif kind == "hangup":
+            device_commands.queue(device, "hangup")
+        elif kind == "reply":
+            text = str(data.get("text") or "").strip()[:1000]
+            key, title = str(data.get("key") or "")[:200], str(data.get("title") or "")[:120]
+            if not text or not key:
+                return _error("Which notification, and what reply?")
+            device_commands.queue(device, "reply", key=key, title=title, text=text)
+        else:
+            return _error("kind must be dial, answer, decline, hangup or reply.")
+    except ValueError as error:
+        return _error(error)
+    state.audit("connect_calls", kind, {"device": device})  # never the number or the reply text
+    return JSONResponse({"ok": True, "sent": True})
+
+
+def pairing_link(secret):
+    """What the QR code holds: the app opens it, asks the owner to confirm, then redeems the secret (Connect C2).
+    No addresses or certificates: the phone redeems it only at its own server, and learns the home-network
+    details later over its authenticated connection (/app/connect-info)."""
+    import platform
+    from urllib.parse import urlencode
+
+    return "jarvis-connect://pair?" + urlencode({"v": 1, "s": secret, "pc": platform.node()[:40]})
+
+
+def qr_svg(text):
+    """The QR code as inline SVG ("" if segno isn't installed: the 6-digit code still works)."""
+    try:
+        import segno
+    except ImportError:
+        return ""
+    return segno.make(text, error="m").svg_inline(scale=6, border=2, dark="#0b1220", light="#ffffff")
+
+
+async def connect_pair_start(request):
+    """Start pairing a new device (this PC only, not while paused): a 6-digit code and a QR code, for 5 minutes."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.pair")
+    if refused:
+        return refused
+    from jarvis_core import app_devices, connect_pairing
+
+    if len(app_devices.devices()) >= app_devices.max_devices():
+        return _error(f"{app_devices.max_devices()} devices are already paired. Remove one first.", 409)
+    pairing = connect_pairing.start()
+    link = pairing_link(pairing["secret"])
+    return JSONResponse({"ok": True, "code": pairing["code"], "expires_in": pairing["expires_in"],
+                         "qr_svg": qr_svg(link), "link": link})
+
+
+async def connect_pair_cancel(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.pair.cancel")
+    if refused:
+        return refused
+    from jarvis_core import connect_pairing
+
+    return JSONResponse({"ok": True, "cancelled": connect_pairing.cancel()})
+
+
+async def events(websocket):
+    """Status pushed when it changes (replaces polling /live). Sign-in is the first message, not the URL, so the
+    session never lands in a log."""
+    origin = websocket.headers.get("origin", "")
+    if origin and origin not in ORIGINS or not web.helper_local(websocket):
+        await websocket.close(code=4403)
+        return
+    await websocket.accept()
+    try:
+        hello = json.loads(await asyncio.wait_for(websocket.receive_text(), timeout=10))
+        entry = srv._sessions.entry(str(hello.get("session", "")))
+        if not entry or entry.get("exp", 0) <= time.time() or entry.get("device") != "desktop":
+            await websocket.send_json({"type": "error", "error": "Not signed in."})
+            await websocket.close(code=4401)
+            return
+        await websocket.send_json({"type": "hello", "api": API_VERSION})
+        last = ""
+        while True:
+            srv._metrics["wanted"] = time.monotonic()  # someone is watching: keep the PC metrics fresh
+            snapshot = await anyio.to_thread.run_sync(live.snapshot)
+            text = json.dumps(snapshot, sort_keys=True, default=str)
+            digest = hashlib.sha256(text.encode()).hexdigest()
+            if digest != last:
+                await websocket.send_text(json.dumps({"type": "status", **snapshot}, default=str))
+                last = digest
+            await asyncio.sleep(1.0 if snapshot.get("busy") else 2.5)
+            if srv._sessions.entry(str(hello.get("session", ""))) is None:  # signed out (e.g. new PIN)
+                await websocket.close(code=4401)
+                return
+    except Exception:  # noqa: BLE001 - the app closed or went away
+        try:
+            await websocket.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
+A = "assistant"  # the grant a paired device needs for these read routes (Connect C1)
+
+ROUTES = [
+    Route("/api/v1/health", health), Route("/api/v1/session", session, methods=["POST"]),
+    Route("/api/v1/status", web.needs(A, status)), Route("/api/v1/chat", chat, methods=["POST"]),
+    Route("/api/v1/chat/stream", chat_stream, methods=["POST"]), Route("/api/v1/chat/stop", chat_stop, methods=["POST"]),
+    Route("/api/v1/voice", speak, methods=["POST"]), Route("/api/v1/voice/more", web.needs(A, speak_more)),
+    Route("/api/v1/voice/status", web.needs(A, voice_status)), Route("/api/v1/voice/enroll", voice_enroll, methods=["POST"]),
+    Route("/api/v1/voice/save", voice_save, methods=["POST"]), Route("/api/v1/voice/lock", voice_lock, methods=["POST"]),
+    Route("/api/v1/approve", approve, methods=["POST"]), Route("/api/v1/stop", stop, methods=["POST"]),
+    Route("/api/v1/approve/voice", approve_voice, methods=["POST"]),
+    Route("/api/v1/tasks", web.needs(A, tasks_list)), Route("/api/v1/tasks/{task_id}", web.needs(A, task_detail)),
+    Route("/api/v1/tasks/{task_id}/cancel", task_cancel, methods=["POST"]),
+    Route("/api/v1/tasks/{task_id}/answer", task_answer, methods=["POST"]),
+    Route("/api/v1/agents/answer", agent_answer, methods=["POST"]),
+    Route("/api/v1/claude/send", claude_send, methods=["POST"]),
+    Route("/api/v1/claude/start", claude_start, methods=["POST"]),
+    Route("/api/v1/codex/send", codex_send, methods=["POST"]),
+    Route("/api/v1/dev/processes", web.needs("agents", dev_processes)),
+    Route("/api/v1/dev/processes/{name}/output", web.needs("agents", dev_output)),
+    Route("/api/v1/dev/processes/{name}/stop", dev_stop, methods=["POST"]),
+    Route("/api/v1/control", control, methods=["POST"]),
+    Route("/api/v1/settings/mode", set_mode, methods=["POST"]),
+    Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),
+    Route("/api/v1/models", web.needs(A, models)), Route("/api/v1/models/unload", models_unload, methods=["POST"]),
+    Route("/api/v1/models/deep", web.needs(A, models_deep)),
+    Route("/api/v1/settings/keys", web.needs(A, settings_keys)), Route("/api/v1/settings/keys", settings_keys_change, methods=["POST"]),
+    Route("/api/v1/models/install", web.needs(A, models_install_status)),
+    Route("/api/v1/models/install", models_install, methods=["POST"]),
+    Route("/api/v1/models/deep", models_deep_control, methods=["POST"]),
+    Route("/api/v1/memory", web.needs(A, memory_overview)), Route("/api/v1/memory/search", memory_search, methods=["POST"]),
+    Route("/api/v1/memory/forget", memory_forget, methods=["POST"]),
+    Route("/api/v1/memory/folders", memory_folders, methods=["POST"]),
+    Route("/api/v1/security", web.needs(A, security)),
+    Route("/api/v1/connect/devices", web.needs(A, connect_devices)),
+    Route("/api/v1/connect/devices/{device_id}", connect_device_update, methods=["POST"]),
+    Route("/api/v1/connect/pair/start", connect_pair_start, methods=["POST"]),
+    Route("/api/v1/connect/lan", web.needs(A, connect_lan_status)),
+    Route("/api/v1/connect/remote", web.needs(A, connect_remote)),
+    Route("/api/v1/connect/privacy", web.needs_device("privacy", privacy_status)),
+    Route("/api/v1/connect/notifications", notifications_list),
+    Route("/api/v1/connect/clipboard/pc", web.needs_device("clipboard", clipboard_pc_read)),
+    Route("/api/v1/connect/clipboard/pc", web.needs_device("clipboard", clipboard_pc_write, gate_only=True),
+          methods=["POST"]),
+    Route("/api/v1/connect/clipboard", clipboard_settings),
+    Route("/api/v1/connect/continuity/send", continuity_send, methods=["POST"]),
+    Route("/api/v1/connect/calls", calls_overview),
+    Route("/api/v1/connect/calls", calls_command, methods=["POST"]),
+    Route("/api/v1/connect/continuity/pc", web.needs_device("continuity", continuity_pc, gate_only=True),
+          methods=["POST"]),
+    Route("/api/v1/connect/clipboard", clipboard_settings_change, methods=["POST"]),
+    Route("/api/v1/connect/notifications", notifications_change, methods=["POST"]),
+    Route("/api/v1/connect/privacy", web.needs_device("privacy", privacy_set, gate_only=True), methods=["POST"]),
+    Route("/api/v1/connect/lan", connect_lan_set, methods=["POST"]),
+    Route("/api/v1/connect/pair/cancel", connect_pair_cancel, methods=["POST"]),
+    Route("/api/v1/reminders", web.needs(A, reminders_overview)), Route("/api/v1/reminders/add", reminders_add, methods=["POST"]),
+    Route("/api/v1/reminders/{entry_id}/action", reminders_action, methods=["POST"]),
+    Route("/api/v1/watches/{watch_id}/delete", watches_delete, methods=["POST"]),
+    Route("/api/v1/preferences", web.needs(A, preferences)), Route("/api/v1/preferences/set", preferences_set, methods=["POST"]),
+    Route("/api/v1/preferences/forget", preferences_forget, methods=["POST"]),
+    Route("/api/v1/preferences/enabled", preferences_enabled, methods=["POST"]),
+    Route("/api/v1/settings/roots", settings_roots, methods=["POST"]),
+    Route("/api/v1/settings/grants", settings_grants, methods=["POST"]),
+    WebSocketRoute("/api/v1/events", events),
+]

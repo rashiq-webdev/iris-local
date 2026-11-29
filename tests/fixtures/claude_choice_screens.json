@@ -1,0 +1,28 @@
+{
+ "perm": [
+  "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+  " PowerShell command",
+  " Create the jarvis-perm-test temp folder",
+  "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+  " mkdir C:\\Users\\alex\\AppData\\Local\\Temp\\jarvis-perm-test",
+  "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+  " Do you want to proceed?",
+  " ❯ 1. Yes",
+  "   2. Yes, and always allow access to C:\\Users\\alex\\AppData\\Local\\Temp from this project",
+  "   3. No",
+  "",
+  " Esc to cancel · Tab to amend"
+ ],
+ "plan": [
+  "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+  " Claude has written up a plan and is ready to execute. Would you like to proceed?",
+  "",
+  " ❯ 1. Yes, and use auto mode",
+  "   2. Yes, manually approve edits",
+  "   3. Tell Claude what to change",
+  "      shift+tab to approve with this feedback",
+  " ↑ 2 more lines",
+  " ctrl+g to edit in Notepad · ~\\.claude\\plans\\make-a-2-step-plan-glistening-donut.md",
+  ""
+ ]
+}

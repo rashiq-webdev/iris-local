@@ -1,0 +1,470 @@
+"""The PC's screen on the phone: snapshots, the live view and remote control
+
+Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
+apply.
+"""
+import anyio
+import json
+import time
+from collections import deque
+from jarvis_core import state
+from starlette.responses import StreamingResponse
+from starlette.responses import JSONResponse
+from starlette.responses import Response
+import voice_call_server as srv
+from jarvis_server import web
+
+
+async def screen(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = web.capability_refused(request, "screen.view")  # Jarvis Connect C1: device grants
+    if refused:
+        return refused
+    if state.paused():
+        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+    from jarvis_core.tools_misc import capture_jpeg
+
+    if srv.pc_locked():
+        return JSONResponse({"error": "The PC is locked. Sign in on the PC (for example with AnyDesk) to see "
+                                      "the screen again."}, status_code=423)
+    live_view = request.query_params.get("live") == "1"
+    quality = request.query_params.get("q", "")
+    max_side = {"low": 960, "high": 1600}.get(quality, 1280) if live_view else 1600
+    try:
+        jpeg = await anyio.to_thread.run_sync(
+            lambda: capture_jpeg(max_side, quality=55 if live_view else 82))
+    except Exception as error:  # noqa: BLE001 - show the reason on the phone
+        return JSONResponse({"error": f"Screen capture failed: {error}"}, status_code=500)
+    now = time.monotonic()
+    if not live_view or now - srv._screen_watch.get("audited", 0) > 60:
+        # Live viewing is logged once a minute, not on every frame.
+        srv._screen_watch["audited"] = now
+        state.audit("voice_call", "screen_live" if live_view else "screen_viewed", {})
+        srv.record_step("done", "live screen view on your phone" if live_view else "screen snapshot sent to your phone")
+    return Response(jpeg, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+
+
+async def screen_stream(request):
+    """AnyDesk-style live view: one long response of JPEG frames (MJPEG), up to ~12 a second, with the mouse
+    pointer drawn in; frames are only sent when the screen changed. Ends after 15 minutes, on pause or lock."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = web.capability_refused(request, "screen.view")  # Jarvis Connect C1: device grants
+    if refused:
+        return refused
+    if state.paused():
+        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+    if srv.pc_locked():
+        return JSONResponse({"error": "The PC is locked. Sign in on the PC first."}, status_code=423)
+    from jarvis_core import remote_screen, sessions
+
+    from jarvis_core import app_devices
+
+    who = web.caller(request)
+    max_side = {"low": 960, "high": 1600}.get(request.query_params.get("q", ""), 1280)
+    quality = {"low": 45, "high": 70}.get(request.query_params.get("q", ""), 58)
+    state.audit("voice_call", "screen_stream", {"quality": request.query_params.get("q", "") or "balanced"})
+    srv.record_step("done", "live screen view on your phone")
+
+    def grab(changed_only):
+        if sessions.delegate(sessions.SCREEN):  # the other Windows account is on screen: its helper captures
+            return sessions.remote_frame(max_side, quality, changed_only)
+        return remote_screen.frame(max_side, quality, changed_only)
+
+    async def frames():
+        started = last_check = time.monotonic()
+        last_sent = 0.0
+        while time.monotonic() - started < 15 * 60:
+            if await request.is_disconnected() or state.paused() or srv.pc_locked():
+                break
+            if time.monotonic() - last_check > 2:
+                last_check = time.monotonic()
+                if who.device and not app_devices.allowed(who.device, "screen.view"):
+                    break  # revoked, or the grant taken away: stop at once
+            tick = time.monotonic()
+            try:
+                # Always one frame every 2 s, so the picture never looks frozen; otherwise only changes.
+                jpeg = await anyio.to_thread.run_sync(grab, tick - last_sent < 2.0)
+            except Exception:  # noqa: BLE001 - a missed frame; try again shortly
+                jpeg = None
+                await anyio.sleep(0.5)
+            if jpeg:
+                last_sent = tick
+                yield (b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(jpeg)).encode()
+                       + b"\r\n\r\n" + jpeg + b"\r\n")
+            await anyio.sleep(max(0.0, 0.08 - (time.monotonic() - tick)))  # at most ~12 frames a second
+
+    return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame",
+                             headers={"Cache-Control": "no-store"})
+
+
+async def screen_ws(websocket):
+    """The live view over a WebSocket (2026-11-26): changed tiles only, each message acknowledged by the phone
+    (at most two in flight, so no backlog builds up on a slow link), size/quality adapted to how fast the acks
+    come back. Ends after 15 minutes, on pause or lock (close code 4000 + reason)."""
+    from starlette.websockets import WebSocketDisconnect
+
+    from jarvis_core import remote_screen, sessions
+
+    if not web.authorized(websocket):
+        token = websocket.cookies.get("jarvis_call", "")
+        state.audit("voice_call", "screen_ws_refused", {
+            "cookie": bool(token), "cookie_valid": bool(token and srv._sessions.get(token, 0) > time.time()),
+            "device": bool(websocket.headers.get("x-jarvis-device")),
+            "login_header": bool(websocket.headers.get("tailscale-user-login"))})
+        await websocket.close(code=4401)
+        return
+    if web.capability_refused(websocket, "screen.view") is not None:  # Jarvis Connect C1: device grants
+        # Accept first, then close with the code: refused before accepting, the browser only sees a network error
+        # and can't tell the person why (found on the phone, 2026-11-28).
+        await websocket.accept()
+        await websocket.close(code=4403, reason="This device isn't allowed to see the PC screen.")
+        return
+    await websocket.accept()
+    if state.paused() or srv.pc_locked():
+        await websocket.close(code=4000, reason="Jarvis is paused." if state.paused()
+                              else "The PC is locked. Sign in on the PC first.")
+        return
+    from jarvis_core import app_devices
+
+    who = web.caller(websocket)
+    best = {"high": 0, "low": 4}.get(websocket.query_params.get("q", ""), 1)
+    stream = remote_screen.TileStream(best)
+    state.audit("voice_call", "screen_stream", {"quality": websocket.query_params.get("q", "") or "balanced",
+                                                "kind": "tiles"})
+    srv.record_step("done", "live screen view on your phone")
+    inflight = deque()        # (send time, sharpening?) of unacknowledged messages
+    lag = {"avg": 0.15, "good_since": time.monotonic()}
+    closed = anyio.Event()
+
+    async def receive():
+        try:
+            while True:
+                message = await websocket.receive_text()
+                if message == "ack" and inflight:
+                    sent, sharp = inflight.popleft()
+                    if not sharp:  # big sharpening pieces are slow by nature: only changes measure the link
+                        lag["avg"] = lag["avg"] * 0.7 + (time.monotonic() - sent) * 0.3
+                elif message == "full":
+                    stream.previous = None
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            closed.set()
+
+    def grab():
+        if sessions.delegate(sessions.SCREEN):  # the other Windows account: its helper sends whole pictures
+            side, quality = stream.LEVELS[stream.level]
+            jpeg = sessions.remote_frame(side, quality, True)
+            if not jpeg:
+                return None
+            return {"w": 0, "h": 0, "full": True, "level": stream.level, "sharp": False,
+                    "tiles": [[0, 0, 0, 0, len(jpeg)]]}, jpeg
+        return stream.encode(remote_screen.shot())
+
+    async def send():
+        started = time.monotonic()
+        last_sent = 0.0
+        reason = "Live view stopped after 15 minutes. Tap Watch live to continue."
+        last_beat = 0.0
+        while not closed.is_set():
+            now = time.monotonic()
+            if now - started > 15 * 60:
+                break
+            if state.paused() or srv.pc_locked():
+                reason = "Jarvis is paused." if state.paused() else "The PC got locked."
+                break
+            if now - last_beat > 2:  # Privacy Mode lasts while someone watches (C4)
+                last_beat = now
+                if who.device and not app_devices.allowed(who.device, "screen.view"):
+                    reason = "This device isn't allowed to see the PC screen any more."
+                    break
+                from jarvis_core import privacy_mode
+
+                await anyio.to_thread.run_sync(privacy_mode.heartbeat)
+            # Adapt: slow acks -> a smaller, rougher picture; quick for 4 s -> a step back up.
+            if lag["avg"] > 0.6 and stream.level < len(stream.LEVELS) - 1:
+                stream.set_level(stream.level + 1); lag["avg"] = 0.3; lag["good_since"] = now
+            elif lag["avg"] > 0.25:
+                lag["good_since"] = now
+            elif now - lag["good_since"] > 4 and stream.level > stream.best:
+                stream.set_level(stream.level - 1); lag["good_since"] = now
+            if len(inflight) >= 2:
+                if inflight and now - inflight[0][0] > 10:  # an ack got lost: don't stall forever
+                    inflight.clear()
+                await anyio.sleep(0.01)
+                continue
+            tick = time.monotonic()
+            try:
+                message = await anyio.to_thread.run_sync(grab)
+            except Exception:  # noqa: BLE001 - a missed frame; try again shortly
+                message = None
+                await anyio.sleep(0.5)
+            if message is None and tick - last_sent > 2.0:
+                message = ({"w": 0, "h": 0, "full": False, "level": stream.level, "sharp": False, "tiles": []},
+                           b"")  # alive
+            if message is not None:
+                header, payload = message
+                header["lag"] = round(lag["avg"] * 1000)
+                inflight.append((time.monotonic(), bool(header.get("sharp"))))
+                last_sent = tick
+                try:
+                    await websocket.send_bytes(remote_screen.pack(header, payload))
+                except (WebSocketDisconnect, RuntimeError):
+                    break
+            await anyio.sleep(max(0.0, 0.066 - (time.monotonic() - tick)))  # at most ~15 a second
+        return reason
+
+    async with anyio.create_task_group() as group:
+        group.start_soon(receive)
+        reason = await send()
+        group.cancel_scope.cancel()
+    try:
+        await websocket.close(code=4000, reason=reason)
+    except RuntimeError:
+        pass
+
+
+TILES = 4010  # close code: use the tile stream instead (the other Windows account, too many viewers, no encoder)
+
+
+async def screen_video(websocket):
+    """Remote desktop v2 (Jarvis Connect C3): the screen as H.264 video, decoded by the viewer with WebCodecs.
+
+    Same rules as the tile stream (screen_ws): sign-in, the device's screen.view grant (checked again every two
+    seconds: removing a device or its grant ends the stream at once), pause and lock end it, 15 minutes at most.
+    Every frame is acknowledged by the viewer when it reaches its decoder; with three unacknowledged frames nothing
+    more is captured, so no backlog builds up. A slow link steps the profile down; a quick one steps back up to the
+    viewer's choice. Capture and encoding run in a child process (video_stream.VideoSession). Closes with 4010 when
+    the viewer should use the tile stream instead."""
+    from starlette.websockets import WebSocketDisconnect
+
+    from jarvis_core import app_devices, privacy_mode, remote_screen, sessions, video_stream
+
+    if not web.authorized(websocket):
+        await websocket.close(code=4401)
+        return
+    if web.capability_refused(websocket, "screen.view") is not None:
+        # Accept first, then close with the code: refused before accepting, the browser only sees a network error
+        # and can't tell the person why (found on the phone, 2026-11-28).
+        await websocket.accept()
+        await websocket.close(code=4403, reason="This device isn't allowed to see the PC screen.")
+        return
+    await websocket.accept()
+    if state.paused() or srv.pc_locked():
+        await websocket.close(code=4000, reason="Jarvis is paused." if state.paused()
+                              else "The PC is locked. Sign in on the PC first.")
+        return
+    if sessions.delegate(sessions.SCREEN):  # the other Windows account's screen comes through its helper as pictures
+        await websocket.close(code=TILES, reason="tiles")
+        return
+    chosen = websocket.query_params.get("q", "") or "balanced"
+    chosen = {"": "balanced", "sharp": "high"}.get(chosen, chosen)
+    if chosen not in video_stream.PROFILES:
+        chosen = "balanced"
+    screens = await anyio.to_thread.run_sync(video_stream.monitors)
+    try:
+        monitor = int(websocket.query_params.get("m", "0"))
+    except ValueError:
+        monitor = 0
+    monitor = monitor if 0 <= monitor < len(screens) else 0
+    try:
+        session = await anyio.to_thread.run_sync(lambda: video_stream.VideoSession(monitor, chosen))
+    except Exception as error:  # noqa: BLE001 - too many viewers, or the worker can't start: use tiles
+        state.audit("voice_call", "screen_video_end", {"why": "no worker", "error": str(error)[:160]})
+        await websocket.close(code=TILES, reason=str(error)[:120] or "tiles")
+        return
+    who = web.caller(websocket)
+    state.audit("voice_call", "screen_stream", {"quality": chosen, "kind": "video", "monitor": monitor})
+    srv.record_step("done", "live screen view on your phone (video)")
+    try:  # the viewer can leave during the handshake: the worker and the viewer slot must still be freed
+        await websocket.send_bytes(remote_screen.pack({"type": "hello", "monitors": [
+            {"index": m["index"], "w": m["w"], "h": m["h"], "primary": m["primary"]} for m in screens],
+            "monitor": monitor, "profile": chosen}, b""))
+    except Exception:  # noqa: BLE001 - WebSocketDisconnect, RuntimeError, a cancelled send
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(session.close)
+        state.audit("voice_call", "screen_video_end", {"why": "left during the handshake"})
+        return
+    ladder = list(video_stream.LADDER)
+    floor = ladder.index(chosen)                  # never above the viewer's choice
+    level = {"index": floor, "lag": 0.1, "good_since": time.monotonic(), "key": True}
+    inflight = deque()
+    closed = anyio.Event()
+
+    async def receive():
+        try:
+            while True:
+                message = await websocket.receive_text()
+                if message == "ack" and inflight:
+                    level["lag"] = level["lag"] * 0.7 + (time.monotonic() - inflight.popleft()) * 0.3
+                elif message == "key":
+                    level["key"] = True
+        except (WebSocketDisconnect, RuntimeError):
+            pass
+        finally:
+            closed.set()
+
+    stats = {"frames": 0, "encoder": "", "capture": "", "why": "viewer left"}
+
+    async def send():
+        started = last_check = last_sent = time.monotonic()
+        reason, code = "Live view stopped after 15 minutes. Tap Watch live to continue.", 4000
+        while not closed.is_set():
+            now = time.monotonic()
+            if now - started > 15 * 60:
+                stats["why"] = "15 minutes"
+                break
+            if state.paused() or srv.pc_locked():
+                reason = "Jarvis is paused." if state.paused() else "The PC got locked."
+                stats["why"] = "paused" if state.paused() else "locked"
+                break
+            if now - last_check > 2:
+                last_check = now
+                await anyio.to_thread.run_sync(privacy_mode.heartbeat)  # Privacy Mode lasts while someone watches
+                if who.device and not app_devices.allowed(who.device, "screen.view"):
+                    reason = "This device isn't allowed to see the PC screen any more."
+                    stats["why"] = "grant removed"
+                    break
+                if await anyio.to_thread.run_sync(sessions.delegate, sessions.SCREEN):
+                    reason, code, stats["why"] = "tiles", TILES, "the other Windows account"
+                    break
+            # Adapt within the viewer's choice: slow acks step down, 6 quick seconds step back up.
+            if level["lag"] > 0.5 and level["index"] < len(ladder) - 1:
+                level.update(index=level["index"] + 1, lag=0.2, good_since=now, key=True)
+                await anyio.to_thread.run_sync(session.set_profile, ladder[level["index"]])
+            elif level["lag"] > 0.2:
+                level["good_since"] = now
+            elif now - level["good_since"] > 6 and level["index"] > floor:
+                level.update(index=level["index"] - 1, good_since=now, key=True)
+                await anyio.to_thread.run_sync(session.set_profile, ladder[level["index"]])
+            if len(inflight) >= 3:
+                if now - inflight[0] > 10:  # a lost ack: don't stall forever
+                    inflight.clear()
+                    level["key"] = True
+                await anyio.sleep(0.005)
+                continue
+            key, level["key"] = level["key"], False
+            try:
+                header, payload = await anyio.to_thread.run_sync(session.next, key)
+            except Exception as error:  # noqa: BLE001 - the worker died or hung (killed): the viewer uses tiles
+                reason, code, stats["why"] = "tiles", TILES, f"worker stopped: {error}"[:160]
+                break
+            if header.get("type") == "error":
+                reason, code, stats["why"] = "tiles", TILES, header.get("message", "worker error")[:160]
+                break
+            if header.get("type") != "frame":
+                if header.get("reopen"):
+                    level["key"] = True
+                if now - last_sent > 2:  # still alive (nothing changed on the screen)
+                    last_sent = now
+                    try:
+                        await websocket.send_bytes(remote_screen.pack({"type": "alive",
+                                                                       "lag": round(level["lag"] * 1000)}, b""))
+                    except (WebSocketDisconnect, RuntimeError):
+                        break
+                continue
+            header.update(profile=ladder[level["index"]], lag=round(level["lag"] * 1000))
+            stats.update(frames=stats["frames"] + 1, encoder=header.get("encoder", ""), capture=header.get("capture", ""))
+            inflight.append(time.monotonic())
+            last_sent = time.monotonic()
+            try:
+                await websocket.send_bytes(remote_screen.pack(header, payload))
+            except (WebSocketDisconnect, RuntimeError):
+                break
+        return reason, code
+
+    try:
+        async with anyio.create_task_group() as group:
+            group.start_soon(receive)
+            reason, code = await send()
+            group.cancel_scope.cancel()
+    finally:
+        with anyio.CancelScope(shield=True):  # even when the connection is torn down: free the viewer slot, stop the worker
+            await anyio.to_thread.run_sync(session.close)
+        state.audit("voice_call", "screen_video_end", stats)
+    try:
+        await websocket.close(code=code, reason=reason)
+    except RuntimeError:
+        pass
+
+
+def monitor_point(x, y, monitor, screens, virtual):
+    """A position inside one monitor (0..1 each way) as a position on the whole desktop (0..1), which do_input uses."""
+    m = screens[monitor]
+    left, top, width, height = virtual
+    px = m["x"] + min(max(float(x), 0.0), 1.0) * (m["w"] - 1)
+    py = m["y"] + min(max(float(y), 0.0), 1.0) * (m["h"] - 1)
+    return (px - left) / max(1, width - 1), (py - top) / max(1, height - 1)
+
+
+async def screen_input(request):
+    """A tap, scroll, key or typed text from the phone's live view, played on the PC (Control mode)."""
+    if not web.authorized(request):
+        return web.denied()
+    if state.paused():
+        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+    if srv.pc_locked():
+        return JSONResponse({"error": "The PC is locked."}, status_code=423)
+    from jarvis_core import remote_screen, sessions
+
+    if "json" not in request.headers.get("content-type", ""):
+        # The permission check (web.check) reads JSON bodies only: anything else would let it see {} while the
+        # input itself ran with real arguments (security review 2026-11-28). The phone page always sends JSON.
+        return JSONResponse({"error": "Send JSON."}, status_code=415)
+    try:  # one gesture or up to 2000 typed characters: never more than a few KB
+        data = json.loads(await web.read_limited(request, 16_384) or b"{}")
+    except web.BodyTooLarge:
+        return JSONResponse({"error": "That input is too large."}, status_code=413)
+    except ValueError:
+        return JSONResponse({"error": "Send JSON."}, status_code=400)
+    if not isinstance(data, dict):
+        return JSONResponse({"error": "Send a JSON object."}, status_code=400)
+    refused = await web.check(request, "screen.input")
+    if refused:
+        return refused
+    try:
+        amount = max(-15, min(15, int(data.get("amount", 0) or 0)))
+        dx = max(-1.0, min(1.0, float(data.get("dx", 0) or 0)))
+        dy = max(-1.0, min(1.0, float(data.get("dy", 0) or 0)))
+    except (TypeError, ValueError):
+        return JSONResponse({"error": "Bad amount."}, status_code=400)
+    payload = {"action": str(data.get("action", "")), "x": data.get("x"), "y": data.get("y"),
+               "text": str(data.get("text", ""))[:2000], "key": str(data.get("key", "")), "amount": amount,
+               "dx": dx, "dy": dy}
+    if data.get("monitor") is not None and payload["x"] is not None and payload["y"] is not None:
+        # The video view shows one monitor (Connect C3): its position becomes a position on the whole desktop.
+        from jarvis_core import video_stream
+
+        screens = await anyio.to_thread.run_sync(video_stream.monitors)
+        try:
+            monitor = int(data["monitor"])
+            if not 0 <= monitor < len(screens):
+                raise ValueError
+            payload["x"], payload["y"] = monitor_point(payload["x"], payload["y"], monitor, screens,
+                                                       remote_screen.virtual_screen())
+        except (TypeError, ValueError):
+            return JSONResponse({"error": "No such monitor."}, status_code=400)
+
+    def play():
+        if sessions.delegate(sessions.SCREEN):
+            return sessions.remote_input(payload)
+        return remote_screen.do_input(**payload)
+
+    from jarvis_core.screen_lock import ScreenBusy
+
+    try:
+        result = await anyio.to_thread.run_sync(play)
+    except ValueError as error:
+        return JSONResponse({"error": str(error)}, status_code=400)
+    except ScreenBusy as error:  # Jarvis is typing an answer or a retry right now: try again in a moment
+        return JSONResponse({"error": str(error)}, status_code=409)
+    except Exception as error:  # noqa: BLE001 - show the reason on the phone
+        return JSONResponse({"error": f"Control failed: {error}"}, status_code=500)
+    # Logged by kind only: typed text is not written to the log; pointer movement isn't logged at all (dozens a
+    # second in trackpad mode).
+    if payload["action"] not in ("move", "move_by"):
+        state.audit("remote_control", payload["action"], {"key": payload["key"]} if payload["key"] else {})
+    return JSONResponse(result)

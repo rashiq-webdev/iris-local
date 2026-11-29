@@ -1,0 +1,260 @@
+"""One permission check for everything Jarvis can be told to do (Jarvis 2.0 milestone 3.3, finding M7).
+
+Two kinds of request reach Jarvis:
+
+1. A request to the assistant (chat, voice, the phone's brain). The model picks tools; every tool call goes through
+   broker.Broker.decide, which uses `tool_decision` below for its rules (risk tier x mode x channel x grants).
+2. A direct action from a screen the user is looking at (the HUD, the phone app, Jarvis Desktop): send to Claude,
+   unlock the PC, change the mode, forget a note... Each one is named in ACTIONS and its route calls `authorize`
+   before doing anything. ROUTES lists every POST route of the server; a test fails if a route is missing from it,
+   or if an action route doesn't go through `authorize`, so a new route can't skip the check.
+
+Rules for a direct action (all enforced here, audited with the caller):
+- paused: during an emergency stop only actions that stop Jarvis or take permissions away go ahead;
+- safe mode: actions that drive the PC or coding agents are refused;
+- confirm: the screen must have shown the user what will happen and sent `confirmed: true`;
+- this PC only: some settings change only from the PC itself (Jarvis Desktop or the HUD at the PC), never over
+  Tailscale or from a paired phone (device scope);
+- device grants (Jarvis Connect C1): a request from a paired device needs that device's grant for the capability the
+  action uses (app_devices.CAPABILITIES). Stopping Jarvis or taking access away never needs a grant.
+"""
+from dataclasses import dataclass
+from typing import Callable
+
+from . import state
+
+
+@dataclass(frozen=True)
+class Rule:
+    """confirm / while_paused may be a bool or a function of the request data."""
+    confirm: bool | Callable[[dict], bool] = False
+    while_paused: bool | Callable[[dict], bool] = False
+    in_safe_mode: bool = True
+    this_pc_only: bool = False
+    capability: str | Callable[[dict], str | None] | None = None  # the device grant this action uses
+
+    def needs_capability(self, data):
+        return self.capability(data) if callable(self.capability) else self.capability
+
+    def needs_confirm(self, data):
+        return self.confirm(data) if callable(self.confirm) else self.confirm
+
+    def allowed_paused(self, data):
+        return self.while_paused(data) if callable(self.while_paused) else self.while_paused
+
+
+@dataclass(frozen=True)
+class Caller:
+    channel: str = "web"          # "desktop" (Jarvis Desktop), "phone" (paired app), "web" (HUD / call page)
+    device: str = ""              # the paired device id, when there is one
+    this_pc: bool = False         # the request comes from this PC itself (not Tailscale, not another machine)
+
+
+def _control_capability(data):
+    """Stopping or reducing what Jarvis can do needs no grant; everything else on /control is the assistant's."""
+    return None if _control_paused(data) and data.get("action") != "resume" else "assistant"
+
+
+def _control_paused(data):
+    """/control actions that still work during an emergency stop: only ones that stop Jarvis or reduce what it can
+    do (unlock, switch account, wider cloud access and media keys wait for Resume)."""
+    action = str(data.get("action", ""))
+    if action in {"cancel", "pause", "resume", "lock", "keep_awake_off", "brain_local", "wake_set"}:
+        return True
+    if action == "brain_set":
+        return str(data.get("target", "")) == "local"
+    if action == "scope_set":
+        return data.get("scope") == "safe"
+    return False
+
+
+ACTIONS = {
+    # Coding agents and the PC (these drive things: refused in safe mode, always confirmed)
+    "claude.start": Rule(confirm=True, in_safe_mode=False, capability="agents"),
+    "claude.send": Rule(confirm=True, in_safe_mode=False, capability="agents"),
+    "codex.send": Rule(confirm=True, in_safe_mode=False, capability="agents"),
+    "agent.answer": Rule(while_paused=lambda data: data.get("decision") in ("deny", "no", "reject"),
+                         capability="agents"),
+    "screen.input": Rule(in_safe_mode=False, capability="screen.input"),
+    "pc.unlock": Rule(confirm=True, capability="pc.power"),
+    "pc.switch": Rule(confirm=True, capability="pc.power"),
+    "dev.stop": Rule(confirm=True, while_paused=True),
+    # Jarvis's own requests and approvals
+    "approval.answer": Rule(while_paused=True, capability="assistant"),
+    "request.stop": Rule(while_paused=True),
+    "control": Rule(confirm=lambda data: data.get("action") == "scope_set" and data.get("scope") == "all",
+                    while_paused=_control_paused, capability=_control_capability),
+    "task.cancel": Rule(while_paused=True),
+    "task.answer": Rule(while_paused=lambda data: data.get("allow") is not True, capability="assistant"),
+    # Settings: only from this PC; widening access waits for Resume
+    "settings.mode": Rule(confirm=lambda data: data.get("mode") == "advanced", this_pc_only=True,
+                          while_paused=lambda data: data.get("mode") == "safe"),
+    "settings.grants": Rule(this_pc_only=True, while_paused=lambda data: not data.get("adds")),
+    "settings.roots": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
+    # The user's own API keys and Claude endpoint (public launch: nothing of the owner's ships). Only from this PC;
+    # while paused, keys can only be removed.
+    "settings.keys": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
+    "devices.revoke": Rule(while_paused=True),
+    "models.unload": Rule(while_paused=True),
+    "models.install": Rule(this_pc_only=True, confirm=True),
+    "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
+                        while_paused=lambda data: data.get("action") == "stop"),
+    "voice.enroll": Rule(capability="assistant"),
+    "voice.lock": Rule(while_paused=lambda data: data.get("action") == "on", capability="assistant"),
+    # The owner's settings for a paired device (Jarvis Connect C1): only from this PC; while paused, grants can only
+    # be taken away.
+    "connect.device": Rule(this_pc_only=True, while_paused=lambda data: not data.get("adds")),
+    # Memory, preferences, reminders
+    "memory.forget": Rule(confirm=True, while_paused=True),
+    "memory.folders": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
+    "preferences.set": Rule(),
+    "preferences.forget": Rule(while_paused=True),
+    "preferences.enabled": Rule(while_paused=lambda data: data.get("on") is not True),
+    "reminders.add": Rule(),
+    "reminders.change": Rule(while_paused=lambda data: data.get("action") in ("delete", "pause")),
+    "watches.delete": Rule(while_paused=True),
+    "phone.wake_samples": Rule(capability="assistant"),
+    "phone.google_key": Rule(capability="assistant"),
+    "device.status": Rule(while_paused=True),  # a paired device reporting its battery / OS / model
+    # Jarvis Connect C2: pairing new devices (only at the PC, never while paused); a device offering its key
+    "connect.pair": Rule(this_pc_only=True),
+    "connect.pair.cancel": Rule(this_pc_only=True, while_paused=True),
+    "device.identity": Rule(while_paused=True),  # only an offer: the owner accepts it at the PC
+    # The local-network listener: only at the PC; while paused it can only be turned off
+    "connect.lan": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
+    # Privacy Mode (C4): the device's "privacy" grant; turning it on is confirmed on the screen; while paused only off
+    "privacy.set": Rule(confirm=lambda data: data.get("on") is True, capability="privacy",
+                        while_paused=lambda data: data.get("on") is not True),
+    # Shared folders (C5): only the owner at the PC shares; a device writes with its files.write grant; deleting and
+    # replacing are confirmed; while paused nothing is written and folders can only be unshared
+    "files.share": Rule(this_pc_only=True, while_paused=lambda data: data.get("op") == "remove"),
+    # Notifications (C6): a phone posts with its "notifications" grant (dropped while paused); the PC manages them
+    "device.notifications": Rule(capability="notifications", while_paused=True),
+    "connect.notifications": Rule(this_pc_only=True, while_paused=True),
+    # Clipboard (C7): a device sets the PC's clipboard with its "clipboard" grant (never while paused); the PC
+    # decides which devices get its copies by themselves
+    "clipboard.write": Rule(capability="clipboard"),
+    # Continuity (C9): the PC sends to a phone (only at the PC; while paused only "stop ringing"); a phone opens a
+    # link or presses media keys on the PC (its "continuity" grant; drives the PC, so not in safe mode)
+    "connect.continuity": Rule(this_pc_only=True, while_paused=lambda data: data.get("kind") == "ring_stop"),
+    "continuity.pc": Rule(capability="continuity", in_safe_mode=False),
+    # Calls and replies (C10): only from Jarvis Desktop; dialling is confirmed; while paused only decline / hang up
+    "connect.calls": Rule(this_pc_only=True, confirm=lambda data: data.get("kind") == "dial",
+                          while_paused=lambda data: data.get("kind") in ("decline", "hangup")),
+    "device.calls": Rule(capability="calls", while_paused=True),  # the phone reporting its call state
+    "connect.clipboard": Rule(this_pc_only=True, while_paused=lambda data: data.get("on") is not True),
+    "files.write": Rule(capability="files.write",
+                        confirm=lambda data: data.get("op") == "delete" or data.get("conflict") == "replace"),
+}
+
+# Every POST route of the server and what guards it: an ACTIONS name (the route calls `authorize`), "assistant"
+# (a request to the assistant: the broker checks each tool call), "sign-in" (it is the sign-in or the helper's own
+# signed channel) or "read" (looks something up, changes nothing).
+ROUTES = {
+    "/api/v1/session": "sign-in", "/login": "sign-in", "/app/register": "sign-in",
+    "/helper/poll": "sign-in", "/helper/result": "sign-in",
+    "/push/subscribe": "sign-in", "/push/unsubscribe": "sign-in", "/push/settings": "sign-in", "/push/test": "sign-in",
+    "/api/v1/chat": "assistant", "/api/v1/voice": "assistant", "/text": "assistant", "/turn": "assistant",
+    "/brain/v1/messages": "assistant",
+    "/turn/preview": "read", "/api/v1/memory/search": "read",
+    "/api/v1/approve": "approval.answer", "/approve": "approval.answer", "/api/v1/approve/voice": "approval.answer",
+    "/api/v1/stop": "request.stop", "/stop": "request.stop", "/api/v1/chat/stop": "request.stop",
+    "/api/v1/chat/stream": "assistant",
+    "/hangup": "read",  # ends the phone audio only; changes nothing on the server
+    "/api/v1/control": "control", "/control": "control",
+    "/api/v1/agents/answer": "agent.answer", "/claude/approve": "agent.answer",
+    "/api/v1/claude/send": "claude.send", "/claude/send": "claude.send",
+    "/api/v1/claude/start": "claude.start", "/claude/start": "claude.start",
+    "/api/v1/codex/send": "codex.send", "/codex/send": "codex.send",
+    "/screen/input": "screen.input",
+    "/api/v1/dev/processes/{name}/stop": "dev.stop",
+    "/api/v1/tasks/{task_id}/cancel": "task.cancel", "/api/v1/tasks/{task_id}/answer": "task.answer",
+    "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
+    "/api/v1/settings/roots": "settings.roots", "/api/v1/settings/keys": "settings.keys",
+    "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
+    "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
+    "/api/v1/models/install": "models.install",
+    "/voice/enroll": "voice.enroll", "/voice/save": "voice.enroll", "/voice/lock": "voice.lock",
+    "/api/v1/voice/enroll": "voice.enroll", "/api/v1/voice/save": "voice.enroll", "/api/v1/voice/lock": "voice.lock",
+    "/api/v1/memory/forget": "memory.forget", "/api/v1/memory/folders": "memory.folders",
+    "/api/v1/preferences/set": "preferences.set", "/api/v1/preferences/forget": "preferences.forget",
+    "/api/v1/preferences/enabled": "preferences.enabled",
+    "/api/v1/reminders/add": "reminders.add", "/api/v1/reminders/{entry_id}/action": "reminders.change",
+    "/api/v1/watches/{watch_id}/delete": "watches.delete",
+    "/wake/samples": "phone.wake_samples", "/app/google-key": "phone.google_key",
+    "/app/status": "device.status", "/api/v1/connect/devices/{device_id}": "connect.device",
+    "/api/v1/connect/pair/start": "connect.pair", "/api/v1/connect/pair/cancel": "connect.pair.cancel",
+    "/connect/pair": "sign-in",  # redeeming a pairing code: single use, attempt-capped, rate-limited
+    "/app/identity": "device.identity", "/api/v1/connect/lan": "connect.lan",
+    "/api/v1/connect/privacy": "privacy.set",
+    "/api/v1/connect/files/shares": "files.share", "/api/v1/connect/files/upload": "files.write",
+    "/api/v1/connect/files/upload/{upload_id}/chunk": "files.write",
+    "/api/v1/connect/files/upload/{upload_id}/finish": "files.write",
+    "/api/v1/connect/files/upload/{upload_id}/cancel": "files.write", "/api/v1/connect/files/change": "files.write",
+    "/app/notifications": "device.notifications", "/api/v1/connect/notifications": "connect.notifications",
+    "/api/v1/connect/clipboard/pc": "clipboard.write", "/api/v1/connect/clipboard": "connect.clipboard",
+    "/api/v1/connect/continuity/send": "connect.continuity", "/api/v1/connect/continuity/pc": "continuity.pc",
+    "/api/v1/connect/calls": "connect.calls", "/app/calls": "device.calls",
+}
+
+CODE_ACTIONS_LABEL = "Safe mode is on: Jarvis doesn't control the PC or message coding agents. Change the mode at the PC."
+
+
+def authorize(action, data=None, caller=None):
+    """None when this direct action may go ahead; otherwise (message, http status) to refuse it. Audited either way."""
+    rule = ACTIONS[action]
+    data = data or {}
+    caller = caller or Caller()
+    reason = None
+    capability = rule.needs_capability(data)
+    if rule.this_pc_only and not caller.this_pc:
+        reason = ("This setting can only be changed on the PC itself (Jarvis Desktop or the HUD there).", 403)
+    elif capability and caller.device and not _granted(caller.device, capability):
+        reason = (f"This device isn't allowed to: {_label(capability)}. Change it in Jarvis Desktop > Devices.", 403)
+    elif state.paused() and not rule.allowed_paused(data):
+        reason = ("Jarvis is paused. Tap Resume first.", 409)
+    elif not rule.in_safe_mode and state.load_settings().get("mode") == "safe":
+        reason = (CODE_ACTIONS_LABEL, 403)
+    elif rule.needs_confirm(data) and data.get("confirmed") is not True:
+        reason = ("Confirm first.", 400)
+    detail = {"action": action, "channel": caller.channel, "device": caller.device}
+    if action == "control":
+        detail["control"] = str(data.get("action", ""))[:40]
+    if reason:
+        detail["why"] = reason[0][:80]
+    state.audit("direct_action", "refused" if reason else "allowed", detail)
+    return reason
+
+
+def _granted(device_id, capability):
+    from . import app_devices
+
+    return app_devices.allowed(device_id, capability)
+
+
+def _label(capability):
+    from . import app_devices
+
+    return app_devices.CAPABILITIES.get(capability, capability).lower()
+
+
+# ---------- tool calls (the broker's rules, kept here so both kinds of request share one place) ----------
+
+def tool_decision(risk, *, channel, mode, grant=None, grants=(), can_confirm=False):
+    """What the broker does with a tool call of this risk: ("allow", why), ("deny", why) or ("confirm", "").
+    Emergency stop and a stopped request are checked by the broker before (they apply to every risk)."""
+    if channel == "unattended" and risk != "read":
+        return "deny", "background jobs may only use read-only tools"
+    if mode == "safe" and risk != "read":
+        return "deny", "safe mode allows read-only tools only"
+    if risk == "advanced" and mode != "advanced":
+        return "deny", "this action needs advanced mode, which only you can enable in the dashboard"
+    if risk in ("read", "routine"):
+        return "allow", "allowed by mode"
+    if risk == "consequential" and grant and grant in set(grants):
+        return "allow", f"pre-approved grant {grant}"
+    if channel == "voice":
+        return "deny", "voice commands cannot approve consequential actions; type the request instead"
+    if not can_confirm:
+        return "deny", "this action needs confirmation from the dashboard or an interactive terminal"
+    return "confirm", ""

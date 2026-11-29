@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="phone_control_description">Lets Jarvis do what you ask on this phone: read the screen, tap, type and scroll. It acts only on your requests, and asks you before sending, paying, deleting or calling.</string>
+</resources>

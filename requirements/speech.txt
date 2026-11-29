@@ -1,0 +1,24 @@
+# Jarvis voice: speech recognition (faster-whisper), the English voice (Kokoro) and the voice lock (sherpa-onnx).
+# On top of core.txt; the subset of requirements.lock these need (resolved 2026-11-29). Install WITHOUT resolution:
+#   python -m pip install --no-deps -r requirements/speech.txt
+# onnxruntime-gpu, never onnxruntime: both install the same folder, and the GPU build also runs on the CPU
+# (AGENTS.md). Licences: phonemizer + espeak-ng are GPL-3.0 (downloaded from PyPI on the user's PC, never bundled).
+# Not here: the NVIDIA CUDA libraries (gpu-speech), torch/transformers (only the opt-in, non-commercial Tamil voice)
+# and the desktop wake-word model (CC BY-NC-SA).
+av==18.1.1
+cloudpickle==3.1.3
+ctranslate2==4.9.0
+dlinfo==2.0.0
+espeakng-loader==0.2.4
+faster-whisper==1.2.1
+flatbuffers==25.12.19
+joblib==1.6.0
+kokoro-onnx==0.6.1
+mpmath==1.3.0
+onnxruntime-gpu==1.23.2
+phonemizer==3.6.0
+protobuf==7.36.2
+sherpa-onnx==2.0.3
+sherpa-onnx-core==2.0.3
+sympy==1.14.0
+tokenizers==0.23.3

@@ -1,0 +1,15 @@
+{"note": "One-time-code redaction cases shared by jarvis_core/connect_notifications.py and the Android app (NotifyRedact.kt). Best effort.",
+ "cases": [
+  {"in": "Your OTP is 482913. Do not share it.", "out": "Your OTP is ••••. Do not share it."},
+  {"in": "G-582104 is your Google verification code.", "out": "G-•••• is your Google verification code."},
+  {"in": "Your login code: 123 456", "out": "Your login code: ••••"},
+  {"in": "Use 7781 to sign in", "out": "Use •••• to sign in"},
+  {"in": "Use code 7781 to sign in", "out": "Use code •••• to sign in"},
+  {"in": "Order 55102931 has shipped", "out": "Order •••• has shipped"},
+  {"in": "Meeting at 10:30 in room 204", "out": "Meeting at 10:30 in room 204"},
+  {"in": "You paid Rs 1,250.00 to Swiggy", "out": "You paid Rs 1,250.00 to Swiggy"},
+  {"in": "Call me on 98765 43210", "out": "Call me on 98765 43210"},
+  {"in": "Your bank code is 4821, valid for 5 minutes.", "out": "Your bank code is ••••, valid for 5 minutes."},
+  {"in": "", "out": ""},
+  {"in": "Hey, are we still on for tonight?", "out": "Hey, are we still on for tonight?"}
+ ]}

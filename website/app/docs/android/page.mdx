@@ -1,0 +1,26 @@
+# Install on Android and pair
+
+## Get the app
+
+Until the public beta, the app is built from source (see [Build from source](/docs/building/)) and installed on your
+phone. The public beta will offer a signed APK on the [Download](/download/) page.
+
+## Pair with your PC
+
+1. In Jarvis Desktop, open **My devices** and choose **Pair a new device**.
+2. In the phone app, enter the code or scan the QR code. The phone gets its own key, kept in the Android Keystore.
+3. Choose what this phone may do. New abilities start off; you can change or revoke them at any time.
+
+> Being finished: pairing with a code or QR code is built but still being tested on real phones, and today the app is
+> built for one PC address. The public beta will pair any PC from the app itself.
+
+The phone reaches your PC over your own [Tailscale](https://tailscale.com) network, or directly on your home Wi-Fi when
+you turn on **Local network connection** in My devices.
+
+## Permissions the app asks for
+
+Each is asked for only when you use the feature that needs it: the microphone for "Hey Jarvis", notification access to
+show your notifications on the PC, screen capture to mirror the phone, and accessibility to let the PC tap on the phone.
+
+Some phone makers stop background apps to save battery. Allow Jarvis to run in the background so the wake word and the
+connection keep working.

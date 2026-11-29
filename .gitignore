@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Never commit secrets or personal runtime data (those live in %LOCALAPPDATA%\OpenJarvisLocal and Credential Manager)
+.env
+*.env
+*.pem
+*.key
+client-key.txt
+contacts.json
+settings.local.json
+*.log
+*.sqlite3
+
+# Models and large downloads (fetched by scripts/setup.ps1)
+*.onnx
+# LiveKit's wake model ships in the app (Apache-2.0, with LIVEKIT_LICENSE and LIVEKIT_NOTICE beside it). openWakeWord's
+# models (CC BY-NC-SA) stay untracked, in android/app/src/debug/assets: the owner's debug builds only (launch brief D2).
+!android/app/src/main/assets/wakeword/livekit_hey_jarvis.onnx
+*.bin
+*.safetensors
+speech-model*/

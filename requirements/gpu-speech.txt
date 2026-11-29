@@ -1,0 +1,11 @@
+# Jarvis voice on an NVIDIA graphics card: CUDA 12 and cuDNN 9 for onnxruntime-gpu and CTranslate2 (faster-whisper).
+# On top of speech.txt; the exact versions of requirements.lock. Install WITHOUT resolution:
+#   python -m pip install --no-deps -r requirements/gpu-speech.txt
+# About 2.2 GB on disk. NVIDIA's licence (proprietary, redistributable through PyPI): downloaded on the user's PC from
+# PyPI, never bundled. jarvis_core/speech.py puts their bin folders on PATH when they exist; without them everything
+# runs on the CPU. nvidia-cufft-cu12 declares nvidia-nvjitlink-cu12, which the tested install runs without.
+nvidia-cublas-cu12==12.9.2.10
+nvidia-cuda-nvrtc-cu12==12.9.86
+nvidia-cuda-runtime-cu12==12.9.79
+nvidia-cudnn-cu12==9.28.1.4
+nvidia-cufft-cu12==11.4.1.4

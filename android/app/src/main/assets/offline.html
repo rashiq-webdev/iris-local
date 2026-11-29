@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Jarvis · phone mode</title>
+<style>
+  :root { --bg:#02060d; --panel:#0b1220; --line:#1d2b44; --text:#dce4f2; --muted:#8fa0bd; --accent:#4fd8ff;
+          --ok:#3ecf8e; --warn:#ffb547; --danger:#ff6b81; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); font:15px/1.5 system-ui, sans-serif; overflow-x:clip; }
+  main { max-width:640px; margin:0 auto; padding:18px 16px 40px; display:flex; flex-direction:column; gap:14px; }
+  header { display:flex; align-items:center; gap:12px; }
+  .orb { width:34px; height:34px; border-radius:50%; background:conic-gradient(#4f86ff,#9b6bff,#ff6fa8,#ffb36b,#4f86ff);
+         animation:spin 6s linear infinite; flex:none; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  h1 { margin:0; font-size:15px; letter-spacing:.22em; color:var(--accent); }
+  .sub { color:var(--muted); font-size:13px; }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  h2 { margin:0 0 10px; font-size:12px; letter-spacing:.16em; color:var(--muted); font-weight:600; }
+  textarea, input, select { width:100%; background:#060c17; color:var(--text); border:1px solid var(--line);
+         border-radius:10px; padding:11px 12px; font:inherit; }
+  textarea { min-height:84px; resize:vertical; }
+  .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+  button { background:#12203a; color:var(--text); border:1px solid #2a3d61; border-radius:22px; padding:10px 16px;
+         font:inherit; font-weight:600; min-height:44px; }
+  button.primary { background:var(--accent); color:#02060d; border-color:var(--accent); }
+  button.danger { color:var(--danger); }
+  .pill { display:inline-block; padding:3px 10px; border-radius:20px; font-size:12px; font-weight:600; }
+  .pill.ok { background:#0f3326; color:var(--ok); } .pill.off { background:#3a2a10; color:var(--warn); }
+  .answer { white-space:pre-wrap; } .you { color:var(--muted); font-size:13px; margin-bottom:4px; }
+  .hint { color:var(--muted); font-size:13px; margin:8px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="orb" aria-hidden="true"></div>
+    <div><h1>JARVIS · PHONE MODE</h1>
+      <div class="sub" id="pcStatus">Jarvis on this phone: it can act on the phone for you.</div></div>
+  </header>
+
+  <section aria-labelledby="askTitle">
+    <h2 id="askTitle">ASK JARVIS</h2>
+    <textarea id="request" maxlength="2000" placeholder="For example: open WhatsApp and read my last message"></textarea>
+    <div class="row">
+      <button class="primary" id="send">Send</button>
+      <button id="speak">🎤 Speak</button>
+    </div>
+    <p class="hint" id="askHint">The answer appears in the Jarvis card and is spoken aloud.</p>
+  </section>
+
+  <section aria-labelledby="lastTitle" id="lastBox" hidden>
+    <h2 id="lastTitle">LAST ANSWER</h2>
+    <div class="you" id="lastYou"></div>
+    <div class="answer" id="lastReply"></div>
+  </section>
+
+  <section aria-labelledby="setupTitle">
+    <h2 id="setupTitle">PHONE BRAIN</h2>
+    <p class="hint" style="margin:0 0 10px">While your PC is on, Jarvis uses the PC's own Claude access (your Claude subscription). When the PC is off, it uses Gemini with your Google key.</p>
+    <div>Google key (for when the PC is off): <span class="pill" id="googleState"></span></div>
+    <div class="row">
+      <button class="primary" id="getGoogle">Use the PC's Google key</button>
+      <button class="danger" id="forgetGoogle" hidden>Remove Google key</button>
+    </div>
+    <p class="hint" id="googleHint">Copied once from your PC over Tailscale (the PC must be on). Stored encrypted on this phone only.</p>
+    <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Optional: an Anthropic API key instead</summary>
+    <div style="margin-top:8px">Claude API key: <span class="pill" id="keyState"></span></div>
+    <div id="keyEntry">
+      <input id="key" type="password" autocomplete="off" placeholder="Paste your Claude API key (sk-ant-…)">
+      <div class="row"><button class="primary" id="saveKey">Save key</button></div>
+      <p class="hint">Only needed when the PC is off. An Anthropic API key bills that account. Stored encrypted on this phone only (Android Keystore) and sent only to Claude's API.</p>
+    </div>
+    <div class="row" id="keySaved" hidden><button class="danger" id="forgetKey">Remove key</button></div>
+    </details>
+    <div style="margin-top:14px">Claude model</div>
+    <select id="model" aria-label="Model">
+      <option value="claude-haiku-5-5">Claude Haiku 5.5 — fastest (same as voice on your PC)</option>
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5 — smarter, a bit slower</option>
+      <option value="claude-opus-5-5">Claude Opus 5.5 — most capable, slowest</option>
+    </select>
+  </section>
+
+  <section aria-labelledby="wakeTitle">
+    <h2 id="wakeTitle">YOUR "HEY JARVIS"</h2>
+    <div>Wake word: <span class="pill" id="wakeState"></span></div>
+    <p class="hint">Teach Jarvis how you say it: the card guides you through about 2 minutes of recordings (25 times
+      "Hey Jarvis", 10 other phrases, 20 seconds of quiet). Your PC then trains your own model (a few minutes).
+      Do it where you usually talk to Jarvis.</p>
+    <div class="row">
+      <button class="primary" id="teachWake">Teach my "Hey Jarvis"</button>
+      <button id="recordRoom">Record normal sounds (5 min)</button>
+    </div>
+    <p class="hint">After teaching: record 5 minutes of your usual surroundings (talk, TV, music; don't say
+      "Hey Jarvis") so it learns what NOT to wake on. Sounds that woke it by mistake are added too. The new model is
+      used only if it passes a check on sound it never trained on.</p>
+  </section>
+
+  <section aria-labelledby="localTitle">
+    <h2 id="localTitle">ON-PHONE MODEL</h2>
+    <div>Qwen3 1.7B: <span class="pill" id="localState"></span></div>
+    <p class="hint">Instant, offline commands: alarms, timers, calls, WhatsApp/SMS, flashlight, volume, music, YouTube,
+      directions, settings, time and battery. Everything else goes to Claude or Gemini.</p>
+    <div class="row">
+      <button class="primary" id="getModel">Download model (1 GB)</button>
+      <button id="allowContacts">Allow contacts &amp; calls</button>
+    </div>
+    <p class="hint" id="localHint">Best on Wi-Fi. Calls and messages always ask you first.</p>
+  </section>
+
+  <section aria-labelledby="controlTitle">
+    <h2 id="controlTitle">PHONE CONTROL</h2>
+    <div>Jarvis phone control: <span class="pill" id="controlState"></span></div>
+    <p class="hint">Lets Jarvis open apps, read the screen, tap and type for you. It asks you first before sending,
+      paying, deleting or calling.</p>
+    <div class="row"><button id="openControl">Turn on in Settings</button></div>
+  </section>
+
+  <div class="row"><button id="retry">Try the PC now</button></div>
+</main>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const phone = window.JarvisPhone;
+  function render() {
+    let s = {};
+    try { s = JSON.parse(phone.state()); } catch (_) {}
+    $("keyState").textContent = s.hasKey ? "saved" : "none"; $("keyState").className = "pill " + (s.hasKey ? "ok" : "off");
+    $("keyEntry").hidden = !!s.hasKey; $("keySaved").hidden = !s.hasKey;
+    $("googleState").textContent = s.hasGoogle ? "saved" : "not set"; $("googleState").className = "pill " + (s.hasGoogle ? "ok" : "off");
+    $("getGoogle").hidden = !!s.hasGoogle; $("forgetGoogle").hidden = !s.hasGoogle;
+    const ms = s.model_status || {};
+    let local = s.modelReady ? "ready" : "not downloaded";
+    if (!s.modelReady && ms.state === "downloading" && ms.total) local = `downloading ${Math.floor(100 * ms.done / ms.total)}%`;
+    if (!s.modelReady && ms.state === "checking") local = "checking the download…";
+    if (!s.modelReady && ms.state === "error") local = "download stopped";
+    $("localState").textContent = local; $("localState").className = "pill " + (s.modelReady ? "ok" : "off");
+    $("getModel").hidden = !!s.modelReady || ms.state === "downloading" || ms.state === "checking";
+    if (ms.state === "error" && ms.message) $("localHint").textContent = ms.message;
+    $("allowContacts").hidden = !!s.contacts;
+    $("wakeState").textContent = s.personalWake ? "your own model" : "generic"; $("wakeState").className = "pill " + (s.personalWake ? "ok" : "off");
+    $("controlState").textContent = s.control ? "on" : "off"; $("controlState").className = "pill " + (s.control ? "ok" : "off");
+    if (document.activeElement !== $("model")) $("model").value = s.model || "claude-haiku-5-5";
+    if (s.retryIn) $("pcStatus").textContent = `Your PC isn't reachable (trying again in ${s.retryIn} s). Jarvis answers here on the phone.`;
+    if (s.last && s.last.reply) {
+      $("lastBox").hidden = false; $("lastYou").textContent = "You: " + s.last.you; $("lastReply").textContent = s.last.reply;
+    }
+  }
+  $("send").addEventListener("click", () => {
+    const text = $("request").value.trim();
+    if (!text) { $("askHint").textContent = "Type a request first."; return; }
+    phone.ask(text); $("request").value = ""; $("askHint").textContent = "Sent. Watch the Jarvis card.";
+  });
+  $("speak").addEventListener("click", () => phone.listen());
+  window.onHeard = (text) => { $("request").value = text; $("send").click(); };
+  $("saveKey").addEventListener("click", () => {
+    const key = $("key").value.trim();
+    if (!key.startsWith("sk-ant-")) { $("key").setCustomValidity("That doesn't look like a Claude API key."); $("key").reportValidity(); return; }
+    phone.saveKey(key); $("key").value = ""; render();
+  });
+  $("key").addEventListener("input", () => $("key").setCustomValidity(""));
+  $("forgetKey").addEventListener("click", () => { if (confirm("Remove the saved Claude API key from this phone?")) { phone.forgetKey(); render(); } });
+  $("model").addEventListener("change", () => phone.setModel($("model").value));
+  $("getModel").addEventListener("click", () => { phone.downloadModel(); $("localHint").textContent = "Downloading… you can leave this screen."; });
+  $("allowContacts").addEventListener("click", () => phone.allowContacts());
+  $("teachWake").addEventListener("click", () => phone.teachWake());
+  $("recordRoom").addEventListener("click", () => phone.recordRoom());
+  $("getGoogle").addEventListener("click", () => { $("googleHint").textContent = "Copying from the PC…"; phone.fetchGoogleKey(); });
+  window.onGoogleKey = (message) => {
+    $("googleHint").textContent = message === "ok" ? "Saved. Jarvis will use Gemini when the PC is off." : message; render();
+  };
+  $("forgetGoogle").addEventListener("click", () => { if (confirm("Remove the Google key from this phone?")) { phone.forgetGoogleKey(); render(); } });
+  $("openControl").addEventListener("click", () => phone.openControlSettings());
+  $("retry").addEventListener("click", () => phone.retryPc());
+  render(); setInterval(render, 2000);
+</script>
+</body>
+</html>

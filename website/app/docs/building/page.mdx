@@ -1,0 +1,21 @@
+# Build from source and contribute
+
+Jarvis's own code is licensed under Apache-2.0. The source opens with the public beta.
+
+## Checks before a change
+
+```powershell
+python -m unittest discover -s tests          # Python tests
+python scripts/security_check.py              # secret scan, code rules, security tests
+cd desktop; npx tsc --noEmit; npx vitest run  # Jarvis Desktop
+cd android; .\gradlew.bat testDebugUnitTest   # Android
+```
+
+## Ground rules
+
+- Anything consequential goes through the permission broker; nothing bypasses Windows or Android security.
+- Local first: cloud features are optional and off by default.
+- A feature counts as working only after it ran on a real device.
+- Tests never touch real user data.
+
+See CONTRIBUTING.md in the repository for the details.

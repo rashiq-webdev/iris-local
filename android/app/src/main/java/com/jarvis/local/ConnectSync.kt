@@ -1,0 +1,128 @@
+package com.jarvis.local
+
+import android.content.Context
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import org.json.JSONArray
+import org.json.JSONObject
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * Keeps this phone's Jarvis Connect state current (C2), from the listener service:
+ * - asks the PC, over the authenticated connection, how to reach it on the home Wi-Fi (certificate fingerprint to
+ *   pin, port, addresses) and whether this phone's security key is pinned;
+ * - a phone paired before C2 offers its Keystore key once; the owner accepts it on the PC after comparing the
+ *   fingerprint this notification shows;
+ * - when the known home address stops answering, looks for the PC with network service discovery. A discovered
+ *   address is only a hint: it is used only if its fingerprint prefix matches, and the pinned certificate decides.
+ */
+object ConnectSync {
+    private const val SERVICE = "_jarvis-connect._tcp."
+
+    /** The home address to use from the PC's list: keep the current one while it is still listed. */
+    fun chooseHost(addresses: List<String>, current: String): String? =
+        if (current in addresses) current else addresses.firstOrNull { PairLink.privateIpv4(it) }
+
+    fun refresh(context: Context) {
+        val key = Jarvis.deviceKey(context) ?: return
+        val reply = Jarvis.call("/app/connect-info", deviceKey = key, timeoutMs = 15_000)
+        if (reply.status != 200) return
+        val info = JSONObject(reply.body)
+        val lan = info.optJSONObject("lan")
+        var identity = info.optString("identity")
+        val before = LanClient.state(context).optString("identity")
+        if (identity == "none") identity = offerKey(context, key, notify = before != "offered") ?: identity
+        LanClient.update(context) { data ->
+            data.put("identity", identity)
+            if (lan == null || identity != "pinned") {  // the PC accepts home-network calls only with a pinned key
+                data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")
+            } else {
+                val addresses = (lan.optJSONArray("addresses") ?: JSONArray()).let { array ->
+                    (0 until array.length()).map { array.optString(it) }
+                }
+                val host = chooseHost(addresses, data.optString("lan_host"))
+                val fp = lan.optString("fingerprint")
+                if (host != null && fp.length == 64) {
+                    data.put("lan_host", host).put("lan_port", lan.optInt("port")).put("lan_fp", fp)
+                }
+            }
+        }
+    }
+
+    private fun offerKey(context: Context, key: String, notify: Boolean): String? {
+        val body = JSONObject().put("public_key", DeviceIdentity.publicKey()).toString().toByteArray()
+        val reply = Jarvis.call("/app/identity", "POST", body, deviceKey = key, timeoutMs = 15_000)
+        if (reply.status != 200) return null
+        val state = JSONObject(reply.body).optString("identity")
+        if (state == "offered" && notify) {  // once, not every 30 minutes; a declined key isn't offered again
+            Notifier(context).alert("Confirm this phone's security key",
+                "On the PC, open Jarvis > My devices and accept the key ${DeviceIdentity.myFingerprint()} " +
+                    "only if it shows the same code.", 7301)
+        }
+        return state
+    }
+
+    /** On Wi-Fi with a known endpoint: one signed request to it decides whether calls may use it (a few seconds at
+     *  most, here in the background, never in a call). Off Wi-Fi it is simply not used. */
+    fun probe(context: Context) {
+        val endpoint = LanClient.known()
+        val key = Jarvis.deviceKey(context)
+        if (endpoint == null || key == null || !onWifi(context)) {
+            LanClient.setVerified(false)
+            return
+        }
+        val ok = try {
+            val reply = Jarvis.send(endpoint.base + "/app/connect-info", "GET", null, "application/json", key, null,
+                5_000, endpoint, "/app/connect-info")
+            reply.status == 200 && !reply.lanRefused
+        } catch (_: Exception) { false }
+        if (ok) LanClient.setVerified(true) else LanClient.markDown(5 * 60_000L)  // discovery may find it again
+    }
+
+    private fun onWifi(context: Context): Boolean {
+        val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false
+        val caps = manager.getNetworkCapabilities(manager.activeNetwork) ?: return false
+        return caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
+    /** Find the PC on the home Wi-Fi when its known address stopped answering (best effort, a few seconds). */
+    fun discover(context: Context) {
+        val saved = LanClient.state(context)
+        val pin = saved.optString("lan_fp")
+        if (pin.length != 64) return
+        val manager = context.getSystemService(NsdManager::class.java) ?: return
+        val found = CountDownLatch(1)
+        var host: String? = null
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) { found.countDown() }
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onServiceLost(service: NsdServiceInfo) {}
+            override fun onServiceFound(service: NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                manager.resolveService(service, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
+                    override fun onServiceResolved(info: NsdServiceInfo) {
+                        val prefix = info.attributes["fp"]?.toString(Charsets.UTF_8) ?: return
+                        @Suppress("DEPRECATION")
+                        val address = info.host?.hostAddress ?: return
+                        if (pin.startsWith(prefix) && prefix.length >= 16 && PairLink.privateIpv4(address)) {
+                            host = address
+                            found.countDown()
+                        }
+                    }
+                })
+            }
+        }
+        try {
+            manager.discoverServices(SERVICE, NsdManager.PROTOCOL_DNS_SD, listener)
+            found.await(8, TimeUnit.SECONDS)
+        } catch (_: Exception) {
+        } finally {
+            try { manager.stopServiceDiscovery(listener) } catch (_: Exception) {}
+        }
+        host?.let { address -> LanClient.update(context) { it.put("lan_host", address) } }
+    }
+}

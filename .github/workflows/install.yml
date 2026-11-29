@@ -1,0 +1,59 @@
+name: clean install
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'requirements/**'
+      - 'scripts/install.ps1'
+      - 'scripts/stage_payload.py'
+      - 'scripts/check_install.py'
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        id: python
+        with:
+          python-version: "3.11"
+      - name: Stage the release payload
+        env:
+          INSTALL_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          $payload = Join-Path $env:RUNNER_TEMP 'payload'
+          & $env:INSTALL_PYTHON scripts/stage_payload.py $payload
+      - name: Install Jarvis with speech
+        env:
+          INSTALL_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          $payload = Join-Path $env:RUNNER_TEMP 'payload'
+          $root = Join-Path $env:RUNNER_TEMP 'base\OpenJarvisLocal'
+          & "$payload\scripts\install.ps1" -Root $root -Source $payload -Python $env:INSTALL_PYTHON -NoTask -NoStart -Speech
+          if (-not (Test-Path -LiteralPath "$root\install.json" -PathType Leaf)) {
+            throw 'The installer did not write install.json.'
+          }
+      - name: Check the installed server and speech
+        working-directory: ${{ runner.temp }}/base/OpenJarvisLocal/server
+        env:
+          LOCALAPPDATA: ${{ runner.temp }}/base
+        run: |
+          & '..\venv\Scripts\python.exe' -I scripts/check_install.py --speech
+      - name: Run the installer again to verify the update path
+        env:
+          INSTALL_PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          $payload = Join-Path $env:RUNNER_TEMP 'payload'
+          $root = Join-Path $env:RUNNER_TEMP 'base\OpenJarvisLocal'
+          & "$payload\scripts\install.ps1" -Root $root -Source $payload -Python $env:INSTALL_PYTHON -NoTask -NoStart -Speech

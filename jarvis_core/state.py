@@ -1,0 +1,236 @@
+"""Runtime state shared by every Jarvis entry point.
+
+Everything lives under %LOCALAPPDATA%/OpenJarvisLocal, outside the source tree.
+Only trusted user interfaces (dashboard, terminal, settings CLI) write the
+settings file; no model-facing tool can change mode, roots or grants.
+"""
+from datetime import datetime, timedelta, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+import threading
+
+ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
+SETTINGS = ROOT / "settings.json"
+AUDIT = ROOT / "audit.jsonl"
+IST = timezone(timedelta(hours=5, minutes=30), "IST")
+MODES = ("safe", "assistant", "advanced")
+# Consequential tools a user may pre-approve. Calls, messages, shell, deletion,
+# power actions and installs are deliberately absent and always ask.
+GRANTABLE = ("file_write_overwrite", "android_input", "desktop_click_sensitive", "desktop_input", "screen_capture",
+             "dev_execute", "android_files")
+DEFAULTS = {
+    "mode": "assistant",
+    "approved_roots": [],
+    "grants": [],
+    "emergency_hotkey": "ctrl+alt+shift+j",
+    "performance_profile": "balanced",
+    "speech_rate": 0,
+    "cloud_brain": False,  # optional Groq brain; off unless the user turns it on
+    "cloud_model": "openai/gpt-oss-120b",
+    "cloud_provider": "groq",  # groq | claude (Claude Haiku 5.5)
+    "claude_base_url": "",  # empty = api.anthropic.com; or a local Anthropic-compatible proxy
+    "claude_model": "claude-haiku-5-5",
+    # The local brain: "ollama" (default) or "llamacpp" (a llama.cpp server on this PC, v2 5.3).
+    "local_provider": "ollama",
+    "llamacpp_url": "",
+    "llamacpp_model": "",
+    # The optional deep brain (launch brief B1): "off" (default) or "colibri" (a Colibri server on this PC, for
+    # large Mixture-of-Experts models). Off until benchmarked on the PC; never a fallback for anything.
+    "deep_brain": "off",
+    "colibri_url": "http://127.0.0.1:11437",
+    "colibri_model": "",
+    "colibri_dir": "",
+    "colibri_model_dir": "",
+    "colibri_vram_gb": 5,
+    "tamil_voice": "local",
+    "english_voice": "local",
+    "voice_lock": False,
+    # "safe": only requests with no personal data go to the cloud brain (privacy guard). "all": the cloud brain handles
+    # everything, files/screen/desktop included (the user's choice, 2026-11-24).
+    "cloud_scope": "safe",
+    # The user's consent to "all" (v2 2.11): {"scope", "provider", "since"}; only conversation from "since" goes to the
+    # cloud. Empty = no consent recorded.
+    "cloud_consent": {},
+    # Add Jarvis's phone-approval hook to Codex's own settings (~/.codex/hooks.json): only when the user turns it on
+    # (public launch: Jarvis writes nothing outside its own folder unasked). An already added hook keeps working.
+    "codex_approval_hook": False,
+    "wake_word": False,  # call page: answer only sentences that start with "Hey Jarvis" (the Android app always does)
+    "voice_claude_model": "",
+    # Keep recent accepted voice turns (audio + transcript) on this PC to tune recognition. Off by default (v2 M12):
+    # it records speech; turn on with `jarvis-settings voice-debug on`.
+    "voice_debug": False,
+}
+_lock = threading.Lock()
+
+
+def paused():
+    return (ROOT / "paused").exists()
+
+
+def pause():
+    ROOT.mkdir(parents=True, exist_ok=True)
+    (ROOT / "paused").touch()
+
+
+def resume():
+    (ROOT / "paused").unlink(missing_ok=True)
+
+
+# Stopping one request (the phone card's Stop / ✕): unlike pause, Jarvis keeps listening after it. Each request has
+# its own CancelToken (v2 2.9; before, one process-wide flag stopped whatever ran and was cleared by the next turn).
+# The token travels explicitly (assistant.run_request -> Broker), and each thread that works for a request marks
+# itself with it (bind_request), so tools on worker threads can check their own request.
+class CancelToken:
+    def __init__(self, channel=""):
+        self.channel = channel
+        self._event = threading.Event()
+
+    def cancel(self):
+        self._event.set()
+
+    @property
+    def cancelled(self):
+        return self._event.is_set()
+
+
+_requests = set()
+_requests_lock = threading.Lock()
+_thread = threading.local()
+
+
+def start_request(channel=""):
+    """A new request's token, registered so Stop can reach it."""
+    token = CancelToken(channel)
+    with _requests_lock:
+        _requests.add(token)
+    return token
+
+
+def finish_request(token):
+    with _requests_lock:
+        _requests.discard(token)
+
+
+def bind_request(token):
+    """This thread now works for that request (None: for no request)."""
+    _thread.request = token
+
+
+def current_request():
+    return getattr(_thread, "request", None)
+
+
+def cancel_requests(channel=None):
+    """Stop the running requests (of one channel, or all). Returns how many were stopped."""
+    with _requests_lock:
+        chosen = [token for token in _requests if channel is None or token.channel == channel]
+    for token in chosen:
+        token.cancel()
+    return len(chosen)
+
+
+def turn_cancelled():
+    """Whether the request this thread works for was stopped."""
+    token = current_request()
+    return bool(token and token.cancelled)
+
+
+def microphone_muted():
+    return (ROOT / "microphone-muted").exists()
+
+
+def atomic_write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=path.parent, delete=False, suffix=".tmp") as stream:
+        stream.write(text)
+        staged = Path(stream.name)
+    try:
+        staged.replace(path)
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+def load_settings():
+    from . import storage  # SQLite since v2 3.2 (settings.json is only a mirror now)
+
+    data = storage.read_settings()
+    settings = {**DEFAULTS, **(data if isinstance(data, dict) else {})}
+    if settings["mode"] not in MODES:
+        settings["mode"] = "safe"
+    settings["grants"] = [item for item in settings.get("grants", []) if item in GRANTABLE]
+    settings["approved_roots"] = [str(item) for item in settings.get("approved_roots", []) if isinstance(item, str)]
+    return settings
+
+
+def save_settings(settings):
+    """Change only the given settings: a change made meanwhile by another process to other settings is kept (v2 3.2;
+    the JSON file used to be read, changed and written back whole, losing one of two concurrent changes)."""
+    from . import storage
+
+    storage.write_settings(settings)
+    audit("settings", "changed", {key: "***" if "pin" in key else settings[key] for key in settings})
+    return load_settings()
+
+
+def set_mode(mode):
+    if mode not in MODES:
+        raise ValueError(f"Mode must be one of {', '.join(MODES)}")
+    return save_settings({"mode": mode})
+
+
+_PHONE = re.compile(r"\+?\d[\d ()-]{7,}\d")
+# Audit redaction (v2 M2). Values under these keys are what the user typed, ran or wrote: logged as length plus a
+# short fingerprint (enough to correlate entries, not to read them).
+CONTENT_KEYS = {"command", "text", "content", "message", "body", "task", "prompt", "script", "code", "summary",
+                "reply", "heard", "data", "value", "note", "instructions", "args_text"}
+# Values under these keys are logged as <redacted> only: low-entropy secrets (a PIN) must not even be fingerprinted.
+SECRET_KEYS = re.compile(r"^(pin|password|passwd|passphrase|token|secret|api_?key|auth|authorization|cookie|"
+                         r"credential|.*_(token|secret|password|pin))$", re.I)
+# Known key formats anywhere in a string: GitHub, OpenAI/Anthropic, AWS, Slack, JWT, Google, bearer tokens.
+SECRET_VALUE = re.compile(r"(gh[pousr]_\w{20,}|sk-[A-Za-z0-9_-]{16,}|AKIA[A-Z0-9]{16}|xox[baprs]-[\w-]{10,}|"
+                          r"eyJ[\w-]{10,}\.[\w-]{10,}\.[\w-]{10,}|AIza[\w-]{30,}|(?i:bearer)\s+[\w.~+/=-]{16,})")
+
+
+def redact(value, key=""):
+    """A copy of audit details with typed/run/written content and secrets removed."""
+    if isinstance(value, dict):
+        return {name: redact(item, str(name)) for name, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [redact(item, key) for item in value]
+    if key and SECRET_KEYS.match(key):
+        return "<redacted>"
+    if isinstance(value, str):
+        if key.casefold() in CONTENT_KEYS:
+            digest = hashlib.sha256(value.encode("utf-8", "replace")).hexdigest()[:8]
+            return f"<redacted {len(value)} chars #{digest}>"
+        return SECRET_VALUE.sub("<secret redacted>", value)
+    return value
+
+
+def mask(value):
+    value = redact(value) if not isinstance(value, str) else SECRET_VALUE.sub("<secret redacted>", value)
+    text = json.dumps(value, ensure_ascii=True, default=str) if not isinstance(value, str) else value
+    return _PHONE.sub(lambda match: "***" + re.sub(r"\D", "", match.group())[-4:], text)[:2000]
+
+
+def audit(kind, outcome, details=None):
+    ROOT.mkdir(parents=True, exist_ok=True)
+    entry = {"time": datetime.now(IST).isoformat(timespec="seconds"), "kind": kind,
+             "outcome": outcome, "details": mask(details or {})}
+    with _lock:
+        if AUDIT.exists() and AUDIT.stat().st_size > 1_000_000:
+            AUDIT.replace(AUDIT.with_suffix(".1.jsonl"))
+        with AUDIT.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(entry, ensure_ascii=True) + "\n")
+
+
+def recent_audit(limit=50):
+    try:
+        lines = AUDIT.read_text(encoding="utf-8").splitlines()[-limit:]
+    except FileNotFoundError:
+        return []
+    return [json.loads(line) for line in lines if line.strip()]

@@ -1,0 +1,155 @@
+package com.jarvis.local
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import org.json.JSONObject
+
+/**
+ * The listener's notifications (Jarvis 2.0 milestone 3.8: moved out of JarvisService): the ongoing status line,
+ * Jarvis's alerts, and Claude Code / Codex prompts with their own choices as buttons. The two decisions worth
+ * testing are plain functions in the companion: which buttons fit, and what the status line says.
+ */
+class Notifier(private val context: Context) {
+    /** What the status notification shows (the listener's state at that moment). */
+    data class Status(val micBlocked: Boolean, val muted: Boolean, val pageMic: Boolean, val progressTitle: String?,
+                      val progressText: String, val lastReply: String, val lastHeard: String)
+
+    private val manager get() = context.getSystemService(NotificationManager::class.java)
+
+    fun createChannels() {
+        manager.createNotificationChannel(NotificationChannel(LISTENING_CHANNEL, "Listening for Hey Jarvis",
+            NotificationManager.IMPORTANCE_LOW))
+        manager.createNotificationChannel(NotificationChannel(ALERTS_CHANNEL, "Jarvis alerts",
+            NotificationManager.IMPORTANCE_HIGH))
+    }
+
+    fun openApp(): PendingIntent = PendingIntent.getActivity(context, 0,
+        Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
+    fun alert(title: String, body: String, id: Int) {
+        val notification = NotificationCompat.Builder(context, ALERTS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_jarvis).setContentTitle(title).setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(openApp()).build()
+        manager.notify(id, notification)
+    }
+
+    /** "Jarvis stopped listening": Android restarted the service without the microphone (app closed from recents). */
+    fun stoppedListening(id: Int) {
+        createChannels()
+        manager.notify(id, NotificationCompat.Builder(context, ALERTS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_jarvis)
+            .setContentTitle("Jarvis stopped listening")
+            .setContentText("Tap to start listening for \"Hey Jarvis\" again.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("Jarvis was closed from recent apps, and " +
+                "Android won't let it use the microphone until it's opened again. Tap to start listening. " +
+                "Tip: lock Jarvis in recent apps so it isn't closed."))
+            .setAutoCancel(true).setContentIntent(openApp()).build())
+    }
+
+    /** A Claude Code / Codex prompt with the same choices as the terminal (as many as fit as buttons). */
+    fun approval(request: JSONObject) {
+        val id = request.optString("id")
+        fun action(decision: String, code: Int) = PendingIntent.getBroadcast(context, code,
+            Intent(context, ActionReceiver::class.java).setAction(ActionReceiver.ANSWER)
+                .putExtra("id", id).putExtra("decision", decision),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        fun answer(question: String, label: String, code: Int) = PendingIntent.getBroadcast(context, code,
+            Intent(context, ActionReceiver::class.java).setAction(ActionReceiver.ANSWER)
+                .putExtra("id", id).putExtra("question", question).putExtra("answer", label),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val agent = request.optString("agent").ifBlank { "Claude Code" }
+        val kind = request.optString("kind").ifBlank { "permission" }
+        val project = request.optString("project")
+        val builder = NotificationCompat.Builder(context, ALERTS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_jarvis)
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_CALL)
+            .setContentIntent(openApp())
+        if (kind == "question") {
+            val questions = request.optJSONArray("questions")
+            val first = questions?.optJSONObject(0)
+            val labels = first?.optJSONArray("options")?.let { o -> (0 until o.length()).map { o.getJSONObject(it).optString("label") } }
+            val simple = questionFits(questions?.length() ?: 0, first?.optBoolean("multiSelect") ?: false,
+                labels?.size ?: 0)
+            val text = (first?.optString("question") ?: "") + (if (!simple) "\nOpen Jarvis to answer." else "")
+            builder.setContentTitle("$agent asks · $project").setContentText(text)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            if (simple) labels!!.forEachIndexed { index, label ->
+                builder.addAction(0, label.take(30), answer(first!!.optString("question"), label, id.hashCode() + index))
+            }
+        } else {
+            val what = if (kind == "plan") request.optString("plan").ifBlank { request.optString("action") }
+                       else request.optString("action")
+            builder.setContentTitle(if (kind == "plan") "$agent wants to start its plan · $project"
+                                    else "$agent wants to use ${request.optString("tool")} · $project")
+                .setContentText(what).setStyle(NotificationCompat.BigTextStyle().bigText(what.take(1500)))
+            val options = request.optJSONArray("options")
+            val all = (0 until (options?.length() ?: 0)).map { options!!.getJSONObject(it) }
+                .map { it.optString("id") to it.optString("label") }
+            buttons(all).forEachIndexed { index, (choice, label) ->
+                builder.addAction(0, label, action(choice, id.hashCode() + index))
+            }
+        }
+        manager.notify(id.hashCode(), builder.build())
+    }
+
+    fun status(view: Status, serviceAction: (String, Int) -> PendingIntent): Notification {
+        val (title, text, big) = statusText(view)
+        return NotificationCompat.Builder(context, LISTENING_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_jarvis).setOngoing(true)
+            .setContentTitle(title).setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(big))
+            .setOnlyAlertOnce(true).setContentIntent(openApp())
+            .addAction(0, if (view.muted) "Unmute" else "Mute",
+                serviceAction(if (view.muted) JarvisService.UNMUTE else JarvisService.MUTE, 10))
+            .addAction(0, "Stop", serviceAction(JarvisService.STOP, 11))
+            .build()
+    }
+
+    fun showStatus(notification: Notification) = manager.notify(STATUS_ID, notification)
+
+    companion object {
+        const val LISTENING_CHANNEL = "listening"
+        const val ALERTS_CHANNEL = "alerts"
+        const val STATUS_ID = 1
+        private val NO = setOf("deny", "keep", "change")
+
+        /**
+         * The buttons for a permission or plan prompt: a notification holds at most 3, so "No" (deny / keep planning /
+         * tell Claude what to change) always stays, and the first other choices fill the rest. Labels are shortened
+         * to fit. Without options from the hook: Yes / No.
+         */
+        fun buttons(options: List<Pair<String, String>>): List<Pair<String, String>> {
+            val all = options.ifEmpty { listOf("allow" to "Yes", "deny" to "No") }
+            val no = all.filter { it.first in NO }
+            return (all.filter { it.first !in NO }.take(maxOf(0, 3 - no.size)) + no)
+                .map { (choice, label) -> choice to (if (label.length > 30) label.take(28) + "…" else label) }
+        }
+
+        /** A question fits as buttons when it's the only one, single-choice, with 1-3 options; else open Jarvis. */
+        fun questionFits(questions: Int, multiSelect: Boolean, options: Int) =
+            questions == 1 && !multiSelect && options in 1..3
+
+        /** (title, text, expanded text) of the status notification. */
+        fun statusText(view: Status): Triple<String, String, String> {
+            val state = when {
+                view.micBlocked -> "Android paused the microphone after Jarvis was closed. Tap here to turn listening back on."
+                view.muted -> "Muted. Tap Unmute to listen for \"Hey Jarvis\" again."
+                view.pageMic -> "The Jarvis window's call is using the microphone."
+                else -> "Say \"Hey Jarvis\" and your request."
+            }
+            val title = view.progressTitle ?: if (view.micBlocked) "Jarvis can't hear you" else
+                if (view.lastReply.isBlank()) "Jarvis is listening" else "Jarvis: ${view.lastReply.take(60)}"
+            val text = if (view.progressTitle != null) view.progressText else state
+            val big = if (view.progressTitle != null) view.progressText
+                      else if (view.lastHeard.isBlank()) state else "You: ${view.lastHeard}\nJarvis: ${view.lastReply}\n\n$state"
+            return Triple(title, text, big)
+        }
+    }
+}

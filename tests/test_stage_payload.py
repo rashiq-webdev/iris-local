@@ -1,0 +1,51 @@
+"""What ships to users (D3): only the allowlist, never the stored-PIN unlock, the power-on sign-in, tests or backup."""
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import stage_payload  # noqa: E402
+
+
+class StagePayloadTests(unittest.TestCase):
+    def test_the_real_tree_ships_the_server_and_nothing_private(self):
+        chosen = set(stage_payload.selected(stage_payload.tracked()))
+        for needed in ("voice_call_server.py", "assistant.py", "voice_call.html", "jarvis_core/state.py",
+                       "jarvis_server/api_v1.py", "LICENSE", "THIRD_PARTY_NOTICES.md", "requirements/core.txt",
+                       "skills/claude-status/scripts/check_claude.py"):
+            self.assertIn(needed, chosen)
+        for private in ("unlock_agent.py", "scripts/setup-unlock.ps1", "scripts/setup-boot-start.ps1", "dashboard.py"):
+            self.assertNotIn(private, chosen)
+        self.assertFalse([path for path in chosen if path.startswith(("tests/", "backup/", "docs/", "android/",
+                                                                       "desktop/", "website/"))])
+
+    def test_the_install_check_is_staged(self):
+        chosen = stage_payload.selected(stage_payload.tracked())
+        self.assertIn("scripts/check_install.py", chosen)
+
+    def test_star_does_not_cross_folders(self):
+        self.assertEqual(stage_payload.selected(["a.py", "tests/b.py", "docs/c.py"]), ["a.py"])
+
+    def test_selected_keeps_non_ascii_names(self):
+        self.assertEqual(stage_payload.selected(["static/café.txt"]), ["static/café.txt"])
+
+    def test_checked_source_refuses_a_path_resolving_outside_root(self):
+        outside = stage_payload.ROOT.parent / "outside.py"
+        with patch.object(Path, "is_symlink", return_value=False), patch.object(Path, "resolve", return_value=outside):
+            with self.assertRaisesRegex(SystemExit, r"outside\.py"):
+                stage_payload.checked_source("outside.py")
+
+    def test_checked_source_refuses_a_symlink(self):
+        with patch.object(Path, "is_symlink", return_value=True):
+            with self.assertRaisesRegex(SystemExit, r"linked\.py"):
+                stage_payload.checked_source("linked.py")
+
+    def test_a_forbidden_file_stops_the_build(self):
+        original = stage_payload.INCLUDE
+        stage_payload.INCLUDE = [*original, "backup/**"]
+        try:
+            with self.assertRaises(SystemExit):
+                stage_payload.selected(["backup/claude-code/proxy-key.cmd"])
+        finally:
+            stage_payload.INCLUDE = original

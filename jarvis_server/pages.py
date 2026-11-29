@@ -1,0 +1,103 @@
+"""The HUD page, its service worker and manifest, sign-in with the PIN or the PC's local token
+
+Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
+apply.
+"""
+import hmac
+import secrets
+import time
+from jarvis_core import state
+from starlette.responses import JSONResponse
+from starlette.responses import HTMLResponse
+from starlette.responses import Response
+import voice_call_server as srv
+from jarvis_server import web
+
+
+SCRIPT_OPEN, SCRIPT_CLOSE = '<script type="module">', "</script>"
+
+
+def _split_page():
+    """voice_call.html stays one file to edit; it is served as the page and, separately, its module script
+    (/hud.js), so the Content-Security-Policy needs no 'unsafe-inline' for scripts (security audit L3)."""
+    html = srv.PAGE.read_text(encoding="utf-8")
+    start = html.index(SCRIPT_OPEN)
+    end = html.index(SCRIPT_CLOSE, start)
+    script = html[start + len(SCRIPT_OPEN):end]
+    tag = f'<script type="module" src="/hud.js?v={srv.page_build()}"></script>'
+    return html[:start] + tag + html[end + len(SCRIPT_CLOSE):], script
+
+
+async def page(request):
+    return HTMLResponse(_split_page()[0], headers={
+        "Content-Security-Policy": web.csp, "Cache-Control": "no-store", "X-Frame-Options": "DENY"})
+
+
+async def page_script(request):
+    return Response(_split_page()[1], media_type="text/javascript", headers={
+        "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"})
+
+
+async def service_worker(request):
+    return Response(srv.SERVICE_WORKER.read_text(encoding="utf-8"), media_type="text/javascript",
+                    headers={"Cache-Control": "no-store", "Service-Worker-Allowed": "/"})
+
+
+async def manifest(request):
+    return JSONResponse({
+        "name": "Jarvis", "short_name": "Jarvis", "start_url": "/", "scope": "/", "display": "standalone",
+        "background_color": "#02060d", "theme_color": "#02060d", "orientation": "any",
+        "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png",
+                   "purpose": "any maskable"}]}, media_type="application/manifest+json")
+
+
+async def local_login(request):
+    """Sign-in for the PC desktop window: a secret token readable only by this Windows account."""
+    if request.headers.get("x-forwarded-for") or request.headers.get("tailscale-user-login"):
+        return JSONResponse({"error": "Local sign-in is only available on the PC itself."}, status_code=403)
+    try:
+        expected = srv.LOCAL_TOKEN.read_text(encoding="utf-8").strip()
+    except OSError:
+        expected = ""
+    if not expected or not hmac.compare_digest(request.query_params.get("token", ""), expected):
+        return JSONResponse({"error": "Invalid local token."}, status_code=403)
+    token = secrets.token_urlsafe(32)
+    srv._sessions[token] = time.time() + srv.SESSION_SECONDS
+    from starlette.responses import RedirectResponse
+
+    response = RedirectResponse("/?pc=1", status_code=303)
+    return web.set_session_cookie(request, response, token)
+
+
+async def login(request):
+    now = time.time()
+    srv._failures[:] = [moment for moment in srv._failures if now - moment < 300]
+    if len(srv._failures) >= 5:
+        return JSONResponse({"error": "Too many attempts. Wait five minutes."}, status_code=429)
+    data = await request.json()
+    allowed_login = srv.settings().get("call_tailscale_login", "")
+    if allowed_login and request.headers.get("tailscale-user-login", "").casefold() != allowed_login.casefold():
+        state.audit("voice_call", "login_denied", {"reason": "tailscale login mismatch"})
+        return JSONResponse({"error": "This Tailscale account is not allowed."}, status_code=403)
+    if not hmac.compare_digest(str(data.get("pin", "")), srv.settings()["call_pin"]):
+        srv._failures.append(now)
+        state.audit("voice_call", "login_denied", {"reason": "wrong PIN"})
+        return JSONResponse({"error": "Wrong PIN."}, status_code=403)
+    token = secrets.token_urlsafe(32)
+    srv._sessions[token] = now + srv.SESSION_SECONDS
+    state.audit("voice_call", "connected", {"tailscale_login": request.headers.get("tailscale-user-login", "")})
+    response = JSONResponse({"ok": True})
+    return web.set_session_cookie(request, response, token)
+
+
+async def status(request):
+    if not web.authorized(request):
+        return JSONResponse({"authorized": False})
+    return JSONResponse({"authorized": True, "paused": state.paused(), "mode": state.load_settings()["mode"]})
+
+
+async def hangup(request):
+    # Hanging up ends the audio only; the conversation memory continues (it expires after 30 idle minutes).
+    return JSONResponse({"ok": True})

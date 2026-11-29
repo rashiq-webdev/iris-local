@@ -1,0 +1,78 @@
+"""Start the dedicated local Ollama listener with one managed model."""
+from contextlib import contextmanager
+from http.client import HTTPConnection, HTTPException
+import os
+import shutil
+import subprocess
+import time
+
+HOST = "127.0.0.1"
+PORT = 11436
+SETTINGS = {
+    "OLLAMA_HOST": f"{HOST}:{PORT}",
+    "OLLAMA_NO_CLOUD": "1",
+    "OLLAMA_NOPRUNE": "1",
+    "OLLAMA_DEBUG_LOG_REQUESTS": "0",
+    "OLLAMA_CONTEXT_LENGTH": "4096",
+    "OLLAMA_NUM_PARALLEL": "1",
+    "OLLAMA_MAX_LOADED_MODELS": "1",
+    "OLLAMA_KEEP_ALIVE": "5m",
+    # Flash attention + an 8-bit context cache: about half the GPU memory per token of context, so the model keeps
+    # more of the conversation and tool results in view without spilling off the GPU next to the speech models.
+    "OLLAMA_FLASH_ATTENTION": "1",
+    "OLLAMA_KV_CACHE_TYPE": "q8_0",
+}
+
+
+def command():
+    executable = shutil.which("ollama")
+    if not executable:
+        raise RuntimeError("Ollama executable is missing")
+    return [executable, "serve"]
+
+
+def listening():
+    connection = HTTPConnection(HOST, PORT, timeout=1)
+    try:
+        connection.request("GET", "/api/version")
+        response = connection.getresponse()
+        return response.status == 200
+    except (OSError, HTTPException):
+        return False
+    finally:
+        connection.close()
+
+
+def ensure_running(timeout=30.0):
+    """Start the dedicated listener if it isn't running, and leave it running (v2 3.6, finding B8).
+
+    Whoever needs the local model calls this: the voice server, the HUD, the classic dashboard. Nobody stops the
+    listener when they close (the dashboard used to, under the server's feet); Ollama unloads the model from the GPU
+    by itself after OLLAMA_KEEP_ALIVE. Returns the process it started, or None when one was already listening."""
+    if listening():
+        return None
+    process = subprocess.Popen(command(), env={**os.environ, **SETTINGS}, stdout=subprocess.DEVNULL,
+                               stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                               creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
+    deadline = time.monotonic() + timeout
+    while not listening():
+        if process.poll() is not None:
+            if listening():  # another caller started it at the same moment: theirs is serving
+                return None
+            raise RuntimeError("Dedicated Ollama failed to start on 127.0.0.1:11436")
+        if time.monotonic() >= deadline:
+            raise RuntimeError("Dedicated Ollama didn't answer on 127.0.0.1:11436 in time")
+        time.sleep(0.25)
+    return process
+
+
+@contextmanager
+def managed_server():
+    """Kept for the dashboards: make sure the listener runs while they are open (it stays running after)."""
+    ensure_running()
+    yield
+
+
+if __name__ == "__main__":
+    # Run from serve-local-ollama.ps1 in its own console on purpose, so no CREATE_NO_WINDOW here.
+    raise SystemExit(subprocess.call(command(), env={**os.environ, **SETTINGS}, creationflags=0))

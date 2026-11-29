@@ -1,0 +1,40 @@
+# Privacy
+
+Jarvis is built to keep your data on your own devices. There is no Jarvis account, no Jarvis server and no telemetry:
+the project does not collect anything from you.
+
+## Where your data lives
+
+On your PC, in `%LOCALAPPDATA%\OpenJarvisLocal` (settings, conversation history, memory, the audit log of actions,
+paired devices, downloaded models). API keys you add are kept in Windows Credential Manager, never in files or logs.
+On the phone, in the Jarvis app's private storage (its device key is protected by the Android Keystore).
+
+Optional, off by default: **voice debug** keeps your last few voice requests (audio and text) on the PC to tune
+recognition (the newest 30, each deleted after 7 days); **Voice lock** keeps a voiceprint (numbers, not audio) on the PC.
+
+## What can leave your devices
+
+Only these, and only when you use or turn on the feature:
+
+| Feature | Goes to | When |
+|---|---|---|
+| Cloud brain (optional) | Groq or Anthropic (or a proxy you configure) | Only when you turn the cloud brain on. By default the privacy guard keeps personal requests (files, screen, phone, memory) on the local brain; sending everything needs your recorded consent. |
+| Web search, reading a web page | Public search engines (keyless, via the `ddgs` package) and the page's site | When you ask for it |
+| Gemini voice (optional) | Google | Only if you choose Gemini for spoken replies |
+| Claude status card | status.claude.com | When the Claude Code card is shown |
+| Phone notifications ("Jarvis calls you") | Your browser's push service | Only if you enable them |
+| Remote access between your devices | Your own Tailscale network (end-to-end encrypted) or your home Wi-Fi | When you pair and connect devices |
+| Downloads | Model and engine sites (Hugging Face, Ollama, GitHub) | When you install a model or engine |
+| YouTube, apps, sites you ask to open | That site | When you ask |
+
+Between your own devices (PC ↔ phone), Jarvis Connect only sends what each paired device is allowed in My devices;
+notification text is redacted for one-time codes and bank alerts by default and kept in memory only.
+
+## Your control
+
+- Pause or stop everything at once: the Stop button, the tray, or Ctrl+Alt+Shift+J.
+- Revoke a device in My devices: it stops working at once.
+- Delete your data with `scripts\uninstall.ps1 -Apply -RemoveData` (it backs the folder up to Documents first unless
+  you add `-NoBackup`), or remove `%LOCALAPPDATA%\OpenJarvisLocal` yourself.
+
+Third-party services above have their own privacy policies; Jarvis sends them only what the feature needs.

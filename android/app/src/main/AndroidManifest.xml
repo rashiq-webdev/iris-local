@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Connect: Wi-Fi or mobile for My devices, and the home-network connection only on Wi-Fi (normal, no prompt) -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- Jarvis Connect C8: the phone's screen on the PC (Android asks for consent every session) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <!-- Jarvis Connect C10: answer / end calls and see the call state, only with the owner's switch on -->
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- The Gemini-style card over other apps while Jarvis hears and answers "Hey Jarvis". -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- Direct commands from the on-phone model (PhoneActions.kt): "call Mom", "WhatsApp Ali …", "alarm at 7".
+         Calls and messages are confirmed by the user first. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="Jarvis"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:theme="@style/JarvisTheme"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:exported="true"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- Jarvis Connect C2: the pairing QR code in Jarvis Desktop (the app checks it and asks first). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="jarvis-connect" android:host="pair" />
+            </intent-filter>
+        </activity>
+
+        <!-- This phone (launch brief C5): the first native Compose screen; opened from the app, not the launcher. -->
+        <activity
+            android:name=".ThisPhoneActivity"
+            android:exported="false"
+            android:label="This phone" />
+        <activity
+            android:name=".SetupActivity"
+            android:exported="false"
+            android:label="Set up this phone" />
+
+        <!-- Jarvis Connect C9: Copy / Stop on notifications from the PC; in the listener process, where ringing runs. -->
+        <receiver
+            android:name=".ContinuityReceiver"
+            android:exported="false"
+            android:process=":listener" />
+
+        <!-- Jarvis Connect C8: mirrors the screen to Jarvis Desktop after Android's consent; in the listener process
+             with the phone-control accessibility service, which carries out the PC's taps (only when allowed). -->
+        <service
+            android:name=".MirrorService"
+            android:exported="false"
+            android:process=":listener"
+            android:foregroundServiceType="mediaProjection" />
+
+        <!-- Jarvis Connect C6: shares notifications with the PC only while the owner's switch is on (default off);
+             Android asks the owner to grant notification access. Same process as the listener service. -->
+        <service
+            android:name=".JarvisNotifications"
+            android:exported="true"
+            android:label="Jarvis: phone notifications on the PC"
+            android:process=":listener"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Jarvis Connect C5: "Send to Jarvis PC" in the share sheet; it always asks before sending anything. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:label="Send to Jarvis PC"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- Its own process: ColorOS kills the app's process when its window is swiped away from recents, and
+             Android 14+ then won't give a background-restarted service the microphone (2026-11-25). -->
+        <service
+            android:name=".JarvisService"
+            android:exported="false"
+            android:process=":listener"
+            android:stopWithTask="false"
+            android:foregroundServiceType="microphone" />
+
+        <receiver
+            android:name=".ActionReceiver"
+            android:exported="false" />
+
+        <!-- Phone control for the phone brain (PhoneControl.kt): the user turns it on in Settings → Accessibility.
+             In the listener's process, where the brain runs. -->
+        <service
+            android:name=".PhoneControl"
+            android:exported="false"
+            android:label="Jarvis phone control"
+            android:process=":listener"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/phone_control" />
+        </service>
+    </application>
+</manifest>

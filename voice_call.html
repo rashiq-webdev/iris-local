@@ -1,0 +1,2445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#02060d">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icons/icon-192.png">
+<title>Jarvis</title>
+<style>
+  :root {
+    --bg:#02060d; --bg2:#06101e; --panel:rgba(8,22,40,.62); --edge:rgba(79,216,255,.28); --edge-strong:rgba(79,216,255,.65);
+    --text:#dff6ff; --muted:#86a9c4; --accent:#4fd8ff; --accent2:#2f7dff; --ok:#7dffcf; --warn:#ffb454; --danger:#ff5c7a;
+    --mono:"Cascadia Mono","Consolas","SFMono-Regular",ui-monospace,monospace;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; background:var(--bg); color:var(--text); }
+  body { font:14px/1.45 "Segoe UI","Bahnschrift",system-ui,sans-serif; min-height:100vh; overflow-x:hidden;
+         background:radial-gradient(ellipse at 50% 18%, #0b2340 0%, #050d1a 45%, var(--bg) 75%); }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
+    background-image:linear-gradient(rgba(79,216,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(79,216,255,.05) 1px, transparent 1px);
+    background-size:44px 44px; mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 80%); }
+  body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:50; opacity:.35;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
+  .shell { position:relative; z-index:1; max-width:1440px; margin:0 auto; padding:14px 16px 40px; }
+  header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+  .brand { display:flex; align-items:baseline; gap:12px; }
+  .brand h1 { margin:0; font:600 22px/1 "Bahnschrift","Segoe UI",sans-serif; letter-spacing:.55em; color:var(--accent);
+              text-shadow:0 0 18px rgba(79,216,255,.7); }
+  .brand small { color:var(--muted); letter-spacing:.25em; font-size:10px; text-transform:uppercase; }
+  .pill { font:12px var(--mono); padding:5px 12px; border-radius:999px; border:1px solid var(--edge); color:var(--accent);
+          background:rgba(4,16,30,.7); white-space:nowrap; letter-spacing:.06em; }
+  .pill.busy { color:#9ec8ff; border-color:#4f86ff; box-shadow:0 0 14px rgba(79,134,255,.35); }
+  .pill.paused { color:#ffd5de; border-color:var(--danger); box-shadow:0 0 14px rgba(255,92,122,.4); }
+  .status { color:var(--muted); min-height:1.4em; font:13px/1.4 "Segoe UI",system-ui,sans-serif; margin:4px 2px 12px; }
+
+  .hud { display:grid; gap:14px; grid-template-columns:minmax(0, 1fr); }
+  @media (min-width:1050px) { .hud { grid-template-columns:minmax(260px,330px) minmax(0, 1fr) minmax(280px,360px); align-items:start; } }
+  .col { display:flex; flex-direction:column; gap:14px; min-width:0; }
+  .col.center { order:-1; }
+  @media (min-width:1050px) { .col.center { order:0; } }
+  .panel, .panel * { min-width:0; }
+  header { flex-wrap:wrap; }
+  /* Nothing may widen the page: a long status line ("PC LOCKED · ONLINE · …") made it 429 wide on a 361-wide phone,
+     which also made it taller than the screen and pushed the bottom navigation bar off it. */
+  html, body { max-width:100%; overflow-x:clip; }
+  #statePill { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  @media (max-width:520px) {
+    .shell { padding:10px 10px 32px; }
+    .brand h1 { font-size:18px; letter-spacing:.4em; } .brand small { display:none; }
+    .ticker { display:none; }
+    button { padding:9px 12px; }
+  }
+  .wide { grid-column:1 / -1; }
+  /* Phone (the Android app, or a narrow browser): one screen per tab, with a bottom navigation bar. */
+  body.tabbed .shell { padding-bottom:calc(84px + env(safe-area-inset-bottom)); }
+  body.tabbed .hud { grid-template-columns:minmax(0, 1fr); }
+  body.tabbed .hud > .col { display:contents; }
+  body.tabbed .core-wrap { height:min(40vh, 360px); min-height:250px; }  /* room for talking, typing and the chips */
+  body.tabbed [data-tab]:not(.tab-on) { display:none !important; }
+  body.tabbed .tab-enter { animation:tabIn .22s ease-out; }
+  @keyframes tabIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+  #lockBanner { display:flex; align-items:center; gap:10px; justify-content:space-between; margin:0 0 12px;
+    padding:10px 12px; border:1px solid var(--danger); border-radius:6px; background:rgba(255,92,122,.12);
+    color:#ffd5de; font:600 12px var(--mono); letter-spacing:.08em; }
+  #lockBanner[hidden] { display:none; }
+  #lockBanner button { flex:0 0 auto; }
+  #tabBar { display:none; }
+  #app[hidden] ~ #tabBar { display:none !important; }  /* not on the sign-in screen */
+  body.tabbed #tabBar { display:flex; position:fixed; left:0; right:0; bottom:0; z-index:900;
+    padding:6px 6px calc(6px + env(safe-area-inset-bottom)); background:rgba(2,8,16,.94);
+    border-top:1px solid var(--edge); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); }
+  #tabBar button { flex:1; display:flex; flex-direction:column; align-items:center; gap:3px; padding:7px 2px 5px;
+    border:0; background:none; color:var(--muted); font:600 10px var(--mono); letter-spacing:.12em; position:relative;
+    border-radius:12px; box-shadow:none; }
+  #tabBar button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8;
+    stroke-linecap:round; stroke-linejoin:round; }
+  #tabBar button[aria-selected="true"] { color:var(--accent); background:rgba(79,216,255,.1); }
+  #tabBar button[aria-selected="true"]::before { content:""; position:absolute; top:-7px; left:30%; right:30%; height:2px;
+    background:var(--accent); box-shadow:0 0 10px var(--accent); border-radius:2px; }
+  #tabBar .badge { position:absolute; top:3px; right:calc(50% - 20px); min-width:16px; height:16px; padding:0 4px;
+    border-radius:8px; background:var(--danger); color:#fff; font:700 10px/16px var(--mono); letter-spacing:0; }
+  @media (min-width:1050px) { .wide.split { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; } }
+
+  .panel { position:relative; background:var(--panel); border:1px solid var(--edge); border-radius:4px; padding:14px 14px 12px;
+           backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); box-shadow:inset 0 0 30px rgba(79,216,255,.05); }
+  .panel::before, .panel::after { content:""; position:absolute; width:14px; height:14px; border:2px solid var(--accent); opacity:.85; }
+  .panel::before { top:-2px; left:-2px; border-right:0; border-bottom:0; }
+  .panel::after { bottom:-2px; right:-2px; border-left:0; border-top:0; }
+  .panel h2 { margin:0 0 10px; font:600 12px/1.3 var(--mono); letter-spacing:.12em; text-transform:uppercase; color:var(--accent);
+              display:flex; align-items:center; gap:8px; }
+  .panel h2::after { content:""; flex:1; height:1px; background:linear-gradient(90deg, var(--edge-strong), transparent); }
+  .panel.alert { border-color:var(--warn); box-shadow:0 0 0 1px var(--warn), 0 0 30px rgba(255,180,84,.25); }
+  .panel.alert::before, .panel.alert::after { border-color:var(--warn); }
+
+  /* core */
+  .core-wrap { position:relative; height:min(46vh, 430px); min-height:280px; }
+  @media (max-width:700px) { .core-wrap { height:min(60vh, 560px); min-height:340px; } }
+  @media (min-width:1050px) { .core-wrap { height:430px; } }
+  #core { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer; touch-action:none; }
+  .core-label { position:absolute; left:0; right:0; bottom:8px; text-align:center; font:12px var(--mono); letter-spacing:.3em;
+                color:var(--accent); text-transform:uppercase; pointer-events:none; text-shadow:0 0 10px rgba(79,216,255,.8); }
+  .core-hint { position:absolute; left:0; right:0; top:8px; text-align:center; font:11px var(--mono); color:var(--muted);
+               letter-spacing:.12em; pointer-events:none; }
+  .ticker { position:absolute; top:10px; font:10px var(--mono); color:rgba(134,169,196,.75); line-height:1.6; pointer-events:none; }
+  .ticker.left { left:10px; } .ticker.right { right:10px; text-align:right; }
+
+  /* controls */
+  .row { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; align-items:center; }
+  button, select, input, a.button, label.button { font:13px "Segoe UI",system-ui,sans-serif; color:var(--text); background:rgba(10,30,52,.85);
+                          border:1px solid var(--edge); border-radius:3px; padding:9px 13px; letter-spacing:.03em; }
+  a.button { display:inline-block; text-decoration:none; padding:8px 12px; }
+  button, a.button, label.button { cursor:pointer; font:600 14px/1.2 "Segoe UI","Bahnschrift",system-ui,sans-serif; letter-spacing:.01em; min-height:44px; transition:border-color .15s, box-shadow .15s, background .15s; }
+  button:hover { border-color:var(--edge-strong); box-shadow:0 0 12px rgba(79,216,255,.25); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button.primary { border-color:var(--accent); color:var(--accent); background:rgba(14,58,82,.8); }
+  button.danger { border-color:#8b2640; color:#ffd5de; background:rgba(74,20,34,.85); }
+  button.on, button[aria-pressed="true"] { border-color:var(--accent); color:#02060d; background:var(--accent); box-shadow:0 0 16px rgba(79,216,255,.5); }
+  #liveBtn[aria-pressed="true"] { background:var(--danger); border-color:var(--danger); color:#fff; box-shadow:0 0 16px rgba(255,92,122,.5); }
+  button.switch[role="switch"] {
+    position:relative; width:100%; min-height:48px; padding-right:68px; text-align:left;
+    border-color:var(--edge); color:var(--text); background:rgba(10,30,52,.85); box-shadow:none;
+    --switch-track:var(--muted); --switch-knob-right:35px;
+  }
+  button.switch[role="switch"]:hover { border-color:var(--edge-strong); }
+  button.switch[role="switch"][aria-checked="true"] {
+    --switch-track:var(--accent); --switch-knob-right:15px;
+  }
+  button.switch::after, button.switch::before {
+    content:""; position:absolute; top:50%; transform:translateY(-50%);
+    border-radius:999px; pointer-events:none;
+  }
+  button.switch::after { right:12px; width:44px; height:24px; background:var(--switch-track); }
+  button.switch::before { right:var(--switch-knob-right); width:18px; height:18px; background:var(--bg); z-index:1; }
+  .warn-note {
+    margin:6px 0 0; padding:8px 12px; border-left:3px solid var(--warn);
+    color:var(--warn); font-size:14px;
+  }
+  #hangup[hidden], #mirrorNote[hidden], #mirrorFix[hidden] { display:none !important; }
+  .type { display:flex; gap:8px; margin-top:10px; } .type input { flex:1; min-width:0; font-size:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chip { border-radius:999px; padding:7px 14px; font:600 13px "Segoe UI",system-ui,sans-serif; letter-spacing:.01em; white-space:nowrap; min-height:36px;
+          background:rgba(79,216,255,.06); border-color:var(--edge); color:var(--accent); }
+  .chip:hover:not(:disabled) { background:rgba(79,216,255,.16); }
+  .chip:disabled { opacity:.45; cursor:default; box-shadow:none; }
+  @media (max-width:700px) {
+    .chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch;
+             mask-image:linear-gradient(90deg, #000 88%, transparent); }
+    .chip { scroll-snap-align:start; flex:none; }
+  }
+  label.check { display:flex; align-items:center; gap:8px; padding:4px 0; color:var(--text); }
+
+  /* gauges */
+  .gauges { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
+  .gauge { position:relative; aspect-ratio:1; display:grid; place-items:center; }
+  .gauge svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-225deg); }
+  .gauge .track { fill:none; stroke:rgba(79,216,255,.12); stroke-width:7; stroke-dasharray:198 264; }
+  .gauge .bar { fill:none; stroke:var(--accent); stroke-width:7; stroke-linecap:round; stroke-dasharray:0 264;
+                transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1), stroke .4s; filter:drop-shadow(0 0 4px rgba(79,216,255,.8)); }
+  .gauge .val { font:600 16px var(--mono); color:var(--text); text-align:center; line-height:1.1; }
+  .gauge .val small { display:block; font:9px var(--mono); color:var(--muted); letter-spacing:.2em; margin-top:2px; }
+  .gauge.hot .bar { stroke:var(--warn); filter:drop-shadow(0 0 4px rgba(255,180,84,.9)); }
+  @media (max-width:700px) {
+    /* phones: compact gauges, centred, so the Systems panel doesn't dominate the screen */
+    .gauges { grid-template-columns:repeat(3, minmax(0, 84px)); justify-content:center; column-gap:22px; row-gap:6px; }
+    .gauge .val { font-size:12px; } .gauge .val small { font-size:8px; letter-spacing:.14em; }
+    .gauge .track, .gauge .bar { stroke-width:8; }
+  }
+  .sysline { margin-top:10px; font:12px var(--mono); color:var(--muted); overflow-wrap:anywhere; }
+  .sysline b { color:var(--text); font-weight:600; }
+
+  /* lists */
+  .steps { list-style:none; margin:0; padding:0; max-height:260px; overflow:auto; font:12px var(--mono); }
+  .steps li { padding:5px 0; border-bottom:1px dashed rgba(79,216,255,.12); display:flex; gap:10px; animation:rise .35s ease-out; }
+  .steps time { color:var(--muted); flex:none; }
+  .steps li > span { min-width:0; flex:1; }
+  .steps .long { cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .steps .long::before { content:"▸ "; color:var(--muted); }
+  .steps .long.open { white-space:normal; overflow:visible; overflow-wrap:anywhere; }
+  .steps .long.open::before { content:"▾ "; }
+  .steps .long:focus-visible { outline:1px solid var(--accent); outline-offset:2px; }
+  @keyframes rise { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+  .ev-denied, .ev-failed { color:var(--danger); } .ev-done { color:var(--ok); } .ev-waiting { color:var(--warn); }
+  .ev-running, .ev-approved { color:#9ec8ff; }
+  .cc .session { padding:8px 0; border-bottom:1px dashed rgba(79,216,255,.14); }
+  .cc .session:last-child { border-bottom:0; }
+  .cc .head { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .cc .project { font-weight:600; overflow-wrap:anywhere; }
+  .cc .badge { font:10px var(--mono); letter-spacing:.14em; padding:3px 8px; border:1px solid var(--edge); text-transform:uppercase; white-space:nowrap; }
+  .cc .badge.working { color:var(--accent); } .cc .badge.needs_you { color:var(--warn); border-color:var(--warn); animation:blink 1.2s infinite; }
+  .cc .badge.idle { color:var(--ok); } .cc .badge.quiet { color:var(--muted); }
+  @keyframes blink { 50% { opacity:.45; } }
+  .cc .line { font-size:12px; color:var(--muted); overflow-wrap:anywhere; } .cc .need { color:var(--warn); font-weight:600; }
+  .ccform { display:flex; flex-direction:column; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid var(--edge); }
+  .ccform textarea { font:14px "Segoe UI",system-ui,sans-serif; color:var(--text); background:rgba(10,30,52,.85);
+                     border:1px solid var(--edge); border-radius:3px; padding:8px 10px; resize:vertical; }
+  .muted { color:var(--muted); }
+  .log { max-height:300px; overflow:auto; }
+  .you { color:var(--accent); font:600 11px var(--mono); letter-spacing:.2em; margin-top:10px; }
+  .jarvis { color:var(--ok); font:600 11px var(--mono); letter-spacing:.2em; margin-top:10px; }
+  .evidence { color:var(--muted); font:11px var(--mono); }
+
+  /* screen */
+  #screenWrap { position:relative; margin-top:10px; background:#000; border:1px solid var(--edge); }
+  #screenView { position:relative; overflow:hidden; max-height:72vh; touch-action:none; background:#000; }
+  #screenImg { width:calc(var(--zoom, 1) * 100%); max-width:none; display:block; user-select:none; -webkit-user-drag:none; }
+  #screenWrap.control #screenView { outline:2px solid #4f86ff; outline-offset:-2px; }
+  /* Full screen: the feed covers the whole page (works inside the Android app, where the browser's own
+     fullscreen doesn't); the app also hides the phone's bars and allows landscape. */
+  #screenWrap.full { position:fixed; inset:0; z-index:9999; margin:0; border:0; display:flex; flex-direction:column; }
+  #screenWrap.full #screenView { flex:1; max-height:none; display:flex; align-items:center; }
+  #screenWrap.full #screenView.zoomed { align-items:safe center; justify-content:safe center; }
+  #screenWrap.full #screenImg { flex-shrink:0; }
+  #screenWrap.full #screenView:not(.zoomed) { justify-content:center; }
+  #screenWrap.full #screenView:not(.zoomed) #screenImg { width:auto; max-width:100%; max-height:100%; }
+  #zoomBar { display:flex; align-items:center; gap:6px; padding:6px; background:#050a14; flex-wrap:wrap; }
+  #zoomBar button { padding:6px 12px; font-size:14px; min-width:40px; }
+  #zoomLevel { color:#8fb4ff; font-size:12px; min-width:44px; text-align:center; }
+  #tapMark { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
+    border:2px solid #fff; background:rgba(79,134,255,.45); pointer-events:none; opacity:0; transition:opacity .35s; }
+  #keyBar { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  #trackpad { margin-top:8px; display:grid; gap:8px; }
+  #padRow { display:flex; gap:8px; }
+  #padArea { flex:1; height:clamp(150px, 30vh, 260px); border-radius:14px; border:1px solid #2a3b55; touch-action:none;
+    background:radial-gradient(circle at 50% 45%, #13203a, #0a1222); display:flex; align-items:center; justify-content:center;
+    user-select:none; -webkit-user-select:none; }
+  #padArea.active { border-color:#4f86ff; }
+  .padHint { color:#8aa0bd; font-size:13px; text-align:center; line-height:1.5; pointer-events:none; }
+  #padScroll { width:54px; border-radius:14px; border:1px solid #2a3b55; touch-action:none; background:repeating-linear-gradient(
+    180deg, #0d1628 0 10px, #111d33 10px 20px); display:flex; align-items:center; justify-content:center; user-select:none; }
+  #padScroll span { writing-mode:vertical-rl; color:#8aa0bd; font-size:12px; letter-spacing:.1em; pointer-events:none; }
+  #padButtons { display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  #padButtons button { padding:14px 8px; font-size:15px; }
+  #padDrag[aria-pressed="true"] { background:#4f86ff; color:#04101f; border-color:#4f86ff; }
+  #keyBar input { flex:1 1 180px; min-width:0; }
+  #keyBar button { padding:6px 10px; font-size:12px; }
+
+  /* overlays */
+  .approval { position:fixed; inset:auto 12px 12px 12px; max-width:640px; margin:0 auto; z-index:60; padding:16px;
+              background:rgba(30,22,6,.95); border:1px solid var(--warn); box-shadow:0 0 40px rgba(255,180,84,.35); }
+  .approval h2 { margin:0 0 6px; color:var(--warn); font:600 12px var(--mono); letter-spacing:.24em; text-transform:uppercase; }
+  .approval pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 12px; font:14px/1.4 "Segoe UI",system-ui,sans-serif; }
+  .approval .row { justify-content:flex-end; }
+  .announce { position:fixed; top:12px; left:12px; right:12px; max-width:640px; margin:0 auto; z-index:61; padding:14px 16px;
+              background:rgba(6,30,44,.96); border:1px solid var(--accent); box-shadow:0 0 40px rgba(79,216,255,.4); }
+  .announce h2 { margin:0 0 6px; color:var(--accent); font:600 12px var(--mono); letter-spacing:.24em; }
+  #login { display:flex; flex-direction:column; gap:14px; align-items:center; margin:12vh auto 0; max-width:320px; text-align:center; }
+  #login input { text-align:center; letter-spacing:.5em; width:220px; font:600 20px var(--mono); }
+  .boot { position:fixed; inset:0; z-index:100; background:var(--bg); display:grid; place-items:center; font:13px var(--mono);
+          color:var(--accent); letter-spacing:.2em; transition:opacity .6s; }
+  .boot.done { opacity:0; pointer-events:none; }
+  [hidden] { display:none !important; }
+  @media (prefers-reduced-motion: reduce) { .steps li, .cc .badge.needs_you { animation:none; } .gauge .bar { transition:none; } }
+</style>
+</head>
+<body>
+<div class="boot" id="boot" aria-hidden="true"><div id="bootText">INITIALIZING</div></div>
+<div class="shell">
+<header>
+  <div class="brand"><h1>JARVIS</h1><small>local intelligence</small></div>
+  <span class="pill" id="statePill">CONNECTING</span>
+</header>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+<div id="lockBanner" role="alert" hidden><span>🔒 THE PC IS LOCKED</span><button class="primary" id="bannerUnlock">Unlock PC</button></div>
+
+<form id="login" hidden>
+  <svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#4fd8ff" stroke-width="3"/><circle cx="50" cy="50" r="28" fill="none" stroke="#4fd8ff" stroke-width="1.5" opacity=".6"/><circle cx="50" cy="50" r="10" fill="#bff3ff"/></svg>
+  <label for="pin" class="muted">ENTER ACCESS PIN</label>
+  <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+  <button type="submit" class="primary">Authenticate</button>
+</form>
+
+<main id="app" class="hud" hidden>
+  <div class="col">
+    <section class="panel" aria-label="PC systems">
+      <h2>Systems</h2>
+      <div class="gauges" id="gauges"></div>
+      <div class="sysline" id="activeWindow"></div>
+      <div class="sysline" id="sysExtra"></div>
+    </section>
+    <section class="panel" id="codexCard" aria-label="Codex">
+      <h2>Codex</h2>
+      <div id="codexList" class="cc"></div>
+      <form id="codexForm" class="ccform">
+        <label for="codexSession" class="muted" style="font:11px var(--mono);letter-spacing:.18em">MESSAGE A CODEX SESSION</label>
+        <select id="codexSession" aria-label="Codex session"></select>
+        <textarea id="codexMessage" rows="2" maxlength="4000" placeholder="e.g. Continue, and run the tests when done"></textarea>
+        <div class="row" style="justify-content:flex-start"><button id="codexSend" type="submit">Send to Codex</button></div>
+        <p class="muted" style="font-size:12px;margin:4px 0 0">Added to that session's conversation, which Codex then continues.</p>
+      </form>
+    </section>
+    <section class="panel" id="ccCard" aria-label="Claude Code">
+      <h2>Claude Code</h2>
+      <div id="ccApprovals"></div>
+      <div id="claudeCode" class="cc"><span class="muted">No Claude Code activity recorded yet.</span></div>
+      <form id="ccForm" class="ccform" hidden>
+        <label for="ccSession" class="muted" style="font:11px var(--mono);letter-spacing:.18em">MESSAGE A SESSION</label>
+        <select id="ccSession" aria-label="Claude Code session"></select>
+        <textarea id="ccMessage" rows="2" maxlength="2000" placeholder="e.g. Continue the work" aria-label="Message for Claude Code"></textarea>
+        <div class="row" style="justify-content:flex-start">
+          <button type="button" id="ccLive" class="primary">Send</button>
+          <button type="button" id="ccWait" class="primary">Deliver at next reply</button>
+          <button type="button" id="ccCopy">Continue now (copy)</button>
+          <button type="button" id="ccStart" class="primary">Start task</button>
+        </div>
+        <div class="muted" id="ccHint" style="font-size:12px"></div>
+      </form>
+    </section>
+  </div>
+
+  <div class="col center">
+    <section class="panel" aria-label="Jarvis core">
+      <h2>Core</h2>
+      <div class="core-wrap">
+        <canvas id="core" aria-label="Jarvis core. Tap to start or stop talking." role="button" tabindex="0"></canvas>
+        <div class="ticker left" id="tickL"></div><div class="ticker right" id="tickR"></div>
+        <div class="core-hint" id="coreHint">TAP THE CORE TO TALK</div>
+        <div class="core-label" id="coreLabel">STANDBY</div>
+      </div>
+      <div class="row">
+        <button id="start" class="primary">Start call</button>
+        <button id="handsfree" aria-pressed="true">Hands-free</button>
+        <select id="lang" aria-label="Language"><option value="en">English</option><option value="ta">தமிழ்</option><option value="auto">Auto</option></select>
+        <button id="hangup" hidden>Hang up</button>
+      </div>
+      <form class="type" id="typeForm">
+        <input id="typed" placeholder="Type a command for Jarvis…" maxlength="2000" aria-label="Type a command">
+        <button type="submit" class="primary">Send</button>
+      </form>
+      <div class="chips" role="group" aria-label="Quick commands">
+        <button type="button" class="chip" data-cmd="Give me a short system status: CPU, RAM, GPU and battery.">System status</button>
+        <button type="button" class="chip" data-cmd="What is my GPU temperature?">GPU temp</button>
+        <button type="button" class="chip" data-cmd="What is Claude Code working on right now?">What's Claude doing?</button>
+        <button type="button" class="chip" data-cmd="Does Claude Code need anything from me?">Does Claude need me?</button>
+        <button type="button" class="chip" data-cmd="Is Claude working? Check the Claude service status.">Claude service status</button>
+        <button type="button" class="chip" data-action="snapshot">Screen snapshot</button>
+      </div>
+    </section>
+    <section class="panel log" aria-label="Conversation"><h2>Dialogue</h2><div id="log"><span class="muted">Say or type a command.</span></div></section>
+  </div>
+
+  <div class="col">
+    <section class="panel" aria-label="What Jarvis is doing">
+      <h2>Activity</h2>
+      <ul class="steps" id="steps"><li><span class="muted">No activity yet.</span></li></ul>
+    </section>
+    <section class="panel" aria-label="Controls">
+      <h2>Controls</h2>
+      <div class="row" style="justify-content:flex-start">
+        <button data-control="volume_down" aria-label="Volume down">Vol −</button>
+        <button data-control="volume_up" aria-label="Volume up">Vol +</button>
+        <button data-control="mute">Mute</button>
+        <button data-control="play_pause">Play/Pause</button>
+        <button data-control="next_track">Next</button>
+        <button id="brainBtn" aria-pressed="false" title="Cloud is used only for requests with no personal data">Brain: Local</button>
+        <button id="scopeBtn" aria-pressed="false" title="What the cloud brain may handle">Cloud: Safe only</button>
+        <button id="wakeBtn" aria-pressed="false" title="Answer only sentences that start with Hey Jarvis">Wake word: Off</button>
+        <a id="appLink" class="button" href="app/download" hidden>Get the Android app</a>
+        <button id="awakeBtn" aria-pressed="false">Keep awake</button>
+        <button data-control="lock" data-confirm="Lock the PC?">Lock PC</button>
+        <button id="unlockBtn" class="primary" hidden>Unlock PC</button>
+        <button id="resume">Resume</button>
+        <button id="stop" class="danger">Stop all</button>
+      </div>
+      <div class="row" id="switchRow" style="justify-content:flex-start;margin-top:8px" hidden></div>
+    </section>
+    <section class="panel" id="voiceCard" aria-label="Voice lock">
+      <h2>Voice lock</h2>
+      <p class="muted" id="voiceState">Checking…</p>
+      <div id="enrol" hidden>
+        <p id="enrolStep" class="muted"></p>
+        <p id="enrolPhrase" style="font-size:15px;line-height:1.5;margin:8px 0"></p>
+        <div class="row" style="justify-content:flex-start">
+          <button id="enrolRec">Record</button>
+          <button id="enrolCancel">Cancel</button>
+        </div>
+      </div>
+      <div class="row" style="justify-content:flex-start" id="voiceButtons">
+        <button id="voiceTeach">Teach my voice</button>
+        <button id="voiceToggle" aria-pressed="false" hidden>Lock: Off</button>
+        <button id="voiceReset" hidden>Forget my voice</button>
+      </div>
+    </section>
+    <section class="panel" id="pushCard" aria-label="Call alerts">
+      <h2>Call alerts</h2>
+      <p class="muted" id="pushInfo" style="margin:0 0 8px">Let Jarvis ring this phone with task updates, even when this page is closed.</p>
+      <div class="row" style="justify-content:flex-start">
+        <button id="pushEnable" class="primary">Enable calls</button>
+        <button id="pushTest">Test call</button>
+      </div>
+      <div id="pushTriggers" style="margin-top:8px"></div>
+    </section>
+    <section class="panel" id="devicesCard" aria-label="Paired devices">
+      <h2>Paired devices</h2>
+      <p class="muted" style="margin:0 0 8px">Phones signed in to Jarvis with the app. Remove one you lost or don't use:
+        it is signed out at once. A new PIN signs out all of them.</p>
+      <ul id="deviceList" style="list-style:none;margin:0;padding:0"></ul>
+      <p id="autoSignInWarn" class="muted" hidden style="margin:10px 0 0;color:#ffb454">⚠ Sign-in at power-on is on:
+        after a restart this PC types its PIN by itself and then locks, so for a few seconds the desktop may be
+        unlocked. Turn it off at the PC (as administrator): <code>scripts\setup-unlock.ps1 -Update -AutoSignIn off</code></p>
+    </section>
+    <section class="panel" id="phoneModeCard" aria-label="Phone brain" hidden>
+      <h2>Phone brain &amp; control</h2>
+      <p class="muted" style="margin:0 0 8px">When this PC can't be reached, Jarvis answers on the phone with Claude and can
+        open apps, read the screen, tap and type. Set your Claude key and turn on phone control here.</p>
+      <div class="row" style="justify-content:flex-start"><button id="phoneModeOpen">Open phone mode</button></div>
+    </section>
+  </div>
+
+  <section class="panel" id="thisPhoneCard" aria-label="This phone" hidden>
+    <h2>This phone</h2>
+    <p class="muted" style="margin:0 0 8px">What the PC may do on this phone, and which Android permissions Jarvis has.</p>
+    <div class="row" style="justify-content:flex-start"><button id="thisPhoneOpen">Open This phone</button></div>
+  </section>
+
+  <section class="panel" id="notifyCard" aria-label="Phone notifications on the PC" hidden>
+    <h2>Phone notifications on the PC</h2>
+    <p class="muted" style="margin:0 0 8px">Shows this phone's notifications in Jarvis Desktop (memory only; one-time codes
+      hidden as far as they can be recognised; password managers never). The PC also has to allow it in My devices.</p>
+    <div class="row" style="justify-content:flex-start;gap:8px">
+      <button id="notifySync" class="switch" role="switch" aria-checked="false">Share notifications</button>
+      <button id="notifyAccess" hidden>Give notification access</button>
+    </div>
+    <p id="notifyNote" class="muted small" style="margin:6px 0 0"></p>
+  </section>
+
+  <section class="panel" id="mirrorCard" aria-label="Phone screen on the PC" hidden>
+    <h2>Phone screen on the PC</h2>
+    <p class="muted" style="margin:0 0 8px">Shows this phone's screen in Jarvis Desktop › Phone screen. Android asks each
+      time and shows a chip while it runs; locking the phone stops it. Secure screens show black.</p>
+    <div class="row" style="justify-content:flex-start;gap:8px">
+      <button id="mirrorStart">Mirror to PC</button>
+      <button id="mirrorStop">Stop</button>
+      <button id="mirrorControl" class="switch" role="switch" aria-checked="false">PC control</button>
+    </div>
+    <p id="mirrorNote" class="warn-note" hidden>PC control is on, but Android hasn't given Jarvis accessibility access yet, so the PC can't tap on this phone.</p>
+    <button id="mirrorFix" type="button" style="margin-top:6px" hidden>Fix in This phone</button>
+  </section>
+
+  <section class="panel" id="contCard" aria-label="Phone and PC" hidden>
+    <h2>Phone and PC</h2>
+    <p class="muted" style="margin:0 0 8px">The PC's media keys from here. Share a link to "Send to Jarvis PC" to open it
+      on the PC. The PC can send you links, text and files; ringing and music control from the PC need the switch below.</p>
+    <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">
+      <button data-pcmedia="previous">⏮</button><button data-pcmedia="play_pause">⏯</button><button data-pcmedia="next">⏭</button>
+      <button data-pcmedia="volume_down">🔉</button><button data-pcmedia="volume_up">🔊</button><button data-pcmedia="mute">🔇</button>
+    </div>
+    <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
+      <button id="contRing" class="switch" role="switch" aria-checked="false">PC may ring me and control music</button>
+    </div>
+    <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
+      <button id="callsSwitch" class="switch" role="switch" aria-checked="false">Calls and replies from the PC</button>
+    </div>
+    <p id="contNote" class="muted small" style="margin:6px 0 0"></p>
+  </section>
+
+  <section class="panel" id="clipCard" aria-label="Clipboard" hidden>
+    <h2>Clipboard</h2>
+    <p class="muted" style="margin:0 0 8px">Text and links between this phone and the PC. Passwords, codes and sign-in links
+      are held back. The PC can also send its copies by itself if you switch that on in Jarvis Desktop.</p>
+    <div class="row" style="justify-content:flex-start;gap:8px">
+      <button id="clipSend">Send phone clipboard</button>
+      <button id="clipGet">Get PC clipboard</button>
+    </div>
+  </section>
+
+  <section class="panel wide" id="filesCard" aria-label="PC files" hidden>
+    <h2>PC files</h2>
+    <div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:6px">
+      <select id="fileShare" aria-label="Shared folder"></select>
+      <input id="fileSearch" placeholder="Search…" autocomplete="off" style="flex:1;min-width:120px">
+      <button id="fileUp" title="Up one folder">⬆</button>
+      <button id="fileNewFolder" hidden>New folder</button>
+      <label id="fileUploadLabel" class="button" hidden>Upload<input id="fileUpload" type="file" multiple hidden></label>
+    </div>
+    <p id="filePath" class="muted small mono" style="margin:6px 0"></p>
+    <p id="fileStatus" class="muted small" style="margin:4px 0"></p>
+    <ul id="fileList" style="list-style:none;margin:0;padding:0;max-height:360px;overflow:auto"></ul>
+    <div id="filePreview" hidden style="margin-top:8px"></div>
+  </section>
+
+  <section class="panel wide" aria-label="PC screen">
+    <h2>Visual feed</h2>
+    <div class="row" style="justify-content:flex-start">
+      <button id="liveBtn" class="primary" aria-pressed="false">Watch live</button>
+      <button id="screenBtn">Snapshot</button>
+      <button id="controlBtn" aria-pressed="false" title="Tap to click, hold to right-click, hold then slide to drag, two fingers to scroll">Control: off</button>
+      <button id="fullBtn" title="Fullscreen">⛶</button>
+      <button id="privacyBtn" aria-pressed="false" hidden title="The PC's own screen goes dark while you control it">Privacy: off</button>
+      <select id="liveQuality" aria-label="Live view quality">
+        <option value="saver">Data saver</option><option value="low">Fast</option><option value="" selected>Balanced</option><option value="high">Sharp</option>
+      </select>
+      <select id="liveMonitor" aria-label="Which monitor" hidden></select>
+      <span class="pill" id="liveInfo" hidden></span>
+    </div>
+    <div id="screenWrap" hidden>
+      <div id="screenView"><canvas id="screenImg" role="img" aria-label="The PC screen" width="16" height="9"></canvas><div id="tapMark"></div></div>
+      <div id="zoomBar">
+        <button id="zoomOut" aria-label="Zoom out">−</button><span id="zoomLevel">100%</span>
+        <button id="zoomIn" aria-label="Zoom in">+</button><button id="zoomFit">Fit</button>
+        <button id="fullToggle">⛶ Full screen</button>
+      </div>
+      <div id="trackpad" hidden>
+        <div id="padRow">
+          <div id="padArea" role="application" aria-label="Trackpad: slide to move the PC pointer, tap to click">
+            <span class="padHint">Slide here to move the pointer<br>Tap to click · two fingers to scroll</span>
+          </div>
+          <div id="padScroll" role="application" aria-label="Scroll strip: slide up or down to scroll"><span>Scroll</span></div>
+        </div>
+        <div id="padButtons">
+          <button id="padLeft">Left click</button>
+          <button id="padDrag" aria-pressed="false" title="Holds the left button down: move the pointer to drag, tap again to drop">Drag: off</button>
+          <button id="padRight">Right click</button>
+        </div>
+      </div>
+      <div id="keyBar" hidden>
+        <button id="padMode" aria-pressed="false" title="Touch: act where you touch. Trackpad: move the PC's pointer like a laptop trackpad.">Mode: Touch</button>
+        <input id="keyText" placeholder="Type on the PC…" autocomplete="off" autocapitalize="off">
+        <button data-type="1">Type</button>
+        <button data-key="enter">Enter ⏎</button><button data-key="backspace">⌫</button>
+        <button data-key="escape">Esc</button><button data-key="tab">Tab</button>
+        <button data-key="up">↑</button><button data-key="down">↓</button>
+        <button data-key="win">⊞ Win</button><button data-key="alt_tab">Alt+Tab</button>
+        <button data-key="copy">Copy</button><button data-key="paste">Paste</button>
+      </div>
+    </div>
+  </section>
+</main>
+<nav id="tabBar" aria-label="Jarvis sections" role="tablist" hidden>
+  <button data-go="home" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>HOME</button>
+  <button data-go="screen" role="tab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>SCREEN</button>
+  <button data-go="agents" role="tab"><svg viewBox="0 0 24 24"><path d="M5 7l4 4-4 4M11 17h8"/></svg>AGENTS<span class="badge" id="agentsBadge" hidden></span></button>
+  <button data-go="pc" role="tab"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9z"/></svg>PC</button>
+  <button data-go="settings" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>SETTINGS</button>
+</nav>
+</div>
+
+<div class="approval" id="approval" role="alertdialog" aria-labelledby="apTitle" hidden>
+  <h2 id="apTitle">Authorization required</h2>
+  <pre id="apText"></pre>
+  <div class="row"><button id="deny">Deny</button><button id="allow" class="primary">Approve</button></div>
+</div>
+<div class="announce" id="announce" role="alert" hidden>
+  <h2>Incoming from Jarvis</h2>
+  <div id="announceText"></div>
+  <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="announcePlay" class="primary">Play</button><button id="announceClose">Close</button></div>
+</div>
+
+<script type="module">
+import * as THREE from "/static/vendor/three.module.min.js";
+
+const $ = (id) => document.getElementById(id);
+const PC = new URLSearchParams(location.search).has("pc");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const statusEl = $("status"), log = $("log");
+let ctx, source, processor, stream, active = false, handsFree = true, busy = false, speaking = false;
+let chunks = [], recording = false, silenceMs = 0, speechMs = 0, pendingId = null, signedIn = false;
+let micLevel = 0, alertUntil = 0, lastLive = null;
+let voiceLevel = 0, voiceLive = false;  // loudness of Jarvis's actual spoken reply (0..1), from an AnalyserNode
+const RATE = 16000, THRESHOLD = 0.018, END_SILENCE = 1000, MIN_SPEECH = 350, MAX_MS = 12000, PREROLL_MS = 400;
+// The room's background level, learnt while nobody is talking: recording starts only when sound clearly rises above
+// it (real calls sent 19 of 30 clips that were just noise with the old fixed level).
+let noiseFloor = 0.01;
+function speechLevel() { return Math.max(0.035, noiseFloor * 3); }
+let preroll = [];
+
+function say(text) { statusEl.textContent = text ? "› " + text : ""; }
+function add(cls, text) {
+  if (log.querySelector(".muted")) log.innerHTML = "";
+  const d = document.createElement("div"); d.className = cls; d.textContent = text; log.appendChild(d); log.parentElement.scrollTop = 1e9;
+}
+async function post(path, body) {
+  return fetch(path, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+}
+
+// ============================================================ 3D core (original design)
+const Core = (() => {
+  const canvas = $("core");
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const scene = new THREE.Scene();
+  scene.fog = new THREE.FogExp2(0x02060d, 0.06);
+  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 100);
+  camera.position.set(0, 0, 9.5);
+  const rig = new THREE.Group(); scene.add(rig);
+  const additive = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
+
+  function glowTexture(inner, outer) {
+    const c = document.createElement("canvas"); c.width = c.height = 128;
+    const g = c.getContext("2d"), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, inner); grad.addColorStop(0.35, outer); grad.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(220,250,255,1)", "rgba(79,216,255,.35)"), ...additive }));
+  glow.scale.set(3.2, 3.2, 1); rig.add(glow);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(79,216,255,.25)", "rgba(47,125,255,.08)"), ...additive }));
+  halo.scale.set(9, 9, 1); rig.add(halo);
+
+  const shellMat = new THREE.LineBasicMaterial({ color: 0x4fd8ff, opacity: 0.55, ...additive });
+  const shell = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(1.05, 1)), shellMat);
+  rig.add(shell);
+  const innerMat = new THREE.LineBasicMaterial({ color: 0xbff3ff, opacity: 0.35, ...additive });
+  const inner = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.OctahedronGeometry(0.55, 0)), innerMat);
+  rig.add(inner);
+
+  const rings = [];
+  const ringSpecs = [[1.7, 0.012, 0.9, [1.2, 0.2, 0]], [2.05, 0.008, 0.6, [0.3, 1.1, 0.4]], [2.45, 0.018, 0.75, [1.57, 0, 0.6]]];
+  for (const [radius, tube, opacity, rot] of ringSpecs) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4fd8ff, opacity, ...additive });
+    const mesh = new THREE.Mesh(new THREE.TorusGeometry(radius, tube, 8, 160), mat);
+    mesh.rotation.set(...rot); rig.add(mesh); rings.push(mesh);
+  }
+  // dashed arc segments ring
+  const arcs = new THREE.Group();
+  for (let i = 0; i < 6; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x4fd8ff, opacity: 0.8, ...additive });
+    const arc = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.035, 6, 40, Math.PI / 5.5), mat);
+    arc.rotation.z = (i / 6) * Math.PI * 2; arcs.add(arc);
+  }
+  arcs.rotation.x = 1.25; rig.add(arcs);
+  // tick ring
+  const ticks = []; const N = 120;
+  for (let i = 0; i < N; i++) {
+    const a = (i / N) * Math.PI * 2, r1 = 3.15, r2 = i % 10 === 0 ? 3.42 : 3.27;
+    ticks.push(Math.cos(a) * r1, Math.sin(a) * r1, 0, Math.cos(a) * r2, Math.sin(a) * r2, 0);
+  }
+  const tickGeo = new THREE.BufferGeometry(); tickGeo.setAttribute("position", new THREE.Float32BufferAttribute(ticks, 3));
+  const tickMat = new THREE.LineBasicMaterial({ color: 0x4fd8ff, opacity: 0.45, ...additive });
+  const tickRing = new THREE.LineSegments(tickGeo, tickMat); tickRing.rotation.x = 1.25; rig.add(tickRing);
+  // particles
+  const P = reduceMotion ? 500 : 1400, pos = new Float32Array(P * 3);
+  for (let i = 0; i < P; i++) {
+    const r = 3.6 + Math.random() * 1.8, t = Math.random() * Math.PI * 2, p = Math.acos(2 * Math.random() - 1);
+    pos[i * 3] = r * Math.sin(p) * Math.cos(t); pos[i * 3 + 1] = r * Math.sin(p) * Math.sin(t) * 0.6; pos[i * 3 + 2] = r * Math.cos(p);
+  }
+  const pGeo = new THREE.BufferGeometry(); pGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  // Soft round particles (a radial dot texture) instead of square points; finer on phones where the camera is closer.
+  const dot = glowTexture("rgba(255,255,255,1)", "rgba(255,255,255,.35)");
+  const pMat = new THREE.PointsMaterial({ color: 0x4fd8ff, map: dot, size: canvas.clientWidth < 700 ? 0.07 : 0.09,
+                                          opacity: 0.75, sizeAttenuation: true, ...additive });
+  const particles = new THREE.Points(pGeo, pMat); scene.add(particles);
+  // satellites
+  const sats = [];
+  for (let i = 0; i < 3; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,255,255,1)", "rgba(79,216,255,.5)"), ...additive }));
+    s.scale.set(0.28, 0.28, 1); rig.add(s); sats.push({ s, r: 2.05 + i * 0.4, speed: 0.6 + i * 0.25, phase: i * 2.1, tilt: 0.4 + i * 0.5 });
+  }
+
+  const STATES = {
+    idle:      { color: 0x4fd8ff, speed: 0.25, pulse: 0.04, scale: 1.00, label: "STANDBY" },
+    listening: { color: 0x7fe6ff, speed: 0.45, pulse: 0.10, scale: 1.06, label: "LISTENING" },
+    thinking:  { color: 0x6f9dff, speed: 1.30, pulse: 0.06, scale: 1.00, label: "PROCESSING" },
+    speaking:  { color: 0x7dffcf, speed: 0.55, pulse: 0.12, scale: 1.04, label: "RESPONDING" },
+    alert:     { color: 0xffb454, speed: 0.80, pulse: 0.14, scale: 1.05, label: "ATTENTION" },
+    paused:    { color: 0xff5c7a, speed: 0.06, pulse: 0.02, scale: 0.96, label: "PAUSED" },
+    offline:   { color: 0x3a5a78, speed: 0.08, pulse: 0.02, scale: 0.95, label: "OFFLINE" },
+  };
+  const color = new THREE.Color(STATES.idle.color), target = new THREE.Color(STATES.idle.color);
+  let mode = "idle", speed = 0.25, pulse = 0.04, scale = 1, spin = 0, last = performance.now(), frameGap = 1000 / (reduceMotion ? 20 : 40), acc = 0;
+  let pointerX = 0, pointerY = 0;
+  canvas.addEventListener("pointermove", (e) => { const r = canvas.getBoundingClientRect(); pointerX = (e.clientX - r.left) / r.width - 0.5; pointerY = (e.clientY - r.top) / r.height - 0.5; });
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height);
+    // Phones: bring the camera in so the core fills the screen (outer rings may run past the edges).
+    camera.position.z = r.width < 700 ? 7.4 : camera.aspect < 0.9 ? 11.5 : 9.5; camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(canvas); resize();
+
+  function setMode(next) {
+    if (!STATES[next] || next === mode) return;
+    mode = next; target.setHex(STATES[next].color); $("coreLabel").textContent = STATES[next].label;
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (document.hidden) { last = now; return; }
+    acc += now - last; const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    if (acc < frameGap) return; acc = 0;
+    const s = STATES[mode];
+    speed += (s.speed - speed) * 0.05; pulse += (s.pulse - pulse) * 0.08; scale += (s.scale - scale) * 0.08;
+    color.lerp(target, 0.06);
+    spin += dt * speed * (reduceMotion ? 0.3 : 1);
+    const t = now / 1000;
+    // Speaking: follow the real voice when it's analysable; browser speech (announcements) falls back to a rhythm.
+    const level = mode === "listening" ? micLevel
+      : mode === "speaking" ? (voiceLive ? voiceLevel : 0.5 + 0.5 * Math.sin(t * 9) * Math.sin(t * 3.1)) : 0;
+    const beat = 1 + pulse * Math.sin(t * 2.4) + level * (mode === "speaking" ? 0.32 : 0.18);
+    rig.scale.setScalar(scale);
+    glow.scale.setScalar(3.0 * beat + level * 1.4); halo.scale.setScalar(8.5 + level * 3.2);
+    shell.rotation.set(spin * 0.7, spin, 0); inner.rotation.set(-spin * 1.3, spin * 0.6, spin);
+    shell.scale.setScalar(beat); inner.scale.setScalar(1 + level * 0.45);
+    for (const ring of rings) ring.scale.setScalar(1 + level * 0.06);
+    shellMat.opacity = 0.55 + level * 0.4;
+    rings[0].rotation.z = spin * 1.2; rings[1].rotation.y = 1.1 + spin * 0.9; rings[1].rotation.z = -spin * 0.7; rings[2].rotation.z = -spin * 0.5;
+    arcs.rotation.z = spin * 0.8; tickRing.rotation.z = -spin * 0.25;
+    particles.rotation.y = spin * 0.15; particles.rotation.x = Math.sin(t * 0.1) * 0.1;
+    for (const sat of sats) {
+      const a = spin * sat.speed * 2 + sat.phase;
+      sat.s.position.set(Math.cos(a) * sat.r, Math.sin(a) * sat.r * Math.sin(sat.tilt), Math.sin(a) * sat.r * Math.cos(sat.tilt));
+    }
+    for (const m of [shellMat, tickMat, pMat, ...rings.map((r) => r.material), ...arcs.children.map((a) => a.material)]) m.color.copy(color);
+    glow.material.color.copy(color).lerp(new THREE.Color(0xffffff), 0.55); halo.material.color.copy(color);
+    rig.rotation.y += ((pointerX * 0.5) - rig.rotation.y) * 0.04; rig.rotation.x += ((pointerY * 0.35) - rig.rotation.x) * 0.04;
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(frame);
+  return { setMode };
+})();
+
+function coreState() {
+  if (!signedIn) return Core.setMode("offline");
+  if (lastLive && (lastLive.paused || lastLive.locked)) return Core.setMode("paused");
+  if (speaking) return Core.setMode("speaking");
+  if (busy || (lastLive && lastLive.busy)) return Core.setMode("thinking");
+  if (recording) return Core.setMode("listening");
+  if (Date.now() < alertUntil || (lastLive && lastLive.pending)) return Core.setMode("alert");
+  Core.setMode("idle");
+}
+setInterval(coreState, 200);
+
+// tickers: decorative but real data
+function tick(live) {
+  const pc = live && live.pc && live.pc.system;
+  $("tickL").innerHTML = pc && !pc.error ? `CPU ${Math.round(pc.cpu_percent)}%<br>RAM ${pc.ram_percent}%<br>UP ${pc.uptime_hours}H` : "";
+  $("tickR").innerHTML = `${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}<br>MODE ${(live && live.mode || "").toUpperCase()}<br>${live && live.keep_awake && live.keep_awake.on ? "AWAKE" : "NOMINAL"}`;
+}
+
+// ============================================================ boot + auth
+function boot(done) {
+  const el = $("boot"), text = $("bootText");
+  if (reduceMotion) { el.classList.add("done"); return done(); }
+  const lines = ["INITIALIZING", "LINKING LOCAL CORE", "SECURE CHANNEL OK", "JARVIS ONLINE"]; let i = 0;
+  const step = () => { text.textContent = lines[i++]; if (i < lines.length) setTimeout(step, 260); else setTimeout(() => { el.classList.add("done"); done(); }, 320); };
+  step();
+}
+
+async function check() {
+  const s = await (await fetch("status", { credentials: "same-origin" })).json();
+  signedIn = s.authorized;
+  $("login").hidden = s.authorized; $("app").hidden = !s.authorized;
+  if (!s.authorized) { say("Authenticate with your access PIN."); $("statePill").textContent = "LOCKED OUT"; }
+  else { say(""); poll(); initPush(); voiceRefresh(); }
+}
+$("login").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const r = await post("login", { pin: $("pin").value });
+  if (r.ok) { $("pin").value = ""; check(); } else { say((await r.json()).error || "Sign-in failed."); }
+});
+
+// ============================================================ live status
+function gauge(label, value, display, hot) {
+  const pct = Math.max(0, Math.min(100, Number(value) || 0)), len = (pct / 100) * 198;
+  return `<div class="gauge${hot ? " hot" : ""}"><svg viewBox="0 0 100 100" aria-hidden="true"><circle class="track" cx="50" cy="50" r="42"/>` +
+         `<circle class="bar" cx="50" cy="50" r="42" style="stroke-dasharray:${len} 264"/></svg>` +
+         `<div class="val">${display}<small>${label}</small></div></div>`;
+}
+let pageBuild = null;
+// Spoken turns from elsewhere (the phone app's "Hey Jarvis" listener) appear here too; own turns are marked as shown.
+const shownTurns = new Set();
+let turnsPrimed = false;
+function renderTurns(live) {
+  const turns = live.turns || [];
+  if (!turnsPrimed) { turns.forEach((t) => shownTurns.add(t.id)); turnsPrimed = true; return; }  // no replay on load
+  if (busy) return;  // this page's own turn is in flight: its reply marks it as shown first
+  for (const t of turns) {
+    if (shownTurns.has(t.id)) continue;
+    shownTurns.add(t.id);
+    showResult(t);
+  }
+}
+function renderProgress(live) {
+  if (busy || active) return;  // the page's own call shows its own progress
+  if (live.stage === "hearing") { say("Heard you — understanding what you said…"); return; }
+  if (live.busy && live.request) {
+    const step = (live.steps || []).slice(-1)[0];
+    say("Working on: " + live.request.slice(0, 80) + (step && step.tool ? ` · ${step.tool} ${step.event}` : "…"));
+    return;
+  }
+  if (statusEl.textContent.startsWith("› Working on:") || statusEl.textContent.startsWith("› Heard you")) say("");
+}
+function render(live) {
+  lastLive = live;
+  renderTurns(live); renderProgress(live);
+  // Self-update: when the HUD page changes on the PC, reload — but never during a call, live view or approval.
+  if (live.build) {
+    if (pageBuild === null) pageBuild = live.build;
+    else if (live.build !== pageBuild && !active && !liveOn && !live.pending && !busy && !speaking) {
+      say("Jarvis was updated — reloading…"); setTimeout(() => location.reload(), 800); return;
+    }
+  }
+  const pill = $("statePill");
+  pill.className = "pill" + (live.paused || live.locked ? " paused" : live.busy ? " busy" : "");
+  pill.textContent = (live.locked ? "PC LOCKED · " : "") + (live.paused ? "PAUSED" : live.busy ? "PROCESSING" : `ONLINE · ${live.mode.toUpperCase()}`)
+    + (live.cloud && live.cloud.on ? ` · ☁ ${(live.cloud.label || "CLOUD").toUpperCase()}` : "");
+  const account = live.screen_account || {};
+  if (account.remote) {  // another Windows account is on screen
+    pill.textContent += account.helper ? ` · ON ${(account.user || "OTHER ACCOUNT").toUpperCase()}'S SCREEN`
+                                       : " · HELPER OFF IN THE ACCOUNT ON SCREEN";
+    if (!account.helper) pill.className += " paused";
+    // Just after switching accounts, Jarvis's helper there takes a few seconds to start; the stream waits for it.
+    try {  // try: liveOn/liveSocket are declared further down (a status that arrives early must not throw)
+      if (!account.helper && liveOn && liveSocket) $("liveInfo").textContent = "● WAITING FOR JARVIS IN THE ACCOUNT ON SCREEN…";
+    } catch (_) {}
+  }
+  cloudState = live.cloud || {};
+  cloudOn = Boolean(cloudState.on); cloudKey = Boolean(cloudState.key);
+  $("brainBtn").textContent = !cloudOn ? "Brain: Local" : `Brain: ☁ ${cloudState.label}`;
+  $("brainBtn").setAttribute("aria-pressed", String(cloudOn));
+  $("brainBtn").hidden = !cloudKey;
+  $("wakeBtn").textContent = live.wake_word ? "Wake word: Hey Jarvis" : "Wake word: Off";
+  $("wakeBtn").setAttribute("aria-pressed", String(!!live.wake_word));
+  const all = cloudState.scope === "all";
+  $("scopeBtn").hidden = !cloudOn;
+  $("scopeBtn").textContent = all ? "Cloud: Everything" : "Cloud: Safe only";
+  $("scopeBtn").setAttribute("aria-pressed", String(all));
+  if (live.locked && liveOn) setLive(false, live.unlock_ready ? "The PC is locked. Tap Unlock PC to sign in." : "The PC is locked, so live view stopped. Sign in on the PC (or over AnyDesk) first.");
+  { const warn = $("autoSignInWarn"); if (warn) warn.hidden = !live.auto_sign_in; }
+  $("unlockBtn").hidden = !(live.locked && live.unlock_ready);
+  renderSwitch(live.switch || {});
+  // On every tab while the PC is locked (the Controls button alone was easy to miss).
+  $("lockBanner").hidden = !(live.locked && signedIn);
+  $("bannerUnlock").hidden = !live.unlock_ready;
+  const ka = live.keep_awake || { on: false }; awakeOn = ka.on;
+  $("awakeBtn").textContent = ka.on ? `Awake ${ka.minutes_left}m` : "Keep awake";
+  $("awakeBtn").setAttribute("aria-pressed", String(ka.on));
+  const pc = live.pc && live.pc.system;
+  if (pc && !pc.error) {
+    const gpu = Array.isArray(pc.gpu) && pc.gpu[0], disk = pc.disks && pc.disks[0];
+    const vram = gpu ? (100 * gpu.vram_used_mib / gpu.vram_total_mib) : 0;
+    $("gauges").innerHTML = [
+      gauge("CPU", pc.cpu_percent, `${Math.round(pc.cpu_percent)}%`, pc.cpu_percent > 85),
+      gauge("RAM", pc.ram_percent, `${Math.round(pc.ram_percent)}%`, pc.ram_percent > 85),
+      gpu ? gauge("GPU", gpu.utilization_percent, `${gpu.utilization_percent}%`, gpu.utilization_percent > 90) : "",
+      gpu ? gauge("VRAM", vram, `${(gpu.vram_used_mib / 1024).toFixed(1)}G`, vram > 92) : "",
+      gpu ? gauge("TEMP", gpu.temperature_c, `${gpu.temperature_c}°`, gpu.temperature_c > 80) : "",
+      pc.battery ? gauge(pc.battery.charging ? "BATT ⚡" : "BATT", pc.battery.percent, `${pc.battery.percent}%`, pc.battery.percent < 20 && !pc.battery.charging) : "",
+    ].join("");
+    $("sysExtra").innerHTML = disk ? `DISK <b>${disk.free_gib} GB</b> free · NET <b>${(pc.network_up_interfaces || []).join(", ") || "down"}</b>` : "";
+  } else if (pc && pc.error) { $("gauges").innerHTML = '<span class="muted">System status unavailable.</span>'; }
+  const w = live.pc && live.pc.active_window;
+  $("activeWindow").innerHTML = w && w.title ? `ACTIVE <b></b>` : "";
+  if (w && w.title) $("activeWindow").querySelector("b").textContent = `${w.title} (${w.app})`;
+  tick(live);
+  const list = $("steps"), steps = live.steps || [];
+  list.innerHTML = "";
+  if (!steps.length) list.innerHTML = '<li><span class="muted">No activity yet.</span></li>';
+  for (const s of steps.slice().reverse()) {
+    const li = document.createElement("li"), t = document.createElement("time"), span = document.createElement("span");
+    t.textContent = s.time;
+    const key = s.event.startsWith("waiting") ? "waiting" : s.event.split(" ")[0];
+    const text = (s.tool ? s.tool + " · " : "") + s.event + (s.details ? `: ${s.details}` : "");
+    span.className = "ev-" + key;
+    span.textContent = text;
+    if (text.length > 60) {  // long entries (usually errors): one line, tap to expand
+      const id = `${s.time}|${text.slice(0, 80)}`;
+      span.classList.add("long");
+      if (expandedSteps.has(id)) span.classList.add("open");
+      span.tabIndex = 0; span.setAttribute("role", "button");
+      span.setAttribute("aria-expanded", String(expandedSteps.has(id)));
+      span.title = "Tap to show the full message";
+      const toggle = () => {
+        const open = span.classList.toggle("open");
+        span.setAttribute("aria-expanded", String(open));
+        if (open) expandedSteps.add(id); else expandedSteps.delete(id);
+      };
+      span.addEventListener("click", toggle);
+      span.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+    }
+    li.append(t, span); list.appendChild(li);
+  }
+  renderClaudeCode(live.claude_code || []);
+  renderApprovals(live.claude_approvals || []);
+  {
+    const waiting = (live.claude_approvals || []).length + (live.claude_code || []).filter((s) => s.state === "needs_you").length
+      + (live.codex || []).filter((s) => s.needs_you || s.state === "needs_you").length;
+    const badge = $("agentsBadge"); badge.hidden = !waiting; badge.textContent = waiting > 9 ? "9+" : String(waiting);
+  }
+  renderCodex(live.codex || []);
+  const p = live.pending;
+  if (p && p.id !== pendingId) {
+    pendingId = p.id; $("apText").textContent = p.summary; $("approval").hidden = false; alertUntil = Date.now() + 4000;
+    if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+  } else if (!p) { pendingId = null; $("approval").hidden = true; }
+}
+
+let announcedNeeds = new Set();
+const expandedSteps = new Set();  // Activity entries the user expanded; survives the 4-second refresh
+function ago(seconds) {
+  if (seconds == null) return "";
+  if (seconds < 60) return `${seconds}s ago`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
+  return `${Math.round(seconds / 3600)} h ago`;
+}
+// Codex (OpenAI) sessions on this PC, from every Windows account with a Jarvis helper.
+let codexNeeds = new Set(), codexRows = [];
+function renderCodex(rows) {
+  codexRows = rows;
+  $("codexForm").hidden = !rows.length;
+  const select = $("codexSession"), key = rows.map((s) => s.session + s.state).join(",");
+  if (select.dataset.key !== key) {
+    const previous = select.value; select.dataset.key = key; select.innerHTML = "";
+    for (const s of rows) {
+      const opt = document.createElement("option"); opt.value = s.session;
+      opt.textContent = `${s.project || "Codex"} · ${(s.request || "").slice(0, 40)}${s.account ? " · " + s.account : ""}`;
+      select.appendChild(opt);
+    }
+    if (rows.some((s) => s.session === previous)) select.value = previous;
+  }
+  const box = $("codexList"); box.innerHTML = "";
+  if (!rows.length) box.innerHTML = '<span class="muted">No Codex sessions this week in this account or in accounts with the Jarvis helper running.</span>';
+  const labels = { working: "Working", needs_you: "Needs you", idle: "Finished", quiet: "Quiet" };
+  let needs = false;
+  for (const s of rows) {
+    const div = document.createElement("div"); div.className = "session";
+    const head = document.createElement("div");
+    const name = document.createElement("span"); name.className = "project"; name.textContent = s.project || "Codex";
+    const badge = document.createElement("span"); badge.className = "muted";
+    const ago = s.seconds_ago < 90 ? "just now" : s.seconds_ago < 3600 ? `${Math.round(s.seconds_ago / 60)} min ago`
+      : s.seconds_ago < 172800 ? `${Math.round(s.seconds_ago / 3600)} h ago` : `${Math.round(s.seconds_ago / 86400)} days ago`;
+    badge.textContent = ` · ${labels[s.state] || s.state} · ${ago}${s.account ? " · " + s.account : ""}`;
+    head.append(name, badge); div.appendChild(head);
+    const line = document.createElement("div"); line.className = "muted";
+    line.textContent = s.needs || (s.state === "working" ? (s.step || "Working") : (s.last_message || s.request || "")).slice(0, 220);
+    div.appendChild(line); box.appendChild(div);
+    if (s.state === "needs_you") {
+      needs = true;
+      if (!codexNeeds.has(s.session)) {
+        codexNeeds.add(s.session);
+        if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+        if (active && !busy && !speaking) speakLocal(`Codex needs you on ${s.project}.`);
+      }
+    } else codexNeeds.delete(s.session);
+  }
+  $("codexCard").classList.toggle("alert", needs);
+}
+$("codexForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const s = codexRows.find((row) => row.session === $("codexSession").value), message = $("codexMessage").value.trim();
+  if (!s || !message) { say("Choose a Codex session and type a message."); return; }
+  if (!confirm(`Send to Codex · ${s.project}\n\nCodex can edit files and run commands on your PC.\n\nMessage:\n${message}`)) return;
+  $("codexSend").disabled = true;
+  try {
+    const r = await post("codex/send", { session: s.session, message, confirmed: true });
+    const result = await r.json().catch(() => ({}));
+    if (r.ok && result.ok) { $("codexMessage").value = ""; say(`Sent to Codex (${s.project}).`); }
+    else say(result.error || "Couldn't send that to Codex.");
+  } finally { $("codexSend").disabled = false; poll(); }
+});
+// Claude Code permission requests: shown only while the PC's Claude is waiting for this phone's answer.
+let seenApprovals = new Set();
+function renderApprovals(items) {
+  // Claude Code / Codex prompts with the same choices as the terminal: permission (Yes / Yes, don't ask again / No),
+  // Claude's multiple-choice questions (pick, several where allowed, or type your own), and plan approval.
+  const box = $("ccApprovals"), ids = items.map((a) => a.id).join(",");
+  if (box.dataset.ids === ids) return;
+  box.dataset.ids = ids; box.innerHTML = "";
+  const send = async (a, body, row, done) => {
+    row.querySelectorAll("button, input, textarea").forEach((b) => (b.disabled = true));
+    const r = await post("claude/approve", { id: a.id, ...body });
+    const result = await r.json().catch(() => ({}));
+    if (!r.ok) row.querySelectorAll("button, input, textarea").forEach((b) => (b.disabled = false));
+    say(r.ok ? `${a.agent || "Claude Code"}: ${done}.` : (result.error || "Couldn't send that."));
+    if (r.ok) poll();
+  };
+  for (const a of items) {
+    const kind = a.kind || "permission";
+    const card = document.createElement("div");
+    card.style.cssText = "border:1px solid var(--warn, #ffb547);border-radius:10px;padding:10px 12px;margin-bottom:10px";
+    const title = document.createElement("strong");
+    title.textContent = kind === "question" ? `${a.agent || "Claude Code"} asks · ${a.project}`
+      : kind === "plan" ? `${a.agent || "Claude Code"} wants to start its plan · ${a.project}`
+      : `${a.agent || "Claude Code"} wants to use ${a.tool} · ${a.project}`;
+    card.appendChild(title);
+    const block = (text, max) => {
+      const pre = document.createElement("pre"); pre.textContent = text;
+      pre.style.cssText = `white-space:pre-wrap;overflow-wrap:anywhere;font:12px var(--mono);margin:8px 0;max-height:${max}px;overflow:auto`;
+      return pre;
+    };
+    const column = (el) => { el.style.cssText += ";display:flex;flex-direction:column;gap:8px;align-items:stretch"; return el; };
+    if (kind === "question") {
+      const answers = {};
+      const form = column(document.createElement("div"));
+      for (const q of a.questions || []) {
+        const head = document.createElement("div"); head.style.cssText = "margin-top:8px;font-weight:600";
+        head.textContent = (q.header ? `${q.header}: ` : "") + q.question; form.appendChild(head);
+        if (q.multiSelect) { const hint = document.createElement("div"); hint.className = "muted"; hint.textContent = "Pick one or more"; form.appendChild(hint); }
+        const picked = new Set();
+        const buttons = [];
+        for (const option of q.options || []) {
+          const b = document.createElement("button"); b.style.textAlign = "left"; b.style.whiteSpace = "normal";
+          b.innerHTML = ""; const l = document.createElement("strong"); l.textContent = option.label; b.appendChild(l);
+          if (option.description) { const d = document.createElement("div"); d.className = "muted"; d.style.fontSize = "12px"; d.textContent = option.description; b.appendChild(d); }
+          b.addEventListener("click", () => {
+            if (q.multiSelect) { picked.has(option.label) ? picked.delete(option.label) : picked.add(option.label); }
+            else { picked.clear(); picked.add(option.label); other.value = ""; }
+            buttons.forEach((x) => x.setAttribute("aria-pressed", String(picked.has(x.dataset.label))));
+            buttons.forEach((x) => (x.style.outline = picked.has(x.dataset.label) ? "2px solid var(--accent, #4f86ff)" : ""));
+            answers[q.question] = q.multiSelect ? [...picked] : option.label;
+          });
+          b.dataset.label = option.label; buttons.push(b); form.appendChild(b);
+        }
+        const other = document.createElement("input"); other.placeholder = "Or type your own answer"; other.maxLength = 500;
+        other.addEventListener("input", () => {
+          if (other.value.trim()) { picked.clear(); buttons.forEach((x) => (x.style.outline = "")); answers[q.question] = other.value.trim(); }
+          else delete answers[q.question];
+        });
+        form.appendChild(other);
+      }
+      const row = document.createElement("div"); row.className = "row"; row.style.justifyContent = "flex-start";
+      const go = document.createElement("button"); go.textContent = "Send answer";
+      go.addEventListener("click", () => {
+        const missing = (a.questions || []).filter((q) => !answers[q.question] || (Array.isArray(answers[q.question]) && !answers[q.question].length));
+        if (missing.length) { say("Answer every question first."); return; }
+        send(a, { answers }, card, "answer sent");
+      });
+      row.appendChild(go); form.appendChild(row); card.appendChild(form);
+    } else {
+      card.appendChild(block(kind === "plan" ? (a.plan || a.action) : a.action, kind === "plan" ? 320 : 160));
+      const note = document.createElement("input"); note.maxLength = 1000;
+      note.placeholder = kind === "plan" ? "What should change? (with Tell Claude what to change / No)" : "Optional: tell it why (with No)";
+      const choices = column(document.createElement("div"));
+      for (const option of a.options || []) {
+        const no = option.id === "deny" || option.id === "keep" || option.id === "change";
+        const b = document.createElement("button"); b.textContent = option.label; b.style.textAlign = "left"; b.style.whiteSpace = "normal";
+        if (no) b.className = "danger";
+        b.addEventListener("click", () => send(a, { decision: option.id, message: no ? note.value : "" }, card,
+          no ? "told no" : "approved"));
+        choices.appendChild(b);
+      }
+      card.append(choices, note);
+    }
+    box.appendChild(card);
+    if (!seenApprovals.has(a.id)) {  // new request: get the user's attention
+      seenApprovals.add(a.id);
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200]);
+      alertUntil = Date.now() + 8000;
+      if (active && !busy && !speaking) speakLocal(kind === "question" ? `${a.agent || "Claude Code"} is asking you a question.`
+        : kind === "plan" ? `${a.agent || "Claude Code"} wants you to approve its plan.`
+        : `${a.agent || "Claude Code"} wants to use ${a.tool}. Choose on your screen.`);
+    }
+  }
+}
+function renderClaudeCode(sessions) {
+  const box = $("claudeCode"); box.innerHTML = "";
+  if (!sessions.length) box.innerHTML = '<span class="muted">No Claude Code activity recorded yet.</span>';
+  const labels = { working: "Working", needs_you: "Needs you", idle: "Finished", quiet: "Quiet" };
+  let needs = false;
+  for (const s of sessions) {
+    const div = document.createElement("div"); div.className = "session";
+    const head = document.createElement("div"); head.className = "head";
+    const name = document.createElement("span"); name.className = "project"; name.textContent = s.project || "Claude Code";
+    const badge = document.createElement("span"); badge.className = "badge " + s.state; badge.textContent = labels[s.state] || s.state;
+    head.append(name, badge); div.appendChild(head);
+    const lines = [];
+    if (s.state === "needs_you") { needs = true; lines.push(["need", s.needs || "Waiting for you"]); }
+    if (s.prompt) lines.push(["line", "Task: " + s.prompt]);
+    if (s.state === "working" && s.tool) lines.push(["line", `Now: ${s.tool}${s.detail ? " — " + s.detail : ""}`]);
+    lines.push(["line", `${s.steps || 0} steps · updated ${ago(s.seconds_ago)}`]);
+    for (const [cls, text] of lines) { const l = document.createElement("div"); l.className = cls; l.textContent = text; div.appendChild(l); }
+    box.appendChild(div);
+    const key = s.session + "|" + s.needs + "|" + s.updated;
+    if (s.state === "needs_you" && !announcedNeeds.has(key)) {
+      announcedNeeds.add(key); alertUntil = Date.now() + 6000;
+      if (navigator.vibrate) navigator.vibrate([200, 100, 200, 100, 200]);
+      say(`Claude Code (${s.project}) needs you: ${s.needs}`);
+      if (active && !busy && !speaking) speakLocal(`Claude needs you on ${s.project}. ${s.needs}`);
+    }
+  }
+  $("ccCard").classList.toggle("alert", needs);
+  updateComposer(sessions);
+}
+
+// ------------------------------------------------------------ message a Claude Code session
+let ccSessions = [];
+const NEW_TASK = "__new__";
+function updateComposer(sessions) {
+  ccSessions = sessions;
+  $("ccForm").hidden = false;
+  const select = $("ccSession"), previous = select.value;
+  const wanted = sessions.map((s) => `${s.session}|${s.name || s.project}|${s.state}|${s.can_continue}`).join(",");
+  if (select.dataset.key !== wanted) {
+    select.dataset.key = wanted; select.innerHTML = "";
+    const labels = { working: "working", needs_you: "needs you", idle: "idle", quiet: "quiet" };
+    const fresh = document.createElement("option"); fresh.value = NEW_TASK;
+    fresh.textContent = "+ New task · Jarvis project (improve Jarvis)"; select.appendChild(fresh);
+    for (const s of sessions) {
+      const opt = document.createElement("option"); opt.value = s.session;
+      opt.textContent = `${s.name || s.project || "Claude Code"} [${s.session}] — ${labels[s.state] || s.state}`;
+      select.appendChild(opt);
+    }
+    if ([NEW_TASK, ...sessions.map((s) => s.session)].includes(previous)) select.value = previous;
+    else if (sessions.length) select.value = sessions[0].session;
+  }
+  composerButtons();
+}
+function chosenSession() { return ccSessions.find((s) => s.session === $("ccSession").value); }
+function composerButtons() {
+  const isNew = $("ccSession").value === NEW_TASK;
+  $("ccStart").hidden = !isNew;
+  if (isNew) {
+    $("ccLive").hidden = $("ccWait").hidden = $("ccCopy").hidden = true;
+    $("ccMessage").placeholder = "e.g. Make the gauges smaller and add a weather panel";
+    $("ccHint").textContent = "Starts a new Claude Code session in the Jarvis project to make this change. It follows the project's rules, runs the tests, asks you if it needs approval, and your phone rings when it's done.";
+    return;
+  }
+  $("ccMessage").placeholder = "e.g. Continue the work";
+  const s = chosenSession(); if (!s) return;
+  const live = s.state === "working" || s.state === "needs_you";
+  $("ccLive").hidden = !live; $("ccWait").hidden = live; $("ccCopy").hidden = live || !s.can_continue;
+  $("ccHint").textContent = live
+    ? "Goes into this same session as soon as Claude finishes its current reply."
+    : s.can_continue
+      ? "This session is idle. 'Continue now' carries on in the background with the full conversation. 'Deliver at next reply' waits until it next replies (after you type in it at the PC)."
+      : "This session is idle and was started in your home folder, which Claude Code never lets run in the background. Type in its window at the PC, or 'Deliver at next reply' to add this when it next replies. Tip: start Claude Code inside a project folder and Jarvis can message it even when idle.";
+}
+$("ccSession").addEventListener("change", composerButtons);
+async function ccSend(idleAction) {
+  const s = chosenSession(), message = $("ccMessage").value.trim();
+  if (!s || !message) { say("Choose a session and type a message."); return; }
+  const how = idleAction === "copy" ? "as a separate background copy, started now"
+            : idleAction === "wait" ? "into the same session at its next reply" : "into the same live session after its current reply";
+  if (!confirm(`Send to Claude Code · ${s.name || s.project} [${s.session}]\n${how}\n\nClaude Code can edit files and run commands on your PC.\n\nMessage:\n${message}`)) return;
+  const r = await post("claude/send", { session: s.session, message, idle_action: idleAction, confirmed: true });
+  const result = await r.json();
+  if (r.ok && result.ok) { $("ccMessage").value = ""; say(`Sent to ${s.name || s.project}: ${result.delivery}.`); }
+  else say(result.error || "Could not send.");
+  poll();
+}
+$("ccLive").addEventListener("click", () => ccSend(""));
+$("ccWait").addEventListener("click", () => ccSend("wait"));
+$("ccCopy").addEventListener("click", () => ccSend("copy"));
+$("ccStart").addEventListener("click", async () => {
+  const task = $("ccMessage").value.trim();
+  if (!task) { say("Describe what Jarvis should change."); return; }
+  if (!confirm(`Start a new Claude Code session in the Jarvis project?\nClaude Code will edit files and run commands to do this.\n\nTask:\n${task}`)) return;
+  const r = await post("claude/start", { task, confirmed: true }), result = await r.json();
+  if (r.ok && result.ok) { $("ccMessage").value = ""; say("Claude Code started on it. Watch this panel; your phone rings when it's done."); }
+  else say(result.error || "Could not start the task.");
+  poll();
+});
+
+async function poll() {
+  if (!signedIn) return;
+  try {
+    const r = await fetch("live", { credentials: "same-origin", cache: "no-store" });
+    if (r.status === 401) { check(); return; }
+    const live = await r.json(); render(live);
+    setTimeout(poll, live.busy || live.pending || live.stage ? 1000 : 2000);
+  } catch (err) { say("Connection problem: " + err.message); setTimeout(poll, 5000); }
+}
+
+async function decide(allow) {
+  if (!pendingId) return;
+  const r = await post("approve", { id: pendingId, allow });
+  $("approval").hidden = true;
+  say(r.ok ? (allow ? "Approved. Jarvis is continuing." : "Denied.") : "That approval had already expired.");
+  pendingId = null; poll();
+}
+$("allow").addEventListener("click", () => decide(true));
+$("deny").addEventListener("click", () => decide(false));
+
+// ============================================================ voice
+function downsample(buffer, inRate) {
+  if (inRate === RATE) { const out = new Int16Array(buffer.length); for (let i = 0; i < buffer.length; i++) { const v = Math.max(-1, Math.min(1, buffer[i])); out[i] = v < 0 ? v * 0x8000 : v * 0x7fff; } return out; }
+  const ratio = inRate / RATE, out = new Int16Array(Math.floor(buffer.length / ratio));
+  for (let i = 0; i < out.length; i++) {
+    const start = Math.floor(i * ratio), end = Math.min(buffer.length, Math.floor((i + 1) * ratio));
+    let sum = 0; for (let j = start; j < end; j++) sum += buffer[j];
+    const v = Math.max(-1, Math.min(1, sum / Math.max(1, end - start)));
+    out[i] = v < 0 ? v * 0x8000 : v * 0x7fff;
+  }
+  return out;
+}
+// Inside the Android app: its background "Hey Jarvis" listener hands the microphone over while this page uses it.
+function appMic(inUse) { try { if (window.JarvisApp) window.JarvisApp.micInUse(inUse); } catch (e) { /* not in the app */ } }
+async function startCall() {
+  if (active) return;
+  appMic(true);
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (err) { appMic(false); say("Microphone permission is needed: " + err.message); return; }
+  // Ask the browser for 16 kHz directly: its resampler is far cleaner than averaging samples ourselves.
+  try { ctx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE }); }
+  catch (e) { ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+  source = ctx.createMediaStreamSource(stream);
+  processor = ctx.createScriptProcessor(ctx.sampleRate > 24000 ? 4096 : 2048, 1, 1);
+  processor.onaudioprocess = (event) => {
+    if (busy || speaking) { micLevel = 0; preroll = []; return; }
+    const data = event.inputBuffer.getChannelData(0), ms = data.length / ctx.sampleRate * 1000;
+    let energy = 0; for (let i = 0; i < data.length; i++) energy += data[i] * data[i];
+    const rms = Math.sqrt(energy / data.length); micLevel = Math.min(1, rms * 12);
+    if (handsFree) {
+      const chunk = downsample(data, ctx.sampleRate);
+      if (!recording) noiseFloor += (rms - noiseFloor) * (rms < noiseFloor ? 0.2 : 0.02);  // follows quiet fast, noise slowly
+      if (rms > speechLevel()) {
+        speechMs += ms; silenceMs = 0;
+        // Keep the audio from just before speech started, so the first syllable isn't clipped.
+        if (!recording) { recording = true; chunks = preroll.slice(); }
+      } else if (recording) silenceMs += ms;
+      if (recording) chunks.push(chunk);
+      else { preroll.push(chunk); while (preroll.reduce((n, c) => n + c.length, 0) / RATE * 1000 > PREROLL_MS) preroll.shift(); }
+      const total = chunks.reduce((n, c) => n + c.length, 0) / RATE * 1000;
+      if (recording && (silenceMs > END_SILENCE || total > MAX_MS)) finish();
+    } else if (recording) chunks.push(downsample(data, ctx.sampleRate));
+  };
+  source.connect(processor); processor.connect(ctx.destination);
+  active = true; $("start").textContent = "In call"; $("start").setAttribute("aria-pressed", "true");
+  $("hangup").hidden = false;
+  $("coreHint").textContent = handsFree ? "JUST TALK · TAP CORE TO HANG UP" : "HOLD THE CORE TO TALK";
+  say("Channel open. Approvals appear as a card; your voice alone never approves.");
+}
+function showResult(result) {
+  const b = result.brain || {};
+  const tag = b.brain === "cloud"
+    ? `JARVIS · ☁ ${(b.label || b.model || "cloud").toUpperCase()} · ${(b.provider || "").toUpperCase()}`
+    : "JARVIS · ⌂ LOCAL";
+  add("you", "YOU"); add("", result.heard); add("jarvis", tag); add("", result.reply);
+  if (result.tools && result.tools.length) add("evidence", "EVIDENCE · " + result.tools.join(", "));
+}
+async function finish() {
+  recording = false;
+  const enough = speechMs >= MIN_SPEECH; speechMs = 0; silenceMs = 0;
+  if (!enough || !chunks.length) return;
+  const length = chunks.reduce((n, c) => n + c.length, 0), pcm = new Int16Array(length);
+  let offset = 0; for (const c of chunks) { pcm.set(c, offset); offset += c.length; } chunks = [];
+  busy = true; poll();
+  try {
+    const r = await fetch("turn?lang=" + $("lang").value, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: pcm.buffer });
+    const result = await r.json();
+    if (!r.ok) { say(result.error || "Request failed."); if (r.status === 401) check(); return; }
+    if (result.ignored === "not your voice") { say("Ignored: that didn't sound like you (voice lock is on)."); return; }
+    if (result.ignored === "background voice or noise" || result.ignored === "no speech") { say(""); return; }  // just noise: stay quiet
+    if (!result.heard) { say("I didn't catch that."); return; }
+    if (result.turn_id) shownTurns.add(result.turn_id);
+    showResult(result); busy = false;
+    await playReply(result);
+  } catch (err) { say("Connection problem: " + err.message); }
+  finally { busy = false; }
+}
+let currentAudio = null, playCtx = null;
+// The first sentence arrives with the reply; the rest is fetched while it plays (see speak_reply on the PC).
+async function playReply(result) {
+  const rest = result.more_audio
+    ? fetch("turn/audio?token=" + encodeURIComponent(result.more_audio), { credentials: "same-origin", cache: "no-store" })
+        .then((r) => r.ok ? r.json() : { audio: "" }).catch(() => ({ audio: "" }))
+    : null;
+  if (result.audio) await play(result.audio);
+  if (rest) { const more = await rest; if (more.audio) await play(more.audio); }
+}
+function b64ToArrayBuffer(b64) { const raw = atob(b64), out = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out.buffer; }
+
+// Play a reply through Web Audio so an AnalyserNode can measure its loudness for the core animation.
+async function play(b64) {
+  try {
+    playCtx = playCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (playCtx.state === "suspended") await playCtx.resume();
+    const buffer = await playCtx.decodeAudioData(b64ToArrayBuffer(b64));
+    const source = playCtx.createBufferSource(), analyser = playCtx.createAnalyser();
+    analyser.fftSize = 1024; analyser.smoothingTimeConstant = 0.2;
+    source.buffer = buffer; source.connect(analyser); analyser.connect(playCtx.destination);
+    const samples = new Float32Array(analyser.fftSize);
+    return await new Promise((resolve) => {
+      let running = true;
+      const done = () => { if (!running) return; running = false; speaking = false; voiceLive = false; voiceLevel = 0; currentAudio = null; resolve(); };
+      const meter = () => {
+        if (!running) return;
+        analyser.getFloatTimeDomainData(samples);
+        let energy = 0; for (let i = 0; i < samples.length; i++) energy += samples[i] * samples[i];
+        const target = Math.min(1, Math.sqrt(energy / samples.length) * 7);
+        voiceLevel += (target - voiceLevel) * (target > voiceLevel ? 0.55 : 0.12);  // fast attack, slow release
+        requestAnimationFrame(meter);
+      };
+      source.onended = done;
+      currentAudio = { pause: () => { try { source.stop(); } catch (_) {} done(); }, onended: done };
+      speaking = true; voiceLive = true; source.start(); meter();
+    });
+  } catch (err) {
+    // Fallback: plain audio element (the core then pulses with a generic rhythm).
+    return new Promise((resolve) => {
+      speaking = true; voiceLive = false;
+      const audio = new Audio("data:audio/wav;base64," + b64); currentAudio = audio;
+      const done = () => { speaking = false; currentAudio = null; resolve(); };
+      audio.onended = done; audio.onerror = done; audio.play().catch(done);
+    });
+  }
+}
+function speakLocal(text) {
+  if (!("speechSynthesis" in window) || !text) return false;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.onstart = () => { speaking = true; }; u.onend = u.onerror = () => { speaking = false; };
+  speechSynthesis.speak(u); return true;
+}
+$("typeForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const text = $("typed").value.trim();
+  if (!text || busy) return;
+  $("typed").value = ""; busy = true; poll();
+  try {
+    const r = await post("text", { text, lang: $("lang").value, speak: active });
+    const result = await r.json();
+    if (!r.ok) { say(result.error || "Request failed."); return; }
+    if (result.turn_id) shownTurns.add(result.turn_id);
+    showResult(result); busy = false;
+    await playReply(result);
+  } catch (err) { say("Connection problem: " + err.message); }
+  finally { busy = false; }
+});
+// quick-command chips: send a fixed command through the same path as typing
+document.querySelectorAll(".chip").forEach((chip) => chip.addEventListener("click", () => {
+  if (chip.dataset.action === "snapshot") {
+    $("screenBtn").click();
+    $("screenImg").closest("section").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+    return;
+  }
+  if (busy) { say("Jarvis is still working on the previous request."); return; }
+  $("typed").value = chip.dataset.cmd;
+  $("typeForm").requestSubmit();
+}));
+setInterval(() => {  // grey the AI chips out while Jarvis is busy
+  const working = busy || (lastLive && (lastLive.busy || lastLive.paused));
+  document.querySelectorAll(".chip[data-cmd]").forEach((chip) => { chip.disabled = Boolean(working); });
+}, 400);
+
+const coreEl = $("core");
+coreEl.addEventListener("pointerdown", () => { if (active && !handsFree && !busy) { recording = true; chunks = []; speechMs = MIN_SPEECH; } });
+coreEl.addEventListener("pointerup", () => { if (active && !handsFree && recording) finish(); });
+coreEl.addEventListener("click", () => {
+  if (speaking && currentAudio) { currentAudio.pause(); currentAudio.onended(); return; }
+  if (!active) startCall(); else if (handsFree) hangup();
+});
+coreEl.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); coreEl.click(); } });
+$("start").addEventListener("click", startCall);
+$("handsfree").addEventListener("click", () => {
+  handsFree = !handsFree; recording = false; chunks = [];
+  $("handsfree").textContent = handsFree ? "Hands-free" : "Hold to talk";
+  $("handsfree").setAttribute("aria-pressed", String(handsFree));
+  if (active) $("coreHint").textContent = handsFree ? "JUST TALK · TAP CORE TO HANG UP" : "HOLD THE CORE TO TALK";
+});
+async function hangup() {
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  if (ctx) ctx.close();
+  appMic(false);
+  active = false; recording = false; micLevel = 0;
+  $("start").textContent = "Start call"; $("start").setAttribute("aria-pressed", "false"); $("coreHint").textContent = "TAP THE CORE TO TALK";
+  $("hangup").hidden = true;
+  await post("hangup"); say("Channel closed. Status and controls stay available.");
+}
+$("hangup").addEventListener("click", hangup);
+
+// ============================================================ controls
+$("bannerUnlock").addEventListener("click", () => $("unlockBtn").click());
+// ---- switch Windows account (like Switch user): one button per account with a saved PIN, except the one on screen
+let switchKey = "";
+function renderSwitch(info) {
+  const others = (info.accounts || []).filter((name) => name.toLowerCase() !== String(info.on_screen || "").toLowerCase());
+  const key = others.join("|") + "/" + info.on_screen;
+  if (key === switchKey) return;
+  switchKey = key;
+  const row = $("switchRow"); row.innerHTML = ""; row.hidden = !others.length;
+  for (const name of others) {
+    const button = document.createElement("button");
+    button.textContent = "Switch to " + name;
+    button.addEventListener("click", async () => {
+      if (!confirm(`Switch the PC to ${name}? The current account stays signed in (its apps keep running).`)) return;
+      button.disabled = true; say(`Switching to ${name}… (about 10 seconds)`);
+      try {
+        const r = await post("control", { action: "switch", account: name, confirmed: true }), result = await r.json();
+        say(result.ok ? `Now on ${name}.` : "Switch failed: " + (result.detail || result.error || r.status));
+      } catch (err) { say("Switch problem: " + err.message); }
+      finally { button.disabled = false; poll(); }
+    });
+    row.appendChild(button);
+  }
+}
+$("unlockBtn").addEventListener("click", async () => {
+  if (!confirm("Unlock the PC with your saved PIN?")) return;
+  const button = $("unlockBtn"); button.disabled = true; say("Unlocking the PC…");
+  try {
+    const r = await post("control", { action: "unlock", confirmed: true }), result = await r.json();
+    say(result.ok ? "PC unlocked." : "Unlock failed: " + (result.detail || result.error || r.status));
+  } catch (err) { say("Unlock problem: " + err.message); }
+  finally { button.disabled = false; poll(); }
+});
+document.querySelectorAll("[data-control]").forEach((button) => button.addEventListener("click", async () => {
+  if (button.dataset.confirm && !confirm(button.dataset.confirm)) return;
+  const r = await post("control", { action: button.dataset.control }), result = await r.json();
+  say(r.ok ? `${button.textContent}: done` : (result.error || "Control failed.")); poll();
+}));
+let cloudOn = false, cloudKey = false, cloudState = {};
+// Cycle Local -> each available cloud brain (Groq, Claude Haiku/Sonnet, GPT Sol via proxy) -> Local.
+// ============================================================ voice lock (enrolment uses the call's mic settings)
+const ENROL_PHRASES = [
+  "Jarvis, what is my GPU temperature right now?",
+  "Open YouTube and play some Tamil songs for me, please.",
+  "ஜார்விஸ், இன்றைக்கு எனக்கு என்ன நினைவூட்டல்கள் இருக்கின்றன?",
+  "Remind me at six in the evening to check the build on my computer.",
+  "என் கணினியின் நினைவக பயன்பாடு எவ்வளவு என்று சொல்லு.",
+];
+let enrolIndex = 0, enrolRec = null;
+async function voiceRefresh() {
+  try {
+    const r = await fetch("voice", { credentials: "same-origin" }); if (!r.ok) return;
+    const v = await r.json();
+    $("voiceState").textContent = !v.enrolled
+      ? "Off. Teach Jarvis your voice so it ignores the TV and other people."
+      : v.lock ? `On: Jarvis only answers your voice (${v.clips} phrases recorded).`
+               : "Off: your voice is saved, but Jarvis answers anyone.";
+    $("voiceToggle").hidden = $("voiceReset").hidden = !v.enrolled;
+    $("voiceToggle").textContent = v.lock ? "Lock: On" : "Lock: Off";
+    $("voiceToggle").setAttribute("aria-pressed", String(!!v.lock));
+    $("voiceTeach").textContent = v.enrolled ? "Re-teach my voice" : "Teach my voice";
+  } catch (e) { /* offline: keep the last state */ }
+}
+function enrolShow() {
+  $("enrolStep").textContent = `Phrase ${enrolIndex + 1} of ${ENROL_PHRASES.length}: hold the phone the way you do on a call and just read it out. Jarvis notices when you finish.`;
+  $("enrolPhrase").textContent = ENROL_PHRASES[enrolIndex];
+  $("enrolRec").textContent = "Listening…"; $("enrolRec").disabled = true;
+}
+// Hands-free, like a real call (same microphone settings, distance and speech detection): a voiceprint recorded up
+// close with Record/Stop didn't match the same voice on hands-free calls (2026-11-23).
+async function enrolStart() {
+  appMic(true);
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  let ac; try { ac = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: RATE }); }
+  catch (e) { ac = new (window.AudioContext || window.webkitAudioContext)(); }
+  const src = ac.createMediaStreamSource(stream), proc = ac.createScriptProcessor(ac.sampleRate > 24000 ? 4096 : 2048, 1, 1);
+  const rec = { stream, ac, proc, parts: [], pre: [], speaking: false, voicedMs: 0, quietMs: 0, floor: 0.01, sending: false };
+  proc.onaudioprocess = (event) => {
+    if (rec.sending) return;
+    const data = event.inputBuffer.getChannelData(0), ms = data.length / ac.sampleRate * 1000;
+    let energy = 0; for (let i = 0; i < data.length; i++) energy += data[i] * data[i];
+    const rms = Math.sqrt(energy / data.length), chunk = downsample(data, ac.sampleRate);
+    if (!rec.speaking) rec.floor += (rms - rec.floor) * (rms < rec.floor ? 0.2 : 0.02);
+    const loud = rms > Math.max(0.035, rec.floor * 3);
+    if (loud) { rec.voicedMs += ms; rec.quietMs = 0; if (!rec.speaking) { rec.speaking = true; rec.parts = rec.pre.slice(); } }
+    else if (rec.speaking) rec.quietMs += ms;
+    if (rec.speaking) rec.parts.push(chunk);
+    else { rec.pre.push(chunk); while (rec.pre.length > 4) rec.pre.shift(); }
+    const total = rec.parts.reduce((n, c) => n + c.length, 0) / RATE * 1000;
+    if (rec.speaking && (rec.quietMs > 1100 || total > 12000)) {
+      if (rec.voicedMs >= 1200) enrolSend(rec);
+      else { rec.speaking = false; rec.voicedMs = 0; rec.quietMs = 0; rec.parts = []; }  // a cough or a click
+    }
+  };
+  src.connect(proc); proc.connect(ac.destination);
+  enrolRec = rec;
+}
+function enrolClose() {
+  if (!enrolRec) return;
+  const { stream, ac, proc } = enrolRec; enrolRec = null;
+  try { proc.disconnect(); } catch (e) { /* already closed */ }
+  stream.getTracks().forEach((t) => t.stop()); ac.close();
+  appMic(false);
+}
+async function enrolSend(rec) {
+  rec.sending = true;
+  const length = rec.parts.reduce((n, c) => n + c.length, 0), pcm = new Int16Array(length);
+  let offset = 0; for (const c of rec.parts) { pcm.set(c, offset); offset += c.length; }
+  $("enrolRec").textContent = "Checking…";
+  try {
+    const r = await fetch("voice/enroll?index=" + enrolIndex, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/octet-stream" }, body: pcm.buffer });
+    const result = await r.json();
+    if (!r.ok) { $("enrolStep").textContent = (result.error || "That didn't work.") + " Read the same phrase again."; }
+    else {
+      enrolIndex += 1;
+      if (enrolIndex >= ENROL_PHRASES.length) {
+        enrolClose();
+        const saved = await post("voice/save");
+        const info = await saved.json();
+        $("enrol").hidden = true; $("voiceButtons").hidden = false;
+        say(saved.ok ? "Voice lock is on. Jarvis now answers only your voice." : (info.error || "Couldn't save your voice."));
+        voiceRefresh();
+        return;
+      }
+      enrolShow();
+    }
+  } catch (err) { $("enrolStep").textContent = "Connection problem: " + err.message; }
+  rec.speaking = false; rec.voicedMs = 0; rec.quietMs = 0; rec.parts = []; rec.pre = []; rec.sending = false;
+  $("enrolRec").textContent = "Listening…";
+}
+$("voiceTeach").addEventListener("click", async () => {
+  if (active) { say("Hang up the call first, then teach Jarvis your voice."); return; }
+  enrolIndex = 0; $("enrol").hidden = false; $("voiceButtons").hidden = true; enrolShow();
+  try { await enrolStart(); } catch (err) { $("enrolStep").textContent = "Microphone permission is needed: " + err.message; }
+});
+$("enrolCancel").addEventListener("click", () => {
+  enrolClose();
+  $("enrol").hidden = true; $("voiceButtons").hidden = false;
+});
+$("voiceToggle").addEventListener("click", async () => {
+  const on = $("voiceToggle").getAttribute("aria-pressed") !== "true";
+  const r = await post("voice/lock", { action: on ? "on" : "off" }); if (!r.ok) say((await r.json()).error || "Failed.");
+  voiceRefresh();
+});
+$("voiceReset").addEventListener("click", async () => {
+  if (!confirm("Forget your saved voice and turn the voice lock off?")) return;
+  await post("voice/lock", { action: "reset" }); voiceRefresh();
+});
+$("brainBtn").addEventListener("click", async () => {
+  const options = cloudState.options || [];
+  const order = ["local", ...options.map((o) => o.id)];
+  const current = cloudOn ? cloudState.current : "local";
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  const choice = options.find((o) => o.id === next);
+  if (choice && !cloudOn && !confirm(`Use ${choice.label} (${choice.vendor}) as the cloud brain?\n\nOnly requests with no personal data go to the cloud (system stats, web search, general questions). Files, screen, phone, contacts, messages, memory, reminders and Claude Code sessions always stay on this PC. Every cloud reply is tagged ☁.`)) return;
+  const r = await post("control", { action: "brain_set", target: next }), result = await r.json();
+  say(r.ok ? (next === "local" ? "Brain: local only. Nothing leaves the PC." : `Brain: ${choice.label} (${choice.vendor}) for non-personal requests.`) : (result.error || "Failed."));
+  poll();
+});
+$("scopeBtn").addEventListener("click", async () => {
+  const toAll = cloudState.scope !== "all";
+  if (toAll && !confirm(`Let ${cloudState.label || "the cloud brain"} handle every request?\n\nIt will also see personal things: file names and contents it reads, window and screen text, reminders, messages and Claude Code sessions, plus your conversation from now on (earlier conversation stays on this PC). Approvals still work the same, and you can switch back any time.`)) return;
+  const r = await post("control", { action: "scope_set", scope: toAll ? "all" : "safe", confirmed: toAll }), result = await r.json();
+  say(r.ok ? (toAll ? `${cloudState.label || "Cloud"} now handles every request.` : "Privacy guard on: personal requests stay on this PC.") : (result.error || "Failed."));
+  poll();
+});
+$("wakeBtn").addEventListener("click", async () => {
+  const on = $("wakeBtn").getAttribute("aria-pressed") !== "true";
+  const r = await post("control", { action: "wake_set", on });
+  say(r.ok ? (on ? 'Wake word on: start with "Hey Jarvis". Saying just "Hey Jarvis" works too, then your request.' : "Wake word off: Jarvis answers any clear speech.") : "Failed.");
+  poll();
+});
+// ---- paired devices (v2 2.8): list with last-seen, remove one
+async function loadDevices() {
+  const list = $("deviceList");
+  try {
+    const r = await fetch("app/devices", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) return;
+    const { devices } = await r.json();
+    list.replaceChildren();
+    if (!devices.length) { const li = document.createElement("li"); li.className = "muted"; li.textContent = "No phones paired."; list.append(li); return; }
+    for (const device of devices) {
+      const li = document.createElement("li"), label = document.createElement("span"), remove = document.createElement("button");
+      li.className = "row"; li.style.justifyContent = "space-between"; li.style.margin = "4px 0";
+      label.textContent = `${device.name} · last seen ${device.last_seen ? device.last_seen.replace("T", " ").slice(0, 16) : "never"}`;
+      remove.textContent = "Remove";
+      remove.addEventListener("click", async () => {
+        if (!confirm(`Sign out "${device.name}"? It will need the PIN to connect again.`)) return;
+        const reply = await post("app/devices/revoke", { id: device.id });
+        say(reply.ok ? `${device.name} is signed out.` : "Couldn't remove it."); loadDevices();
+      });
+      li.append(label, remove); list.append(li);
+    }
+  } catch (_) { /* offline: try again next time the tab opens */ }
+}
+setTimeout(loadDevices, 0);
+
+// ---- phone layout: one screen per tab with a bottom navigation bar (the Android app and narrow screens)
+// Every section must be listed here: one that isn't would show on every tab (the Jarvis Connect sections did,
+// 2026-11-28). tests/test_phone_page.py checks the list against the page.
+const TAB_OF = { "Jarvis core": "home", "Conversation": "home", "PC screen": "screen", "Claude Code": "agents",
+  "Codex": "agents", "What Jarvis is doing": "agents", "PC systems": "pc", "Controls": "pc", "PC files": "pc",
+  "Clipboard": "pc", "Phone and PC": "pc", "Voice lock": "settings", "Call alerts": "settings",
+  "Phone brain": "settings", "Paired devices": "settings", "This phone": "settings",
+  "Phone notifications on the PC": "settings", "Phone screen on the PC": "settings" };
+// Only inside the Android app (its window adds window.JarvisPhone): open the phone's own mode (key, phone control).
+if (window.JarvisPhone) {
+  $("phoneModeCard").hidden = false;
+  $("phoneModeOpen").addEventListener("click", () => window.JarvisPhone.openPhoneMode());
+}
+let currentTab = "home";
+const phoneLayout = () => /[?&]app=1/.test(location.search) || matchMedia("(max-width:760px)").matches;
+function showTab(name, remember = true) {
+  if (!TAB_OF || !document.body.classList.contains("tabbed")) return;
+  if (currentTab === "screen" && name !== "screen" && liveOn && !fullOn) setLive(false, "Live view paused while you're on another tab.");
+  currentTab = name;
+  document.querySelectorAll("[data-tab]").forEach((panel) => {
+    const on = panel.dataset.tab === name;
+    panel.classList.toggle("tab-on", on);
+    if (on) { panel.classList.remove("tab-enter"); void panel.offsetWidth; panel.classList.add("tab-enter"); }
+  });
+  document.querySelectorAll("#tabBar button").forEach((button) => button.setAttribute("aria-selected", String(button.dataset.go === name)));
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new Event("resize"));  // the core's canvas sizes itself to its now-visible panel
+  try { localStorage.setItem("jarvisTab", name); } catch (_) {}
+  if (name === "screen" && !liveOn && signedIn && !lastLive?.locked) setLive(true);  // the Screen tab shows the PC right away
+  if (remember && history.state?.tab !== name) history.pushState({ tab: name }, "");  // Android Back = previous tab
+}
+function setupTabs() {
+  document.querySelectorAll("main .panel[aria-label]").forEach((panel) => {
+    // An unlisted section goes to Settings rather than onto every tab.
+    panel.dataset.tab = TAB_OF[panel.getAttribute("aria-label")] || "settings";
+  });
+  const apply = () => {
+    const on = phoneLayout();
+    document.body.classList.toggle("tabbed", on); $("tabBar").hidden = !on;
+    if (on) showTab(currentTab, false);
+  };
+  let saved = "home";
+  try { saved = localStorage.getItem("jarvisTab") || "home"; } catch (_) {}
+  currentTab = ["home", "screen", "agents", "pc", "settings"].includes(saved) ? saved : "home";
+  history.replaceState({ tab: currentTab }, "");
+  $("tabBar").addEventListener("click", (e) => { const b = e.target.closest("button[data-go]"); if (b) showTab(b.dataset.go); });
+  window.addEventListener("popstate", (e) => { if (e.state?.tab) showTab(e.state.tab, false); });
+  matchMedia("(max-width:760px)").addEventListener("change", apply);
+  apply();
+}
+// After the whole script has run: showTab uses the live view's state, declared further down (calling it here
+// directly stopped the page on "INITIALIZING" when the app reopened on the Screen tab, 2026-11-25).
+setTimeout(setupTabs, 0);
+// Snapshot from the quick commands opens the Screen tab to show it.
+document.querySelector('.chip[data-action="snapshot"]')?.addEventListener("click", () => showTab("screen"));
+
+// Offer the Android app in a phone browser (not inside the app itself, which opens this page with ?app=1).
+$("appLink").hidden = !/Android/i.test(navigator.userAgent) || /[?&]app=1/.test(location.search) || /; wv\)/.test(navigator.userAgent);
+let awakeOn = false;
+$("awakeBtn").addEventListener("click", async () => {
+  const r = await post("control", { action: awakeOn ? "keep_awake_off" : "keep_awake_on" }), result = await r.json();
+  say(r.ok ? (result.keep_awake.on ? "The PC will stay awake for 4 hours." : "Keep awake is off.") : (result.error || "Failed.")); poll();
+});
+$("resume").addEventListener("click", async () => { const r = await post("control", { action: "resume" }); say(r.ok ? "Jarvis resumed." : "Resume failed."); poll(); });
+$("stop").addEventListener("click", async () => {
+  const r = await post("stop");
+  say(r.ok ? "Emergency stop engaged. Tap Resume when you're ready." : "Stop failed. Use the dashboard or tray."); poll();
+});
+
+// ============================================================ visual feed
+const LIVE_LIMIT_MS = 15 * 60 * 1000, LIVE_GAP_MS = 150;
+let liveOn = false, liveStarted = 0, liveFrames = [], liveTimer = null;
+async function paintBlob(blob) {  // one whole picture onto the canvas
+  const bitmap = await createImageBitmap(blob), canvas = $("screenImg");
+  if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) { canvas.width = bitmap.width; canvas.height = bitmap.height; }
+  canvas.getContext("2d").drawImage(bitmap, 0, 0); bitmap.close();
+}
+async function fetchFrame(live) {
+  const quality = $("liveQuality").value;
+  const url = "screen" + (live ? `?live=1${quality ? "&q=" + quality : ""}&t=${Date.now()}` : "");
+  const r = await fetch(url, { credentials: "same-origin", cache: "no-store" });
+  if (!r.ok) {
+    let reason = `error ${r.status}`;
+    try { reason = (await r.json()).error || reason; } catch (_) {}
+    if (r.status === 401) check();
+    throw new Error(reason);
+  }
+  $("screenWrap").hidden = false;
+  const blob = await r.blob();
+  await paintBlob(blob); $("screenImg").hidden = false;
+  return blob.size;
+}
+// AnyDesk-style (2026-11-26): a WebSocket sends only the changed parts of the screen; every message is acknowledged,
+// so frames never pile up on a slow link (the old MJPEG stream fell seconds behind), and the PC lowers the picture
+// size when the phone's link is slow. Falls back to fetching one picture at a time.
+let liveSocket = null, liveChain = Promise.resolve(), liveBytes = [];
+const LEVEL_NAMES = ["FULL HD · SHARP", "FULL HD", "FULL HD · FAST", "HD+", "HD", "MEDIUM", "LOW"];
+function stopSocket() {
+  if (liveSocket) { const s = liveSocket; liveSocket = null; s.onclose = null; try { s.close(); } catch (_) {} }
+  stopDecoder(); videoMonitor = null;
+}
+// Remote desktop v2 (Jarvis Connect C3): the screen as H.264 video, decoded here with WebCodecs (hardware decoding
+// where the phone has it). Every frame is acknowledged as soon as it reaches the decoder (a hardware decoder may hold
+// a few before showing any), so the PC never runs ahead. After any decoder problem, frames are skipped until the next
+// keyframe, which is asked for. Falls back to the tile stream when the phone can't decode it or the PC says so (4010).
+let liveDecoder = null, videoMonitor = null, videoCodec = "", videoWaitKey = true, videoStamp = 0, videoInfo = "";
+const PROFILE_NAMES = { high: "SHARP 60", balanced: "BALANCED 30", low: "FAST 720p", saver: "DATA SAVER" };
+function stopDecoder() {
+  if (liveDecoder) { try { liveDecoder.close(); } catch (_) {} }
+  liveDecoder = null; videoCodec = ""; videoWaitKey = true;
+}
+function videoSupported() { return !!(window.VideoDecoder && window.EncodedVideoChunk && window.WebSocket); }
+function newDecoder(socket) {
+  const canvas = $("screenImg"), ctx = canvas.getContext("2d");
+  return new VideoDecoder({
+    output: (frame) => {
+      if (canvas.width !== frame.displayWidth || canvas.height !== frame.displayHeight) {
+        canvas.width = frame.displayWidth; canvas.height = frame.displayHeight;
+      }
+      ctx.drawImage(frame, 0, 0); frame.close();
+      const now = performance.now(); liveFrames.push(now); liveFrames = liveFrames.filter((t) => now - t < 3000);
+    },
+    error: () => {  // skip to the next keyframe
+      videoWaitKey = true; videoCodec = "";
+      if (socket.readyState === 1) socket.send("key");
+    },
+  });
+}
+function startVideo(quality) {
+  const monitor = $("liveMonitor").value || "0";
+  const url = new URL(`screen/video?q=${quality || "balanced"}&m=${monitor}`, location.href);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; liveSocket = socket;
+  let got = false;
+  socket.onmessage = (event) => {
+    got = true;
+    const data = event.data;
+    liveChain = liveChain.then(async () => {
+      if (liveSocket !== socket) return;
+      const view = new DataView(data), size = view.getUint32(0);
+      const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size)));
+      const payload = new Uint8Array(data, 4 + size);
+      const now = performance.now();
+      liveBytes.push([now, data.byteLength]); liveBytes = liveBytes.filter((x) => now - x[0] < 3000);
+      if (head.type === "hello") {
+        videoMonitor = head.monitor;
+        const pick = $("liveMonitor");
+        pick.innerHTML = head.monitors.map((m) => `<option value="${m.index}">Monitor ${m.index + 1}${m.primary ? " (main)" : ""} · ${m.w}×${m.h}</option>`).join("");
+        pick.value = String(head.monitor); pick.hidden = head.monitors.length < 2;
+        return;
+      }
+      if (head.type !== "frame") { showVideoInfo(head); return; }
+      if (head.key) {
+        const config = { codec: head.codec, codedWidth: head.w, codedHeight: head.h, optimizeForLatency: true };
+        const shape = `${head.codec} ${head.w}x${head.h}`;  // a new profile or monitor: configure again
+        if (!liveDecoder || liveDecoder.state === "closed" || shape !== videoCodec) {
+          const check = await VideoDecoder.isConfigSupported(config).catch(() => ({ supported: false }));
+          if (!check.supported) { say("This phone can't play the video stream; using pictures."); fallbackToTiles(); return; }
+          stopDecoder(); liveDecoder = newDecoder(socket); liveDecoder.configure(config); videoCodec = shape;
+        }
+        videoWaitKey = false;
+      }
+      if (!videoWaitKey && liveDecoder && liveDecoder.state === "configured") {
+        liveDecoder.decode(new EncodedVideoChunk({ type: head.key ? "key" : "delta", timestamp: (videoStamp += 33333), data: payload }));
+        // Ack on submit; if the decoder queue is building up, wait for it to take one first.
+        if (liveDecoder.decodeQueueSize > 4) await new Promise((done) => liveDecoder.addEventListener("dequeue", done, { once: true }));
+      }
+      if (socket.readyState === 1) socket.send("ack");
+      videoInfo = `H.264 · ${head.encoder === "h264_nvenc" ? "NVENC" : head.encoder === "h264_qsv" ? "QUICK SYNC" : "x264"} · ${PROFILE_NAMES[head.profile] || head.profile}`;
+      showVideoInfo(head);
+    }).catch(() => { videoWaitKey = true; if (socket.readyState === 1) { socket.send("ack"); socket.send("key"); } });
+  };
+  socket.onclose = (event) => {
+    if (liveSocket !== socket || !liveOn) return;
+    liveSocket = null; stopDecoder();
+    if (event.code === 4010) { fallbackToTiles(); return; }
+    if (event.code === 4000) { setLive(false, event.reason || "Live view stopped."); return; }
+    if (event.code === 4401) { check(); setLive(false, "Sign in again to watch live."); return; }
+    if (event.code === 4403) { setLive(false, event.reason || "This device can't see the PC screen."); return; }
+    if (!got) { fallbackToTiles(); return; }
+    $("liveInfo").textContent = "● RECONNECTING";
+    liveTimer = setTimeout(() => { if (liveOn) startVideo($("liveQuality").value); }, 1500);
+  };
+}
+function showVideoInfo(head) {
+  const now = performance.now(), rate = liveBytes.reduce((sum, x) => sum + x[1], 0) / 3 / 1024;
+  $("liveInfo").textContent = `${privacyOn ? "🔒 PRIVATE · " : ""}● LIVE ${(liveFrames.filter((t) => now - t < 3000).length / 3).toFixed(0)} FPS · ${Math.round(rate)} KB/S · ${videoInfo} · ${head.lag ?? 0} MS`;
+}
+function fallbackToTiles() {
+  if (liveSocket) { const old = liveSocket; liveSocket = null; old.onclose = null; try { old.close(); } catch (_) {} }
+  stopDecoder(); videoMonitor = null; $("liveMonitor").hidden = true;
+  const quality = $("liveQuality").value;
+  if (liveOn) startSocket(quality === "saver" ? "low" : quality);  // the picture stream's lightest is "low"
+}
+function startSocket(quality) {
+  const url = new URL("screen/ws" + (quality ? "?q=" + quality : ""), location.href);
+  url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+  const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; liveSocket = socket;
+  let got = false;
+  socket.onmessage = (event) => {
+    got = true;
+    const data = event.data;
+    liveChain = liveChain.then(async () => {  // in order: a tile must never be painted under an older one
+      const view = new DataView(data), size = view.getUint32(0);
+      const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size)));
+      let offset = 4 + size;
+      const parts = head.tiles.map((t) => { const b = new Blob([new Uint8Array(data, offset, t[4])], { type: "image/jpeg" }); offset += t[4]; return b; });
+      const bitmaps = await Promise.all(parts.map((b) => createImageBitmap(b)));
+      const canvas = $("screenImg"), ctx = canvas.getContext("2d");
+      const w = head.w || (bitmaps[0] && bitmaps[0].width), h = head.h || (bitmaps[0] && bitmaps[0].height);
+      if (w && (canvas.width !== w || canvas.height !== h)) { canvas.width = w; canvas.height = h; }
+      head.tiles.forEach((t, i) => { ctx.drawImage(bitmaps[i], t[0], t[1]); bitmaps[i].close(); });
+      if (socket.readyState === 1) socket.send("ack");
+      const now = performance.now();
+      if (head.tiles.length) liveFrames.push(now);
+      liveBytes.push([now, data.byteLength]);
+      liveFrames = liveFrames.filter((t) => now - t < 3000); liveBytes = liveBytes.filter((x) => now - x[0] < 3000);
+      const rate = liveBytes.reduce((sum, x) => sum + x[1], 0) / 3 / 1024;
+      $("liveInfo").textContent = `● LIVE ${(liveFrames.length / 3).toFixed(1)} FPS · ${Math.round(rate)} KB/S · ${LEVEL_NAMES[head.level] || ""} · ${head.lag} MS`;
+    }).catch(() => { if (socket.readyState === 1) socket.send("full"); });
+  };
+  socket.onclose = (event) => {
+    if (liveSocket !== socket || !liveOn) return;
+    liveSocket = null;
+    if (event.code === 4000) { setLive(false, event.reason || "Live view stopped."); return; }
+    if (event.code === 4401) { check(); setLive(false, "Sign in again to watch live."); return; }
+    if (event.code === 4403) { setLive(false, event.reason || "This device can't see the PC screen."); return; }
+    if (!got) { say("Live stream unavailable; using frame-by-frame."); liveLoop(); return; }
+    $("liveInfo").textContent = "● RECONNECTING";
+    liveTimer = setTimeout(() => { if (liveOn) startSocket($("liveQuality").value); }, 1500);
+  };
+}
+function setLive(on, reason) {
+  liveOn = on; clearTimeout(liveTimer);
+  $("liveBtn").textContent = on ? "Stop feed" : "Watch live";
+  $("liveBtn").setAttribute("aria-pressed", String(on)); $("liveInfo").hidden = !on;
+  stopSocket();
+  if (on) {
+    liveStarted = Date.now(); liveFrames = []; liveBytes = []; $("screenWrap").hidden = false; $("screenImg").hidden = false;
+    $("liveInfo").textContent = "● CONNECTING…";
+    if (videoSupported()) startVideo($("liveQuality").value);
+    else if (window.WebSocket && window.createImageBitmap) startSocket($("liveQuality").value); else liveLoop();
+    say("Visual feed live. Turn on Control to click and type on the PC.");
+  } else if (reason) say(reason);
+}
+async function liveLoop() {
+  if (!liveOn) return;
+  if (Date.now() - liveStarted > LIVE_LIMIT_MS) { setLive(false, "Live view stopped after 15 minutes. Tap Watch live to continue."); return; }
+  const started = performance.now();
+  try {
+    const size = await fetchFrame(true), now = performance.now();
+    liveFrames.push(now); liveFrames = liveFrames.filter((t) => now - t < 3000);
+    $("liveInfo").textContent = `● LIVE ${(liveFrames.length / 3).toFixed(1)} FPS · ${Math.round(size / 1024)} KB · ${Math.round(now - started)} MS`;
+    liveTimer = setTimeout(liveLoop, LIVE_GAP_MS);
+  } catch (err) {
+    if (/allowed/i.test(err.message)) { setLive(false, err.message); return; }  // refused by permission: stop, say why
+    $("liveInfo").textContent = "● RECONNECTING"; say("Live view problem: " + err.message); liveTimer = setTimeout(liveLoop, 2000);
+  }
+}
+$("liveBtn").addEventListener("click", () => setLive(!liveOn, "Live view stopped."));
+// ============================================================ PC files (Jarvis Connect C5)
+// Folders the owner shared at the PC. Names come from the PC, so they only ever go in as text (never HTML): this
+// window has the app's bridges. Downloads are attachments; uploads go in chunks and resume after a dropped link.
+const files = { shares: [], share: null, path: "", write: false };
+function fileUrl(kind, params) { return `api/v1/connect/files/${kind}?` + new URLSearchParams(params); }
+function fileSay(text) { $("fileStatus").textContent = text; }
+function sizeText(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n + " B"; }
+async function filesInit() {
+  try {
+    const r = await fetch("api/v1/connect/files", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) { $("filesCard").hidden = true; return; }
+    files.shares = (await r.json()).shares.filter((s) => s.available);
+    $("filesCard").hidden = files.shares.length === 0;
+    const pick = $("fileShare"); pick.textContent = "";
+    for (const share of files.shares) {
+      const option = document.createElement("option"); option.value = share.id;
+      option.textContent = share.name + (share.write ? "" : " (read-only)"); pick.appendChild(option);
+    }
+    if (files.shares.length) openShare(files.share && files.shares.some((s) => s.id === files.share) ? files.share : files.shares[0].id);
+  } catch (_) {}
+}
+function openShare(id) {
+  const share = files.shares.find((s) => s.id === id); if (!share) return;
+  files.share = id; files.write = share.write; files.path = ""; $("fileShare").value = id;
+  $("fileNewFolder").hidden = $("fileUploadLabel").hidden = !share.write;
+  listFiles();
+}
+function fileRow(item, path) {
+  const li = document.createElement("li"); li.className = "note-row"; li.style.cursor = "pointer";
+  const label = document.createElement("div");
+  const name = document.createElement("p"); name.textContent = (item.dir ? "📁 " : "📄 ") + item.name;
+  const meta = document.createElement("span"); meta.className = "muted small";
+  meta.textContent = item.dir ? "folder" : `${sizeText(item.size)}${item.cloud ? " · online-only (OneDrive fetches it first)" : ""}` + (path ? ` · ${path}` : "");
+  label.append(name, meta); li.appendChild(label);
+  const full = path || (files.path ? files.path + "/" + item.name : item.name);
+  if (item.dir) { li.addEventListener("click", () => { files.path = full; listFiles(); }); return li; }
+  const actions = document.createElement("div"); actions.className = "row";
+  const add = (text, fn) => { const b = document.createElement("button"); b.className = "small-button"; b.textContent = text; b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); actions.appendChild(b); };
+  add("Download", () => {
+    const url = fileUrl("download", { share: files.share, path: full });
+    // In the Jarvis app a link's download attribute does nothing (WebView): the app downloads it (found on the phone).
+    if (window.JarvisApp && window.JarvisApp.download) { window.JarvisApp.download(url, item.name); fileSay(`Downloading ${item.name}…`); return; }
+    const a = document.createElement("a"); a.href = url; a.download = item.name; document.body.appendChild(a); a.click(); a.remove();
+  });
+  add("Preview", () => previewFile(full));
+  if (files.write) {
+    add("Rename", async () => { const to = prompt("New name", item.name); if (to && to !== item.name) await fileChange({ op: "rename", path: full, name: to }); });
+    add("Delete", async () => { if (confirm(`Move "${item.name}" to the PC's Recycle Bin?`)) await fileChange({ op: "delete", path: full, confirmed: true }); });
+  }
+  li.appendChild(actions);
+  return li;
+}
+async function listFiles() {
+  $("filePreview").hidden = true; fileSay("Loading…");
+  $("filePath").textContent = "/" + files.path;
+  const r = await fetch(fileUrl("list", { share: files.share, path: files.path }), { credentials: "same-origin", cache: "no-store" });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) { fileSay(data.error || "error " + r.status); return; }
+  const list = $("fileList"); list.textContent = "";
+  for (const item of data.items) if (!item.hidden) list.appendChild(fileRow(item, ""));
+  fileSay(`${data.items.length} item(s)${data.truncated ? " (first 2000)" : ""}`);
+}
+async function previewFile(path) {
+  const r = await fetch(fileUrl("preview", { share: files.share, path }), { credentials: "same-origin", cache: "no-store" });
+  const box = $("filePreview"); box.textContent = ""; box.hidden = false;
+  if (!r.ok) { box.textContent = "No preview."; return; }
+  if ((r.headers.get("content-type") || "").startsWith("image/jpeg")) {
+    const img = document.createElement("img"); img.style.maxWidth = "100%"; img.src = URL.createObjectURL(await r.blob()); box.appendChild(img); return;
+  }
+  const data = await r.json();
+  const pre = document.createElement("pre"); pre.style.whiteSpace = "pre-wrap"; pre.style.maxHeight = "300px"; pre.style.overflow = "auto";
+  pre.textContent = data.kind === "text" ? data.text + (data.truncated ? "\n…" : "") : "No preview for this kind of file."; box.appendChild(pre);
+}
+async function fileChange(body) {
+  const r = await post("api/v1/connect/files/change", { share: files.share, ...body });
+  const data = await r.json().catch(() => ({}));
+  fileSay(r.ok ? "Done." : (data.error || "error " + r.status));
+  if (r.ok) listFiles();
+}
+async function uploadOne(file) {
+  const start = await post("api/v1/connect/files/upload", { share: files.share, dir: files.path, name: file.name, size: file.size });
+  const begun = await start.json().catch(() => ({}));
+  if (!start.ok) { fileSay(`${file.name}: ${begun.error || "error " + start.status}`); return; }
+  const CHUNK = 4 * 1024 * 1024; let offset = begun.offset || 0, failures = 0;  // a retry of the same file resumes
+  const giveUp = async (why) => { await post(`api/v1/connect/files/upload/${begun.id}/cancel`, {}).catch(() => {}); fileSay(why); };
+  while (offset < file.size) {
+    try {
+      const r = await fetch(`api/v1/connect/files/upload/${begun.id}/chunk?offset=${offset}`, { method: "POST", credentials: "same-origin",
+        headers: { "Content-Type": "application/octet-stream" }, body: file.slice(offset, offset + CHUNK) });
+      const data = await r.json().catch(() => ({}));
+      if (r.status === 409 && typeof data.offset === "number") { offset = data.offset; continue; }  // resume where the PC is
+      if (!r.ok) { await giveUp(`${file.name}: ${data.error || "error " + r.status}`); return; }
+      offset = data.offset; failures = 0;
+      fileSay(`Uploading ${file.name}: ${Math.floor(offset * 100 / Math.max(1, file.size))}%`);
+    } catch (_) {
+      if (++failures > 5) { fileSay(`${file.name}: the connection keeps dropping. Upload it again later: it continues where it stopped.`); return; }
+      await new Promise((done) => setTimeout(done, 1500 * failures));
+      const st = await fetch(`api/v1/connect/files/upload/${begun.id}`, { credentials: "same-origin" }).then((x) => x.json()).catch(() => null);
+      if (st && typeof st.offset === "number") offset = st.offset;
+    }
+  }
+  const finish = await post(`api/v1/connect/files/upload/${begun.id}/finish`, { conflict: "rename" });
+  const done = await finish.json().catch(() => ({}));
+  if (!finish.ok) { await giveUp(`${file.name}: ${done.error || "error " + finish.status}`); return; }
+  fileSay(`${done.name} uploaded (${sizeText(done.size)}, size checked; SHA-256 ${String(done.sha256).slice(0, 12)}…)`);
+}
+$("fileShare").addEventListener("change", (e) => openShare(e.target.value));
+$("fileUp").addEventListener("click", () => { if (files.path) { files.path = files.path.split("/").slice(0, -1).join("/"); listFiles(); } });
+$("fileNewFolder").addEventListener("click", async () => { const name = prompt("Folder name"); if (name) await fileChange({ op: "mkdir", path: files.path, name }); });
+$("fileUpload").addEventListener("change", async (e) => { for (const file of e.target.files) await uploadOne(file); e.target.value = ""; listFiles(); });
+let fileSearchTimer = null;
+$("fileSearch").addEventListener("input", (e) => {
+  clearTimeout(fileSearchTimer);
+  const q = e.target.value.trim();
+  fileSearchTimer = setTimeout(async () => {
+    if (q.length < 2) { listFiles(); return; }
+    const r = await fetch(fileUrl("search", { share: files.share, path: files.path, q }), { credentials: "same-origin", cache: "no-store" });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) { fileSay(data.error || "error " + r.status); return; }
+    const list = $("fileList"); list.textContent = "";
+    for (const item of data.items) list.appendChild(fileRow(item, item.path));
+    fileSay(`${data.items.length} found${data.truncated ? " (first 200)" : ""}`);
+  }, 350);
+});
+filesInit();
+// "This phone" (the app's native settings screen, launch brief C5): only in an app version that has it.
+if (window.JarvisApp && window.JarvisApp.openThisPhone) {
+  $("thisPhoneCard").hidden = false;
+  $("thisPhoneOpen").addEventListener("click", () => window.JarvisApp.openThisPhone());
+}
+function setSwitch(el, label, on) {
+  el.textContent = label;
+  el.setAttribute("role", "switch");
+  el.setAttribute("aria-checked", String(!!on));
+  el.classList.add("switch");
+}
+// ---- Phone notifications on the PC (Connect C6): only in the Jarvis app on the phone (the switch lives there)
+function notifyRefresh() {
+  if (!window.JarvisApp || !window.JarvisApp.notificationState) return;
+  let st = {};
+  try { st = JSON.parse(window.JarvisApp.notificationState()); } catch (_) { return; }
+  $("notifyCard").hidden = false;
+  setSwitch($("notifySync"), "Share notifications", st.on);
+  $("notifyAccess").hidden = !!st.access;
+  $("notifyNote").textContent = st.on && !st.access ? "Give Jarvis notification access in Android's settings to start." : "";
+}
+$("notifySync").addEventListener("click", () => {
+  let st = {}; try { st = JSON.parse(window.JarvisApp.notificationState()); } catch (_) {}
+  if (!st.on && !confirm("Share this phone's notifications with Jarvis on your PC? Only titles and text go, one-time codes hidden; nothing is kept after Jarvis restarts.")) return;
+  window.JarvisApp.setNotificationSync(!st.on); notifyRefresh();
+});
+$("notifyAccess").addEventListener("click", () => window.JarvisApp.openNotificationAccess());
+// ---- Phone screen on the PC (Connect C8): only in the app
+function mirrorRefresh() {
+  if (!window.JarvisApp || !window.JarvisApp.mirrorState) return;
+  let st = {}; try { st = JSON.parse(window.JarvisApp.mirrorState()); } catch (_) { return; }
+  $("mirrorCard").hidden = false;
+  setSwitch($("mirrorControl"), "PC control", st.control);
+  const needsAccess = st.control && !st.phoneControl;
+  $("mirrorNote").hidden = !needsAccess;
+  $("mirrorFix").hidden = !needsAccess || typeof window.JarvisApp.openThisPhone !== "function";
+}
+$("mirrorFix").addEventListener("click", () => {
+  if (window.JarvisApp && typeof window.JarvisApp.openThisPhone === "function") window.JarvisApp.openThisPhone();
+});
+if (window.JarvisApp && window.JarvisApp.startMirror) {
+  $("mirrorStart").addEventListener("click", () => window.JarvisApp.startMirror());
+  $("mirrorStop").addEventListener("click", () => window.JarvisApp.stopMirror());
+  $("mirrorControl").addEventListener("click", () => {
+    let st = {}; try { st = JSON.parse(window.JarvisApp.mirrorState()); } catch (_) {}
+    if (!st.control && !confirm("Let Jarvis Desktop tap and swipe on this phone while it mirrors? (The PC also has to allow it in My devices.)")) return;
+    window.JarvisApp.setMirrorControl(!st.control); mirrorRefresh();
+  });
+  mirrorRefresh();
+}
+// ---- Phone and PC (Connect C9): only in the app
+function contRefresh() {
+  if (!window.JarvisApp || !window.JarvisApp.continuityState) return;
+  let st = {}; try { st = JSON.parse(window.JarvisApp.continuityState()); } catch (_) { return; }
+  $("contCard").hidden = false;
+  setSwitch($("contRing"), "PC may ring me and control music", st.ringMedia);
+  $("contNote").textContent = st.ringMedia && !st.access ? "Music control also needs notification access for Jarvis (Android settings)." : "";
+  if (window.JarvisApp.callsState) {
+    let c = {}; try { c = JSON.parse(window.JarvisApp.callsState()); } catch (_) {}
+    setSwitch($("callsSwitch"), "Calls and replies from the PC", c.on);
+    if (c.on && c.missing) $("contNote").textContent = "Calls from the PC also need Android's phone permissions (asked when you switched this on).";
+  }
+}
+if (window.JarvisApp && window.JarvisApp.continuityState) {
+  document.querySelectorAll("[data-pcmedia]").forEach((b) => b.addEventListener("click", () => window.JarvisApp.pcMedia(b.dataset.pcmedia)));
+  $("contRing").addEventListener("click", () => {
+    let st = {}; try { st = JSON.parse(window.JarvisApp.continuityState()); } catch (_) {}
+    if (!st.ringMedia && !confirm("Let Jarvis Desktop ring this phone (loud, even on silent where Android allows) and play/pause or skip its music?")) return;
+    window.JarvisApp.setRingAndMedia(!st.ringMedia); contRefresh();
+  });
+  $("callsSwitch").addEventListener("click", () => {
+    let c = {}; try { c = JSON.parse(window.JarvisApp.callsState()); } catch (_) {}
+    if (!c.on && !confirm("Let Jarvis Desktop dial numbers, answer or end calls and send replies to messages from this phone? (The PC also has to allow it in My devices.) Call audio stays on the phone.")) return;
+    window.JarvisApp.setCallsFromPc(!c.on); setTimeout(contRefresh, 1500);
+  });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) contRefresh(); });
+  contRefresh();
+}
+// ---- Clipboard (Connect C7): only in the app; the text goes natively (this page never sees it)
+if (window.JarvisApp && window.JarvisApp.sendClipboardToPc) {
+  $("clipCard").hidden = false;
+  $("clipSend").addEventListener("click", () => window.JarvisApp.sendClipboardToPc());
+  $("clipGet").addEventListener("click", () => window.JarvisApp.getPcClipboard());
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) notifyRefresh(); });
+notifyRefresh();
+// ---- Privacy Mode (Jarvis Connect C4): the PC's own screens are detached (dark) while you control it from here;
+// only the virtual monitor stays on and is what you see. Turning it off brings the screens back and locks the PC.
+// Shown only when the PC supports it and this device has the "Privacy Mode" permission.
+let privacyOn = false;
+async function privacyRefresh() {
+  try {
+    const r = await fetch("api/v1/connect/privacy", { credentials: "same-origin", cache: "no-store" });
+    if (!r.ok) { $("privacyBtn").hidden = true; return; }
+    const st = await r.json();
+    privacyOn = st.on;
+    $("privacyBtn").hidden = !st.supported && !st.on;
+    $("privacyBtn").textContent = st.on ? "Privacy: ON" : "Privacy: off";
+    $("privacyBtn").setAttribute("aria-pressed", String(st.on));
+    $("privacyBtn").title = st.supported ? "The PC's own screen goes dark while you control it" : st.why;
+  } catch (_) {}
+}
+$("privacyBtn").addEventListener("click", async () => {
+  const on = !privacyOn;
+  if (on && !confirm("Turn on Privacy Mode? The PC's own screen goes dark while you control it from here. " +
+      "When you turn it off (or stop watching for 30 seconds), the screen comes back and the PC locks.")) return;
+  const r = await post("api/v1/connect/privacy", { on, confirmed: on });
+  let result = {};
+  try { result = await r.json(); } catch (_) {}
+  say(r.ok ? (on ? "Privacy Mode on: the PC's screen is dark." : "Privacy Mode off: the PC's screen is back and locked.")
+    : "Privacy Mode: " + (result.error || "error " + r.status));
+  await privacyRefresh();
+  if (on && r.ok && liveOn) setLive(true);  // reconnect to the virtual monitor
+});
+setInterval(() => { if (liveOn) privacyRefresh(); }, 5000);
+privacyRefresh();
+$("liveQuality").addEventListener("change", () => { if (liveOn) setLive(true); });
+$("liveMonitor").addEventListener("change", () => { if (liveOn) setLive(true); });
+$("screenBtn").addEventListener("click", async () => {
+  if (liveOn) setLive(false);
+  say("Capturing the PC screen…");
+  try { await fetchFrame(false); say(`Snapshot ${new Date().toLocaleTimeString()}. Tap it for fullscreen.`); }
+  catch (err) { say("Screen capture failed: " + err.message); }
+});
+// ---- remote control. Touch mode: tap = click, double-tap = double-click, hold = right-click, hold + slide = drag,
+// two fingers = scroll. Trackpad mode: see setPadMode.
+let controlOn = false;
+function setControl(on) {
+  controlOn = on;
+  $("controlBtn").textContent = on ? "Control: ON" : "Control: off";
+  $("controlBtn").setAttribute("aria-pressed", String(on));
+  $("screenWrap").classList.toggle("control", on); $("keyBar").hidden = !on;
+  if ($("trackpad")) $("trackpad").hidden = !(on && padMode);
+  if (on && !liveOn) setLive(true);
+  say(on ? (padMode ? "Control on, trackpad: use the pad below the picture. Its buttons click; Drag holds the button down."
+                     : "Control on: tap to click, hold to right-click, hold then slide to drag, two fingers to scroll. Mode switches to a trackpad.")
+           : "Control off: view only.");
+}
+$("controlBtn").addEventListener("click", () => setControl(!controlOn));
+// ---- full screen and zoom
+let fullOn = false, zoom = 1, feedHome = null;
+function setFull(on) {
+  fullOn = on;
+  const wrap = $("screenWrap"); wrap.hidden = false;
+  // The panels' styling traps position:fixed inside them, so in full screen the feed moves to the page's top level
+  // (and back to its panel afterwards).
+  if (on && !feedHome) { feedHome = { parent: wrap.parentNode, next: wrap.nextSibling }; document.body.appendChild(wrap); }
+  if (!on && feedHome) { feedHome.parent.insertBefore(wrap, feedHome.next); feedHome = null; }
+  wrap.classList.toggle("full", on);
+  document.body.style.overflow = on ? "hidden" : "";
+  $("fullToggle").textContent = on ? "✕ Exit full screen" : "⛶ Full screen";
+  try { if (window.JarvisApp && window.JarvisApp.fullscreen) window.JarvisApp.fullscreen(on); } catch (_) {}
+  if (!window.JarvisApp) {  // a normal browser: also its real fullscreen
+    if (on && !document.fullscreenElement && wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+    if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+  }
+  if (on && !liveOn) setLive(true);
+  setTimeout(() => setZoom(zoom), 60);
+}
+window.exitFull = () => { if (fullOn) { setFull(false); return true; } return false; };  // the app's Back button
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && fullOn && !window.JarvisApp) setFull(false); });
+function setZoom(value, centerX, centerY) {
+  const view = $("screenView"), before = view.getBoundingClientRect();
+  // Keep the point under the fingers (or the middle) where it is while zooming.
+  const cx = centerX !== undefined ? centerX - before.left : view.clientWidth / 2;
+  const cy = centerY !== undefined ? centerY - before.top : view.clientHeight / 2;
+  const fx = (view.scrollLeft + cx) / Math.max(1, view.scrollWidth), fy = (view.scrollTop + cy) / Math.max(1, view.scrollHeight);
+  zoom = Math.min(5, Math.max(1, value));
+  view.style.setProperty("--zoom", zoom);
+  view.classList.toggle("zoomed", zoom > 1.01);
+  $("zoomLevel").textContent = Math.round(zoom * 100) + "%";
+  view.scrollLeft = fx * view.scrollWidth - cx; view.scrollTop = fy * view.scrollHeight - cy;
+}
+$("fullBtn").addEventListener("click", () => setFull(!fullOn));
+$("fullToggle").addEventListener("click", () => setFull(!fullOn));
+$("zoomIn").addEventListener("click", () => setZoom(zoom * 1.25));
+$("zoomOut").addEventListener("click", () => setZoom(zoom / 1.25));
+$("zoomFit").addEventListener("click", () => setZoom(1));
+async function remote(body) {
+  if (videoMonitor !== null && body.x !== undefined) body = { ...body, monitor: videoMonitor };  // the video shows one monitor
+  try {
+    const r = await post("screen/input", body);
+    if (!r.ok) { let m = "error " + r.status; try { m = (await r.json()).error || m; } catch (_) {} say("Control: " + m); }
+  } catch (err) { say("Control problem: " + err.message); }
+}
+function spot(clientX, clientY) {  // fraction of the picture (it covers every monitor)
+  const box = $("screenImg").getBoundingClientRect();
+  return { x: Math.min(1, Math.max(0, (clientX - box.left) / box.width)), y: Math.min(1, Math.max(0, (clientY - box.top) / box.height)), box };
+}
+function markTap(clientX, clientY) {
+  const view = $("screenView"), box = view.getBoundingClientRect(), mark = $("tapMark");
+  mark.style.left = (clientX - box.left + view.scrollLeft) + "px"; mark.style.top = (clientY - box.top + view.scrollTop) + "px";
+  mark.style.opacity = "1"; setTimeout(() => { mark.style.opacity = "0"; }, 250);
+}
+// Pointer movement goes one request at a time, always the newest (a trackpad sends dozens a second; over a slow link
+// they must not queue up). Clicks wait until the moves before them have landed.
+const mover = { busy: false, pending: null };
+function sendMove(body) {
+  if (mover.busy) {
+    if (body.action === "move_by" && mover.pending && mover.pending.action === "move_by") {
+      mover.pending.dx += body.dx; mover.pending.dy += body.dy;
+    } else mover.pending = body;
+    return;
+  }
+  mover.busy = true;
+  remote(body).finally(() => { mover.busy = false; const next = mover.pending; mover.pending = null; if (next) sendMove(next); });
+}
+async function afterMoves(body) {
+  for (let i = 0; i < 100 && (mover.busy || mover.pending); i++) await new Promise((done) => setTimeout(done, 20));
+  return remote(body);
+}
+// Touch mode: you touch where to act. Trackpad mode: the phone is a laptop trackpad for the PC's pointer.
+let padMode = false;
+function setPadMode(on) {
+  padMode = on;
+  $("trackpad").hidden = !(on && controlOn);
+  $("padMode").textContent = on ? "Mode: Trackpad" : "Mode: Touch";
+  $("padMode").setAttribute("aria-pressed", String(on));
+  try { localStorage.setItem("jarvis.padMode", on ? "1" : "0"); } catch (_) {}
+  if (controlOn) say(on
+    ? "Trackpad on: use the pad below the picture like a laptop trackpad. The buttons click; Drag holds the button down."
+    : "Touch: tap to click, hold to right-click, hold then slide to drag, two fingers to scroll.");
+}
+$("padMode").addEventListener("click", () => setPadMode(!padMode));
+try { if (localStorage.getItem("jarvis.padMode") === "1") setPadMode(true); } catch (_) {}
+(() => {
+  const img = $("screenImg"), view = $("screenView");
+  const touching = () => controlOn && !padMode;  // touch mode: the picture itself takes clicks
+  let press = null, lastTap = { t: 0, x: 0, y: 0 }, longTimer = null, scrollY = null, tapTimer = null;
+  let drag = null, pinch = null;
+  const gap = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  view.addEventListener("touchstart", (e) => {
+    e.preventDefault();
+    if (e.touches.length === 2) {
+      clearTimeout(longTimer); clearTimeout(tapTimer); press = null; drag = null;
+      scrollY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      pinch = { distance: gap(e.touches[0], e.touches[1]), zoom, mode: "" };  // "" until the gesture is clear
+      return;
+    }
+    const t = e.touches[0];
+    drag = { x: t.clientX, y: t.clientY, left: view.scrollLeft, top: view.scrollTop, moved: false };
+    if (!touching()) return;
+    press = { x: t.clientX, y: t.clientY, t: Date.now(), long: false, dragging: false };
+    longTimer = setTimeout(() => {  // held still: right-click on release, or drag if the finger then slides
+      if (!press) return;
+      press.long = true; markTap(press.x, press.y);
+    }, 550);
+  }, { passive: false });
+  view.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    if (e.touches.length === 2 && pinch) {
+      const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2, midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+      const ratio = gap(e.touches[0], e.touches[1]) / pinch.distance;
+      if (!pinch.mode) {  // decide once: fingers spreading/closing = zoom; sliding together = scroll the PC
+        if (Math.abs(ratio - 1) > 0.08) pinch.mode = "zoom";
+        else if (touching() && Math.abs(midY - scrollY) > 24) pinch.mode = "scroll";
+      }
+      if (pinch.mode === "zoom") setZoom(pinch.zoom * ratio, midX, midY);
+      else if (pinch.mode === "scroll") {
+        const moved = midY - scrollY;
+        if (Math.abs(moved) > 24) {
+          const p = spot(midX, midY);
+          remote({ action: "scroll", x: p.x, y: p.y, amount: Math.round(moved / 24) }); scrollY = midY;
+        }
+      }
+      return;
+    }
+    const t = e.touches[0];
+    if (press && press.long) {  // held, then sliding: drag on the PC (the picture doesn't pan)
+      const p = spot(t.clientX, t.clientY);
+      if (!press.dragging) { press.dragging = true; const s0 = spot(press.x, press.y); afterMoves({ action: "down", x: s0.x, y: s0.y }); }
+      sendMove({ action: "move", x: p.x, y: p.y });
+      press.lastX = t.clientX; press.lastY = t.clientY;
+      return;
+    }
+    if (drag) {  // one finger: move around the zoomed picture
+      const dx = t.clientX - drag.x, dy = t.clientY - drag.y;
+      if (Math.hypot(dx, dy) > 12) drag.moved = true;
+      if (drag.moved) { view.scrollLeft = drag.left - dx; view.scrollTop = drag.top - dy; }
+    }
+    if (press && Math.hypot(t.clientX - press.x, t.clientY - press.y) > 12) { clearTimeout(longTimer); press = null; }
+  }, { passive: false });
+  view.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    const wasPinch = !!pinch;
+    if (e.touches.length < 2) pinch = null;
+    const moved = drag && drag.moved;
+    if (e.touches.length === 0) drag = null;
+    if (!touching()) {
+      if (wasPinch || moved || e.touches.length) return;
+      const t = e.changedTouches[0], now = Date.now();
+      if (now - lastTap.t < 320 && Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < 40) {
+        lastTap = { t: 0, x: 0, y: 0 };
+        setZoom(zoom > 1.3 ? 1 : 2.5, t.clientX, t.clientY);
+      } else lastTap = { t: now, x: t.clientX, y: t.clientY };
+      return;
+    }
+    if (wasPinch) { press = null; return; }
+    clearTimeout(longTimer);
+    if (e.touches.length === 0) scrollY = null;
+    if (press && press.long) {  // held: a drag ends here, or (no slide) it was a right-click
+      const held = press; press = null;
+      if (held.dragging) {
+        const p = spot(held.lastX ?? held.x, held.lastY ?? held.y); afterMoves({ action: "up", x: p.x, y: p.y });
+      } else { const p = spot(held.x, held.y); remote({ action: "right", x: p.x, y: p.y }); }
+      return;
+    }
+    if (!press) return;
+    const { x, y } = press; press = null;
+    const now = Date.now();
+    if (now - lastTap.t < 320 && Math.hypot(x - lastTap.x, y - lastTap.y) < 30) {  // second tap: double-click
+      clearTimeout(tapTimer); lastTap = { t: 0, x: 0, y: 0 }; markTap(x, y);
+      const p = spot(x, y); remote({ action: "double", x: p.x, y: p.y }); return;
+    }
+    lastTap = { t: now, x, y };
+    tapTimer = setTimeout(() => { markTap(x, y); const p = spot(x, y); remote({ action: "click", x: p.x, y: p.y }); }, 330);
+  }, { passive: false });
+  // A mouse (the page in a PC browser): move, drag, click, right-click and wheel, like on the PC itself.
+  let mouseDown = false;
+  img.addEventListener("mousedown", (e) => {
+    if (!controlOn || e.button !== 0 || e.sourceCapabilities?.firesTouchEvents) return;
+    e.preventDefault(); mouseDown = true; const p = spot(e.clientX, e.clientY); afterMoves({ action: "down", x: p.x, y: p.y });
+  });
+  img.addEventListener("mousemove", (e) => {
+    if (!controlOn || e.sourceCapabilities?.firesTouchEvents) return;
+    const p = spot(e.clientX, e.clientY); sendMove({ action: "move", x: p.x, y: p.y });
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (!mouseDown || e.button !== 0) return;
+    mouseDown = false; const p = spot(e.clientX, e.clientY); afterMoves({ action: "up", x: p.x, y: p.y });
+  });
+  img.addEventListener("dblclick", (e) => {
+    if (!controlOn || e.sourceCapabilities?.firesTouchEvents) return;
+    e.preventDefault(); const p = spot(e.clientX, e.clientY); afterMoves({ action: "double", x: p.x, y: p.y });
+  });
+  img.addEventListener("contextmenu", (e) => { if (controlOn) { e.preventDefault(); const p = spot(e.clientX, e.clientY); afterMoves({ action: "right", x: p.x, y: p.y }); } });
+  img.addEventListener("wheel", (e) => {
+    if (e.ctrlKey || !controlOn) {  // a mouse: Ctrl+wheel (or any wheel when not controlling) zooms
+      e.preventDefault(); setZoom(zoom * (e.deltaY > 0 ? 0.85 : 1.18), e.clientX, e.clientY); return;
+    }
+    e.preventDefault(); const p = spot(e.clientX, e.clientY); remote({ action: "scroll", x: p.x, y: p.y, amount: e.deltaY > 0 ? -3 : 3 });
+  }, { passive: false });
+})();
+// ---- the trackpad (trackpad mode): a pad that moves the PC pointer, real click buttons, a Drag switch, a scroll strip
+(() => {
+  const area = $("padArea"), strip = $("padScroll");
+  const SPEED = 1.6;  // finger travel across the whole pad moves the pointer this many screen widths (more when fast)
+  let finger = null, two = null, lastTap = 0, tapTimer = null, dragOn = false, dragIdle = null;
+  function setDrag(on) {
+    dragOn = on;
+    $("padDrag").textContent = on ? "Drag: ON (tap to drop)" : "Drag: off";
+    $("padDrag").setAttribute("aria-pressed", String(on));
+    clearTimeout(dragIdle);
+    if (on) dragIdle = setTimeout(() => { if (dragOn) { setDrag(false); say("Drag dropped: nothing moved for 10 seconds."); } }, 9500);
+  }
+  function keepDrag() { if (dragOn) setDrag(true); }  // the PC lets go after 10 s without input; keep the timers in step
+  $("padLeft").addEventListener("click", () => afterMoves({ action: "click" }));
+  $("padRight").addEventListener("click", () => afterMoves({ action: "right" }));
+  $("padDrag").addEventListener("click", () => {
+    if (dragOn) { setDrag(false); afterMoves({ action: "up" }); }
+    else { setDrag(true); afterMoves({ action: "down" }); say("Drag on: move the pointer on the pad, then tap Drag to drop."); }
+  });
+  area.addEventListener("touchstart", (e) => {
+    e.preventDefault(); area.classList.add("active");
+    if (e.touches.length >= 2) { finger = null; two = { t: Date.now(), y: (e.touches[0].clientY + e.touches[1].clientY) / 2, scrolled: false }; return; }
+    const t = e.touches[0];
+    finger = { x: t.clientX, y: t.clientY, sx: t.clientX, sy: t.clientY, t: Date.now(), lastT: Date.now(), moved: false };
+  }, { passive: false });
+  area.addEventListener("touchmove", (e) => {
+    e.preventDefault();
+    if (e.touches.length >= 2 && two) {
+      const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2, moved = midY - two.y;
+      if (Math.abs(moved) > 20) { two.scrolled = true; afterMoves({ action: "scroll", amount: Math.round(moved / 20) }); two.y = midY; }
+      return;
+    }
+    if (!finger) return;
+    const t = e.touches[0], dx = t.clientX - finger.x, dy = t.clientY - finger.y, now = Date.now();
+    if (Math.hypot(t.clientX - finger.sx, t.clientY - finger.sy) > 6) finger.moved = true;
+    if (!finger.moved) return;
+    const box = area.getBoundingClientRect();
+    const speed = Math.hypot(dx, dy) / Math.max(1, now - finger.lastT);  // px per ms: faster swipes go further
+    const gain = SPEED * (1 + Math.min(1.5, speed * 0.8));
+    sendMove({ action: "move_by", dx: dx / box.width * gain, dy: dy / box.height * gain * (box.height / box.width) * 1.7 });
+    finger.x = t.clientX; finger.y = t.clientY; finger.lastT = now;
+    keepDrag();
+  }, { passive: false });
+  area.addEventListener("touchend", (e) => {
+    e.preventDefault();
+    if (e.touches.length === 0) area.classList.remove("active");
+    if (two) {
+      if (e.touches.length === 0) { if (!two.scrolled && Date.now() - two.t < 350) afterMoves({ action: "right" }); two = null; }
+      return;
+    }
+    if (!finger) return;
+    const done = finger; finger = null;
+    if (done.moved || Date.now() - done.t > 350) return;
+    const now = Date.now();
+    if (now - lastTap < 330) { clearTimeout(tapTimer); lastTap = 0; afterMoves({ action: "double" }); return; }  // tap tap
+    lastTap = now;
+    tapTimer = setTimeout(() => afterMoves({ action: "click" }), 330);
+  }, { passive: false });
+  let stripY = null;
+  strip.addEventListener("touchstart", (e) => { e.preventDefault(); stripY = e.touches[0].clientY; }, { passive: false });
+  strip.addEventListener("touchmove", (e) => {
+    e.preventDefault(); if (stripY === null) return;
+    const y = e.touches[0].clientY, moved = y - stripY;
+    if (Math.abs(moved) > 16) { afterMoves({ action: "scroll", amount: Math.round(moved / 16) }); stripY = y; }
+  }, { passive: false });
+  strip.addEventListener("touchend", (e) => { e.preventDefault(); stripY = null; }, { passive: false });
+  // Leaving trackpad mode or turning control off drops a drag that is still on.
+  const drop = () => { if (dragOn) { setDrag(false); afterMoves({ action: "up" }); } };
+  $("padMode").addEventListener("click", () => { if (!padMode) drop(); });
+  $("controlBtn").addEventListener("click", () => { if (!controlOn) drop(); });
+})();
+$("keyBar").addEventListener("click", (e) => {
+  const button = e.target.closest("button"); if (!button) return;
+  if (button.dataset.type) {
+    const value = $("keyText").value; if (!value) return;
+    $("keyText").value = ""; remote({ action: "type", text: value });
+  } else if (button.dataset.key) remote({ action: "key", key: button.dataset.key });
+});
+$("keyText").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {  // Enter in the box: type the text, then press Enter on the PC
+    e.preventDefault(); const value = $("keyText").value; $("keyText").value = "";
+    (value ? remote({ action: "type", text: value }) : Promise.resolve()).then(() => remote({ action: "key", key: "enter" }));
+  }
+});
+document.addEventListener("visibilitychange", () => { if (document.hidden && liveOn) setLive(false, "Live view paused because the page was in the background."); });
+
+// ============================================================ call alerts (Web Push)
+function b64ToBytes(b64) {
+  const pad = "=".repeat((4 - (b64.length % 4)) % 4), raw = atob((b64 + pad).replace(/-/g, "+").replace(/_/g, "/"));
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
+let pushInfo = null;
+async function initPush() {
+  if (PC || !("serviceWorker" in navigator) || !("PushManager" in window)) { $("pushCard").hidden = true; return; }
+  try {
+    const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
+    pushInfo = await (await fetch("push/key", { credentials: "same-origin" })).json();
+    const sub = await reg.pushManager.getSubscription();
+    renderPush(Boolean(sub));
+  } catch (err) { $("pushInfo").textContent = "Call alerts unavailable: " + err.message; }
+}
+function renderPush(subscribed) {
+  $("pushEnable").textContent = subscribed ? "Calls enabled ✓" : "Enable calls";
+  $("pushEnable").setAttribute("aria-pressed", String(subscribed));
+  $("pushInfo").textContent = subscribed
+    ? `Jarvis can ring this phone (${pushInfo.devices.length} device${pushInfo.devices.length === 1 ? "" : "s"} registered). Messages are end-to-end encrypted.`
+    : "Let Jarvis ring this phone with task updates, even when this page is closed.";
+  const box = $("pushTriggers"); box.innerHTML = "";
+  for (const [name, label] of Object.entries(pushInfo.labels)) {
+    const row = document.createElement("label"); row.className = "check";
+    const input = document.createElement("input"); input.type = "checkbox"; input.checked = pushInfo.triggers[name];
+    input.addEventListener("change", async () => {
+      const r = await post("push/settings", { triggers: { [name]: input.checked } });
+      if (r.ok) pushInfo.triggers = (await r.json()).triggers;
+    });
+    row.append(input, document.createTextNode(label)); box.appendChild(row);
+  }
+}
+$("pushEnable").addEventListener("click", async () => {
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    const existing = await reg.pushManager.getSubscription();
+    if (existing) {
+      if (!confirm("Turn off Jarvis calls on this phone?")) return;
+      await post("push/unsubscribe", { endpoint: existing.endpoint }); await existing.unsubscribe();
+      pushInfo = await (await fetch("push/key", { credentials: "same-origin" })).json(); renderPush(false); return;
+    }
+    const permission = await Notification.requestPermission();
+    if (permission !== "granted") { say("Notifications are blocked for this site. Allow them in Chrome's site settings."); return; }
+    const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(pushInfo.key) });
+    const label = /Android/i.test(navigator.userAgent) ? "Android phone" : navigator.platform || "device";
+    const r = await post("push/subscribe", { subscription: sub.toJSON(), label });
+    if (!r.ok) { say((await r.json()).error || "Could not register."); return; }
+    pushInfo = await (await fetch("push/key", { credentials: "same-origin" })).json(); renderPush(true);
+    say("Calls enabled. Tap Test call to try it.");
+  } catch (err) { say("Could not enable calls: " + err.message); }
+});
+$("pushTest").addEventListener("click", async () => {
+  const r = await post("push/test"); const result = await r.json();
+  say(r.ok ? "Test call sent. Lock your phone or switch apps to see it ring." : (result.error || "Test failed."));
+});
+
+// incoming announcements (from a notification tap, or while the page is open)
+function announce(text) {
+  if (!text) return;
+  alertUntil = Date.now() + 6000;
+  $("announceText").textContent = text; $("announce").hidden = false;
+  if (!speakLocal(text)) $("announcePlay").hidden = true;
+}
+$("announcePlay").addEventListener("click", () => speakLocal($("announceText").textContent));
+$("announceClose").addEventListener("click", () => { $("announce").hidden = true; speechSynthesis && speechSynthesis.cancel(); });
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.addEventListener("message", (event) => {
+    const msg = event.data || {};
+    if (msg.type === "jarvis-call" && msg.data) announce(msg.data.speak || msg.data.body);
+    if (msg.type === "jarvis-announce") announce(msg.speak);
+  });
+}
+if (location.hash.startsWith("#announce=")) {
+  const text = decodeURIComponent(location.hash.slice(10)); history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(() => announce(text), 900);
+}
+
+boot(() => check().catch(() => say("Jarvis is not reachable.")));
+</script>
+</body>
+</html>

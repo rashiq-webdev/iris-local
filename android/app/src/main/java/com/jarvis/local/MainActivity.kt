@@ -1,0 +1,668 @@
+package com.jarvis.local
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.webkit.CookieManager
+import android.webkit.PermissionRequest
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.core.content.ContextCompat
+import org.json.JSONObject
+import kotlin.concurrent.thread
+
+/**
+ * The Jarvis window: the same HUD as the call page, full screen. Sign in once with the call PIN; the app then gets
+ * its own device key and signs itself in with it (web sign-ins end whenever the PC's server restarts).
+ */
+class MainActivity : Activity() {
+    companion object { private const val SPEECH_REQUEST = 41; private const val FILE_REQUEST = 42; private const val MIRROR_REQUEST = 43 }
+    private var fileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
+    private lateinit var web: WebView
+    private var registering = false
+    private var feedFullscreen = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Test builds only: lets the PC inspect this page (chrome://inspect) to check touch gestures.
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
+        web = WebView(this)
+        // Android 15 draws apps edge to edge: keep the HUD clear of the status bar, the camera notch and the
+        // navigation bar by padding a dark container by exactly those areas.
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF02060D.toInt()) }
+        frame.addView(web, android.widget.FrameLayout.LayoutParams(
+            android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
+            val safe = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars()
+                    or androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+                    or androidx.core.view.WindowInsetsCompat.Type.ime())
+            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
+            androidx.core.view.WindowInsetsCompat.CONSUMED
+        }
+        setContentView(frame)
+        CookieManager.getInstance().setAcceptCookie(true)
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            // The page's "Upload" button (PC files, Connect C5): the system file picker; only the PC's own pages.
+            override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
+                                           params: FileChooserParams): Boolean {
+                if (!Jarvis.trustedPage(view.url)) return false
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.mode == FileChooserParams.MODE_OPEN_MULTIPLE)
+                return try {
+                    startActivityForResult(pick, FILE_REQUEST)
+                    true
+                } catch (_: Exception) {
+                    fileCallback = null
+                    false
+                }
+            }
+
+            override fun onPermissionRequest(request: PermissionRequest) {
+                // The HUD's own call button uses the microphone too.
+                if (hasPermission(Manifest.permission.RECORD_AUDIO)) request.grant(request.resources) else request.deny()
+            }
+        }
+        web.webViewClient = object : WebViewClient() {
+            // Only the PC's pages (and the app's own) load here, because they get the JarvisApp / JarvisPhone
+            // bridges (ask, keys, contacts, phone control). Any other link opens in the phone's browser (v2 2.8).
+            override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                if (Jarvis.trustedPage(url)) return false
+                if (request.isForMainFrame && (url.startsWith("https://") || url.startsWith("http://"))) {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
+                    } catch (_: Exception) { }
+                }
+                return true
+            }
+
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                if (!Jarvis.trustedPage(url)) {  // a navigation that slipped past the check above: never keep it
+                    view.stopLoading()
+                    openJarvis()
+                }
+            }
+
+            override fun onPageFinished(view: WebView, url: String) {
+                if (url.startsWith("http")) retryDelay = 3_000L  // reached the PC: next outage starts fresh
+                if (Jarvis.deviceKey(this@MainActivity) == null) registerDevice()
+            }
+
+            // The PC can't be reached (Tailscale reconnecting, PC asleep, Wi-Fi switching): instead of the browser's
+            // "Web page not available", say so and keep retrying until it answers.
+            override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest,
+                                         error: android.webkit.WebResourceError) {
+                if (!request.isForMainFrame) return
+                showReconnecting(error.description?.toString() ?: "")
+            }
+        }
+        web.addJavascriptInterface(object {
+            @android.webkit.JavascriptInterface
+            fun micInUse(inUse: Boolean) =
+                sendToService(if (inUse) JarvisService.PAGE_MIC_ON else JarvisService.PAGE_MIC_OFF)
+
+            /** This phone: the native overview of switches and permissions (launch brief C5). */
+            @android.webkit.JavascriptInterface
+            fun openThisPhone() = runOnUiThread {
+                startActivity(Intent(this@MainActivity, ThisPhoneActivity::class.java))
+            }
+
+            /** Phone notifications on the PC (Connect C6): the owner's switch (default off) and Android's access. */
+            @android.webkit.JavascriptInterface
+            fun notificationState(): String = JSONObject()
+                .put("on", JarvisNotifications.enabled(this@MainActivity))
+                .put("access", JarvisNotifications.accessGranted(this@MainActivity)).toString()
+
+            @android.webkit.JavascriptInterface
+            fun setNotificationSync(on: Boolean) = JarvisNotifications.setEnabled(this@MainActivity, on)
+
+            /** Phone screen on the PC (C8): Android asks for screen-capture consent each time. */
+            @android.webkit.JavascriptInterface
+            fun startMirror() = runOnUiThread {
+                val manager = getSystemService(android.media.projection.MediaProjectionManager::class.java)
+                startActivityForResult(manager.createScreenCaptureIntent(), MIRROR_REQUEST)
+            }
+
+            @android.webkit.JavascriptInterface
+            fun stopMirror() = runOnUiThread {
+                startService(Intent(this@MainActivity, MirrorService::class.java).setAction(MirrorService.STOP))
+            }
+
+            @android.webkit.JavascriptInterface
+            fun mirrorState(): String = JSONObject().put("control", MirrorService.controlAllowed(this@MainActivity))
+                .put("phoneControl", PhoneControl.on()).toString()
+
+            @android.webkit.JavascriptInterface
+            fun setMirrorControl(on: Boolean) = MirrorService.setControlAllowed(this@MainActivity, on)
+
+            /** Calls and replies from the PC (C10): the owner's switch; turning it on asks for Android's permissions. */
+            @android.webkit.JavascriptInterface
+            fun callsState(): String = JSONObject().put("on", Calls.allowed(this@MainActivity))
+                .put("missing", Calls.permissionsMissing(this@MainActivity).size).toString()
+
+            @android.webkit.JavascriptInterface
+            fun setCallsFromPc(on: Boolean) = runOnUiThread {
+                Calls.setAllowed(this@MainActivity, on)
+                val missing = Calls.permissionsMissing(this@MainActivity)
+                if (on && missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 44)
+            }
+
+            /** Continuity (C9): the owner's switch for ringing and music control from the PC (default off). */
+            @android.webkit.JavascriptInterface
+            fun continuityState(): String = JSONObject().put("ringMedia", Continuity.ringAndMediaAllowed(this@MainActivity))
+                .put("access", JarvisNotifications.accessGranted(this@MainActivity)).toString()
+
+            @android.webkit.JavascriptInterface
+            fun setRingAndMedia(on: Boolean) = Continuity.setRingAndMediaAllowed(this@MainActivity, on)
+
+            /** The PC's media keys from the phone (a fixed set, checked again on the PC). */
+            @android.webkit.JavascriptInterface
+            fun pcMedia(action: String) {
+                if (action !in setOf("play_pause", "next", "previous", "volume_up", "volume_down", "mute")) return
+                thread {
+                    val status = try { Continuity.toPc(this@MainActivity, JSONObject().put("kind", "media").put("action", action)) }
+                        catch (_: Exception) { "Couldn't reach the PC." }
+                    if (status != "Done on the PC.") runOnUiThread {
+                        android.widget.Toast.makeText(this@MainActivity, status, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+
+            /** Clipboard (C7): read and send natively; the page never sees the text, only a short status toast. */
+            @android.webkit.JavascriptInterface
+            fun sendClipboardToPc() = runOnUiThread {
+                val text = PhoneClipboard.read(this@MainActivity)
+                if (text == null) {
+                    android.widget.Toast.makeText(this@MainActivity, "The phone's clipboard is empty.", android.widget.Toast.LENGTH_SHORT).show()
+                    return@runOnUiThread
+                }
+                thread {
+                    val status = try { PhoneClipboard.sendToPc(this@MainActivity, text) } catch (e: Exception) { "Couldn't reach the PC." }
+                    runOnUiThread { android.widget.Toast.makeText(this@MainActivity, status, android.widget.Toast.LENGTH_SHORT).show() }
+                }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun getPcClipboard() {
+                thread {
+                    val status = try { PhoneClipboard.getFromPc(this@MainActivity) } catch (e: Exception) { "Couldn't reach the PC." }
+                    runOnUiThread { android.widget.Toast.makeText(this@MainActivity, status, android.widget.Toast.LENGTH_LONG).show() }
+                }
+            }
+
+            /** The page's Download button (Connect C5): a link's download attribute does nothing in a WebView, so the
+             *  page asks here. Only the PC's own file-download address. */
+            @android.webkit.JavascriptInterface
+            fun download(relative: String, name: String) {
+                if (!relative.startsWith("api/v1/connect/files/download?")) return
+                val url = Jarvis.base + "/" + relative
+                runOnUiThread { startDownload(url, name, web.settings.userAgentString) }
+            }
+
+            @android.webkit.JavascriptInterface
+            fun openNotificationAccess() = runOnUiThread {
+                try {
+                    startActivity(Intent(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                } catch (_: Exception) { }
+            }
+
+            /** The live view's full screen: hide the phone's bars and let it turn sideways (landscape). */
+            @android.webkit.JavascriptInterface
+            fun fullscreen(on: Boolean) = runOnUiThread {
+                feedFullscreen = on
+                val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                if (on) {
+                    bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    bars.systemBarsBehavior =
+                        androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+                } else {
+                    bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                    requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+            }
+        }, "JarvisApp")
+        web.addJavascriptInterface(phoneBridge, "JarvisPhone")
+        // Downloads from the PC files panel (Connect C5): only from the PC's own address, handed to Android's
+        // Download Manager with this window's sign-in, saved to Downloads.
+        web.setDownloadListener { url, userAgent, disposition, mime, _ ->
+            if (!Jarvis.trustedPage(url)) return@setDownloadListener
+            startDownload(url, android.webkit.URLUtil.guessFileName(url, disposition, mime), userAgent)
+        }
+        // A fresh install opens the setup guide, which explains each permission before Android asks (launch brief:
+        // Android onboarding). A phone that is already paired or already gave the microphone keeps the old prompts.
+        Jarvis.appContext = applicationContext
+        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+        val alreadySetUp = Jarvis.deviceKey(this) != null || hasPermission(Manifest.permission.RECORD_AUDIO) ||
+            prefs.contains("asked_overlay")
+        if (!Jarvis.hasAddress ||
+            SetupGuide.showOnStart(alreadySetUp, prefs.getBoolean(SetupGuide.SHOWN_KEY, false))
+        ) {
+            prefs.edit().putBoolean(SetupGuide.SHOWN_KEY, true).putBoolean("asked_overlay", true).apply()
+            if (Jarvis.hasAddress) startActivity(Intent(this, SetupActivity::class.java))
+        } else {
+            askPermissions()
+        }
+        LanClient.load(this)
+        if (Jarvis.hasAddress) openAndOfferPairing()
+        if (intent?.getStringExtra("card_test") == "1") sendToService(JarvisService.CARD_TEST)
+        // The PIN sign-in happens inside the page without loading a new one, so keep checking until registered.
+        val handler = android.os.Handler(mainLooper)
+        handler.post(object : Runnable {
+            override fun run() {
+                if (isFinishing || isDestroyed) return
+                if (Jarvis.hasAddress && Jarvis.deviceKey(this@MainActivity) == null) {
+                    registerDevice()
+                }
+                handler.postDelayed(this, 3_000)
+            }
+        })
+    }
+
+    private var retryDelay = 3_000L
+    private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val retryTask = Runnable { openJarvis() }
+
+    /** The PC can't be reached: Jarvis's own phone mode (assets/offline.html: the phone brain, its key, phone
+     *  control), while the PC is checked quietly in the background (no reloads that would wipe what's typed). */
+    private fun showReconnecting(@Suppress("UNUSED_PARAMETER") reason: String) {
+        if (web.url?.startsWith("file:///android_asset/offline.html") != true) {
+            web.loadUrl("file:///android_asset/offline.html")
+        }
+        retryHandler.removeCallbacks(retryTask)
+        retryHandler.postDelayed(probeTask, retryDelay)
+        nextRetryAt = System.currentTimeMillis() + retryDelay
+        retryDelay = minOf(retryDelay * 2, 30_000L)  // 3, 6, 12, 24, 30, 30 ... seconds
+    }
+
+    @Volatile private var nextRetryAt = 0L
+    private val probeTask = object : Runnable {
+        override fun run() {
+            thread(name = "jarvis-pc-probe") {
+                val reachable = try { Jarvis.call("/", timeoutMs = 5_000).status in 200..499 } catch (_: Exception) { false }
+                runOnUiThread { if (reachable) openJarvis() else showReconnecting("") }
+            }
+        }
+    }
+
+    /** What the phone-mode page needs (it runs in this window; the brain runs in the listener's process). */
+    private val phoneBridge = object {
+        @android.webkit.JavascriptInterface
+        fun state(): String {
+            val last = try { JSONObject(java.io.File(filesDir, "phone-brain-last.json").readText()) } catch (_: Exception) { null }
+            return JSONObject().put("hasKey", Secrets.hasApiKey(this@MainActivity))
+                .put("hasGoogle", Secrets.has(this@MainActivity, Secrets.GOOGLE))
+                .put("modelReady", LocalModel.downloaded(this@MainActivity))
+                .put("personalWake", PersonalWake.file(this@MainActivity).exists())
+                .put("model_status", LocalModel.status(this@MainActivity))
+                .put("contacts", hasPermission(Manifest.permission.READ_CONTACTS) && hasPermission(Manifest.permission.CALL_PHONE))
+                .put("control", phoneControlOn()).put("model", PhoneBrain.model(this@MainActivity))
+                .put("retryIn", maxOf(0L, (nextRetryAt - System.currentTimeMillis()) / 1000)).put("last", last).toString()
+        }
+
+        @android.webkit.JavascriptInterface
+        fun ask(text: String) {
+            if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
+            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
+                .setAction(JarvisService.ASK).putExtra("text", text.take(2000)))
+        }
+
+        @android.webkit.JavascriptInterface
+        fun listen() = runOnUiThread {
+            try {
+                startActivityForResult(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask Jarvis"), SPEECH_REQUEST)
+            } catch (_: Exception) {
+                android.widget.Toast.makeText(this@MainActivity, "Speech input isn't available on this phone.",
+                    android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun saveKey(key: String) { if (key.trim().startsWith("sk-ant-")) Secrets.saveApiKey(this@MainActivity, key) }
+
+        @android.webkit.JavascriptInterface
+        fun forgetKey() = Secrets.forgetApiKey(this@MainActivity)
+
+        /** Copy the PC's Google (Gemini) key to this phone (encrypted), for the brain when the PC is off. */
+        @android.webkit.JavascriptInterface
+        fun fetchGoogleKey() {
+            val device = Jarvis.deviceKey(this@MainActivity)
+            thread(name = "jarvis-google-key") {
+                val message = try {
+                    if (device == null) "This phone isn't paired with the PC yet."
+                    else {
+                        val reply = Jarvis.call("/app/google-key", "POST", "{}".toByteArray(), "application/json",
+                            deviceKey = device, timeoutMs = 10_000)
+                        if (reply.status == 200) {
+                            Secrets.save(this@MainActivity, Secrets.GOOGLE, JSONObject(reply.body).getString("key"))
+                            "ok"
+                        } else try { JSONObject(reply.body).optString("error") } catch (_: Exception) { "" }
+                            .ifBlank { "The PC said no (${reply.status})." }
+                    }
+                } catch (_: Exception) { "Couldn't reach the PC: turn it on (and Tailscale), then try again." }
+                runOnUiThread { web.evaluateJavascript("window.onGoogleKey && window.onGoogleKey(${JSONObject.quote(message)})", null) }
+            }
+        }
+
+        @android.webkit.JavascriptInterface
+        fun forgetGoogleKey() = Secrets.forget(this@MainActivity, Secrets.GOOGLE)
+
+        /** The on-phone model (Qwen3 1.7B, ~1 GB): downloaded and loaded by the listener's service. */
+        @android.webkit.JavascriptInterface
+        fun downloadModel() {
+            if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
+            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
+                .setAction(JarvisService.DOWNLOAD_MODEL))
+        }
+
+        /** Record the user's own "Hey Jarvis" samples (guided in the card); the PC trains their model. */
+        @android.webkit.JavascriptInterface
+        fun teachWake() {
+            if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
+            runOnUiThread { moveTaskToBack(true) }  // the card guides the recording over the home screen
+            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
+                .setAction(JarvisService.TEACH_WAKE))
+        }
+
+        /** 5 minutes of the user's normal surroundings (+ saved false wakes): the PC retrains their model. */
+        @android.webkit.JavascriptInterface
+        fun recordRoom() {
+            if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
+            runOnUiThread { moveTaskToBack(true) }
+            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
+                .setAction(JarvisService.RECORD_ROOM))
+        }
+
+        /** Contacts (to find who to call or message) and direct calling, for the on-phone commands. */
+        @android.webkit.JavascriptInterface
+        fun allowContacts() = runOnUiThread {
+            requestPermissions(arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.CALL_PHONE), 2)
+        }
+
+        @android.webkit.JavascriptInterface
+        fun setModel(model: String) = PhoneBrain.setModel(this@MainActivity, model)
+
+        @android.webkit.JavascriptInterface
+        fun openControlSettings() = runOnUiThread {
+            android.widget.Toast.makeText(this@MainActivity, "Find \"Jarvis phone control\" (under Installed or Downloaded apps) and turn it on.",
+                android.widget.Toast.LENGTH_LONG).show()
+            startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        }
+
+        /** From the PC page's Settings: show phone mode now (to set the key and phone control). */
+        @android.webkit.JavascriptInterface
+        fun openPhoneMode() = runOnUiThread { web.loadUrl("file:///android_asset/offline.html") }
+
+        @android.webkit.JavascriptInterface
+        fun retryPc() = runOnUiThread { retryDelay = 3_000L; retryHandler.removeCallbacks(probeTask); probeTask.run() }
+    }
+
+    private fun phoneControlOn(): Boolean {
+        val enabled = android.provider.Settings.Secure.getString(contentResolver,
+            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
+        return enabled.split(':').any { it.equals("$packageName/${PhoneControl::class.java.name}", ignoreCase = true)
+            || it.equals("$packageName/.PhoneControl", ignoreCase = true) }
+    }
+
+    @Deprecated("Speech result for the phone-mode page")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == MIRROR_REQUEST) {  // consent given: the service starts in the foreground, then captures
+            if (resultCode == RESULT_OK && data != null) {
+                ContextCompat.startForegroundService(this, Intent(this, MirrorService::class.java)
+                    .setAction(MirrorService.START).putExtra(MirrorService.EXTRA_RESULT, resultCode)
+                    .putExtra(MirrorService.EXTRA_DATA, data))
+            }
+            return
+        }
+        if (requestCode == FILE_REQUEST) {
+            val picked = if (resultCode != RESULT_OK || data == null) null else {
+                val clip = data.clipData
+                if (clip != null) Array(clip.itemCount) { clip.getItemAt(it).uri }
+                else data.data?.let { arrayOf(it) }
+            }
+            fileCallback?.onReceiveValue(picked)
+            fileCallback = null
+            return
+        }
+        if (requestCode != SPEECH_REQUEST || resultCode != RESULT_OK) return
+        val heard = data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return
+        web.evaluateJavascript("window.onHeard && window.onHeard(${JSONObject.quote(heard)})", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handlePairIntent(intent)
+    }
+
+    /** A jarvis-connect://pair link (the QR code in Jarvis Desktop): checked, then the owner confirms. */
+    private fun handlePairIntent(intent: Intent?): Boolean {
+        val data = intent?.data?.toString() ?: return false
+        if (!data.startsWith("jarvis-connect:")) return false
+        val link = PairLink.parse(data)
+        if (link == null) {
+            android.widget.Toast.makeText(this, "That isn't a valid Jarvis pairing code.",
+                android.widget.Toast.LENGTH_LONG).show()
+            return true
+        }
+        confirmPair(link.pc) { redeem(secret = link.secret) }
+        return true
+    }
+
+    /** Never pair without the owner saying so, and say plainly when this replaces an existing pairing. */
+    private fun confirmPair(pc: String, go: () -> Unit) {
+        val already = Jarvis.deviceKey(this) != null
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Pair with $pc?")
+            .setMessage(if (already) "This phone is already paired with Jarvis. Pairing again gives it a new key; " +
+                "remove the old entry in Jarvis Desktop > My devices afterwards." else
+                "This phone gets its own key for Jarvis on that PC. Only pair with your own PC.")
+            .setPositiveButton("Pair") { _, _ -> go() }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    /** Not paired yet: the 6-digit code from Jarvis Desktop (or the PIN sign-in in the window, as before). */
+    private fun askForCode() {
+        val field = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_CLASS_NUMBER
+            filters = arrayOf(android.text.InputFilter.LengthFilter(6))
+            hint = "6-digit code"
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Pair with Jarvis")
+            .setMessage("On the PC, open Jarvis > My devices > Pair a new device. Scan its QR code with the camera, " +
+                "or enter the code here. You can also sign in with the PIN instead.")
+            .setView(field)
+            .setPositiveButton("Pair") { _, _ ->
+                val code = field.text.toString().trim()
+                if (code.length == 6) redeem(code = code)
+            }
+            .setNegativeButton("Use the PIN", null)
+            .show()
+    }
+
+    /** Redeem at the app's own server only (never an address from a link). Home-network details come later from
+     *  /app/connect-info over this authenticated connection (ConnectSync). */
+    private fun redeem(code: String = "", secret: String = "") {
+        thread {
+            val message = try {
+                val tablet = resources.configuration.smallestScreenWidthDp >= 600
+                val body = JSONObject().put("code", code).put("secret", secret)
+                    .put("name", "${Build.MANUFACTURER} ${Build.MODEL}").put("type", if (tablet) "tablet" else "phone")
+                    .put("public_key", DeviceIdentity.publicKey()).toString().toByteArray()
+                val reply = Jarvis.call("/connect/pair", "POST", body)
+                val answer = try { JSONObject(reply.body) } catch (_: Exception) { JSONObject() }
+                if (reply.status == 200) {
+                    Jarvis.saveDeviceKey(this, answer.getString("device_key"))
+                    LanClient.update(this) { data ->
+                        data.put("identity", "pinned")
+                        data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")  // a new PC: ask it
+                    }
+                    runOnUiThread { openJarvis() }
+                    "Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}"
+                } else answer.optString("error", "Pairing didn't work (${reply.status}).")
+            } catch (_: Exception) {
+                "Couldn't reach the PC. Check that Tailscale or the home Wi-Fi is on, then try again."
+            }
+            runOnUiThread { android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    /** A file from the PC's shared folders into the phone's Downloads, with this window's sign-in (Connect C5). */
+    private fun startDownload(url: String, rawName: String, userAgent: String) {
+        try {
+            val name = ShareUpload.safeName(rawName)
+            val request = android.app.DownloadManager.Request(android.net.Uri.parse(url))
+                .addRequestHeader("Cookie", CookieManager.getInstance().getCookie(url) ?: "")
+                .addRequestHeader("User-Agent", userAgent)
+                .setTitle(name)
+                .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, name)
+            getSystemService(android.app.DownloadManager::class.java).enqueue(request)
+            android.widget.Toast.makeText(this, "Downloading $name", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            android.widget.Toast.makeText(this, "Download failed: ${error.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private var openedPc = ""
+    private var requestedAddress = false
+
+    private fun openAndOfferPairing() {
+        openJarvis()
+        // Jarvis Connect C2: a pairing QR code opened this window, or offer the 6-digit code when not paired yet.
+        if (!handlePairIntent(intent) && Jarvis.deviceKey(this) == null) askForCode()
+    }
+
+    private fun openJarvis() {
+        val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
+        if (pc.isEmpty()) return
+        openedPc = pc
+        if (key != null) {
+            web.loadUrl("$pc/app/login", mapOf("X-Jarvis-Device" to key))
+            startListening()
+        } else {
+            web.loadUrl("$pc/")
+        }
+    }
+
+    /** After the PIN sign-in in the window, ask the PC for this phone's device key. */
+    private fun registerDevice() {
+        val pc = Jarvis.base
+        if (pc.isEmpty() || pc != openedPc) return
+        val cookie = CookieManager.getInstance().getCookie(pc) ?: return
+        if (!cookie.contains("jarvis_call=") || registering) return
+        registering = true
+        thread {
+            try {
+                val request = JSONObject().put("name", "${Build.MANUFACTURER} ${Build.MODEL}")
+                // Connect C2: the PC pins this phone's Keystore key now (no key if the Keystore fails: old behaviour)
+                val publicKey = try { DeviceIdentity.publicKey() } catch (_: Exception) { null }
+                if (publicKey != null) request.put("public_key", publicKey)
+                val path = "/app/register"
+                val reply = Jarvis.send("$pc$path", "POST", request.toString().toByteArray(),
+                    "application/json", null, cookie, 30_000, null, path)
+                if (reply.status == 200) {
+                    synchronized(Jarvis) {
+                        if (pc == Jarvis.base && Jarvis.deviceKey(this) == null) {
+                            Jarvis.saveDeviceKey(this, JSONObject(reply.body).getString("device_key"))
+                            if (publicKey != null) LanClient.update(this) { it.put("identity", "pinned") }
+                            runOnUiThread {
+                                if (pc == Jarvis.base && Jarvis.deviceKey(this) != null) startListening()
+                            }
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // not signed in yet, or the PC is unreachable: try again on the next page load
+            } finally {
+                registering = false
+            }
+        }
+    }
+
+    private fun startListening() {
+        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
+        ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(JarvisService.START))
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!Jarvis.hasAddress) {
+            if (requestedAddress) {
+                finish()
+            } else {
+                requestedAddress = true
+                startActivity(Intent(this, SetupActivity::class.java))
+            }
+            return
+        }
+        if (openedPc != Jarvis.base) {
+            retryHandler.removeCallbacks(retryTask)
+            retryHandler.removeCallbacks(probeTask)
+            if (openedPc.isEmpty()) openAndOfferPairing() else openJarvis()
+        }
+        // While this window is open, the HUD itself handles calls: the background listener steps aside.
+        sendToService(JarvisService.APP_OPEN)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        sendToService(JarvisService.APP_CLOSED)
+    }
+
+    private fun sendToService(action: String) {
+        if (Jarvis.deviceKey(this) == null || !hasPermission(Manifest.permission.RECORD_AUDIO)) return
+        ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(action))
+    }
+
+    private fun askPermissions() {
+        // Once: "Display over other apps", for the card that shows "Hey Jarvis" requests over any app.
+        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
+        if (!android.provider.Settings.canDrawOverlays(this) && !prefs.getBoolean("asked_overlay", false)) {
+            prefs.edit().putBoolean("asked_overlay", true).apply()
+            android.widget.Toast.makeText(this, "Allow Jarvis to display over other apps, to see your requests on screen.",
+                android.widget.Toast.LENGTH_LONG).show()
+            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                android.net.Uri.parse("package:$packageName")))
+        }
+        val wanted = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+        val missing = wanted.filterNot { hasPermission(it) }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (Jarvis.deviceKey(this) != null) startListening()
+    }
+
+    private fun hasPermission(name: String) =
+        ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED
+
+    @Deprecated("Back goes back inside the HUD first")
+    override fun onBackPressed() {
+        if (feedFullscreen) {  // Back leaves the live view's full screen first
+            web.evaluateJavascript("window.exitFull && window.exitFull()", null)
+            return
+        }
+        if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+    }
+}

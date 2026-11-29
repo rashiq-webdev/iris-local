@@ -1,0 +1,23 @@
+Jarvis
+Copyright 2026 The Jarvis Authors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software developed by third parties:
+
+- livekit-wakeword (Apache License 2.0), Copyright 2025-2026 LiveKit, Inc.
+  android/app/src/main/java/com/jarvis/local/LiveKitWake.kt is ported from
+  livekit/wakeword (model.py). The model it runs, livekit_hey_jarvis.onnx, is
+  Apache-2.0; see android/app/src/main/assets/wakeword/LIVEKIT_NOTICE.
+
+- openWakeWord (code: Apache License 2.0), Copyright David Scripka.
+  android/app/src/main/java/com/jarvis/local/WakeDetector.kt ports its streaming
+  feature pipeline (openwakeword/utils.py). openWakeWord's pre-trained models are
+  NOT part of this product and carry their own (non-commercial) licence; they are
+  never included in this repository.
+
+- three.js (MIT License), Copyright 2010-2024 three.js authors, vendored in
+  static/vendor with its licence file.
+
+Models, engines and libraries that Jarvis downloads or uses at run time keep their
+own licences; see THIRD_PARTY_NOTICES.md and docs/product/OPEN_SOURCE_READINESS.md.

@@ -1,0 +1,212 @@
+"""Jarvis Connect C3: remote desktop v2 (H.264 video). The encoder round trip, the worker process protocol, and the
+WebSocket route's rules, using a synthetic picture (libx264), so they run on any PC."""
+from pathlib import Path
+import sys
+import unittest
+from unittest import mock
+
+PROJECT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(PROJECT))
+
+from jarvis_core import app_devices, state, video_stream  # noqa: E402
+from jarvis_core.video_worker import Synthetic, Worker  # noqa: E402
+from tests.test_core import IsolatedState  # noqa: E402
+
+
+def decode_from(packets):
+    """Decode Annex B packets with a fresh decoder; the frames it produced."""
+    import av
+
+    decoder = av.CodecContext.create("h264", "r")
+    frames = []
+    for data in list(packets) + [None]:  # None flushes the parser (it holds the last frame back)
+        for packet in decoder.parse(data):
+            frames.extend(decoder.decode(packet))
+    frames.extend(decoder.decode(None))
+    return frames
+
+
+class EncoderTests(unittest.TestCase):
+    def test_a_viewer_can_start_at_any_forced_keyframe_and_after_a_restart(self):
+        source = Synthetic(320, 180, "yuv420p")
+        encoder = video_stream.Encoder("libx264", 320, 180, 30, 1_000_000)
+        stream = [b"".join(bytes(p) for p in encoder.encode(source.read(), key=(i == 0))) for i in range(10)]
+        key = b"".join(bytes(p) for p in encoder.encode(source.read(), key=True))
+        tail = [b"".join(bytes(p) for p in encoder.encode(source.read())) for _ in range(5)]
+        encoder.close()
+        self.assertEqual(video_stream.codec_string(key)[:5], "avc1.")
+        self.assertIn(7, [kind for kind, _ in video_stream.nal_units(key)])        # SPS with every keyframe
+        self.assertEqual(len(decode_from([key] + tail)), 6)                         # a new viewer joins here
+        self.assertGreaterEqual(len(decode_from(stream)), 10)
+        restarted = video_stream.Encoder("libx264", 320, 180, 30, 1_000_000)        # a new profile or a reopen
+        first = b"".join(bytes(p) for p in restarted.encode(source.read(), key=True))
+        restarted.close()
+        self.assertEqual(len(decode_from([first])), 1)
+
+    def test_sizes_and_codec_strings(self):
+        self.assertEqual(video_stream.scaled_size(3840, 2160, 1920), (1920, 1080))
+        self.assertEqual(video_stream.scaled_size(1366, 768, 1280), (1280, 718))   # even
+        self.assertIsNone(video_stream.codec_string(b"\x00\x00\x01\x65abc"))
+        self.assertEqual(video_stream.codec_string(b"\x00\x00\x00\x01\x67\x4d\x40\x28xx"), "avc1.4D4028")
+
+    def test_an_unchanged_screen_is_not_encoded(self):
+        worker = Worker(0, "low", synthetic=True)
+        frame = Synthetic(320, 180, "yuv420p").read()
+        self.assertFalse(worker.unchanged(frame))
+        self.assertTrue(worker.unchanged(frame))
+
+
+class SessionTests(unittest.TestCase):
+    def test_the_worker_process_sends_a_keyframe_first_and_frames_after(self):
+        session = video_stream.VideoSession(0, "low", synthetic=True)
+        try:
+            header, payload = session.next(key=True)
+            self.assertEqual((header["type"], header["key"], header["encoder"]), ("frame", True, "libx264"))
+            self.assertTrue(header["codec"].startswith("avc1."))
+            kinds = [session.next()[0]["type"] for _ in range(5)]
+            self.assertEqual(kinds, ["frame"] * 5)                                  # it keeps moving
+            self.assertEqual(len(decode_from([payload])), 1)
+        finally:
+            session.close()
+        self.assertIsNotNone(session.process.poll())                                 # the worker is gone
+
+    def test_a_hung_worker_is_killed_and_frees_its_place(self):
+        session = video_stream.VideoSession(0, "low", synthetic=True, extra=("--stall",))
+        try:
+            session.next(key=True)
+            import time
+
+            started = time.monotonic()
+            with self.assertRaises(EOFError):
+                session.next(timeout=2)
+            self.assertLess(time.monotonic() - started, 6)
+        finally:
+            session.close()
+        others = [video_stream.VideoSession(0, "low", synthetic=True) for _ in range(video_stream.MAX_VIEWERS)]
+        for other in others:
+            other.close()
+
+    def test_the_worker_never_runs_windowless(self):
+        with mock.patch.object(video_stream.sys, "executable", r"C:\venv\Scripts\pythonw.exe"), \
+                mock.patch("pathlib.Path.is_file", return_value=True):
+            self.assertTrue(video_stream.console_python().lower().endswith("python.exe"))
+            self.assertFalse(video_stream.console_python().lower().endswith("pythonw.exe"))
+
+    def test_at_most_two_viewers(self):
+        first = video_stream.VideoSession(0, "low", synthetic=True)
+        second = video_stream.VideoSession(0, "low", synthetic=True)
+        try:
+            with self.assertRaises(RuntimeError):
+                video_stream.VideoSession(0, "low", synthetic=True)
+        finally:
+            first.close()
+            second.close()
+        third = video_stream.VideoSession(0, "low", synthetic=True)                  # freed again
+        third.close()
+
+
+class MonitorPointTests(unittest.TestCase):
+    def test_a_position_on_one_monitor_is_a_position_on_the_desktop(self):
+        from jarvis_server.screen import monitor_point
+
+        screens = [{"x": 0, "y": 0, "w": 1920, "h": 1080}, {"x": 1920, "y": 0, "w": 1280, "h": 1024}]
+        virtual = (0, 0, 3200, 1080)
+        x, y = monitor_point(0.0, 0.0, 1, screens, virtual)
+        self.assertAlmostEqual(x * 3199, 1920, delta=1)
+        x, y = monitor_point(1.0, 0.5, 0, screens, virtual)
+        self.assertAlmostEqual(x * 3199, 1919, delta=1)
+        self.assertAlmostEqual(y * 1079, 539.5, delta=1)
+
+
+class RouteTests(IsolatedState):
+    def setUp(self):
+        super().setUp()
+        from starlette.testclient import TestClient
+
+        import voice_call_server as server
+
+        real = video_stream.VideoSession
+        for patch in (mock.patch.object(app_devices, "FILE", self.root / "app-devices.json"),
+                      mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")),
+                      mock.patch.object(server, "pc_locked", return_value=False),
+                      mock.patch.object(video_stream, "VideoSession",
+                                        lambda monitor, profile: real(monitor, profile, synthetic=True)),
+                      mock.patch.object(video_stream, "monitors", return_value=[
+                          {"index": 0, "x": 0, "y": 0, "w": 1920, "h": 1080, "primary": True}])):
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.key = app_devices.register("Pixel")
+        self.device_id = app_devices.devices()[0]["id"]
+        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.headers = {"X-Jarvis-Device": self.key}
+
+    @staticmethod
+    def unpack(data):
+        import json
+        import struct
+
+        size = struct.unpack(">I", data[:4])[0]
+        return json.loads(data[4:4 + size]), data[4 + size:]
+
+    def test_hello_then_a_keyframe_paced_by_acks(self):
+        with self.phone.websocket_connect("/screen/video?q=low", headers=self.headers) as socket:
+            hello, _ = self.unpack(socket.receive_bytes())
+            self.assertEqual((hello["type"], hello["profile"], len(hello["monitors"])), ("hello", "low", 1))
+            first, payload = self.unpack(socket.receive_bytes())
+            self.assertEqual((first["type"], first["key"]), ("frame", True))
+            self.assertTrue(first["codec"].startswith("avc1."))
+            self.assertEqual(len(decode_from([payload])), 1)
+            socket.receive_bytes(); socket.receive_bytes()                          # three in flight, then it waits
+            socket.send_text("ack")
+            following, _ = self.unpack(socket.receive_bytes())
+            self.assertEqual((following["type"], following["key"]), ("frame", False))
+            socket.send_text("key")
+            for _ in range(3):
+                socket.send_text("ack")
+            keys = [self.unpack(socket.receive_bytes())[0].get("key") for _ in range(3)]
+            self.assertIn(True, keys)                                                # asked for: a keyframe comes
+
+    def test_a_device_without_the_grant_gets_nothing(self):
+        app_devices.update(self.device_id, grants=["assistant"])
+        from starlette.websockets import WebSocketDisconnect
+
+        with self.assertRaises(WebSocketDisconnect) as refused:
+            with self.phone.websocket_connect("/screen/video", headers=self.headers) as socket:
+                socket.receive_bytes()
+        self.assertEqual(refused.exception.code, 4403)
+
+    def test_taking_the_grant_away_ends_the_stream(self):
+        from starlette.websockets import WebSocketDisconnect
+
+        import time
+
+        with self.phone.websocket_connect("/screen/video?q=low", headers=self.headers) as socket:
+            socket.receive_bytes()
+            app_devices.update(self.device_id, grants=["assistant"])
+            ended = time.monotonic() + 6
+            with self.assertRaises(WebSocketDisconnect) as stopped:
+                while time.monotonic() < ended:
+                    socket.receive_bytes()
+                    socket.send_text("ack")
+            self.assertEqual(stopped.exception.code, 4000)
+
+    def test_paused_and_the_other_account_use_the_old_rules(self):
+        from starlette.websockets import WebSocketDisconnect
+
+        from jarvis_core import sessions
+
+        state.pause()
+        self.addCleanup(state.resume)
+        with self.assertRaises(WebSocketDisconnect) as paused:
+            with self.phone.websocket_connect("/screen/video", headers=self.headers) as socket:
+                socket.receive_bytes()
+        self.assertEqual(paused.exception.code, 4000)
+        state.resume()
+        with mock.patch.object(sessions, "delegate", return_value=True), self.assertRaises(WebSocketDisconnect) as other:
+            with self.phone.websocket_connect("/screen/video", headers=self.headers) as socket:
+                socket.receive_bytes()
+        self.assertEqual(other.exception.code, 4010)                                 # the viewer uses tiles
+
+
+if __name__ == "__main__":
+    unittest.main()

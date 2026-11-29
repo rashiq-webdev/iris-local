@@ -1,0 +1,94 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { JarvisClient } from "../api";
+import type { SecurityReport } from "../types";
+import Settings from "./Settings";
+
+vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn().mockResolvedValue("2.0.0") }));
+vi.mock("@tauri-apps/plugin-autostart", () => ({
+  disable: vi.fn(),
+  enable: vi.fn(),
+  isEnabled: vi.fn().mockResolvedValue(false),
+}));
+vi.mock("./Appearance", () => ({ default: () => null }));
+vi.mock("./VoiceLock", () => ({ default: () => null }));
+
+const report: SecurityReport = {
+  mode: "safe",
+  modes: ["safe", "assistant", "advanced"],
+  grants: [],
+  grantable: [],
+  approved_roots: [],
+  paused: false,
+  cloud: { on: false, scope: "safe" },
+  voice_lock: { enrolled: false, lock: false, clips: 0 },
+  auto_sign_in: false,
+  devices: 0,
+  skills: {},
+  mcp_servers: {},
+  wake_word: false,
+  audit: [],
+};
+
+async function renderSettings() {
+  let currentReport = report;
+  const client = {
+    keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({ keys: [], claude_endpoint: "" }),
+    security: vi.fn<JarvisClient["security"]>().mockImplementation(async () => currentReport),
+    health: vi.fn<JarvisClient["health"]>().mockResolvedValue({ ok: true, api: 1, build: "abc123" }),
+    setMode: vi.fn<JarvisClient["setMode"]>().mockImplementation(async (mode) => {
+      currentReport = { ...currentReport, mode };
+      return { ok: true, mode };
+    }),
+  };
+  render(<Settings client={client as unknown as JarvisClient} status={null} />);
+  await screen.findByRole("tablist", { name: "Settings sections" });
+  return client;
+}
+
+describe("Settings", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    Element.prototype.scrollIntoView = vi.fn();
+    HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
+    HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
+  });
+
+  afterEach(() => cleanup());
+
+  it("shows all five settings tabs", async () => {
+    await renderSettings();
+    const tabs = within(screen.getByRole("tablist", { name: "Settings sections" }));
+    expect(tabs.getAllByRole("tab")).toHaveLength(5);
+    for (const name of ["General", "Brain", "Voice", "Startup & safety", "About"]) {
+      expect(tabs.getByRole("tab", { name })).toBeTruthy();
+    }
+  });
+
+  it("shows the desktop version, server build and licence in About", async () => {
+    await renderSettings();
+    fireEvent.click(screen.getByRole("tab", { name: "About" }));
+    expect(screen.getByRole("heading", { name: "About Jarvis" })).toBeTruthy();
+    expect(await screen.findByText("2.0.0")).toBeTruthy();
+    expect(await screen.findByText("abc123")).toBeTruthy();
+    expect(screen.getByText(/Apache License 2\.0/)).toBeTruthy();
+  });
+
+  it("sets Assistant mode without asking for confirmation", async () => {
+    const client = await renderSettings();
+    // The test library joins "assistant" and its description without a space, so no \b here.
+    await act(async () => fireEvent.click(screen.getByRole("radio", { name: /^assistant/i })));
+    expect(client.setMode).toHaveBeenCalledExactlyOnceWith("assistant", false);
+  });
+
+  it("sets Advanced mode only after confirmation", async () => {
+    const client = await renderSettings();
+    fireEvent.click(screen.getByRole("radio", { name: /^advanced/i }));
+    const dialog = await screen.findByRole("dialog", { name: "Advanced mode" });
+    expect(client.setMode).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Turn on" })));
+    expect(client.setMode).toHaveBeenCalledExactlyOnceWith("advanced", true);
+    await waitFor(() => expect(document.body.contains(dialog)).toBe(false));
+  });
+});

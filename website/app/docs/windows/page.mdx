@@ -1,0 +1,30 @@
+# Install on Windows
+
+Jarvis hasn't had a public release yet, so today it is installed from its source code. A one-click installer comes with
+the public beta; this page will change then.
+
+## You need
+
+- Windows 11, x64 (Windows 10 22H2 should work but hasn't been tested).
+- Python 3.11, Git, and [Ollama](https://ollama.com) for the local AI.
+- For the AI on the graphics card: an NVIDIA GPU with 8 GB of memory is tested. See [Hardware](/hardware/) for other PCs.
+
+## Steps
+
+In PowerShell, from the Jarvis folder:
+
+```powershell
+.\scripts\setup.ps1 -DownloadSpeechModel   # Python environment, packages, speech models, tests
+.\scripts\setup.ps1 -DownloadModel         # the everyday AI model (about 6 GB)
+.\scripts\desktop-shortcut.ps1             # a Jarvis icon on the desktop and in the Start menu
+```
+
+Optional: `.\scripts\setup.ps1 -TamilVoice` adds a Tamil voice that is licensed for **non-commercial use only**.
+
+Then open **Jarvis Desktop**. It checks that everything is running and signs you in.
+
+## Stop or remove
+
+- Pause everything at once: the Stop button, the tray icon, or **Ctrl+Alt+Shift+J**.
+- Remove: `.\scripts\uninstall.ps1` shows what it would remove; add `-Apply` to do it, and `-RemoveData` to delete your
+  data too (it is backed up to Documents first).

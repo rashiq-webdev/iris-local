@@ -1,0 +1,150 @@
+// Jarvis Desktop (Jarvis 2.0 milestones 6.1-6.6). The window shows the React UI; everything Jarvis does happens in the
+// local Jarvis server (http://127.0.0.1:8765), reached through /api/v1 with the same approvals as the HUD and phone.
+//
+// Like the old HUD window (dashboard.py), this app also owns:
+// - a tray icon: open, microphone off/on, pause (emergency stop), resume, quit;
+// - the global emergency-stop hotkey Ctrl+Alt+Shift+J (works in any app);
+// - one instance only (opening it again brings the window forward); closing the window hides it to the tray.
+// Pause and the microphone switch write the same flag files the server reads (%LOCALAPPDATA%\OpenJarvisLocal\paused,
+// \microphone-muted), so they work even when the window isn't signed in; the page is also told, so it can call
+// /api/v1/stop to end running work.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod setup;
+
+use std::path::PathBuf;
+
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::webview::{PermissionKind, PermissionResponse};
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+fn data_folder() -> Result<PathBuf, String> {
+    let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
+    Ok(PathBuf::from(base).join("OpenJarvisLocal"))
+}
+
+/// The local sign-in token Jarvis writes for this Windows account (only this account can read the file). The UI
+/// trades it for a desktop session at /api/v1/session; it is never stored by the web view.
+#[tauri::command]
+fn local_token() -> Result<String, String> {
+    std::fs::read_to_string(data_folder()?.join("local-hud-token"))
+        .map(|token| token.trim().to_string())
+        .map_err(|_| "Jarvis isn't set up for this Windows account yet (no local sign-in token).".to_string())
+}
+
+/// Only the app's own page may use the microphone (for talking to Jarvis); camera and location are always refused.
+/// Answering here also means no WebView2 prompt that could wait unseen. Windows' own microphone privacy setting
+/// still applies on top.
+fn permission(url: Option<tauri::Url>, kind: PermissionKind) -> PermissionResponse {
+    let ours = url
+        .as_ref()
+        .and_then(|url| url.host_str())
+        .map(|host| host == "tauri.localhost" || host == "localhost")
+        .unwrap_or(false);
+    match kind {
+        PermissionKind::Microphone if ours => PermissionResponse::Allow,
+        PermissionKind::Microphone | PermissionKind::Camera | PermissionKind::Geolocation => PermissionResponse::Deny,
+        _ => PermissionResponse::Default,
+    }
+}
+
+fn set_flag(name: &str, on: bool) {
+    if let Ok(folder) = data_folder() {
+        let path = folder.join(name);
+        let _ = if on { std::fs::write(&path, b"").map(|_| ()) } else { std::fs::remove_file(&path).or(Ok(())) };
+    }
+}
+
+fn show(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+/// The emergency stop: pause at once (the flag file), then let the page end running work through the API.
+fn emergency_stop(app: &AppHandle) {
+    set_flag("paused", true);
+    let _ = app.emit("jarvis-control", "stop");
+}
+
+fn tray(app: &AppHandle) -> tauri::Result<()> {
+    let open = MenuItem::with_id(app, "open", "Open Jarvis", true, None::<&str>)?;
+    let mic_off = MenuItem::with_id(app, "mic_off", "Turn microphone off", true, None::<&str>)?;
+    let mic_on = MenuItem::with_id(app, "mic_on", "Turn microphone on", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", "Pause Jarvis (emergency stop: Ctrl+Alt+Shift+J)", true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", "Resume Jarvis", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Jarvis Desktop", true, None::<&str>)?;
+    let separator = PredefinedMenuItem::separator(app)?;
+    let separator2 = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(app, &[&open, &separator, &mic_off, &mic_on, &pause, &resume, &separator2, &quit])?;
+    TrayIconBuilder::with_id("jarvis")
+        .icon(app.default_window_icon().cloned().expect("the app icon"))
+        .tooltip("Jarvis")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            "open" => show(app),
+            "mic_off" => set_flag("microphone-muted", true),
+            "mic_on" => set_flag("microphone-muted", false),
+            "pause" => emergency_stop(app),
+            "resume" => {
+                set_flag("paused", false);
+                let _ = app.emit("jarvis-control", "resume");
+            }
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                show(tray.app_handle());
+            }
+        })
+        .build(app)?;
+    Ok(())
+}
+
+fn main() {
+    let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT), Code::KeyJ);
+    tauri::Builder::default()
+        // First: a second launch only brings this window forward.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state == ShortcutState::Pressed {
+                        emergency_stop(app);
+                    }
+                })
+                .build(),
+        )
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
+        .on_permission_request(|webview, kind| permission(webview.url().ok(), kind))
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                // Closing hides to the tray (the emergency hotkey keeps working); Quit is in the tray menu.
+                let _ = window.hide();
+                api.prevent_close();
+            }
+        })
+        .setup(move |app| {
+            tray(app.handle())?;
+            // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Jarvis
+            // Desktop still starts; the tray's Pause works either way.
+            if let Err(error) = app.global_shortcut().register(hotkey) {
+                eprintln!("Ctrl+Alt+Shift+J is taken by another program: {error}");
+            }
+            if std::env::args().any(|arg| arg == "--minimized") {
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.hide(); // started at sign-in: wait in the tray
+                }
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![local_token, setup::setup_state, setup::run_setup])
+        .run(tauri::generate_context!())
+        .expect("Jarvis Desktop failed to start");
+}
