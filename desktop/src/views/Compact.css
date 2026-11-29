@@ -1,0 +1,48 @@
+.compact {
+  box-sizing: border-box;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  overflow: auto;
+}
+
+.compact-header,
+.compact-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.compact-header {
+  justify-content: space-between;
+}
+
+.compact-header h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.compact button.compact-link {
+  background: transparent;
+  border-color: transparent;
+  text-decoration: underline;
+}
+
+.compact-reply {
+  flex: 1 0 3rem;
+  overflow: auto;
+}
+
+.compact-reply,
+.compact-approval {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.compact-form input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}

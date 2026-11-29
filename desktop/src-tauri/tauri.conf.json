@@ -18,6 +18,17 @@
         "height": 820,
         "minWidth": 940,
         "minHeight": 620
+      },
+      {
+        "label": "compact",
+        "title": "Jarvis",
+        "url": "index.html#compact",
+        "width": 420,
+        "height": 560,
+        "alwaysOnTop": true,
+        "resizable": true,
+        "visible": false,
+        "skipTaskbar": true
       }
     ],
     "security": {

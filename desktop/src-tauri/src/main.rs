@@ -57,11 +57,38 @@ fn set_flag(name: &str, on: bool) {
     }
 }
 
-fn show(app: &AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
+fn show_window(app: &AppHandle, label: &str) {
+    if let Some(window) = app.get_webview_window(label) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+}
+
+fn show(app: &AppHandle) {
+    show_window(app, "main");
+}
+
+#[tauri::command]
+fn show_main(app: AppHandle) {
+    show(&app);
+}
+
+#[tauri::command]
+fn hide_compact(app: AppHandle) -> Result<(), String> {
+    app.get_webview_window("compact")
+        .ok_or_else(|| "Compact window is unavailable.".to_string())?
+        .hide()
+        .map_err(|error| error.to_string())
+}
+
+fn toggle_compact(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("compact") {
+        match (window.is_visible(), window.is_minimized()) {
+            (Ok(true), Ok(false)) => { let _ = window.hide(); }
+            (Ok(false), _) | (_, Ok(true)) => show_window(app, "compact"),
+            _ => {}
+        }
     }
 }
 
@@ -73,6 +100,7 @@ fn emergency_stop(app: &AppHandle) {
 
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Jarvis", true, None::<&str>)?;
+    let quick_ask = MenuItem::with_id(app, "quick_ask", "Quick ask", true, None::<&str>)?;
     let mic_off = MenuItem::with_id(app, "mic_off", "Turn microphone off", true, None::<&str>)?;
     let mic_on = MenuItem::with_id(app, "mic_on", "Turn microphone on", true, None::<&str>)?;
     let pause = MenuItem::with_id(app, "pause", "Pause Jarvis (emergency stop: Ctrl+Alt+Shift+J)", true, None::<&str>)?;
@@ -80,7 +108,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(app, "quit", "Quit Jarvis Desktop", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let separator2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &separator, &mic_off, &mic_on, &pause, &resume, &separator2, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &quick_ask, &separator, &mic_off, &mic_on, &pause, &resume, &separator2, &quit])?;
     TrayIconBuilder::with_id("jarvis")
         .icon(app.default_window_icon().cloned().expect("the app icon"))
         .tooltip("Jarvis")
@@ -88,6 +116,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show(app),
+            "quick_ask" => show_window(app, "compact"),
             "mic_off" => set_flag("microphone-muted", true),
             "mic_on" => set_flag("microphone-muted", false),
             "pause" => emergency_stop(app),
@@ -109,14 +138,21 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
 
 fn main() {
     let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT), Code::KeyJ);
+    let quick_ask = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
+    let hotkey_id = hotkey.id();
+    let quick_ask_id = quick_ask.id();
     tauri::Builder::default()
         // First: a second launch only brings this window forward.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
-                .with_handler(|app, _shortcut, event| {
+                .with_handler(move |app, shortcut, event| {
                     if event.state == ShortcutState::Pressed {
-                        emergency_stop(app);
+                        if shortcut.id() == hotkey_id {
+                            emergency_stop(app);
+                        } else if shortcut.id() == quick_ask_id {
+                            toggle_compact(app);
+                        }
                     }
                 })
                 .build(),
@@ -137,6 +173,9 @@ fn main() {
             if let Err(error) = app.global_shortcut().register(hotkey) {
                 eprintln!("Ctrl+Alt+Shift+J is taken by another program: {error}");
             }
+            if let Err(error) = app.global_shortcut().register(quick_ask) {
+                eprintln!("Could not register Ctrl+Alt+J: {error}");
+            }
             if std::env::args().any(|arg| arg == "--minimized") {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide(); // started at sign-in: wait in the tray
@@ -144,7 +183,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![local_token, setup::setup_state, setup::run_setup])
+        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, setup::setup_state, setup::run_setup])
         .run(tauri::generate_context!())
         .expect("Jarvis Desktop failed to start");
 }
