@@ -89,3 +89,26 @@ Model turns: brain first text 0.78-1.25 s (was 11.3 s with the default tool prom
 (was ~14 s). Warm-up audit at start: brain 0.01 s (already loaded), STT 1.9 s, TTS 2.3 s. The 0.8-1.5 s goal is NOT
 met: the agent-side STT (~0.5 s) and the unattributed ~1.1 s between the agent's first frame and the caller hearing
 it remain. Same-PC headless caller only; no human call measured yet.
+
+
+## Correction: the "unattributed ~1.1 s" was the test caller (2026-11-30 21:40)
+
+The caller and the agent run on the same PC and both log `time.monotonic()` (one system-wide clock), so one call was
+lined up event by event: the caller started sending a 1.17 s question at 518.625; the agent's VAD placed the end of
+speech at 519.805 (start + length, within 10 ms); the agent's first reply frame was at 521.359 and the caller heard it at
+521.453 (94 ms). The caller's old "speech end" mark (after `AudioSource.wait_for_playout()`) was at 518.796: that call
+returns when frames are handed to WebRTC, not when they have been sent in real time, so it was ~1 s early. **Every
+caller-measured number above this section is ~1 s too high.** The caller now marks the end as start + question length.
+
+Corrected caller measurements (two batches of 5-6 headless same-PC calls, warm models):
+
+| Turn | Caller: end of question -> reply heard |
+|---|---|
+| Fast commands (What time is it? / What day is it today?) | 1.33-1.38 s |
+| Model turns, lean prompt (joke, fun fact, why is the sky blue) | 3.1-3.8 s |
+
+Fast commands are inside the 0.8-1.5 s target on this setup; model turns are not (VAD end wait 0.32 s + STT ~0.5 s +
+brain first text 0.8-1.3 s + first sentence TTS 0.6-0.9 s). One model turn (21:38) waited 8.6 s for its first token
+with the model loaded and the same context size; a typed request with web tools had started at 21:35 and Ollama serves
+one request at a time, but that can't be confirmed from the logs. It did not recur in the next batch. A human call is
+still the real measure.

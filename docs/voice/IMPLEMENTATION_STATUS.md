@@ -53,7 +53,7 @@ Android, phone callers (blocked on passing the caller's own grants to the brain)
 | Warm-up | Brain, STT and TTS warmed in the background when the supervisor brings LiveKit up (audited timings) |
 | Agent start | One executor kept ready with Silero loaded; first call after a restart joins in ~0.2 s |
 | Orphans | LiveKit's children run in a kill-on-close job: verified that force-killing Jarvis ends livekit-server.exe and both agent processes |
-| Measured (headless same-PC caller) | fast commands 2.2-2.3 s at the caller; model turns 3.4-3.9 s (brain first text 0.8-1.25 s) |
+| Measured (headless same-PC caller, corrected) | fast commands 1.33-1.38 s; model turns 3.1-3.8 s (brain first text 0.8-1.3 s). Earlier caller numbers were ~1 s high (test caller marked its speech end too early) |
 
-Next (for Codex): attribute the ~1.1 s between the agent's first frame and the caller; Android UI; phone caller grants;
-interruption and Tamil on hardware.
+Next (for Codex): shorten model turns (first-sentence TTS, STT), Android UI, phone caller grants, interruption and Tamil
+on hardware.

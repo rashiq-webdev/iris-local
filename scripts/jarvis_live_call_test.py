@@ -65,13 +65,17 @@ async def main():
     agent_joined = time.monotonic()
     await asyncio.sleep(3.0)  # let the agent subscribe to our audio first
     step = 480  # 10 ms at 48 kHz
+    spoke_start = time.monotonic()
     for i in range(0, len(pcm48), step):
         chunk = pcm48[i:i + step]
         if len(chunk) < step:
             chunk = np.pad(chunk, (0, step - len(chunk)))
         await source.capture_frame(rtc.AudioFrame(chunk.tobytes(), 48000, 1, step))
-    await source.wait_for_playout()  # the queued audio has really gone out (capture_frame buffers ~1 s)
-    spoke_end = time.monotonic()
+    await source.wait_for_playout()
+    # wait_for_playout() returns once the frames are handed to WebRTC, not once they have been sent: WebRTC sends in
+    # real time, so the question really ends len/rate after the first frame (2026-11-30: lined up on the shared
+    # clock, the old mark was ~1 s early and the agent's VAD saw the end within 10 ms of start + length).
+    spoke_end = max(time.monotonic(), spoke_start + len(pcm48) / 48000)
     silence = np.zeros(step, dtype="<i2").tobytes()
     deadline = spoke_end + 30
     while not first_audio.done() and time.monotonic() < deadline:
@@ -80,6 +84,9 @@ async def main():
               "question_s": round(len(pcm48) / 48000, 2)}
     if first_audio.done():
         result["speech_end_to_first_reply_audio_s"] = round(first_audio.result() - spoke_end, 2)
+        # Same-PC clock as the agent's "monotonic_s" log marks, to line the two sides up.
+        result["caller_monotonic"] = {"speech_sent": round(spoke_end, 3), "speech_started": round(spoke_start, 3),
+                                      "first_reply_audio": round(first_audio.result(), 3)}
         end = time.monotonic() + 6
         while time.monotonic() < end:
             await source.capture_frame(rtc.AudioFrame(silence, 48000, 1, step))
