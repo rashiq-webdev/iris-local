@@ -245,6 +245,18 @@ def _video_ack_window(settings, requested):
     return override if 1 <= override <= 12 else configured
 
 
+def _video_ladder(requested):
+    """Profiles this viewer can use, starting with the selected quality."""
+    from jarvis_core.video_stream import LADDER, PROFILES
+
+    chosen = "high" if requested == "sharp" else requested
+    if chosen not in PROFILES:
+        chosen = "balanced"
+    if chosen == "smooth":
+        return ("smooth", "low", "saver")
+    return LADDER[LADDER.index(chosen):]
+
+
 async def screen_video(websocket):
     """Remote desktop v2 (Jarvis Connect C3): the screen as H.264 video, decoded by the viewer with WebCodecs.
 
@@ -277,19 +289,15 @@ async def screen_video(websocket):
         return
     settings = await anyio.to_thread.run_sync(state.load_settings)
     ack_window = _video_ack_window(settings, websocket.query_params.get("ack_window"))
-    chosen = websocket.query_params.get("q", "") or "balanced"
-    chosen = {"": "balanced", "sharp": "high"}.get(chosen, chosen)
-    if chosen not in video_stream.PROFILES:
-        chosen = "balanced"
+    ladder = _video_ladder(websocket.query_params.get("q", ""))
+    chosen = ladder[0]
     screens = await anyio.to_thread.run_sync(video_stream.monitors)
     try:
         monitor = int(websocket.query_params.get("m", "0"))
     except ValueError:
         monitor = 0
     monitor = monitor if 0 <= monitor < len(screens) else 0
-    ladder = list(video_stream.LADDER)
-    floor = ladder.index(chosen)                  # never above the viewer's choice
-    level = {"index": floor, "lag": 0.1, "good_since": time.monotonic(), "key": True}
+    level = {"index": 0, "lag": 0.1, "good_since": time.monotonic(), "key": True}
     inflight = deque()
     closed = anyio.Event()
     window_since = None
@@ -359,7 +367,7 @@ async def screen_video(websocket):
                 await anyio.to_thread.run_sync(session.set_profile, ladder[level["index"]])
             elif level["lag"] > 0.2:
                 level["good_since"] = now
-            elif now - level["good_since"] > 6 and level["index"] > floor:
+            elif now - level["good_since"] > 6 and level["index"] > 0:
                 level.update(index=level["index"] - 1, good_since=now, key=True)
                 await anyio.to_thread.run_sync(session.set_profile, ladder[level["index"]])
             if len(inflight) >= ack_window:

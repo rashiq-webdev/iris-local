@@ -104,3 +104,19 @@ Hardware-decoder check (WebCodecs hardwareAcceleration "prefer-hardware", the ph
 decoding as supported): decode 19 ms default vs 20 ms preferring hardware, so the phone most likely already decodes
 in hardware; switch removed. Both runs had a 94 ms link and encode back at ~12.5 ms: the max-performance setting
 didn't hold the GPU at P0 every time. Remote desktop fps on this phone today: ~30-32 fps shown, ~40 fps sent at best.
+
+Smooth (720p 60, Codex j1), same phone, moving window, 2026-11-30 (link and GPU clocks varied between runs):
+
+| Quality | ACK window | Link p50 | Encode p50 | PC sends | Phone shows | Phone decode |
+|---|---|---|---|---|---|---|
+| Smooth | 3 | 94 ms | 8.9 ms | 26.5 fps | 27 fps | 12 ms |
+| Sharp (1080p) | 3 | 94 ms | 12.5 ms | 25 fps | 26 fps | 20 ms |
+| Smooth | 6 | 16 ms | - | 40.9 fps | **42 fps** | 15 ms |
+| Smooth | 10 | 16 ms | - | 41.4 fps | 40 fps | 14 ms |
+| Smooth | 3 | 16 ms | 13.9 ms | 29.6 fps | 30 fps | 17 ms |
+| Sharp (1080p) | 3 | 16 ms | 13.9 ms | 31.4 fps | 30 fps | 17 ms |
+
+Smooth cuts the phone's decode to 12-17 ms (vs ~20 ms at 1080p) and gave the best result so far (42 fps shown with
+window 6). The runs are noisy: the GPU often stays in P8 (encode ~14 ms) despite "Prefer maximum performance", and on
+a slow link (94 ms) the 3-frame window caps fps near 3 / RTT. Candidates to make it reliable: keep the GPU clocked up
+while a stream is active, and a larger ACK window for Smooth (6) - to confirm with repeated runs.

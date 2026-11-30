@@ -30,6 +30,7 @@ ENCODERS = ("h264_nvenc", "h264_qsv", "libx264")
 # name: (longest side, frames per second, bits per second)
 PROFILES = {
     "high": (1920, 60, 12_000_000),
+    "smooth": (1280, 60, 6_000_000),
     "balanced": (1920, 30, 6_000_000),
     "low": (1280, 30, 2_500_000),
     "saver": (960, 15, 900_000),
