@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
 import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
@@ -17,6 +17,7 @@ import Settings from "./views/Settings";
 import Models from "./views/Models";
 import { CommandPalette, Sidebar, type Section } from "./nav";
 
+const LiveCall = lazy(() => import("./views/LiveCall"));
 
 export default function App() {
   const client = useMemo(() => new JarvisClient(), []);
@@ -26,6 +27,7 @@ export default function App() {
   const [connected, setConnected] = useState(false);
   const [section, setSection] = useState<Section>("overview");
   const [setup, setSetup] = useState<SetupState | null>(null);
+  const [liveCallGeneration, setLiveCallGeneration] = useState(0);
 
   async function start() {
     setReady(false);
@@ -77,7 +79,10 @@ export default function App() {
     import("@tauri-apps/api/event")
       .then(({ listen }) =>
         listen<string>("jarvis-control", (event) => {
-          if (event.payload === "stop") void client.stop().catch(() => undefined);
+          if (event.payload === "stop") {
+            setLiveCallGeneration(value => value + 1);
+            void client.stop().catch(() => undefined);
+          }
           if (event.payload === "resume") void client.control("resume").catch(() => undefined);
         }),
       )
@@ -130,6 +135,12 @@ export default function App() {
         {section === "tasks" && <Tasks client={client} visible={section === "tasks"} />}
         {section === "developer" && <Developer client={client} status={status} visible={section === "developer"} />}
         {section === "models" && <Models client={client} />}
+        {section === "jarvis-live" && (
+          status?.paused ? <p role="status">Jarvis is paused. Resume Jarvis to call.</p> :
+          <Suspense fallback={<p role="status">Opening Jarvis Live…</p>}>
+            <LiveCall key={liveCallGeneration} client={client} />
+          </Suspense>
+        )}
         {section === "memory" && <Memory client={client} />}
         {section === "devices" && <Devices client={client} />}
         {section === "files" && <Files client={client} />}

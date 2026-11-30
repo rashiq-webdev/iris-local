@@ -20,7 +20,13 @@ except ImportError:
 
 LOG = logging.getLogger("jarvis_live.timing")
 ROOT = "http://127.0.0.1:8765/api/v1"
-BOUNDARY = re.compile(r'''[.!?…。！？]+["'”’)]*(?=\s)|\n+''')
+# Seconds. Silero segments the audio for Whisper. The session can wait longer
+# to commit a turn as it learns the caller's pauses.
+VAD_MIN_SILENCE = 0.30
+ENDPOINT_MIN_DELAY = 0.25
+ENDPOINT_MAX_DELAY = 2.0
+BOUNDARY = re.compile(r'''(?:[.!?…。！？]+|(?P<clause>[,;:]))["'”’)]*(?=\s)|\n+''')
+WORD = re.compile(r"\S*\w\S*")
 COMMANDS = {
     "stop": "stop", "wait": "stop", "end the call": "leave",
     "speak in tamil": "ta", "switch to tamil": "ta",
@@ -34,11 +40,14 @@ def detect_command(text):
     return COMMANDS.get(words)
 
 
-def split_sentences(text, *, final=False):
-    """Return completed sentences and an untouched tail across token boundaries."""
+def split_sentences(text, *, final=False, first_clause=False):
+    """Optionally release a four-word opening clause before the first sentence ends."""
     result = []
     start = 0
     for match in BOUNDARY.finditer(text):
+        if match["clause"]:
+            if not first_clause or result or len(WORD.findall(text, start, match.start())) < 4:
+                continue
         sentence = text[start:match.end()].strip()
         if sentence:
             result.append(sentence)
@@ -94,20 +103,28 @@ def runtime_dir():
 
 
 def chat_body(text, lang):
-    body = {"text": text, "lang": lang, "speak": False, "spoken": True}
-    deep = re.fullmatch(r"(?:ask deep|use deep)\s*[:,]?\s+(.+)", text, re.I | re.S)
-    if deep:
-        body.update(text=deep[1].strip(), brain="deep")
+    body = {"text": text, "lang": lang, "speak": False, "spoken": True, "brain": "fast"}
+    choice = re.fullmatch(r"(?:ask|use)\s+(deep|cloud)(?:\s*[:,]\s*|\s+)(\S.*)", text, re.I | re.S)
+    if choice:
+        body.update(text=choice[2].strip(), brain=choice[1].lower())
     return body
 
 
 @dataclass
 class Turn:
     id: str = field(default_factory=lambda: uuid4().hex)
+    clock_offset: float = field(default_factory=lambda: time.monotonic() - time.time())
+    speech_end: float | None = None
+    stt_start: float | None = None
     stt_done: float | None = None
+    endpoint: float | None = None
     token: float | None = None
     audio: bool = False
     speech_id: str = field(default_factory=lambda: uuid4().hex)
+
+    def mark(self, name, at):
+        LOG.info("turn=%s event=%s monotonic_s=%.6f", self.id, name, at)
+        return at
 
     def metric(self, name, start, end):
         if start is not None and end is not None and end >= start:
@@ -170,28 +187,33 @@ async def entrypoint(ctx):
         task.add_done_callback(pending.discard)
         return task
 
+    @dataclass(kw_only=True)
+    class Transcript(stt.SpeechData):
+        # StreamAdapter forwards the alternative but constructs a new SpeechEvent.
+        turn: Turn
+
     class Recognizer(stt.STT):
         async def _recognize_impl(self, buffer, *, language=None, conn_options):
-            nonlocal current
             frame = rtc.combine_audio_frames(buffer)
             if frame.sample_rate != 16000 or frame.num_channels != 1:
                 raise RuntimeError("Expected mono 16 kHz room input")
             turn = Turn()
             selected = lang
-            async with post("/live/stt", params={"lang": selected}, data=frame.data.tobytes(),
+            pcm = frame.data.tobytes()
+            turn.stt_start = turn.mark("stt_request_start", time.monotonic())
+            async with post("/live/stt", params={"lang": selected}, data=pcm,
                             headers={"Content-Type": "application/octet-stream"}) as res:
                 check(res)
                 result = await res.json()
             text = result["text"]
             if not isinstance(text, str):
                 raise RuntimeError("Invalid Live STT response")
-            turn.stt_done = time.monotonic()
-            if text.strip() and not result.get("ignored"):
-                current = turn
-            else:
+            turn.stt_done = turn.mark("stt_done", time.monotonic())
+            turn.metric("stt_request", turn.stt_start, turn.stt_done)
+            if not text.strip() or result.get("ignored"):
                 text = ""
             return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, request_id=turn.id,
-                                   alternatives=[stt.SpeechData(language=selected, text=text)])
+                                   alternatives=[Transcript(language=selected, text=text, turn=turn)])
 
     class Brain(llm.LLM):
         def chat(self, *, chat_ctx, tools=None, conn_options=DEFAULT_API_CONNECT_OPTIONS, **kwargs):
@@ -207,14 +229,18 @@ async def entrypoint(ctx):
 
             def send(text="", reset=False):
                 if text and turn.token is None:
-                    turn.token = time.monotonic()
+                    turn.token = turn.mark("first_token", time.monotonic())
                     turn.metric("stt_to_first_token", turn.stt_done, turn.token)
+                    turn.metric("chat_request_to_first_token", chat_start, turn.token)
                 delta = llm.ChoiceDelta(role="assistant", content=text, extra={"reset": reset})
                 self._event_ch.send_nowait(llm.ChatChunk(id=turn.id, delta=delta))
 
             draft = ReplyDraft()
             brain = {"Authorization": "Bearer " + await desktop_session()}
-            async with post("/chat/stream", json=chat_body(item.text_content, lang), headers=brain) as res:
+            body = chat_body(item.text_content, lang)
+            chat_start = turn.mark("chat_request_start", time.monotonic())
+            turn.metric("endpoint_to_chat_request", turn.endpoint, chat_start)
+            async with post("/chat/stream", json=body, headers=brain) as res:
                 check(res)
                 async for line in res.content:  # aiohttp frames complete lines even across TCP reads
                     event = parse_event(line)
@@ -226,6 +252,10 @@ async def entrypoint(ctx):
                     if delta:
                         send(delta)
                     if event[0] == "done":
+                        info = json.loads(line).get("brain")
+                        route = info.get("brain") if isinstance(info, dict) else None
+                        LOG.info("turn=%s requested=%s reported_brain=%s", turn.id, body["brain"],
+                                 route if route in ("local", "deep", "cloud") else "unknown")
                         return
             raise RuntimeError("Jarvis chat ended before done")
 
@@ -261,18 +291,38 @@ async def entrypoint(ctx):
 
     class Assistant(Agent):
         async def stt_node(self, audio, model_settings):
+            nonlocal current
             ended = None
             async with aclosing(Agent.default.stt_node(self, audio, model_settings)) as events:
                 async for event in events:
                     if event.type == stt.SpeechEventType.END_OF_SPEECH:
-                        ended = time.monotonic()
-                    elif event.type == stt.SpeechEventType.FINAL_TRANSCRIPT and ended is not None:
-                        current.metric("vad_end_to_stt", ended, current.stt_done)
+                        # StreamAdapter creates this event inside its raw Silero EOS branch,
+                        # before it merges frames or calls recognize().
+                        ended = (event.created_at, event.speech_end_time)
+                    elif event.type == stt.SpeechEventType.FINAL_TRANSCRIPT:
+                        current = event.alternatives[0].turn
+                        if ended is not None:
+                            reported_at, speech_end = ended
+                            vad_end = current.mark("vad_end", reported_at + current.clock_offset)
+                            if speech_end is not None:
+                                current.speech_end = current.mark("vad_speech_end", speech_end + current.clock_offset)
+                                current.metric("speech_end_to_vad_end", current.speech_end, vad_end)
+                            current.metric("vad_end_to_stt_start", vad_end, current.stt_start)
+                            current.metric("vad_end_to_stt", vad_end, current.stt_done)
                         ended = None
                     yield event
 
         async def on_user_turn_completed(self, turn_ctx, new_message):
             nonlocal lang
+            # The SDK computed the commit time before scheduling this async hook.
+            metrics = new_message.metrics or {}
+            stopped = metrics.get("stopped_speaking_at")
+            delay = metrics.get("end_of_turn_delay")
+            if stopped is not None and delay is not None:
+                current.endpoint = current.mark("endpoint_commit", stopped + delay + current.clock_offset)
+                current.metric("stt_done_to_endpoint", current.stt_done, current.endpoint)
+            else:
+                current.mark("turn_completed_hook", time.monotonic())
             command = detect_command(new_message.text_content or "")
             if command is None:
                 return
@@ -331,11 +381,13 @@ async def entrypoint(ctx):
 
             async def sentences():
                 tail = ""
+                first = True
                 async for delta in text:
-                    ready, tail = split_sentences(tail + delta)
+                    ready, tail = split_sentences(tail + delta, first_clause=first)
                     for sentence in ready:
+                        first = False
                         yield sentence
-                for sentence in split_sentences(tail, final=True)[0]:
+                for sentence in split_sentences(tail, final=True, first_clause=first)[0]:
                     yield sentence
 
             async with aclosing(sentences()) as source:
@@ -345,7 +397,9 @@ async def entrypoint(ctx):
                     async with self.tts.synthesize(sentence) as audio:
                         async for ev in audio:
                             if not turn.audio:
-                                turn.metric("first_token_to_first_audio", turn.token, time.monotonic())
+                                frame_at = turn.mark("first_audio_frame", time.monotonic())
+                                turn.metric("first_token_to_first_audio", turn.token, frame_at)
+                                turn.metric("speech_end_to_first_frame", turn.speech_end, frame_at)
                                 turn.audio = True
                             yield ev.frame
 
@@ -362,7 +416,8 @@ async def entrypoint(ctx):
         await http.close()
 
     session = AgentSession(turn_handling={
-        "turn_detection": "vad", "endpointing": {"min_delay": 0.5},
+        "turn_detection": "vad",
+        "endpointing": {"mode": "dynamic", "min_delay": ENDPOINT_MIN_DELAY, "max_delay": ENDPOINT_MAX_DELAY},
         "interruption": {"enabled": True, "mode": "vad", "resume_false_interruption": False},
         "preemptive_generation": {"enabled": False},
     })
@@ -398,7 +453,7 @@ async def entrypoint(ctx):
     agent = Assistant(
         instructions="Relay the current voice turn to Jarvis.", expressive=False,
         stt=Recognizer(capabilities=stt.STTCapabilities(streaming=False, interim_results=False)),
-        vad=silero.VAD.load(min_silence_duration=0.5), llm=Brain(),
+        vad=silero.VAD.load(min_silence_duration=VAD_MIN_SILENCE), llm=Brain(),
         tts=Voice(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=24000, num_channels=1),
     )
     await ctx.connect()

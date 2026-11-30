@@ -2210,6 +2210,18 @@ class CloudBrainGuardTests(IsolatedState):
                        "Improve your UI"):
             self.assertEqual(self.brain_for(prompt), "local", prompt)
 
+    def test_local_only_keeps_a_cloud_eligible_request_local(self):
+        # Jarvis Live voice sends brain "fast": the local Fast brain only, even when routing would pick the cloud.
+        from jarvis_core import runtime
+
+        state.save_settings({"cloud_brain": True})
+        cloud = mock.Mock(side_effect=AssertionError("the cloud engine must not be built"))
+        with mock.patch("jarvis_core.secret_store.has_secret", lambda name: True),                 mock.patch.object(runtime, "make_cloud_engine", cloud),                 mock.patch.object(runtime, "make_engine", lambda model, profile=None: mock.Mock()):
+            agent, engine, broker, groups = runtime.build("What is my GPU temperature?", "qwen3.5:9b", "json",
+                                                          local_only=True)
+        self.assertEqual(agent.jarvis_brain["brain"], "local")
+        cloud.assert_not_called()
+
     def test_cloud_gets_only_safe_tools_and_safe_context(self):
         from jarvis_core import runtime
 

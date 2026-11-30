@@ -59,6 +59,9 @@ class _Segmented:
     def transcribe(self, audio, **options):
         options.pop("vad_parameters", None)
         options.update(beam_size=1, vad_filter=False, condition_on_previous_text=False)
+        if options.get("language") == "en" and len(audio) <= 8 * 16000:
+            # One greedy decode for short English candidates. _decode still checks confidence.
+            options["temperature"] = 0.0
         return self.model.transcribe(audio, **options)
 
 

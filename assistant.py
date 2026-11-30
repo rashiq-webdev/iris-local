@@ -115,7 +115,7 @@ def run_request(prompt, model, channel, *, cancel=None, **options):
 
 
 def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", confirmer=None, observer=None,
-                 context="", cloud_context="", info=None, spoken=False, deep=False, _continuations=0,
+                 context="", cloud_context="", info=None, spoken=False, deep=False, local_only=False, _continuations=0,
                  _task=None, _prior=None, _tainted=()):
     if prompt.strip(" .!").casefold() in STOP_PHRASES:
         stopped = emergency_stop()
@@ -159,7 +159,8 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
     agent, engine, broker, groups = runtime.build(prompt, model, channel, confirmer=confirmer, mode=mode,
                                                   language=language, observer=observer, context=context,
                                                   cloud_context=cloud_context, prior=prior, last_brain=last_brain,
-                                                  spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}))
+                                                  spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
+                                                  **({"local_only": True} if local_only else {}))
     # Only the user's own words may name destinations for data (v2 2.10, see jarvis_core/taint.py); a retry also
     # carries on knowing what untrusted content the request already read (its prompt quotes that output).
     broker.request_text = _task or prompt
@@ -205,7 +206,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
             observer=observer, context=f"{context}\n{attempt}".strip(),
             cloud_context=f"{cloud_context}\n{attempt}".strip() if was_cloud else "", info=retry_info,
             spoken=spoken, cancel=cancel, _continuations=_continuations + 1, _task=_task or prompt,
-            _tainted=set(read_untrusted), deep=deep,
+            _tainted=set(read_untrusted), deep=deep, local_only=local_only,
             _prior={"groups": groups, "brain": agent.jarvis_brain["brain"], "user": _task or prompt})
         if info is not None:
             info.update(retry_info)

@@ -7,7 +7,7 @@ import { setTheme, THEMES } from "./theme";
  * listed (Skills and MCP servers come when their APIs exist).
  */
 export type Section =
-  | "overview" | "chat" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "tasks" | "developer"
+  | "overview" | "chat" | "jarvis-live" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "tasks" | "developer"
   | "security" | "settings";
 
 export interface SectionInfo {
@@ -23,6 +23,7 @@ export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = 
   ] },
   { id: "intelligence", label: "Intelligence", sections: [
     { id: "chat", label: "Chat", icon: "M4 5h16v11H8l-4 4z", keywords: "ask talk voice live call assistant" },
+    { id: "jarvis-live", label: "Jarvis Live (preview)", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM8 12h1M11 9v6M14 10v4M16 12h0", keywords: "jarvis live voice call talk conversation livekit" },
     { id: "models", label: "Models", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5", keywords: "brain ollama cloud claude colibri gpu" },
     { id: "memory", label: "Memory", icon: "M6 4h12v16l-6-4-6 4z", keywords: "notes remember preferences search" },
   ] },

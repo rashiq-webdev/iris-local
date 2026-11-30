@@ -185,6 +185,46 @@ def _copy_log(pipe, handler):
         handler.close()
 
 
+class _LoggedChild:
+    def __init__(self, command, cwd, log_path, *, console=False):
+        flags = subprocess.CREATE_NO_WINDOW
+        startupinfo = None
+        if console:
+            # Windows gives CREATE_NEW_CONSOLE precedence over CREATE_NO_WINDOW.
+            # Hide the private console so _stop_child can deliver Ctrl+C.
+            flags |= subprocess.CREATE_NEW_CONSOLE
+            startupinfo = subprocess.STARTUPINFO()
+            startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startupinfo.wShowWindow = subprocess.SW_HIDE
+        handler = RotatingFileHandler(log_path, maxBytes=2**20, backupCount=3,
+                                      encoding="utf-8")
+        try:
+            self.process = subprocess.Popen(command, creationflags=flags, startupinfo=startupinfo,
+                                            stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                            stderr=subprocess.STDOUT, text=True, encoding="utf-8",
+                                            errors="replace", cwd=cwd)
+        except BaseException:
+            handler.close()
+            raise
+        self._reader = threading.Thread(target=_copy_log, args=(self.process.stdout, handler),
+                                        daemon=True)
+        try:
+            self._reader.start()
+        except BaseException:
+            try:
+                _stop_child(self.process)
+            finally:
+                self.process.stdout.close()
+                handler.close()
+            raise
+
+    def stop(self):
+        try:
+            _stop_child(self.process)
+        finally:
+            self._reader.join()
+
+
 class Supervisor:
     def __init__(self, root=None):
         self.root = state.ROOT if root is None else root
@@ -197,6 +237,15 @@ class Supervisor:
     def snapshot(self):
         with self._ready_lock:
             return self._config
+
+    def _agent_python(self):
+        return self.root / "livekit" / "venv" / "Scripts" / "python.exe"
+
+    def agent_status(self):
+        """Return the voice environment setup message when setup is required."""
+        if enabled() and not self._agent_python().is_file():
+            return "Jarvis Live needs its voice environment"
+        return None
 
     def _publish(self, config):
         with self._ready_lock:
@@ -223,36 +272,48 @@ class Supervisor:
         if self._stop.is_set() or not enabled() or healthy():
             return False  # a listener already there belongs to someone else
         config = prepare(folder)
-        handler = RotatingFileHandler(folder / "server.log", maxBytes=2**20, backupCount=3,
-                                      encoding="utf-8")
-        try:
-            child = subprocess.Popen([str(exe), "--config", str(folder / "livekit.yaml")],
-                                     creationflags=subprocess.CREATE_NO_WINDOW, stdin=subprocess.DEVNULL,
-                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
-                                     encoding="utf-8", errors="replace", cwd=folder)
-        except BaseException:
-            handler.close()
-            raise
-        reader = threading.Thread(target=_copy_log, args=(child.stdout, handler), daemon=True)
+        server = _LoggedChild([str(exe), "--config", str(folder / "livekit.yaml")], folder, folder / "server.log")
+        agent_python = self._agent_python()
+        code_folder = Path(__file__).resolve().parent.parent
+        worker = None
+        worker_started = 0
+        worker_retry = 0
+        worker_delay = 1
         started = time.monotonic()
         try:
-            reader.start()
-            while not self._stop.is_set() and enabled() and child.poll() is None:
+            while not self._stop.is_set() and enabled() and server.process.poll() is None:
                 if healthy():
                     self._publish(config)
+                    now = time.monotonic()
+                    if worker is not None and worker.process.poll() is not None:
+                        worker.stop()
+                        worker = None
+                        if now - worker_started >= 30:
+                            worker_delay = 1
+                        worker_retry = now + worker_delay
+                        worker_delay = min(worker_delay * 2, 30)
+                    if worker is None and now >= worker_retry and agent_python.is_file():
+                        try:
+                            worker = _LoggedChild(
+                                [str(agent_python), "-m", "jarvis_live.agent", "start"],
+                                code_folder, folder / "agent.log", console=True,
+                            )
+                        except OSError:
+                            state.audit("livekit", "agent_unavailable", {})
+                            worker_retry = now + worker_delay
+                            worker_delay = min(worker_delay * 2, 30)
+                        else:
+                            worker_started = now
                 elif self.snapshot() is not None or time.monotonic() - started >= 15:
                     break
                 self._stop.wait(1)
         finally:
             self._publish(None)
             try:
-                _stop_child(child)
+                if worker is not None:
+                    worker.stop()
             finally:
-                if reader.ident is not None:
-                    reader.join()
-                else:
-                    child.stdout.close()
-                    handler.close()
+                server.stop()
         return time.monotonic() - started >= 30
 
     def _watch(self):

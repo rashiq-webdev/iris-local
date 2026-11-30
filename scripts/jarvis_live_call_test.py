@@ -70,6 +70,7 @@ async def main():
         if len(chunk) < step:
             chunk = np.pad(chunk, (0, step - len(chunk)))
         await source.capture_frame(rtc.AudioFrame(chunk.tobytes(), 48000, 1, step))
+    await source.wait_for_playout()  # the queued audio has really gone out (capture_frame buffers ~1 s)
     spoke_end = time.monotonic()
     silence = np.zeros(step, dtype="<i2").tobytes()
     deadline = spoke_end + 30

@@ -46,3 +46,26 @@ STT 0.48-0.92 s per utterance, first-sentence TTS 0.31 s (0.7 s warm, ~9 s on th
 The 0.8-1.5 s goal is NOT met yet: simple requests take ~2.5-3.2 s. Next: break the time down (VAD endpoint wait,
 STT, brain first token, TTS first chunk, WebRTC) and cut the largest parts. Same-PC only; no phone, Wi-Fi or
 Tailscale measurements yet.
+
+
+## After round R (2026-11-30 20:33, warm models; agent-side stage timings)
+
+| Turn | VAD end wait | STT | Brain first text | First audio | Agent: speech end -> first frame | Caller: -> reply heard |
+|---|---|---|---|---|---|---|
+| What time is it? (fast command, no model) | 0.32 s | 0.53 s | 0.08 s | 0.42 s | 1.37 s | 2.28-2.66 s |
+| What day is it today? (fast command) | 0.32 s | 0.50 s | 0.02 s | 0.67 s | 1.54 s | 2.56 s |
+| How much disk space is free? (fast command + tool) | | | | | | 2.74 s |
+| Tell me a short joke. (LLM: qwen3.5:9b local, tool groups desktop/system/web) | | 0.52 s | 11.3 s | 0.61 s | 12.8 s | 13.95 s |
+
+Findings: (1) inside the agent, fast commands now reach the first audio frame in ~1.4-1.5 s; the caller hears it ~1 s
+later (WebRTC buffering, Kokoro's leading silence, the test's detection threshold - to measure). (2) The quick turns
+never used the language model (Jarvis's fast commands answer them directly). The first real model turn (open
+conversation) takes 11.3 s to first text, local (local_only works: audit shows brain local qwen3.5:9b) but with the
+default tool groups' schemas in the prompt. That's the gap to close next. (3) Right after a server restart the first
+STT took ~38 s and TTS ~30 s (models loading): Jarvis Live needs a warm-up at start.
+
+Follow-up (20:48): Kokoro's leading silence is only 20-40 ms (not the gap). The test now waits for its own audio to
+play out before marking the end of speech; the caller still measures 2.4-2.7 s while the agent measures 1.2-1.5 s to
+its first audio frame for the same turns. The remaining ~1.2 s is between the agent sending audio and the caller
+detecting it (agent output buffering, WebRTC jitter buffer, the caller's detection) - not yet attributed. A human
+call is the real measure.

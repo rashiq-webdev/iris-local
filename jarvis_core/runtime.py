@@ -271,7 +271,8 @@ def followup_groups(groups):
 
 
 def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, language="en", observer=None,
-          context="", cloud_context="", prior=None, last_brain=None, spoken=False, cancel=None, deep=False):
+          context="", cloud_context="", prior=None, last_brain=None, spoken=False, cancel=None, deep=False,
+          local_only=False):
     """Return (agent, engine, broker, groups) for one request.
 
     An explicit deep request uses Colibri. Otherwise the user's own words guide brain selection. `context`
@@ -332,6 +333,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                     and any(tool.name not in CLOUD_SAFE_TOOLS for tool in extra):
                 brain = "local"
             chosen = chosen + extra
+    if local_only and brain == "cloud":
+        brain = "local"  # Jarvis Live voice asked for the local Fast brain: never the cloud
     ollama = False
     if brain == "cloud":
         models.ensure_cloud_allowed(settings, everything=cloud_for_all(settings))  # v2 5.4: on, and consent if all

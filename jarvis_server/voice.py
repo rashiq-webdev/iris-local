@@ -232,7 +232,8 @@ async def text(request):
     deep = data.get("brain") == "deep"
     if deep and not await anyio.to_thread.run_sync(_deep_running):
         return JSONResponse({"error": _DEEP_UNAVAILABLE}, status_code=409)
-    brain_options = {"deep": True} if deep else {}
+    # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
+    brain_options = {"deep": True} if deep else {"local_only": True} if data.get("brain") == "fast" else {}
     if not srv._turn_lock.acquire(blocking=False):
         return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
     session = web.session_token(request)
@@ -310,7 +311,8 @@ async def text_stream(request):
             media_type="application/x-ndjson",
             headers={"Cache-Control": "no-store"},
         )
-    brain_options = {"deep": True} if deep else {}
+    # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
+    brain_options = {"deep": True} if deep else {"local_only": True} if data.get("brain") == "fast" else {}
     if not srv._turn_lock.acquire(blocking=False):
         return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
     session = web.session_token(request)

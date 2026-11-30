@@ -775,7 +775,7 @@ def preload_speech():
             state.audit("speech", "preload_failed", {"model": load.__name__, "error": str(error)[:200]})
 
 
-def answer(text, language, session, spoken=False, cancel=None, *, deep=False):
+def answer(text, language, session, spoken=False, cancel=None, *, deep=False, local_only=False):
     """Run one request with the last two exchanges of this call as context."""
     # (Was named `spoken`, which overwrote the flag below: every typed request then used the voice-call model.)
     normalized = text.strip(" .!").casefold().replace(",", "")
@@ -789,12 +789,14 @@ def answer(text, language, session, spoken=False, cancel=None, *, deep=False):
     info = {}
     content, trace, _ = assistant.run_request(
         text, assistant.MODELS[0], "phone", language=language, confirmer=phone_confirm, observer=record_step,
-        info=info, spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}))
+        info=info, spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
+        **({"local_only": True} if local_only else {}))
     LIVE["last_brain"] = info
     return content, [f"{item['name']} {'ok' if item['success'] else 'denied/failed'}" for item in trace]
 
 
-def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, on_request=None, *, deep=False):
+def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, on_request=None, *, deep=False,
+             local_only=False):
     """One request. on_text(kind, piece) receives the reply as the local model writes it (see models.streamed_chat);
     on_request(token) receives this request's token, so that only this request can be stopped."""
     request = state.start_request("phone")  # the phone's Stop ends this request only (v2 2.9)
@@ -810,7 +812,7 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
     try:
         thinking = time.monotonic()
         reply, tools = answer(text, reply_language, session, spoken=spoken, cancel=request,
-                              **({"deep": True} if deep else {}))
+                              **({"deep": True} if deep else {}), **({"local_only": True} if local_only else {}))
         LIVE.setdefault("timing", {})["think"] = round(time.monotonic() - thinking, 1)
         if request.cancelled:  # Stop on the phone: nothing more is done or said for this request
             record_step("done", "stopped by you")

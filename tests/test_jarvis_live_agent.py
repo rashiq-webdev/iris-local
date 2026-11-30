@@ -13,6 +13,29 @@ class LiveHelpersTest(unittest.TestCase):
         self.assertEqual(result, ["It is 3.14.", "Hello?!", "வணக்கம்!"])
         self.assertEqual(split_sentences(tail, final=True), (["Last"], ""))
 
+    def test_opening_clause_across_deltas(self):
+        for punctuation in (",", ";", ":"):
+            opening = "Yes, that costs 1,200" + punctuation
+            reply = opening + " at 12:30, after lunch. Call me, please."
+            for deltas in ([reply], list(reply)):
+                with self.subTest(punctuation=punctuation, chunks=len(deltas)):
+                    ready = []
+                    tail = ""
+                    for delta in deltas:
+                        parts, tail = split_sentences(tail + delta, first_clause=not ready)
+                        ready.extend(parts)
+                    self.assertEqual(ready, [opening, "at 12:30, after lunch."])
+                    self.assertEqual(split_sentences(tail, final=True), (["Call me, please."], ""))
+
+    def test_short_sentence_wins_and_short_clause_waits(self):
+        self.assertEqual(split_sentences("Yes. One two three four, five. ", first_clause=True),
+                         (["Yes.", "One two three four, five."], " "))
+        self.assertEqual(split_sentences("One two three, ", first_clause=True), ([], "One two three, "))
+        self.assertEqual(split_sentences("One two three four,", first_clause=True),
+                         ([], "One two three four,"))
+        self.assertEqual(split_sentences("One two three four, ", first_clause=True),
+                         (["One two three four,"], " "))
+
     def test_newlines_quotes_and_empty_final(self):
         self.assertEqual(split_sentences('Say "yes!"\nNext\n'), (['Say "yes!"', "Next"], ""))
         self.assertEqual(split_sentences("   ", final=True), ([], ""))
@@ -29,8 +52,12 @@ class LiveHelpersTest(unittest.TestCase):
         self.assertEqual(chat_body("Ask Deep, explain gravity", "en"), {
             "text": "explain gravity", "lang": "en", "brain": "deep", "spoken": True, "speak": False,
         })
-        self.assertNotIn("brain", chat_body("How deep is the lake?", "en"))
-        self.assertNotIn("brain", chat_body("Next question", "ta"))
+        self.assertEqual(chat_body("USE CLOUD: explain gravity", "en"), {
+            "text": "explain gravity", "lang": "en", "brain": "cloud", "spoken": True, "speak": False,
+        })
+        for words in ("How deep is the lake?", "What is a cloud?", "Tell me a short joke."):
+            self.assertEqual(chat_body(words, "en")["brain"], "fast")
+        self.assertEqual(chat_body("Next question", "ta")["brain"], "fast")
 
     def test_ndjson_reset_and_authoritative_done(self):
         draft = ReplyDraft()
