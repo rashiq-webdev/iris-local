@@ -60,7 +60,8 @@ move. A gap, duplicate or invalid frame closes the session. Discard the entire c
 
 Poll on a monotonic clock. Coalesce motion to the latest point every 17 ms and flush it ahead of a discrete event.
 Each end budgets 120 frames/s with a burst of 32. Overload ends sharing. Release bypasses that budget.
-Five seconds without input ends forwarding. The receiver runs its own timer and releases every held input on
+Sixty seconds without input ends forwarding (owner's choice 2026-11-30; was five seconds). A quiet link ends it
+sooner: the phone stops after 1.5 s without a server ping and the PC capture exits after 500 ms without the server. The receiver runs its own timer and releases every held input on
 close, including link loss. Propagate close in both directions. Never log key values, pointer trails or typed text.
 
 On a LAN, target p50 ≤30 ms and p95 ≤60 ms from physical input to visible response, excluding the entry dwell.

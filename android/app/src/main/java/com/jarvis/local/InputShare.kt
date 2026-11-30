@@ -69,6 +69,10 @@ internal data class InputFrame(val seq: Long, val kind: Int, val a: Int, val b: 
     }
 }
 
+/** A minute without input ends sharing (matches jarvis_core/connect_input.py IDLE_MS); a quiet socket ends it after
+ *  SOCKET_TIMEOUT_MS regardless. */
+internal const val IDLE_MS = 60_000L
+
 /** One ordered stream. A closed receiver can never accept another frame. */
 internal class InputReceiver(
     private val width: Int,
@@ -88,7 +92,7 @@ internal class InputReceiver(
     }
 
     fun poll(now: Long) {
-        if (last >= 0 && (now < last || now - last >= 5_000)) close()
+        if (last >= 0 && (now < last || now - last >= IDLE_MS)) close()
     }
 
     fun accept(hex: String?, now: Long): InputFrame? {

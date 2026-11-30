@@ -28,7 +28,7 @@ class CaptureTests(unittest.TestCase):
         route = win.Routing("top", ci.Screen(8, 8), ci.Screen(16, 16), Mock(), Mock(), stop)
         route.sample(3, 0, True, 100)
         route.sample(3, 0, True, 350)
-        route.poll(5350)
+        route.poll(ci.IDLE_MS + 350)
         stop.assert_called_once_with("timeout", None)
 
     def test_indicator_and_local_chords(self):

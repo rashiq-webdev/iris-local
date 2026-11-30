@@ -11,7 +11,10 @@ from struct import Struct
 
 GRANT = "input_share"
 DWELL_MS = 250
-IDLE_MS = 5000
+# A minute without input hands control back (owner's choice 2026-11-30; was 5 s, which ended sharing whenever the owner
+# paused to read the phone). A quiet link still ends it at once: the phone stops after 1.5 s without a server ping
+# (InputShare.kt SOCKET_TIMEOUT_MS) and the PC capture exits after 500 ms without the server.
+IDLE_MS = 60_000
 MOVE_MS = 17
 FRAME = Struct("!IBHH")
 LAST_SEQ = (1 << 32) - 1

@@ -62,9 +62,9 @@ class InputShareTest {
         var releases = 0
         val receiver = InputReceiver(1, 1) { releases++ }
         assertEquals(1L, receiver.accept("000000010100000000", 10)?.seq)
-        receiver.poll(5_009)
+        receiver.poll(IDLE_MS + 9)
         assertFalse(receiver.closed)
-        assertNull(receiver.accept("000000020200040001", 5_010))
+        assertNull(receiver.accept("000000020200040001", IDLE_MS + 10))
         assertTrue(receiver.closed)
         receiver.close()
         assertEquals(1, releases)

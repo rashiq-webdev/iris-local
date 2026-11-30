@@ -90,10 +90,11 @@ class InputShareTests(unittest.TestCase):
                 self.assertEqual((share.poll(300), share.reason), ((), reason))
 
     def test_timeout_even_if_the_timer_runs_late(self):
-        for late in (lambda s: s.poll(5250), lambda s: s.motion(1, 1, 5250),
-                     lambda s: s.input(c.Kind.KEY, 4, 1, 5250)):
+        due = c.IDLE_MS + 250
+        for late in (lambda s: s.poll(due), lambda s: s.motion(1, 1, due),
+                     lambda s: s.input(c.Kind.KEY, 4, 1, due)):
             share, _ = self.start()
-            self.assertEqual(share.poll(5249), ())
+            self.assertEqual(share.poll(due - 1), ())
             self.assertEqual(late(share), (c.pack_event(2, c.Kind.RELEASE),))
             self.assertEqual(share.reason, "timeout")
 
@@ -133,9 +134,9 @@ class ReceiverTests(unittest.TestCase):
     def test_receiver_timeout_uses_last_accepted_frame(self):
         self.deliver(1, c.Kind.MOVE)
         self.deliver(2, c.Kind.KEY, 4, 1, 110)
-        self.receiver.poll(5109)
+        self.receiver.poll(c.IDLE_MS + 109)
         self.assertFalse(self.receiver.closed)
-        self.deliver(3, c.Kind.KEY, 4, 0, 5110)
+        self.deliver(3, c.Kind.KEY, 4, 0, c.IDLE_MS + 110)
         self.assertEqual(self.events, [(c.Kind.MOVE, 0, 0), (c.Kind.KEY, 4, 1), "release"])
         self.assertTrue(self.receiver.closed)
 
