@@ -33,6 +33,8 @@ internal sealed interface SettingsUpdateState {
 @Composable
 internal fun SettingsScreen(
     overview: PhoneOverview,
+    nativeFirst: Boolean,
+    onNativeFirstChange: (Boolean) -> Unit,
     openSettings: (PhoneOverview.Settings) -> Unit,
     changeSwitch: (PhoneSwitch, Boolean) -> Unit,
     saveAddress: (String) -> Boolean,
@@ -115,7 +117,19 @@ internal fun SettingsScreen(
             }
         }
         ListItem(
+            headlineContent = { Text("Open the new app first") },
+            supportingContent = { Text("Preview · Applies when you launch Jarvis.") },
+            trailingContent = {
+                Switch(
+                    checked = nativeFirst,
+                    onCheckedChange = onNativeFirstChange,
+                    modifier = Modifier.semantics { contentDescription = "Open the new app first" },
+                )
+            },
+        )
+        ListItem(
             headlineContent = { Text("Classic view") },
+            supportingContent = { Text("Open the PC page to sign in or pair.") },
             trailingContent = { TextButton(onClick = onClassicView) { Text("Open classic view") } },
         )
         ListItem(

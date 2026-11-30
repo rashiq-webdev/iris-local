@@ -516,6 +516,36 @@ def ensure_local_token():
     return True
 
 
+def emergency_hotkey_probe():
+    """Return the stop dispatcher while Desktop's main thread renews its registration report."""
+    try:
+        import psutil
+    except ImportError:
+        return None
+
+    try:
+        with (state.ROOT / "emergency-hotkey.json").open("rb") as source:
+            raw = source.read(513)
+        if len(raw) > 512:
+            return None
+        report = json.loads(raw)
+        if not isinstance(report, dict) or report.get("ok") is not True:
+            return None
+        pid, at = report.get("pid"), report.get("at")
+        now = time.time()
+        if type(pid) is not int or not 0 < pid <= 0xffffffff:
+            return None
+        if type(at) not in (int, float) or not now - 15 <= at <= now:
+            return None
+        desktop = psutil.Process(pid)
+        if (desktop.name().casefold() == "jarvis-desktop.exe"
+                and desktop.create_time() <= at and desktop.is_running()):
+            return assistant.emergency_stop
+    except (OSError, ValueError, OverflowError, psutil.Error):
+        pass
+    return None
+
+
 def settings():
     data = state.load_settings()
     if not data.get("call_pin"):
@@ -813,7 +843,7 @@ def build_app():
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
@@ -834,6 +864,8 @@ def build_app():
         Route("/voice/save", voice.voice_save, methods=["POST"]), Route("/voice/lock", voice.voice_lock, methods=["POST"]),
         Route("/text", voice.text, methods=["POST"]), Route("/screen", screen.screen), Route("/screen/stream", screen.screen_stream),
         WebSocketRoute("/screen/ws", screen.screen_ws), WebSocketRoute("/screen/video", screen.screen_video),
+        WebSocketRoute("/api/v1/connect/audio", audio.pc_audio),  # C13 PC sound on the phone (preview)
+        Route("/api/v1/connect/audio/settings", audio.audio_settings, methods=["POST"]),
         Route("/screen/input", screen.screen_input, methods=["POST"]), Route("/control", control.control, methods=["POST"]),
         Route("/hangup", pages.hangup, methods=["POST"]), Route("/stop", live.stop, methods=["POST"]),
         Route("/claude/send", agents.claude_send, methods=["POST"]),
@@ -1021,6 +1053,9 @@ def main():
             connect_clipboard.start_watch()  # only if some device gets the PC's copies by itself (C7)
         except Exception as error:  # noqa: BLE001
             state.audit("connect_clipboard", "watch_failed", {"error": str(error)[:200]})
+        from jarvis_server import input_share
+
+        input_share.bind_emergency_hotkey(None if args.background else emergency_hotkey_probe)
         settings()
         ensure_local_token()
         make_icons()

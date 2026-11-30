@@ -70,6 +70,8 @@ CAPABILITIES = {
     "mirror": "Show this phone's screen on the PC",
     "phone.control": "Let the PC control this phone (taps, swipes, Back/Home)",
     "input_share": "Share keyboard and mouse",
+    "pc_audio": "Listen to PC sound",                                   # C13 (preview)
+    "extended_display": "Use this device as an extended display",       # C12 (preview, routes not registered yet)
     "continuity": "Send links, text and files; ring the phone; media controls",
 }
 # What the phone app could do before Connect: devices paired earlier (no "grants" yet) and new pairings get this.

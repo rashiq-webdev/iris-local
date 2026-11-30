@@ -465,6 +465,11 @@
     <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
       <button id="callsSwitch" class="switch" role="switch" aria-checked="false">Calls and replies from the PC</button>
     </div>
+    <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
+      <button type="button" id="pcSoundSwitch" class="switch" role="switch" aria-checked="false">PC sound</button>
+      <span class="muted small">Preview</span>
+      <span id="pcSoundStatus" role="status" class="muted small"></span>
+    </div>
     <p id="contNote" class="muted small" style="margin:6px 0 0"></p>
   </section>
 
@@ -2075,6 +2080,127 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
   });
   mirrorRefresh();
 }
+// PC sound (Connect C13). A session exists only for the current switch gesture.
+(() => {
+  const button = $("pcSoundSwitch"), status = $("pcSoundStatus");
+  let current = null;
+
+  function stop(run, reason = "") {
+    if (!run || run !== current) return;
+    current = null;
+    setSwitch(button, "PC sound", false);
+    status.textContent = reason;
+    if (run.socket) run.socket.close();
+    if (run.decoder && run.decoder.state !== "closed") run.decoder.close();
+    for (const node of run.sources) node.stop();
+    if (run.context) run.context.close().catch(() => {});
+  }
+
+  function acknowledge(run, seq) {
+    if (current === run && run.socket.readyState === WebSocket.OPEN) run.socket.send("ack " + seq);
+  }
+
+  function play(run, data) {
+    try {
+      if (current !== run) return;
+      const item = run.pending.get(data.timestamp);
+      if (!item) throw Error("Unexpected audio timestamp.");
+      run.pending.delete(data.timestamp);
+      if (performance.now() - item.arrived > 140) {
+        acknowledge(run, item.seq);
+        return;
+      }
+      const ctx = run.context, now = ctx.currentTime;
+      const buffer = ctx.createBuffer(data.numberOfChannels, data.numberOfFrames, data.sampleRate);
+      for (let c = 0; c < data.numberOfChannels; c++) {
+        data.copyTo(buffer.getChannelData(c), {planeIndex: c, format: "f32-planar"});
+      }
+      if (run.at + buffer.duration - now > 0.18) {
+        for (const node of run.sources) node.stop();
+        run.at = 0;
+      }
+      if (run.at <= now) run.at = now + 0.06;
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.onended = () => {
+        run.sources.delete(source);
+        source.disconnect();
+        acknowledge(run, item.seq);
+      };
+      source.start(run.at);
+      run.sources.add(source);
+      run.at += buffer.duration;
+    } catch (_) {
+      stop(run, "This phone could not play PC sound.");
+    } finally {
+      data.close();
+    }
+  }
+
+  button.addEventListener("click", async () => {
+    if (current) { stop(current); return; }
+    if (!window.AudioDecoder || !window.AudioContext || !window.EncodedAudioChunk) {
+      status.textContent = "PC sound needs WebCodecs audio in this phone's WebView.";
+      return;
+    }
+    const run = {sources: new Set(), pending: new Map(), at: 0};
+    current = run;
+    setSwitch(button, "PC sound", true);
+    status.textContent = "Connecting…";
+    try {
+      run.context = new AudioContext({latencyHint: "interactive"});
+      await run.context.resume();
+      if (current !== run) return;
+      const url = new URL("api/v1/connect/audio", location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = run.socket = new WebSocket(url);
+      ws.binaryType = "arraybuffer";
+      ws.onclose = e => stop(run, e.reason || "PC sound disconnected.");
+      ws.onerror = () => stop(run, "PC sound connection failed.");
+      ws.onmessage = async e => {
+        if (current !== run) return;
+        try {
+          if (typeof e.data === "string") {
+            const h = JSON.parse(e.data);
+            if (run.decoder || h.type !== "config" || h.sampleRate !== 48000 ||
+                h.numberOfChannels !== 2 || !((h.codec === "opus" && h.samples === 960) ||
+                (h.codec === "mp4a.40.2" && h.samples === 1024))) throw Error();
+            const config = {codec: h.codec, sampleRate: h.sampleRate, numberOfChannels: 2};
+            if (h.description) {
+              config.description = Uint8Array.from(h.description.match(/../g), x => parseInt(x, 16));
+            }
+            const support = await AudioDecoder.isConfigSupported(config);
+            if (current !== run) return;
+            if (!support.supported) { stop(run, "This phone cannot decode " + h.codec + "."); return; }
+            run.samples = h.samples;
+            run.decoder = new AudioDecoder({
+              output: data => play(run, data),
+              error: () => stop(run, "The phone's audio decoder stopped.")
+            });
+            run.decoder.configure(config);
+            status.textContent = h.codec === "opus" ? "Playing · Opus" : "Playing · AAC-LC";
+            ws.send("ready");
+            return;
+          }
+          if (!run.decoder || e.data.byteLength <= 4 || run.pending.size >= 6) throw Error();
+          const seq = new DataView(e.data).getUint32(0);
+          const timestamp = Math.round(seq * run.samples * 1000000 / 48000);
+          run.pending.set(timestamp, {seq, arrived: performance.now()});
+          run.decoder.decode(new EncodedAudioChunk({
+            type: "key", timestamp, data: new Uint8Array(e.data, 4)
+          }));
+        } catch (_) {
+          stop(run, "PC sound could not start playback.");
+        }
+      };
+    } catch (_) {
+      stop(run, "PC sound could not start.");
+    }
+  });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) stop(current); });
+  window.addEventListener("pagehide", () => stop(current));
+})();
 // ---- Phone and PC (Connect C9): only in the app
 function contRefresh() {
   if (!window.JarvisApp || !window.JarvisApp.continuityState) return;

@@ -71,6 +71,8 @@ class AppShellActivity : ComponentActivity() {
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
     private lateinit var overview: androidx.compose.runtime.MutableState<PhoneOverview>
     private var updateState by mutableStateOf<SettingsUpdateState>(SettingsUpdateState.Idle)
+    private val launchPrefs by lazy { getSharedPreferences("jarvis", MODE_PRIVATE) }
+    private var nativeFirst by mutableStateOf(NativeDefault.DEFAULT)
     private var status: JSONObject? = null
     private var tasks: JSONObject? = null
 
@@ -80,6 +82,12 @@ class AppShellActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Jarvis.appContext = applicationContext
+        if (intent.action == Intent.ACTION_MAIN) {
+            prepareJarvisLaunch()
+            if (!Jarvis.hasAddress && savedInstanceState == null) {
+                startActivity(Intent(this, SetupActivity::class.java))
+            }
+        }
         enableEdgeToEdge()
         overview = mutableStateOf(readOverview())
         devices = readDevices()
@@ -111,12 +119,13 @@ class AppShellActivity : ComponentActivity() {
                                 onRefresh = ::refreshStatus,
                                 modifier = modifier,
                             )
-                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier)
+                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline)
                             Tab.Devices -> DevicesScreen(
                                 state = devices,
                                 pcLoad = statusPoll.state,
                                 onPhoneScreen = ::sharePhoneScreen,
-                                onFiles = { openClassic("pc") },
+                                onPcScreen = { openClassic("screen") },
+                                onPcTools = { openClassic("pc") },
                                 onRetry = ::refreshStatus,
                                 modifier = modifier,
                             )
@@ -130,6 +139,11 @@ class AppShellActivity : ComponentActivity() {
                             )
                             Tab.Settings -> SettingsScreen(
                                 overview = overview.value,
+                                nativeFirst = nativeFirst,
+                                onNativeFirstChange = { enabled ->
+                                    launchPrefs.edit().putBoolean(NativeDefault.PREF, enabled).apply()
+                                    nativeFirst = enabled
+                                },
                                 openSettings = ::openSettings,
                                 changeSwitch = ::changeSwitch,
                                 saveAddress = ::saveAddress,
@@ -150,9 +164,16 @@ class AppShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        nativeFirst = launchPrefs.getBoolean(NativeDefault.PREF, NativeDefault.DEFAULT)
+        if (intent.action == Intent.ACTION_MAIN) startPairedListener()
         overview.value = readOverview()
         statusPoll.run()
         tasksPoll.run()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 1 && intent.action == Intent.ACTION_MAIN) startPairedListener()
     }
 
     override fun onPause() {

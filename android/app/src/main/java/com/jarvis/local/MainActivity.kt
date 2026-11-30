@@ -16,6 +16,14 @@ import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
+internal object NativeDefault {
+    const val PREF = "open_native_first"
+    const val DEFAULT = false
+
+    fun shouldOpen(enabled: Boolean, action: String?, launcher: Boolean, hasData: Boolean, tab: String?) =
+        enabled && action == Intent.ACTION_MAIN && launcher && !hasData && tab == null
+}
+
 /**
  * The Jarvis window: the same HUD as the call page, full screen. Sign in once with the call PIN; the app then gets
  * its own device key and signs itself in with it (web sign-ins end whenever the PC's server restarts).
@@ -41,6 +49,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingTab = takeTab()
+        if (savedInstanceState == null && openNativeFirst(intent, pendingTab)) return
         // Test builds only: lets the PC inspect this page (chrome://inspect) to check touch gestures.
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true)
         web = WebView(this)
@@ -261,21 +270,7 @@ class MainActivity : Activity() {
             if (!Jarvis.trustedPage(url)) return@setDownloadListener
             startDownload(url, android.webkit.URLUtil.guessFileName(url, disposition, mime), userAgent)
         }
-        // A fresh install opens the setup guide, which explains each permission before Android asks (launch brief:
-        // Android onboarding). A phone that is already paired or already gave the microphone keeps the old prompts.
-        Jarvis.appContext = applicationContext
-        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
-        val alreadySetUp = Jarvis.deviceKey(this) != null || hasPermission(Manifest.permission.RECORD_AUDIO) ||
-            prefs.contains("asked_overlay")
-        if (!Jarvis.hasAddress ||
-            SetupGuide.showOnStart(alreadySetUp, prefs.getBoolean(SetupGuide.SHOWN_KEY, false))
-        ) {
-            prefs.edit().putBoolean(SetupGuide.SHOWN_KEY, true).putBoolean("asked_overlay", true).apply()
-            if (Jarvis.hasAddress) startActivity(Intent(this, SetupActivity::class.java))
-        } else {
-            askPermissions()
-        }
-        LanClient.load(this)
+        prepareJarvisLaunch()
         if (Jarvis.hasAddress) openAndOfferPairing()
         if (BuildConfig.DEBUG && intent?.getStringExtra("card_test") == "1") sendToService(JarvisService.CARD_TEST)
         // The PIN sign-in happens inside the page without loading a new one, so keep checking until registered.
@@ -467,13 +462,26 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        val tab = takeTab()
+        if (openNativeFirst(intent, tab)) return
         handlePairIntent(intent)
-        takeTab()?.let {
+        tab?.let {
             pendingTab = it
             openPendingTab()
         }
     }
 
+
+    private fun openNativeFirst(launch: Intent, tab: String?): Boolean {
+        val enabled = getSharedPreferences("jarvis", MODE_PRIVATE).getBoolean(NativeDefault.PREF, NativeDefault.DEFAULT)
+        val open = NativeDefault.shouldOpen(
+            enabled, launch.action, launch.hasCategory(Intent.CATEGORY_LAUNCHER), launch.data != null, tab,
+        )
+        if (!open) return false
+        startActivity(Intent(this, AppShellActivity::class.java).setAction(Intent.ACTION_MAIN))
+        finish()
+        return true
+    }
 
     private fun openPendingTab() {
         val tab = pendingTab ?: return
@@ -618,7 +626,7 @@ class MainActivity : Activity() {
         openedPc = pc
         if (key != null) {
             web.loadUrl("$pc/app/login", mapOf("X-Jarvis-Device" to key))
-            startListening()
+            startPairedListener()
         } else {
             web.loadUrl("$pc/")
         }
@@ -646,7 +654,7 @@ class MainActivity : Activity() {
                             Jarvis.saveDeviceKey(this, JSONObject(reply.body).getString("device_key"))
                             if (publicKey != null) LanClient.update(this) { it.put("identity", "pinned") }
                             runOnUiThread {
-                                if (pc == Jarvis.base && Jarvis.deviceKey(this) != null) startListening()
+                                if (pc == Jarvis.base && Jarvis.deviceKey(this) != null) startPairedListener()
                             }
                         }
                     }
@@ -659,13 +667,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startListening() {
-        if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
-        ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(JarvisService.START))
-    }
-
     override fun onResume() {
         super.onResume()
+        if (isFinishing) return
         if (!Jarvis.hasAddress) {
             if (requestedAddress) {
                 finish()
@@ -686,7 +690,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
-        sendToService(JarvisService.APP_CLOSED)
+        if (::web.isInitialized) sendToService(JarvisService.APP_CLOSED)
     }
 
     private fun sendToService(action: String) {
@@ -694,29 +698,10 @@ class MainActivity : Activity() {
         ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(action))
     }
 
-    private fun askPermissions() {
-        // Once: "Display over other apps", for the card that shows "Hey Jarvis" requests over any app.
-        val prefs = getSharedPreferences("jarvis", MODE_PRIVATE)
-        if (!android.provider.Settings.canDrawOverlays(this) && !prefs.getBoolean("asked_overlay", false)) {
-            prefs.edit().putBoolean("asked_overlay", true).apply()
-            android.widget.Toast.makeText(this, "Allow Jarvis to display over other apps, to see your requests on screen.",
-                android.widget.Toast.LENGTH_LONG).show()
-            startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                android.net.Uri.parse("package:$packageName")))
-        }
-        val wanted = mutableListOf(Manifest.permission.RECORD_AUDIO)
-        if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
-        val missing = wanted.filterNot { hasPermission(it) }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
-    }
-
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
-        if (Jarvis.deviceKey(this) != null) startListening()
+        if (Jarvis.deviceKey(this) != null) startPairedListener()
     }
-
-    private fun hasPermission(name: String) =
-        ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED
 
     @Deprecated("Back goes back inside the HUD first")
     override fun onBackPressed() {
@@ -727,3 +712,45 @@ class MainActivity : Activity() {
         if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
     }
 }
+
+internal fun Activity.prepareJarvisLaunch() {
+    // A fresh install opens the setup guide, which explains each permission before Android asks (launch brief:
+    // Android onboarding). A phone that is already paired or already gave the microphone keeps the old prompts.
+    Jarvis.appContext = applicationContext
+    val prefs = getSharedPreferences("jarvis", Activity.MODE_PRIVATE)
+    val alreadySetUp = Jarvis.deviceKey(this) != null || hasPermission(Manifest.permission.RECORD_AUDIO) ||
+        prefs.contains("asked_overlay")
+    if (!Jarvis.hasAddress ||
+        SetupGuide.showOnStart(alreadySetUp, prefs.getBoolean(SetupGuide.SHOWN_KEY, false))
+    ) {
+        prefs.edit().putBoolean(SetupGuide.SHOWN_KEY, true).putBoolean("asked_overlay", true).apply()
+        if (Jarvis.hasAddress) startActivity(Intent(this, SetupActivity::class.java))
+    } else {
+        askPermissions()
+    }
+    LanClient.load(this)
+}
+
+private fun Activity.askPermissions() {
+    // Once: "Display over other apps", for the card that shows "Hey Jarvis" requests over any app.
+    val prefs = getSharedPreferences("jarvis", Activity.MODE_PRIVATE)
+    if (!android.provider.Settings.canDrawOverlays(this) && !prefs.getBoolean("asked_overlay", false)) {
+        prefs.edit().putBoolean("asked_overlay", true).apply()
+        android.widget.Toast.makeText(this, "Allow Jarvis to display over other apps, to see your requests on screen.",
+            android.widget.Toast.LENGTH_LONG).show()
+        startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+            android.net.Uri.parse("package:$packageName")))
+    }
+    val wanted = mutableListOf(Manifest.permission.RECORD_AUDIO)
+    if (Build.VERSION.SDK_INT >= 33) wanted += Manifest.permission.POST_NOTIFICATIONS
+    val missing = wanted.filterNot { hasPermission(it) }
+    if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
+}
+
+internal fun Activity.startPairedListener() {
+    if (!Jarvis.hasAddress || Jarvis.deviceKey(this) == null || !hasPermission(Manifest.permission.RECORD_AUDIO)) return
+    ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(JarvisService.START))
+}
+
+private fun Activity.hasPermission(name: String) =
+    ContextCompat.checkSelfPermission(this, name) == PackageManager.PERMISSION_GRANTED

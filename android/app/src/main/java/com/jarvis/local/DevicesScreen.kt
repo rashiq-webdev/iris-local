@@ -20,7 +20,8 @@ internal fun DevicesScreen(
     state: DevicesState,
     pcLoad: ShellLoadState,
     onPhoneScreen: () -> Unit,
-    onFiles: () -> Unit,
+    onPcScreen: () -> Unit,
+    onPcTools: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -37,6 +38,18 @@ internal fun DevicesScreen(
         items(state.pc) { reading ->
             ListItem(headlineContent = { Text(reading.label) }, supportingContent = { Text(reading.value) })
         }
+        item {
+            ListItem(headlineContent = { Text("PC live screen") },
+                modifier = Modifier.clickable(role = Role.Button, onClick = onPcScreen))
+        }
+        item {
+            ListItem(headlineContent = { Text("Files on the PC") },
+                modifier = Modifier.clickable(role = Role.Button, onClick = onPcTools))
+        }
+        item {
+            ListItem(headlineContent = { Text("Clipboard") },
+                modifier = Modifier.clickable(role = Role.Button, onClick = onPcTools))
+        }
         item { DeviceHeading("This phone") }
         if (state.phone.isEmpty()) {
             item { ListItem(headlineContent = { Text("Phone status unavailable") }) }
@@ -47,10 +60,6 @@ internal fun DevicesScreen(
         item {
             ListItem(headlineContent = { Text("Phone screen on the PC") },
                 modifier = Modifier.clickable(role = Role.Button, onClick = onPhoneScreen))
-        }
-        item {
-            ListItem(headlineContent = { Text("Files on the PC") },
-                modifier = Modifier.clickable(role = Role.Button, onClick = onFiles))
         }
     }
 }

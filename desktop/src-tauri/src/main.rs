@@ -25,6 +25,37 @@ fn data_folder() -> Result<PathBuf, String> {
     Ok(PathBuf::from(base).join("OpenJarvisLocal"))
 }
 
+fn publish_hotkey(ok: bool) {
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    let Ok(folder) = data_folder() else { return };
+    let Ok(stamp) = SystemTime::now().duration_since(UNIX_EPOCH) else { return };
+    let pid = std::process::id();
+    let report = format!(r#"{{"ok":{ok},"pid":{pid},"at":{}}}"#, stamp.as_secs_f64());
+    let temp = folder.join(format!("emergency-hotkey-{pid}.tmp"));
+    if std::fs::create_dir_all(&folder).is_ok() && std::fs::write(&temp, report).is_ok() {
+        let _ = std::fs::rename(temp, folder.join("emergency-hotkey.json"));
+    }
+}
+
+fn report_hotkey(app: &AppHandle, ok: bool) {
+    publish_hotkey(ok);
+    if !ok {
+        return;
+    }
+    let app = app.clone();
+    std::thread::spawn(move || loop {
+        std::thread::sleep(std::time::Duration::from_secs(5));
+        let (done, written) = std::sync::mpsc::channel();
+        if app.run_on_main_thread(move || {
+            publish_hotkey(true);
+            let _ = done.send(());
+        }).is_err() || written.recv().is_err() {
+            break;
+        }
+    });
+}
+
 /// The local sign-in token Jarvis writes for this Windows account (only this account can read the file). The UI
 /// trades it for a desktop session at /api/v1/session; it is never stored by the web view.
 #[tauri::command]
@@ -170,9 +201,11 @@ fn main() {
             tray(app.handle())?;
             // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Jarvis
             // Desktop still starts; the tray's Pause works either way.
-            if let Err(error) = app.global_shortcut().register(hotkey) {
+            let emergency = app.global_shortcut().register(hotkey);
+            if let Err(error) = &emergency {
                 eprintln!("Ctrl+Alt+Shift+J is taken by another program: {error}");
             }
+            report_hotkey(app.handle(), emergency.is_ok());
             if let Err(error) = app.global_shortcut().register(quick_ask) {
                 eprintln!("Could not register Ctrl+Alt+J: {error}");
             }
@@ -184,6 +217,13 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, setup::setup_state, setup::run_setup])
-        .run(tauri::generate_context!())
-        .expect("Jarvis Desktop failed to start");
+        .build(tauri::generate_context!())
+        .expect("Jarvis Desktop failed to start")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Ok(folder) = data_folder() {
+                    let _ = std::fs::remove_file(folder.join("emergency-hotkey.json"));
+                }
+            }
+        });
 }

@@ -16,6 +16,7 @@ from jarvis_server import web
 _guard = threading.RLock()
 _active = None
 _emergency_probe = None
+HOTKEY_REQUIRED = "Open Jarvis Desktop: its emergency hotkey must be active"
 
 
 def bind_emergency_hotkey(probe):
@@ -23,6 +24,10 @@ def bind_emergency_hotkey(probe):
     global _emergency_probe
     with _guard:
         _emergency_probe = probe
+
+
+def _emergency_dispatcher():
+    return _emergency_probe() if _emergency_probe is not None else None
 
 
 def _millis():
@@ -37,6 +42,7 @@ class Session:
         self.channel = device_commands.InputChannel(device, self.id)
         self.sender = None
         self.handshake_deadline = time.monotonic() + 5
+        self.next_hotkey_check = time.monotonic() + 0.25
         self.task = None
         self.process = None
         self.last_report = None
@@ -83,13 +89,19 @@ def _refresh():
     session = _active
     if session is None:
         return
+    now = time.monotonic()
+    if now >= session.next_hotkey_check:
+        if not callable(_emergency_dispatcher()):
+            _finish(session, HOTKEY_REQUIRED)
+            return
+        session.next_hotkey_check = now + 0.25
     if not session.channel.ready():
         _finish(session, "unavailable")
     elif session.last_report is not None and _millis() - session.last_report > 600:
         _finish(session, "capture timeout")
     elif session.sender is None:
         if time.monotonic() >= session.handshake_deadline:
-            _finish(session, "handshake timeout")
+            _finish(session, "the phone did not answer: turn on Jarvis in Accessibility (PC can control this phone) and unlock the phone")
     else:
         session.deliver(session.sender.poll(_millis()))
 
@@ -119,11 +131,16 @@ def negotiate(device, session_id, version, local, remote):
                 or not all(isinstance(size, connect_input.Screen) for size in (local, remote))):
             _finish(session, "negotiation")
             return False
+        pause = _emergency_dispatcher()
+        if not callable(pause):
+            _finish(session, HOTKEY_REQUIRED)
+            return False
         session.sender = connect_input.InputShare(session.edge, local, remote)
         if not session.channel.send("ready", version=1, local=[local.width, local.height],
                                     remote=[remote.width, remote.height]):
             _finish(session, "delivery")
             return False
+        session.pause = pause
         return True
 
 
@@ -150,6 +167,9 @@ def receiver_ready(device, session_id, version, size=None):
     with _guard:
         session = _active
         if session is None or (session.device, session.id) != (device, session_id):
+            return False
+        _refresh()
+        if session is not _active:
             return False
         try:
             if type(version) is not int or version != 1 or session.remote is not None:
@@ -184,14 +204,10 @@ def _reply(session, fields):
         return None
     else:
         raise ValueError("Capture before negotiation")
-    pause = _emergency_probe() if _emergency_probe is not None else None
-    if not callable(pause):
-        raise ValueError("Emergency hotkey unavailable")
     if session.child_armed or session.remote is None or session.local is None:
         return b"ok\n"
     if not negotiate(session.device, session.id, 1, session.local, session.remote):
         raise ValueError("Negotiation failed")
-    session.pause = pause
     session.child_armed = True
     return f"arm {session.remote.width} {session.remote.height}\n".encode("ascii")
 
@@ -220,7 +236,14 @@ def _run_capture(session):
                 if session is not _active:
                     return
                 now = _millis()
-                if not 0 <= now - int(stamp) <= 60 or not session.channel.ready():
+                late = not 0 <= now - int(stamp) <= 60
+                if late and fields[:1] in (["motion"], ["ping"]) and now - int(stamp) <= 500:
+                    # A pointer move that's already stale is dropped (the next one carries the position); a late
+                    # ping is still answered. Entry, clicks and keys stay strict: late ones end the session.
+                    if fields[:1] == ["motion"]:
+                        session.last_report = now
+                        continue
+                elif late or not session.channel.ready():
                     return
                 session.last_report = now
                 if fields[:1] == ["end"]:
@@ -291,6 +314,8 @@ async def start(request):
         if app_devices.online_period(device) is None:
             state.audit("input_share", "refused", {"device": device, "reason": "offline"})
             return _error("The device is offline.", 409)
+        if not callable(_emergency_dispatcher()):
+            return _error(HOTKEY_REQUIRED, 409)
         session = Session(device, edge)
         _active = session
         if not session.channel.send("start", version=1, edge=edge):
@@ -313,6 +338,35 @@ async def stop(request):
     return JSONResponse({"phase": "idle"})
 
 
+async def ready(request):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "connect.input.ready")  # the shared rules first (grant, not in safe mode)
+    if refused:
+        return refused
+    if web.bearer(request) or not request.headers.get("x-jarvis-device"):
+        return _error("Use the paired Jarvis app.", 403)
+    try:
+        await web.read_limited(request, 1024)
+        data = await request.json()
+    except web.BodyTooLarge:
+        return _error("Ready report is too large.", 413)
+    except (ValueError, RecursionError):
+        return _error("Invalid ready report.", 400)
+    device = web.request_device(request)
+    if not device:
+        return _error("Use the paired Jarvis app.", 403)
+    if not isinstance(data, dict) or set(data) != {"session", "version", "width", "height"}:
+        return _error("Invalid ready report.", 400)
+    session, version = data["session"], data["version"]
+    if not isinstance(session, str) or not session or type(version) is not int or version != 1:
+        return _error("Invalid session or version.", 400)
+    size = (data["width"], data["height"])
+    if not all(type(n) is int and 240 <= n <= 8192 for n in size):
+        return _error("Screen dimensions must be integers from 240 to 8192.", 400)
+    return JSONResponse({"ok": receiver_ready(device, session, version, size)})
+
+
 async def status(request):
     refused = _desktop(request)
     if refused:
@@ -326,5 +380,6 @@ async def status(request):
 ROUTES = [
     Route("/api/v1/connect/input/start", start, methods=["POST"]),
     Route("/api/v1/connect/input/stop", stop, methods=["POST"]),
+    Route("/api/v1/connect/input/ready", ready, methods=["POST"]),
     Route("/api/v1/connect/input", web.needs("input_share", status), methods=["GET"]),
 ]

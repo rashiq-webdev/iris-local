@@ -33,6 +33,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import java.util.Locale
 
+internal val HomeState.pcOffline: Boolean
+    get() = this == HomeState.Failed.UNREACHABLE
+
 @Composable
 internal fun AiScreen(
     state: AiState,
@@ -40,6 +43,7 @@ internal fun AiScreen(
     onTalk: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    pcOffline: Boolean = false,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -51,6 +55,13 @@ internal fun AiScreen(
         modifier.fillMaxSize().imePadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (pcOffline) {
+            Text(
+                "PC offline. You can keep writing while Jarvis reconnects.",
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             state = listState,
@@ -67,7 +78,7 @@ internal fun AiScreen(
                     modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
                     color = MaterialTheme.colorScheme.error,
                 )
-                if (state.retryText != null) TextButton(onClick = onRetry) { Text("Retry") }
+                if (state.retryText != null) TextButton(onClick = onRetry, enabled = !pcOffline) { Text("Retry") }
             }
         }
         OutlinedTextField(
@@ -83,7 +94,7 @@ internal fun AiScreen(
         ) {
             TextButton(onClick = onTalk, enabled = !state.sending) { Text("Talk") }
             Button(
-                enabled = !state.sending && draft.isNotBlank(),
+                enabled = !pcOffline && !state.sending && draft.isNotBlank(),
                 onClick = {
                     val text = draft.trim()
                     draft = ""

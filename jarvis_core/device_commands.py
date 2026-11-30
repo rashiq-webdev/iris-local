@@ -63,11 +63,20 @@ class InputChannel:
         return (self.period is not None and app_devices.online_period(self.device) == self.period
                 and app_devices.allowed(self.device, KINDS["input"][0]))
 
-    def _ready(self):
-        return (_inputs.get(self.device) is self and not self.failed and not self.closed
-                and (not self.pending or time.monotonic() < self.deadline)
-                and self._eligible() and not state.paused()
-                and state.load_settings().get("mode") != "safe")
+    _CHECK_SECONDS = 0.25  # settings and the device registry are read from disk: at most four times a second
+
+    def _ready(self, fresh=False):
+        if not (_inputs.get(self.device) is self and not self.failed and not self.closed
+                and (not self.pending or time.monotonic() < self.deadline)):
+            return False
+        now = time.monotonic()
+        if fresh or now >= getattr(self, "_checked_until", 0.0):
+            # Grant, presence, pause and safe mode: re-checked every 250 ms instead of on every input event (100+
+            # a second), which made the server fall behind and end sessions (hardware test 2026-11-30).
+            self._checked_ok = (self._eligible() and not state.paused()
+                                and state.load_settings().get("mode") != "safe")
+            self._checked_until = now + self._CHECK_SECONDS
+        return self._checked_ok
 
     def ready(self):
         with _lock:
@@ -105,7 +114,7 @@ class InputChannel:
             deliver = time.monotonic() < self.deadline and self._eligible()
             del _inputs[self.device]
         else:
-            deliver = self._ready()
+            deliver = self._ready(fresh=True)
             if not deliver:
                 self.failed = True
         items, self.pending = self.pending, []

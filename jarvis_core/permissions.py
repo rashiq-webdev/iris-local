@@ -99,6 +99,10 @@ ACTIONS = {
     "models.select": Rule(this_pc_only=True),  # the everyday local model, or warming one up (b03)
     # Keyboard/mouse sharing (C11): started only on this PC, never in safe mode; stopping is always allowed.
     "connect.input.start": Rule(this_pc_only=True, in_safe_mode=False),
+    "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
+    # PC sound on a phone (C13): the phone needs the pc_audio grant; the PC-side switch is this PC only.
+    "connect.audio.listen": Rule(capability="pc_audio"),
+    "connect.audio.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     "connect.input.stop": Rule(while_paused=True),
     "models.install": Rule(this_pc_only=True, confirm=True),
     "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
@@ -179,6 +183,8 @@ ROUTES = {
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
+    "/api/v1/connect/input/ready": "connect.input.ready",
+    "/api/v1/connect/audio/settings": "connect.audio.settings",
     "/voice/enroll": "voice.enroll", "/voice/save": "voice.enroll", "/voice/lock": "voice.lock",
     "/api/v1/voice/enroll": "voice.enroll", "/api/v1/voice/save": "voice.enroll", "/api/v1/voice/lock": "voice.lock",
     "/api/v1/memory/forget": "memory.forget", "/api/v1/memory/folders": "memory.folders",

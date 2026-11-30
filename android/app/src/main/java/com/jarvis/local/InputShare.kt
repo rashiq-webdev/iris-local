@@ -155,6 +155,7 @@ internal class InputShare(private val context: Context, private val running: () 
     suspend fun handle(command: JSONObject, received: Long) {
         val id = (command.opt("session") as? String)?.takeIf { it.isNotBlank() } ?: return
         val op = command.optString("op")
+        diag("feed op=$op session=${id.take(6)} age=${SystemClock.elapsedRealtime() - received}ms running=${running()}")
         val accept = withContext(Dispatchers.Main.immediate) {
             when (op) {
                 "start" -> {
@@ -185,6 +186,7 @@ internal class InputShare(private val context: Context, private val running: () 
             val live = withContext(Dispatchers.Main.immediate) {
                 if (id != session) return@withContext false
                 if (!fresh(received) || !permitted() || !visible()) {
+                    diag("frame refused: fresh=${fresh(received)} permitted=${permitted()} visible=${visible()}")
                     stop()
                     return@withContext false
                 }
@@ -196,6 +198,9 @@ internal class InputShare(private val context: Context, private val running: () 
             if (!live) break
         }
     }
+
+    /** Diagnostics for the first hardware tests (adb logcat -s JarvisInput). No input content is logged. */
+    private fun diag(message: String) = android.util.Log.i("JarvisInput", message)
 
     private fun fresh(received: Long) = SystemClock.elapsedRealtime() - received in 0 until MAX_AGE_MS
 
@@ -213,6 +218,7 @@ internal class InputShare(private val context: Context, private val running: () 
             }
             withContext(Dispatchers.Main.immediate) {
                 if (receiver === active) {
+                    diag("ready report accepted=$accepted")
                     if (accepted) ready = true else stop()
                 }
             }
@@ -244,15 +250,23 @@ internal class InputShare(private val context: Context, private val running: () 
         (SystemClock.elapsedRealtime() - posted < 250 || manager.activeNotifications.any { it.tag == TAG })
 
     private var posted = 0L
+    private var ringUntil = 0L  // the "pointer here" ring: two seconds from the pointer's first move on the phone
 
     private fun open(id: String) {
-        val phone = PhoneControl.instance ?: return
+        val phone = PhoneControl.instance ?: run {
+            diag("open refused: the phone-control accessibility service isn't running (Settings > Accessibility > Jarvis)")
+            return
+        }
         owner = phone
         screen = geometry()
-        if (!permitted()) { stop(); return }
+        if (!permitted()) {
+            diag("open refused: control=${MirrorService.controlAllowed(context)} interactive=${power.isInteractive} " +
+                "keyguard=${lock.isKeyguardLocked} instance=${PhoneControl.instance === owner}")
+            stop(); return
+        }
         manager.createNotificationChannel(NotificationChannel(CHANNEL, "Keyboard and mouse sharing",
             NotificationManager.IMPORTANCE_LOW))
-        if (!channelOn()) { stop(); return }
+        if (!channelOn()) { diag("open refused: notifications off for the sharing channel"); stop(); return }
         val intent = Intent(context, JarvisService::class.java).setAction(STOP)
             .setData(android.net.Uri.fromParts("jarvis-input", id, null)).putExtra("session", id)
         val stop = PendingIntent.getService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
@@ -282,6 +296,7 @@ internal class InputShare(private val context: Context, private val running: () 
         posted = SystemClock.elapsedRealtime()
         manager.notify(TAG, 1, notice)
         session = id
+        diag("opened ${screen.width}x${screen.height} pointer shown=${pointer.isShown}")
         receiver = InputReceiver(screen.width, screen.height, ::release)
         main.postDelayed(watch, 100)
     }
@@ -293,6 +308,7 @@ internal class InputShare(private val context: Context, private val running: () 
     }
 
     private fun release() {
+        diag("released session=${session?.take(6)}")
         readyRequest?.cancel()
         readyRequest = null
         ready = false
@@ -307,6 +323,7 @@ internal class InputShare(private val context: Context, private val running: () 
             runCatching { phone?.getSystemService(WindowManager::class.java)?.removeViewImmediate(view) }
         }
         cursor = null
+        ringUntil = 0L
         if (addedWindowsFlag && phone != null) runCatching {
             val info = phone.serviceInfo
             info.flags = info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS.inv()
@@ -323,10 +340,22 @@ internal class InputShare(private val context: Context, private val running: () 
             getLocationOnScreen(origin)
             val px = (this@InputShare.x - origin[0]).toFloat()
             val py = (this@InputShare.y - origin[1]).toFloat()
+            val d = resources.displayMetrics.density
+            // Big enough to find at a glance (the first hardware test's 7 dp dot was missed at the screen edge).
+            if (SystemClock.elapsedRealtime() < ringUntil) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = 4 * d
+                paint.color = Color.argb(200, 79, 134, 255)
+                canvas.drawCircle(px, py, 40 * d, paint)  // a "pointer here" ring for the first two seconds
+                postInvalidateDelayed(100)
+                paint.style = Paint.Style.FILL
+            }
             paint.color = Color.BLACK
-            canvas.drawCircle(px, py, 7 * resources.displayMetrics.density, paint)
+            canvas.drawCircle(px, py, 14 * d, paint)
             paint.color = Color.WHITE
-            canvas.drawCircle(px, py, 4 * resources.displayMetrics.density, paint)
+            canvas.drawCircle(px, py, 10 * d, paint)
+            paint.color = Color.rgb(79, 134, 255)
+            canvas.drawCircle(px, py, 5 * d, paint)
         }
     }
 
@@ -375,6 +404,7 @@ internal class InputShare(private val context: Context, private val running: () 
         val phone = owner ?: return
         when (f.kind) {
             1 -> {
+                if (ringUntil == 0L) ringUntil = SystemClock.elapsedRealtime() + 2_000
                 x = f.a
                 y = f.b
                 cursor?.invalidate()

@@ -128,3 +128,15 @@ an ACK window of 6 by default (k2).
 
 Smooth with its default window 6 on a slow link (2026-11-30, round trip 109-125 ms): Smooth 36 and 42 fps shown vs
 Sharp (window 3) 17 fps on the same link: on slow links Smooth gives about twice the frame rate.
+
+## Brain quality: tool choice and short reasoning (2026-11-30, `scripts/eval_brains.py`, token cap 256)
+
+| Brain | Tool choice | Reasoning | Tool cases first token | Reasoning first token / speed |
+|---|---|---|---|---|
+| Ollama qwen3.5:9b (default Fast brain, think off) | 6/6 | 5/10 | 0.9-2.8 s (12.9 s on the first, cold) | ~0.6 s, ~35 tok/s |
+| Colibri qwen36-35b (Deep brain, run for the eval only; settings untouched) | 6/6 | 9/10 | 4-528 s (6-9 min when the long tool list is a new prefix) | 7-51 s |
+
+qwen3.5:9b missed: a discount-then-tax price, a clock-time sum, a taps/work rate, an LCM and a probability fraction
+(arithmetic with several steps, answered in under a second with thinking off). Colibri answered all of those and only
+missed "all but 7 of 19 birds", but takes minutes on new prompts: it stays the optional Deep brain, chosen per
+request; Ollama qwen3.5:9b stays the default.
