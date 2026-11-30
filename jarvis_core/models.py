@@ -11,6 +11,7 @@ One place for what used to be spread over runtime.py:
 
 runtime.py re-exports these names, so callers and tests that use runtime.make_engine etc. keep working.
 """
+from contextvars import ContextVar
 from dataclasses import dataclass
 import json
 from typing import Callable
@@ -285,6 +286,45 @@ def streamed_chat(client, payload, sink, token=None):
     return httpx.Response(200, json=final, request=response.request)
 
 
+def local_weight_names(items):
+    return {item["name"] for item in items
+            if isinstance(item, dict) and isinstance(item.get("name"), str)
+            and isinstance(item.get("size"), (int, float)) and item["size"] > 0
+            and not item.get("remote_model") and not item.get("remote_host")}
+
+
+_turn_fallback = ContextVar("ollama_turn_fallback", default=None)
+
+
+def _ollama_model_for_turn(chosen, installed):
+    from . import brain_fit, gpu
+
+    request = state.current_request()
+    previous = _turn_fallback.get()
+    if previous is not None and previous[0] is not request:
+        _turn_fallback.set(None)
+        previous = None
+
+    loaded = gpu.loaded_models()
+    if loaded is None or chosen in loaded:
+        return chosen
+    adapt = state.load_settings().get("adapt_to_gpu", True)
+    if (adapt and previous is not None and previous[1] == chosen
+            and previous[2] in installed and previous[2] in loaded):
+        return previous[2]
+
+    gpu.make_room(gpu.LLM_MB.get(chosen, 6000))
+    if not adapt:
+        return chosen
+    fit = brain_fit.decide_fit(chosen, gpu.free_mb(), installed=installed, loaded=loaded)
+    if fit.model is None or fit.model == chosen:
+        return chosen
+    if request is not None:
+        _turn_fallback.set((request, chosen, fit.model))
+    state.audit("engine", "gpu_fallback", {"requested": chosen, "model": fit.model, "reason": fit.reason})
+    return fit.model
+
+
 def make_engine(model, profile="balanced"):
     import httpx
     from openjarvis.engine.ollama import OllamaEngine
@@ -322,9 +362,8 @@ def make_engine(model, profile="balanced"):
                 raise RuntimeError("Model is outside the local allowlist.")
             response = self._client.get("/api/tags")
             response.raise_for_status()
-            if not any(item.get("name") == model and item.get("size", 0) > 0
-                       and not item.get("remote_model") and not item.get("remote_host")
-                       for item in response.json()["models"]):
+            installed = local_weight_names(response.json()["models"])
+            if model not in installed:
                 raise RuntimeError(f"Local model is unavailable: {model}")
             kwargs["num_ctx"] = settings["num_ctx"]
             kwargs["think"] = False
@@ -333,17 +372,15 @@ def make_engine(model, profile="balanced"):
                 # Canonicalize a copy, including property maps supplied by approved MCP tools.
                 ordered = sorted(kwargs["tools"], key=lambda tool: tool["function"]["name"])
                 kwargs["tools"] = json.loads(json.dumps(ordered, sort_keys=True))
-            from . import gpu
-
-            loaded = gpu.loaded_models()
-            if loaded is not None and model not in loaded:  # about to load: idle speech models make room (v2 4.4)
-                gpu.make_room(gpu.LLM_MB.get(model, 6000))
+            requested = model
+            model = _ollama_model_for_turn(requested, installed)
             from openjarvis.engine.ollama import EngineConnectionError
 
             connection_retried = False
             while True:
                 try:
-                    return super().generate(messages, model=model, **kwargs)
+                    result = super().generate(messages, model=model, **kwargs)
+                    break
                 except EngineConnectionError:
                     # A cold model load can exceed the first request; retry once after the load.
                     if connection_retried or state.paused():
@@ -358,7 +395,11 @@ def make_engine(model, profile="balanced"):
                     if "returned 500" not in str(error) or not kwargs.get("tools") or state.paused():
                         raise
                     state.audit("engine", "json_fallback", {"reason": str(error)[:200]})
-                    return self._json_tool_turn(messages, model, kwargs)
+                    result = self._json_tool_turn(messages, model, kwargs)
+                    break
+            if model != requested:
+                result["model"] = model
+            return result
 
         def _json_tool_turn(self, messages, model, kwargs):
             from openjarvis.core.types import Message, Role

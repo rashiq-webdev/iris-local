@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { JarvisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice } from "../types";
 import Devices from "./Devices";
 
@@ -18,13 +18,15 @@ const phone: ConnectDevice = {
   transport: "lan",
 };
 
-function renderDevices(devices: ConnectDevice[] = [phone]) {
+function renderDevices(devices: ConnectDevice[] = [phone], privacy: Partial<PrivacyStatus> = {}) {
   const client = {
     connectDevices: vi.fn<JarvisClient["connectDevices"]>().mockResolvedValue({
       devices, capabilities: { clipboard: "Share the clipboard" }, max: 5, types: ["phone", "tablet", "pc"],
     }),
     privacyStatus: vi.fn<JarvisClient["privacyStatus"]>().mockResolvedValue({
       supported: true, why: "", on: false, since: "", device: "", ended: "", end_reason: "",
+      audio_muted: false, pending_restore: false,
+      ...privacy,
     }),
     remoteAccess: vi.fn<JarvisClient["remoteAccess"]>().mockResolvedValue({
       installed: false, running: false, certificates: false, serving: false, address: "", next: [],
@@ -81,6 +83,24 @@ describe("Devices", () => {
     const panel = screen.getByRole("tabpanel", { name: "Privacy & network" });
     expect(await within(panel).findByRole("button", { name: "Turn on" })).toBeTruthy();
     expect(within(panel).getByRole("heading", { name: "Privacy Mode" })).toBeTruthy();
+    expect(within(panel).queryByText("The PC's speakers are muted until Privacy Mode ends.")).toBeNull();
+    expect(within(panel).queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the speaker mute line during Privacy Mode", async () => {
+    renderDevices([phone], { on: true, audio_muted: true });
+    fireEvent.click(screen.getByRole("tab", { name: "Privacy & network" }));
+    const panel = screen.getByRole("tabpanel", { name: "Privacy & network" });
+    expect(await within(panel).findByText("The PC's speakers are muted until Privacy Mode ends.")).toBeTruthy();
+    expect(within(panel).queryByRole("alert")).toBeNull();
+  });
+
+  it("warns about a pending speaker restore while Privacy Mode is off", async () => {
+    renderDevices([phone], { pending_restore: true });
+    fireEvent.click(screen.getByRole("tab", { name: "Privacy & network" }));
+    const panel = screen.getByRole("tabpanel", { name: "Privacy & network" });
+    expect((await within(panel).findByRole("alert")).textContent).toBe("Jarvis couldn't restore the speakers last time; it will try again.");
+    expect(within(panel).queryByText("The PC's speakers are muted until Privacy Mode ends.")).toBeNull();
   });
 
   it.each([

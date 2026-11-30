@@ -2,13 +2,17 @@ package com.jarvis.local
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
@@ -16,10 +20,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 
 @Composable
-internal fun ActivityScreen(state: ActivityState, modifier: Modifier = Modifier) {
+internal fun ActivityScreen(
+    state: ActivityState,
+    tasksLoad: ShellLoadState,
+    statusLoad: ShellLoadState,
+    onRetryTasks: () -> Unit,
+    onRetryStatus: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     LazyColumn(modifier.fillMaxSize()) {
         item { ActivityHeading("Tasks") }
-        if (state.tasks.isEmpty()) item { ListItem(headlineContent = { Text("No tasks") }) }
+        shellLoadItem(
+            state = tasksLoad,
+            empty = state.tasks.isEmpty(),
+            loadingText = "Loading tasks…",
+            emptyText = "No tasks",
+            errorText = "Could not load tasks",
+            onRetry = onRetryTasks,
+        )
         items(state.tasks) { task ->
             val attempts = task.maxAttempts?.let { "Attempts ${task.attempts}/$it" }
                 ?: "Attempts ${task.attempts}"
@@ -46,11 +64,49 @@ internal fun ActivityScreen(state: ActivityState, modifier: Modifier = Modifier)
             )
         }
         item { ActivityHeading("Recent steps") }
-        if (state.steps.isEmpty()) item { ListItem(headlineContent = { Text("No recent steps") }) }
+        shellLoadItem(
+            state = statusLoad,
+            empty = state.steps.isEmpty(),
+            loadingText = "Loading recent activity…",
+            emptyText = "No recent steps",
+            errorText = "Could not load recent activity",
+            onRetry = onRetryStatus,
+        )
         items(state.steps) { ActivityEntry(it) }
-        item { ActivityHeading("Notifications") }
-        if (state.notifications.isEmpty()) item { ListItem(headlineContent = { Text("No notifications") }) }
-        items(state.notifications) { ActivityEntry(it) }
+        if (statusLoad == ShellLoadState.Ready || state.notifications.isNotEmpty()) {
+            item { ActivityHeading("Notifications") }
+            if (state.notifications.isEmpty()) {
+                item { ListItem(headlineContent = { Text("No notifications") }) }
+            }
+            items(state.notifications) { ActivityEntry(it) }
+        }
+    }
+}
+
+internal fun LazyListScope.shellLoadItem(
+    state: ShellLoadState,
+    empty: Boolean,
+    loadingText: String,
+    emptyText: String,
+    errorText: String,
+    onRetry: () -> Unit,
+) {
+    when (state) {
+        ShellLoadState.Loading -> item {
+            ListItem(
+                headlineContent = { Text(loadingText) },
+                supportingContent = { LinearProgressIndicator(modifier = Modifier.fillMaxWidth()) },
+            )
+        }
+        ShellLoadState.Failed -> item {
+            ListItem(
+                headlineContent = { Text(errorText, color = MaterialTheme.colorScheme.error) },
+                trailingContent = { TextButton(onClick = onRetry) { Text("Retry") } },
+            )
+        }
+        ShellLoadState.Ready -> if (empty) {
+            item { ListItem(headlineContent = { Text(emptyText) }) }
+        }
     }
 }
 

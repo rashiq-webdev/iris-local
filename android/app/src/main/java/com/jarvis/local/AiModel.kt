@@ -23,6 +23,14 @@ internal class AiState private constructor(
 ) {
     constructor() : this(emptyList(), false, null)
 
+    val retryText: String?
+        get() = if (error != null) (messages.lastOrNull() as? AiMessage.User)?.text else null
+
+    fun retry(): AiState {
+        if (retryText == null) return this
+        return AiState(messages, true, null)
+    }
+
     fun addUserMessage(text: String): AiState {
         val trimmed = text.trim()
         if (sending || trimmed.isEmpty()) return this
@@ -37,14 +45,15 @@ internal class AiState private constructor(
     fun applyReply(json: JSONObject): AiState {
         val reply = (json.opt("reply") as? String)?.takeIf { it.isNotBlank() }
             ?: return applyError()
-        val brain = (json.optJSONObject("brain")?.opt("label") as? String)
-            ?.trim()?.takeIf { it.isNotEmpty() }
+        val brain = json.optJSONObject("brain")
+        val model = (brain?.opt("model") as? String)?.trim()?.takeIf { it.isNotEmpty() }
+        val label = model ?: (brain?.opt("label") as? String)?.trim()?.takeIf { it.isNotEmpty() }
         val seconds = (json.opt("seconds") as? Number)?.toDouble()
             ?.takeIf { it.isFinite() && it >= 0.0 }
         val tools = json.optJSONArray("tools")
         val names = List(tools?.length() ?: 0) { index -> tools?.opt(index) }
             .filterIsInstance<String>().map(String::trim).filter(String::isNotEmpty).distinct()
-        return append(AiMessage.Jarvis(reply, brain, seconds, Collections.unmodifiableList(names)), sending = false)
+        return append(AiMessage.Jarvis(reply, label, seconds, Collections.unmodifiableList(names)), sending = false)
     }
 
     fun applyError(status: Int? = null): AiState {

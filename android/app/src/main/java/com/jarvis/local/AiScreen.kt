@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -37,6 +38,7 @@ internal fun AiScreen(
     state: AiState,
     onSend: (String) -> Unit,
     onTalk: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
@@ -54,14 +56,19 @@ internal fun AiScreen(
             state = listState,
             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
         ) {
+            if (state.messages.isEmpty()) item { Text("No messages yet") }
             items(state.messages) { message -> AiBubble(message) }
         }
+        if (state.sending) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         state.error?.let { error ->
-            Text(
-                error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error,
-            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    error,
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = MaterialTheme.colorScheme.error,
+                )
+                if (state.retryText != null) TextButton(onClick = onRetry) { Text("Retry") }
+            }
         }
         OutlinedTextField(
             value = draft,

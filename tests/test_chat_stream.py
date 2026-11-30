@@ -130,7 +130,7 @@ class ChatStreamRouteTests(IsolatedState):
         return [json.loads(line) for line in response.text.splitlines() if line.strip()]
 
     def test_text_then_done_with_the_reply_to_keep(self):
-        def run_turn(command, language, session, speak, on_text, on_request):
+        def run_turn(command, language, session, speak, on_text, on_request, spoken=False):
             on_request(state.CancelToken("phone"))
             on_text("reset")
             on_text("text", "Hi ")
@@ -165,7 +165,7 @@ class ChatStreamRouteTests(IsolatedState):
     def test_stop_ends_only_this_request_and_does_not_pause(self):
         started, stopped = threading.Event(), threading.Event()
 
-        def run_turn(command, language, session, speak, on_text, on_request):
+        def run_turn(command, language, session, speak, on_text, on_request, spoken=False):
             token = state.CancelToken("phone")
             on_request(token)
             started.set()

@@ -813,13 +813,13 @@ def build_app():
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[cors], routes=[
-        *api_v1.ROUTES, *model_manager.ROUTES, *files.routes(), *mirror.routes(),
+        *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
         Route("/push/key", push.push_key), Route("/push/subscribe", push.push_subscribe, methods=["POST"]),

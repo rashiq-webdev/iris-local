@@ -83,6 +83,39 @@ def user_gave(value, request_text):
     return False
 
 
+def _connect_user_gave(field, value, device, request):
+    """Match a complete send payload and resolve its recipient against the paired-device registry."""
+    from . import app_devices
+
+    if not device or not isinstance(value, str) or not value.strip():
+        return False
+    command = re.search(r"\b(?:send|share|forward|text|tell)\s+(.+)\Z", request or "", re.I | re.S)
+    if command is None:
+        return False
+    body = command.group(1)
+    quotes = {'"': '"', "'": "'", "“": "”", "‘": "’"}
+    matches = set()
+    for item in app_devices.devices():
+        labels = "|".join(re.escape(label) for label in (item["id"], item["name"]) if label.strip())
+        recipient = rf"(?i:(?:my\s+)?(?:(?:phone|device)\s+)?(?:{labels}))"
+        # Match both “send <payload> to <recipient>” and “send <recipient>: <payload>”.
+        # A name inside the payload cannot also fill the recipient field.
+        patterns = (rf"(.+?)\s+(?i:to)\s+{recipient}[.!?]?\s*",
+                    rf"(?:(?i:to)\s+)?{recipient}(?:\s*[:,]\s*|\s+)(.+)")
+        for pattern in patterns:
+            match = re.fullmatch(pattern, body, re.S)
+            if match is None:
+                continue
+            payload = match.group(1)
+            if field == "url":
+                payload = re.sub(r"^(?:(?:the|this)\s+)?(?:link|url)\s+", "", payload, flags=re.I)
+            if len(payload) >= 2 and quotes.get(payload[0]) == payload[-1]:
+                payload = payload[1:-1]
+            matches.add((item["id"], item["type"], payload))
+    # Duplicate names or competing parses need confirmation even if one interpretation fits.
+    return matches == {(device, "phone", value)}
+
+
 def urls_in(text):
     """Exact links found in tool output (a search result's links, a page's links)."""
     # A backslash ends a link too: tool output is often JSON text, where line breaks show as \n.
@@ -99,7 +132,7 @@ def needs_approval(tool_name, args, request_text, tainted, seen_urls=()):
     if tainted and tool_name in CONNECT_OUT:
         field = CONNECT_OUT[tool_name]
         value = (args or {}).get(field, "") if field else ""
-        if field and user_gave(value, request_text):
+        if field and _connect_user_gave(field, value, (args or {}).get("device"), request_text):
             return None
         what = f" {str(value)[:200]!r}" if field else f" ({(args or {}).get('action', '')})"
         return (f"after reading untrusted content ({', '.join(sorted(tainted))}), Jarvis wants to {tool_name} on "

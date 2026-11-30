@@ -173,6 +173,10 @@ def lan_addresses():
     return found
 
 
+def _pin_digest(public_key):
+    return hashlib.sha256(public_key.encode("utf-8")).digest()
+
+
 async def _refuse(send, status, message):
     body = json.dumps({"error": message}).encode()
     await send({"type": "http.response.start", "status": status,
@@ -194,7 +198,7 @@ class LanGuard:
             return await self.app(scope, receive, send)
         if kind not in ("http", "websocket"):
             return None
-        why = self.refusal(scope)
+        why = self.refusal(scope, with_pin=kind == "websocket")
         if why and why[0] != "ok":
             state.audit("connect_lan", "refused", {"why": why[1], "path": scope.get("path", "")[:80]})
             if kind == "websocket":
@@ -208,22 +212,24 @@ class LanGuard:
             marked["jarvis_device_ok"] = True
             app_devices.mark_seen(why[1], "lan")
             if kind == "websocket":
-                return await self._websocket(marked, receive, send, why[1])
+                return await self._websocket(marked, receive, send, why[1], why[2])
         return await self.app(marked, receive, send)
 
-    async def _websocket(self, scope, receive, send, device_id):
+    async def _websocket(self, scope, receive, send, device_id, verified_pin):
         from . import app_devices
 
         key = dict(scope["headers"])[b"x-jarvis-device"].decode("latin-1")
+        local = scope["server"][0]
         finished = False
+        revoked = False
 
-        class DeviceRemoved(Exception):
-            pass
-
-        def check_device():
+        def still_allowed():
+            if local not in home_addresses():
+                return False
             item = app_devices.device(key)
-            if not item or item["id"] != device_id or not item.get("public_key"):
-                raise DeviceRemoved
+            return (item is not None and item.get("id") == device_id
+                    and isinstance(item.get("public_key"), str)
+                    and _pin_digest(item["public_key"]) == verified_pin)
 
         async def checked_receive():
             nonlocal finished
@@ -234,34 +240,39 @@ class LanGuard:
 
         async def checked_send(message):
             nonlocal finished
+            if revoked:
+                return
             if message["type"] == "websocket.close" or (
                     message["type"] == "websocket.http.response.body" and not message.get("more_body")):
                 finished = True
             await send(message)
 
-        # The registry is read from disk, so it's checked once a second, not per message (a video stream sends
-        # many frames a second): a removed device is cut off within about a second.
-        task = asyncio.create_task(self.app(scope, checked_receive, checked_send))
+        async def run_app():
+            try:
+                return await self.app(scope, checked_receive, checked_send)
+            finally:
+                if revoked and not finished:
+                    await send({"type": "websocket.close", "code": 4403})
+
+        # Poll once a second because the device lookup reads the registry from disk.
+        task = asyncio.create_task(run_app())
         try:
             while True:
                 done, _ = await asyncio.wait((task,), timeout=1)
                 if done:
                     return task.result()
-                if not finished:
-                    check_device()
-        except DeviceRemoved:
-            task.cancel()
-            if not finished:
-                await send({"type": "websocket.close", "code": 4403})
+                if not finished and not still_allowed():
+                    revoked = True
+                    break
         finally:
             if not task.done():
                 task.cancel()
-                with contextlib.suppress(asyncio.CancelledError, DeviceRemoved):
+                with contextlib.suppress(asyncio.CancelledError):
                     await task
 
     @staticmethod
-    def refusal(scope):
-        """A refusal (status, why), None for the few routes open without a key, or ("ok", device id)."""
+    def refusal(scope, *, with_pin=False):
+        """Return a refusal, None for an open route, or ("ok", device id) with the verified pin if requested."""
         client = scope.get("client") or ("", 0)
         if not private_address(client[0]):
             return 403, "Only devices on this home network."
@@ -285,12 +296,15 @@ class LanGuard:
         item = app_devices.device(key)
         if item is None:
             return 401, "Unknown device."
-        if not item.get("public_key"):
+        public_key = item.get("public_key")
+        if not public_key:
             return 401, "This device has no pinned key yet."
-        good, why = connect_identity.verify(item["public_key"], method, connect_identity.path_of(scope),
+        good, why = connect_identity.verify(public_key, method, connect_identity.path_of(scope),
                                             headers.get(connect_identity.HEADER.encode(), b"").decode("latin-1"))
         if not good:
             return 401, why
+        if with_pin:
+            return "ok", item["id"], _pin_digest(public_key)
         return "ok", item["id"]
 
 

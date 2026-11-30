@@ -69,6 +69,7 @@ CAPABILITIES = {
     "microphone": "Use the microphone as the PC's microphone",
     "mirror": "Show this phone's screen on the PC",
     "phone.control": "Let the PC control this phone (taps, swipes, Back/Home)",
+    "input_share": "Share keyboard and mouse",
     "continuity": "Send links, text and files; ring the phone; media controls",
 }
 # What the phone app could do before Connect: devices paired earlier (no "grants" yet) and new pairings get this.
@@ -165,7 +166,22 @@ def mark_seen(device_id, transport):
     """Presence: this device just made a request over this connection (memory only; no write per request)."""
     import time
 
-    _presence[device_id] = {"at": time.time(), "transport": transport}
+    with _lock:
+        now = time.time()
+        old = _presence.get(device_id)
+        same = old and old["transport"] == transport and 0 <= now - old["at"] < ONLINE_SECONDS
+        period = old.get("period", old["at"]) if same else object()
+        _presence[device_id] = {"at": now, "transport": transport, "period": period}
+
+
+def online_period(device_id):
+    """An in-memory identity for one uninterrupted period of presence on one transport."""
+    import time
+
+    seen = _presence.get(device_id)
+    if seen and 0 <= time.time() - seen["at"] < ONLINE_SECONDS:
+        return seen.get("period", seen["at"])
+    return None
 
 
 def presence(device_id):

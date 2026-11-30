@@ -2,8 +2,13 @@
 // Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
-import type { CallsOverview, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, PrivacyStatus, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
-import type { UpdateCheck } from "./types";
+import type { CallsOverview, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
+
+export interface PrivacyStatus extends BasePrivacyStatus {
+  audio_muted: boolean;
+  pending_restore: boolean;
+}
 
 export const BASE = "http://127.0.0.1:8765";
 

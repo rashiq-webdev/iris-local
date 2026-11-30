@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
-import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, PrivacyStatus, RemoteAccess } from "../types";
+import type { JarvisClient, PrivacyStatus } from "../api";
+import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, RemoteAccess } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
 import Tabs, { useRememberedTab } from "../ui/Tabs";
@@ -352,6 +352,12 @@ function PrivacyPanel({ client }: { client: JarvisClient }) {
       </p>
       {privacy && !privacy.supported && <p className="small">Not available here: {privacy.why}</p>}
       {privacy?.on && <p className="small"><strong>On</strong> since {since(privacy.since)}{privacy.device ? ` (from ${privacy.device})` : ""}.</p>}
+      {privacy?.on && privacy.audio_muted && (
+        <p className="small">The PC's speakers are muted until Privacy Mode ends.</p>
+      )}
+      {privacy?.pending_restore && (
+        <p className="error small" role="alert">Jarvis couldn't restore the speakers last time; it will try again.</p>
+      )}
       {privacy && !privacy.on && privacy.ended && (
         <p className="muted small">Last ended {since(privacy.ended)}{privacy.end_reason ? `: ${privacy.end_reason}` : ""}.</p>
       )}

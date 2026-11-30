@@ -19,7 +19,7 @@ class RecoveryTests(Fake):
         self.assertFalse(display_topology.summary()["physical"])
         self.calls.clear()
         self.run_watchdog(server_alive=False)
-        self.assertEqual(self.calls, ["restore", "lock"])
+        self.assertEqual(self.calls, ["lock", "restore"])
         self.assertEqual(display_topology.summary()["physical"], [PANEL])
         self.assertFalse(privacy_mode.status()["on"])
         self.assertEqual(privacy_mode.status()["end_reason"], "the Jarvis server stopped")
@@ -30,7 +30,7 @@ class RecoveryTests(Fake):
         journal = privacy_mode._journal()
         privacy_mode._write({**journal, "ending": True, "end_reason": "turned off locally"})
         self.run_watchdog(server_alive=False)
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
         self.assertEqual(privacy_mode.status()["end_reason"], "turned off locally")
 
     def test_restart_after_interrupted_activation_restores_screen_and_audio(self):
@@ -47,7 +47,7 @@ class RecoveryTests(Fake):
         self.assertTrue(self.muted)
         self.calls.clear()
         self.assertTrue(privacy_mode.recover())
-        self.assertEqual(self.calls, ["restore", "lock"])
+        self.assertEqual(self.calls, ["lock", "restore"])
         self.assertEqual(display_topology.summary()["physical"], [PANEL])
         self.assertFalse(self.muted)
 
@@ -59,7 +59,7 @@ class RecoveryTests(Fake):
         self.assertEqual(display_topology.summary()["physical"], [])
         self.run_watchdog(server_alive=False)
         self.assertEqual(display_topology.summary()["physical"], [PANEL, SECOND])
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
 
     def test_unplugging_one_monitor_leaves_the_other_available_for_recovery(self):
         self.saved = [PANEL, SECOND]
@@ -70,7 +70,7 @@ class RecoveryTests(Fake):
         off = privacy_mode.turn_off("turned off locally")
         self.assertFalse(off["on"])
         self.assertEqual(display_topology.summary()["physical"], [PANEL])
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
         privacy_mode.subprocess.run.assert_not_called()
 
     def test_win_p_ends_privacy_with_a_live_server_and_fresh_heartbeat(self):
@@ -80,7 +80,7 @@ class RecoveryTests(Fake):
         status = privacy_mode.status()
         self.assertFalse(status["on"])
         self.assertIn("screen came back", status["end_reason"])
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
 
     def test_audio_returns_to_the_previous_mute_state(self):
         for initially_muted in (False, True):
@@ -95,7 +95,7 @@ class RecoveryTests(Fake):
         privacy_mode.turn_on("dev1", "phone")
         with mock.patch.object(privacy_mode, "_endpoint_mute", side_effect=OSError("endpoint unavailable")):
             self.assertFalse(privacy_mode.turn_off("turned off locally")["on"])
-            self.assertEqual(self.calls[-2:], ["restore", "lock"])
+            self.assertEqual(self.calls[-2:], ["lock", "restore"])
         self.assertTrue(self.muted)
         self.assertFalse(privacy_mode.recover())
         self.assertFalse(self.muted)

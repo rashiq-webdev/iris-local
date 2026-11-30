@@ -1,0 +1,176 @@
+"""Privacy shutdown and watchdog tests. All Windows operations run against fakes."""
+import subprocess
+from unittest import mock
+
+from jarvis_core import display_topology, privacy_mode as mode, privacy_watchdog as watchdog
+from tests.test_privacy_mode import Fake, PANEL
+
+
+class HardeningTests(Fake):
+    def setUp(self):
+        super().setUp()
+        self.now = 100.0
+        self.sleeps = []
+        self.locked = False
+        self.saved = [{**PANEL, "device": "panel-id"}]
+        self.patch(mode.time, "monotonic", side_effect=lambda: self.now)
+        self.patch(mode.time, "sleep", side_effect=self.advance)
+        self.patch(mode, "_start_maintenance")
+        self.patch(mode, "_session_locked", side_effect=lambda: self.locked)
+        self.patch(mode, "lock_pc", side_effect=self.lock)
+        self.native = self.patch(mode, "_native", side_effect=lambda op, *args, **kw: mode._dispatch(op, *args))
+
+    def patch(self, obj, name, **kwargs):
+        patcher = mock.patch.object(obj, name, **kwargs)
+        self.addCleanup(patcher.stop)
+        return patcher.start()
+
+    def advance(self, seconds):
+        self.sleeps.append(seconds)
+        self.now += seconds
+
+    def lock(self):
+        self.calls.append("lock")
+        self.locked = True
+        return True
+
+    def start(self):
+        mode.turn_on("owner", "phone")
+        self.calls.clear()
+        return mode._journal()["session"]
+
+    def test_lock_precedes_restore_and_both_are_confirmed(self):
+        self.start()
+        self.assertFalse(mode.turn_off()["on"])
+        self.assertEqual(self.calls, ["lock", "restore"])
+
+    def test_failed_or_unconfirmed_lock_restores_screens_and_retries(self):
+        for accepted in (False, True):
+            with self.subTest(accepted=accepted):
+                session = self.start()
+                self.locked = False
+                with mock.patch.object(mode, "lock_pc", return_value=accepted):
+                    self.assertTrue(mode.turn_off(session=session)["on"])
+                self.assertTrue(self.screen["physical"])
+                self.assertTrue(mode._journal()["ending"])
+                self.assertEqual(mode._journal()["session"], session)
+                self.assertFalse(mode.turn_off(session=session)["on"])
+
+    def test_extend_waits_for_delayed_physical_target(self):
+        self.start()
+        self.connected.clear()
+        ready_at = []
+
+        def extend(*args, **kwargs):
+            self.assertIn("/extend", args[0])
+            self.assertGreater(kwargs["timeout"], 0)
+            ready_at.append(self.now + 0.4)
+
+        def physical(timeout=5):
+            return bool(ready_at and self.now >= ready_at[0])
+
+        self.patch(mode.subprocess, "run", side_effect=extend)
+        self.patch(mode, "physical_active", side_effect=physical)
+        self.assertFalse(mode.turn_off()["on"])
+        self.assertGreaterEqual(self.now, ready_at[0])
+
+    def test_extend_timeout_or_success_without_panel_keeps_session_open(self):
+        self.start()
+        self.connected.clear()
+        for error in (subprocess.TimeoutExpired("DisplaySwitch", 5), None):
+            with mock.patch.object(mode.subprocess, "run", side_effect=error) as extend:
+                self.assertTrue(mode.turn_off()["on"])
+                self.assertTrue(mode._journal()["ending"])
+                self.assertGreater(extend.call_args.kwargs["timeout"], 0)
+        self.connected.add(PANEL["name"])
+        self.assertFalse(mode.turn_off()["on"])
+
+    def test_timeout_in_activation_runs_lock_and_display_recovery(self):
+        dispatch = mode._dispatch
+
+        def native(op, *args, **kwargs):
+            if op == "apply":
+                self.screen["physical"] = False
+                self.assertGreater(kwargs["timeout"], 0)
+                raise OSError("worker timed out")
+            return dispatch(op, *args)
+
+        self.native.side_effect = native
+        with self.assertRaises(OSError):
+            self.start()
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
+        self.assertFalse(self.muted)
+        self.assertFalse(mode._journal()["on"])
+
+    def test_worker_subprocess_has_deadline_for_com_and_display(self):
+        from jarvis_core import video_stream
+
+        self.patch(video_stream, "console_python", return_value="fake-python")
+        runner = self.patch(mode.subprocess, "run", side_effect=subprocess.TimeoutExpired("fake-python", 2))
+        for operation in ("audio", "apply", "summary", "restore"):
+            with self.assertRaises(OSError):
+                self.real_native(operation, timeout=2)
+            self.assertEqual(runner.call_args.kwargs["timeout"], 2)
+
+    real_native = staticmethod(mode._native)
+
+    def test_watchdog_retries_unreadable_missing_and_incomplete_end(self):
+        active = {"on": True, "ending": True, "session": "mine"}
+        self.patch(mode, "_journal", side_effect=[OSError(), {}, active, active, {"on": False}])
+        end = self.patch(mode, "turn_off", return_value={"on": True})
+        self.assertEqual(watchdog.main(["wd", "123", "mine"]), 0)
+        self.assertEqual(end.call_count, 2)
+        self.assertEqual(self.sleeps, [1, 1, 1, 2])
+
+    def test_watchdog_honors_replacement_session(self):
+        self.patch(mode, "_journal", return_value={"on": True, "session": "replacement"})
+        end = self.patch(mode, "turn_off")
+        self.assertEqual(watchdog.main(["wd", "123", "mine"]), 0)
+        end.assert_not_called()
+
+    def test_live_parent_cannot_extend_starting_past_deadline(self):
+        data = {"on": True, "session": "mine", "starting": True, "start_deadline": self.now + 2}
+        self.patch(watchdog, "_alive", return_value=True)
+        self.patch(mode, "_journal", side_effect=lambda: data)
+        end = self.patch(mode, "turn_off", side_effect=lambda *a, **kw: data.update(on=False))
+        self.assertEqual(watchdog.main(["wd", "123", "mine"]), 0)
+        end.assert_called_once_with("Privacy Mode took too long to start", lock=True, session="mine")
+        self.assertEqual(self.sleeps[:2], [1, 1])
+
+    def test_continuously_unknown_topology_ends_even_with_fresh_heartbeat(self):
+        data = {"on": True, "session": "mine"}
+        self.patch(mode, "_journal", side_effect=lambda: data)
+        self.patch(watchdog, "_alive", return_value=True)
+        self.patch(mode, "heartbeat_age", return_value=0)
+        self.patch(display_topology, "summary", side_effect=OSError("unavailable"))
+        end = self.patch(mode, "turn_off", side_effect=lambda *a, **kw: data.update(on=False))
+        self.assertEqual(watchdog.main(["wd", "123", "mine"]), 0)
+        end.assert_called_once_with("the PC display layout could not be verified", lock=True, session="mine")
+        self.assertGreaterEqual(self.now, 110)
+
+    def test_periodic_audio_retry_drops_each_recovered_endpoint(self):
+        entries = [{"endpoint": name, "muted": False} for name in ("speaker", "headset")]
+        mode._write({"on": False, "audio": entries})
+        available = {"speaker"}
+
+        def restore(endpoint, muted):
+            if endpoint not in available:
+                raise OSError("disconnected")
+
+        audio = self.patch(mode, "_endpoint_mute", side_effect=restore)
+        mode._maintenance_tick()
+        self.assertEqual(mode._journal()["audio"], entries[1:])
+        available.add("headset")
+        mode._maintenance_tick()
+        self.assertEqual(mode._journal()["audio"], [])
+        self.assertEqual(audio.call_args_list, [mock.call("speaker", False), mock.call("headset", False),
+                                               mock.call("headset", False)])
+
+    def test_atomic_heartbeat_preserves_last_timestamp_on_replace_failure(self):
+        self.start()
+        previous = mode.HEARTBEAT.read_bytes()
+        with mock.patch.object(mode.os, "replace", side_effect=OSError("busy")):
+            with self.assertRaises(OSError):
+                mode.heartbeat()
+        self.assertEqual(mode.HEARTBEAT.read_bytes(), previous)
+        self.assertEqual(list(mode.FOLDER.glob("privacy-heartbeat-*")), [])

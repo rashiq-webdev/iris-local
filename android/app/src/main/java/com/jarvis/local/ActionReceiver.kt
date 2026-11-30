@@ -14,6 +14,7 @@ class ActionReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
+        Jarvis.appContext = context.applicationContext  // the saved PC address and key, even in a fresh process
         if (intent.action != ANSWER) return
         val id = intent.getStringExtra("id") ?: return
         val decision = intent.getStringExtra("decision")

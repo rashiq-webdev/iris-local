@@ -4,12 +4,15 @@ type DeepBrainToggleProps = {
   selected: boolean;
   onChange: (selected: boolean) => void;
   getStatus: () => Promise<{ running: boolean }>;
+  onOpenModels?: () => void;
 };
 
 const slow = "Experimental and slower, especially on the first prompt.";
+const startHint = "Start the deep brain in Models to use Deep";
 
-export function DeepBrainToggle({ selected, onChange, getStatus }: DeepBrainToggleProps) {
+export function DeepBrainToggle({ selected, onChange, getStatus, onOpenModels }: DeepBrainToggleProps) {
   const descriptionId = useId();
+  const hintId = `${descriptionId}-hint`;
   const [status, setStatus] = useState<"checking" | "running" | "stopped" | "unknown">("checking");
 
   useEffect(() => {
@@ -39,28 +42,37 @@ export function DeepBrainToggle({ selected, onChange, getStatus }: DeepBrainTogg
   const reasons = {
     checking: "Checking the deep brain.",
     running: "",
-    stopped: "The deep brain isn't running. Start it in Models.",
+    stopped: "The deep brain isn't running.",
     unknown: "Couldn't check the deep brain.",
   };
   const description = unavailable ? `${reasons[status]} ${slow}` : slow;
+  const describedBy = unavailable ? `${descriptionId} ${hintId}` : descriptionId;
 
   return (
-    <span
-      title={description}
-      tabIndex={unavailable ? 0 : undefined}
-      aria-label={unavailable ? "Deep" : undefined}
-      aria-describedby={unavailable ? descriptionId : undefined}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        aria-describedby={descriptionId}
-        disabled={unavailable}
-        onClick={() => onChange(!selected)}
+    <>
+      <span
+        title={description}
+        tabIndex={unavailable ? 0 : undefined}
+        aria-label={unavailable ? "Deep" : undefined}
+        aria-describedby={unavailable ? describedBy : undefined}
       >
-        Deep
-      </button>
-      <span id={descriptionId} hidden>{description}</span>
-    </span>
+        <button
+          type="button"
+          aria-pressed={selected}
+          aria-describedby={describedBy}
+          disabled={unavailable}
+          onClick={() => onChange(!selected)}
+        >
+          Deep
+        </button>
+        <span id={descriptionId} hidden>{description}</span>
+      </span>
+      {unavailable && <span id={hintId}>{startHint}</span>}
+      {unavailable && onOpenModels && (
+        <button type="button" onClick={onOpenModels}>
+          Open Models
+        </button>
+      )}
+    </>
   );
 }

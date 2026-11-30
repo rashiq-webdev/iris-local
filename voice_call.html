@@ -1723,6 +1723,8 @@ function newDecoder(socket) {
 function startVideo(quality) {
   const monitor = $("liveMonitor").value || "0";
   const url = new URL(`screen/video?q=${quality || "balanced"}&m=${monitor}`, location.href);
+  const ackWindow = new URLSearchParams(location.search).get("ackwin");
+  if (ackWindow !== null) url.searchParams.set("ack_window", ackWindow);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; liveSocket = socket;
   videoStartedAt = performance.now();

@@ -31,9 +31,11 @@ class ConnectAfterUntrustedTests(IsolatedState):
         self.assertIsNotNone(taint.needs_approval("connect_send_link", {"device": "p1", "url": url}, "read it",
                                                   self.WEB, seen_urls={url}))
 
-    def test_words_the_owner_typed_are_not_asked_again(self):
-        self.assertIsNone(taint.needs_approval("connect_send_text", {"device": "p1", "text": "on my way"},
-                                               "send 'on my way' to my phone", self.WEB))
+    def test_without_naming_the_device_the_owner_is_asked(self):
+        # Round E: after untrusted content only the exact text AND the named device skip the prompt
+        # (tests/test_taint_connect_exact.py covers the exemption itself).
+        self.assertIsNotNone(taint.needs_approval("connect_send_text", {"device": "p1", "text": "on my way"},
+                                                  "send 'on my way' to my phone", self.WEB))
 
 
 class AuditAndDialogTests(IsolatedState):

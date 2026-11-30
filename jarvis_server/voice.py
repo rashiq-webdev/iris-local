@@ -339,8 +339,8 @@ async def text_stream(request):
             if not deep:
                 srv.ensure_ollama()
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
-                                                     speak=data.get("speak") is True, on_text=on_text,
-                                                     on_request=on_request, **brain_options)
+                                                     speak=data.get("speak") is True, spoken=data.get("spoken") is True,
+                                                     on_text=on_text, on_request=on_request, **brain_options)
             state.audit("voice_call", "text_turn", {"chars": len(command), "tools": tools, "streamed": True})
             send({"type": "done", "heard": command, "reply": reply, "tools": tools, "audio": audio,
                   "more_audio": more, "brain": srv.LIVE["last_brain"],

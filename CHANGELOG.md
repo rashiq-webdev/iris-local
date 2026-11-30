@@ -2,20 +2,69 @@
 
 All notable changes, newest first. Jarvis has not had a public release yet; versions below are internal milestones.
 
-## Unreleased — public launch preparation (2026-11-28)
+## Unreleased — public launch preparation (2026-11-29)
 
-- Jarvis Desktop: grouped navigation with icons, favourites and Ctrl+K search; Models page; Overview shows your devices
-  and quick actions; themes (System, Light, Dark, AMOLED) and reduced motion; accessible dialogs for every confirmation;
-  clear connection state.
-- Phone → PC control: drag in touch mode, a trackpad mode with click buttons, a Drag switch and a scroll strip; a held
-  button lets go by itself if the phone disconnects.
-- Privacy Mode switch in Jarvis Desktop.
-- Optional Colibri deep-brain provider (off by default) and a brain benchmark.
-- Security: web pages are read only when the connection really reaches a public address (DNS rebinding); "Open on PC"
-  refuses names that point at the PC.
-- Desktop Live call: spoken approvals; quieter speech accepted.
-- Phone wake word more reliable; phone mirroring no longer drops on slow links.
-- Licensing: Apache-2.0 for Jarvis's own code; NOTICE and THIRD_PARTY_NOTICES.
+### Desktop
+
+- Grouped navigation with icons, favourites and Ctrl+K search. Overview shows devices, quick actions and connection state.
+  Choose System, Light, Dark or AMOLED, reduce motion, and use accessible confirmation dialogs.
+- Open Quick ask from the tray or with Ctrl+Alt+J. The small window stays on top, and Esc hides it.
+- Typed chat streams replies for supported models, with Stop and Retry controls.
+- Preview: browse, upload and send shared files to the Recycle Bin in a two-pane file manager.
+- Live call accepts spoken approvals and quieter speech.
+- Preview: Check for updates in About shows GitHub release links, installer sizes and SHA-256 checksums on request.
+
+### Android
+
+- This phone shows pairing status, the PC address and permissions. The permission guide opens on first run.
+  Preview: enter an address during public-build setup, change it later, and check GitHub for updates from This phone.
+- Preview: try the native Home, AI, Devices, Activity and Settings screens from This phone.
+- Wake word detection is more reliable. Preview on Android 13 and later: say “Hey Jarvis” and your request in one breath.
+
+### Connect
+
+- Preview: drag in touch mode or use a trackpad with click buttons, a Drag switch and a scroll strip.
+  A held mouse button releases if the phone disconnects.
+- Preview: the remote desktop toolbar groups controls and hides in full screen. The LIVE indicator shows frame rate
+  and timing for the PC, phone and connection.
+- Phone mirroring stays connected on slow links. PC media controls can play, pause and skip tracks on the phone.
+- Preview: switch on Privacy Mode from Desktop. Privacy Mode mutes the PC speakers and restores screens and sound
+  after a crash.
+- Preview: ask Jarvis to list phones, check the battery, send links or text, ring a phone or control media.
+  Phone actions follow device permissions, and Pause clears queued actions such as sends and rings.
+
+### Intelligence
+
+- Optional Colibri deep brain remains off by default. Added benchmarks for comparing brains.
+- Models recommends options for your PC. Preview: install a recommended model or choose an installed everyday model.
+- Preview: turn on Deep in Chat for a request. Chat keeps the toggle across views and shows which model answered.
+- Settings shows whether your own provider keys are stored. Preview: add, replace or remove keys from Settings.
+- Local chat keeps the model warm between requests and uses a stable prompt layout for caching.
+
+### Security
+
+- Web pages are read only when the connection reaches a public address. Open on PC checks that two DNS lookups agree
+  and blocks unresolved names, disallowed local destinations and non-standard ports.
+- Jarvis controls its browser over a private pipe and closes it when the server stops.
+- Secure session cookies use the direct or trusted proxy connection. The phone and HUD pages only load local scripts.
+- Claude Code requests bypass the Windows command shell. Phone file copies require approval or a standing grant.
+- Removed devices lose their LAN connection. Waiting for phone updates no longer ties up other requests.
+- Preview: Android Pause uses the live control route, address changes protect the previous PC's key, and other apps
+  can no longer open the Screen tab.
+
+### Release tooling
+
+- Apache-2.0 for Jarvis's own code, with NOTICE and THIRD_PARTY_NOTICES. The source is now in a public repository.
+- Preview: Desktop setup bundles the server and offers optional voice, NVIDIA acceleration and Ollama.
+  The Windows installer is unsigned.
+- Android release signing is set up, and the signed APK and app bundle were checked.
+- Added install and release-candidate checks for sign-in, speech, privacy and version matching.
+
+### Website
+
+- The public site is live. The download page shows when a public build is available and gets installer links and
+  SHA-256 checksums from published GitHub releases.
+- The screenshot gallery appears when screenshots are available.
 
 ## Jarvis Connect C1–C10 (2026-11-27 – 2026-11-28)
 

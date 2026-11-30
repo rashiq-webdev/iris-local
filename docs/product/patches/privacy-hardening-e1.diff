@@ -1,0 +1,505 @@
+diff --git a/jarvis_core/privacy_mode.py b/jarvis_core/privacy_mode.py
+index 9af6917..95edc71 100644
+--- a/jarvis_core/privacy_mode.py
++++ b/jarvis_core/privacy_mode.py
+@@ -6,8 +6,8 @@ overlay, never "monitor off" presented as privacy.
+   unsupported and why, and turning it on is refused.
+ - On: the layout change is temporary (never saved). It is checked afterwards and undone if a physical screen is still
+   on. A recovery journal records it, and a separate watchdog process (privacy_watchdog) is started.
+-- Off: the saved layout comes back, then Windows locks (as OPPO's mode does after disconnecting), so whoever is at
+-  the PC sees only the sign-in screen.
++- Off: request the Windows lock first. Restore the screens even if confirmation fails. Recovery remains pending
++  until Windows reports a locked session and a physical screen is active.
+ - The watchdog ends it (restore + lock) when the viewer's heartbeat stops (HEARTBEAT_SECONDS), when the Jarvis server
+   dies, or as soon as a physical screen comes back by any other way (Win+P, a monitor plugged in, Windows reverting
+   after sleep). Win+P and the PC's own sign-in keep working: local emergency control is never taken away.
+@@ -17,9 +17,13 @@ import ctypes
+ import json
+ import os
+ import subprocess
++import sys
++import tempfile
++import threading
+ import time
+ from contextlib import ExitStack, contextmanager
+ from ctypes import wintypes
++from pathlib import Path
+ from uuid import UUID, uuid4
+ 
+ from . import state
+@@ -28,14 +32,20 @@ FOLDER = state.ROOT / "connect"
+ JOURNAL = FOLDER / "privacy.json"
+ HEARTBEAT = FOLDER / "privacy-heartbeat"
+ HEARTBEAT_SECONDS = 30  # a viewer that disappears longer than this ends Privacy Mode (reconnects fit inside)
++START_SECONDS = 20
++_CALL_SECONDS = 5
++_CONFIRM_SECONDS = 3
++_MAINTENANCE_SECONDS = 60
++_maintenance_guard = threading.Lock()
++_maintenance_thread = None
+ 
+ 
+ @contextmanager
+-def _operation_lock():
++def _operation_lock(filename="privacy.lock"):
+     import msvcrt
+ 
+     FOLDER.mkdir(parents=True, exist_ok=True)
+-    with (FOLDER / "privacy.lock").open("a+b") as lock_file:
++    with (FOLDER / filename).open("a+b") as lock_file:
+         lock_file.seek(0)
+         msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+         try:
+@@ -103,7 +113,7 @@ def _restore_audio(entries):
+     pending = []
+     for entry in entries:
+         try:
+-            _endpoint_mute(entry["endpoint"], entry["muted"])
++            _native("audio", entry["endpoint"], entry["muted"])
+         except OSError:
+             pending.append(entry)
+     return pending
+@@ -112,9 +122,13 @@ def _restore_audio(entries):
+ def _journal():
+     try:
+         data = json.loads(JOURNAL.read_text(encoding="utf-8"))
+-        return data if isinstance(data, dict) else {}
+-    except (OSError, ValueError):
++    except FileNotFoundError:
+         return {}
++    except ValueError as error:
++        raise OSError("The privacy journal could not be decoded.") from error
++    if not isinstance(data, dict) or type(data.get("on")) is not bool:
++        raise OSError("The privacy journal has no confirmed state.")
++    return data
+ 
+ 
+ def _write(data):
+@@ -126,22 +140,29 @@ def heartbeat():
+     """A viewer is still connected (the live view calls this while it runs)."""
+     if _journal().get("on"):
+         FOLDER.mkdir(parents=True, exist_ok=True)
+-        HEARTBEAT.write_text(str(time.time()), encoding="utf-8")
++        temporary = None
++        try:
++            with tempfile.NamedTemporaryFile(mode="w", encoding="ascii", dir=FOLDER,
++                                             prefix="privacy-heartbeat-", delete=False) as stream:
++                temporary = Path(stream.name)
++                stream.write(str(time.time()))
++            os.replace(temporary, HEARTBEAT)
++        finally:
++            if temporary is not None:
++                temporary.unlink(missing_ok=True)
+ 
+ 
+ def heartbeat_age(now=None):
+     try:
+-        return (now or time.time()) - float(HEARTBEAT.read_text(encoding="utf-8"))
++        return (time.time() if now is None else now) - float(HEARTBEAT.read_text(encoding="utf-8"))
+     except (OSError, ValueError):
+         return float("inf")
+ 
+ 
+ def support():
+     """(supported, why): only with the signed virtual monitor present."""
+-    from . import display_topology
+-
+     try:
+-        current = display_topology.summary()
++        current = _native("summary")
+     except OSError as error:
+         return False, f"The display layout can't be read: {error}"
+     if not current["virtual"]:
+@@ -171,6 +192,104 @@ def lock_pc():
+         return False
+ 
+ 
++def _session_locked():
++    """Read the lock flag for this Windows session (WTSInfoEx, level 1)."""
++    class LevelOnePrefix(ctypes.Structure):
++        _fields_ = [("session", wintypes.DWORD), ("state", ctypes.c_int), ("flags", wintypes.LONG)]
++
++    class Data(ctypes.Union):
++        # The full level-one structure contains LARGE_INTEGER timestamps.
++        _fields_ = [("one", LevelOnePrefix), ("alignment", ctypes.c_longlong)]
++
++    class Info(ctypes.Structure):
++        _fields_ = [("level", wintypes.DWORD), ("data", Data)]
++
++    wts = ctypes.windll.wtsapi32
++    buffer = ctypes.c_void_p()
++    size = wintypes.DWORD()
++    if not wts.WTSQuerySessionInformationW(None, -1, 25, ctypes.byref(buffer), ctypes.byref(size)):
++        return False
++    try:
++        if not buffer.value or size.value < ctypes.sizeof(Info):
++            return False
++        info = ctypes.cast(buffer, ctypes.POINTER(Info)).contents
++        return info.level == 1 and info.data.one.flags == 0  # WTS_SESSIONSTATE_LOCK
++    finally:
++        wts.WTSFreeMemory(buffer)
++
++
++def _dispatch(operation, *args):
++    from . import display_topology
++
++    handlers = {"audio": _endpoint_mute, "summary": display_topology.summary,
++                "apply": display_topology.apply_only_virtual, "restore": display_topology.restore,
++                "lock": lock_pc, "locked": _session_locked}
++    return handlers[operation](*args)
++
++
++def _native(operation, *args, timeout=_CALL_SECONDS):
++    """A timed-out native call must lose the ability to change hardware after recovery."""
++    from .video_stream import console_python
++
++    mutation = operation in ("apply", "restore", "lock") or (operation == "audio" and bool(args))
++    expected = None
++    if mutation:
++        try:
++            expected = _journal()
++        except OSError:
++            if operation not in ("restore", "lock"):
++                raise
++    deadline = time.monotonic() + timeout
++    request = json.dumps([operation, args, deadline, mutation, expected]).encode("ascii")
++    try:
++        completed = subprocess.run(
++            [console_python(), "-m", "jarvis_core.privacy_mode", "--native"],
++            input=request, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True,
++            timeout=timeout, cwd=Path(__file__).resolve().parents[1],
++            creationflags=subprocess.CREATE_NO_WINDOW,
++        )
++        reply = json.loads(completed.stdout)
++    except (subprocess.SubprocessError, ValueError) as error:
++        raise OSError(f"Windows did not complete the privacy {operation} operation.") from error
++    if "error" in reply:
++        raise OSError(reply["error"])
++    return reply["result"]
++
++
++def _worker():
++    operation, args, deadline, mutation, expected = json.load(sys.stdin.buffer)
++    # The parent also enforces the timeout. This deadline survives a parent crash.
++    timer = threading.Timer(max(0, deadline - time.monotonic()), os._exit, args=(124,))
++    timer.daemon = True
++    timer.start()
++    try:
++        with ExitStack() as stack:
++            if mutation:
++                stack.enter_context(_operation_lock("privacy-hardware.lock"))
++                if expected is not None and _journal() != expected:
++                    raise OSError("The privacy session changed before the operation started.")
++            if time.monotonic() >= deadline:
++                raise OSError("The privacy operation expired.")
++            reply = {"result": _dispatch(operation, *args)}
++    except (OSError, RuntimeError) as error:
++        reply = {"error": str(error)}
++    finally:
++        timer.cancel()
++    sys.stdout.buffer.write(json.dumps(reply).encode("ascii"))
++
++
++def physical_active(timeout=_CALL_SECONDS):
++    try:
++        layout = _native("summary", timeout=timeout)
++    except OSError:
++        return None
++    if any(path.get("device") for path in layout["physical"]):
++        return True
++    if layout["virtual"] and not layout["physical"]:
++        return False
++    return None  # No paths, or Windows could not identify an active target.
++
++
+ def start_watchdog(parent_pid):
+     from .video_stream import console_python
+     from pathlib import Path
+@@ -184,8 +303,6 @@ def start_watchdog(parent_pid):
+ 
+ def turn_on(device="", channel="", parent_pid=None):
+     """Hide the PC's screens. Returns status(); raises RuntimeError with the reason when it can't be done."""
+-    from . import display_topology
+-
+     with _operation_lock():
+         previous = _journal()
+         if previous.get("on"):
+@@ -196,77 +313,158 @@ def turn_on(device="", channel="", parent_pid=None):
+         pending_audio = _restore_audio(previous.get("audio", []))
+         audio = pending_audio.copy()
+         try:
+-            endpoint, muted = _endpoint_mute()
++            endpoint, muted = _native("audio")
+         except OSError:
+             endpoint = None
+         if endpoint is not None and all(entry["endpoint"] != endpoint for entry in audio):
+             audio.append({"endpoint": endpoint, "muted": muted})
+         data = {"on": True, "starting": True, "session": uuid4().hex, "audio": audio,
++                "start_deadline": time.monotonic() + START_SECONDS, "active_endpoint": endpoint,
+                 "pending_restore": bool(pending_audio),
+                 "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "device": device, "channel": channel}
+         _write(data)
+         try:
+             heartbeat()
+             start_watchdog(parent_pid or os.getpid())
+-        except (OSError, RuntimeError):
+-            _write({"on": False, "audio": pending_audio})
+-            raise
+-        try:
+             if endpoint is not None:
+-                _endpoint_mute(endpoint, True)
+-            display_topology.apply_only_virtual()
++                _native("audio", endpoint, True)
++            remaining = data["start_deadline"] - time.monotonic()
++            if remaining <= 0:
++                raise RuntimeError("Privacy Mode took too long to start.")
++            _native("apply", timeout=min(_CALL_SECONDS, remaining))
++            if time.monotonic() >= data["start_deadline"]:
++                raise RuntimeError("Privacy Mode took too long to start.")
+             _write({**data, "starting": False, "audio_muted": endpoint is not None})
+         except (OSError, RuntimeError):
+-            _turn_off(data, "Privacy Mode could not start", lock=False)
++            _turn_off(data, "Privacy Mode could not start")
+             raise
+         state.audit("privacy_mode", "on", {"device": device, "channel": channel})
+         return status()
+ 
+ 
+ def turn_off(reason="turned off", lock=True, *, session=None):
+-    """Bring the PC's screens back, then lock Windows. Safe to call when it is already off."""
++    """End the session. Every active session requires lock confirmation, including a local exit."""
+     with _operation_lock():
+-        data = _journal()
++        try:
++            data = _journal()
++        except OSError:
++            if session is None:
++                _secure_and_restore(False)
++            raise
+         if not data.get("on") or (session is not None and data.get("session") != session):
+             return status()
+-        return _turn_off(data, reason, lock)
+-
++        return _turn_off(data, reason)
+ 
+-def _turn_off(data, reason, lock):
+-    from . import display_topology
+ 
+-    _write({**data, "starting": False, "ending": True, "end_reason": reason})
++def _locked(timeout):
+     try:
+-        code = display_topology.restore()
+-        time.sleep(0.5)
++        return _native("locked", timeout=timeout) is True
++    except OSError:
++        return False
++
++
++def _poll(check, seconds):
++    deadline = time.monotonic() + seconds
++    while (remaining := deadline - time.monotonic()) > 0:
++        if check(min(_CALL_SECONDS, remaining)) is True:
++            return True
++        time.sleep(min(0.2, max(0, deadline - time.monotonic())))
++    return False
++
++
++def _secure_and_restore(retrying):
++    # LockWorkStation can fail on an already locked desktop during a retry.
++    confirmed = retrying and _locked(_CONFIRM_SECONDS)
++    if not confirmed:
+         try:
+-            back = display_topology.summary()["physical"]
++            accepted = _native("lock") is True
+         except OSError:
+-            back = []
+-        if not back:
+-            subprocess.run(["DisplaySwitch.exe", "/extend"], check=True,
+-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+-            try:
+-                back = display_topology.summary()["physical"]
+-            except OSError:
+-                back = []
++            accepted = False
++        confirmed = accepted and _poll(_locked, _CONFIRM_SECONDS)
++
++    code = None
++    try:
++        code = _native("restore")
++    except OSError:
++        pass
++    back = _poll(physical_active, 1.0)
++    if not back:
++        try:
++            subprocess.run(["DisplaySwitch.exe", "/extend"], check=True, timeout=_CALL_SECONDS,
++                           stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
++                           creationflags=subprocess.CREATE_NO_WINDOW)
++        except (OSError, subprocess.SubprocessError):
++            pass  # Windows may still be bringing a target online.
++        back = _poll(physical_active, _CONFIRM_SECONDS)
++    return confirmed, back, code
++
++
++def _turn_off(data, reason):
++    ending = {**data, "starting": False, "ending": True, "end_reason": reason}
++    try:
++        _write(ending)
+     finally:
+-        locked = lock_pc() if lock else False
+-        audio = _restore_audio(data.get("audio", []))
+-    _write({"on": False, "ended": time.strftime("%Y-%m-%dT%H:%M:%S"),
+-            "end_reason": reason, "audio": audio})
+-    state.audit("privacy_mode", "off", {"reason": reason, "restore_code": code, "locked": locked,
+-                                        "screens_back": bool(back)})
++        confirmed, back, code = _secure_and_restore(bool(data.get("ending")))
++    audio = _restore_audio(data.get("audio", []))
++    if confirmed and back and _locked(_CONFIRM_SECONDS) and physical_active() is True:
++        _write({"on": False, "ended": time.strftime("%Y-%m-%dT%H:%M:%S"),
++                "end_reason": reason, "audio": audio})
++        state.audit("privacy_mode", "off", {"reason": reason, "restore_code": code, "locked": True,
++                                            "screens_back": True})
++    else:
++        _write({**ending, "audio": audio, "pending_restore": bool(audio)})
+     return status()
+ 
+ 
++def _maintenance_tick():
++    data = _journal()
++    if not (data.get("ending") or data.get("audio")) or data.get("starting"):
++        return
++    with _operation_lock():
++        data = _journal()
++        if data.get("on") and data.get("ending"):
++            _turn_off(data, data.get("end_reason") or "Privacy Mode is ending")
++            return
++        if data.get("starting") or (data.get("on") and "active_endpoint" not in data):
++            return
++        held = data.get("active_endpoint") if data.get("on") else None
++        audio = data.get("audio", [])
++        retry = [entry for entry in audio if entry["endpoint"] != held]
++        pending = _restore_audio(retry)
++        if len(pending) < len(retry):
++            retained = [entry for entry in audio if entry["endpoint"] == held or entry in pending]
++            _write({**data, "audio": retained, "pending_restore": bool(pending)})
++
++
++def _maintenance_loop():
++    while True:
++        time.sleep(_MAINTENANCE_SECONDS)
++        try:
++            _maintenance_tick()
++        except OSError:
++            continue
++
++
++def _start_maintenance():
++    global _maintenance_thread
++    with _maintenance_guard:
++        if _maintenance_thread is None or not _maintenance_thread.is_alive():
++            _maintenance_thread = threading.Thread(target=_maintenance_loop, name="privacy-recovery", daemon=True)
++            _maintenance_thread.start()
++
++
+ def recover():
+     """At server start: if Jarvis stopped while private, bring the screens back and lock."""
++    _start_maintenance()
+     with _operation_lock():
+         data = _journal()
+         if data.get("on"):
+-            _turn_off(data, "Jarvis restarted while Privacy Mode was on", lock=True)
++            _turn_off(data, "Jarvis restarted while Privacy Mode was on")
+             return True
+         if data.get("audio"):
+             _write({**data, "audio": _restore_audio(data["audio"])})
+         return False
++
++
++if __name__ == "__main__" and sys.argv[1:] == ["--native"]:
++    _worker()
+diff --git a/jarvis_core/privacy_watchdog.py b/jarvis_core/privacy_watchdog.py
+index 77e8976..ae93691 100644
+--- a/jarvis_core/privacy_watchdog.py
++++ b/jarvis_core/privacy_watchdog.py
+@@ -2,7 +2,7 @@
+ locked) when it must, even if the Jarvis server hangs or crashes.
+ 
+ Started by privacy_mode.turn_on with the server's process id; checks once a second and exits when Privacy Mode is
+-off. decide() is the whole policy, kept pure so it is tested directly.
++confirmed off or a replacement session takes over.
+ 
+     python -m jarvis_core.privacy_watchdog <server pid> [session id]
+ """
+@@ -34,32 +34,57 @@ def _alive(pid):
+ 
+ 
+ def main(argv):
+-    from . import display_topology, privacy_mode
++    from . import privacy_mode
+ 
+     server = int(argv[1]) if len(argv) > 1 else 0
+     session = argv[2] if len(argv) > 2 else None
++    start_limit = time.monotonic() + privacy_mode.START_SECONDS
++    unknown_since = None
++    retry_delay = 1
+     while True:
+-        journal = privacy_mode._journal()  # noqa: SLF001
+-        if not journal.get("on") or (session is not None and journal.get("session") != session):
++        try:
++            journal = privacy_mode._journal()
++        except OSError:
++            journal = {}
++        if journal.get("on") is False:
+             return 0
+-        alive = _alive(server)
+-        if alive and journal.get("starting"):
++        observed = journal.get("session")
++        if journal.get("on") is not True or not isinstance(observed, str) or not observed:
+             time.sleep(1.0)
+             continue
+-        try:
+-            physical = bool(display_topology.summary()["physical"])
+-        except OSError:
+-            physical = False
+-        action = decide(True, privacy_mode.heartbeat_age(), alive, physical, privacy_mode.HEARTBEAT_SECONDS)
++        if session is not None and observed != session:
++            return 0
++        session = observed
++
+         if journal.get("ending"):
+-            action = journal.get("end_reason") or action
++            action = journal.get("end_reason") or "Privacy Mode is ending"
++        elif not _alive(server):
++            action = "the Jarvis server stopped"
++        elif journal.get("starting"):
++            deadline = journal.get("start_deadline", start_limit)
++            if not isinstance(deadline, (int, float)):
++                deadline = start_limit
++            action = "Privacy Mode took too long to start" if time.monotonic() >= min(start_limit, deadline) else None
++        else:
++            before_query = time.monotonic()
++            physical = privacy_mode.physical_active()
++            if physical is None:
++                if unknown_since is None:
++                    unknown_since = before_query
++            else:
++                unknown_since = None
++            action = decide(True, privacy_mode.heartbeat_age(), True, physical, privacy_mode.HEARTBEAT_SECONDS)
++            if unknown_since is not None and time.monotonic() - unknown_since >= 10:
++                action = "the PC display layout could not be verified"
+         if action:
+             try:
+-                privacy_mode.turn_off(action, lock=True, session=journal.get("session"))
+-            except (OSError, subprocess.CalledProcessError):
+-                pass  # The journal is still open. Try again on the next poll.
+-            else:
+-                return 0
++                privacy_mode.turn_off(action, lock=True, session=session)
++            except (OSError, subprocess.SubprocessError):
++                pass
++            time.sleep(retry_delay)
++            retry_delay = min(15, retry_delay * 2)
++            continue
++        retry_delay = 1
+         time.sleep(1.0)
+ 
+ 

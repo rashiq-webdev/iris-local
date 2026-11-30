@@ -487,7 +487,8 @@ class MainActivity : Activity() {
 
     /** A jarvis-connect://pair link (the QR code in Jarvis Desktop): checked, then the owner confirms. */
     private fun handlePairIntent(intent: Intent?): Boolean {
-        val data = intent?.data?.toString() ?: return false
+        val uri = intent?.data ?: return false
+        val data = uri.toString()
         if (!data.startsWith("jarvis-connect:")) return false
         val link = PairLink.parse(data)
         if (link == null) {
@@ -495,7 +496,15 @@ class MainActivity : Activity() {
                 android.widget.Toast.LENGTH_LONG).show()
             return true
         }
-        confirmPair(link.pc) { redeem(secret = link.secret) }
+        // The QR names the PC by its Windows name, which needn't match its Tailscale name, so it can't be checked
+        // against the address. Redemption is bound to the address configured now (the owner's own PC) and goes
+        // only there; a link whose PC name is given twice is refused.
+        if (uri.getQueryParameters("pc").size > 1) {
+            android.widget.Toast.makeText(this, "That isn't a valid Jarvis pairing code.", android.widget.Toast.LENGTH_LONG).show()
+            return true
+        }
+        val pc = Jarvis.base
+        confirmPair(link.pc) { redeem(pc, secret = link.secret) }
         return true
     }
 
@@ -514,6 +523,7 @@ class MainActivity : Activity() {
 
     /** Not paired yet: the 6-digit code from Jarvis Desktop (or the PIN sign-in in the window, as before). */
     private fun askForCode() {
+        val pc = Jarvis.base
         val field = android.widget.EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             filters = arrayOf(android.text.InputFilter.LengthFilter(6))
@@ -526,7 +536,7 @@ class MainActivity : Activity() {
             .setView(field)
             .setPositiveButton("Pair") { _, _ ->
                 val code = field.text.toString().trim()
-                if (code.length == 6) redeem(code = code)
+                if (code.length == 6) redeem(pc, code = code)
             }
             .setNegativeButton("Use the PIN", null)
             .show()
@@ -534,15 +544,21 @@ class MainActivity : Activity() {
 
     /** Redeem at the app's own server only (never an address from a link). Home-network details come later from
      *  /app/connect-info over this authenticated connection (ConnectSync). */
-    private fun redeem(code: String = "", secret: String = "") {
+    private fun redeem(pc: String, code: String = "", secret: String = "") {
+        if (pc != Jarvis.base) {
+            val message = if (secret.isEmpty()) "The PC address changed while pairing. Pair again." else "This code is for another PC"
+            android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+            return
+        }
         thread {
             val message = try {
                 val tablet = resources.configuration.smallestScreenWidthDp >= 600
                 val body = JSONObject().put("code", code).put("secret", secret)
                     .put("name", "${Build.MANUFACTURER} ${Build.MODEL}").put("type", if (tablet) "tablet" else "phone")
                     .put("public_key", DeviceIdentity.publicKey()).toString().toByteArray()
-                val pc = Jarvis.base
-                val reply = Jarvis.call("/connect/pair", "POST", body)
+                val path = "/connect/pair"
+                val reply = Jarvis.send("$pc$path", "POST", body, "application/json",
+                    null, null, 30_000, null, path, followRedirects = false)
                 val answer = try { JSONObject(reply.body) } catch (_: Exception) { JSONObject() }
                 if (reply.status == 200) {
                     // The PC address may have changed while this was in flight: a key from the old PC is never kept

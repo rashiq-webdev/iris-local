@@ -16,7 +16,7 @@ def decide(on, heartbeat_age, server_alive, physical_active, limit):
     if not on:
         return "exit"
     if physical_active:
-        return "a PC screen came back (Win+P, a monitor, or Windows), so the PC was locked"
+        return "a PC screen came back (Win+P, a monitor, or Windows)"
     if not server_alive:
         return "the Jarvis server stopped"
     if heartbeat_age > limit:
@@ -38,28 +38,46 @@ def main(argv):
 
     server = int(argv[1]) if len(argv) > 1 else 0
     session = argv[2] if len(argv) > 2 else None
+    start_limit = time.monotonic() + privacy_mode.START_SECONDS
+    retry_delay = 2
     while True:
-        journal = privacy_mode._journal()  # noqa: SLF001
-        if not journal.get("on") or (session is not None and journal.get("session") != session):
+        try:
+            journal = privacy_mode._journal()
+        except OSError:
+            journal = {}
+        if journal.get("on") is False:
             return 0
-        alive = _alive(server)
-        if alive and journal.get("starting"):
+        observed = journal.get("session")
+        if journal.get("on") is not True or not isinstance(observed, str) or not observed:
             time.sleep(1.0)
             continue
-        try:
-            physical = bool(display_topology.summary()["physical"])
-        except OSError:
-            physical = False
-        action = decide(True, privacy_mode.heartbeat_age(), alive, physical, privacy_mode.HEARTBEAT_SECONDS)
+        if session is not None and session != observed:
+            return 0
+        session = observed
         if journal.get("ending"):
-            action = journal.get("end_reason") or action
+            action = journal.get("end_reason") or "Privacy Mode is ending"
+        elif not _alive(server):
+            action = "the Jarvis server stopped"
+        elif journal.get("starting"):
+            deadline = journal.get("start_deadline", start_limit)
+            if not isinstance(deadline, (float, int)):
+                deadline = start_limit
+            action = "Privacy Mode took too long to start" if time.monotonic() >= min(start_limit, deadline) else None
+        else:
+            try:
+                physical = bool(display_topology.summary()["physical"])
+            except OSError:
+                physical = False
+            action = decide(True, privacy_mode.heartbeat_age(), True, physical, privacy_mode.HEARTBEAT_SECONDS)
         if action:
             try:
-                privacy_mode.turn_off(action, lock=True, session=journal.get("session"))
-            except (OSError, subprocess.CalledProcessError):
-                pass  # The journal is still open. Try again on the next poll.
-            else:
-                return 0
+                privacy_mode.turn_off(action, lock=True, session=session)
+            except (OSError, subprocess.SubprocessError):
+                pass
+            time.sleep(retry_delay)
+            retry_delay = min(60, retry_delay * 2)
+            continue
+        retry_delay = 2
         time.sleep(1.0)
 
 

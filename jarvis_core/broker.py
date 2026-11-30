@@ -29,13 +29,24 @@ def terminal_confirm(summary):
 DIALOG_MAX = 3000  # characters a Windows message box shows reliably
 
 
+class _UnattendedTaintDenial(str):
+    """A detailed caller-facing reason that requires redaction in the approval audit."""
+
+
+def _audit_host(value):
+    from urllib.parse import urlsplit
+
+    try:
+        return urlsplit(str(value)).hostname or ""
+    except ValueError:
+        return ""
+
+
 def audit_args(name, args):
     """Tool arguments as written to the audit log: a link sent to a phone keeps only its host (a reset or download
     token in the path or query must not live on in the log)."""
     if name == "connect_send_link" and isinstance(args, dict) and "url" in args:
-        from urllib.parse import urlsplit
-
-        return {**args, "url": urlsplit(str(args["url"])).hostname or ""}
+        return {**args, "url": _audit_host(args["url"])}
     return args
 
 
@@ -93,7 +104,8 @@ class Broker:
             assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: " + why, None)
             state.audit("untrusted_gate", "ask", {"tool": name, "sources": sorted(self.tainted)})
             if self.channel == "unattended":
-                return False, f"blocked: {why} (untrusted content can't send data out unattended)"
+                return False, _UnattendedTaintDenial(
+                    f"blocked: {why} (untrusted content can't send data out unattended)")
         from . import permissions
 
         # The rules for risk x mode x channel x grants live with the direct-action rules (v2 3.3).
@@ -123,8 +135,14 @@ class Broker:
     def before_tool_call(self, name, args):
         state.bind_request(self.cancel)  # this thread works for the broker's request (it may be a worker thread)
         allowed, reason = self.decide(name, args)
+        if isinstance(reason, _UnattendedTaintDenial):
+            audit_reason = "untrusted_content_unattended"
+            logged_args = {"url": _audit_host(args["url"])} if "url" in args else {}
+        else:
+            audit_reason = reason
+            logged_args = audit_args(name, args)
         state.audit("approval", "allowed" if allowed else "denied",
-                    {"tool": name, "args": audit_args(name, args), "reason": reason, "channel": self.channel,
+                    {"tool": name, "args": logged_args, "reason": audit_reason, "channel": self.channel,
                      "mode": self.mode})
         if allowed:
             with self._lock:

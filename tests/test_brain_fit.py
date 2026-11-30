@@ -51,6 +51,8 @@ class BrainFitTests(unittest.TestCase):
                 {"name": "empty", "size": 0},
                 {"name": "remote", "size": 20, "remote_model": LARGE},
                 {"name": "proxy", "size": 20, "remote_host": "example.invalid"},
+                {"name": "unknown-size", "size": None},
+                {"size": 20},
             ]}
             self.assertEqual({SMALL}, brain_fit._installed_models())
             factory.assert_called_once_with(base_url=gpu.OLLAMA, timeout=1.5, trust_env=False)

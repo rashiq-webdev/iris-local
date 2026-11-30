@@ -8,6 +8,8 @@ from collections import deque
 import threading
 import time
 
+from . import app_devices, state
+
 # kind -> (grant the device needs at delivery, seconds the command stays valid)
 KINDS = {
     "dismiss": ("notifications", 300),   # C6: dismiss one notification on the phone
@@ -22,6 +24,7 @@ KINDS = {
     "decline": ("calls", 30),            # C10: decline the ringing call
     "hangup": ("calls", 60),             # C10: end the call
     "reply": ("calls", 300),             # C10: reply through a notification's own reply action
+    "input": ("input_share", 1),         # C11: live session only, including the opening handshake
 }
 
 
@@ -36,6 +39,77 @@ WHILE_PAUSED = {"ring_stop", "hangup"}
 
 _lock = threading.Lock()
 _queues = {}
+_inputs = {}
+
+
+class InputChannel:
+    """A target's live feed for one local start. Losing a batch invalidates the stream."""
+
+    def __init__(self, device, session):
+        self.device = device
+        self.session = session
+        self.period = app_devices.online_period(device)
+        self.pending = []
+        self.deadline = 0
+        self.closed = False
+        self.failed = False
+        with _lock:
+            for target, old in tuple(_inputs.items()):
+                if old.closed and time.monotonic() >= old.deadline:
+                    del _inputs[target]
+            _inputs[device] = self
+
+    def _eligible(self):
+        return (self.period is not None and app_devices.online_period(self.device) == self.period
+                and app_devices.allowed(self.device, KINDS["input"][0]))
+
+    def _ready(self):
+        return (_inputs.get(self.device) is self and not self.failed and not self.closed
+                and (not self.pending or time.monotonic() < self.deadline)
+                and self._eligible() and not state.paused()
+                and state.load_settings().get("mode") != "safe")
+
+    def ready(self):
+        with _lock:
+            return self._ready()
+
+    def _append(self, op, data):
+        if not self.pending:
+            self.deadline = time.monotonic() + KINDS["input"][1]
+        self.pending.append({"type": "input", "session": self.session, "op": op, **data})
+
+    def send(self, op, **data):
+        with _lock:
+            if not self._ready() or len(self.pending) >= MAX_PER_DEVICE:
+                self.failed = True
+                self.pending.clear()
+                return False
+            self._append(op, data)
+        app_devices.wake()
+        return True
+
+    def close(self, frames=()):
+        with _lock:
+            if self.closed or _inputs.get(self.device) is not self:
+                return
+            self.closed = True
+            self.pending.clear()
+            if not self._eligible():
+                del _inputs[self.device]
+                return
+            self._append("close", {"frames": [frame.hex() for frame in frames]})
+        app_devices.wake()
+
+    def _take(self):
+        if self.closed:
+            deliver = time.monotonic() < self.deadline and self._eligible()
+            del _inputs[self.device]
+        else:
+            deliver = self._ready()
+            if not deliver:
+                self.failed = True
+        items, self.pending = self.pending, []
+        return items if deliver else []
 
 
 def queue(device_id, kind, **data):
@@ -44,6 +118,8 @@ def queue(device_id, kind, **data):
 
     if kind not in KINDS:
         raise ValueError(f"unknown command {kind!r}")
+    if kind == "input":
+        raise ValueError("Input requires a live input-sharing session.")
     with _lock:
         _queues.setdefault(device_id, deque(maxlen=MAX_PER_DEVICE)).append(
             {"type": kind, **data, "_expires": time.time() + KINDS[kind][1]})
@@ -52,7 +128,8 @@ def queue(device_id, kind, **data):
 
 def has(device_id):
     with _lock:
-        return bool(_queues.get(device_id))
+        channel = _inputs.get(device_id)
+        return bool(_queues.get(device_id) or (channel and channel.pending))
 
 
 def take(device_id, now=None):
@@ -77,6 +154,10 @@ def take(device_id, now=None):
             allowed[grant] = app_devices.allowed(device_id, grant)
         if allowed[grant]:
             out.append({key: value for key, value in item.items() if not key.startswith("_")})
+    with _lock:
+        channel = _inputs.get(device_id)
+        if channel and channel.pending:
+            out.extend(channel._take())
     return out
 
 
@@ -84,5 +165,7 @@ def clear(device_id=None):
     with _lock:
         if device_id:
             _queues.pop(device_id, None)
+            _inputs.pop(device_id, None)
         else:
             _queues.clear()
+            _inputs.clear()

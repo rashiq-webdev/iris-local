@@ -73,6 +73,24 @@ object Jarvis {
 
     class Reply(val status: Int, val body: String, val lanRefused: Boolean = false)
 
+    internal class CallTarget(val pc: String, val key: String?, val lan: LanClient.Endpoint?)
+
+    @Synchronized
+    internal fun captureCallTarget(
+        requestedKey: String?, cookie: String?,
+        readPc: () -> String = { base },
+        // No context (a process started only for a notification action that didn't set it): nothing to compare.
+        readKey: () -> String? = { appContext?.let { deviceKey(it) } ?: requestedKey },
+        currentLan: () -> LanClient.Endpoint? = { LanClient.current(appContext) },
+    ): CallTarget {
+        val pc = readPc()
+        val key = if (requestedKey == null) null else readKey()
+        if (key != requestedKey) throw java.io.IOException("The PC address changed. Sign in again.")
+        if (pc.isEmpty()) throw java.io.IOException("Set the PC address first")
+        val lan = if (key != null && cookie == null) currentLan() else null
+        return CallTarget(pc, key, lan)
+    }
+
     /** Set by the window and the service: lets calls find the home-network endpoint (LanClient). */
     @Volatile var appContext: Context? = null
 
@@ -90,41 +108,31 @@ object Jarvis {
         cookie: String? = null,
         timeoutMs: Int = 30_000,
     ): Reply {
-        // The address and the key are read together, under the lock setAddress holds: a key read before the owner
-        // changed the PC address is never sent to the new PC (setAddress clears the key).
-        val pc = synchronized(this) {
-            val current = base
-            val context = appContext
-            if (deviceKey != null && context != null && deviceKey(context) != deviceKey) {
-                throw java.io.IOException("The PC address changed. Sign in again.")
-            }
-            current
-        }
-        if (pc.isEmpty()) throw java.io.IOException("Set the PC address first")
-        if (deviceKey != null && cookie == null) {
-            val lan = LanClient.current(appContext)  // only after ConnectSync.probe checked it on this Wi-Fi
-            if (lan != null) {
-                try {
-                    val reply = send(lan.base + path, method, body, contentType, deviceKey, null, timeoutMs, lan, path)
-                    if (!reply.lanRefused) return reply
-                    LanClient.markDown(10 * 60_000L)  // the PC's guard said no (nothing ran): Tailscale for now
-                } catch (error: java.io.IOException) {
-                    LanClient.markDown()               // not on the home Wi-Fi, or the PC's connection is off
-                    // Retry over Tailscale only when nothing reached the PC (or it only read): never run a POST twice.
-                    if (error !is LanUnreachable && method != "GET") throw error
-                }
+        val target = captureCallTarget(deviceKey, cookie)
+        val lan = target.lan
+        if (lan != null) {
+            try {
+                val reply = send(lan.base + path, method, body, contentType, target.key, null, timeoutMs, lan, path)
+                if (!reply.lanRefused) return reply
+                LanClient.markDown(10 * 60_000L)  // the PC's guard said no (nothing ran): Tailscale for now
+            } catch (error: java.io.IOException) {
+                LanClient.markDown()               // not on the home Wi-Fi, or the PC's connection is off
+                // Retry over Tailscale only when nothing reached the PC (or it only read): never run a POST twice.
+                if (error !is LanUnreachable && method != "GET") throw error
             }
         }
-        return send(pc + path, method, body, contentType, deviceKey, cookie, timeoutMs, null, path)
+        return send(target.pc + path, method, body, contentType, target.key, cookie, timeoutMs, null, path)
     }
 
     /** The home-network connection didn't open (nothing was sent). */
     class LanUnreachable(cause: Exception) : java.io.IOException(cause)
 
     internal fun send(url: String, method: String, body: ByteArray?, contentType: String, deviceKey: String?,
-                     cookie: String?, timeoutMs: Int, lan: LanClient.Endpoint?, path: String): Reply {
+                     cookie: String?, timeoutMs: Int, lan: LanClient.Endpoint?, path: String,
+                     followRedirects: Boolean = deviceKey == null): Reply {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
+            if (!followRedirects) connection.instanceFollowRedirects = false
             if (lan != null && connection is javax.net.ssl.HttpsURLConnection) {
                 connection.sslSocketFactory = LanClient.pinnedFactory(lan.fingerprint)
                 connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }  // the pin decides

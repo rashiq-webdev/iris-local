@@ -35,6 +35,12 @@ def android():
 def emergency_stop():
     """Pause all execution and stop processes Jarvis started. Completed actions are not reversed."""
     state.pause()
+    try:  # keyboard/mouse sharing (C11): take input back at once (its own poll would also end it within ms)
+        from jarvis_server import input_share
+
+        input_share.emergency_stop()
+    except Exception as error:  # noqa: BLE001 - never let this keep the rest of the stop from running
+        print(f"Could not end input sharing: {error}", file=sys.stderr)
     stopped = []
     try:
         from jarvis_core.tools_terminal import stop_all_managed

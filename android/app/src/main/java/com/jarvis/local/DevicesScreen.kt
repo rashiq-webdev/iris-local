@@ -18,15 +18,22 @@ import androidx.compose.ui.unit.dp
 @Composable
 internal fun DevicesScreen(
     state: DevicesState,
+    pcLoad: ShellLoadState,
     onPhoneScreen: () -> Unit,
     onFiles: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     LazyColumn(modifier.fillMaxSize()) {
         item { DeviceHeading("PC") }
-        if (state.pc.isEmpty()) {
-            item { ListItem(headlineContent = { Text("PC status unavailable") }) }
-        }
+        shellLoadItem(
+            state = pcLoad,
+            empty = state.pc.isEmpty(),
+            loadingText = "Loading PC status…",
+            emptyText = "No PC readings",
+            errorText = "Could not load PC status",
+            onRetry = onRetry,
+        )
         items(state.pc) { reading ->
             ListItem(headlineContent = { Text(reading.label) }, supportingContent = { Text(reading.value) })
         }

@@ -5,7 +5,7 @@ import time
 from dataclasses import dataclass
 
 from . import gpu
-from .models import MODELS
+from .models import MODELS, local_weight_names
 
 
 @dataclass(frozen=True)
@@ -15,7 +15,7 @@ class Fit:
 
 
 def decide_fit(chosen, free_mb, total_mb=None, *, approved_mb=gpu.LLM_MB, installed=(), loaded=()):
-    """Use only Ollama Fast models. A result with model=None stops the local turn.
+    """Recommend an Ollama Fast model. With model=None, load the chosen model with normal Ollama offload.
 
     All sizes are MiB. Unknown free memory preserves CPU-only operation.
     Installed names must identify local weights. Loaded names waive only the memory check.
@@ -71,14 +71,13 @@ def _installed_models():
         with httpx.Client(base_url=gpu.OLLAMA, timeout=1.5, trust_env=False) as client:
             response = client.get("/api/tags")
             response.raise_for_status()
-            return {item["name"] for item in response.json()["models"]
-                    if item.get("size", 0) > 0 and not item.get("remote_model") and not item.get("remote_host")}
+            return local_weight_names(response.json()["models"])
     except (httpx.HTTPError, KeyError, TypeError, ValueError, AttributeError):
         return None
 
 
 def fit_for_turn(chosen, *, total_mb=None):
-    """Read live Ollama inventory only when the GPU reading would displace the chosen model."""
+    """Estimate fit using cached free memory. Model loading needs a fresh reading after gpu.make_room."""
     free = _free.get()
     initial = decide_fit(chosen, free, total_mb)
     if initial.model is not None:

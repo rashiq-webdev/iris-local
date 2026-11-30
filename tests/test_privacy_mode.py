@@ -93,7 +93,7 @@ class ModeTests(Fake):
         self.assertLess(privacy_mode.heartbeat_age(), 5)
         status = privacy_mode.turn_off("turned off from phone")
         self.assertFalse(status["on"])
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])                      # screens back, then locked
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])                      # locked first, then the screens come back
         self.assertEqual(status["end_reason"], "turned off from phone")
 
     def test_ending_is_announced_before_the_screens_come_back(self):
@@ -123,12 +123,12 @@ class ModeTests(Fake):
         privacy_mode.turn_on("dev1", "phone")
         self.calls.clear()
         self.assertTrue(privacy_mode.recover())
-        self.assertEqual(self.calls, ["restore", "lock"])
+        self.assertEqual(self.calls, ["lock", "restore"])
         self.assertFalse(privacy_mode.recover())                                   # nothing to do the second time
         privacy_mode._write({"on": True, "ending": True})  # noqa: SLF001 - stopped half-way through ending it
         self.calls.clear()
         self.assertTrue(privacy_mode.recover())
-        self.assertEqual(self.calls, ["restore", "lock"])
+        self.assertEqual(self.calls, ["lock", "restore"])
 
     def test_heartbeats_only_count_while_on(self):
         privacy_mode.heartbeat()
@@ -177,7 +177,7 @@ class RouteTests(Fake):
         self.assertEqual(again.status_code, 409)                                    # paused: not on
         off = self.phone.post("/api/v1/connect/privacy", json={"on": False}, headers=self.headers)
         self.assertEqual(off.status_code, 200)                                      # but always off
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
 
     def test_jarvis_desktop_on_this_pc_has_the_same_switch(self):
         from starlette.testclient import TestClient
@@ -205,7 +205,7 @@ class RouteTests(Fake):
         off = desk.post("/api/v1/connect/privacy", json={"on": False}, headers=auth)
         self.assertEqual(off.status_code, 200)
         self.assertFalse(off.json()["on"])
-        self.assertEqual(self.calls[-2:], ["restore", "lock"])
+        self.assertEqual(self.calls[-2:], ["lock", "restore"])
 
     def test_unsupported_is_said_plainly(self):
         app_devices.update(self.device_id, grants=["privacy"])

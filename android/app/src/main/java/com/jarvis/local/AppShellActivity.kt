@@ -17,6 +17,13 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -30,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import com.jarvis.local.PhoneOverview.Permission
 import com.jarvis.local.PhoneOverview.Switch as PhoneSwitch
@@ -41,8 +49,19 @@ import org.json.JSONException
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
+internal enum class ShellLoadState { Loading, Ready, Failed }
+
+internal fun tasksPollData(json: JSONObject?): JSONObject? =
+    json?.takeIf { !it.has("error") && it.optJSONArray("tasks") != null }
+
 class AppShellActivity : ComponentActivity() {
-    private enum class Tab { Home, AI, Devices, Activity, Settings }
+    private enum class Tab(val icon: ImageVector) {
+        Home(Icons.Filled.Home),
+        AI(Icons.Filled.Face),
+        Devices(Icons.Filled.Phone),
+        Activity(Icons.AutoMirrored.Filled.List),
+        Settings(Icons.Filled.Settings),
+    }
 
     private val handler = Handler(android.os.Looper.getMainLooper())
     @Volatile private var pollGeneration = 0
@@ -56,13 +75,14 @@ class AppShellActivity : ComponentActivity() {
     private var tasks: JSONObject? = null
 
     private val statusPoll = Poll("/api/v1/status", 3_000, ::applyStatus)
-    private val tasksPoll = Poll("/api/v1/tasks", 10_000) { tasks = it.json(); refreshActivity() }
+    private val tasksPoll = Poll("/api/v1/tasks", 10_000, ::applyTasks)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Jarvis.appContext = applicationContext
         enableEdgeToEdge()
         overview = mutableStateOf(readOverview())
+        devices = readDevices()
         setContent {
             var tab by rememberSaveable { mutableStateOf(Tab.Home) }
             val savedTabs = rememberSaveableStateHolder()
@@ -73,7 +93,7 @@ class AppShellActivity : ComponentActivity() {
                             NavigationBarItem(
                                 selected = tab == item,
                                 onClick = { tab = item },
-                                icon = {},
+                                icon = { Icon(item.icon, contentDescription = null) },
                                 label = { Text(item.name) },
                             )
                         }
@@ -88,12 +108,26 @@ class AppShellActivity : ComponentActivity() {
                                 onPcScreen = { openClassic("screen") },
                                 onSetPaused = { post("/api/v1/control", JSONObject().put("action", if (it) "pause" else "resume")) },
                                 onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
-                                onRefresh = statusPoll::refresh,
+                                onRefresh = ::refreshStatus,
                                 modifier = modifier,
                             )
-                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, modifier)
-                            Tab.Devices -> DevicesScreen(devices, ::sharePhoneScreen, { openClassic("pc") }, modifier)
-                            Tab.Activity -> ActivityScreen(activity, modifier)
+                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier)
+                            Tab.Devices -> DevicesScreen(
+                                state = devices,
+                                pcLoad = statusPoll.state,
+                                onPhoneScreen = ::sharePhoneScreen,
+                                onFiles = { openClassic("pc") },
+                                onRetry = ::refreshStatus,
+                                modifier = modifier,
+                            )
+                            Tab.Activity -> ActivityScreen(
+                                state = activity,
+                                tasksLoad = tasksPoll.state,
+                                statusLoad = statusPoll.state,
+                                onRetryTasks = tasksPoll::retry,
+                                onRetryStatus = ::refreshStatus,
+                                modifier = modifier,
+                            )
                             Tab.Settings -> SettingsScreen(
                                 overview = overview.value,
                                 openSettings = ::openSettings,
@@ -131,12 +165,24 @@ class AppShellActivity : ComponentActivity() {
     private inner class Poll(
         private val path: String,
         private val periodMs: Long,
-        private val consume: (Jarvis.Reply?) -> Unit,
+        private val consume: (Jarvis.Reply?) -> Boolean,
     ) : Runnable {
+        var state by mutableStateOf(ShellLoadState.Loading)
+            private set
         private var running = false
+
         override fun run() {
             refresh()
             handler.postDelayed(this, periodMs)
+        }
+
+        fun reset() {
+            state = ShellLoadState.Loading
+        }
+
+        fun retry() {
+            reset()
+            refresh()
         }
 
         fun refresh() {
@@ -145,27 +191,50 @@ class AppShellActivity : ComponentActivity() {
             val generation = pollGeneration
             request(path, timeoutMs = 5_000, shouldStart = { generation == pollGeneration }) { reply ->
                 running = false
-                if (generation == pollGeneration) consume(reply)
+                if (generation == pollGeneration) {
+                    state = if (consume(reply)) ShellLoadState.Ready else ShellLoadState.Failed
+                }
             }
         }
     }
 
-    private fun applyStatus(reply: Jarvis.Reply?) {
+    private fun refreshStatus() {
+        if (home is HomeState.Failed) {
+            home = HomeState.Loading
+            statusPoll.retry()
+        } else {
+            statusPoll.refresh()
+        }
+    }
+
+    private fun applyStatus(reply: Jarvis.Reply?): Boolean {
+        val json = reply.json()
         home = when {
             reply == null -> HomeState.Failed.UNREACHABLE
             reply.status !in 200..299 -> HomeState.Failed.REJECTED
-            else -> reply.json()?.let(::parseHomeStatus) ?: HomeState.Failed.INVALID_STATUS
+            else -> json?.let(::parseHomeStatus) ?: HomeState.Failed.INVALID_STATUS
         }
-        status = reply.json()?.takeUnless { it.has("error") }
+        status = json?.takeUnless { it.has("error") }
+        devices = readDevices()
+        refreshActivity()
+        return home is HomeState.Ready
+    }
+
+    private fun readDevices(): DevicesState {
         val phone = DeviceStatus.collect(this)
-        devices = DevicesModel.parse(status, DevicesPhoneStatus(
+        return DevicesModel.parse(status, DevicesPhoneStatus(
             batteryPercent = phone.opt("battery") as? Int,
             charging = phone.opt("charging") as? Boolean,
             network = phone.optString("network"),
             androidVersion = phone.optString("os"),
             appVersion = phone.optString("app_version"),
         ))
+    }
+
+    private fun applyTasks(reply: Jarvis.Reply?): Boolean {
+        tasks = tasksPollData(reply.json())
         refreshActivity()
+        return tasks != null
     }
 
     private fun refreshActivity() {
@@ -176,7 +245,17 @@ class AppShellActivity : ComponentActivity() {
         val next = ai.addUserMessage(text)
         if (next === ai) return
         ai = next
-        request("/api/v1/chat", JSONObject().put("text", text.trim()).put("lang", "en")) { reply ->
+        requestChat(text.trim())
+    }
+
+    private fun retryChat() {
+        val text = ai.retryText ?: return
+        ai = ai.retry()
+        requestChat(text)
+    }
+
+    private fun requestChat(text: String) {
+        request("/api/v1/chat", JSONObject().put("text", text).put("lang", "en")) { reply ->
             ai = reply.json()?.let(ai::applyReply) ?: ai.applyError(reply?.status)
         }
     }
@@ -258,6 +337,8 @@ class AppShellActivity : ComponentActivity() {
         status = null
         tasks = null
         home = HomeState.Loading
+        statusPoll.reset()
+        tasksPoll.reset()
         devices = devices.copy(pc = emptyList())
         refreshActivity()
         return pairingDropped

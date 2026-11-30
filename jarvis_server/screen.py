@@ -229,6 +229,20 @@ async def screen_ws(websocket):
 
 TILES = 4010  # close code: use the tile stream instead (the other Windows account, too many viewers, no encoder)
 _VIDEO_STATS_INTERVAL = 2.0
+_VIDEO_WRITE_TIMEOUT = 5.0
+
+
+def _video_ack_window(settings, requested):
+    configured = settings.get("video_ack_window")
+    if type(configured) is not int or not 1 <= configured <= 12:
+        configured = 3
+    if requested is None or not requested.isdecimal():
+        return configured
+    try:
+        override = int(requested)
+    except ValueError:
+        return configured
+    return override if 1 <= override <= 12 else configured
 
 
 async def screen_video(websocket):
@@ -236,8 +250,8 @@ async def screen_video(websocket):
 
     Same rules as the tile stream (screen_ws): sign-in, the device's screen.view grant (checked again every two
     seconds: removing a device or its grant ends the stream at once), pause and lock end it, 15 minutes at most.
-    Every frame is acknowledged by the viewer when it reaches its decoder; with three unacknowledged frames nothing
-    more is captured, so no backlog builds up. A slow link steps the profile down; a quick one steps back up to the
+    The viewer acknowledges each frame when it reaches its decoder. Capture waits when the session's ACK window
+    is full (three frames by default). A slow link steps the profile down and a quick one steps back up to the
     viewer's choice. Capture and encoding run in a child process (video_stream.VideoSession). Closes with 4010 when
     the viewer should use the tile stream instead."""
     from starlette.websockets import WebSocketDisconnect
@@ -261,6 +275,8 @@ async def screen_video(websocket):
     if sessions.delegate(sessions.SCREEN):  # the other Windows account's screen comes through its helper as pictures
         await websocket.close(code=TILES, reason="tiles")
         return
+    settings = await anyio.to_thread.run_sync(state.load_settings)
+    ack_window = _video_ack_window(settings, websocket.query_params.get("ack_window"))
     chosen = websocket.query_params.get("q", "") or "balanced"
     chosen = {"": "balanced", "sharp": "high"}.get(chosen, chosen)
     if chosen not in video_stream.PROFILES:
@@ -271,24 +287,6 @@ async def screen_video(websocket):
     except ValueError:
         monitor = 0
     monitor = monitor if 0 <= monitor < len(screens) else 0
-    try:
-        session = await anyio.to_thread.run_sync(lambda: video_stream.VideoSession(monitor, chosen))
-    except Exception as error:  # noqa: BLE001 - too many viewers, or the worker can't start: use tiles
-        state.audit("voice_call", "screen_video_end", {"why": "no worker", "error": str(error)[:160]})
-        await websocket.close(code=TILES, reason=str(error)[:120] or "tiles")
-        return
-    who = web.caller(websocket)
-    state.audit("voice_call", "screen_stream", {"quality": chosen, "kind": "video", "monitor": monitor})
-    srv.record_step("done", "live screen view on your phone (video)")
-    try:  # the viewer can leave during the handshake: the worker and the viewer slot must still be freed
-        await websocket.send_bytes(remote_screen.pack({"type": "hello", "monitors": [
-            {"index": m["index"], "w": m["w"], "h": m["h"], "primary": m["primary"]} for m in screens],
-            "monitor": monitor, "profile": chosen}, b""))
-    except Exception:  # noqa: BLE001 - WebSocketDisconnect, RuntimeError, a cancelled send
-        with anyio.CancelScope(shield=True):
-            await anyio.to_thread.run_sync(session.close)
-        state.audit("voice_call", "screen_video_end", {"why": "left during the handshake"})
-        return
     ladder = list(video_stream.LADDER)
     floor = ladder.index(chosen)                  # never above the viewer's choice
     level = {"index": floor, "lag": 0.1, "good_since": time.monotonic(), "key": True}
@@ -325,11 +323,12 @@ async def screen_video(websocket):
             await anyio.sleep(_VIDEO_STATS_INTERVAL)
             try:
                 snapshot = await anyio.to_thread.run_sync(session.timings.snapshot)
-                await websocket.send_text(json.dumps({"type": "stats", **snapshot}))
+                with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
+                    await websocket.send_text(json.dumps({"type": "stats", **snapshot, "ack_window": ack_window}))
             except (OSError, RuntimeError, WebSocketDisconnect):
                 return
 
-    stats = {"frames": 0, "encoder": "", "capture": "", "why": "viewer left"}
+    stats = {"why": "left during the handshake"}
 
     async def send():
         nonlocal window_since
@@ -363,7 +362,7 @@ async def screen_video(websocket):
             elif now - level["good_since"] > 6 and level["index"] > floor:
                 level.update(index=level["index"] - 1, good_since=now, key=True)
                 await anyio.to_thread.run_sync(session.set_profile, ladder[level["index"]])
-            if len(inflight) >= 3:
+            if len(inflight) >= ack_window:
                 if window_since is None:
                     window_since = time.monotonic()
                 if now - inflight[0] > 10:  # a lost ack: don't stall forever
@@ -381,43 +380,70 @@ async def screen_video(websocket):
             if header.get("type") == "error":
                 reason, code, stats["why"] = "tiles", TILES, header.get("message", "worker error")[:160]
                 break
-            if header.get("type") != "frame":
+            is_frame = header.get("type") == "frame"
+            if is_frame:
+                header.update(profile=ladder[level["index"]], lag=round(level["lag"] * 1000))
+                stats.update(frames=stats["frames"] + 1, encoder=header.get("encoder", ""),
+                             capture=header.get("capture", ""))
+            else:
                 if header.get("reopen"):
                     level["key"] = True
-                if now - last_sent > 2:  # still alive (nothing changed on the screen)
-                    last_sent = now
-                    try:
-                        await websocket.send_bytes(remote_screen.pack({"type": "alive",
-                                                                       "lag": round(level["lag"] * 1000)}, b""))
-                    except (WebSocketDisconnect, RuntimeError):
-                        break
-                continue
-            header.update(profile=ladder[level["index"]], lag=round(level["lag"] * 1000))
-            stats.update(frames=stats["frames"] + 1, encoder=header.get("encoder", ""), capture=header.get("capture", ""))
+                if now - last_sent <= 2:
+                    continue
+                header, payload = {"type": "alive", "lag": round(level["lag"] * 1000)}, b""
             try:
                 packet = remote_screen.pack(header, payload)
-                last_sent = time.monotonic()
-                inflight.append(last_sent)  # an ACK may arrive while send_bytes is yielding
-                await websocket.send_bytes(packet)
+                last_sent = time.monotonic() if is_frame else now
+                if is_frame:
+                    inflight.append(last_sent)  # an ACK may arrive while send_bytes is yielding
+                with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT) as write:
+                    await websocket.send_bytes(packet)
+                if write.cancel_called:
+                    reason = "Video send timed out."
+                    stats["why"] = "video write timed out"
+                    break
             except (WebSocketDisconnect, RuntimeError):
                 break
-            session.timings.record(send=(time.monotonic() - last_sent) * 1000)
-            session.timings.sent()
+            if is_frame:
+                session.timings.record(send=(time.monotonic() - last_sent) * 1000)
+                session.timings.sent()
         finish_window_wait(time.monotonic())
         return reason, code
 
     try:
-        async with anyio.create_task_group() as group:
-            group.start_soon(receive)
-            group.start_soon(publish_stats)
-            reason, code = await send()
-            group.cancel_scope.cancel()
+        session = await anyio.to_thread.run_sync(lambda: video_stream.VideoSession(monitor, chosen))
+    except Exception as error:  # noqa: BLE001 - too many viewers, or the worker can't start: use tiles
+        state.audit("voice_call", "screen_video_end", {"why": "no worker", "error": str(error)[:160]})
+        await websocket.close(code=TILES, reason=str(error)[:120] or "tiles")
+        return
+    try:
+        who = web.caller(websocket)
+        state.audit("voice_call", "screen_stream", {"quality": chosen, "kind": "video", "monitor": monitor})
+        srv.record_step("done", "live screen view on your phone (video)")
+        try:
+            with anyio.fail_after(_VIDEO_WRITE_TIMEOUT):
+                await websocket.send_bytes(remote_screen.pack({"type": "hello", "monitors": [
+                    {"index": m["index"], "w": m["w"], "h": m["h"], "primary": m["primary"]} for m in screens],
+                    "monitor": monitor, "profile": chosen}, b""))
+        except TimeoutError:
+            stats["why"] = "hello write timed out"
+            reason, code = "Video connection timed out.", 4000
+        except Exception:  # noqa: BLE001 - the viewer left during the handshake
+            return
+        else:
+            stats.update(frames=0, encoder="", capture="", why="viewer left")
+            async with anyio.create_task_group() as group:
+                group.start_soon(receive)
+                group.start_soon(publish_stats)
+                reason, code = await send()
+                group.cancel_scope.cancel()
     finally:
         with anyio.CancelScope(shield=True):  # even when the connection is torn down: free the viewer slot, stop the worker
             await anyio.to_thread.run_sync(session.close)
         state.audit("voice_call", "screen_video_end", stats)
     try:
-        await websocket.close(code=code, reason=reason)
+        with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
+            await websocket.close(code=code, reason=reason)
     except RuntimeError:
         pass
 

@@ -6,8 +6,8 @@ overlay, never "monitor off" presented as privacy.
   unsupported and why, and turning it on is refused.
 - On: the layout change is temporary (never saved). It is checked afterwards and undone if a physical screen is still
   on. A recovery journal records it, and a separate watchdog process (privacy_watchdog) is started.
-- Off: the saved layout comes back, then Windows locks (as OPPO's mode does after disconnecting), so whoever is at
-  the PC sees only the sign-in screen.
+- Off: request the Windows lock once, then restore the saved layout. If the physical screens stay dark, the
+  watchdog retries the display restore.
 - The watchdog ends it (restore + lock) when the viewer's heartbeat stops (HEARTBEAT_SECONDS), when the Jarvis server
   dies, or as soon as a physical screen comes back by any other way (Win+P, a monitor plugged in, Windows reverting
   after sleep). Win+P and the PC's own sign-in keep working: local emergency control is never taken away.
@@ -17,6 +17,7 @@ import ctypes
 import json
 import os
 import subprocess
+import threading
 import time
 from contextlib import ExitStack, contextmanager
 from ctypes import wintypes
@@ -28,16 +29,19 @@ FOLDER = state.ROOT / "connect"
 JOURNAL = FOLDER / "privacy.json"
 HEARTBEAT = FOLDER / "privacy-heartbeat"
 HEARTBEAT_SECONDS = 30  # a viewer that disappears longer than this ends Privacy Mode (reconnects fit inside)
+START_SECONDS = 20
+AUDIO_RETRY_SECONDS = 60
+_audio_thread = None
 
 
 @contextmanager
-def _operation_lock():
+def _operation_lock(filename="privacy.lock", *, wait=True):
     import msvcrt
 
     FOLDER.mkdir(parents=True, exist_ok=True)
-    with (FOLDER / "privacy.lock").open("a+b") as lock_file:
+    with (FOLDER / filename).open("a+b") as lock_file:
         lock_file.seek(0)
-        msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK, 1)
+        msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)
         try:
             yield
         finally:
@@ -99,22 +103,31 @@ def _endpoint_mute(endpoint=None, muted=None):
         return ctypes.wstring_at(identifier.value), bool(current.value)
 
 
-def _restore_audio(entries):
+def _restore_audio(entries, *, retry=False):
     pending = []
     for entry in entries:
+        if entry.get("retry_after", 0) > time.time():
+            pending.append(entry)
+            continue
         try:
             _endpoint_mute(entry["endpoint"], entry["muted"])
         except OSError:
-            pending.append(entry)
+            # The initial failure leaves one immediate retry available to startup recovery.
+            retry_after = time.time() + AUDIO_RETRY_SECONDS if retry or "retry_after" in entry else 0
+            pending.append({**entry, "retry_after": retry_after})
     return pending
 
 
 def _journal():
     try:
         data = json.loads(JOURNAL.read_text(encoding="utf-8"))
-        return data if isinstance(data, dict) else {}
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except ValueError as error:
+        raise OSError("The privacy journal could not be decoded.") from error
+    if not isinstance(data, dict) or type(data.get("on")) is not bool:
+        raise OSError("The privacy journal has no confirmed state.")
+    return data
 
 
 def _write(data):
@@ -126,7 +139,12 @@ def heartbeat():
     """A viewer is still connected (the live view calls this while it runs)."""
     if _journal().get("on"):
         FOLDER.mkdir(parents=True, exist_ok=True)
-        HEARTBEAT.write_text(str(time.time()), encoding="utf-8")
+        temporary = HEARTBEAT.with_name(f"{HEARTBEAT.name}.{uuid4().hex}.tmp")
+        try:
+            temporary.write_text(str(time.time()), encoding="utf-8")
+            os.replace(temporary, HEARTBEAT)
+        finally:
+            temporary.unlink(missing_ok=True)
 
 
 def heartbeat_age(now=None):
@@ -153,8 +171,12 @@ def support():
 def status():
     data = _journal()
     supported, why = support()
-    return {"supported": supported, "why": why, "on": bool(data.get("on")), "since": data.get("since", ""),
-            "device": data.get("device", ""), "ended": data.get("ended", ""), "end_reason": data.get("end_reason", "")}
+    on = bool(data.get("on"))
+    audio_muted = on and not data.get("ending") and bool(data.get("audio_muted"))
+    pending_restore = bool(data.get("pending_restore") if on else data.get("audio"))
+    return {"supported": supported, "why": why, "on": on, "since": data.get("since", ""),
+            "device": data.get("device", ""), "ended": data.get("ended", ""), "end_reason": data.get("end_reason", ""),
+            "audio_muted": audio_muted, "pending_restore": pending_restore}
 
 
 def lock_pc():
@@ -178,6 +200,13 @@ def start_watchdog(parent_pid):
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
+def _check_start(data):
+    current = _journal()
+    if (current.get("session") != data["session"] or not current.get("starting")
+            or time.monotonic() >= data["start_deadline"]):
+        raise RuntimeError("Privacy Mode activation ended.")
+
+
 def turn_on(device="", channel="", parent_pid=None):
     """Hide the PC's screens. Returns status(); raises RuntimeError with the reason when it can't be done."""
     from . import display_topology
@@ -189,7 +218,8 @@ def turn_on(device="", channel="", parent_pid=None):
         supported, why = support()
         if not supported:
             raise RuntimeError(why)
-        audio = _restore_audio(previous.get("audio", []))
+        pending_audio = _restore_audio(previous.get("audio", []), retry=True)
+        audio = pending_audio.copy()
         try:
             endpoint, muted = _endpoint_mute()
         except OSError:
@@ -197,28 +227,38 @@ def turn_on(device="", channel="", parent_pid=None):
         if endpoint is not None and all(entry["endpoint"] != endpoint for entry in audio):
             audio.append({"endpoint": endpoint, "muted": muted})
         data = {"on": True, "starting": True, "session": uuid4().hex, "audio": audio,
+                "start_deadline": time.monotonic() + START_SECONDS, "active_endpoint": endpoint,
+                "pending_restore": bool(pending_audio),
                 "since": time.strftime("%Y-%m-%dT%H:%M:%S"), "device": device, "channel": channel}
         _write(data)
         try:
             heartbeat()
             start_watchdog(parent_pid or os.getpid())
         except (OSError, RuntimeError):
-            _write({"on": False, "audio": audio})
+            _write({"on": False, "audio": pending_audio})
             raise
-        try:
+
+    # Recovery can acquire privacy.lock even while Windows is inside a native activation call.
+    try:
+        with _operation_lock("privacy-start.lock"):
+            _check_start(data)
             if endpoint is not None:
                 _endpoint_mute(endpoint, True)
+                _check_start(data)
             display_topology.apply_only_virtual()
-            _write({**data, "starting": False})
-        except (OSError, RuntimeError):
-            _turn_off(data, "Privacy Mode could not start", lock=False)
-            raise
-        state.audit("privacy_mode", "on", {"device": device, "channel": channel})
-        return status()
+            with _operation_lock():
+                _check_start(data)
+                _write({**data, "starting": False, "audio_muted": endpoint is not None})
+    except (OSError, RuntimeError):
+        turn_off("Privacy Mode could not start", lock=time.monotonic() >= data["start_deadline"],
+                 session=data["session"])
+        raise
+    state.audit("privacy_mode", "on", {"device": device, "channel": channel})
+    return status()
 
 
 def turn_off(reason="turned off", lock=True, *, session=None):
-    """Bring the PC's screens back, then lock Windows. Safe to call when it is already off."""
+    """Request the lock before restoring the screens. Safe to call when it is already off."""
     with _operation_lock():
         data = _journal()
         if not data.get("on") or (session is not None and data.get("session") != session):
@@ -226,41 +266,123 @@ def turn_off(reason="turned off", lock=True, *, session=None):
         return _turn_off(data, reason, lock)
 
 
-def _turn_off(data, reason, lock):
+def _physical_back():
     from . import display_topology
 
-    _write({**data, "starting": False, "ending": True, "end_reason": reason})
+    try:
+        return any(path.get("device", path.get("name")) for path in display_topology.summary()["physical"])
+    except OSError:
+        return False
+
+
+def _restore_screens():
+    from . import display_topology
+
     try:
         code = display_topology.restore()
-        time.sleep(0.5)
+    except OSError:
+        code = None
+    if _physical_back():
+        return code, True
+    try:
+        subprocess.run(["DisplaySwitch.exe", "/extend"], check=True, timeout=5,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except (OSError, subprocess.SubprocessError):
+        pass
+    deadline = time.monotonic() + 3
+    back = _physical_back()
+    for _ in range(12):
+        remaining = deadline - time.monotonic()
+        if back or remaining <= 0:
+            break
+        time.sleep(min(0.25, remaining))
+        back = _physical_back()
+    return code, back
+
+
+def _activation_idle():
+    try:
+        with _operation_lock("privacy-start.lock", wait=False):
+            return True
+    except OSError:
+        return False
+
+
+def _turn_off(data, reason, lock):
+    reason = data.get("end_reason") or reason
+    request_lock = lock and "lock_requested" not in data
+    ending = {**data, "starting": False, "ending": True, "end_reason": reason,
+              "lock_requested": data.get("lock_requested", lock)}
+    _write(ending)  # Commit the decision before Windows can accept the request.
+    if request_lock:
         try:
-            back = display_topology.summary()["physical"]
+            ending["lock_accepted"] = lock_pc()
         except OSError:
-            back = []
-        if not back:
-            subprocess.run(["DisplaySwitch.exe", "/extend"], check=True,
-                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-            try:
-                back = display_topology.summary()["physical"]
-            except OSError:
-                back = []
-    finally:
-        locked = lock_pc() if lock else False
-        audio = _restore_audio(data.get("audio", []))
+            ending["lock_accepted"] = False
+
+    idle = _activation_idle()
+    code, back = _restore_screens()
+    entries = data.get("audio", [])
+    audio = _restore_audio(entries)
+    if not idle:
+        # A mute still in flight can undo this restore. Keep its original endpoint state.
+        held = data.get("active_endpoint")
+        if not any(entry["endpoint"] == held for entry in audio):
+            audio.extend({**entry, "retry_after": time.time() + AUDIO_RETRY_SECONDS}
+                         for entry in entries if entry["endpoint"] == held)
+    if not (back and idle):
+        _write({**ending, "audio": audio, "pending_restore": bool(audio)})
+        return status()
     _write({"on": False, "ended": time.strftime("%Y-%m-%dT%H:%M:%S"),
-            "end_reason": reason, "audio": audio})
-    state.audit("privacy_mode", "off", {"reason": reason, "restore_code": code, "locked": locked,
-                                        "screens_back": bool(back)})
+            "end_reason": reason, "audio": audio, "lock_requested": ending["lock_requested"]})
+    state.audit("privacy_mode", "off", {"reason": reason, "restore_code": code, "screens_back": True,
+                                        "lock_requested": ending["lock_requested"], "lock_accepted": ending.get("lock_accepted")})
     return status()
+
+
+def _audio_tick():
+    with _operation_lock():
+        data = _journal()
+        if data.get("starting") or data.get("ending"):
+            return
+        if data.get("on") and "active_endpoint" not in data:
+            return  # Older active journals have no way to identify the intentionally muted endpoint.
+        held = data.get("active_endpoint") if data.get("on") else None
+        entries = data.get("audio", [])
+        retry = [entry for entry in entries if entry["endpoint"] != held]
+        if not retry:
+            return
+        pending = _restore_audio(retry, retry=True)
+        if pending != retry:
+            retained = [entry for entry in entries if entry["endpoint"] == held]
+            _write({**data, "audio": retained + pending, "pending_restore": bool(pending)})
+
+
+def _audio_loop(journal):
+    timer = threading.Event()
+    while not timer.wait(AUDIO_RETRY_SECONDS):
+        if JOURNAL != journal:
+            return
+        try:
+            _audio_tick()
+        except OSError:
+            continue
 
 
 def recover():
     """At server start: if Jarvis stopped while private, bring the screens back and lock."""
+    global _audio_thread
     with _operation_lock():
+        if _audio_thread is None or not _audio_thread.is_alive():
+            _audio_thread = threading.Thread(target=_audio_loop, args=(JOURNAL,), name="privacy-audio", daemon=True)
+            _audio_thread.start()
         data = _journal()
         if data.get("on"):
-            _turn_off(data, "Jarvis restarted while Privacy Mode was on", lock=True)
+            if not data.get("session"):
+                data = {**data, "session": uuid4().hex}
+            if _turn_off(data, "Jarvis restarted while Privacy Mode was on", lock=True)["on"]:
+                start_watchdog(os.getpid())
             return True
         if data.get("audio"):
-            _write({**data, "audio": _restore_audio(data["audio"])})
+            _write({**data, "audio": _restore_audio(data["audio"], retry=True)})
         return False

@@ -38,7 +38,9 @@ internal fun HomeScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("Home", style = MaterialTheme.typography.headlineSmall)
-            OutlinedButton(onClick = onRefresh, enabled = state != HomeState.Loading) { Text("Refresh") }
+            OutlinedButton(onClick = onRefresh, enabled = state != HomeState.Loading) {
+                Text(if (state is HomeState.Failed) "Retry" else "Refresh")
+            }
         }
         when (state) {
             HomeState.Loading -> {
@@ -70,6 +72,9 @@ internal fun HomeScreen(
                 state.lastReply?.let {
                     Text("Last reply", style = MaterialTheme.typography.titleMedium)
                     Text(it)
+                }
+                if (state.pending == null && state.lastReply == null) {
+                    Text("No pending approvals or recent replies")
                 }
             }
         }

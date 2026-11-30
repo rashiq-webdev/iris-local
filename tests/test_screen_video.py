@@ -12,7 +12,9 @@ from jarvis_server import screen
 
 
 class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
-    async def asyncSetUp(self):
+    def start_video(self, *, settings=None, query_params=None, expected_window=3):
+        self.expected_window = expected_window
+        self.load_settings = mock.Mock(return_value=settings or {})
         self.now = 100.0
         self.incoming = asyncio.Queue()
         self.frames = asyncio.Queue()
@@ -22,7 +24,7 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         self.session.timings = mock.Mock(wraps=video_stream.VideoTimings())
         self.session.next.side_effect = lambda key: ({"type": "frame", "key": key}, b"x")
 
-        socket = SimpleNamespace(query_params={}, accept=mock.AsyncMock(), close=mock.AsyncMock(),
+        socket = SimpleNamespace(query_params=query_params or {}, accept=mock.AsyncMock(), close=mock.AsyncMock(),
                                  receive_text=self.receive_text, send_bytes=self.send_bytes,
                                  send_text=self.send_text)
         for patch in (
@@ -30,6 +32,7 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
             mock.patch.object(screen.web, "capability_refused", return_value=None),
             mock.patch.object(screen.web, "caller", return_value=SimpleNamespace(device=None)),
             mock.patch.object(screen.state, "paused", return_value=False),
+            mock.patch.object(screen.state, "load_settings", self.load_settings),
             mock.patch.object(screen.state, "audit"),
             mock.patch.object(screen.srv, "pc_locked", return_value=False),
             mock.patch.object(screen.srv, "record_step"),
@@ -43,11 +46,13 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
             patch.start()
             self.addCleanup(patch.stop)
         self.handler = asyncio.create_task(screen.screen_video(socket))
+        self.addAsyncCleanup(self.stop_video)
 
-    async def asyncTearDown(self):
+    async def stop_video(self):
         self.incoming.put_nowait(None)
         await asyncio.wait_for(self.handler, 3)
         self.session.close.assert_called_once_with()
+        self.load_settings.assert_called_once_with()
 
     async def receive_text(self):
         message = await self.incoming.get()
@@ -64,23 +69,25 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
 
     async def send_text(self, text):
         report = json.loads(text)
-        # The snapshot is taken in a worker thread before this write: wait for one that already has all 3 frames.
-        if report["stages_ms"]["send"]["samples"] >= 3:
+        # Wait for a snapshot taken after the sender filled the window.
+        if report["stages_ms"]["send"]["samples"] >= self.expected_window:
             self.reports.put_nowait(report)
             await self.hold_report.wait()  # backpressure on telemetry until disconnect
 
     async def full_window(self):
-        for _ in range(3):
+        for _ in range(self.expected_window):
             await self.frames.get()
         report = await self.reports.get()
-        self.assertEqual(self.session.next.call_count, 3)
-        self.assertEqual(self.session.timings.sent.call_count, 3)
+        self.assertEqual(self.session.next.call_count, self.expected_window)
+        self.assertEqual(self.session.timings.sent.call_count, self.expected_window)
+        self.assertEqual(report["ack_window"], self.expected_window)
         return report
 
     async def test_report_and_fifo_ack_while_the_text_write_is_pending(self):
+        self.start_video()
         async with asyncio.timeout(3):
             report = await self.full_window()
-            self.assertEqual(set(report), {"type", "window_seconds", "fps", "stages_ms"})
+            self.assertEqual(set(report), {"type", "window_seconds", "fps", "stages_ms", "ack_window"})
             self.assertEqual(report["type"], "stats")
             self.assertEqual(report["window_seconds"], video_stream.VideoTimings.WINDOW_SECONDS)
             self.assertGreater(report["fps"], 0)
@@ -98,7 +105,21 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(stages["ack_window_wait"], {"samples": 1, "p50": 40, "p95": 40})
             self.assertEqual(self.session.timings.sent.call_count, 4)
 
+    async def test_setting_limits_capture_without_a_query(self):
+        self.start_video(settings={"video_ack_window": 4}, expected_window=4)
+        async with asyncio.timeout(3):
+            await self.full_window()
+
+    async def test_query_allows_six_frames_before_an_ack(self):
+        self.start_video(settings={"video_ack_window": 4}, query_params={"ack_window": "6"}, expected_window=6)
+        async with asyncio.timeout(3):
+            await self.full_window()
+            self.incoming.put_nowait("ack")
+            await self.frames.get()
+            self.assertEqual(self.session.next.call_count, 7)
+
     async def test_lost_ack_recovers_without_waiting_for_the_report(self):
+        self.start_video()
         async with asyncio.timeout(3):
             await self.full_window()
             self.now += 10.1
