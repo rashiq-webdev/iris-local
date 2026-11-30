@@ -38,3 +38,39 @@ reproduce here. Not measured yet: answer quality and tool-call accuracy against 
 - It needs most of the machine: Ollama's model had to be unloaded, so it can't run beside the Fast brain on 8 GB.
 - Decision for now: stays **off by default**. Next, a quality comparison (agent eval cases) decides whether it earns an
   opt-in "Deep" mode that warms its prefix once and swaps with Ollama under the GPU manager.
+
+## Prompt caching on the local Fast brain (2026-11-30, dev PC, RTX 4070 Laptop 8 GB, qwen3.5:9b warm)
+
+`scripts/bench_prompt_cache.py`, the same 3-turn conversation twice per layout, both layouts run twice.
+
+| Layout | prompt_eval_count per turn | First text token |
+|---|---|---|
+| Time in the system prompt (old) | 466 / 487 / 506 every pass | 550-630 ms (one cold 952 ms) |
+| Time at the end of the message (new, c02) | 467 / 488 / 507 every pass | 549-602 ms |
+
+Ollama evaluated the whole prompt on every turn in both layouts: no prefix-cache reuse with this model, so the new
+layout gives no measurable gain (and costs nothing). A plausible cause (not verified): qwen3.5 mixes recurrent
+(linear-attention) layers with attention, and Ollama may not reuse cached prefixes for such models. Worth re-checking
+with a pure-attention model or a newer Ollama.
+
+## Remote desktop on the owner's phone (2026-11-30, phone and PC on the same Wi-Fi, over Tailscale, 1080p, NVENC)
+
+A moving window on the PC, the phone's live view at default quality (Auto = balanced, 30 fps), 25 s per run:
+
+| ACK window | fps (viewer / server) | Link (ACK wait) p50 / p95 | Time blocked on a full window | Capture p50 | Encode p50 | Phone decode |
+|---|---|---|---|---|---|---|
+| 3 | 30 / 29.9 | 16 / 32 ms | 2 samples | 6.2 ms | 14.1 ms | 16 ms |
+| 6 | 29 / 29.5 | 16 / 32 ms | 2 samples | 5.9 ms | 14.1 ms | 16 ms |
+| 10 | 29 / 29.8 | 16 / 32 ms | 0 | 6.0 ms | 14.3 ms | 18 ms |
+
+On this link the ACK window is not the limit: the stream runs at the profile's 30 fps cap. The earlier ~13 fps was most
+likely a mostly still screen (unchanged frames aren't sent) or a slower network.
+
+Sharp ("high", 60 fps capture, 12 Mbit/s), same setup: 31-32 fps (server 31.9), link p50 16 ms, phone decode 19 ms,
+capture p50 5.9 ms, encode p50 13.6 ms, the worker's whole frame ~31 ms. The limit is the worker doing capture,
+conversion, change check and encode one after another per frame; pipelining them is the next step (Codex h1).
+
+Pipelined worker (Codex h1, capture thread + encode thread), same setup at Sharp: server 25 fps, phone 11 fps, capture
+p50 18.6 ms (was ~6 ms), ACK wait p95 94 ms. Slower than the serial worker, so it was reverted (7b2c9cb). The phone
+may have been in use during this run, but the PC-side numbers alone rule it out. Next ideas: a lower-latency NVENC
+preset to cut the ~14 ms encode, and overlapping the websocket send with the next capture in the server.
