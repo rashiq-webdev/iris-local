@@ -290,9 +290,13 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     tools = all_tools(vision_engine)
     broker = Broker(tools, channel, confirmer=confirmer, mode=mode, cancel=cancel)
     broker.observer = observer
-    if prior and prior.get("groups"):
+    lean = False
+    reusable = followup_groups(prior.get("groups") or []) if prior else []
+    if reusable:
         # A follow-up ("continue", "try again") keeps the previous task's tools, and stays local if it was local.
-        groups = followup_groups(prior["groups"])
+        # A previous turn with no tool groups to keep (a lean spoken turn's "conversation", a clock or fast-command
+        # answer) is chosen afresh below instead of running with no tools at all.
+        groups = reusable
         if deep:
             brain = "deep"
         elif cloud_for_all(settings):
@@ -304,6 +308,10 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 groups = [group for group in groups if group in CLOUD_GROUPS] or ["web"]
     else:
         groups, matched = select_groups_info(prompt, broker.mode)
+        # Spoken chit-chat (no tool keyword matched): a lean prompt without the default groups' tool schemas, so the
+        # local model starts talking in about a second instead of ~11 s (Jarvis Live measurement, 2026-11-30).
+        # A spoken request that names an action ("open", "volume", "remind me"...) matched a keyword and keeps tools.
+        lean = spoken and not matched and not deep
         if deep:
             brain = "deep"
         else:
@@ -324,7 +332,9 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             brain = "cloud" if cloud_for_all(settings) or (
                 cloud_ready(settings) and cloud_ok and not (prior and prior.get("brain") != "cloud")) else "local"
     else:
-        chosen = pick_tools(tools, groups)
+        chosen = [by_name["jarvis_status"]] if lean else pick_tools(tools, groups)
+        if lean:
+            groups = ["conversation"]
         if active_skills:
             have = {tool.name for tool in chosen}
             extra = [by_name[name] for skill in active_skills for name in skill.tools

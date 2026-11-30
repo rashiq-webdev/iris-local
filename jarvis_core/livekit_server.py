@@ -185,9 +185,84 @@ def _copy_log(pipe, handler):
         handler.close()
 
 
+class _Job:
+    """A Windows job that kills LiveKit's children when Jarvis exits, however it exits (2026-11-30: a force-killed
+    Jarvis left livekit-server.exe and the agent running; the next Jarvis saw a healthy listener it didn't own and
+    never offered Jarvis Live). Only the children join it, never Jarvis itself (apps Jarvis opens must survive)."""
+
+    _CREATE_SUSPENDED = 0x4
+    _KILL_ON_JOB_CLOSE = 0x2000
+    _EXTENDED_LIMIT_INFORMATION = 9
+
+    def __init__(self):
+        import ctypes
+        from ctypes import wintypes
+
+        class Basic(ctypes.Structure):
+            _fields_ = [("PerProcessUserTimeLimit", ctypes.c_int64), ("PerJobUserTimeLimit", ctypes.c_int64),
+                        ("LimitFlags", wintypes.DWORD), ("MinimumWorkingSetSize", ctypes.c_size_t),
+                        ("MaximumWorkingSetSize", ctypes.c_size_t), ("ActiveProcessLimit", wintypes.DWORD),
+                        ("Affinity", ctypes.c_size_t), ("PriorityClass", wintypes.DWORD),
+                        ("SchedulingClass", wintypes.DWORD)]
+
+        class Counters(ctypes.Structure):
+            _fields_ = [(name, ctypes.c_uint64) for name in ("Reads", "Writes", "Others", "ReadBytes",
+                                                             "WriteBytes", "OtherBytes")]
+
+        class Extended(ctypes.Structure):
+            _fields_ = [("BasicLimitInformation", Basic), ("IoInfo", Counters),
+                        ("ProcessMemoryLimit", ctypes.c_size_t), ("JobMemoryLimit", ctypes.c_size_t),
+                        ("PeakProcessMemoryUsed", ctypes.c_size_t), ("PeakJobMemoryUsed", ctypes.c_size_t)]
+
+        self._ctypes = ctypes
+        kernel = self._kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateJobObjectW.argtypes = (wintypes.LPVOID, wintypes.LPCWSTR)
+        kernel.CreateJobObjectW.restype = wintypes.HANDLE
+        kernel.SetInformationJobObject.argtypes = (wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD)
+        kernel.AssignProcessToJobObject.argtypes = (wintypes.HANDLE, wintypes.HANDLE)
+        self._ntdll = ctypes.WinDLL("ntdll")
+        self._ntdll.NtResumeProcess.argtypes = (wintypes.HANDLE,)
+        self._ntdll.NtResumeProcess.restype = ctypes.c_long
+        self.handle = kernel.CreateJobObjectW(None, None)
+        if not self.handle:
+            raise ctypes.WinError(ctypes.get_last_error())
+        info = Extended()
+        info.BasicLimitInformation.LimitFlags = self._KILL_ON_JOB_CLOSE
+        if not kernel.SetInformationJobObject(self.handle, self._EXTENDED_LIMIT_INFORMATION,
+                                              ctypes.byref(info), ctypes.sizeof(info)):
+            raise ctypes.WinError(ctypes.get_last_error())
+
+    def adopt(self, process):
+        """Put a child started suspended into the job, then let it run (so anything it starts is in the job too).
+        It is always resumed; if it can't be, it is killed rather than left frozen."""
+        assigned = bool(self._kernel.AssignProcessToJobObject(self.handle, int(process._handle)))
+        if self._ntdll.NtResumeProcess(int(process._handle)) != 0:
+            process.kill()
+            raise OSError("could not resume a LiveKit child")
+        return assigned
+
+
+_job_lock = threading.Lock()
+_job_state = {}
+
+
+def _children_job():
+    """The kill-on-close job for LiveKit's children, or None when Windows won't give one (then children are only
+    stopped by the supervisor, as before)."""
+    with _job_lock:
+        if "job" not in _job_state:
+            try:
+                _job_state["job"] = _Job()
+            except Exception:  # noqa: BLE001 - containment is best effort
+                _job_state["job"] = None
+                state.audit("livekit", "job_unavailable", {})
+        return _job_state["job"]
+
+
 class _LoggedChild:
     def __init__(self, command, cwd, log_path, *, console=False):
-        flags = subprocess.CREATE_NO_WINDOW
+        job = _children_job()
+        flags = subprocess.CREATE_NO_WINDOW | (_Job._CREATE_SUSPENDED if job else 0)
         startupinfo = None
         if console:
             # Windows gives CREATE_NEW_CONSOLE precedence over CREATE_NO_WINDOW.
@@ -206,6 +281,13 @@ class _LoggedChild:
         except BaseException:
             handler.close()
             raise
+        if job:
+            try:
+                job.adopt(self.process)
+            except BaseException:
+                self.process.stdout.close()
+                handler.close()
+                raise
         self._reader = threading.Thread(target=_copy_log, args=(self.process.stdout, handler),
                                         daemon=True)
         try:
@@ -269,8 +351,13 @@ class Supervisor:
     def _serve(self):
         folder = self.root / "livekit"
         exe = self.root / "engines" / "livekit-1.13.11" / "livekit-server.exe"
-        if self._stop.is_set() or not enabled() or healthy():
-            return False  # a listener already there belongs to someone else
+        if self._stop.is_set() or not enabled():
+            return False
+        if healthy():  # a listener already there belongs to someone else: say so once, don't adopt it
+            if not getattr(self, "_reported_foreign", False):
+                self._reported_foreign = True
+                state.audit("livekit", "port_in_use", {})
+            return False
         config = prepare(folder)
         server = _LoggedChild([str(exe), "--config", str(folder / "livekit.yaml")], folder, folder / "server.log")
         agent_python = self._agent_python()
@@ -284,6 +371,7 @@ class Supervisor:
             while not self._stop.is_set() and enabled() and server.process.poll() is None:
                 if healthy():
                     self._publish(config)
+                    self._warm_once()
                     now = time.monotonic()
                     if worker is not None and worker.process.poll() is not None:
                         worker.stop()
@@ -316,6 +404,13 @@ class Supervisor:
                 server.stop()
         return time.monotonic() - started >= 30
 
+    def _warm_once(self):
+        """Warm the voice models once per supervisor run, in the background (never blocks the server)."""
+        if getattr(self, "_warmed", False):
+            return
+        self._warmed = True
+        threading.Thread(target=warm_up, name="jarvis-live-warmup", daemon=True).start()
+
     def _watch(self):
         delay = 1
         while not self._stop.is_set() and enabled():
@@ -329,6 +424,56 @@ class Supervisor:
             if self._stop.wait(delay):
                 break
             delay = min(delay * 2, 30)
+
+
+def warm_up():
+    """Right after a restart the first Jarvis Live call waited ~38 s for STT and ~30 s for TTS while the models
+    loaded (2026-11-30). Load them now: one short transcription, one short synthesis, and the everyday local brain.
+    Each step is optional and timed in the audit (no content); a failure only skips that step."""
+    timings = {}
+
+    def step(name, work):
+        started = time.monotonic()
+        try:
+            work()
+            timings[name] = round(time.monotonic() - started, 2)
+        except Exception as error:  # noqa: BLE001 - warming is best effort
+            timings[name] = "skipped: " + type(error).__name__
+
+    def stt():
+        import numpy
+
+        from . import speech
+
+        with speech._hear_lock:  # the same lock live speech-to-text holds
+            segments, _ = speech.recognizer().transcribe(numpy.zeros(16000, dtype="float32"), language="en",
+                                                         beam_size=1, vad_filter=False)
+            list(segments)
+
+    def tts():
+        from . import speech
+
+        with speech._lock:
+            speech.english_wav("Ready.")
+
+    def brain():
+        import urllib.request
+
+        from . import models
+        from .model_choice import everyday_model
+
+        body = json.dumps({"model": everyday_model(state.load_settings()), "prompt": "", "stream": False,
+                           "keep_alive": "10m"}).encode()
+        request = urllib.request.Request(models.ENDPOINT + "/api/generate", data=body, method="POST",
+                                         headers={"Content-Type": "application/json"})
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=120) as reply:
+            reply.read()
+
+    # The brain first: the speech models place themselves on the GPU (jarvis_core/gpu.py place) by the memory left.
+    for name, work in (("brain", brain), ("stt", stt), ("tts", tts)):
+        step(name, work)
+    state.audit("jarvis_live", "warmed", timings)
+    return timings
 
 
 supervisor = Supervisor()

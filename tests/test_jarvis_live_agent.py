@@ -1,5 +1,8 @@
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
+from jarvis_live import agent
 from jarvis_live.agent import ReplyDraft, chat_body, detect_command, parse_event, split_sentences
 
 
@@ -82,6 +85,20 @@ class LiveHelpersTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "^Jarvis could not complete the turn$"):
             ReplyDraft().apply(event)
 
+
+
+class PrewarmTests(unittest.TestCase):
+    def test_prewarm_loads_silero_once_into_the_executor(self):
+        loaded = object()
+        fake = SimpleNamespace(VAD=SimpleNamespace(load=lambda **options: (options, loaded)))
+        proc = SimpleNamespace(userdata={})
+        with patch.object(agent, "silero", fake):
+            agent.prewarm(proc)
+        self.assertEqual(proc.userdata["vad"], ({"min_silence_duration": agent.VAD_MIN_SILENCE}, loaded))
+
+    def test_one_executor_is_kept_ready_with_room_to_start(self):
+        self.assertGreaterEqual(agent.IDLE_EXECUTORS, 1)
+        self.assertGreater(agent.EXECUTOR_START_TIMEOUT, 10)
 
 if __name__ == "__main__":
     unittest.main()

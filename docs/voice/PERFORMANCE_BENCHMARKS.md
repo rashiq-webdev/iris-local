@@ -69,3 +69,23 @@ play out before marking the end of speech; the caller still measures 2.4-2.7 s w
 its first audio frame for the same turns. The remaining ~1.2 s is between the agent sending audio and the caller
 detecting it (agent output buffering, WebRTC jitter buffer, the caller's detection) - not yet attributed. A human
 call is the real measure.
+
+
+## After round S (2026-11-30 21:27, first call straight after a Jarvis restart; headless same-PC caller)
+
+Changes: spoken chit-chat gets a lean prompt (no tool schemas); voice models are warmed at start; one agent executor
+is kept ready with Silero loaded (the first call after a restart used to wait ~10 s for a cold executor and, in one
+run, got no reply in time).
+
+| Turn (in order, first right after restart) | Agent join | STT | Brain first text | First audio | Agent: speech end -> first frame | Caller: -> reply heard |
+|---|---|---|---|---|---|---|
+| Tell me a short joke. (model, lean) | 0.20 s | 0.42 s | 1.25 s | 0.83 s | 2.82 s | 3.92 s |
+| What time is it? (fast command) | 1.02 s | 0.44 s | 0.05 s | 0.30 s | 1.10 s | 2.19 s |
+| Tell me a short joke. (model, lean) | 0.48 s | 0.56 s | 0.78 s | 0.59 s | 2.26 s | 3.39 s |
+| Why is the sky blue? (model, lean) | 1.62 s | 0.45 s | 0.83 s | 0.91 s | 2.51 s | 3.67 s |
+| What time is it? (fast command) | 0.50 s | 0.55 s | 0.06 s | 0.30 s | 1.23 s | 2.30 s |
+
+Model turns: brain first text 0.78-1.25 s (was 11.3 s with the default tool prompt); caller-measured 3.4-3.9 s
+(was ~14 s). Warm-up audit at start: brain 0.01 s (already loaded), STT 1.9 s, TTS 2.3 s. The 0.8-1.5 s goal is NOT
+met: the agent-side STT (~0.5 s) and the unattributed ~1.1 s between the agent's first frame and the caller hearing
+it remain. Same-PC headless caller only; no human call measured yet.

@@ -31,3 +31,29 @@ the agent in its own venv (dispatched into each new room), Silero VAD, Jarvis's 
 the way: agent dispatch was missing; Silero must be imported on the main thread; test clients must publish as a
 microphone. Not yet: a human caller with a microphone, interruption/barge-in on hardware, Tamil, Windows UI,
 Android, phone callers (blocked on passing the caller's own grants to the brain), latency work.
+
+## 2026-11-30 night: round R merged
+
+| Area | State |
+|---|---|
+| Self-hosted LiveKit server | Running under Jarvis's supervisor when `jarvis_live` is on (on, on the owner's PC); health-checked, restarted on failure |
+| Agent worker | Supervised by Jarvis (separate venv), dispatched into each private room |
+| Pipeline | Silero VAD -> Jarvis STT -> Jarvis brain (local only: `brain: "fast"` -> `local_only`, never the cloud) -> Kokoro, first clause first |
+| Turn-taking | Silero min silence 0.30 s, endpointing 0.25-2 s (dynamic) - not yet tuned with a human caller |
+| Windows UI | Jarvis Desktop > Intelligence > Jarvis Live (preview): call, orb from real levels, states, mute, devices, quality, captions if sent, end call (installed; not yet used by the owner) |
+| Measured (headless same-PC caller) | fast commands: ~1.2-1.5 s agent-side, 2.4-2.7 s at the caller; model turns ~11-14 s (big tool prompt) |
+| Phone callers | Blocked until the caller's own grants reach the brain (calls start on this PC only) |
+| Android UI, Tamil, interruption on hardware, session transfer | Not started / not verified |
+
+## 2026-11-30 night: round S (done by Claude while Codex was rate-limited)
+
+| Area | State |
+|---|---|
+| Spoken chit-chat | Lean prompt (no tool schemas) when a spoken request matches no tool keyword; actions and typed requests keep their tools; a follow-up to a lean turn is chosen afresh |
+| Warm-up | Brain, STT and TTS warmed in the background when the supervisor brings LiveKit up (audited timings) |
+| Agent start | One executor kept ready with Silero loaded; first call after a restart joins in ~0.2 s |
+| Orphans | LiveKit's children run in a kill-on-close job: verified that force-killing Jarvis ends livekit-server.exe and both agent processes |
+| Measured (headless same-PC caller) | fast commands 2.2-2.3 s at the caller; model turns 3.4-3.9 s (brain first text 0.8-1.25 s) |
+
+Next (for Codex): attribute the ~1.1 s between the agent's first frame and the caller; Android UI; phone caller grants;
+interruption and Tamil on hardware.

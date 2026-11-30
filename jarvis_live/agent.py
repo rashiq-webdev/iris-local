@@ -453,13 +453,28 @@ async def entrypoint(ctx):
     agent = Assistant(
         instructions="Relay the current voice turn to Jarvis.", expressive=False,
         stt=Recognizer(capabilities=stt.STTCapabilities(streaming=False, interim_results=False)),
-        vad=silero.VAD.load(min_silence_duration=VAD_MIN_SILENCE), llm=Brain(),
+        vad=ctx.proc.userdata.get("vad") or load_vad(), llm=Brain(),
         tts=Voice(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=24000, num_channels=1),
     )
     await ctx.connect()
     await session.start(agent, room=ctx.room, record=False, session_host=False,
                         room_options=room_io.RoomOptions(text_input=False, text_output=False,
                             audio_input=room_io.AudioInputOptions(sample_rate=16000, num_channels=1)))
+
+
+# One job executor is kept ready with Silero loaded (2026-11-30: with none ready, the first call after a restart
+# waited for a cold executor, timed out at the 10 s default, retried and joined after ~10 s; every call also spent
+# ~0.65 s loading Silero on the event loop).
+IDLE_EXECUTORS = 1
+EXECUTOR_START_TIMEOUT = 30.0
+
+
+def load_vad():
+    return silero.VAD.load(min_silence_duration=VAD_MIN_SILENCE)
+
+
+def prewarm(proc):
+    proc.userdata["vad"] = load_vad()
 
 
 def main():
@@ -483,7 +498,8 @@ def main():
                       LIVEKIT_API_SECRET=secret, LIVEKIT_LOG_LEVEL="INFO", LK_DUMP_TTS="0")
     from livekit.agents import AgentServer, cli
 
-    server = AgentServer(host="127.0.0.1", http_proxy=None, num_idle_processes=0)
+    server = AgentServer(host="127.0.0.1", http_proxy=None, num_idle_processes=IDLE_EXECUTORS,
+                         initialize_process_timeout=EXECUTOR_START_TIMEOUT, setup_fnc=prewarm)
     server.rtc_session(entrypoint, agent_name="jarvis-live")
     cli.run_app(server)
 

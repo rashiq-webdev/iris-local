@@ -104,7 +104,7 @@ class Lifecycle(unittest.TestCase):
             folder.mkdir()
             with patch.object(lk, "enabled", return_value=True), patch.object(lk, "prepare", return_value=config), \
                     patch.object(lk, "healthy", side_effect=[False, True]), patch.object(supervisor._stop, "wait"), \
-                    patch.object(lk.subprocess, "Popen", return_value=child) as spawn, \
+                    patch.object(lk.subprocess, "Popen", return_value=child) as spawn,                     patch.object(lk, "_children_job", return_value=None), patch.object(lk, "warm_up"), \
                     patch.object(supervisor, "_publish", wraps=supervisor._publish) as publish:
                 self.assertFalse(supervisor._serve())
             self.assertEqual(spawn.call_args.kwargs["creationflags"], subprocess.CREATE_NO_WINDOW)

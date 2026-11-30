@@ -21,6 +21,8 @@ class AgentSupervisor(unittest.TestCase):
         self.now = 0
         self.enabled = self.enterContext(patch.object(lk, "enabled", return_value=True))
         self.spawn = self.enterContext(patch.object(lk.subprocess, "Popen", return_value=self.server))
+        self.enterContext(patch.object(lk, "_children_job", return_value=None))  # fake children: no real job
+        self.enterContext(patch.object(lk, "warm_up"))  # never load real models in tests
         self.signal = self.enterContext(patch.object(lk, "_run"))
         self.health = self.enterContext(patch.object(lk, "healthy", side_effect=lambda: self.spawn.called))
         self.enterContext(patch.object(lk, "prepare", return_value=lk.Config(
