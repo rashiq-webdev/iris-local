@@ -168,7 +168,10 @@ class InputShare:
     def _send(self, kind, a, b, now):
         if self._seq >= LAST_SEQ - 1 or not self._budget.take(now):
             return self.stop("limit")
-        self._seq += 1
+        # Entry establishes sequence 1. Absolute positions within the same
+        # discrete sequence can replace one another, including the entry move.
+        if kind != Kind.MOVE or self._seq == 0:
+            self._seq += 1
         return (pack_event(self._seq, kind, a, b),)
 
     def _move(self, now):
@@ -246,7 +249,8 @@ class Receiver:
             return
         try:
             seq, kind, a, b = unpack_event(frame)
-            if seq != self._seq + 1:
+            expected = max(1, self._seq) if kind == Kind.MOVE else self._seq + 1
+            if seq != expected:
                 raise ValueError("Input sequence interrupted")
             if kind == Kind.RELEASE:
                 self.close()

@@ -1,5 +1,6 @@
 """C11 session ownership, Desktop routes and the adapter for negotiated input frames."""
 import asyncio
+from contextlib import suppress
 import secrets
 import subprocess
 import sys
@@ -7,9 +8,10 @@ import threading
 import time
 
 from starlette.responses import JSONResponse
-from starlette.routing import Route
+from starlette.routing import Route, WebSocketRoute
+from starlette.websockets import WebSocketDisconnect
 
-from jarvis_core import app_devices, connect_input, device_commands, state
+from jarvis_core import app_devices, connect_input, device_commands, permissions, state
 from jarvis_server import web
 
 
@@ -58,7 +60,7 @@ class Session:
     def deliver(self, frames):
         if self.sender.phase == "closed":
             _finish(self, self.sender.reason, frames)
-        elif frames and not self.channel.send("frames", frames=[frame.hex() for frame in frames]):
+        elif frames and not self.channel.send_frames(frames):
             _finish(self, "delivery")
 
 
@@ -135,11 +137,9 @@ def negotiate(device, session_id, version, local, remote):
         if not callable(pause):
             _finish(session, HOTKEY_REQUIRED)
             return False
-        session.sender = connect_input.InputShare(session.edge, local, remote)
-        if not session.channel.send("ready", version=1, local=[local.width, local.height],
-                                    remote=[remote.width, remote.height]):
-            _finish(session, "delivery")
+        if session.channel.notify is None:
             return False
+        session.sender = connect_input.InputShare(session.edge, local, remote)
         session.pause = pause
         return True
 
@@ -175,6 +175,7 @@ def receiver_ready(device, session_id, version, size=None):
             if type(version) is not int or version != 1 or session.remote is not None:
                 raise ValueError("Invalid receiver handshake")
             session.remote = connect_input.Screen(*(size if size is not None else (1080, 1920)))
+            session.channel.expect_socket()
         except (TypeError, ValueError):
             _finish(session, "negotiation")
             return False
@@ -204,7 +205,8 @@ def _reply(session, fields):
         return None
     else:
         raise ValueError("Capture before negotiation")
-    if session.child_armed or session.remote is None or session.local is None:
+    if (session.child_armed or session.remote is None or session.local is None
+            or session.channel.notify is None):
         return b"ok\n"
     if not negotiate(session.device, session.id, 1, session.local, session.remote):
         raise ValueError("Negotiation failed")
@@ -377,7 +379,91 @@ async def status(request):
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
+async def input_ws(ws):
+    if (not ws.headers.get("x-jarvis-device") or web.bearer(ws)
+            or not await asyncio.to_thread(web.authorized, ws)):
+        await ws.close(code=4401)
+        return
+    who = await asyncio.to_thread(web.caller, ws)
+    if (who.channel != "phone" or not who.device
+            or await asyncio.to_thread(permissions.authorize, "connect.input.ready", {}, who)):
+        await ws.close(code=4403)
+        return
+
+    loop = asyncio.get_running_loop()
+    changed = asyncio.Event()
+    ended = asyncio.Event()
+
+    def notify():
+        # Capture and emergency take-back can run outside the ASGI thread.
+        loop.call_soon_threadsafe(ended.set if session.channel.closed else changed.set)
+
+    with _guard:
+        session = _active
+        attached = (session is not None and session.device == who.device
+                    and session.id == ws.query_params.get("session") and session.remote is not None
+                    and session.channel.attach(notify))
+    if not attached:
+        await ws.close(code=4403)
+        return
+
+    async def receive():
+        while True:
+            msg = await ws.receive()
+            if msg["type"] == "websocket.disconnect":
+                return
+            value = msg.get("text") or ""
+            count = value[4:]
+            if (not value.startswith("ack ") or not 1 <= len(count) <= 16
+                    or not count.isascii() or not count.isdecimal()
+                    or not session.channel.acknowledge(int(count))):
+                raise ValueError("Invalid input acknowledgement")
+
+    async def send():
+        heartbeat = loop.time()
+        while True:
+            changed.clear()
+            packet = session.channel.next_packet()
+            if packet is not None:
+                await ws.send_text(packet.hex())
+                heartbeat = loop.time() + 0.2
+                continue
+            delay = heartbeat - loop.time()
+            if delay <= 0:
+                await ws.send_text("ping")
+                heartbeat = loop.time() + 0.2
+            else:
+                try:
+                    await asyncio.wait_for(changed.wait(), delay)
+                except TimeoutError:
+                    pass
+
+    tasks = []
+    reason = "socket closed"
+    code = 1000
+    try:
+        await asyncio.wait_for(ws.accept(), session.channel.ACK_SECONDS)
+        tasks = [asyncio.create_task(work()) for work in (receive, send, ended.wait)]
+        done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+        for task in done:
+            task.result()
+    except (WebSocketDisconnect, OSError):
+        pass
+    except (RuntimeError, TimeoutError, ValueError):
+        reason = "input socket interrupted"
+        code = 1008
+    finally:
+        with _guard:
+            _finish(session, reason)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+        with suppress(WebSocketDisconnect, RuntimeError, OSError, TimeoutError):
+            await asyncio.wait_for(ws.close(code=code), 1)
+
+
 ROUTES = [
+    WebSocketRoute("/api/v1/connect/input/ws", input_ws),
     Route("/api/v1/connect/input/start", start, methods=["POST"]),
     Route("/api/v1/connect/input/stop", stop, methods=["POST"]),
     Route("/api/v1/connect/input/ready", ready, methods=["POST"]),

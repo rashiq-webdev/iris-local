@@ -69,11 +69,11 @@ class InputShareTests(unittest.TestCase):
         self.assertEqual(share.motion(1, 2, 251), ())
         self.assertEqual(share.motion(5, 6, 260), ())
         self.assertEqual(share.poll(266), ())
-        self.assertEqual(c.unpack_event(share.poll(267)[0]), (2, c.Kind.MOVE, 5, 6))
+        self.assertEqual(c.unpack_event(share.poll(267)[0]), (1, c.Kind.MOVE, 5, 6))  # moves keep the discrete sequence
         self.assertEqual(share.motion(8, 9, 268), ())
         frames = share.input(c.Kind.BUTTON, 1, 1, 268)
         self.assertEqual(list(map(c.unpack_event, frames)),
-                         [(3, c.Kind.MOVE, 8, 9), (4, c.Kind.BUTTON, 1, 1)])
+                         [(1, c.Kind.MOVE, 8, 9), (2, c.Kind.BUTTON, 1, 1)])
         self.assertEqual(share.poll(500), ())
 
     def test_stop_is_immediate_and_terminal(self):
@@ -140,7 +140,7 @@ class ReceiverTests(unittest.TestCase):
         self.assertTrue(self.receiver.closed)
 
     def test_protocol_errors_close_before_dispatch(self):
-        for frame in (c.pack_event(1, c.Kind.MOVE), c.pack_event(3, c.Kind.MOVE),
+        for frame in (c.pack_event(3, c.Kind.MOVE),  # a move at the current sequence (1) is valid now: coalescible
                       c.pack_event(2, c.Kind.MOVE, 21, 40), b"truncated!",
                       bytes.fromhex("00000002 02 0004 0002")):
             with self.subTest(frame=frame):

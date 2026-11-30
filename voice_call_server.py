@@ -843,13 +843,13 @@ def build_app():
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, live_voice, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[cors], routes=[
-        *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *files.routes(), *mirror.routes(),
+        *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *live_voice.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
         Route("/push/key", push.push_key), Route("/push/subscribe", push.push_subscribe, methods=["POST"]),
@@ -1053,6 +1053,12 @@ def main():
             connect_clipboard.start_watch()  # only if some device gets the PC's copies by itself (C7)
         except Exception as error:  # noqa: BLE001
             state.audit("connect_clipboard", "watch_failed", {"error": str(error)[:200]})
+        try:
+            from jarvis_core import livekit_server
+
+            livekit_server.supervisor.start()  # Jarvis Live: does nothing unless the owner turned it on
+        except Exception as error:  # noqa: BLE001
+            state.audit("jarvis_live", "start_failed", {"error": str(error)[:200]})
         from jarvis_server import input_share
 
         input_share.bind_emergency_hotkey(None if args.background else emergency_hotkey_probe)

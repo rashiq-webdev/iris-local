@@ -123,4 +123,4 @@ class ReadyTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.post("ready", data, "key-a"), (200, {"ok": True}))
         self.assertEqual(input_share._reply(session, ["ready", "1200", "800"]), b"arm 240 8192\n")
         self.assertIs(session.pause, server.assistant.emergency_stop)
-        self.channel.send.assert_called_with("ready", version=1, local=[1200, 800], remote=[240, 8192])
+        self.channel.expect_socket.assert_called_once_with()  # negotiation now waits for the phone's input socket (o1)

@@ -36,3 +36,17 @@ Use `--list <private-list>` to override the privacy scanner's default list. The 
 | Version, checksums and privacy | Confirm all versions match `VERSION`. Compare every candidate file against `SHA256SUMS.txt`. Run `scripts/check_release_privacy.py` on the candidate, generated metadata and unpacked Desktop payload. Require zero findings. | |
 | Licences | Confirm `LICENSE`, `NOTICE` and applicable third-party notices are present. Review what actually ships against [Open-source readiness](OPEN_SOURCE_READINESS.md), including model and binary redistribution terms. | |
 | Untested coverage | Record any unrun OS or device combinations, previous-version upgrades, Google Play delivery from the AAB and untested update-feed paths. Mark any gaps that block approval. | |
+
+## Signed Android acceptance build (2026-11-30, commit 86b9786, not published)
+
+`scripts/build-release.ps1 -SkipDesktop`: release APK and AAB built without a PC address, signed with the Jarvis
+release key, signature verified with apksigner (Signer #1: CN=Jarvis, O=Jarvis open-source project), privacy scan
+0 findings (11 private values). Local build only - checksums of these files (a release would be rebuilt from its tag):
+
+| File | Size (bytes) | SHA-256 |
+|---|---|---|
+| app-release.apk | 49240050 | 78a77f667ff33180eb500b7df269cae840008217d40139609ff9fab9fc640bc6 |
+| app-release.aab | 42248266 | 8da36b6c112b51827efaafabf9a12de76d10a8e301258a28a5d9c138b18b496e |
+
+Not yet done for a release: install of the signed APK on a phone without the debug build (signature change requires
+uninstalling the debug app first: owner's choice), Windows Sandbox clean install (Sandbox must be enabled by the owner).

@@ -42,6 +42,8 @@ DEFAULTS = {
     # large Mixture-of-Experts models). Off until benchmarked on the PC; never a fallback for anything.
     "deep_brain": "off",
     "colibri_url": "http://127.0.0.1:11437",
+    # Jarvis Live (self-hosted LiveKit voice calls, proof of concept): off until the owner turns it on.
+    "jarvis_live": False,
     "colibri_model": "",
     "colibri_dir": "",
     "colibri_model_dir": "",

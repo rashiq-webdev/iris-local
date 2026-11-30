@@ -29,6 +29,13 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okio.ByteString
 import org.json.JSONObject
 
 internal data class InputDisplay(val width: Int, val height: Int, val densityDpi: Int, val rotation: Int) {
@@ -88,7 +95,8 @@ internal class InputReceiver(
         poll(now)
         if (closed) return null
         val f = InputFrame.decode(hex)
-        if (f == null || f.seq != sequence + 1 || f.kind == 5) {
+        val expected = if (f?.kind == 1) maxOf(1L, sequence) else sequence + 1
+        if (f == null || f.seq != expected || f.kind == 5) {
             close()
             return null
         }
@@ -106,13 +114,16 @@ internal class InputReceiver(
     }
 }
 
-/** The feed hands off one frame at a time. The main thread owns the session, cursor and Stop action. */
+/** The main thread owns socket identity, applied packet count, cursor and Stop action. */
 internal class InputShare(private val context: Context, private val running: () -> Boolean) {
     companion object {
         const val STOP = "com.jarvis.local.STOP_INPUT_SHARE"
         private const val CHANNEL = "input_share"
         private const val TAG = "jarvis-shared-input"
         private const val MAX_AGE_MS = 1_000L
+        private const val SOCKET_TIMEOUT_MS = 1_500L
+        private val client = OkHttpClient.Builder().followRedirects(false)
+            .followSslRedirects(false).retryOnConnectionFailure(false).build()
     }
 
     private val main = Handler(Looper.getMainLooper())
@@ -132,7 +143,10 @@ internal class InputShare(private val context: Context, private val running: () 
     private var addedWindowsFlag = false
     private lateinit var screen: InputDisplay
     private var readyRequest: Job? = null
-    private var ready = false
+    private var socket: WebSocket? = null
+    private var receivedAt = 0L
+    private var ackAt = 0L
+    private var appliedPackets = 0L
     private var x = 0
     private var y = 0
     private var down: Press? = null
@@ -142,10 +156,16 @@ internal class InputShare(private val context: Context, private val running: () 
         override fun run() {
             val active = receiver ?: return
             try {
-                active.poll(SystemClock.elapsedRealtime())
+                val now = SystemClock.elapsedRealtime()
+                active.poll(now)
                 if (!active.closed) {
-                    if (!permitted() || !visible()) stop()
-                    else if (readyRequest == null) reportReady(requireNotNull(session), active)
+                    val ws = socket
+                    when {
+                        !permitted() || !visible() -> stop()
+                        ws != null && now - receivedAt >= SOCKET_TIMEOUT_MS -> stop()
+                        ws != null && now - ackAt >= 200 -> acknowledge(ws, now)
+                        readyRequest == null -> reportReady(requireNotNull(session), active)
+                    }
                 }
             } catch (_: RuntimeException) { stop() }
             if (receiver != null) main.postDelayed(this, 100)
@@ -156,46 +176,21 @@ internal class InputShare(private val context: Context, private val running: () 
         val id = (command.opt("session") as? String)?.takeIf { it.isNotBlank() } ?: return
         val op = command.optString("op")
         diag("feed op=$op session=${id.take(6)} age=${SystemClock.elapsedRealtime() - received}ms running=${running()}")
-        val accept = withContext(Dispatchers.Main.immediate) {
-            when (op) {
-                "start" -> {
-                    if (id == lastStart) return@withContext false
-                    stop()
-                    lastStart = id
-                    if (running() && fresh(received)) {
-                        try {
-                            open(id)
-                        } catch (_: RuntimeException) {
-                            stop()
-                        }
+        withContext(Dispatchers.Main.immediate) {
+            if (op == "start") {
+                if (id == lastStart) return@withContext
+                stop()
+                lastStart = id
+                if (running() && fresh(received)) {
+                    try {
+                        open(id)
+                    } catch (_: RuntimeException) {
+                        stop()
                     }
                 }
-                "ready" -> return@withContext false // The PC announces negotiation on the feed.
-                "frames" -> Unit
-                else -> { stop(id); return@withContext false }
+            } else {
+                stop(id)
             }
-            session == id && ready
-        }
-        if (!accept) return
-        val frames = command.optJSONArray("frames")
-        if (frames == null) {
-            if (op == "frames" || command.has("frames")) withContext(Dispatchers.Main.immediate) { stop(id) }
-            return
-        }
-        for (index in 0 until frames.length()) {
-            val live = withContext(Dispatchers.Main.immediate) {
-                if (id != session) return@withContext false
-                if (!fresh(received) || !permitted() || !visible()) {
-                    diag("frame refused: fresh=${fresh(received)} permitted=${permitted()} visible=${visible()}")
-                    stop()
-                    return@withContext false
-                }
-                val event = receiver?.accept(frames.opt(index) as? String, SystemClock.elapsedRealtime())
-                    ?: return@withContext false
-                apply(event)
-                session == id
-            }
-            if (!live) break
         }
     }
 
@@ -204,22 +199,88 @@ internal class InputShare(private val context: Context, private val running: () 
 
     private fun fresh(received: Long) = SystemClock.elapsedRealtime() - received in 0 until MAX_AGE_MS
 
+    private fun acknowledge(ws: WebSocket, now: Long) {
+        if (ws.send("ack $appliedPackets")) ackAt = now else stop()
+    }
+
+    private fun openSocket(id: String, key: String) {
+        val base = Jarvis.base.toHttpUrl()
+        require(base.isHttps)
+        val url = base.newBuilder().addPathSegments("api/v1/connect/input/ws")
+            .addQueryParameter("session", id).build()
+        val request = Request.Builder().url(url).header("X-Jarvis-Device", key).build()
+        receivedAt = SystemClock.elapsedRealtime()
+        ackAt = receivedAt
+        appliedPackets = 0
+        socket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                val arrived = SystemClock.elapsedRealtime()
+                main.post {
+                    if (socket !== webSocket) return@post
+                    try {
+                        packet(webSocket, text, arrived)
+                    } catch (_: RuntimeException) {
+                        stop()
+                    }
+                }
+            }
+
+            private fun lost(ws: WebSocket) {
+                main.post { if (socket === ws) stop() }
+            }
+
+            override fun onClosing(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket)
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = lost(webSocket)
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = lost(webSocket)
+            override fun onMessage(webSocket: WebSocket, bytes: ByteString) = lost(webSocket)
+        })
+    }
+
+    private fun packet(ws: WebSocket, text: String, arrived: Long) {
+        val now = SystemClock.elapsedRealtime()
+        if (now - receivedAt >= SOCKET_TIMEOUT_MS || !fresh(arrived) || !permitted() || !visible()) {
+            stop()
+            return
+        }
+        receivedAt = arrived
+        if (text == "ping") return
+        if (text.length != 18 && text.length != 36) {
+            stop()
+            return
+        }
+        for (frame in text.chunked(18)) {
+            if (!fresh(arrived) || !permitted() || !visible()) {
+                stop()
+                return
+            }
+            val event = receiver?.accept(frame, SystemClock.elapsedRealtime()) ?: return
+            apply(event)
+            if (socket !== ws) return
+        }
+        appliedPackets++
+        acknowledge(ws, SystemClock.elapsedRealtime())
+    }
+
     private fun reportReady(id: String, active: InputReceiver) {
         val body = screen.readyBody(id)
         readyRequest = CoroutineScope(Dispatchers.IO).launch {
-            val accepted = try {
+            val acceptedKey = try {
                 val key = requireNotNull(Jarvis.deviceKey(context)?.takeIf { it.isNotBlank() })
                 val reply = Jarvis.call("/api/v1/connect/input/ready", "POST",
                     JSONObject(body).toString().toByteArray(Charsets.UTF_8),
                     deviceKey = key, timeoutMs = 5_000)
-                reply.status in 200..299 && JSONObject(reply.body).opt("ok") == true
+                key.takeIf { reply.status in 200..299 && JSONObject(reply.body).opt("ok") == true }
             } catch (_: Exception) {
-                false
+                null
             }
             withContext(Dispatchers.Main.immediate) {
                 if (receiver === active) {
-                    diag("ready report accepted=$accepted")
-                    if (accepted) ready = true else stop()
+                    try {
+                        if (acceptedKey != null && permitted() && visible()) openSocket(id, acceptedKey)
+                        else stop()
+                    } catch (_: RuntimeException) {
+                        stop()
+                    }
                 }
             }
         }
@@ -311,7 +372,8 @@ internal class InputShare(private val context: Context, private val running: () 
         diag("released session=${session?.take(6)}")
         readyRequest?.cancel()
         readyRequest = null
-        ready = false
+        socket?.cancel()
+        socket = null
         receiver = null
         session = null
         down = null

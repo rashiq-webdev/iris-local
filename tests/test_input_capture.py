@@ -62,8 +62,9 @@ class CaptureTests(unittest.TestCase):
         server._run_capture(self.session)
         self.child.stdin.write.assert_called_once_with(b"arm 10 10\n")
         self.assertEqual(self.spawn.call_args.kwargs["creationflags"], 0x08000000)
-        self.assertEqual(self.session.channel.send.call_args_list[-1].kwargs["frames"],
-                         [ci.pack_event(2, ci.Kind.KEY, 4, 1).hex()])
+        # Frames go out on the input socket now (o1): the key after the entry move is sequence 2.
+        self.assertEqual(list(self.session.channel.send_frames.call_args_list[-1].args[0]),
+                         [ci.pack_event(2, ci.Kind.KEY, 4, 1)])
         self.session.channel.close.assert_called_once_with((ci.pack_event(3, ci.Kind.RELEASE),))
         self.pause.assert_called_once_with()
         self.assertIsNone(server._active)
@@ -87,5 +88,5 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(server.receiver_ready("phone", self.session.id, 1))
         server._run_capture(self.session)
         self.child.stdin.write.assert_called_once_with(b"arm 1080 1920\n")
-        self.assertEqual(self.session.channel.send.call_count, 1)
+        self.session.channel.send_frames.assert_not_called()  # the stale entry is never forwarded
         self.assertIsNone(server._active)

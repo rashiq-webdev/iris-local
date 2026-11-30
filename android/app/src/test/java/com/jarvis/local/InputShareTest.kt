@@ -37,6 +37,19 @@ class InputShareTest {
         }
     }
 
+    @Test fun absoluteMovesShareTheCurrentDiscreteSequence() {
+        var releases = 0
+        val receiver = InputReceiver(10, 10) { releases++ }
+        assertEquals(8, receiver.accept("000000010100080000", 0)?.a)
+        assertEquals(4, receiver.accept("000000010100040003", 17)?.a)
+        assertEquals(2L, receiver.accept("000000020300010001", 18)?.seq)
+        assertEquals(9, receiver.accept("000000020100090000", 35)?.a)
+        assertEquals(3L, receiver.accept("000000030300010000", 36)?.seq)
+        assertNull(receiver.accept("000000050200040001", 37))
+        assertTrue(receiver.closed)
+        assertEquals(1, releases)
+    }
+
     @Test fun requiresAnEntryMoveInsideBothPixelBounds() {
         for (frame in listOf("000000020100000000", "000000010200040001", "0000000101000a0000", "00000001010000000a")) {
             val receiver = InputReceiver(10, 10) {}
@@ -62,19 +75,19 @@ class InputShareTest {
     }
 
     @Test fun burstLimitRefillAndUnbudgetedRelease() {
-        fun move(seq: Int) = seq.toString(16).padStart(8, '0') + "0100000000"
+        val move = "000000010100000000"
         fun burst(): InputReceiver {
             val receiver = InputReceiver(1, 1) {}
-            for (seq in 1..32) assertEquals(seq.toLong(), receiver.accept(move(seq), 0)?.seq)
+            repeat(32) { assertEquals(1L, receiver.accept(move, 0)?.seq) }
             return receiver
         }
         val full = burst()
-        assertNull(full.accept(move(33), 8))
+        assertNull(full.accept(move, 8))
         assertTrue(full.closed)
         val refilled = burst()
-        assertEquals(33L, refilled.accept(move(33), 9)?.seq)
+        assertEquals(1L, refilled.accept(move, 9)?.seq)
         val released = burst()
-        assertNull(released.accept("000000210500000000", 0))
+        assertNull(released.accept("000000020500000000", 0))
         assertTrue(released.closed)
     }
 }

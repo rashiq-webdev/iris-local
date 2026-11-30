@@ -1,0 +1,273 @@
+"""Supervise the owner's native LiveKit server. Importing this module starts no process."""
+import csv
+import http.client
+import ipaddress
+import json
+import logging
+import os
+import re
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from dataclasses import dataclass
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
+
+from . import livekit_tokens, state
+
+
+def enabled():
+    return state.load_settings().get("jarvis_live") is True
+
+
+def _run(command, **kwargs):
+    return subprocess.run(command, check=True, capture_output=True, text=True, timeout=5,
+                          creationflags=subprocess.CREATE_NO_WINDOW, **kwargs)
+
+
+def node_ip():
+    """Ask Tailscale for this node's IPv4 address when configuring the server."""
+    exe = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tailscale" / "tailscale.exe"
+    try:
+        result = _run([str(exe), "ip", "-4"])
+        ip = ipaddress.IPv4Address(result.stdout.strip())
+        if ip in ipaddress.IPv4Network("100.64.0.0/10"):
+            return str(ip)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return "127.0.0.1"
+
+
+def _owner_sid():
+    system = Path(os.environ["SystemRoot"]) / "System32"
+    row = _run([str(system / "whoami.exe"), "/user", "/fo", "csv", "/nh"]).stdout
+    sid = next(csv.reader([row.strip()]))[-1]
+    if not re.fullmatch(r"S-1-(?:\d+-)*\d+", sid):
+        raise RuntimeError("Cannot identify the LiveKit file owner.")
+    return sid
+
+
+def _private_write(path, value, sid):
+    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".livekit-")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
+            icacls = str(Path(os.environ["SystemRoot"]) / "System32" / "icacls.exe")
+            _run([icacls, temporary, "/reset"])
+            _run([icacls, temporary, "/inheritance:r", "/grant:r", "*" + sid + ":F"])
+            out.write(value)
+            out.flush()
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+@dataclass(frozen=True, repr=False)
+class Config:
+    address: str
+    key: str
+    secret: str
+    agent: str
+
+
+def prepare(folder):
+    import yaml  # already required by the main venv's huggingface-hub
+
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "livekit.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8-sig")) if path.exists() else {}
+    if not isinstance(data, dict):
+        raise ValueError("Invalid LiveKit configuration.")
+    keys = data.get("keys")
+    if keys is None or keys == {}:
+        keys = {secrets.token_urlsafe(18): secrets.token_urlsafe(48)}
+    if not isinstance(keys, dict) or len(keys) != 1:
+        raise ValueError("Expected one LiveKit API key.")
+    key, secret = next(iter(keys.items()))
+    if not all(isinstance(item, str) and item.strip() for item in (key, secret)):
+        raise ValueError("Invalid LiveKit credentials.")
+    address = node_ip()
+    data.update(port=7880, keys=keys, bind_addresses=list(dict.fromkeys(("127.0.0.1", address))))
+    rtc = data.setdefault("rtc", {})
+    if not isinstance(rtc, dict):
+        raise ValueError("Invalid LiveKit RTC configuration.")
+    rtc.update(node_ip=address, use_external_ip=False, tcp_port=7881, port_range_start=50100, port_range_end=50200)
+    agent_path = folder / "agent-token"
+    agent = agent_path.read_text(encoding="ascii").strip() if agent_path.exists() else secrets.token_urlsafe(32)
+    if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", agent):
+        raise ValueError("Invalid local LiveKit agent token.")
+    sid = _owner_sid()
+    _private_write(path, yaml.safe_dump(data, sort_keys=False), sid)
+    _private_write(agent_path, agent + "\n", sid)
+    return Config(address, key, secret, agent)
+
+
+def _http(method, path, body=None, headers=None):
+    conn = http.client.HTTPConnection("127.0.0.1", 7880, timeout=2)
+    try:
+        conn.request(method, path, body=body, headers=headers or {})
+        response = conn.getresponse()
+        return response.status, response.read(4096)
+    finally:
+        conn.close()
+
+
+def healthy():
+    try:
+        status, body = _http("GET", "/")
+        return status == 200 and body.strip() == b"OK"
+    except (OSError, http.client.HTTPException):
+        return False
+
+
+AGENT_NAME = "jarvis-live"  # jarvis_live/agent.py registers this name
+
+
+def create_session(config, identity, phone):
+    if phone and config.address == "127.0.0.1":
+        raise ValueError("Tailscale is unavailable.")
+    room = "jarvis-live-" + secrets.token_hex(16)
+    body = json.dumps({"name": room, "empty_timeout": 60, "max_participants": 2}).encode()
+    admin = livekit_tokens.creation_token(config.key, config.secret)
+    status, _ = _http("POST", "/twirp/livekit.RoomService/CreateRoom", body,
+                      {"Content-Type": "application/json", "Authorization": "Bearer " + admin})
+    if status != 200:
+        raise RuntimeError("LiveKit could not create the room.")
+    # Send the Jarvis Live agent (registered as "jarvis-live") into this private room.
+    dispatch = json.dumps({"agent_name": AGENT_NAME, "room": room}).encode()
+    status, _ = _http("POST", "/twirp/livekit.AgentDispatchService/CreateDispatch", dispatch,
+                      {"Content-Type": "application/json",
+                       "Authorization": "Bearer " + livekit_tokens.dispatch_token(config.key, config.secret, room)})
+    if status != 200:
+        raise RuntimeError("LiveKit could not dispatch the Jarvis Live agent.")
+    token = livekit_tokens.room_token(config.key, config.secret, room, identity, "Phone" if phone else "Desktop")
+    address = config.address if phone else "127.0.0.1"
+    return {"url": f"ws://{address}:7880", "token": token}
+
+
+# A windowless parent cannot directly send Ctrl+C to a child in a different console.
+_SIGNAL_CHILD = (
+    "import ctypes, sys, time\n"
+    "k = ctypes.windll.kernel32\n"
+    "k.FreeConsole()\n"
+    "if not k.AttachConsole(int(sys.argv[1])): sys.exit(1)\n"
+    "if not k.SetConsoleCtrlHandler(None, True): sys.exit(1)\n"
+    "if not k.GenerateConsoleCtrlEvent(0, 0): sys.exit(1)\n"
+    "time.sleep(0.1)\n"
+)
+
+
+def _stop_child(child):
+    if child.poll() is not None:
+        return
+    try:
+        _run([sys.executable, "-I", "-c", _SIGNAL_CHILD, str(child.pid)])
+        child.wait(timeout=8)
+    except (OSError, subprocess.SubprocessError):
+        if child.poll() is None:
+            child.terminate()
+        try:
+            child.wait(timeout=3)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+
+
+def _copy_log(pipe, handler):
+    try:
+        with pipe:
+            for line in pipe:
+                record = logging.LogRecord("livekit", logging.INFO, "", 0, line.rstrip(), (), None)
+                handler.emit(record)
+    finally:
+        handler.close()
+
+
+class Supervisor:
+    def __init__(self, root=None):
+        self.root = state.ROOT if root is None else root
+        self._thread = None
+        self._stop = threading.Event()
+        self._lifecycle = threading.Lock()
+        self._ready_lock = threading.Lock()
+        self._config = None
+
+    def snapshot(self):
+        with self._ready_lock:
+            return self._config
+
+    def _publish(self, config):
+        with self._ready_lock:
+            self._config = config
+
+    def start(self):
+        with self._lifecycle:
+            if not enabled() or (self._thread and self._thread.is_alive()):
+                return
+            self._stop.clear()
+            self._thread = threading.Thread(target=self._watch, name="livekit-supervisor", daemon=True)
+            self._thread.start()
+
+    def stop(self):
+        with self._lifecycle:
+            self._stop.set()
+            if self._thread:
+                self._thread.join()
+                self._thread = None
+
+    def _serve(self):
+        folder = self.root / "livekit"
+        exe = self.root / "engines" / "livekit-1.13.11" / "livekit-server.exe"
+        if self._stop.is_set() or not enabled() or healthy():
+            return False  # a listener already there belongs to someone else
+        config = prepare(folder)
+        handler = RotatingFileHandler(folder / "server.log", maxBytes=2**20, backupCount=3,
+                                      encoding="utf-8")
+        try:
+            child = subprocess.Popen([str(exe), "--config", str(folder / "livekit.yaml")],
+                                     creationflags=subprocess.CREATE_NO_WINDOW, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                     encoding="utf-8", errors="replace", cwd=folder)
+        except BaseException:
+            handler.close()
+            raise
+        reader = threading.Thread(target=_copy_log, args=(child.stdout, handler), daemon=True)
+        started = time.monotonic()
+        try:
+            reader.start()
+            while not self._stop.is_set() and enabled() and child.poll() is None:
+                if healthy():
+                    self._publish(config)
+                elif self.snapshot() is not None or time.monotonic() - started >= 15:
+                    break
+                self._stop.wait(1)
+        finally:
+            self._publish(None)
+            try:
+                _stop_child(child)
+            finally:
+                if reader.ident is not None:
+                    reader.join()
+                else:
+                    child.stdout.close()
+                    handler.close()
+        return time.monotonic() - started >= 30
+
+    def _watch(self):
+        delay = 1
+        while not self._stop.is_set() and enabled():
+            try:
+                stable = self._serve()
+            except Exception:
+                stable = False
+                state.audit("livekit", "server_unavailable", {})
+            if stable:
+                delay = 1
+            if self._stop.wait(delay):
+                break
+            delay = min(delay * 2, 30)
+
+
+supervisor = Supervisor()

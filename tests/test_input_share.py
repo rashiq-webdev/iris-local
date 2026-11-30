@@ -90,13 +90,15 @@ class InputSharingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((hello["type"], hello["op"], hello["session"]), ("input", "start", sid))
         screen = connect_input.Screen(20, 10)
         self.assertFalse(input_share.negotiate("other", sid, 1, screen, screen))
+        channel = device_commands._inputs["phone"]  # the phone's input socket attaches first (o1)
+        channel.expect_socket()
+        self.assertTrue(channel.attach(lambda: None))
         self.assertTrue(input_share.negotiate("phone", sid, 1, screen, screen))
         with patch.object(input_share, "_millis", side_effect=[0, 250, 251]):
             self.assertTrue(input_share.capture(sid, "local_point", 19, 3))
             self.assertTrue(input_share.capture(sid, "local_point", 19, 3))
-            ready, moves = device_commands.take("phone")
-            self.assertEqual(ready["op"], "ready")
-            self.assertEqual(bytes.fromhex(moves["frames"][0]), connect_input.pack_event(1, 1, 0, 3))
+            # Since o1 "ready" and the frames travel on the input socket (tests/test_input_socket.py), not the feed.
+            self.assertEqual(device_commands.take("phone"), [])
             self.assertTrue(input_share.capture(sid, "input", connect_input.Kind.KEY, 4, 1))
         self.paused.return_value = True
         input_share.emergency_stop()

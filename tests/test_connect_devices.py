@@ -143,6 +143,7 @@ class EnforcementTests(IsolatedState):
             "/screen", "/screen/stream", "/screen/ws",       # check screen.view inside
             "/screen/video",                                 # checks screen.view inside (and again every 2 s)
             "/api/v1/connect/audio",                         # C13: authorize(connect.audio.listen) + pc_audio grant inside
+            "/api/v1/connect/input/ws",                      # C11: authorize(connect.input.ready) + the session's own device inside
             "/app/events",                                   # checks assistant inside
             "/app/login", "/app/devices", "/app/download",   # pairing, the device's own settings, the APK
             "/app/connect-info",                             # the device's own connection details and key state

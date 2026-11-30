@@ -8,7 +8,7 @@ from collections import deque
 import threading
 import time
 
-from . import app_devices, state
+from . import app_devices, connect_input, state
 
 # kind -> (grant the device needs at delivery, seconds the command stays valid)
 KINDS = {
@@ -43,7 +43,10 @@ _inputs = {}
 
 
 class InputChannel:
-    """A target's live feed for one local start. Losing a batch invalidates the stream."""
+    """Feed lifecycle messages and an application-acknowledged socket for one local start."""
+
+    WINDOW = 4  # Four ordinary moves in flight and one replaceable position (~85 ms at 60 Hz).
+    ACK_SECONDS = 1.5
 
     def __init__(self, device, session):
         self.device = device
@@ -52,6 +55,15 @@ class InputChannel:
         self.pending = []
         self.deadline = 0
         self.closed = False
+        self.notify = None
+        self.ack_deadline = None
+        self.move = None
+        # Each discrete transition retains the absolute position it needs.
+        self.transitions = deque()
+        # Deadlines stay live until the phone acknowledges application.
+        self.inflight = deque()
+        self.sent = 0
+        self.acked = 0
         self.failed = False
         with _lock:
             for target, old in tuple(_inputs.items()):
@@ -70,6 +82,10 @@ class InputChannel:
                 and (not self.pending or time.monotonic() < self.deadline)):
             return False
         now = time.monotonic()
+        if ((self.ack_deadline is not None and now >= self.ack_deadline)
+                or (self.transitions and now >= self.transitions[0][0])
+                or any(due is not None and now >= due for due in self.inflight)):
+            return False
         if fresh or now >= getattr(self, "_checked_until", 0.0):
             # Grant, presence, pause and safe mode: re-checked every 250 ms instead of on every input event (100+
             # a second), which made the server fall behind and end sessions (hardware test 2026-11-30).
@@ -82,6 +98,72 @@ class InputChannel:
         with _lock:
             return self._ready()
 
+    def expect_socket(self):
+        with _lock:
+            self.ack_deadline = time.monotonic() + self.ACK_SECONDS
+
+    def attach(self, notify):
+        with _lock:
+            if self.notify is not None or self.ack_deadline is None or not self._ready(fresh=True):
+                return False
+            self.notify = notify
+            self.ack_deadline = time.monotonic() + self.ACK_SECONDS
+            return True
+
+    def send_frames(self, frames):
+        with _lock:
+            if self.notify is None or not self._ready():
+                return False
+            due = time.monotonic() + KINDS["input"][1]
+            for frame in frames:
+                if connect_input.unpack_event(frame)[1] == connect_input.Kind.MOVE:
+                    self.move = frame
+                else:
+                    packet = (self.move or b"") + frame
+                    self.transitions.append((due, packet))
+                    self.move = None
+            self.notify()
+            return True
+
+    def next_packet(self):
+        """One or two nine-byte frames. Only the socket writer reserves packets."""
+        with _lock:
+            if not self._ready():
+                raise ValueError("Input channel ended")
+            if len(self.inflight) >= self.WINDOW:
+                return None
+            if self.transitions:
+                due, packet = self.transitions.popleft()
+            elif self.move is not None:
+                due, packet = None, self.move
+                self.move = None
+            else:
+                return None
+            self.inflight.append(due)
+            self.sent += 1
+            return packet
+
+    def acknowledge(self, number):
+        with _lock:
+            if (not self._ready() or self.notify is None
+                    or not self.acked <= number <= self.sent):
+                return False
+            if number > self.acked:
+                for _ in range(number - self.acked):
+                    self.inflight.popleft()
+                self.acked = number
+                self.notify()
+            self.ack_deadline = time.monotonic() + self.ACK_SECONDS
+            return True
+
+    def _close_socket(self):
+        self.transitions.clear()
+        self.inflight.clear()
+        self.move = None
+        if self.notify is not None:
+            self.notify()
+            self.notify = None
+
     def _append(self, op, data):
         if not self.pending:
             self.deadline = time.monotonic() + KINDS["input"][1]
@@ -89,6 +171,8 @@ class InputChannel:
 
     def send(self, op, **data):
         with _lock:
+            if op != "start":
+                raise ValueError("Only start opens an input feed session.")
             if not self._ready() or len(self.pending) >= MAX_PER_DEVICE:
                 self.failed = True
                 self.pending.clear()
@@ -102,6 +186,7 @@ class InputChannel:
             if self.closed or _inputs.get(self.device) is not self:
                 return
             self.closed = True
+            self._close_socket()
             self.pending.clear()
             if not self._eligible():
                 del _inputs[self.device]

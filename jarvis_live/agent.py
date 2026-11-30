@@ -1,0 +1,437 @@
+"""Local LiveKit worker. The helper functions can be imported without LiveKit."""
+
+import asyncio
+import json
+import logging
+import os
+import re
+import sys
+import time
+from contextlib import aclosing
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from uuid import uuid4
+
+try:  # LiveKit plugins must be registered on the main thread at import (the main test suite runs without LiveKit)
+    from livekit.plugins import silero
+except ImportError:
+    silero = None
+
+
+LOG = logging.getLogger("jarvis_live.timing")
+ROOT = "http://127.0.0.1:8765/api/v1"
+BOUNDARY = re.compile(r'''[.!?…。！？]+["'”’)]*(?=\s)|\n+''')
+COMMANDS = {
+    "stop": "stop", "wait": "stop", "end the call": "leave",
+    "speak in tamil": "ta", "switch to tamil": "ta",
+    "speak in english": "en", "switch to english": "en",
+    "தமிழில் பேசு": "ta", "ஆங்கிலத்தில் பேசு": "en",
+}
+
+
+def detect_command(text):
+    words = " ".join(text.casefold().strip(" \t\r\n.!?,…。！？").split())
+    return COMMANDS.get(words)
+
+
+def split_sentences(text, *, final=False):
+    """Return completed sentences and an untouched tail across token boundaries."""
+    result = []
+    start = 0
+    for match in BOUNDARY.finditer(text):
+        sentence = text[start:match.end()].strip()
+        if sentence:
+            result.append(sentence)
+        start = match.end()
+    tail = text[start:]
+    if final and tail.strip():
+        result.append(tail.strip())
+    return result, "" if final else tail
+
+
+def parse_event(line):
+    """Parse one framed NDJSON line. Exceptions never contain server text."""
+    if not line.strip():
+        return None
+    try:
+        obj = json.loads(line)
+    except (ValueError, UnicodeError):
+        raise ValueError("Invalid Jarvis NDJSON") from None
+    if isinstance(obj, dict):
+        kind = obj.get("type")
+        if kind in ("reset", "error"):
+            return kind, ""
+        for event, key in (("text", "text"), ("done", "reply")):
+            if kind == event and isinstance(obj.get(key), str):
+                return kind, obj[key]
+    raise ValueError("Invalid Jarvis stream event")
+
+
+class ReplyDraft:
+    def __init__(self):
+        self.text = ""
+
+    def apply(self, event):
+        """Return (clear previous output, append this text)."""
+        kind, value = event
+        if kind == "error":
+            raise RuntimeError("Jarvis could not complete the turn")
+        if kind == "text":
+            self.text += value
+            return False, value
+        if kind == "reset":
+            self.text = ""
+            return True, ""
+        previous = self.text
+        self.text = value  # done.reply is authoritative, including a done-only reply
+        if value.startswith(previous):
+            return False, value[len(previous):]
+        return True, value
+
+
+def runtime_dir():
+    return Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal" / "livekit"
+
+
+def chat_body(text, lang):
+    body = {"text": text, "lang": lang, "speak": False, "spoken": True}
+    deep = re.fullmatch(r"(?:ask deep|use deep)\s*[:,]?\s+(.+)", text, re.I | re.S)
+    if deep:
+        body.update(text=deep[1].strip(), brain="deep")
+    return body
+
+
+@dataclass
+class Turn:
+    id: str = field(default_factory=lambda: uuid4().hex)
+    stt_done: float | None = None
+    token: float | None = None
+    audio: bool = False
+    speech_id: str = field(default_factory=lambda: uuid4().hex)
+
+    def metric(self, name, start, end):
+        if start is not None and end is not None and end >= start:
+            LOG.info("turn=%s %s_ms=%.0f", self.id, name, (end - start) * 1000)
+
+
+async def entrypoint(ctx):
+    import aiohttp
+    from livekit import rtc
+    from livekit.agents import Agent, AgentSession, StopResponse, llm, stt, tts
+    from livekit.agents.types import DEFAULT_API_CONNECT_OPTIONS
+    from livekit.agents.voice import room_io
+
+    # Read once per job. A new call picks up a rotated server-issued bearer.
+    bearer = (runtime_dir() / "agent-token").read_text(encoding="utf-8-sig").strip()
+    if not bearer or any(c.isspace() for c in bearer):
+        raise RuntimeError("Invalid Live agent token")
+    http = aiohttp.ClientSession(
+        timeout=aiohttp.ClientTimeout(total=120, sock_connect=3),
+        headers={"Authorization": "Bearer " + bearer, "X-Jarvis-Live-Session": uuid4().hex},
+        trust_env=False,
+    )
+    lang = "en"
+    current = Turn()
+    speech_epoch = 0
+    revisions = {}
+    pending = set()
+
+    def post(path, **kwargs):
+        return http.post(ROOT + path, allow_redirects=False, **kwargs)
+
+    desktop = {"session": None}
+
+    async def desktop_session():
+        """The brain is called as Jarvis Desktop (this proof of concept takes calls started on this PC only: the
+        caller is the owner at the PC). The agent's own token only reaches the speech endpoints."""
+        if desktop["session"] is None:
+            token = (runtime_dir().parent / "local-hud-token").read_text(encoding="utf-8-sig").strip()
+            async with http.post(ROOT + "/session", json={"token": token}, allow_redirects=False,
+                                 headers={"Authorization": ""}) as res:
+                if res.status != 200:
+                    raise RuntimeError(f"Jarvis refused the desktop session (HTTP {res.status})")
+                desktop["session"] = (await res.json())["session"]
+        return desktop["session"]
+
+    def check(response):
+        if response.status != 200:
+            raise RuntimeError(f"Jarvis returned HTTP {response.status}")
+
+    async def cancel_tts(speech_id):
+        try:
+            async with post("/live/tts/cancel", json={"speech_id": speech_id}, timeout=2) as res:
+                check(res)
+        except (aiohttp.ClientError, TimeoutError, RuntimeError):
+            LOG.warning("Live TTS cancellation was not acknowledged")
+
+    def background(coro):
+        task = asyncio.create_task(coro)
+        pending.add(task)
+        task.add_done_callback(pending.discard)
+        return task
+
+    class Recognizer(stt.STT):
+        async def _recognize_impl(self, buffer, *, language=None, conn_options):
+            nonlocal current
+            frame = rtc.combine_audio_frames(buffer)
+            if frame.sample_rate != 16000 or frame.num_channels != 1:
+                raise RuntimeError("Expected mono 16 kHz room input")
+            turn = Turn()
+            selected = lang
+            async with post("/live/stt", params={"lang": selected}, data=frame.data.tobytes(),
+                            headers={"Content-Type": "application/octet-stream"}) as res:
+                check(res)
+                result = await res.json()
+            text = result["text"]
+            if not isinstance(text, str):
+                raise RuntimeError("Invalid Live STT response")
+            turn.stt_done = time.monotonic()
+            if text.strip() and not result.get("ignored"):
+                current = turn
+            else:
+                text = ""
+            return stt.SpeechEvent(type=stt.SpeechEventType.FINAL_TRANSCRIPT, request_id=turn.id,
+                                   alternatives=[stt.SpeechData(language=selected, text=text)])
+
+    class Brain(llm.LLM):
+        def chat(self, *, chat_ctx, tools=None, conn_options=DEFAULT_API_CONNECT_OPTIONS, **kwargs):
+            return Reply(self, chat_ctx=chat_ctx, tools=[], conn_options=conn_options)
+
+    class Reply(llm.LLMStream):
+        async def _run(self):
+            turn = current
+            item = next((i for i in reversed(self.chat_ctx.items)
+                         if isinstance(i, llm.ChatMessage) and i.role == "user"), None)
+            if item is None or not item.text_content:
+                return
+
+            def send(text="", reset=False):
+                if text and turn.token is None:
+                    turn.token = time.monotonic()
+                    turn.metric("stt_to_first_token", turn.stt_done, turn.token)
+                delta = llm.ChoiceDelta(role="assistant", content=text, extra={"reset": reset})
+                self._event_ch.send_nowait(llm.ChatChunk(id=turn.id, delta=delta))
+
+            draft = ReplyDraft()
+            brain = {"Authorization": "Bearer " + await desktop_session()}
+            async with post("/chat/stream", json=chat_body(item.text_content, lang), headers=brain) as res:
+                check(res)
+                async for line in res.content:  # aiohttp frames complete lines even across TCP reads
+                    event = parse_event(line)
+                    if event is None:
+                        continue
+                    reset, delta = draft.apply(event)
+                    if reset:
+                        send(reset=True)
+                    if delta:
+                        send(delta)
+                    if event[0] == "done":
+                        return
+            raise RuntimeError("Jarvis chat ended before done")
+
+    class Voice(tts.TTS):
+        def synthesize(self, text, *, conn_options=DEFAULT_API_CONNECT_OPTIONS):
+            return Audio(current, lang, tts=self, input_text=text, conn_options=conn_options)
+
+    class Audio(tts.ChunkedStream):
+        def __init__(self, turn, language, **kwargs):
+            self.turn = turn
+            self.language = language
+            super().__init__(**kwargs)
+
+        async def _run(self, output_emitter):
+            turn = self.turn
+            output_emitter.initialize(request_id=uuid4().hex, sample_rate=24000, num_channels=1,
+                                      mime_type="audio/pcm", frame_size_ms=20)
+            body = {"text": self.input_text, "lang": self.language, "speech_id": turn.speech_id}
+            try:
+                async with post("/live/tts", json=body) as res:
+                    check(res)
+                    if res.content_type not in ("audio/pcm", "audio/raw", "application/octet-stream"):
+                        raise RuntimeError("Expected raw Live TTS audio")
+                    size = 0
+                    async for chunk in res.content.iter_chunked(960):
+                        size += len(chunk)
+                        output_emitter.push(chunk)
+                    if not size or size % 2:
+                        raise RuntimeError("Incomplete Live TTS audio")
+            except asyncio.CancelledError:
+                await cancel_tts(turn.speech_id)
+                raise
+
+    class Assistant(Agent):
+        async def stt_node(self, audio, model_settings):
+            ended = None
+            async with aclosing(Agent.default.stt_node(self, audio, model_settings)) as events:
+                async for event in events:
+                    if event.type == stt.SpeechEventType.END_OF_SPEECH:
+                        ended = time.monotonic()
+                    elif event.type == stt.SpeechEventType.FINAL_TRANSCRIPT and ended is not None:
+                        current.metric("vad_end_to_stt", ended, current.stt_done)
+                        ended = None
+                    yield event
+
+        async def on_user_turn_completed(self, turn_ctx, new_message):
+            nonlocal lang
+            command = detect_command(new_message.text_content or "")
+            if command is None:
+                return
+            await self.session.interrupt()
+            if command == "leave":
+                ctx.shutdown("Call ended")
+            elif command in ("en", "ta"):
+                lang = command
+            raise StopResponse()
+
+        async def llm_node(self, chat_ctx, tools, model_settings):
+            turn, epoch = current, speech_epoch
+            stream = self.llm.chat(chat_ctx=chat_ctx)
+            transferred = False
+            emitted = False
+            try:
+                async for part in stream:
+                    if part.delta.extra["reset"]:
+                        if emitted:
+                            # An append-only speech handle cannot retract published tokens.
+                            # Stop its playout. The replacement owns this same HTTP stream.
+                            if current is not turn or epoch != speech_epoch:
+                                return
+                            stopped = self.session.interrupt()
+                            task = background(self.finish_revision(stream, stopped, turn, epoch))
+                            revisions[task] = stream
+                            task.add_done_callback(revisions.pop)
+                            transferred = True
+                            return
+                    elif part.delta.content:
+                        emitted = True
+                        yield part.delta.content
+            finally:
+                if not transferred:
+                    await stream.aclose()
+
+        async def finish_revision(self, stream, stopped, turn, epoch):
+            nonlocal current
+            try:
+                revised = []
+                async with stream:
+                    async for part in stream:
+                        if part.delta.extra["reset"]:
+                            revised.clear()
+                        elif part.delta.content:
+                            revised.append(part.delta.content)
+                await stopped
+                if turn is current and epoch == speech_epoch and revised:
+                    current = replace(turn, speech_id=uuid4().hex)
+                    self.session.say("".join(revised), allow_interruptions=True)
+            except Exception:
+                LOG.warning("Revised Live reply was unavailable")
+
+        async def tts_node(self, text, model_settings):
+            turn = current
+
+            async def sentences():
+                tail = ""
+                async for delta in text:
+                    ready, tail = split_sentences(tail + delta)
+                    for sentence in ready:
+                        yield sentence
+                for sentence in split_sentences(tail, final=True)[0]:
+                    yield sentence
+
+            async with aclosing(sentences()) as source:
+                async for sentence in source:
+                    if turn is not current:
+                        return
+                    async with self.tts.synthesize(sentence) as audio:
+                        async for ev in audio:
+                            if not turn.audio:
+                                turn.metric("first_token_to_first_audio", turn.token, time.monotonic())
+                                turn.audio = True
+                            yield ev.frame
+
+    async def cleanup():
+        await session.aclose()
+        active = list(revisions.items())
+        for task, stream in active:
+            task.cancel()
+        for task, stream in active:
+            await asyncio.gather(task, return_exceptions=True)
+            await stream.aclose()
+        if pending:
+            await asyncio.gather(*tuple(pending), return_exceptions=True)
+        await http.close()
+
+    session = AgentSession(turn_handling={
+        "turn_detection": "vad", "endpointing": {"min_delay": 0.5},
+        "interruption": {"enabled": True, "mode": "vad", "resume_false_interruption": False},
+        "preemptive_generation": {"enabled": False},
+    })
+
+    ctx.add_shutdown_callback(cleanup)
+
+    @session.on("user_state_changed")
+    def user_state(event):
+        nonlocal speech_epoch
+        if event.new_state == "speaking":
+            speech_epoch += 1
+            handle = session.current_speech
+            if handle is not None and session.agent_state == "speaking":
+                start = time.monotonic() - max(0, time.time() - (event.speech_timestamp or event.created_at))
+                turn = current
+
+                def finished(speech):
+                    if speech.interrupted:
+                        turn.metric("interruption", start, time.monotonic())
+
+                handle.add_done_callback(finished)
+
+    @session.on("speech_created")
+    def speech_created(event):
+        speech_id = current.speech_id
+
+        def finished(handle):
+            if handle.interrupted:
+                background(cancel_tts(speech_id))
+
+        event.speech_handle.add_done_callback(finished)
+
+    agent = Assistant(
+        instructions="Relay the current voice turn to Jarvis.", expressive=False,
+        stt=Recognizer(capabilities=stt.STTCapabilities(streaming=False, interim_results=False)),
+        vad=silero.VAD.load(min_silence_duration=0.5), llm=Brain(),
+        tts=Voice(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=24000, num_channels=1),
+    )
+    await ctx.connect()
+    await session.start(agent, room=ctx.room, record=False, session_host=False,
+                        room_options=room_io.RoomOptions(text_input=False, text_output=False,
+                            audio_input=room_io.AudioInputOptions(sample_rate=16000, num_channels=1)))
+
+
+def main():
+    if sys.argv[1:] not in (["dev"], ["start"]):
+        raise SystemExit("Usage: python -m jarvis_live.agent dev|start")
+    if Path(sys.prefix).resolve() != (runtime_dir() / "venv").resolve():
+        raise SystemExit("Run with the dedicated LiveKit venv")
+    import yaml
+
+    try:
+        config = yaml.safe_load((runtime_dir() / "livekit.yaml").read_text(encoding="utf-8-sig"))
+        ((key, secret),) = config["keys"].items()
+        port = config["port"]
+        if type(port) is not int or not 1 <= port <= 65535:
+            raise ValueError
+        if not all(isinstance(v, str) and v.strip() for v in (key, secret)):
+            raise ValueError
+    except (OSError, UnicodeError, yaml.YAMLError, KeyError, AttributeError, TypeError, ValueError):
+        raise SystemExit("Check port and the single key pair in livekit.yaml") from None
+    os.environ.update(LIVEKIT_URL=f"ws://127.0.0.1:{port}", LIVEKIT_API_KEY=key,
+                      LIVEKIT_API_SECRET=secret, LIVEKIT_LOG_LEVEL="INFO", LK_DUMP_TTS="0")
+    from livekit.agents import AgentServer, cli
+
+    server = AgentServer(host="127.0.0.1", http_proxy=None, num_idle_processes=0)
+    server.rtc_session(entrypoint, agent_name="jarvis-live")
+    cli.run_app(server)
+
+
+if __name__ == "__main__":
+    main()
