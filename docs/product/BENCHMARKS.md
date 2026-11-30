@@ -93,3 +93,14 @@ during bench_video alone isn't reliably reproducible, and the GPU's clock behavi
 open question. Candidate next steps (owner's choice, they change the PC's settings): NVIDIA Control Panel ->
 Manage 3D settings -> python.exe (Jarvis's venv) -> Power management mode: Prefer maximum performance; or the
 Windows power plan "Best performance" while streaming. Re-measure with `nvidia-smi` and the phone's stats line.
+
+With NVIDIA "Prefer maximum performance" set for Jarvis's Python (owner, 2026-11-30), same test at Sharp: the GPU
+stays in P0 (1605 MHz) during the stream, encode p50 3.96 ms (was ~14), the PC sends 40.2 fps (was 31.9), but the
+phone still shows 32 fps with decode ~21 ms per 1080p frame: the phone's decoder is now the limit. Options for higher
+phone fps: a lower resolution at 60 fps (e.g. 1600x900 or 1280x720), or checking that the phone uses its hardware
+decoder (WebCodecs hardwareAcceleration "prefer-hardware").
+
+Hardware-decoder check (WebCodecs hardwareAcceleration "prefer-hardware", the phone reports 1080p H.264 hardware
+decoding as supported): decode 19 ms default vs 20 ms preferring hardware, so the phone most likely already decodes
+in hardware; switch removed. Both runs had a 94 ms link and encode back at ~12.5 ms: the max-performance setting
+didn't hold the GPU at P0 every time. Remote desktop fps on this phone today: ~30-32 fps shown, ~40 fps sent at best.
