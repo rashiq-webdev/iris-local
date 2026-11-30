@@ -232,10 +232,10 @@ _VIDEO_STATS_INTERVAL = 2.0
 _VIDEO_WRITE_TIMEOUT = 5.0
 
 
-def _video_ack_window(settings, requested):
+def _video_ack_window(settings, requested, starting_profile="balanced"):
     configured = settings.get("video_ack_window")
     if type(configured) is not int or not 1 <= configured <= 12:
-        configured = 3
+        configured = 6 if starting_profile == "smooth" else 3
     if requested is None or not requested.isdecimal():
         return configured
     try:
@@ -263,9 +263,9 @@ async def screen_video(websocket):
     Same rules as the tile stream (screen_ws): sign-in, the device's screen.view grant (checked again every two
     seconds: removing a device or its grant ends the stream at once), pause and lock end it, 15 minutes at most.
     The viewer acknowledges each frame when it reaches its decoder. Capture waits when the session's ACK window
-    is full (three frames by default). A slow link steps the profile down and a quick one steps back up to the
-    viewer's choice. Capture and encoding run in a child process (video_stream.VideoSession). Closes with 4010 when
-    the viewer should use the tile stream instead."""
+    is full. The default is six frames for sessions starting on Smooth and three for all others. A slow link
+    steps the profile down and a quick one steps back up to the viewer's choice. Capture and encoding run in a
+    child process (video_stream.VideoSession). Closes with 4010 when the viewer should use the tile stream instead."""
     from starlette.websockets import WebSocketDisconnect
 
     from jarvis_core import app_devices, privacy_mode, remote_screen, sessions, video_stream
@@ -288,9 +288,9 @@ async def screen_video(websocket):
         await websocket.close(code=TILES, reason="tiles")
         return
     settings = await anyio.to_thread.run_sync(state.load_settings)
-    ack_window = _video_ack_window(settings, websocket.query_params.get("ack_window"))
     ladder = _video_ladder(websocket.query_params.get("q", ""))
     chosen = ladder[0]
+    ack_window = _video_ack_window(settings, websocket.query_params.get("ack_window"), chosen)
     screens = await anyio.to_thread.run_sync(video_stream.monitors)
     try:
         monitor = int(websocket.query_params.get("m", "0"))

@@ -120,3 +120,8 @@ Smooth cuts the phone's decode to 12-17 ms (vs ~20 ms at 1080p) and gave the bes
 window 6). The runs are noisy: the GPU often stays in P8 (encode ~14 ms) despite "Prefer maximum performance", and on
 a slow link (94 ms) the 3-frame window caps fps near 3 / RTT. Candidates to make it reliable: keep the GPU clocked up
 while a stream is active, and a larger ACK window for Smooth (6) - to confirm with repeated runs.
+
+GPU keep-awake (Codex k1: a 1 MB CUDA memset every 5 ms through nvcuda.dll in the worker): it ran (gpu_awake true on
+every frame) but the GPU still fell from P0 to P8 after ~8 s; removed. Through the real worker process (VideoSession)
+Smooth produced 46 fps on the PC even in P8, so 720p60 doesn't depend on the clocks the way 1080p does. Smooth keeps
+an ACK window of 6 by default (k2).
