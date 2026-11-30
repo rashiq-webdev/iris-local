@@ -74,6 +74,9 @@ class PolicyTests(unittest.TestCase):
         self.assertIn("screen came back", decide(True, 5, True, True, 30))        # Win+P: lock at once
         self.assertIn("server stopped", decide(True, 5, False, False, 30))
         self.assertIn("stopped watching", decide(True, 31, True, False, 30))
+        # An emergency stop is a local way out: it ends Privacy Mode even while the phone still watches.
+        self.assertIn("emergency stop", decide(True, 5, True, False, 30, paused=True))
+        self.assertIn("screen came back", decide(True, 5, True, True, 30, paused=True))
 
 
 class ModeTests(Fake):

@@ -11,12 +11,14 @@ import sys
 import time
 
 
-def decide(on, heartbeat_age, server_alive, physical_active, limit):
+def decide(on, heartbeat_age, server_alive, physical_active, limit, paused=False):
     """What to do now: None (keep watching), "exit" (Privacy Mode is off), or a reason to end it."""
     if not on:
         return "exit"
     if physical_active:
         return "a PC screen came back (Win+P, a monitor, or Windows)"
+    if paused:  # any emergency stop (Jarvis Desktop's Ctrl+Alt+Shift+J, the tray, the phone) is a local way out
+        return "Jarvis was paused (emergency stop)"
     if not server_alive:
         return "the Jarvis server stopped"
     if heartbeat_age > limit:
@@ -68,7 +70,10 @@ def main(argv):
                 physical = bool(display_topology.summary()["physical"])
             except OSError:
                 physical = False
-            action = decide(True, privacy_mode.heartbeat_age(), True, physical, privacy_mode.HEARTBEAT_SECONDS)
+            from . import state
+
+            action = decide(True, privacy_mode.heartbeat_age(), True, physical, privacy_mode.HEARTBEAT_SECONDS,
+                            paused=state.paused())
         if action:
             try:
                 privacy_mode.turn_off(action, lock=True, session=session)

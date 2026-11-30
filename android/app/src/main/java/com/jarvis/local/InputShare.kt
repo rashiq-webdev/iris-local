@@ -24,9 +24,21 @@ import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+
+internal data class InputDisplay(val width: Int, val height: Int, val densityDpi: Int, val rotation: Int) {
+    init {
+        require(width > 0 && height > 0)
+    }
+
+    fun readyBody(session: String): Map<String, Any> =
+        mapOf("session" to session, "version" to 1, "width" to width, "height" to height)
+}
 
 internal data class InputFrame(val seq: Long, val kind: Int, val a: Int, val b: Int) {
     companion object {
@@ -118,7 +130,9 @@ internal class InputShare(private val context: Context, private val running: () 
         window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
             window.root?.packageName?.toString() == ownPackage
     private var addedWindowsFlag = false
-    private var screen = emptyList<Int>()
+    private lateinit var screen: InputDisplay
+    private var readyRequest: Job? = null
+    private var ready = false
     private var x = 0
     private var y = 0
     private var down: Press? = null
@@ -126,10 +140,13 @@ internal class InputShare(private val context: Context, private val running: () 
 
     private val watch = object : Runnable {
         override fun run() {
-            if (receiver == null) return
+            val active = receiver ?: return
             try {
-                receiver?.poll(SystemClock.elapsedRealtime())
-                if (receiver != null && (!permitted() || !visible())) stop()
+                active.poll(SystemClock.elapsedRealtime())
+                if (!active.closed) {
+                    if (!permitted() || !visible()) stop()
+                    else if (readyRequest == null) reportReady(requireNotNull(session), active)
+                }
             } catch (_: RuntimeException) { stop() }
             if (receiver != null) main.postDelayed(this, 100)
         }
@@ -144,12 +161,19 @@ internal class InputShare(private val context: Context, private val running: () 
                     if (id == lastStart) return@withContext false
                     stop()
                     lastStart = id
-                    if (running() && fresh(received)) open(id)
+                    if (running() && fresh(received)) {
+                        try {
+                            open(id)
+                        } catch (_: RuntimeException) {
+                            stop()
+                        }
+                    }
                 }
+                "ready" -> return@withContext false // The PC announces negotiation on the feed.
                 "frames" -> Unit
                 else -> { stop(id); return@withContext false }
             }
-            session == id
+            session == id && ready
         }
         if (!accept) return
         val frames = command.optJSONArray("frames")
@@ -175,12 +199,38 @@ internal class InputShare(private val context: Context, private val running: () 
 
     private fun fresh(received: Long) = SystemClock.elapsedRealtime() - received in 0 until MAX_AGE_MS
 
+    private fun reportReady(id: String, active: InputReceiver) {
+        val body = screen.readyBody(id)
+        readyRequest = CoroutineScope(Dispatchers.IO).launch {
+            val accepted = try {
+                val key = requireNotNull(Jarvis.deviceKey(context)?.takeIf { it.isNotBlank() })
+                val reply = Jarvis.call("/api/v1/connect/input/ready", "POST",
+                    JSONObject(body).toString().toByteArray(Charsets.UTF_8),
+                    deviceKey = key, timeoutMs = 5_000)
+                reply.status in 200..299 && JSONObject(reply.body).opt("ok") == true
+            } catch (_: Exception) {
+                false
+            }
+            withContext(Dispatchers.Main.immediate) {
+                if (receiver === active) {
+                    if (accepted) ready = true else stop()
+                }
+            }
+        }
+    }
+
     @Suppress("DEPRECATION")
-    private fun geometry(): List<Int> {
-        val wm = requireNotNull(context.getSystemService(WindowManager::class.java))
-        val metrics = android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }
-        return listOf(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
-            wm.defaultDisplay.rotation)
+    private fun geometry(): InputDisplay {
+        val phone = requireNotNull(owner)
+        val wm = requireNotNull(phone.getSystemService(WindowManager::class.java))
+        val display = wm.defaultDisplay
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bounds = wm.currentWindowMetrics.bounds
+            return InputDisplay(bounds.width(), bounds.height(), phone.resources.displayMetrics.densityDpi,
+                display.rotation)
+        }
+        val metrics = android.util.DisplayMetrics().also { display.getRealMetrics(it) }
+        return InputDisplay(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi, display.rotation)
     }
 
     private fun permitted() = running() && owner != null && PhoneControl.instance === owner &&
@@ -217,8 +267,8 @@ internal class InputShare(private val context: Context, private val running: () 
             phone.serviceInfo = info
             addedWindowsFlag = true
         }
-        x = screen[0] / 2
-        y = screen[1] / 2
+        x = screen.width / 2
+        y = screen.height / 2
         val pointer = Pointer(phone)
         cursor = pointer
         val layout = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
@@ -232,7 +282,7 @@ internal class InputShare(private val context: Context, private val running: () 
         posted = SystemClock.elapsedRealtime()
         manager.notify(TAG, 1, notice)
         session = id
-        receiver = InputReceiver(screen[0], screen[1], ::release)
+        receiver = InputReceiver(screen.width, screen.height, ::release)
         main.postDelayed(watch, 100)
     }
 
@@ -243,6 +293,9 @@ internal class InputShare(private val context: Context, private val running: () 
     }
 
     private fun release() {
+        readyRequest?.cancel()
+        readyRequest = null
+        ready = false
         receiver = null
         session = null
         down = null
