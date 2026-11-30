@@ -74,3 +74,22 @@ Pipelined worker (Codex h1, capture thread + encode thread), same setup at Sharp
 p50 18.6 ms (was ~6 ms), ACK wait p95 94 ms. Slower than the serial worker, so it was reverted (7b2c9cb). The phone
 may have been in use during this run, but the PC-side numbers alone rule it out. Next ideas: a lower-latency NVENC
 preset to cut the ~14 ms encode, and overlapping the websocket send with the next capture in the server.
+
+Switchable experiments (Codex i1), A/B on the phone at Sharp: baseline 24 fps (a 94 ms link hiccup during that run),
+encfast (NVENC p1/CBR/no lookahead) 31-32 fps, overlap (next frame requested during the send) 32 fps, both 31 fps.
+Encode p50 stayed ~14 ms in every case: reverted.
+
+Open question: the same worker encodes a frame in ~2.8 ms in `scripts/bench_video.py` (also as a hidden windowless
+process: 50.8 fps, so it isn't Windows power throttling) but ~14 ms inside a live session, where ~21 ms of work per
+frame misses every other screen refresh (hence ~30 fps). Measured with nvidia-smi: during a live phone session the GPU stays in P8
+(graphics 210 MHz, video 765 MHz, memory 405 MHz, encoder ~11 % busy); during bench_video it runs in P0 (1605 / 1515 /
+8001 MHz). So the live session's encodes run on an idle-clocked GPU: that is the ~14 ms encode and the ~30 fps cap.
+Next: find why the live worker doesn't raise the clocks (NVIDIA per-application power management for Jarvis's
+python.exe, or what differs between the worker started by the server and the benchmark), then re-measure.
+
+Follow-up the same morning: a live phone session with bench_video running alongside (to force the GPU busy) still
+showed P8 / 210 MHz and ~30 fps (encode p50 15 ms); the PC was on AC power (Balanced plan). So the earlier P0 reading
+during bench_video alone isn't reliably reproducible, and the GPU's clock behaviour during streaming is still the
+open question. Candidate next steps (owner's choice, they change the PC's settings): NVIDIA Control Panel ->
+Manage 3D settings -> python.exe (Jarvis's venv) -> Power management mode: Prefer maximum performance; or the
+Windows power plan "Best performance" while streaming. Re-measure with `nvidia-smi` and the phone's stats line.
