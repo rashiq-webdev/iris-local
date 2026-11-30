@@ -21,8 +21,11 @@ const phone: ConnectDevice = {
 function renderDevices(devices: ConnectDevice[] = [phone], privacy: Partial<PrivacyStatus> = {}) {
   const client = {
     connectDevices: vi.fn<JarvisClient["connectDevices"]>().mockResolvedValue({
-      devices, capabilities: { clipboard: "Share the clipboard" }, max: 5, types: ["phone", "tablet", "pc"],
+      devices, capabilities: { clipboard: "Share the clipboard", input_share: "Share keyboard and mouse" }, max: 5, types: ["phone", "tablet", "pc"],
     }),
+    inputShareStatus: vi.fn<JarvisClient["inputShareStatus"]>().mockResolvedValue({ phase: "idle" }),
+    startInputShare: vi.fn<JarvisClient["startInputShare"]>().mockResolvedValue({ phase: "starting", device: phone.id }),
+    stopInputShare: vi.fn<JarvisClient["stopInputShare"]>().mockResolvedValue({ phase: "idle" }),
     privacyStatus: vi.fn<JarvisClient["privacyStatus"]>().mockResolvedValue({
       supported: true, why: "", on: false, since: "", device: "", ended: "", end_reason: "",
       audio_muted: false, pending_restore: false,
@@ -60,7 +63,10 @@ describe("Devices", () => {
     HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); };
   });
 
-  afterEach(() => cleanup());
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
 
   it("lists the paired device and its online state on the Devices tab", async () => {
     renderDevices();
@@ -68,6 +74,7 @@ describe("Devices", () => {
     expect(await within(panel).findByRole("heading", { name: phone.name })).toBeTruthy();
     expect(within(panel).getByText("online · local network")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Devices", selected: true })).toBeTruthy();
+    expect(within(panel).queryByRole("button", { name: "Start" })).toBeNull();
   });
 
   it("opens Pair when there are no paired devices", async () => {
@@ -101,6 +108,50 @@ describe("Devices", () => {
     const panel = screen.getByRole("tabpanel", { name: "Privacy & network" });
     expect((await within(panel).findByRole("alert")).textContent).toBe("Jarvis couldn't restore the speakers last time; it will try again.");
     expect(within(panel).queryByText("The PC's speakers are muted until Privacy Mode ends.")).toBeNull();
+  });
+
+  it("starts at the chosen edge, polls while active, and stops from another tab", async () => {
+    const client = renderDevices([{ ...phone, grants: ["input_share"] }]);
+    await screen.findByText("Keyboard and mouse sharing is off.");
+    const start = screen.getByRole("button", { name: "Start" });
+    const stop = screen.getByRole<HTMLButtonElement>("button", { name: "Stop" });
+    expect(stop.disabled).toBe(false);
+
+    vi.useFakeTimers();
+    client.inputShareStatus.mockResolvedValue({ phase: "starting", device: phone.id });
+    fireEvent.change(screen.getByLabelText("PC screen edge"), { target: { value: "bottom" } });
+    await act(async () => { fireEvent.click(start); });
+    expect(client.startInputShare).toHaveBeenCalledWith(phone.id, "bottom");
+    expect(screen.getByText("Keyboard and mouse sharing is active with Pixel 8 (starting).")).toBeTruthy();
+
+    const reads = client.inputShareStatus.mock.calls.length;
+    client.inputShareStatus.mockResolvedValue({ phase: "forwarding", device: phone.id });
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(client.inputShareStatus).toHaveBeenCalledTimes(reads + 1);
+    expect(screen.getByText("Keyboard and mouse sharing is active with Pixel 8 (sending input).")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Privacy & network" }));
+    client.inputShareStatus.mockResolvedValue({ phase: "idle" });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Stop" })); });
+    expect(client.stopInputShare).toHaveBeenCalledOnce();
+    expect(screen.getByText("Keyboard and mouse sharing is off.")).toBeTruthy();
+    const readsAfterStop = client.inputShareStatus.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(4000); });
+    expect(client.inputShareStatus).toHaveBeenCalledTimes(readsAfterStop);
+  });
+
+  it("shows start and stop errors and keeps Stop available", async () => {
+    const client = renderDevices([{ ...phone, grants: ["input_share"] }]);
+    await screen.findByText("Keyboard and mouse sharing is off.");
+    client.startInputShare.mockRejectedValueOnce(new Error("The device is offline."));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The device is offline.");
+
+    const stop = screen.getByRole<HTMLButtonElement>("button", { name: "Stop" });
+    client.stopInputShare.mockRejectedValueOnce(new Error("Couldn’t stop sharing."));
+    fireEvent.click(stop);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toBe("Couldn’t stop sharing."));
+    expect(stop.disabled).toBe(false);
   });
 
   it.each([

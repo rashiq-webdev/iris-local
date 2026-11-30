@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import type { JarvisClient, PrivacyStatus } from "../api";
+import { useEffect, useRef, useState } from "react";
+import type { InputShareEdge, InputShareStatus, JarvisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, RemoteAccess } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
@@ -15,11 +15,14 @@ function since(iso?: string) {
   return iso ? relative(Date.parse(iso) / 1000) : "not yet";
 }
 
-function DeviceCard({ device, labels, client, onChange }: {
+function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing }: {
   device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void;
+  canStartSharing: boolean;
+  onStartSharing: (device: ConnectDevice, edge: InputShareEdge) => void;
 }) {
   const [name, setName] = useState(device.name);
   const [note, setNote] = useState("");
+  const [edge, setEdge] = useState<InputShareEdge>("right");
   const status = device.status ?? {};
 
   async function save(change: Parameters<JarvisClient["updateDevice"]>[1], done = "Saved.") {
@@ -79,6 +82,22 @@ function DeviceCard({ device, labels, client, onChange }: {
       )}
 
       {device.grants.includes("continuity") && <SendPanel device={device} client={client} onNote={setNote} />}
+
+      {device.grants.includes("input_share") && (
+        <div>
+          <h4 className="sub-label">Share keyboard and mouse</h4>
+          <label>
+            PC screen edge{" "}
+            <select className="field" value={edge} onChange={(event) => setEdge(event.target.value as InputShareEdge)}>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+              <option value="top">Top</option>
+              <option value="bottom">Bottom</option>
+            </select>
+          </label>
+          <button type="button" disabled={!canStartSharing} onClick={() => onStartSharing(device, edge)}>Start</button>
+        </div>
+      )}
 
       <h4 className="sub-label">What this device may do</h4>
       <div className="grant-grid">
@@ -424,6 +443,17 @@ export default function Devices({ client }: { client: JarvisClient }) {
   const [rememberedTab, selectTab] = useRememberedTab("devices", DEVICE_TABS);
   const activeTab = rememberedTab ?? initialTab ?? "devices";
 
+  const [sharing, setSharing] = useState<InputShareStatus | null>(null);
+  const [operation, setOperation] = useState<"starting" | "stopping" | null>(null);
+  const [sharingError, setSharingError] = useState("");
+  const [sharingReadError, setSharingReadError] = useState("");
+  const actions = useRef<{ start: Promise<InputShareStatus> | null; stopping: boolean }>({ start: null, stopping: false });
+  const phase = sharing?.phase;
+  const active = phase !== undefined && phase !== "idle";
+  const showSharing = active || operation !== null || !!data?.devices.some((device) => device.grants.includes("input_share"));
+  const canStartSharing = phase === "idle" && operation === null && !sharingReadError;
+  const shareTarget = data?.devices.find((device) => device.id === sharing?.device)?.name;
+
   async function refresh() {
     try {
       const result = await client.connectDevices();
@@ -438,6 +468,67 @@ export default function Devices({ client }: { client: JarvisClient }) {
     void refresh();
   }, []);
 
+  useEffect(() => {
+    if (!showSharing || operation) return;
+    let cancelled = false;
+    let timer: number | undefined;
+
+    async function readSharing() {
+      let poll = true;
+      try {
+        const next = await client.inputShareStatus();
+        if (cancelled) return;
+        setSharing(next);
+        setSharingReadError("");
+        poll = next.phase !== "idle";
+      } catch (error) {
+        if (!cancelled) setSharingReadError(error instanceof Error ? error.message : String(error));
+      }
+      if (!cancelled && poll) timer = window.setTimeout(() => void readSharing(), 2000);
+    }
+
+    void readSharing();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [client, showSharing, operation]);
+
+  async function startSharing(device: ConnectDevice, edge: InputShareEdge) {
+    if (!canStartSharing || actions.current.start || actions.current.stopping || !device.grants.includes("input_share")) return;
+    setOperation("starting");
+    setSharingError("");
+    const pending = client.startInputShare(device.id, edge);
+    actions.current.start = pending;
+    try {
+      const next = await pending;
+      if (!actions.current.stopping) setSharing(next);
+    } catch (error) {
+      if (!actions.current.stopping) setSharingError(error instanceof Error ? error.message : String(error));
+    } finally {
+      actions.current.start = null;
+      if (!actions.current.stopping) setOperation(null);
+    }
+  }
+
+  async function stopSharing() {
+    if (actions.current.stopping) return;
+    actions.current.stopping = true;
+    const pendingStart = actions.current.start;
+    setOperation("stopping");
+    setSharingError("");
+    try {
+      // Stop immediately, and stop again if the pending Start could have reached the server afterward.
+      if (pendingStart) await Promise.allSettled([client.stopInputShare(), pendingStart]);
+      setSharing(await client.stopInputShare());
+    } catch (error) {
+      setSharingError(error instanceof Error ? error.message : String(error));
+    } finally {
+      actions.current.stopping = false;
+      setOperation(null);
+    }
+  }
+
   return (
     <div className="page">
       <header className="topbar">
@@ -451,6 +542,23 @@ export default function Devices({ client }: { client: JarvisClient }) {
         <button onClick={() => void refresh()}>Refresh</button>
       </header>
       {note && <p className="error">{note}</p>}
+      {showSharing && (
+        <section className="card" aria-label="Keyboard and mouse sharing">
+          <div className="row spread">
+            <p role="status">
+              {operation === "starting" ? "Starting keyboard and mouse sharing…"
+                : operation === "stopping" ? "Stopping keyboard and mouse sharing…"
+                : active ? `Keyboard and mouse sharing is active${shareTarget ? ` with ${shareTarget}` : ""} (${phase === "forwarding" ? "sending input" : phase.replace(/_/g, " ")}).`
+                : phase === "idle" ? "Keyboard and mouse sharing is off."
+                : "Checking keyboard and mouse sharing…"}
+            </p>
+            <button type="button" onClick={() => void stopSharing()}>Stop</button>
+          </div>
+          <p className="small">Press Ctrl+Alt+Shift+Esc on the PC to take keyboard and mouse back.</p>
+          {sharingError && <p className="error" role="alert">{sharingError}</p>}
+          {sharingReadError && <p className="error" role="alert">Couldn’t check sharing. {sharingReadError}</p>}
+        </section>
+      )}
       <Tabs tabs={DEVICE_TABS} active={activeTab} onChange={selectTab} label="Device sections">
         <div className="tab-content" hidden={activeTab !== "devices"}>
           {data === null ? <p className="muted">Loading…</p> : data.devices.length === 0 ? (
@@ -458,7 +566,9 @@ export default function Devices({ client }: { client: JarvisClient }) {
           ) : (
             <div className="device-list">
               {data.devices.map((device) => (
-                <DeviceCard key={device.id} device={device} labels={data.capabilities} client={client} onChange={() => void refresh()} />
+                <DeviceCard key={device.id} device={device} labels={data.capabilities} client={client}
+                  onChange={() => void refresh()} canStartSharing={canStartSharing}
+                  onStartSharing={startSharing} />
               ))}
             </div>
           )}

@@ -10,6 +10,13 @@ export interface PrivacyStatus extends BasePrivacyStatus {
   pending_restore: boolean;
 }
 
+export type InputShareEdge = "left" | "right" | "top" | "bottom";
+
+export interface InputShareStatus {
+  phase: string;
+  device?: string;
+}
+
 export const BASE = "http://127.0.0.1:8765";
 
 export class ApiError extends Error {
@@ -460,6 +467,21 @@ export class JarvisClient {
       method: "POST",
       body: JSON.stringify({ device, ...body }),
     });
+  }
+
+  inputShareStatus() {
+    return this.request<InputShareStatus>("/api/v1/connect/input", { cache: "no-store" });
+  }
+
+  startInputShare(device: string, edge: InputShareEdge) {
+    return this.request<InputShareStatus>("/api/v1/connect/input/start", {
+      method: "POST",
+      body: JSON.stringify({ device, edge }),
+    });
+  }
+
+  stopInputShare() {
+    return this.request<InputShareStatus>("/api/v1/connect/input/stop", { method: "POST" });
   }
 
   /** Phones mirroring their screen now (Connect C8). */

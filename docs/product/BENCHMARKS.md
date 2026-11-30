@@ -125,3 +125,6 @@ GPU keep-awake (Codex k1: a 1 MB CUDA memset every 5 ms through nvcuda.dll in th
 every frame) but the GPU still fell from P0 to P8 after ~8 s; removed. Through the real worker process (VideoSession)
 Smooth produced 46 fps on the PC even in P8, so 720p60 doesn't depend on the clocks the way 1080p does. Smooth keeps
 an ACK window of 6 by default (k2).
+
+Smooth with its default window 6 on a slow link (2026-11-30, round trip 109-125 ms): Smooth 36 and 42 fps shown vs
+Sharp (window 3) 17 fps on the same link: on slow links Smooth gives about twice the frame rate.

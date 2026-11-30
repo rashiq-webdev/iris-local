@@ -1,0 +1,80 @@
+package com.jarvis.local
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class InputShareTest {
+    @Test fun decodesNetworkOrderAndUnsignedFields() {
+        assertEquals(InputFrame(0xfedcba98L, 1, 0xabcd, 0x1234), InputFrame.decode("FEDCBA9801abcd1234"))
+        assertEquals(InputFrame(1, 2, 231, 1), InputFrame.decode("000000010200e70001"))
+        assertEquals(InputFrame(0xffffffffL, 5, 0, 0), InputFrame.decode("ffffffff0500000000"))
+    }
+
+    @Test fun rejectsMalformedEncodingAndInvalidPayloads() {
+        val invalid = listOf(
+            null, "", "00000001010000000", "+00000010100000000", "00000001010000000g",
+            "000000000100000000", "000000010600000000", "000000010200740000",
+            "000000010200040002", "000000010300000001", "000000010300040000",
+            "000000010400100000", "000000010400010002", "000000010500000001")
+        for (wire in invalid) assertNull(wire, InputFrame.decode(wire))
+    }
+
+    @Test fun interruptionReleasesOnceAndLaterFramesCannotReviveTheStream() {
+        for (bad in listOf("000000020300010001", "000000010100000000",
+            "000000040300010000", "broken")) {
+            var releases = 0
+            val receiver = InputReceiver(10, 10) { releases++ }
+            assertEquals(1L, receiver.accept("000000010100090009", 10)?.seq)
+            assertEquals(2L, receiver.accept("000000020300010001", 11)?.seq)
+            assertNull(receiver.accept(bad, 12))
+            assertTrue(receiver.closed)
+            assertNull(receiver.accept("000000030300010000", 13))
+            receiver.close()
+            assertEquals(1, releases)
+        }
+    }
+
+    @Test fun requiresAnEntryMoveInsideBothPixelBounds() {
+        for (frame in listOf("000000020100000000", "000000010200040001", "0000000101000a0000", "00000001010000000a")) {
+            val receiver = InputReceiver(10, 10) {}
+            assertNull(receiver.accept(frame, 0))
+            assertTrue(receiver.closed)
+        }
+    }
+
+    @Test fun idleDeadlineAndExplicitReleaseBothClose() {
+        var releases = 0
+        val receiver = InputReceiver(1, 1) { releases++ }
+        assertEquals(1L, receiver.accept("000000010100000000", 10)?.seq)
+        receiver.poll(5_009)
+        assertFalse(receiver.closed)
+        assertNull(receiver.accept("000000020200040001", 5_010))
+        assertTrue(receiver.closed)
+        receiver.close()
+        assertEquals(1, releases)
+        val second = InputReceiver(1, 1) { releases++ }
+        assertNull(second.accept("000000010500000000", 0))
+        second.close()
+        assertEquals(2, releases)
+    }
+
+    @Test fun burstLimitRefillAndUnbudgetedRelease() {
+        fun move(seq: Int) = seq.toString(16).padStart(8, '0') + "0100000000"
+        fun burst(): InputReceiver {
+            val receiver = InputReceiver(1, 1) {}
+            for (seq in 1..32) assertEquals(seq.toLong(), receiver.accept(move(seq), 0)?.seq)
+            return receiver
+        }
+        val full = burst()
+        assertNull(full.accept(move(33), 8))
+        assertTrue(full.closed)
+        val refilled = burst()
+        assertEquals(33L, refilled.accept(move(33), 9)?.seq)
+        val released = burst()
+        assertNull(released.accept("000000210500000000", 0))
+        assertTrue(released.closed)
+    }
+}

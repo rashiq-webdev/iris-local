@@ -488,6 +488,12 @@ class JarvisService : Service() {
             stopSelf()
             return START_NOT_STICKY
         }
+        if (intent.action == InputShare.STOP) {
+            inputShare.stop(intent.getStringExtra("session"))
+            if (running) return START_STICKY
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent.action == TALK) {
             synchronized(talkRequested) {
                 val reason = talkBlockedReason()
@@ -592,6 +598,7 @@ class JarvisService : Service() {
     private fun stopEverything() {
         overlay.hide()
         running = false
+        inputShare.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -599,6 +606,7 @@ class JarvisService : Service() {
 
     override fun onDestroy() {
         running = false  // the loops check this between reads; then every job in the scope is cancelled
+        inputShare.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         scope.cancel()
         super.onDestroy()
@@ -1132,14 +1140,28 @@ class JarvisService : Service() {
 
     // ------------------------------------------------------------------ notifications -----------------------------
 
+    private val inputShare by lazy { InputShare(this) { running } }
+
+    private fun endFeedInput() = runBlocking(Dispatchers.Main.immediate) { inputShare.stop() }
+
     private fun eventsLoop() {
         var since = -1L
         var backoff = 2_000L
         while (running) {
-            if (!pc.paired) { Thread.sleep(5_000); continue }
+            if (!pc.paired) { endFeedInput(); Thread.sleep(5_000); continue }
             try {
                 val feed = pc.events(since) ?: throw IllegalStateException("no feed")
-                if (feed.revoked) { Thread.sleep(30_000); continue }  // key revoked: sign in again in the app
+                val received = SystemClock.elapsedRealtime()
+                if (feed.revoked) { endFeedInput(); Thread.sleep(30_000); continue }
+                for (command in feed.commands) {
+                    if (command.optString("type") == "input") {
+                        try {
+                            runBlocking { inputShare.handle(command, received) }
+                        } catch (_: Exception) {
+                            endFeedInput()
+                        }
+                    }
+                }
                 feed.alerts.forEach { alert(it.title, it.body, it.id) }
                 // The PC asked to dismiss one of this phone's notifications (Connect C6).
                 feed.commands.filter { it.optString("type") == "dismiss" }
@@ -1163,6 +1185,7 @@ class JarvisService : Service() {
                 since = feed.latest
                 backoff = 2_000L
             } catch (_: Exception) {
+                endFeedInput()
                 Thread.sleep(backoff)
                 backoff = minOf(backoff * 2, 60_000L)
             }

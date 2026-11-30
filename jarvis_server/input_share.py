@@ -1,6 +1,8 @@
 """C11 session ownership, Desktop routes and the adapter for negotiated input frames."""
 import asyncio
 import secrets
+import subprocess
+import sys
 import threading
 import time
 
@@ -11,8 +13,16 @@ from jarvis_core import app_devices, connect_input, device_commands, state
 from jarvis_server import web
 
 
-_guard = threading.Lock()
+_guard = threading.RLock()
 _active = None
+_emergency_probe = None
+
+
+def bind_emergency_hotkey(probe):
+    """Probe returns the emergency dispatcher only while its local hotkey is registered."""
+    global _emergency_probe
+    with _guard:
+        _emergency_probe = probe
 
 
 def _millis():
@@ -28,6 +38,12 @@ class Session:
         self.sender = None
         self.handshake_deadline = time.monotonic() + 5
         self.task = None
+        self.process = None
+        self.last_report = None
+        self.local = None
+        self.remote = None
+        self.pause = None
+        self.child_armed = False
 
     def view(self):
         return {"device": self.device, "edge": self.edge, "session": self.id,
@@ -45,6 +61,11 @@ def _finish(session, reason, frames=()):
     if session is not _active:
         return
     _active = None
+    if session.process is not None:
+        try:
+            session.process.kill()
+        except OSError:
+            pass
     if session.sender is not None and session.sender.phase != "closed":
         frames = session.sender.stop(reason)
     session.channel.close(frames)
@@ -64,6 +85,8 @@ def _refresh():
         return
     if not session.channel.ready():
         _finish(session, "unavailable")
+    elif session.last_report is not None and _millis() - session.last_report > 600:
+        _finish(session, "capture timeout")
     elif session.sender is None:
         if time.monotonic() >= session.handshake_deadline:
             _finish(session, "handshake timeout")
@@ -73,6 +96,7 @@ def _refresh():
 
 async def _watch(session):
     try:
+        threading.Thread(target=_run_capture, args=(session,), daemon=True).start()
         while True:
             await asyncio.sleep(connect_input.MOVE_MS / 1000 if session.sender else 0.1)
             with _guard:
@@ -119,6 +143,107 @@ def capture(session_id, operation, *args):
         frames = methods[operation](*args, _millis())
         session.deliver(frames)
         return session is _active
+
+
+def receiver_ready(device, session_id, version, size=None):
+    """Called by the authenticated receiver adapter after checking consent and its screen."""
+    with _guard:
+        session = _active
+        if session is None or (session.device, session.id) != (device, session_id):
+            return False
+        try:
+            if type(version) is not int or version != 1 or session.remote is not None:
+                raise ValueError("Invalid receiver handshake")
+            session.remote = connect_input.Screen(*(size if size is not None else (1080, 1920)))
+        except (TypeError, ValueError):
+            _finish(session, "negotiation")
+            return False
+        return True
+
+
+def _reply(session, fields):
+    op, *args = fields
+    if op == "ready" and session.local is None and len(args) == 2:
+        session.local = connect_input.Screen(*map(int, args))
+    elif op == "ping" and not args:
+        pass
+    elif session.child_armed:
+        values = tuple(map(int, args))
+        if op == "enter" and len(values) == 2 and session.sender.phase == "armed":
+            now = _millis()
+            sender = session.sender
+            sender.local_point(*values, now - connect_input.DWELL_MS)
+            frames = sender.local_point(*values, now)
+            if not frames:
+                raise ValueError("Invalid entry point")
+            session.deliver(frames)
+        elif op in ("motion", "input") and session.sender.phase == "sharing":
+            capture(session.id, op, *values)
+        else:
+            raise ValueError("Unexpected capture event")
+        return None
+    else:
+        raise ValueError("Capture before negotiation")
+    pause = _emergency_probe() if _emergency_probe is not None else None
+    if not callable(pause):
+        raise ValueError("Emergency hotkey unavailable")
+    if session.child_armed or session.remote is None or session.local is None:
+        return b"ok\n"
+    if not negotiate(session.device, session.id, 1, session.local, session.remote):
+        raise ValueError("Negotiation failed")
+    session.pause = pause
+    session.child_armed = True
+    return f"arm {session.remote.width} {session.remote.height}\n".encode("ascii")
+
+
+def _run_capture(session):
+    process = None
+    try:
+        with _guard:
+            if session is not _active:
+                return
+        process = subprocess.Popen(
+            [sys.executable, "-m", "jarvis_core.input_capture_win", session.edge, session.device],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            bufsize=0, creationflags=subprocess.CREATE_NO_WINDOW,
+        )
+        with _guard:
+            if session is not _active:
+                return
+            session.process = process
+        while True:
+            line = process.stdout.readline(160)
+            if not line.endswith(b"\n") or len(line) >= 160:
+                return
+            stamp, *fields = line.decode("ascii").split()
+            with _guard:
+                if session is not _active:
+                    return
+                now = _millis()
+                if not 0 <= now - int(stamp) <= 60 or not session.channel.ready():
+                    return
+                session.last_report = now
+                if fields[:1] == ["end"]:
+                    reason = fields[1] if fields[1:] in (["edge"], ["timeout"], ["takeback"], ["desktop"]) else "released"
+                    _finish(session, reason)
+                    return
+                reply = _reply(session, fields)
+            if reply is not None and process.stdin.write(reply) != len(reply):
+                return
+    except (OSError, TypeError, ValueError, AttributeError):
+        pass
+    finally:
+        with _guard:
+            _finish(session, "capture unavailable")
+        if process is not None:
+            try:
+                if process.poll() is None:
+                    process.kill()
+            finally:
+                process.stdin.close()
+                process.stdout.close()
+                if process.wait() == 42 and session.pause is not None:
+                    session.pause()
 
 
 def _desktop(request):

@@ -1,0 +1,388 @@
+package com.jarvis.local
+
+import android.accessibilityservice.AccessibilityServiceInfo
+import android.app.KeyguardManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+
+internal data class InputFrame(val seq: Long, val kind: Int, val a: Int, val b: Int) {
+    companion object {
+        private val encoding = Regex("[0-9a-fA-F]{18}")
+        fun decode(hex: String?): InputFrame? {
+            if (hex == null || hex.length != 18 || !encoding.matches(hex)) return null
+            val seq = hex.substring(0, 8).toLong(16)
+            val kind = hex.substring(8, 10).toInt(16)
+            val a = hex.substring(10, 14).toInt(16)
+            val b = hex.substring(14, 18).toInt(16)
+            val valid = when (kind) {
+                1 -> true
+                2 -> (a in 4..115 || a in 224..231) && b in 0..1
+                3 -> a in 1..3 && b in 0..1
+                4 -> a in 1..15 && b in 0..1
+                5 -> a == 0 && b == 0
+                else -> false
+            }
+            return if (seq != 0L && valid) InputFrame(seq, kind, a, b) else null
+        }
+    }
+}
+
+/** One ordered stream. A closed receiver can never accept another frame. */
+internal class InputReceiver(
+    private val width: Int,
+    private val height: Int,
+    private val releaseAll: () -> Unit
+) {
+    var closed = false
+        private set
+    private var sequence = 0L
+    private var last = -1L
+    private var credit = 32_000L
+
+    fun close() {
+        if (closed) return
+        closed = true
+        releaseAll()
+    }
+
+    fun poll(now: Long) {
+        if (last >= 0 && (now < last || now - last >= 5_000)) close()
+    }
+
+    fun accept(hex: String?, now: Long): InputFrame? {
+        poll(now)
+        if (closed) return null
+        val f = InputFrame.decode(hex)
+        if (f == null || f.seq != sequence + 1 || f.kind == 5) {
+            close()
+            return null
+        }
+        if (last >= 0) credit = minOf(32_000L, credit + (now - last).coerceAtMost(267) * 120)
+        if (f.seq == 0xffffffffL || credit < 1_000 ||
+            (sequence == 0L && f.kind != 1) ||
+            (f.kind == 1 && (f.a >= width || f.b >= height))) {
+            close()
+            return null
+        }
+        credit -= 1_000
+        sequence = f.seq
+        last = now
+        return f
+    }
+}
+
+/** The feed hands off one frame at a time. The main thread owns the session, cursor and Stop action. */
+internal class InputShare(private val context: Context, private val running: () -> Boolean) {
+    companion object {
+        const val STOP = "com.jarvis.local.STOP_INPUT_SHARE"
+        private const val CHANNEL = "input_share"
+        private const val TAG = "jarvis-shared-input"
+        private const val MAX_AGE_MS = 1_000L
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private val manager = requireNotNull(context.getSystemService(NotificationManager::class.java))
+    private val lock = requireNotNull(context.getSystemService(KeyguardManager::class.java))
+    private val power = requireNotNull(context.getSystemService(PowerManager::class.java))
+    private var owner: PhoneControl? = null
+    private var receiver: InputReceiver? = null
+    private var session: String? = null
+    private var lastStart: String? = null
+    private var cursor: Pointer? = null
+
+    /** Jarvis's own cursor overlay (public API only: an accessibility overlay whose content is this app's). */
+    private fun ownOverlay(window: AccessibilityWindowInfo, ownPackage: String): Boolean =
+        window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
+            window.root?.packageName?.toString() == ownPackage
+    private var addedWindowsFlag = false
+    private var screen = emptyList<Int>()
+    private var x = 0
+    private var y = 0
+    private var down: Press? = null
+    private val keys = mutableSetOf<Int>()
+
+    private val watch = object : Runnable {
+        override fun run() {
+            if (receiver == null) return
+            try {
+                receiver?.poll(SystemClock.elapsedRealtime())
+                if (receiver != null && (!permitted() || !visible())) stop()
+            } catch (_: RuntimeException) { stop() }
+            if (receiver != null) main.postDelayed(this, 100)
+        }
+    }
+
+    suspend fun handle(command: JSONObject, received: Long) {
+        val id = (command.opt("session") as? String)?.takeIf { it.isNotBlank() } ?: return
+        val op = command.optString("op")
+        val accept = withContext(Dispatchers.Main.immediate) {
+            when (op) {
+                "start" -> {
+                    if (id == lastStart) return@withContext false
+                    stop()
+                    lastStart = id
+                    if (running() && fresh(received)) open(id)
+                }
+                "frames" -> Unit
+                else -> { stop(id); return@withContext false }
+            }
+            session == id
+        }
+        if (!accept) return
+        val frames = command.optJSONArray("frames")
+        if (frames == null) {
+            if (op == "frames" || command.has("frames")) withContext(Dispatchers.Main.immediate) { stop(id) }
+            return
+        }
+        for (index in 0 until frames.length()) {
+            val live = withContext(Dispatchers.Main.immediate) {
+                if (id != session) return@withContext false
+                if (!fresh(received) || !permitted() || !visible()) {
+                    stop()
+                    return@withContext false
+                }
+                val event = receiver?.accept(frames.opt(index) as? String, SystemClock.elapsedRealtime())
+                    ?: return@withContext false
+                apply(event)
+                session == id
+            }
+            if (!live) break
+        }
+    }
+
+    private fun fresh(received: Long) = SystemClock.elapsedRealtime() - received in 0 until MAX_AGE_MS
+
+    @Suppress("DEPRECATION")
+    private fun geometry(): List<Int> {
+        val wm = requireNotNull(context.getSystemService(WindowManager::class.java))
+        val metrics = android.util.DisplayMetrics().also { wm.defaultDisplay.getRealMetrics(it) }
+        return listOf(metrics.widthPixels, metrics.heightPixels, metrics.densityDpi,
+            wm.defaultDisplay.rotation)
+    }
+
+    private fun permitted() = running() && owner != null && PhoneControl.instance === owner &&
+        MirrorService.controlAllowed(context) && power.isInteractive && !lock.isKeyguardLocked &&
+        !lock.isDeviceLocked && geometry() == screen
+
+    private fun channelOn() = manager.areNotificationsEnabled() &&
+        (manager.getNotificationChannel(CHANNEL)?.importance ?: 0) >= NotificationManager.IMPORTANCE_LOW
+
+    private fun visible() = cursor?.isShown == true && channelOn() &&
+        (SystemClock.elapsedRealtime() - posted < 250 || manager.activeNotifications.any { it.tag == TAG })
+
+    private var posted = 0L
+
+    private fun open(id: String) {
+        val phone = PhoneControl.instance ?: return
+        owner = phone
+        screen = geometry()
+        if (!permitted()) { stop(); return }
+        manager.createNotificationChannel(NotificationChannel(CHANNEL, "Keyboard and mouse sharing",
+            NotificationManager.IMPORTANCE_LOW))
+        if (!channelOn()) { stop(); return }
+        val intent = Intent(context, JarvisService::class.java).setAction(STOP)
+            .setData(android.net.Uri.fromParts("jarvis-input", id, null)).putExtra("session", id)
+        val stop = PendingIntent.getService(context, 0, intent, PendingIntent.FLAG_IMMUTABLE)
+        val notice = Notification.Builder(context, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_menu_view)
+            .setContentTitle("Your PC is controlling this phone")
+            .setOngoing(true).setOnlyAlertOnce(true).setDeleteIntent(stop)
+            .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
+        val info = phone.serviceInfo
+        if (info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS == 0) {
+            info.flags = info.flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            phone.serviceInfo = info
+            addedWindowsFlag = true
+        }
+        x = screen[0] / 2
+        y = screen[1] / 2
+        val pointer = Pointer(phone)
+        cursor = pointer
+        val layout = WindowManager.LayoutParams(-1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            if (Build.VERSION.SDK_INT >= 30) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
+        requireNotNull(phone.getSystemService(WindowManager::class.java)).addView(pointer, layout)
+        posted = SystemClock.elapsedRealtime()
+        manager.notify(TAG, 1, notice)
+        session = id
+        receiver = InputReceiver(screen[0], screen[1], ::release)
+        main.postDelayed(watch, 100)
+    }
+
+    fun stop(id: String? = null) {
+        if (id != null && id != session) return
+        val active = receiver
+        if (active == null) release() else active.close()
+    }
+
+    private fun release() {
+        receiver = null
+        session = null
+        down = null
+        keys.clear()
+        main.removeCallbacks(watch)
+        val phone = owner
+        owner = null
+        cursor?.let { view ->
+            runCatching { phone?.getSystemService(WindowManager::class.java)?.removeViewImmediate(view) }
+        }
+        cursor = null
+        if (addedWindowsFlag && phone != null) runCatching {
+            val info = phone.serviceInfo
+            info.flags = info.flags and AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS.inv()
+            phone.serviceInfo = info
+        }
+        addedWindowsFlag = false
+        manager.cancel(TAG, 1)
+    }
+
+    private inner class Pointer(phone: PhoneControl) : View(phone) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val origin = IntArray(2)
+        override fun onDraw(canvas: Canvas) {
+            getLocationOnScreen(origin)
+            val px = (this@InputShare.x - origin[0]).toFloat()
+            val py = (this@InputShare.y - origin[1]).toFloat()
+            paint.color = Color.BLACK
+            canvas.drawCircle(px, py, 7 * resources.displayMetrics.density, paint)
+            paint.color = Color.WHITE
+            canvas.drawCircle(px, py, 4 * resources.displayMetrics.density, paint)
+        }
+    }
+
+    private fun sensitive(node: AccessibilityNodeInfo) = node.isPassword ||
+        (Build.VERSION.SDK_INT >= 34 && node.isAccessibilityDataSensitive)
+
+    /** Coordinate gestures can cross window boundaries. Check their entire enclosing rectangle. */
+    private fun target(phone: PhoneControl, area: Rect?): AccessibilityNodeInfo? {
+        val root = phone.rootInActiveWindow ?: return null
+        val window = root.window ?: return null
+        if (!window.isActive || window.type != AccessibilityWindowInfo.TYPE_APPLICATION || sensitive(root)) return null
+        val pkg = root.packageName?.toString() ?: return null
+        if (pkg == "android" || pkg == "com.android.systemui" || pkg == "com.android.settings" ||
+            pkg.endsWith(".permissioncontroller") || pkg.endsWith(".packageinstaller")) return null
+        val focus = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+        if (focus != null && sensitive(focus)) return null
+        if (area != null) {
+            val bounds = Rect()
+            window.getBoundsInScreen(bounds)
+            if (!bounds.contains(area)) return null
+            for (over in phone.windows) {
+                if (over.layer <= window.layer || ownOverlay(over, phone.packageName)) continue
+                over.getBoundsInScreen(bounds)
+                if (Rect.intersects(bounds, area)) return null
+            }
+            var visited = 0
+            fun touchesSensitive(node: AccessibilityNodeInfo, depth: Int): Boolean {
+                if (++visited > 384 || depth > 32) return true
+                node.getBoundsInScreen(bounds)
+                if (!node.isVisibleToUser || !Rect.intersects(bounds, area)) return false
+                if (sensitive(node)) return true
+                for (i in 0 until node.childCount) {
+                    val child = node.getChild(i) ?: continue
+                    if (touchesSensitive(child, depth + 1)) return true
+                }
+                return false
+            }
+            if (touchesSensitive(root, 0)) return null
+        }
+        return root
+    }
+
+    private data class Press(val x: Int, val y: Int, val window: Int)
+
+    private fun apply(f: InputFrame) {
+        val phone = owner ?: return
+        when (f.kind) {
+            1 -> {
+                x = f.a
+                y = f.b
+                cursor?.invalidate()
+            }
+            2 -> if (f.b == 0) keys.remove(f.a) else if (keys.add(f.a)) edit(phone, f.a)
+            3 -> if (f.a == 1) {
+                val press = down
+                down = null
+                if (f.b == 1) {
+                    val root = target(phone, Rect(x, y, x + 1, y + 1)) ?: return
+                    down = Press(x, y, root.windowId)
+                } else if (press != null) {
+                    val area = Rect(minOf(press.x, x), minOf(press.y, y),
+                        maxOf(press.x, x) + 1, maxOf(press.y, y) + 1)
+                    if (target(phone, area)?.windowId == press.window && permitted()) {
+                        // A stationary stroke is a tap. PhoneControl.tapAt waits for a main-thread callback.
+                        if (!phone.swipe(press.x.toFloat(), press.y.toFloat(), x.toFloat(), y.toFloat(), 50)) stop()
+                    }
+                }
+            }
+            4 -> repeat(f.a) {
+                if (!permitted() || target(phone, Rect(x, y, x + 1, y + 1)) == null) return
+                if (!phone.scroll(0, down = f.b == 0).startsWith("scrolled")) return
+            }
+        }
+    }
+
+    private fun edit(phone: PhoneControl, usage: Int) {
+        if (keys.any { it in 224..231 && it != 225 && it != 229 }) return
+        val field = target(phone, null)?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            ?: return
+        if (!field.isEditable || sensitive(field)) return
+        val value = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
+        val start = field.textSelectionStart
+        val end = field.textSelectionEnd
+        if (start !in 0..value.length || end !in 0..value.length) return
+        var lo = minOf(start, end)
+        var hi = maxOf(start, end)
+        val shift = 225 in keys || 229 in keys
+        val insert = when (usage) {
+            in 4..29 -> ((if (shift) 'A' else 'a') + (usage - 4)).toString()
+            in 30..39 -> (if (shift) "!@#$%^&*()" else "1234567890")[usage - 30].toString()
+            44 -> " "
+            45 -> if (shift) "_" else "-"
+            46 -> if (shift) "+" else "="
+            42, 76 -> {
+                if (lo == hi && usage == 42 && lo > 0) lo = value.offsetByCodePoints(lo, -1)
+                if (lo == hi && usage == 76 && hi < value.length) hi = value.offsetByCodePoints(hi, 1)
+                ""
+            }
+            else -> return
+        }
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value.replaceRange(lo, hi, insert))
+        }
+        if (permitted() && field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+            val caret = lo + insert.length
+            field.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, caret)
+                putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, caret)
+            })
+        }
+    }
+}
