@@ -56,6 +56,97 @@ class EncoderTests(unittest.TestCase):
         self.assertTrue(worker.unchanged(frame))
 
 
+class CaptureIdentityTests(unittest.TestCase):
+    def setUp(self):
+        from contextlib import ExitStack
+        from jarvis_core import extended_display
+
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.screen = {"index": 0, "x": 1280, "y": 0, "w": 1280, "h": 720, "device": "VDD"}
+        stack.enter_context(mock.patch.object(video_stream, "monitors", return_value=[self.screen]))
+        self.outputs = stack.enter_context(mock.patch.object(video_stream, "_dxgi_outputs",
+                                           return_value=[(0, "LCD"), (1, "vdd")]))
+        self.generation = stack.enter_context(mock.patch.object(video_stream, "_display_generation", return_value=4))
+        self.path = stack.enter_context(mock.patch.object(extended_display, "capture_path", return_value="ccd-vdd"))
+
+        def open_dxgi(capture, ordinal):
+            capture.kind = "dxgi"
+            capture._pending = object()
+
+        self.dxgi = stack.enter_context(mock.patch.object(video_stream.Capture, "_open_dxgi",
+                                        autospec=True, side_effect=open_dxgi))
+        self.gdi = stack.enter_context(mock.patch.object(video_stream, "_GdiOutput"))
+        self.gdi.return_value.device = "VDD"
+        stack.enter_context(mock.patch("jarvis_core.remote_screen._DpiAware"))
+
+    def test_dxgi_uses_output_desc_and_invalidates_on_change(self):
+        capture = video_stream.Capture(0, identify=True)
+        self.dxgi.assert_called_once_with(capture, 1)
+        self.path.assert_called_once_with("vdd", self.screen)
+        self.assertEqual(capture.capture_target, "ccd-vdd")
+        self.generation.return_value += 1
+        with self.assertRaises(RuntimeError):
+            capture.read()
+        self.assertIsNone(capture.capture_target)
+        self.path.assert_called_once()
+        capture.close()
+
+    def test_ambiguous_dxgi_ordinal_falls_back_to_named_gdi(self):
+        self.outputs.return_value = [(0, "LCD"), (0, "VDD")]
+        capture = video_stream.Capture(0, identify=True)
+        self.dxgi.assert_called_once_with(capture, 0)
+        self.gdi.assert_called_once_with("VDD", 1280, 720)
+        self.path.assert_called_once_with(self.gdi.return_value.device, self.screen)
+        self.assertEqual((capture.kind, capture.capture_target), ("gdi", "ccd-vdd"))
+        capture.close()
+        self.gdi.return_value.close.assert_called_once_with()
+
+    def test_unresolved_ccd_path_and_mid_open_mode_switch_omit_identity(self):
+        self.path.return_value = None
+        capture = video_stream.Capture(0, identify=True)
+        self.assertIsNone(capture.capture_target)
+        capture.close()
+        self.path.return_value = "ccd-vdd"
+        self.generation.side_effect = [4, 5]
+        capture = video_stream.Capture(0, identify=True)
+        self.assertIsNone(capture.capture_target)
+        capture.close()
+
+    def test_normal_capture_skips_identity(self):
+        capture = video_stream.Capture(0)
+        self.dxgi.assert_called_once_with(capture, 0)
+        self.outputs.assert_not_called()
+        self.generation.assert_not_called()
+        self.path.assert_not_called()
+        capture.close()
+
+    def test_worker_header_round_trip_with_and_without_identity(self):
+        from io import BytesIO
+        from jarvis_core import video_worker
+
+        worker = Worker(0, "low")
+        worker.capture = mock.Mock(width=100, height=100, kind="dxgi", timing_ms={})
+        worker.encoder = mock.Mock()
+        worker.encoder.name = "fake"
+        worker.encoder.encode.return_value = [b"pixels"]
+        worker.unchanged = mock.Mock(return_value=False)
+        for target in ("ccd-vdd", None):
+            with self.subTest(target=target):
+                worker.capture.capture_target = target
+                out = BytesIO()
+                video_worker._send(out, *worker.frame(False))
+                out.seek(0)
+                session = object.__new__(video_stream.VideoSession)
+                session._ask = mock.Mock()
+                session.process = mock.Mock(stdout=out)
+                session.timings = video_stream.VideoTimings()
+                header, payload = session._next(False)
+                self.assertEqual(payload, b"pixels")
+                self.assertEqual("capture_target" in header, target is not None)
+                self.assertEqual(header.get("capture_target"), target)
+
+
 class TimingTests(unittest.TestCase):
     def test_rolling_percentiles_and_sent_fps_expire(self):
         with mock.patch.object(video_stream.time, "monotonic", return_value=100) as clock:
@@ -245,6 +336,10 @@ class RouteTests(IsolatedState):
             with self.phone.websocket_connect("/screen/video", headers=self.headers) as socket:
                 socket.receive_bytes()
         self.assertEqual(other.exception.code, 4010)                                 # the viewer uses tiles
+        with mock.patch.object(sessions, "delegate", return_value=True), self.assertRaises(WebSocketDisconnect) as tagged:
+            with self.phone.websocket_connect("/screen/video?extended_session=x", headers=self.headers) as socket:
+                socket.receive_bytes()
+        self.assertEqual(tagged.exception.code, 4000)
 
 
 if __name__ == "__main__":

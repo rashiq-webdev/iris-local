@@ -41,7 +41,7 @@ _encoder_choice = {"name": None}
 _choice_lock = threading.Lock()
 
 
-def monitors():
+def monitors(*, devices=False):
     """The PC's monitors: [{"index", "x", "y", "w", "h", "primary"}], primary first (Windows display coordinates,
     physical pixels)."""
     from jarvis_core import remote_screen
@@ -53,13 +53,18 @@ def monitors():
         _fields_ = [("cbSize", ctypes.wintypes.DWORD), ("rcMonitor", ctypes.wintypes.RECT),
                     ("rcWork", ctypes.wintypes.RECT), ("dwFlags", ctypes.wintypes.DWORD)]
 
+    class MONITORINFOEX(MONITORINFO):
+        _fields_ = [("szDevice", ctypes.c_wchar * 32)]
+
     def callback(handle, _dc, _rect, _data):
-        info = MONITORINFO()
-        info.cbSize = ctypes.sizeof(MONITORINFO)
-        if user32.GetMonitorInfoW(handle, ctypes.byref(info)):
+        info = MONITORINFOEX() if devices else MONITORINFO()
+        info.cbSize = ctypes.sizeof(info)
+        if user32.GetMonitorInfoW(ctypes.c_void_p(handle), ctypes.byref(info)):
             r = info.rcMonitor
             found.append({"x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top,
                           "primary": bool(info.dwFlags & 1)})
+            if devices:
+                found[-1]["device"] = info.szDevice
         return True
 
     proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.wintypes.HMONITOR, ctypes.wintypes.HDC,
@@ -78,12 +83,127 @@ def scaled_size(width, height, longest):
     return max(2, int(width * scale) // 2 * 2), max(2, int(height * scale) // 2 * 2)
 
 
+class _GdiOutput:
+    """A DC opened by monitor device name. The bitmap always reads from that same DC."""
+
+    def __init__(self, device, width, height):
+        from contextlib import ExitStack
+
+        self.device = device
+        self.size = width, height
+        self.gdi = gdi = ctypes.WinDLL("gdi32", use_last_error=True)
+        for name in ("CreateDCW", "CreateCompatibleDC", "CreateDIBSection", "SelectObject"):
+            getattr(gdi, name).restype = ctypes.c_void_p
+
+        def owned(handle, release):
+            if not handle:
+                raise ctypes.WinError(ctypes.get_last_error())
+            handle = ctypes.c_void_p(handle)
+            stack.callback(release, handle)
+            return handle
+
+        with ExitStack() as stack:
+            self.source = owned(gdi.CreateDCW("DISPLAY", device, None, None), gdi.DeleteDC)
+            self.dest = owned(gdi.CreateCompatibleDC(self.source), gdi.DeleteDC)
+            # Top-down, 32-bit BI_RGB DIB. Source coordinates are local to the named DC.
+            info = struct.pack("<IiiHHIIiiII", 40, width, -height, 1, 32, 0, 0, 0, 0, 0, 0)
+            self.bits = ctypes.c_void_p()
+            bitmap = owned(gdi.CreateDIBSection(self.source, info, 0, ctypes.byref(self.bits),
+                                                None, 0), gdi.DeleteObject)
+            if not self.bits:
+                raise OSError("Could not map the monitor capture bitmap.")
+            old = gdi.SelectObject(self.dest, bitmap)
+            if not old:
+                raise OSError("Could not select the monitor capture bitmap.")
+            stack.callback(gdi.SelectObject, self.dest, ctypes.c_void_p(old))
+            self.resources = stack.pop_all()
+
+    def read(self):
+        from PIL import Image
+
+        w, h = self.size
+        if not self.gdi.BitBlt(self.dest, 0, 0, w, h, self.source, 0, 0, 0x40cc0020):
+            raise OSError("The monitor capture failed.")
+        if not self.gdi.GdiFlush():
+            raise OSError("The monitor capture did not finish.")
+        return Image.frombytes("RGB", self.size, ctypes.string_at(self.bits, w * h * 4), "raw", "BGRX")
+
+    def close(self):
+        self.resources.close()
+
+
+def _display_generation():
+    # DdQueryDisplaySettingsUniqueness changes on a display mode or desktop switch.
+    try:
+        return ctypes.windll.gdi32.GdiEntry13()
+    except (AttributeError, OSError):
+        return None
+
+
+def _dxgi_outputs():
+    """Read IDXGIOutput::GetDesc on every adapter, retaining adapter-local ordinals."""
+    from contextlib import ExitStack
+    from uuid import UUID
+
+    ptr = ctypes.c_void_p
+
+    class OutputDesc(ctypes.Structure):
+        _fields_ = [("device", ctypes.c_wchar * 32), ("rect", ctypes.wintypes.RECT),
+                    ("attached", ctypes.wintypes.BOOL), ("rotation", ctypes.c_uint),
+                    ("monitor", ctypes.wintypes.HMONITOR)]
+
+    def method(obj, slot, *types):
+        table = ctypes.cast(obj, ctypes.POINTER(ctypes.POINTER(ptr)))[0]
+        return ctypes.WINFUNCTYPE(ctypes.c_long, ptr, *types)(table[slot])
+
+    def enumerate_com(parent, slot, stack):
+        enum = method(parent, slot, ctypes.c_uint, ctypes.POINTER(ptr))
+        index = 0
+        while True:
+            child = ptr()
+            hr = enum(parent, index, ctypes.byref(child))
+            if hr & 0xffffffff == 0x887a0002:  # DXGI_ERROR_NOT_FOUND
+                return
+            if hr < 0:
+                raise OSError(hr, "DXGI enumeration failed.")
+            stack.callback(method(child, 2), child)  # IUnknown::Release
+            yield index, child
+            index += 1
+
+    iid = ctypes.create_string_buffer(UUID("770aae78-f26f-4dba-a829-253c83d1b387").bytes_le)
+    factory = ptr()
+    hr = ctypes.windll.dxgi.CreateDXGIFactory1(ctypes.byref(iid), ctypes.byref(factory))
+    if hr < 0:
+        raise OSError(hr, "Could not open the DXGI factory.")
+    rows = []
+    with ExitStack() as stack:
+        stack.callback(method(factory, 2), factory)
+        for _, adapter in enumerate_com(factory, 12, stack):  # IDXGIFactory1::EnumAdapters1
+            for ordinal, output in enumerate_com(adapter, 7, stack):  # IDXGIAdapter::EnumOutputs
+                desc = OutputDesc()
+                hr = method(output, 7, ctypes.POINTER(OutputDesc))(output, ctypes.byref(desc))
+                if hr < 0:
+                    raise OSError(hr, "Could not identify a DXGI output.")
+                rows.append((ordinal, desc.device if desc.attached else None))
+    return rows
+
+
+def _dxgi_selection(device):
+    # Select by device name. The caller verifies the ordinal across adapters after open.
+    matches = [i for i, name in _dxgi_outputs() if name and name.casefold() == device.casefold()]
+    if len(matches) == 1:
+        return matches[0]
+    raise RuntimeError("No unambiguous DXGI output for this monitor.")
+
+
 class Capture:
     """Frames of one monitor, already scaled and in the encoder's pixel format. DXGI duplication when it works for
     this monitor, else GDI. `kind` says which."""
 
-    def __init__(self, index=0, fps=30, longest=1920, pix_fmt="nv12", force_gdi=False):
-        screens = monitors()
+    def __init__(self, index=0, fps=30, longest=1920, pix_fmt="nv12", force_gdi=False, *, identify=False):
+        self.capture_target = self._gdi = None
+        self._generation = _display_generation() if identify else None
+        screens = monitors(devices=True) if identify else monitors()
         if not screens:
             raise RuntimeError("No monitor found.")
         self.monitor = screens[index] if 0 <= index < len(screens) else screens[0]
@@ -93,10 +213,39 @@ class Capture:
         self.timing_ms = {}
         if not force_gdi:
             try:
-                self._open_dxgi(self.monitor["index"])
+                if identify:
+                    output = _dxgi_selection(self.monitor["device"])
+                    self._open_dxgi(output)
+                    # Resolve the running graph's output_idx independently of the requested screen.
+                    names = [name for i, name in _dxgi_outputs() if i == output]
+                    if len(names) != 1 or not names[0] or names[0].casefold() != self.monitor["device"].casefold():
+                        raise RuntimeError("Could not verify the opened DXGI output.")
+                    self._identify(names[0])
+                else:
+                    self._open_dxgi(self.monitor["index"])
             except Exception:  # noqa: BLE001 - duplication unavailable here: GDI below
                 self.close()
                 self.kind = "gdi"
+        if identify and self.kind == "gdi":
+            device = self.monitor["device"]
+            if device:
+                from jarvis_core import remote_screen
+
+                with remote_screen._DpiAware():
+                    self._gdi = _GdiOutput(device, self.monitor["w"], self.monitor["h"])
+                self._identify(self._gdi.device)
+
+    def _identify(self, device):
+        from jarvis_core import extended_display
+
+        if self._generation is None:
+            return
+        try:
+            target = extended_display.capture_path(device, self.monitor)
+        except (OSError, RuntimeError, ValueError):
+            return
+        if self._generation == _display_generation():
+            self.capture_target = target
 
     def _open_dxgi(self, output):
         import av
@@ -138,9 +287,14 @@ class Capture:
         if self.kind == "dxgi":
             if self._pending is not None:
                 frame, self._pending = self._pending, None
-                return frame
-            return self._dxgi_frame()
-        return self._gdi_frame()
+            else:
+                frame = self._dxgi_frame()
+        else:
+            frame = self._gdi_frame()
+        if self.capture_target and self._generation != _display_generation():
+            self.capture_target = None
+            raise RuntimeError("The capture output changed.")
+        return frame
 
     def _gdi_frame(self):
         import av
@@ -150,11 +304,15 @@ class Capture:
 
         started = time.monotonic()
         grabbing = time.perf_counter()
-        image = remote_screen.shot()
+        if self._gdi is None:
+            image = remote_screen.shot()
+        else:
+            image = self._gdi.read()
         captured = time.perf_counter()
-        left, top, *_ = remote_screen.virtual_screen()
-        m = self.monitor
-        image = image.crop((m["x"] - left, m["y"] - top, m["x"] - left + m["w"], m["y"] - top + m["h"]))
+        if self._gdi is None:
+            left, top, *_ = remote_screen.virtual_screen()
+            m = self.monitor
+            image = image.crop((m["x"] - left, m["y"] - top, m["x"] - left + m["w"], m["y"] - top + m["h"]))
         if image.size != (self.width, self.height):
             image = image.resize((self.width, self.height), Image.BILINEAR)
         frame = av.VideoFrame.from_image(image.convert("RGB")).reformat(format=self.pix_fmt)
@@ -168,6 +326,10 @@ class Capture:
         return frame
 
     def close(self):
+        self.capture_target = None
+        if self._gdi is not None:
+            self._gdi.close()
+            self._gdi = None
         if self.container is not None:
             try:
                 self.container.close()
@@ -346,7 +508,7 @@ class VideoSession:
 
     TIMEOUT = 8.0  # seconds one frame may take (opening capture + encoder takes about 1 s): longer means it hangs
 
-    def __init__(self, monitor=0, profile="balanced", synthetic=False, extra=()):
+    def __init__(self, monitor=0, profile="balanced", synthetic=False, extra=(), *, identify=False):
         self.timings = VideoTimings()
         if not _viewers.acquire(blocking=False):
             raise RuntimeError(f"{MAX_VIEWERS} people are already watching. Try again in a moment.")
@@ -354,6 +516,8 @@ class VideoSession:
         args = [console_python(), "-m", "jarvis_core.video_worker", str(int(monitor)), profile, *extra]
         if synthetic:
             args.append("--synthetic")
+        if identify:
+            args.append("--identify-output")
         from pathlib import Path
 
         from . import state

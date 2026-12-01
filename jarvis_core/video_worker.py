@@ -8,6 +8,7 @@ Protocol (the server is the parent; jarvis_core/video_stream.VideoSession):
 - stdout, one message per request: 4-byte big-endian header length, the JSON header (with "size", the payload's
   length), then the payload.
   {"type": "frame", "key", "codec", "w", "h", "encoder", "capture", "ms", "timing_ms"} + Annex B H.264;
+  identified frames also carry the internal CCD monitor path in "capture_target";
   {"type": "idle", "timing_ms": {...}} when nothing was encoded, or an idle/reopen notice without timings;
   {"type": "error", "message"} when capture or encoding can't continue.
 
@@ -56,9 +57,10 @@ class Synthetic:
 
 
 class Worker:
-    def __init__(self, monitor, profile, synthetic=False):
+    def __init__(self, monitor, profile, synthetic=False, *, identify=False):
         from . import video_stream
 
+        self.identify = identify
         self.vs, self.monitor, self.synthetic = video_stream, monitor, synthetic
         self.profile = profile if profile in video_stream.PROFILES else "balanced"
         self.capture = self.encoder = None
@@ -81,7 +83,7 @@ class Worker:
                     capture = Synthetic(w, h, pix_fmt)
                 else:
                     capture = self.vs.Capture(self.monitor, fps, longest, pix_fmt,
-                                              force_gdi=self.failures >= 3)
+                                              force_gdi=self.failures >= 3, identify=self.identify)
                 encoder = self.vs.Encoder(name, capture.width, capture.height, fps, bitrate)
             except Exception as error:  # noqa: BLE001 - try the next encoder
                 last = error
@@ -145,6 +147,9 @@ class Worker:
         header = {"type": "frame", "key": bool(key), "w": self.capture.width, "h": self.capture.height,
                   "encoder": self.encoder.name, "capture": self.capture.kind, "timing_ms": timing,
                   "ms": round((time.monotonic() - started) * 1000, 1)}
+        target = getattr(self.capture, "capture_target", None)
+        if target:
+            header["capture_target"] = target
         if key:
             header["codec"] = self.vs.codec_string(data)
         return header, data
@@ -153,7 +158,7 @@ class Worker:
 def main(argv):
     monitor = int(argv[1]) if len(argv) > 1 else 0
     profile = argv[2] if len(argv) > 2 else "balanced"
-    worker = Worker(monitor, profile, synthetic="--synthetic" in argv)
+    worker = Worker(monitor, profile, synthetic="--synthetic" in argv, identify="--identify-output" in argv)
     stall = "--stall" in argv and "--synthetic" in argv  # tests only: hang on the second frame
     served = 0
     out = sys.stdout.buffer

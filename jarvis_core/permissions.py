@@ -100,6 +100,8 @@ ACTIONS = {
     # Keyboard/mouse sharing (C11): started only on this PC, never in safe mode; stopping is always allowed.
     "connect.input.start": Rule(this_pc_only=True, in_safe_mode=False),
     "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
+    "connect.extended_display.start": Rule(this_pc_only=True, in_safe_mode=False),
+    "connect.extended_display.stop": Rule(this_pc_only=True, while_paused=True),
     # PC sound on a phone (C13): the phone needs the pc_audio grant; the PC-side switch is this PC only.
     "connect.audio.listen": Rule(capability="pc_audio"),
     # Talking to Jarvis uses the same device grant as /turn and /api/v1/chat/stream.
@@ -186,6 +188,8 @@ ROUTES = {
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
+    "/api/v1/connect/extended-display/start": "connect.extended_display.start",
+    "/api/v1/connect/extended-display/stop": "connect.extended_display.stop",
     "/api/v1/connect/audio/settings": "connect.audio.settings",
     "/api/v1/live/session": "live.session", "/api/v1/live/tts/cancel": "request.stop",
     "/api/v1/live/chat": "assistant", "/api/v1/live/chat/stop": "request.stop",

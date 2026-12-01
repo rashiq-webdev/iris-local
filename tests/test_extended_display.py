@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from contextlib import ExitStack, nullcontext
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from jarvis_core import app_devices, display_topology as ccd, extended_display as mode, video_stream
 
@@ -65,7 +65,7 @@ class FakeTopology:
         for path in reversed(self.active):
             s = self.modes[path.sourceInfo.modeInfoIdx].mode.sourceMode
             out.append({"index": len(out), "x": s.position.x, "y": s.position.y,
-                        "w": s.width, "h": s.height})
+                        "w": s.width, "h": s.height, "primary": path.targetInfo.id == 11})
         return out
 
 
@@ -103,6 +103,118 @@ class ExtendedDisplayTests(unittest.TestCase):
         self.assertEqual(self.layout(), self.before)
         self.assertFalse(mode.JOURNAL.exists())
         mode.turn_off()
+
+    def test_capture_path_joins_by_device_and_refuses_clones(self):
+        mode.turn_on("tablet")
+        screen = self.t.monitors()[0]
+        with patch.object(mode, "_source_name", side_effect=lambda t, src: f"DISPLAY{src.id}"):
+            self.assertEqual(mode.capture_path("display2", screen), "display#mtt1337")
+            self.assertIsNone(mode.capture_path("DISPLAY1", screen))
+            self.assertIsNone(mode.capture_path("missing", screen))
+            self.t.active.append(self.t.path(2, 10, 2))
+            self.assertIsNone(mode.capture_path("DISPLAY2", screen))
+
+    def check_video(self, second_capture):
+        from starlette.testclient import TestClient
+        from starlette.websockets import WebSocketDisconnect
+        import voice_call_server as server
+        from jarvis_core import permissions, sessions
+        from jarvis_server import web
+        from tests.test_video_stream import RouteTests
+
+        started = mode.turn_on("tablet")
+        target = "display#mtt1337"
+
+        def frames():
+            yield {"type": "frame", "capture_target": target}, b"virtual"
+            header = {"type": "frame"}
+            reported = second_capture(target)
+            if reported is not None:
+                header["capture_target"] = reported
+            yield header, b"discard"
+
+        worker = Mock()
+        worker.timings = video_stream.VideoTimings()
+        worker.next.side_effect = frames()
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(server, "pc_locked", return_value=False))
+            stack.enter_context(patch.object(server, "record_step"))
+            stack.enter_context(patch.object(mode.state, "load_settings", return_value={}))
+            stack.enter_context(patch.object(sessions, "delegate", return_value=False))
+            stack.enter_context(patch.object(web, "authorized", return_value=True))
+            stack.enter_context(patch.object(web, "capability_refused", return_value=None))
+            stack.enter_context(patch.object(web, "caller", return_value=permissions.Caller(device="tablet")))
+            create = stack.enter_context(patch.object(video_stream, "VideoSession", return_value=worker))
+            client = TestClient(server.build_app())
+            with client.websocket_connect("/screen/video?m=1&extended_session=" + started["session"]) as ws:
+                self.assertEqual(RouteTests.unpack(ws.receive_bytes())[0]["monitor"], 0)
+                header, payload = RouteTests.unpack(ws.receive_bytes())
+                self.assertEqual(payload, b"virtual")
+                self.assertNotIn("capture_target", header)
+                with self.assertRaises(WebSocketDisconnect) as closed:
+                    ws.receive_bytes()
+            self.assertEqual(closed.exception.code, 4000)
+            create.assert_called_once_with(0, "balanced", identify=True)
+            worker.close.assert_called_once_with()
+
+    def test_video_discards_frame_when_session_stops_during_capture(self):
+        def stop(target):
+            mode.turn_off()
+            return target
+        self.check_video(stop)
+
+    def test_video_discards_frame_when_monitor_disappears(self):
+        def unplug(target):
+            self.t.active = [p for p in self.t.active if p.targetInfo.id != 12]
+            return target
+        self.check_video(unplug)
+
+    def test_video_discards_physical_frame_with_matching_parent_layout(self):
+        self.check_video(lambda target: "physical-b")
+
+    def test_video_discards_unidentified_frame(self):
+        self.check_video(lambda target: None)
+
+    def test_initial_lan_waits_for_primary_startup(self):
+        import asyncio
+        import voice_call_server as server
+        from jarvis_core import connect_lan
+
+        primary = Mock(started=False, should_exit=False)
+        primary.config.get_loop_factory.return_value = None
+        ready = asyncio.Event()
+
+        async def apply(factory):
+            self.assertTrue(primary.started)
+            self.assertIs(factory, server.build_app)
+            ready.set()
+
+        async def serve():
+            await asyncio.sleep(0)
+            lan.assert_not_awaited()
+            primary.started = True
+            await asyncio.wait_for(ready.wait(), 2)
+
+        primary.serve = serve
+        with patch.object(connect_lan, "apply", side_effect=apply) as lan, patch.object(connect_lan, "stop"):
+            server.serve_with_lan(primary)
+        lan.assert_awaited_once_with(server.build_app)
+
+    def test_only_primary_lifespan_restores(self):
+        from starlette.testclient import TestClient
+        import voice_call_server as server
+
+        mode.turn_on("tablet")
+        with patch.object(mode, "recover", wraps=mode.recover) as recover:
+            with TestClient(server.build_app(manage_displays=True)):
+                recover.assert_called_once_with()
+                self.assertEqual(self.layout(), self.before)
+                mode.turn_on("tablet")
+                with TestClient(server.build_app()):
+                    self.assertTrue(mode.status()["on"])
+                self.assertTrue(mode.status()["on"])
+            self.assertEqual(recover.call_count, 2)
+            self.assertEqual(self.layout(), self.before)
 
     def test_preexisting_extended_display_survives_stop(self):
         self.t.active.append(self.t.path(2, 12, 2))

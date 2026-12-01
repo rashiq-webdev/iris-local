@@ -51,6 +51,38 @@ def _source_mode(t, path, modes):
     return modes[i].mode.sourceMode
 
 
+def _source_name(t, source):
+    class SourceName(ctypes.Structure):
+        _fields_ = [("header", t.DEVICE_INFO_HEADER), ("device", ctypes.c_wchar * 32)]
+
+    info = SourceName()
+    info.header.type = 1  # DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME
+    info.header.size = ctypes.sizeof(info)
+    info.header.adapterId = source.adapterId
+    info.header.id = source.id
+    error = t._user32.DisplayConfigGetDeviceInfo(ctypes.byref(info))
+    if error or not info.device:
+        raise RuntimeError("Windows could not identify a display source.")
+    return info.device
+
+
+def capture_path(device, screen):
+    """Join an opened output's GDI device name to exactly one active CCD target."""
+    if not device:
+        return None
+    t = _api()
+    paths, modes = t.query()
+    matches = [p for p in paths if _source_name(t, p.sourceInfo).casefold() == device.casefold()]
+    if len(matches) != 1:  # a disconnected source or a clone
+        return None
+    path, = matches
+    source = _source_mode(t, path, modes)
+    if (source.position.x, source.position.y, source.width, source.height) != (
+            screen["x"], screen["y"], screen["w"], screen["h"]):
+        return None
+    return _name(t, path)
+
+
 def _layout(t, paths, modes):
     """Compare display identities and effective modes independently of CCD array indices."""
     result = {}
@@ -284,7 +316,7 @@ def recover():
     return turn_off()
 
 
-def binding(device, session=None, *, watching=False):
+def binding(device, session=None, *, watching=False, capture_target=None):
     global _last_view
     from . import app_devices
 
@@ -296,6 +328,8 @@ def binding(device, session=None, *, watching=False):
             raise RuntimeError("This extended display session has ended.")
         if not all(app_devices.allowed(device, grant) for grant in ("extended_display", "screen.view")):
             raise PermissionError("Extended display access was removed.")
+        if capture_target is not None and capture_target != data["target"]:
+            raise RuntimeError("The captured frame came from a different monitor.")
         monitor = _verified(_api(), data)
         if watching:
             _last_view = (data["session"], time.monotonic())

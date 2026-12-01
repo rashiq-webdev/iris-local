@@ -842,7 +842,7 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
             LIVE.update(busy=False, request="")
 
 
-def build_app():
+def build_app(*, manage_displays=False):
     """The web app: every route and its handler. Handlers live in jarvis_server/<area>.py (Jarvis 2.0 milestone
     3.7); this table is the one place that lists them all."""
     from starlette.applications import Starlette
@@ -853,12 +853,14 @@ def build_app():
     from starlette.middleware.cors import CORSMiddleware
 
     from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, live_voice, live_page, live_relay, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import extended_display
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
-    return Starlette(middleware=[cors], routes=[
-        *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *live_voice.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
+    return Starlette(middleware=[cors], lifespan=extended_display.lifespan if manage_displays else None, routes=[
+        *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
+        *live_voice.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
         Route("/push/key", push.push_key), Route("/push/subscribe", push.push_subscribe, methods=["POST"]),
@@ -906,6 +908,10 @@ def serve_with_lan(server):
     async def both():
         async def start_lan():
             try:
+                while not server.started:
+                    if server.should_exit:
+                        return
+                    await asyncio.sleep(.05)
                 await connect_lan.apply(build_app)
             except Exception as error:  # noqa: BLE001
                 state.audit("connect_lan", "failed", {"error": repr(error)[:200]})
@@ -916,6 +922,7 @@ def serve_with_lan(server):
         finally:
             if not starting.done():
                 starting.cancel()
+            await asyncio.gather(starting, return_exceptions=True)
             await connect_lan.stop()
 
     asyncio_run(both(), loop_factory=server.config.get_loop_factory())
@@ -1091,7 +1098,7 @@ def main():
         threading.Thread(target=gpu_loop, daemon=True, name="jarvis-gpu").start()
         threading.Thread(target=preload_speech, daemon=True, name="jarvis-speech-preload").start()
         threading.Thread(target=jarvis_push.Watcher().run_forever, daemon=True, name="jarvis-push-watch").start()
-        server = uvicorn.Server(uvicorn.Config(build_app(), host=HOST, port=PORT, log_level="warning",
+        server = uvicorn.Server(uvicorn.Config(build_app(manage_displays=True), host=HOST, port=PORT, log_level="warning",
                                                proxy_headers=False, server_header=False, log_config=None,
                                                timeout_graceful_shutdown=3))
         if args.background:

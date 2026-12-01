@@ -135,6 +135,30 @@ class EnforcementTests(IsolatedState):
             self.assertEqual(refused.status_code, 403)
             self.assertIn("Devices", refused.json()["error"])
 
+    def test_extended_display_controls_require_the_owner(self):
+        from jarvis_core import extended_display as mode
+
+        base = "/api/v1/connect/extended-display"
+        self.grant("extended_display", "screen.view")
+        with mock.patch.object(mode, "turn_on") as start, mock.patch.object(mode, "turn_off") as stop, \
+                mock.patch.object(mode, "status") as status:
+            self.assertEqual(self.phone.post(base + "/start", headers=self.headers,
+                                            content=b"invalid").status_code, 403)
+            self.assertEqual(self.phone.post(base + "/stop", headers=self.headers).status_code, 403)
+            self.assertEqual(self.phone.get(base + "/status", headers=self.headers).status_code, 403)
+            start.assert_not_called()
+            stop.assert_not_called()
+            status.assert_not_called()
+        with mock.patch.object(mode, "binding", side_effect=PermissionError("No session.")) as binding:
+            self.assertEqual(self.phone.get(base + "/viewer?device=another",
+                                           headers=self.headers).status_code, 403)
+            binding.assert_called_once_with(self.device_id)
+        with mock.patch("jarvis_core.remote_screen.do_input") as play:
+            reply = self.phone.post("/screen/input?extended_session=example", headers=self.headers,
+                                    json={"action": "click", "x": .5, "y": .5})
+            self.assertEqual(reply.status_code, 403)
+            play.assert_not_called()
+
     def test_agents_need_their_grant_but_stopping_never_does(self):
         self.grant()                                                                 # nothing at all
         send = self.phone.post("/claude/send", json={"session": "s", "message": "m", "confirmed": True},
@@ -174,6 +198,8 @@ class EnforcementTests(IsolatedState):
             "/api/v1/connect/audio",                         # C13: authorize(connect.audio.listen) + pc_audio grant inside
             "/api/v1/connect/audio/settings",                # C13 PC-side switch state: this PC only (authorize inside)
             "/api/v1/connect/input/ws",                      # C11: authorize(connect.input.ready) + the session's own device inside
+            "/api/v1/connect/extended-display/status",        # signed-in owner at this PC
+            "/api/v1/connect/extended-display/viewer",        # binding checks the device and both grants
             "/app/events",                                   # checks assistant inside
             "/app/login", "/app/devices", "/app/download",   # pairing, the device's own settings, the APK
             "/app/connect-info",                             # the device's own connection details and key state

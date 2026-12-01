@@ -284,19 +284,42 @@ async def screen_video(websocket):
         await websocket.close(code=4000, reason="Jarvis is paused." if state.paused()
                               else "The PC is locked. Sign in on the PC first.")
         return
+    extended = "extended_session" in websocket.query_params
+
+    async def close_video(code, reason):
+        if extended and code == TILES:
+            code, reason = 4000, "Extended display video is unavailable."
+        await websocket.close(code=code, reason=reason)
+
     if sessions.delegate(sessions.SCREEN):  # the other Windows account's screen comes through its helper as pictures
-        await websocket.close(code=TILES, reason="tiles")
+        await close_video(TILES, "tiles")
         return
     settings = await anyio.to_thread.run_sync(state.load_settings)
     ladder = _video_ladder(websocket.query_params.get("q", ""))
     chosen = ladder[0]
     ack_window = _video_ack_window(settings, websocket.query_params.get("ack_window"), chosen)
     screens = await anyio.to_thread.run_sync(video_stream.monitors)
-    try:
-        monitor = int(websocket.query_params.get("m", "0"))
-    except ValueError:
-        monitor = 0
-    monitor = monitor if 0 <= monitor < len(screens) else 0
+
+    async def bound_monitor(capture_target=None):
+        from jarvis_server import extended_display
+
+        try:
+            return await extended_display.media_monitor(
+                websocket, screens, watching=True, capture_target=capture_target)
+        except (OSError, RuntimeError, ValueError, LookupError):
+            return None
+
+    if extended:
+        monitor = await bound_monitor()
+        if monitor is None:
+            await close_video(4403, "Extended display is unavailable to this viewer.")
+            return
+    else:
+        try:
+            monitor = int(websocket.query_params.get("m", "0"))
+        except ValueError:
+            monitor = 0
+        monitor = monitor if 0 <= monitor < len(screens) else 0
     level = {"index": 0, "lag": 0.1, "good_since": time.monotonic(), "key": True}
     inflight = deque()
     closed = anyio.Event()
@@ -353,7 +376,12 @@ async def screen_video(websocket):
                 break
             if now - last_check > 2:
                 last_check = now
-                await anyio.to_thread.run_sync(privacy_mode.heartbeat)  # Privacy Mode lasts while someone watches
+                if extended:
+                    if await bound_monitor() != monitor:
+                        stats["why"] = "extended display ended"
+                        return "Extended display ended.", 4000
+                else:
+                    await anyio.to_thread.run_sync(privacy_mode.heartbeat)
                 if who.device and not app_devices.allowed(who.device, "screen.view"):
                     reason = "This device isn't allowed to see the PC screen any more."
                     stats["why"] = "grant removed"
@@ -389,6 +417,14 @@ async def screen_video(websocket):
                 reason, code, stats["why"] = "tiles", TILES, header.get("message", "worker error")[:160]
                 break
             is_frame = header.get("type") == "frame"
+            target = header.pop("capture_target", None)
+            if extended and is_frame:
+                if not isinstance(target, str) or not target:
+                    stats["why"] = "unidentified capture target"
+                    return "The encoder could not identify the virtual monitor.", 4000
+                if await bound_monitor(target) != monitor:
+                    stats["why"] = "extended display binding changed"
+                    return "Extended display ended.", 4000
             if is_frame:
                 header.update(profile=ladder[level["index"]], lag=round(level["lag"] * 1000))
                 stats.update(frames=stats["frames"] + 1, encoder=header.get("encoder", ""),
@@ -419,10 +455,11 @@ async def screen_video(websocket):
         return reason, code
 
     try:
-        session = await anyio.to_thread.run_sync(lambda: video_stream.VideoSession(monitor, chosen))
+        options = {"identify": True} if extended else {}
+        session = await anyio.to_thread.run_sync(lambda: video_stream.VideoSession(monitor, chosen, **options))
     except Exception as error:  # noqa: BLE001 - too many viewers, or the worker can't start: use tiles
         state.audit("voice_call", "screen_video_end", {"why": "no worker", "error": str(error)[:160]})
-        await websocket.close(code=TILES, reason=str(error)[:120] or "tiles")
+        await close_video(TILES, str(error)[:120] or "tiles")
         return
     try:
         who = web.caller(websocket)
@@ -451,7 +488,7 @@ async def screen_video(websocket):
         state.audit("voice_call", "screen_video_end", stats)
     try:
         with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
-            await websocket.close(code=code, reason=reason)
+            await close_video(code, reason)
     except RuntimeError:
         pass
 
