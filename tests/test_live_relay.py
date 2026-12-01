@@ -135,7 +135,7 @@ class SessionUrl(unittest.IsolatedAsyncioTestCase):
                 patch.object(live.web, "caller", return_value=live.permissions.Caller("phone", "pixel", False)), \
                 patch.object(lk, "enabled", return_value=True), \
                 patch.object(lk.supervisor, "snapshot", return_value=config), \
-                patch.object(lk, "create_session", return_value=made):
+                patch.object(lk, "create_session", return_value=made), patch.object(lk, "warm_for_call"):
             async def check(*args, **kwargs):
                 return None
 

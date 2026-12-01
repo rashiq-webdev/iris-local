@@ -166,6 +166,7 @@ class EnforcementTests(IsolatedState):
             "/", "/hud.js", "/sw.js", "/manifest.webmanifest", "/local-login", "/status", "/push/key",  # page shell, sign-in state
             "/live",                                         # checks its own grant inside (assistant)
             "/app/live", "/app/live.js",                     # Jarvis Live page shell: signed-in only, no data
+            "/api/v1/live/pending",                          # Jarvis Live: sign-in + live.session inside (approval summary)
             "/livekit/rtc", "/livekit/rtc/v1",               # Jarvis Live signalling relay: signed-in only, LiveKit's room token inside
             "/livekit/rtc/validate", "/livekit/rtc/v1/validate",  # LiveKit's connection check (same relay)
             "/screen", "/screen/stream", "/screen/ws",       # check screen.view inside

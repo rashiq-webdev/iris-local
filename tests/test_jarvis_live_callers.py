@@ -226,3 +226,70 @@ class LiveCallers(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(json.loads(current.body), {"ok": True, "stopped": True})
             self.assertTrue(token.cancelled)
         live._turns.pop(room, None)
+
+    def waiting(self, room):
+        import threading
+
+        pending = {"id": "a1", "summary": "Open Chrome", "event": threading.Event(), "answer": False,
+                   "live": "live:" + room}
+        self.enterContext(patch.dict(voice.srv.LIVE, {"pending": pending, "last_reply": "earlier"}))
+        return pending
+
+    def said(self, text, room):
+        return request(json.dumps({"text": text, "brain": "fast"}).encode(), token=self.config.agent,
+                       headers={"x-jarvis-live-room": room, "x-jarvis-live-job": self.jobs[room]})
+
+    async def test_a_spoken_yes_approves_this_calls_question_and_speaks_the_result(self):
+        room = self.admit("phone:pixel")
+        pending = self.waiting(room)
+        voice.srv.LIVE["last_reply"] = "earlier"
+        streams = self.enterContext(patch.dict(voice._streams, {"live:" + room: object()}))  # the request still runs
+
+        async def finish():  # the approved request finishes in its own turn: reply kept, then the stream ends
+            await asyncio.sleep(0.3)
+            voice.srv.LIVE["last_reply"] = "Chrome is open."
+            streams.pop("live:" + room, None)
+
+        reply = await live.chat(self.said("maybe later", room))  # not a clear answer: asked again
+        self.assertIn("say yes or no", (await self.read_all(reply))[0]["text"])
+        self.assertFalse(pending["event"].is_set())
+        reply = await live.chat(self.said("Yes.", room))
+        asyncio.ensure_future(finish())
+        events = await self.read_all(reply)
+        self.assertTrue(pending["event"].is_set())
+        self.assertIs(pending["answer"], True)
+        self.assertEqual(events[-1]["type"], "done")
+        self.assertIn("Chrome is open.", events[-1]["reply"])
+        self.turn.assert_not_called()  # the answer isn't a new request
+
+    async def test_a_spoken_no_declines(self):
+        room = self.admit("phone:pixel")
+        pending = self.waiting(room)
+        events = await self.read_all(await live.chat(self.said("no", room)))
+        self.assertIs(pending["answer"], False)
+        self.assertTrue(pending["event"].is_set())
+        self.assertIn("won't", events[-1]["reply"])
+
+    async def test_another_call_cannot_answer(self):
+        asking, other = self.admit("phone:pixel"), self.admit("phone:tablet")
+        pending = self.waiting(asking)
+        self.assertEqual((await live.chat(self.said("yes", other))).status_code, 423)
+        self.assertFalse(pending["event"].is_set())
+
+    def test_the_question_is_asked_aloud_in_the_call_that_asked(self):
+        import threading
+
+        heard = []
+        token = voice.srv.state.start_request("phone")
+        self.addCleanup(voice.srv.state.finish_request, token)
+        token.on_text = lambda kind, piece="": heard.append(piece)
+        token.live_call = "live:room-1"
+        voice.srv.state.bind_request(token)
+        self.addCleanup(voice.srv.state.bind_request, None)
+        fake_push = type("P", (), {"send": staticmethod(lambda *a, **k: None)})
+        with patch.dict(voice.srv.LIVE, {"pending": None}), patch.object(voice.srv, "APPROVAL_SECONDS", 0.2), \
+                patch.dict("sys.modules", {"jarvis_push": fake_push}):
+            self.assertFalse(voice.srv.phone_confirm("Open Chrome\nmore detail"))
+        self.assertEqual(len(heard), 1)
+        self.assertIn("I need your OK to: Open Chrome", heard[0])
+        self.assertIn("Shall I go ahead?", heard[0])

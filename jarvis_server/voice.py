@@ -265,6 +265,13 @@ _streams_lock = threading.Lock()
 _DEEP_UNAVAILABLE = "The deep brain isn't running: start it in Models."
 
 
+def approval_waiting():
+    """An action is waiting for the owner's tap (phone_confirm): speaking in a Jarvis Live call must not cancel it."""
+    with srv._live_lock:
+        pending = srv.LIVE["pending"]
+        return pending is not None and not pending["event"].is_set()
+
+
 async def _supersede(stream_key, allowed):
     """Jarvis Live: a new turn in the same call replaces that call's unfinished turn (the caller interrupted Jarvis;
     2026-12-01 the follow-up got 409 because the interrupted turn still held the turn lock). Only this caller's own
@@ -273,8 +280,8 @@ async def _supersede(stream_key, allowed):
         return False
     with _streams_lock:
         token = _streams.get(stream_key)
-    if token is None:
-        return False
+    if token is None or approval_waiting():
+        return False  # an approval decides that turn, not the caller's next words
     token.cancel()
     state.audit("voice_call", "chat_superseded", {})
     got = {}
@@ -363,6 +370,8 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
     mine = []   # this request's token
 
     def on_request(token):
+        if stream_key.startswith("live:"):
+            token.live_call = stream_key  # a Jarvis Live call: an approval is asked aloud in this call
         mine.append(token)
         with _streams_lock:
             _streams[stream_key] = token

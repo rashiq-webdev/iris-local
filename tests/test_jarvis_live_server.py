@@ -150,6 +150,7 @@ class Routes(unittest.IsolatedAsyncioTestCase):
         # Agent-token requests run inside a room it was dispatched to (room ownership: tests/test_jarvis_live_callers).
         self.enterContext(patch.object(lk, "room_caller", return_value=permissions.Caller("phone", "phone-1", False)))
         self.enterContext(patch.object(live.permissions, "authorize", return_value=None))
+        self.enterContext(patch.object(lk, "warm_for_call"))  # never load real models in tests
 
     async def test_media_credentials(self):
         for req in (request(host="100.64.1.2"), request(headers={"x-forwarded-for": "127.0.0.1"}),

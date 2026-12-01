@@ -440,6 +440,13 @@ def phone_confirm(summary):
         LIVE["pending"] = request
         LIVE["steps"].append({"time": _now(), "tool": "", "event": "waiting for your approval on the phone",
                               "details": summary[:200]})
+    asking = state.current_request()
+    call = getattr(asking, "live_call", None)
+    if call and callable(getattr(asking, "on_text", None)):
+        # Jarvis Live (owner's request 2026-12-01): ask on the call itself; the caller answers yes or no aloud
+        # (jarvis_server/live_voice.py) or taps Allow / Deny on the call screen.
+        request["live"] = call
+        asking.on_text("text", f" I need your OK to: {summary.splitlines()[0][:160].rstrip('.')}. Shall I go ahead? ")
     import jarvis_push
 
     jarvis_push.send("jarvis_tasks", "Jarvis needs your approval", summary.splitlines()[0][:200], tag="approval",

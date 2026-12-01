@@ -79,5 +79,22 @@ class WarmUpTests(IsolatedState):
         thread.return_value.start.assert_called_once()
 
 
+
+class CallWarmTests(unittest.TestCase):
+    def test_a_call_warms_again_at_most_every_two_minutes(self):
+        with mock.patch.dict(livekit_server._call_warm, {"at": float("-inf")}), \
+                mock.patch.object(livekit_server.threading, "Thread") as thread, \
+                mock.patch.object(livekit_server, "time") as clock:
+            clock.monotonic.return_value = 1000.0
+            self.assertTrue(livekit_server.warm_for_call())
+            clock.monotonic.return_value = 1100.0
+            self.assertFalse(livekit_server.warm_for_call())
+            clock.monotonic.return_value = 1121.0
+            self.assertTrue(livekit_server.warm_for_call())
+        self.assertEqual(thread.call_count, 2)
+        self.assertIs(thread.call_args.kwargs["target"], livekit_server.warm_up)
+        self.assertTrue(thread.call_args.kwargs["daemon"])
+
+
 if __name__ == "__main__":
     unittest.main()

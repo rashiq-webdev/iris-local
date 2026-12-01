@@ -41,6 +41,7 @@ class MainActivity : Activity() {
     }
     private var fileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
     private lateinit var web: WebView
+    private val callAudio by lazy { CallAudio(this) }
     private var registering = false
     private var feedFullscreen = false
     private var pendingTab: String? = null
@@ -131,6 +132,16 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(object {
+            /** Jarvis Live: "earpiece" (default, like a phone call), "speaker", or "off" when the call ends. */
+            @android.webkit.JavascriptInterface
+            fun callAudio(route: String) = runOnUiThread {
+                when (route) {
+                    "earpiece" -> callAudio.start(CallAudio.Route.EARPIECE)
+                    "speaker" -> callAudio.start(CallAudio.Route.SPEAKER)
+                    else -> callAudio.stop()
+                }
+            }
+
             @android.webkit.JavascriptInterface
             fun micInUse(inUse: Boolean) =
                 sendToService(if (inUse) JarvisService.PAGE_MIC_ON else JarvisService.PAGE_MIC_OFF)
@@ -696,6 +707,11 @@ class MainActivity : Activity() {
         }
         // While this window is open, the HUD itself handles calls: the background listener steps aside.
         sendToService(JarvisService.APP_OPEN)
+    }
+
+    override fun onDestroy() {
+        callAudio.stop()  // never leave the phone in call mode or holding the proximity sensor
+        super.onDestroy()
     }
 
     override fun onPause() {

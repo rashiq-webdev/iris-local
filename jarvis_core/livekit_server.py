@@ -596,4 +596,21 @@ def warm_up():
     return timings
 
 
+_call_warm = {"at": float("-inf")}
+_call_warm_lock = threading.Lock()
+CALL_WARM_EVERY = 120.0
+
+
+def warm_for_call():
+    """A call is starting: warm the voice models again in the background (at most every 2 minutes). Overnight Ollama
+    unloads the model, and the first phone call waited 22 s while speech was placed on the CPU (2026-12-01)."""
+    with _call_warm_lock:
+        now = time.monotonic()
+        if now - _call_warm["at"] < CALL_WARM_EVERY:
+            return False
+        _call_warm["at"] = now
+    threading.Thread(target=warm_up, name="jarvis-live-call-warmup", daemon=True).start()
+    return True
+
+
 supervisor = Supervisor()

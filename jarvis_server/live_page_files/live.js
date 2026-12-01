@@ -5,6 +5,68 @@ const startButton = document.getElementById("start");
 const muteButton = document.getElementById("mute");
 const endButton = document.getElementById("end");
 const soundButton = document.getElementById("sound");
+const routeButton = document.getElementById("route");
+const approval = document.getElementById("approval");
+const approvalSummary = document.getElementById("approval-summary");
+const allowButton = document.getElementById("allow");
+const denyButton = document.getElementById("deny");
+let waiting = null;  // the approval shown now: {id, summary}
+
+// An action Jarvis wants to do on the PC waits for a tap here (the same rule as the rest of the phone app).
+async function checkApproval(call) {
+  if (active !== call) return;
+  try {
+    const response = await fetch("/api/v1/live/pending", { credentials: "same-origin", cache: "no-store" });
+    if (!response.ok || active !== call) return;
+    const { pending } = await response.json();
+    showApproval(pending && typeof pending.id === "string" ? pending : null);
+  } catch {
+    // the next check tries again
+  }
+}
+
+function showApproval(pending) {
+  if ((pending && pending.id) === (waiting && waiting.id)) return;
+  waiting = pending;
+  approval.hidden = !pending;
+  allowButton.disabled = denyButton.disabled = false;
+  approvalSummary.textContent = pending ? String(pending.summary || "").slice(0, 600) : "";
+  if (pending) navigator.vibrate?.(200);
+}
+
+async function answerApproval(allow) {
+  const shown = waiting;
+  if (!shown) return;
+  allowButton.disabled = denyButton.disabled = true;
+  try {
+    await fetch("/approve", {
+      method: "POST", credentials: "same-origin", cache: "no-store",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: shown.id, allow }),
+    });
+  } catch {
+    errorLine.textContent = "Couldn't send your answer. Try again.";
+    allowButton.disabled = denyButton.disabled = false;
+    return;
+  }
+  if (waiting === shown) showApproval(null);
+}
+// Inside the Jarvis app the call sounds like a phone call: earpiece first (screen off at your ear), Speaker on request.
+const app = window.JarvisApp && typeof window.JarvisApp.callAudio === "function" ? window.JarvisApp : null;
+let onSpeaker = false;
+
+function route(target) {
+  if (!app) return;
+  try {
+    app.callAudio(target);
+  } catch {
+    // an older app without call audio: the WebView's default output
+  }
+}
+
+function showRoute() {
+  routeButton.textContent = onSpeaker ? "Earpiece" : "Speaker";
+  routeButton.setAttribute("aria-pressed", String(onSpeaker));
+}
 const playback = document.getElementById("playback");
 const cantConnect = "Can't connect to Jarvis Live.";
 let active = null;
@@ -40,6 +102,10 @@ function finish(call, message = "") {
   muteButton.hidden = true;
   endButton.hidden = true;
   soundButton.hidden = true;
+  routeButton.hidden = true;
+  route("off");
+  clearInterval(call.approvals);
+  showApproval(null);
   startButton.hidden = false;
   showPhase("Ended");
   errorLine.textContent = message;
@@ -139,10 +205,17 @@ async function start() {
     if (active !== call) return;
     call.started = performance.now();
     call.timer = setInterval(() => tick(call), 1000);
+    call.approvals = setInterval(() => checkApproval(call), 1000);
     muteButton.disabled = false;
     muteButton.hidden = false;
     muteButton.textContent = "Mute";
     soundButton.hidden = call.room.canPlaybackAudio;
+    if (app) {
+      // After the microphone is open: the WebView sets up its own call audio when it starts the microphone.
+      route(onSpeaker ? "speaker" : "earpiece");
+      showRoute();
+      routeButton.hidden = false;
+    }
     update();
   } catch (error) {
     if (!call) {
@@ -157,6 +230,14 @@ async function start() {
 }
 
 startButton.addEventListener("click", start);
+allowButton.addEventListener("click", () => answerApproval(true));
+denyButton.addEventListener("click", () => answerApproval(false));
+routeButton.addEventListener("click", () => {
+  if (!active) return;
+  onSpeaker = !onSpeaker;
+  route(onSpeaker ? "speaker" : "earpiece");
+  showRoute();
+});
 endButton.addEventListener("click", () => finish(active));
 muteButton.addEventListener("click", async () => {
   const call = active;

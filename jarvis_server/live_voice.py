@@ -103,13 +103,21 @@ def _recognize(pcm, lang, source):
         general = _Segmented(speech.recognizer())
         text, score, _ = speech._decode(general, audio, "en", speech.HOTWORDS)
         chosen = text, "en"
-        if score is None or score < speech.ENGLISH_BAR[lang]:
+        # Tamil only when the call is in Tamil or the Tamil model is already loaded: loading it mid-call (on the CPU
+        # when the GPU is reserved) took 22 s and starved the call's voice detection (2026-12-01, first phone call).
+        tamil_ready = lang == "ta" or speech._cache.get("tamil") is not None
+        if tamil_ready and (score is None or score < speech.ENGLISH_BAR[lang]):
             tamil = speech.tamil_recognizer()
             ta, ta_score, _ = speech._decode(_Segmented(tamil) if tamil is not None else general, audio, "ta")
             sentence = score is not None and score >= speech.AMBIGUOUS_ENGLISH and len(text.split()) >= 3
             if ta_score is not None and speech.TAMIL_SCRIPT.search(ta) and not (sentence and len(ta.split()) <= 1):
                 chosen = ta, "ta"
             elif score is None or (not sentence and score < speech.ENGLISH_BAR["en"]):
+                chosen = "", "en"
+        elif score is None or score < speech.ENGLISH_BAR["en"]:
+            # No Tamil this turn: keep a shaky English guess only if it is a real sentence, as above.
+            sentence = score is not None and score >= speech.AMBIGUOUS_ENGLISH and len(text.split()) >= 3
+            if not sentence:
                 chosen = "", "en"
     if len(chosen[0].split()) <= 1 and rms < speech.QUIET_RMS:
         return "", "en"
@@ -274,6 +282,12 @@ async def chat(request):
     from . import voice
 
     key = "live:" + owner[1]
+    if voice.approval_waiting():
+        spoken = await _spoken_answer(request, key)
+        if spoken is not None:
+            return spoken
+        # Another caller's approval, or not asked on a call: the agent says so (423), the request keeps waiting.
+        return _error("Waiting for your approval on the screen.", 423)
     turn = await _turn_id(request)
     if turn is None:
         return _error("Send a JSON object.", 400)
@@ -299,6 +313,64 @@ async def _turn_id(request):
     return turn if isinstance(turn, str) and len(turn) <= 64 else None
 
 
+def _say(*texts):
+    """A short spoken reply in the chat stream format the agent reads."""
+    async def lines():
+        for text in texts:
+            yield json.dumps({"type": "text", "text": text}) + "\n"
+        yield json.dumps({"type": "done", "reply": " ".join(texts)}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
+
+ANSWER_WAIT = 60.0  # seconds to wait for the approved action's reply
+
+
+async def _spoken_answer(request, key):
+    """The caller answered the question Jarvis asked on this call ("I need your OK to ... Shall I go ahead?").
+    Only the call that asked may answer, and only with a clear yes or no (jarvis_core/voice_answer.py: the whole
+    utterance must be an answer, so "yes, but first ..." doesn't approve). Any voice is taken, as with Jarvis
+    Desktop's spoken approvals (owner's choice): audited "unverified". None when this isn't this call's question."""
+    from jarvis_core import voice_answer
+
+    from . import voice
+
+    try:
+        data = await request.json()
+    except ValueError:
+        return None
+    text = data.get("text", "") if isinstance(data, dict) else ""
+    with voice.srv._live_lock:
+        pending = voice.srv.LIVE["pending"]
+        if not pending or pending["event"].is_set() or pending.get("live") != key:
+            return None
+        answer = voice_answer.classify(text if isinstance(text, str) else "")
+        if answer is None:
+            return _say("Please say yes or no. You can also tap Allow or Deny.")
+        before = voice.srv.LIVE["last_reply"]
+        pending["answer"] = answer == "yes"
+        pending["event"].set()
+    state.audit("phone_approval", "spoken", {"answer": answer, "voice": "unverified", "summary": pending["summary"]})
+    if answer == "no":
+        return _say("Okay, I won't.")
+
+    async def lines():
+        yield json.dumps({"type": "text", "text": "Okay. "}) + "\n"
+        deadline = time.monotonic() + ANSWER_WAIT
+        while time.monotonic() < deadline:  # the approved request finishes in its own turn: speak its reply
+            with voice._streams_lock:
+                running = key in voice._streams
+            if not running:
+                break
+            await anyio.sleep(0.25)
+        reply = voice.srv.LIVE["last_reply"]
+        said = reply if reply and reply != before else "It's still working on it."
+        yield json.dumps({"type": "text", "text": said}) + "\n"
+        yield json.dumps({"type": "done", "reply": "Okay. " + said}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
+
+
 async def chat_stop(request):
     """The agent was interrupted: stop its room's running turn now (as the caller's Stop would). Only the agent, only
     its own room's turn; allowed while paused like any stop."""
@@ -314,6 +386,8 @@ async def chat_stop(request):
     turn = await _turn_id(request)
     if turn is None:
         return _error("Send a JSON object.", 400)
+    if voice.approval_waiting():
+        return JSONResponse({"ok": True, "stopped": False})  # an approval decides that turn (tap Allow or Deny)
     if turn != _turns.get(owner[1], ""):
         return JSONResponse({"ok": True, "stopped": False})  # a late stop for a turn that's already been replaced
     with voice._streams_lock:
@@ -323,6 +397,24 @@ async def chat_stop(request):
     token.cancel()
     state.audit("live_voice", "turn_stopped", {})
     return JSONResponse({"ok": True, "stopped": True})
+
+
+async def pending(request):
+    """The call page: is an action waiting for this caller's tap? {"pending": {"id", "summary"} | null}. Same sign-in
+    and Jarvis Live permission as starting a call; answered with the existing POST /approve."""
+    if not web.authorized(request):
+        return web.denied()
+    who = web.caller(request)
+    if not ((who.channel == "phone" and who.device) or who.channel == "desktop"):
+        return web.denied()
+    if permissions.authorize("live.session", {}, who):
+        return web.denied()
+    from . import voice
+
+    with voice.srv._live_lock:
+        waiting = voice.srv.LIVE["pending"]
+        body = {"id": waiting["id"], "summary": waiting["summary"]} if waiting and not waiting["event"].is_set() else None
+    return JSONResponse({"pending": body}, headers={"Cache-Control": "no-store"})
 
 
 async def session(request):
@@ -347,6 +439,7 @@ async def session(request):
     identity = "phone:" + who.device if phone else "desktop:" + secrets.token_hex(12)
     try:
         result = await anyio.to_thread.run_sync(livekit_server.create_session, config, identity, bool(phone))
+        livekit_server.warm_for_call()  # background; returns at once
     except Exception:
         return _error("Could not open a Live room.", 503)
     host = request.headers.get("host", "")
@@ -364,4 +457,5 @@ ROUTES = [
     Route(ROOT + "/chat", chat, methods=["POST"]),
     Route(ROOT + "/chat/stop", chat_stop, methods=["POST"]),
     Route(ROOT + "/session", session, methods=["POST"]),
+    Route(ROOT + "/pending", pending, methods=["GET"]),
 ]

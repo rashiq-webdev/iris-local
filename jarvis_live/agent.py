@@ -35,6 +35,12 @@ COMMANDS = {
 }
 
 
+WAITING_FOR_APPROVAL = {
+    "en": "I'm waiting for your OK on the screen. Tap Allow or Deny.",
+    "ta": "திரையில் உங்கள் அனுமதிக்காக காத்திருக்கிறேன். அனுமதி அல்லது மறு என்பதைத் தொடுங்கள்.",
+}
+
+
 def next_language(current, detected):
     """The language Jarvis answers in (and hints to the next STT): the one the caller just spoke, like Jarvis's voice
     calls (2026-12-01: a Tamil question was answered in English because the call stayed on its starting language).
@@ -271,6 +277,9 @@ async def entrypoint(ctx):
             chat_start = turn.mark("chat_request_start", time.monotonic())
             turn.metric("endpoint_to_chat_request", turn.endpoint, chat_start)
             async with post("/live/chat", json=body) as res:
+                if res.status == 423:  # an action of the previous request is waiting for the caller's tap
+                    send(WAITING_FOR_APPROVAL.get(lang, WAITING_FOR_APPROVAL["en"]))
+                    return
                 check(res)
                 async for line in res.content:  # aiohttp frames complete lines even across TCP reads
                     event = parse_event(line)

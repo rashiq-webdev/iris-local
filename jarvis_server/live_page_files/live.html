@@ -21,6 +21,11 @@
     footer { display: grid; gap: .75rem; }
     button { width: 100%; min-height: 3.5rem; padding: .75rem; border: 0; border-radius: .8rem; background: #273648; color: #fff; font: inherit; font-weight: 650; }
     button:disabled { opacity: .6; }
+    #approval { margin: 1rem 0; padding: 1rem; border-radius: .8rem; background: #3a2f14; text-align: left; }
+    #approval-summary { white-space: pre-wrap; word-break: break-word; font-weight: 600; }
+    .approval-buttons { display: flex; gap: .75rem; }
+    #allow { background: #1f6f43; }
+    #deny { background: #7a2630; }
     button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
     #start { background: #88dfeb; color: #091019; }
     #end { background: #71383b; }
@@ -39,11 +44,20 @@
       <p id="phase" role="status">Ready</p>
       <span id="duration" role="timer" aria-label="Call duration">0:00</span>
       <p id="error" role="alert"></p>
+      <section id="approval" hidden aria-live="assertive">
+        <p>Jarvis wants to:</p>
+        <p id="approval-summary"></p>
+        <div class="approval-buttons">
+          <button id="allow" type="button">Allow</button>
+          <button id="deny" type="button">Deny</button>
+        </div>
+      </section>
       <div id="playback" hidden></div>
     </section>
     <footer>
       <button id="start" type="button">Call</button>
       <button id="mute" type="button" hidden>Mute</button>
+      <button id="route" type="button" hidden aria-pressed="false">Speaker</button>
       <button id="end" type="button" hidden>End call</button>
       <button id="sound" type="button" hidden>Enable sound</button>
     </footer>
