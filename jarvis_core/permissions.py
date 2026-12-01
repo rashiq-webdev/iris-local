@@ -104,6 +104,10 @@ ACTIONS = {
     "connect.extended_display.stop": Rule(this_pc_only=True, while_paused=True),
     # PC sound on a phone (C13): the phone needs the pc_audio grant; the PC-side switch is this PC only.
     "connect.audio.listen": Rule(capability="pc_audio"),
+    "connect.mic.listen": Rule(in_safe_mode=False, capability="pc_mic"),
+    # Talk through this PC: the phone's voice on the PC's speakers; its own grant, off by default.
+    "connect.speak": Rule(in_safe_mode=False, capability="pc_speak"),
+    "connect.mic.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is not True),
     # Talking to Jarvis uses the same device grant as /turn and /api/v1/chat/stream.
     "live.session": Rule(capability="assistant"),
     "connect.audio.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
@@ -191,6 +195,7 @@ ROUTES = {
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",
     "/api/v1/connect/extended-display/stop": "connect.extended_display.stop",
     "/api/v1/connect/audio/settings": "connect.audio.settings",
+    "/api/v1/connect/mic/settings": "connect.mic.settings",
     "/api/v1/live/session": "live.session", "/api/v1/live/tts/cancel": "request.stop",
     "/api/v1/live/chat": "assistant", "/api/v1/live/chat/stop": "request.stop",
     # Speech for the Live agent: their own owner check (this PC's desktop session or the agent's local token).

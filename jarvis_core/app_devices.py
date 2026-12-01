@@ -71,6 +71,8 @@ CAPABILITIES = {
     "phone.control": "Let the PC control this phone (taps, swipes, Back/Home)",
     "input_share": "Share keyboard and mouse",
     "pc_audio": "Listen to PC sound",                                   # C13 (preview)
+    "pc_mic": "Hear this PC's microphone",
+    "pc_speak": "Talk through this PC's speakers",                      # off by default (owner, 2026-12-01)
     "extended_display": "Use this device as an extended display",       # C12 (preview, routes not registered yet)
     "continuity": "Send links, text and files; ring the phone; media controls",
 }
@@ -259,6 +261,14 @@ def allowed(device_id, capability):
     return item is not None and capability in grants_of(item)
 
 
+def mic_grant(device_id):
+    """Name and revocation generation from one registry snapshot."""
+    item = next((d for d in _active() if _id(d) == device_id), None)
+    if item is None or "pc_mic" not in grants_of(item):
+        return None
+    return str(item.get("name") or "Paired phone"), item.get("pc_mic_epoch")
+
+
 def update(device_id, *, name=None, trusted=None, preferred=None, grants=None, kind=None, accept_key=None):
     """The owner's changes to one device (only from the PC: see permissions "connect.device"). Returns the device."""
     if grants is not None and (not isinstance(grants, list) or any(g not in CAPABILITIES for g in grants)):
@@ -280,6 +290,8 @@ def update(device_id, *, name=None, trusted=None, preferred=None, grants=None, k
         if kind is not None:
             target["type"] = kind
         if grants is not None:
+            if "pc_mic" in before and "pc_mic" not in grants:
+                target["pc_mic_epoch"] = secrets.token_hex(12)
             target["grants"] = sorted(set(grants))
         if preferred is not None:
             for item in items:  # one preferred device at a time

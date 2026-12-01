@@ -201,6 +201,12 @@ def serve(capture, encoder, wanted, stopped, out):
 
 
 def main():
+    # Load numpy and PyAV (FFmpeg) before the stdin reader thread starts: on Windows, loading their native libraries
+    # while another thread is blocked reading the stdin pipe hung for ever (stack dump, 2026-12-01: PC sound and the
+    # PC microphone both timed out on the owner's phone).
+    import av  # noqa: F401
+    import numpy  # noqa: F401
+
     wanted, stopped = threading.Event(), threading.Event()
 
     def requests():

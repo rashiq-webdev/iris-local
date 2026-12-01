@@ -496,6 +496,17 @@ export class JarvisClient {
     });
   }
 
+  pcMicSettings() {
+    return this.request<{ enabled: boolean }>("/api/v1/connect/mic/settings", { cache: "no-store" });
+  }
+
+  setPcMic(enabled: boolean) {
+    return this.request<{ enabled: boolean }>("/api/v1/connect/mic/settings", {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    });
+  }
+
   /** Phones mirroring their screen now (Connect C8). */
   mirrorStatus() {
     return this.request<{ streams: MirrorStream[] }>("/api/v1/connect/mirror");

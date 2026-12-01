@@ -467,6 +467,8 @@
     </div>
     <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px">
       <button type="button" id="pcSoundSwitch" class="switch" role="switch" aria-checked="false">PC sound</button>
+      <button type="button" id="pcMicSwitch" class="switch" role="switch" aria-checked="false">PC microphone</button>
+      <button type="button" id="pcSpeakSwitch" class="switch" role="switch" aria-checked="false">Talk through PC</button>
       <span class="muted small">Preview</span>
       <span id="pcSoundStatus" role="status" class="muted small"></span>
     </div>
@@ -2082,13 +2084,13 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
 }
 // PC sound (Connect C13). A session exists only for the current switch gesture.
 (() => {
-  const button = $("pcSoundSwitch"), status = $("pcSoundStatus");
+  const status = $("pcSoundStatus");
   let current = null;
 
   function stop(run, reason = "") {
     if (!run || run !== current) return;
     current = null;
-    setSwitch(button, "PC sound", false);
+    setSwitch(run.button, run.label, false);
     status.textContent = reason;
     if (run.socket) run.socket.close();
     if (run.decoder && run.decoder.state !== "closed") run.decoder.close();
@@ -2103,10 +2105,16 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
   function play(run, data) {
     try {
       if (current !== run) return;
-      const item = run.pending.get(data.timestamp);
-      if (!item) throw Error("Unexpected audio timestamp.");
-      run.pending.delete(data.timestamp);
-      if (performance.now() - item.arrived > 140) {
+      // Decoded audio comes out in the order it went in, but Android's Opus decoder can shift timestamps (codec
+      // delay): match exactly when possible, else take the oldest packet waiting (2026-12-01, first phone test).
+      let key = data.timestamp;
+      if (!run.pending.has(key)) key = run.pending.keys().next().value;
+      const item = run.pending.get(key);
+      if (!item) throw Error("Audio arrived with no packet waiting.");
+      run.pending.delete(key);
+      // Tuned for the owner's phone, which reaches the PC through Tailscale's relay (round trips ~100 ms, jittery):
+      // dropping packets 140 ms late and restarting at 180 ms queued made the sound choppy (2026-12-01).
+      if (performance.now() - item.arrived > 400) {
         acknowledge(run, item.seq);
         return;
       }
@@ -2115,11 +2123,11 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
       for (let c = 0; c < data.numberOfChannels; c++) {
         data.copyTo(buffer.getChannelData(c), {planeIndex: c, format: "f32-planar"});
       }
-      if (run.at + buffer.duration - now > 0.18) {
+      if (run.at + buffer.duration - now > 0.45) {
         for (const node of run.sources) node.stop();
         run.at = 0;
       }
-      if (run.at <= now) run.at = now + 0.06;
+      if (run.at <= now) run.at = now + 0.12;  // a little cushion against relay jitter
       const source = ctx.createBufferSource();
       source.buffer = buffer;
       source.connect(ctx.destination);
@@ -2131,33 +2139,35 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
       source.start(run.at);
       run.sources.add(source);
       run.at += buffer.duration;
-    } catch (_) {
-      stop(run, "This phone could not play PC sound.");
+    } catch (error) {
+      console.error("PC audio playback:", error);  // readable over the WebView debugger; the owner sees plain words
+      stop(run, "This phone could not play " + run.label + ".");
     } finally {
       data.close();
     }
   }
 
-  button.addEventListener("click", async () => {
-    if (current) { stop(current); return; }
+  async function toggle(button, label, path) {
+    if (current?.button === button) { stop(current); return; }
+    stop(current);
     if (!window.AudioDecoder || !window.AudioContext || !window.EncodedAudioChunk) {
-      status.textContent = "PC sound needs WebCodecs audio in this phone's WebView.";
+      status.textContent = label + " needs WebCodecs audio in this phone's WebView.";
       return;
     }
-    const run = {sources: new Set(), pending: new Map(), at: 0};
+    const run = {button, label, sources: new Set(), pending: new Map(), at: 0};
     current = run;
-    setSwitch(button, "PC sound", true);
+    setSwitch(button, label, true);
     status.textContent = "Connecting…";
     try {
       run.context = new AudioContext({latencyHint: "interactive"});
       await run.context.resume();
       if (current !== run) return;
-      const url = new URL("api/v1/connect/audio", location.href);
+      const url = new URL(path, location.href);
       url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
       const ws = run.socket = new WebSocket(url);
       ws.binaryType = "arraybuffer";
-      ws.onclose = e => stop(run, e.reason || "PC sound disconnected.");
-      ws.onerror = () => stop(run, "PC sound connection failed.");
+      ws.onclose = e => stop(run, e.reason || label + " disconnected.");
+      ws.onerror = () => stop(run, label + " connection failed.");
       ws.onmessage = async e => {
         if (current !== run) return;
         try {
@@ -2183,7 +2193,7 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
             ws.send("ready");
             return;
           }
-          if (!run.decoder || e.data.byteLength <= 4 || run.pending.size >= 6) throw Error();
+          if (!run.decoder || e.data.byteLength <= 4 || run.pending.size >= 16) throw Error();  // = server WINDOW
           const seq = new DataView(e.data).getUint32(0);
           const timestamp = Math.round(seq * run.samples * 1000000 / 48000);
           run.pending.set(timestamp, {seq, arrived: performance.now()});
@@ -2191,15 +2201,101 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
             type: "key", timestamp, data: new Uint8Array(e.data, 4)
           }));
         } catch (_) {
-          stop(run, "PC sound could not start playback.");
+          stop(run, label + " could not start playback.");
         }
       };
     } catch (_) {
-      stop(run, "PC sound could not start.");
+      stop(run, label + " could not start.");
     }
-  });
+  }
+  for (const [id, label, path] of [["pcSoundSwitch", "PC sound", "api/v1/connect/audio"],
+                                   ["pcMicSwitch", "PC microphone", "api/v1/connect/mic"]]) {
+    const button = $(id);
+    button.addEventListener("click", () => toggle(button, label, path));
+  }
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(current); });
   window.addEventListener("pagehide", () => stop(current));
+})();
+// ---- Talk through PC: this phone's microphone on the PC's speakers (owner's request 2026-12-01)
+(function () {
+  const button = $("pcSpeakSwitch");
+  if (!button) return;
+  const status = $("pcSoundStatus");
+  let run = null;
+
+  function say(text) { if (status && "textContent" in status) status.textContent = text; }
+
+  function stopTalk(message) {
+    const r = run;
+    run = null;
+    setSwitch(button, "Talk through PC", false);
+    if (!r) return;
+    try { r.reader && r.reader.cancel(); } catch (_) {}
+    try { r.encoder && r.encoder.state !== "closed" && r.encoder.close(); } catch (_) {}
+    try { r.stream && r.stream.getTracks().forEach(t => t.stop()); } catch (_) {}
+    try { r.ws && r.ws.readyState <= 1 && r.ws.close(); } catch (_) {}
+    window.JarvisApp?.micInUse?.(false);
+    if (message) say(message);
+  }
+
+  async function startTalk() {
+    if (!window.AudioEncoder || !window.MediaStreamTrackProcessor) {
+      say("Talk through PC needs WebCodecs audio in this phone's WebView.");
+      return;
+    }
+    const r = run = {seq: 0};
+    setSwitch(button, "Talk through PC", true);
+    say("Connecting…");
+    try {
+      const config = {codec: "opus", sampleRate: 48000, numberOfChannels: 1, bitrate: 32000};
+      const support = await AudioEncoder.isConfigSupported(config);
+      if (!support.supported) { stopTalk("This phone can't encode Opus audio."); return; }
+      window.JarvisApp?.micInUse?.(true);
+      r.stream = await navigator.mediaDevices.getUserMedia({audio: {
+        echoCancellation: true, noiseSuppression: true, autoGainControl: true, sampleRate: 48000, channelCount: 1}});
+      if (run !== r) { r.stream.getTracks().forEach(t => t.stop()); return; }
+      const url = new URL("api/v1/connect/speak", location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = r.ws = new WebSocket(url);
+      ws.binaryType = "arraybuffer";
+      ws.onclose = e => { if (run === r) stopTalk(e.reason || "Talk through PC stopped."); };
+      ws.onerror = () => { if (run === r) stopTalk("Talk through PC connection failed."); };
+      await new Promise((resolve, reject) => { ws.onopen = resolve; setTimeout(() => reject(Error()), 8000); });
+      if (run !== r) return;
+      ws.send(JSON.stringify({type: "config", codec: "opus", sampleRate: 48000, numberOfChannels: 1}));
+      r.encoder = new AudioEncoder({
+        output: chunk => {
+          if (run !== r || ws.readyState !== 1 || ws.bufferedAmount > 32000) return;  // never build up delay
+          const packet = new Uint8Array(4 + chunk.byteLength);
+          new DataView(packet.buffer).setUint32(0, r.seq++);
+          chunk.copyTo(packet.subarray(4));
+          ws.send(packet);
+        },
+        error: () => stopTalk("The phone's audio encoder stopped.")
+      });
+      r.encoder.configure({...config, opus: {frameDuration: 20000}});
+      const track = r.stream.getAudioTracks()[0];
+      r.reader = new MediaStreamTrackProcessor({track}).readable.getReader();
+      say("Talking through the PC");
+      while (run === r) {
+        const {value, done} = await r.reader.read();
+        if (done) break;
+        try {
+          if (run === r && r.encoder.state === "configured") r.encoder.encode(value);
+        } finally {
+          value.close();
+        }
+      }
+    } catch (error) {
+      if (run !== r) return;
+      const denied = error && (error.name === "NotAllowedError" || error.name === "SecurityError");
+      stopTalk(denied ? "Allow the microphone for Jarvis to talk through the PC." : "Talk through PC could not start.");
+    }
+  }
+
+  button.addEventListener("click", () => { if (run) stopTalk("Stopped."); else startTalk(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && run) stopTalk(); });
+  window.addEventListener("pagehide", () => { if (run) stopTalk(); });
 })();
 // ---- Phone and PC (Connect C9): only in the app
 function contRefresh() {

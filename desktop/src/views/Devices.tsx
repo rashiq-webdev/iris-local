@@ -15,7 +15,8 @@ function since(iso?: string) {
   return iso ? relative(Date.parse(iso) / 1000) : "not yet";
 }
 
-function PcAudioPanel({ client }: { client: JarvisClient }) {
+function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; microphone?: boolean }) {
+  const description = microphone ? "pc-mic-description" : "pc-audio-description";
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
@@ -25,18 +26,19 @@ function PcAudioPanel({ client }: { client: JarvisClient }) {
     let cancelled = false;
     setEnabled(null);
     setNote("");
-    client.pcAudioSettings().then(
+    (microphone ? client.pcMicSettings() : client.pcAudioSettings()).then(
       ({ enabled }) => { if (!cancelled) setEnabled(enabled); },
       (error) => { if (!cancelled) setNote(error instanceof Error ? error.message : String(error)); },
     );
     return () => { cancelled = true; };
-  }, [client, readAttempt]);
+  }, [client, microphone, readAttempt]);
 
   async function toggle(next: boolean) {
     setSaving(true);
     setNote("");
     try {
-      setEnabled((await client.setPcAudio(next)).enabled);
+      const result = await (microphone ? client.setPcMic(next) : client.setPcAudio(next));
+      setEnabled(result.enabled);
     } catch (error) {
       setNote(error instanceof Error ? error.message : String(error));
     } finally {
@@ -50,15 +52,17 @@ function PcAudioPanel({ client }: { client: JarvisClient }) {
         <input
           type="checkbox"
           role="switch"
-          aria-describedby="pc-audio-description"
+          aria-describedby={description}
           checked={enabled === true}
           disabled={enabled === null || saving}
           onChange={(event) => void toggle(event.target.checked)}
         />
-        PC sound on phones (preview)
+        {microphone ? "PC microphone on phones (preview)" : "PC sound on phones (preview)"}
       </label>
-      <p id="pc-audio-description" className="muted small">
-        Lets phones with the PC sound permission play this PC's audio
+      <p id={description} className="muted small">
+        {microphone
+          ? "Lets phones with the microphone permission hear this PC's surroundings. A notice shows on this screen while anyone listens."
+          : "Lets phones with the PC sound permission play this PC's audio"}
       </p>
       {note && <p className="error" role="alert">{note}</p>}
       {note && enabled === null && (
@@ -615,6 +619,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
       <Tabs tabs={DEVICE_TABS} active={activeTab} onChange={selectTab} label="Device sections">
         <div className="tab-content" hidden={activeTab !== "devices"}>
           <PcAudioPanel client={client} />
+          <PcAudioPanel client={client} microphone />
           {data === null ? <p className="muted">Loading…</p> : data.devices.length === 0 ? (
             <p className="muted">No devices paired yet. Use Pair a new device in the Pair tab.</p>
           ) : (

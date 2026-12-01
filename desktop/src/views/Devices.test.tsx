@@ -26,10 +26,13 @@ function renderDevices(
   const client = {
     connectDevices: vi.fn<JarvisClient["connectDevices"]>().mockResolvedValue({
       devices,
-      capabilities: { clipboard: "Share the clipboard", input_share: "Share keyboard and mouse", pc_audio: "Listen to PC sound" },
+      capabilities: { clipboard: "Share the clipboard", input_share: "Share keyboard and mouse", pc_audio: "Listen to PC sound",
+        pc_mic: "Hear this PC's microphone" },
       max: 5, types: ["phone", "tablet", "pc"],
     }),
     pcAudioSettings,
+    pcMicSettings: vi.fn<JarvisClient["pcMicSettings"]>().mockResolvedValue({ enabled: false }),
+    setPcMic: vi.fn<JarvisClient["setPcMic"]>().mockImplementation(async (enabled) => ({ enabled })),
     setPcAudio: vi.fn<JarvisClient["setPcAudio"]>().mockImplementation((enabled) => Promise.resolve({ enabled })),
     inputShareStatus: vi.fn<JarvisClient["inputShareStatus"]>().mockResolvedValue({ phase: "idle" }),
     startInputShare: vi.fn<JarvisClient["startInputShare"]>().mockResolvedValue({ phase: "starting", device: phone.id }),
@@ -95,6 +98,19 @@ describe("Devices", () => {
     expect(read).toHaveBeenCalled();
     expect(client.setPcAudio).not.toHaveBeenCalled();
     expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Listen to PC sound" })).checked).toBe(true);
+  });
+
+  it("switches microphone sharing independently of PC sound and the phone grant", async () => {
+    const client = renderDevices([{ ...phone, grants: ["pc_audio"] }]);
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC microphone on phones (preview)" });
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.checked).toBe(false);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(toggle.checked).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Hear this PC's microphone" }).checked).toBe(false);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(client.setPcMic.mock.calls).toEqual([[true], [false]]);
+    expect(client.setPcAudio).not.toHaveBeenCalled();
   });
 
   it("turns PC sound on and off", async () => {
