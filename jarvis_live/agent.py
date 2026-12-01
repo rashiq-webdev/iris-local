@@ -59,8 +59,7 @@ def split_sentences(text, *, final=False, first_clause=False):
     start = 0
     for match in BOUNDARY.finditer(text):
         if match["clause"]:
-            minimum = 3 if match["clause"] == "," else 4
-            if not first_clause or result or len(WORD.findall(text, start, match.start())) < minimum:
+            if not first_clause or result or len(WORD.findall(text, start, match.start())) < 6:
                 continue
         sentence = text[start:match.end()].strip()
         if sentence:
@@ -142,7 +141,7 @@ def runtime_dir():
 
 
 def chat_body(text, lang):
-    body = {"text": text, "lang": lang, "speak": False, "spoken": True, "brain": "fast"}
+    body = {"text": text, "lang": lang, "speak": False, "spoken": True, "brain": "live"}
     choice = re.fullmatch(r"(?:ask|use)\s+(deep|cloud)(?:\s*[:,]\s*|\s+)(\S.*)", text, re.I | re.S)
     if choice:
         body.update(text=choice[2].strip(), brain=choice[1].lower())
@@ -474,7 +473,10 @@ async def entrypoint(ctx):
     session = AgentSession(turn_handling={
         "turn_detection": "vad",
         "endpointing": {"mode": "dynamic", "min_delay": ENDPOINT_MIN_DELAY, "max_delay": ENDPOINT_MAX_DELAY},
-        "interruption": {"enabled": True, "mode": "vad", "resume_false_interruption": False},
+        # A sound without words (Jarvis's own voice echoing on a speaker, a cough) pauses Jarvis and it carries on
+        # after 2 s; only real words replace the request (2026-12-01: echo kept stopping a phone call's PC task).
+        "interruption": {"enabled": True, "mode": "vad", "resume_false_interruption": True,
+                         "false_interruption_timeout": 2.0},
         "preemptive_generation": {"enabled": False},
     })
 
@@ -502,7 +504,8 @@ async def entrypoint(ctx):
 
         def finished(handle):
             if handle.interrupted:
-                background(stop_turn(turn.id))
+                # Only the speech: the request itself is replaced when the caller's words arrive as a new turn
+                # (/api/v1/live/chat supersedes it). Stopping it here also stopped PC tasks on mere noise.
                 if turn.speech_id:
                     background(cancel_tts(turn.speech_id))
 

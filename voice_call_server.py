@@ -797,7 +797,7 @@ def answer(text, language, session, spoken=False, cancel=None, *, deep=False, lo
     content, trace, _ = assistant.run_request(
         text, assistant.MODELS[0], "phone", language=language, confirmer=phone_confirm, observer=record_step,
         info=info, spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
-        **({"local_only": True} if local_only else {}))
+        **({"local_only": local_only} if local_only else {}))
     LIVE["last_brain"] = info
     return content, [f"{item['name']} {'ok' if item['success'] else 'denied/failed'}" for item in trace]
 
@@ -819,7 +819,7 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
     try:
         thinking = time.monotonic()
         reply, tools = answer(text, reply_language, session, spoken=spoken, cancel=request,
-                              **({"deep": True} if deep else {}), **({"local_only": True} if local_only else {}))
+                              **({"deep": True} if deep else {}), **({"local_only": local_only} if local_only else {}))
         LIVE.setdefault("timing", {})["think"] = round(time.monotonic() - thinking, 1)
         if request.cancelled:  # Stop on the phone: nothing more is done or said for this request
             record_step("done", "stopped by you")

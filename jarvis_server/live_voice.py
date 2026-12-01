@@ -175,19 +175,25 @@ async def _json(request, limit):
     return data, None
 
 
-def _pcm(sentence, lang):
+def _pcm(sentence, lang, stopped):
     gpu.touch("kokoro")
+    if lang == "en":
+        yield from speech.english_pcm_pieces(sentence, stopped)
+        return
     with speech._lock:
-        wav = speech.tamil_wav(sentence) if lang == "ta" else speech.english_wav(sentence)
+        if stopped.is_set():
+            return
+        wav = speech.tamil_wav(sentence)
     with wave.open(io.BytesIO(wav), "rb") as src:
         if src.getsampwidth() != 2 or src.getnchannels() != 1 or src.getcomptype() != "NONE":
             raise ValueError("Invalid model audio.")
         rate = src.getframerate()
         raw = src.readframes(src.getnframes())
     if rate == 24000 or not raw:
-        return raw
+        yield raw
+        return
     samples = numpy.frombuffer(raw, dtype="<i2").astype("float32")
-    return numpy.rint(speech._resample(samples, rate, 24000)).clip(-32768, 32767).astype("<i2").tobytes()
+    yield numpy.rint(speech._resample(samples, rate, 24000)).clip(-32768, 32767).astype("<i2").tobytes()
 
 
 class _AudioResponse(StreamingResponse):
@@ -196,6 +202,7 @@ class _AudioResponse(StreamingResponse):
             await super().__call__(scope, receive, send)
         finally:
             _streams.pop(self.headers["x-jarvis-tts-id"], None)
+            await self.body_iterator.aclose()
 
 
 async def tts(request):
@@ -229,21 +236,29 @@ async def tts(request):
     async def chunks():
         size = 0
         started = time.monotonic()
+        first_byte_ms = None
         try:
             for sentence in sentences:
                 if stopped.is_set() or _unavailable() is not None:
                     return
-                pcm = await anyio.to_thread.run_sync(_pcm, sentence, lang)
-                for offset in range(0, len(pcm), 1920):
-                    if stopped.is_set():
-                        return
-                    chunk = pcm[offset:offset + 1920]
-                    size += len(chunk)
-                    yield chunk
+                pieces = _pcm(sentence, lang, stopped)
+                while not stopped.is_set():
+                    pcm = await anyio.to_thread.run_sync(next, pieces, None)
+                    if pcm is None:
+                        break
+                    for offset in range(0, len(pcm), 1920):
+                        if stopped.is_set():
+                            return
+                        chunk = pcm[offset:offset + 1920]
+                        if first_byte_ms is None:
+                            first_byte_ms = round((time.monotonic() - started) * 1000)
+                        size += len(chunk)
+                        yield chunk
         except Exception:
             raise RuntimeError("Live speech synthesis failed.") from None
         finally:
             state.audit("live_voice", "tts", {"chars": len(text), "bytes": size,
+                                             "tts_first_byte_ms": first_byte_ms,
                                              "ms": round((time.monotonic() - started) * 1000)})
 
     return _AudioResponse(chunks(), media_type="application/octet-stream",

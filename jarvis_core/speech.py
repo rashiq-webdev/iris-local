@@ -283,16 +283,20 @@ def transcribe(audio, language="auto"):
 
 # ---------------------------------------------------------------- synthesis -------------------------------------
 
-def _wav_bytes(samples, rate):
+def _pcm16(samples):
     import numpy
 
     pcm = (numpy.clip(numpy.asarray(samples, dtype="float32").reshape(-1), -1, 1) * 32767).astype("<i2")
+    return pcm.tobytes()
+
+
+def _wav_bytes(samples, rate):
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as out:  # mono 16-bit PCM: what the phone/HUD player and core animation expect
         out.setnchannels(1)
         out.setsampwidth(2)
         out.setframerate(rate)
-        out.writeframes(pcm.tobytes())
+        out.writeframes(_pcm16(samples))
     return buffer.getvalue()
 
 
@@ -341,6 +345,32 @@ def _mms_tamil():
 def english_wav(text):
     samples, rate = _kokoro().create(text, voice=ENGLISH_VOICE, speed=ENGLISH_SPEED, lang="en-gb")
     return _wav_bytes(samples, rate)
+
+
+LIVE_PHONEMES_PER_BATCH = 32  # Kokoro's default of 510 fits most Live sentences in one inference.
+
+
+def english_pcm_pieces(text, stopped):
+    """Yield 24 kHz mono PCM. Each blocking model operation owns the speech lock on its worker thread."""
+    from kokoro_onnx.chunker import pause_after, split_phonemes
+
+    with _lock:
+        if stopped.is_set():
+            return
+        model = _kokoro()
+        phonemes = model.tokenizer.phonemize(text, "en-gb")
+        batches = split_phonemes(" ".join(phonemes.split()), LIVE_PHONEMES_PER_BATCH)
+        if not batches:
+            raise ValueError("Nothing to synthesize.")
+        voice = model.get_voice_style(ENGLISH_VOICE)
+
+    for index, batch in enumerate(batches):
+        pause = pause_after(batch, 0.25, 0.1) if index + 1 < len(batches) else 0.0
+        with _lock:
+            if stopped.is_set():
+                return
+            samples, _ = model._create_batch(batch, voice, ENGLISH_SPEED, True, pause)
+        yield _pcm16(samples)
 
 
 def _mms_chunk(text):

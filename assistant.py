@@ -160,7 +160,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                                                   language=language, observer=observer, context=context,
                                                   cloud_context=cloud_context, prior=prior, last_brain=last_brain,
                                                   spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
-                                                  **({"local_only": True} if local_only else {}))
+                                                  **({"local_only": local_only} if local_only else {}))
     # Only the user's own words may name destinations for data (v2 2.10, see jarvis_core/taint.py); a retry also
     # carries on knowing what untrusted content the request already read (its prompt quotes that output).
     broker.request_text = _task or prompt

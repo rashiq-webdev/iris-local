@@ -88,5 +88,25 @@ class LiveRecognitionTests(unittest.TestCase):
         tamil.assert_not_called()
 
 
+
+class LiveBrainChoiceTests(IsolatedState):
+    """Jarvis Live asks for local_only="chat": conversation stays local, a PC command uses the owner's normal brain
+    choice (cloud when they've allowed it); "fast" (True) keeps everything local."""
+
+    def build(self, prompt, local_only):
+        cloud = mock.Mock()
+        with mock.patch.object(runtime, "make_engine", lambda model, profile=None: mock.Mock()),                 mock.patch.object(runtime, "choose_brain", lambda prompt, groups, matched, settings, last=None:
+                                  ("cloud", groups)),                 mock.patch.object(runtime, "cloud_choice", return_value=("claude", "claude-opus-5-5")),                 mock.patch.object(runtime, "make_cloud_engine", return_value=cloud),                 mock.patch.object(runtime.models, "ensure_cloud_allowed"),                 mock.patch.object(runtime, "cloud_for_all", return_value=True):
+            agent, engine, broker, groups = runtime.build(prompt, "qwen3.5:9b", "json", spoken=True,
+                                                          local_only=local_only)
+        return agent.jarvis_brain["brain"]
+
+    def test_live_chat_stays_local_and_live_pc_commands_may_use_the_cloud(self):
+        self.assertEqual(self.build("Tell me a short joke.", "chat"), "local")
+        self.assertEqual(self.build("Open Chrome and pick the office profile", "chat"), "cloud")
+
+    def test_fast_keeps_everything_local(self):
+        self.assertEqual(self.build("Open Chrome and pick the office profile", True), "local")
+
 if __name__ == "__main__":
     unittest.main()

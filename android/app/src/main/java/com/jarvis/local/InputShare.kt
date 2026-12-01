@@ -199,7 +199,7 @@ internal class InputShare(private val context: Context, private val running: () 
     }
 
     /** Diagnostics for the first hardware tests (adb logcat -s JarvisInput). No input content is logged. */
-    private fun diag(message: String) = android.util.Log.i("JarvisInput", message)
+    private fun diag(message: String) { android.util.Log.i("JarvisInput", message) }
 
     private fun fresh(received: Long) = SystemClock.elapsedRealtime() - received in 0 until MAX_AGE_MS
 
@@ -499,34 +499,43 @@ internal class InputShare(private val context: Context, private val running: () 
     }
 
     private fun edit(phone: PhoneControl, usage: Int) {
-        if (keys.any { it in 224..231 && it != 225 && it != 229 }) return
+        // Never log which key: only why a key was skipped (2026-12-01: typing did nothing and left no trace).
+        if (keys.any { it in 224..231 && it != 225 && it != 229 }) return diag("key skipped: ctrl/alt/win held")
         val field = target(phone, null)?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            ?: return
-        if (!field.isEditable || sensitive(field)) return
+            ?: return diag("key skipped: no focused text field (tap a field on the phone first)")
+        if (!field.isEditable) return diag("key skipped: the focused item isn't editable")
+        if (sensitive(field)) return diag("key skipped: sensitive field")
+        if (usage == 40 || usage == 88) {  // Enter / keypad Enter: the field's own action (send, search, next line)
+            val done = android.os.Build.VERSION.SDK_INT >= 30 && permitted() &&
+                field.performAction(android.R.id.accessibilityActionImeEnter)
+            if (!done) diag("key skipped: Enter isn't available in this field")
+            return
+        }
         val value = if (field.isShowingHintText) "" else field.text?.toString().orEmpty()
-        val start = field.textSelectionStart
-        val end = field.textSelectionEnd
-        if (start !in 0..value.length || end !in 0..value.length) return
+        var start = field.textSelectionStart
+        var end = field.textSelectionEnd
+        // Many apps and web pages don't report the cursor (-1): type at the end of what's there.
+        if (start !in 0..value.length || end !in 0..value.length) {
+            start = value.length
+            end = value.length
+        }
         var lo = minOf(start, end)
         var hi = maxOf(start, end)
         val shift = 225 in keys || 229 in keys
-        val insert = when (usage) {
-            in 4..29 -> ((if (shift) 'A' else 'a') + (usage - 4)).toString()
-            in 30..39 -> (if (shift) "!@#$%^&*()" else "1234567890")[usage - 30].toString()
-            44 -> " "
-            45 -> if (shift) "_" else "-"
-            46 -> if (shift) "+" else "="
+        val insert = typed(usage, shift) ?: when (usage) {
             42, 76 -> {
                 if (lo == hi && usage == 42 && lo > 0) lo = value.offsetByCodePoints(lo, -1)
                 if (lo == hi && usage == 76 && hi < value.length) hi = value.offsetByCodePoints(hi, 1)
                 ""
             }
-            else -> return
+            else -> return diag("key skipped: a key with no text")
         }
         val args = Bundle().apply {
             putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value.replaceRange(lo, hi, insert))
         }
-        if (permitted() && field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) {
+        if (!permitted()) return
+        if (!field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)) return diag("key skipped: the field refused the text")
+        run {
             val caret = lo + insert.length
             field.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, Bundle().apply {
                 putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, caret)
@@ -534,4 +543,21 @@ internal class InputShare(private val context: Context, private val running: () 
             })
         }
     }
+}
+
+/** The text a key types on a US keyboard layout (HID usage ids), or null for keys that don't type text. */
+internal fun typed(usage: Int, shift: Boolean): String? = when (usage) {
+    in 4..29 -> ((if (shift) 'A' else 'a') + (usage - 4)).toString()
+    in 30..39 -> (if (shift) "!@#$%^&*()" else "1234567890")[usage - 30].toString()
+    43 -> "\t"
+    44 -> " "
+    in 45..56 -> {
+        val plain = "-=[]\\#;'`,./"
+        val shifted = "_+{}|~:\"~<>?"
+        (if (shift) shifted else plain)[usage - 45].toString()
+    }
+    in 84..87 -> "/*-+"[usage - 84].toString()
+    in 89..98 -> "1234567890"[usage - 89].toString()
+    99 -> "."
+    else -> null
 }

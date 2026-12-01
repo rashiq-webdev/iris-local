@@ -6,6 +6,7 @@ import io
 import json
 import subprocess
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
@@ -202,8 +203,9 @@ class Routes(unittest.IsolatedAsyncioTestCase):
 
     async def test_pcm_resampling(self):
         wav = speech._wav_bytes(numpy.ones(160, dtype="float32") / 2, 16000)
-        with patch.object(speech, "tamil_wav", return_value=wav), patch.object(live.gpu, "touch") as touch:
-            raw = live._pcm("வணக்கம்", "ta")
+        with patch.object(speech, "tamil_wav", return_value=wav) as tamil, patch.object(live.gpu, "touch") as touch:
+            raw, = live._pcm("வணக்கம்", "ta", threading.Event())
+        tamil.assert_called_once_with("வணக்கம்")
         self.assertEqual(len(raw), 480)
         self.assertTrue(numpy.all(numpy.frombuffer(raw, "<i2") == 16383))
         touch.assert_called_once_with("kokoro")
@@ -227,10 +229,11 @@ class Routes(unittest.IsolatedAsyncioTestCase):
             import asyncio
             await asyncio.Future()
 
-        with patch.object(live, "_pcm", return_value=bytes(4000)) as synth, \
+        stopped = live._streams[job][1]
+        with patch.object(live, "_pcm", return_value=iter([bytes(4000)])) as synth, \
                 patch.object(live.web, "check", new=AsyncMock(return_value=None)) as check:
             await response(req.scope, receive, send)
-        synth.assert_called_once_with("First sentence.", "en")
+        synth.assert_called_once_with("First sentence.", "en", stopped)
         self.assertEqual(sent, [bytes(1920)])
         self.assertEqual(check.await_args.args[1], "request.stop")
         self.assertNotIn(job, live._streams)

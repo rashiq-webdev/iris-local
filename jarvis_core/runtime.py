@@ -353,8 +353,11 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                     and any(tool.name not in CLOUD_SAFE_TOOLS for tool in extra):
                 brain = "local"
             chosen = chosen + extra
-    if local_only and brain == "cloud":
-        brain = "local"  # Jarvis Live voice asked for the local Fast brain: never the cloud
+    if local_only and brain == "cloud" and (local_only is True or lean):
+        # True: never the cloud ("fast"). "chat" (Jarvis Live): conversation stays local, but a PC command uses the
+        # owner's normal brain choice and its privacy guard (2026-12-01: the local model couldn't finish screen tasks
+        # like picking a Chrome profile; the owner turned the cloud brain on and asked Jarvis to do everything).
+        brain = "local"
     ollama = False
     if brain == "cloud":
         models.ensure_cloud_allowed(settings, everything=cloud_for_all(settings))  # v2 5.4: on, and consent if all

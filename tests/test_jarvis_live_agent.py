@@ -52,7 +52,7 @@ class LiveHelpersTest(unittest.TestCase):
 
     def test_opening_clause_across_deltas(self):
         for punctuation in (",", ";", ":"):
-            opening = "Yes, that costs 1,200" + punctuation
+            opening = "Yes, that will cost about 1,200" + punctuation
             reply = opening + " at 12:30, after lunch. Call me, please."
             for deltas in ([reply], list(reply)):
                 with self.subTest(punctuation=punctuation, chunks=len(deltas)):
@@ -65,19 +65,19 @@ class LiveHelpersTest(unittest.TestCase):
                     self.assertEqual(split_sentences(tail, final=True), (["Call me, please."], ""))
 
     def test_short_sentence_wins_and_short_clause_waits(self):
-        self.assertEqual(split_sentences("Yes. One two three four, five. ", first_clause=True),
-                         (["Yes.", "One two three four, five."], " "))
+        self.assertEqual(split_sentences("Yes. One two three four five six, seven. ", first_clause=True),
+                         (["Yes.", "One two three four five six, seven."], " "))
         self.assertEqual(split_sentences("In short, ", first_clause=True), ([], "In short, "))
-        for punctuation in (";", ":"):
-            text = "One two three" + punctuation + " "
+        for punctuation in (",", ";", ":"):
+            text = "One two three four five" + punctuation + " "
             self.assertEqual(split_sentences(text, first_clause=True), ([], text))
         self.assertEqual(split_sentences("As you said,", first_clause=True), ([], "As you said,"))
         self.assertEqual(split_sentences("As you said, it costs 1,200, including tax. ", first_clause=True),
-                         (["As you said,", "it costs 1,200, including tax."], " "))
-        self.assertEqual(split_sentences("One two three four,", first_clause=True),
-                         ([], "One two three four,"))
-        self.assertEqual(split_sentences("One two three four, ", first_clause=True),
-                         (["One two three four,"], " "))
+                         (["As you said, it costs 1,200,", "including tax."], " "))
+        self.assertEqual(split_sentences("One two three four five six,", first_clause=True),
+                         ([], "One two three four five six,"))
+        self.assertEqual(split_sentences("One two three four five six, ", first_clause=True),
+                         (["One two three four five six,"], " "))
 
     def test_newlines_quotes_and_empty_final(self):
         self.assertEqual(split_sentences('Say "yes!"\nNext\n'), (['Say "yes!"', "Next"], ""))
@@ -99,8 +99,8 @@ class LiveHelpersTest(unittest.TestCase):
             "text": "explain gravity", "lang": "en", "brain": "cloud", "spoken": True, "speak": False,
         })
         for words in ("How deep is the lake?", "What is a cloud?", "Tell me a short joke."):
-            self.assertEqual(chat_body(words, "en")["brain"], "fast")
-        self.assertEqual(chat_body("Next question", "ta")["brain"], "fast")
+            self.assertEqual(chat_body(words, "en")["brain"], "live")
+        self.assertEqual(chat_body("Next question", "ta")["brain"], "live")
 
     def test_ndjson_reset_and_authoritative_done(self):
         draft = ReplyDraft()
