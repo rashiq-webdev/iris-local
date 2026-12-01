@@ -17,6 +17,7 @@
       border: 3px solid #7295af; border-radius: 50%; }
     #phase[data-phase="Speaking"]::before { background: #74d9e8; border-color: #74d9e8; }
     #duration { color: #b5c6d7; font-variant-numeric: tabular-nums; }
+    #steps { color: #b5c6d7; white-space: pre-line; overflow-wrap: anywhere; }
     #error { color: #ffb8ae; }
     footer { display: grid; gap: .75rem; }
     button { width: 100%; min-height: 3.5rem; padding: .75rem; border: 0; border-radius: .8rem; background: #273648; color: #fff; font: inherit; font-weight: 650; }
@@ -43,6 +44,8 @@
     <section aria-label="Call status">
       <p id="phase" role="status">Ready</p>
       <span id="duration" role="timer" aria-label="Call duration">0:00</span>
+      <p id="working" role="status" hidden>Working...</p>
+      <div id="steps"></div>
       <p id="error" role="alert"></p>
       <section id="approval" hidden aria-live="assertive">
         <p>Jarvis wants to:</p>

@@ -103,7 +103,8 @@ class EnforcementTests(IsolatedState):
         config = lk.Config("100.64.1.2", "key", "secret", "agent")
         with mock.patch.object(lk, "enabled", return_value=True), \
                 mock.patch.object(lk.supervisor, "snapshot", return_value=config), \
-                mock.patch.object(lk, "create_session", return_value={"token": "participant"}) as create:
+                mock.patch.object(lk, "create_session", return_value={"token": "participant"}) as create, \
+                mock.patch.object(lk, "warm_for_call"):  # never load the real voice models in tests
             def call():
                 return self.phone.post("/api/v1/live/session", headers=self.headers,
                                        json={"device": "another-device", "identity": "desktop", "room": "other"})

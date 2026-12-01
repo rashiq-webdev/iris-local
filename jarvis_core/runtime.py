@@ -280,6 +280,27 @@ def followup_groups(groups):
     return [group for group in groups if group in KEYWORDS or group in DEFAULT_GROUPS or group.startswith("mcp:")]
 
 
+LIVE_ACK = {"en": "On it.", "ta": "சரி."}
+
+
+def acknowledge_live_command(command, language):
+    """Jarvis Live: say "On it." the moment a spoken PC command is understood, before the brain plans it (owner,
+    2026-12-01: a PC command waited ~5 s in silence for its first words). Once per request; chit-chat (the lean
+    path) and fast commands (answered without the brain) get no acknowledgement."""
+    import time
+
+    request = state.current_request()
+    if not command or not getattr(request, "live_call", None) or getattr(request, "acknowledged", False):
+        return False
+    on_text = getattr(request, "on_text", None)
+    if not callable(on_text):
+        return False
+    request.acknowledged = True
+    request.next_progress = time.monotonic() + 3.0  # no tool progress line right on top of it
+    on_text("progress", LIVE_ACK.get(language, LIVE_ACK["en"]))
+    return True
+
+
 def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, language="en", observer=None,
           context="", cloud_context="", prior=None, last_brain=None, spoken=False, cancel=None, deep=False,
           local_only=False):
@@ -390,6 +411,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 denial.content = f"Denied: {broker.last_denial}. Tell the user; do not work around it."
             return denial
 
+    acknowledge_live_command(spoken and not lean and brain != "deep", language)
     system, full_prompt = turn_prompts(prompt, context, active_skills, language, spoken,
                                        ollama=ollama, now=datetime.now(state.IST), lean=lean)
     agent = JarvisAgent(

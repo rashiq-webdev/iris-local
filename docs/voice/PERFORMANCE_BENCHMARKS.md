@@ -175,3 +175,28 @@ Tamil is slow on this PC: with the local model, English Whisper and Kokoro on th
 free, so the Tamil Whisper model was placed on the CPU (audit `gpu placed tamil_whisper cpu`, one turn's STT 25.7 s),
 and the Tamil voice (MMS) runs on the CPU. Not tuned tonight: it needs a decision on GPU memory (e.g. release English
 Whisper while a call is in Tamil, or a smaller local model during Tamil calls).
+
+## Streaming speech (2026-12-01 08:45, headless same-PC caller)
+
+| Measure | Before | After |
+|---|---|---|
+| Pauses over 0.35 s inside a long reply | 1.2-1.8 s after the opening clause in 2/7; 0.38-0.55 s sentence breaks | none in 3/3 replies |
+| Model turns, end of question -> reply heard | 2.83-3.19 s | 2.73-3.36 s |
+| Barge-in: Jarvis stops after the interruption starts | 0.66-0.75 s | 0.72 s |
+| Barge-in: answer to the interruption | 1.28-4.33 s | 4.24 s (the interrupted request is no longer stopped early: only words replace it) |
+
+Owner's phone call (Tailscale), agent side: ordinary turns 1.6-2.8 s from the end of speech to Jarvis's first audio;
+a turn with PC tools 10.6 s.
+
+## Jarvis speaks first; "On it." for PC commands (2026-12-01 11:50, headless same-PC caller)
+
+| Measure | Result |
+|---|---|
+| Call connected -> agent joined | 0.42-0.45 s |
+| Agent joined -> greeting heard ("Good morning, Jarvis here. How can I help?") | 0.45-0.69 s (3 calls) |
+| "Open Notepad on my PC." -> first words ("On it.") | 1.61 s (before: 5.11 s to "Opening the app.") |
+| "What time is it?" (fast command) | 1.31 s |
+| "Tell me a short joke." (local model) | 3.51 s |
+
+`scripts/jarvis_live_call_test.py` now ignores the greeting (it only counts audio after it starts asking) and waits 4 s
+after the agent joins; `scripts/jarvis_live_greeting_test.py` measures the greeting.

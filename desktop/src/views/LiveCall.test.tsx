@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RoomEvent } from "livekit-client";
 import { ApiError, type JarvisClient } from "../api";
-import type { LiveSession } from "../liveApi";
+import type { LiveSession, LiveStatus } from "../liveApi";
 import LiveCall from "./LiveCall";
 
 const sdk = vi.hoisted(() => {
@@ -11,6 +11,7 @@ const sdk = vi.hoisted(() => {
   const local = { isLocal: true, audioLevel: 0.3, connectionQuality: "good", publishTrack: vi.fn() };
   const agent = { isLocal: false, isAgent: true, attributes: { "lk.agent.state": "listening" }, audioLevel: 0.8 };
   const room = {
+    name: "desktop-room",
     on: (event: string, callback: (...args: unknown[]) => void) => listeners.set(event, callback),
     localParticipant: local,
     remoteParticipants: new Map([["agent", agent]]),
@@ -38,6 +39,8 @@ class Mic {
 const mic = new Mic();
 const session: LiveSession = { url: "wss://room.invalid", token: "test-only" };
 const request = vi.fn<JarvisClient["request"]>();
+const pendingPath = "/api/v1/live/pending?room=desktop-room";
+let liveStatus: LiveStatus;
 
 function open() {
   const view = render(<LiveCall client={{ request } as unknown as Pick<JarvisClient, "request">} />);
@@ -58,17 +61,73 @@ beforeEach(() => {
   sdk.room.dispose.mockResolvedValue(undefined);
   sdk.room.switchActiveDevice.mockResolvedValue(true);
   sdk.capture.mockResolvedValue(mic);
-  request.mockResolvedValue(session);
+  liveStatus = { pending: null, busy: false, steps: [] };
+  request.mockImplementation(async path => {
+    if (path === pendingPath) return liveStatus;
+    if (path === "/api/v1/approve") return { ok: true };
+    return session;
+  });
   mic.isMuted = false;
   document.documentElement.dataset.motion = "reduced";
 });
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   delete document.documentElement.dataset.motion;
 });
 
 describe("Jarvis Live", () => {
+  it.each([
+    ["Allow", true],
+    ["Deny", false],
+  ] as const)("%s answers a pending approval", async (label, allow) => {
+    liveStatus.pending = { id: "approval-1", summary: "Open Calculator" };
+    open();
+    const button = await screen.findByRole("button", { name: label });
+    expect(screen.getByRole("alert").textContent).toBe("Jarvis wants to: Open Calculator");
+    button.focus();
+    fireEvent.keyDown(button, { key: "Escape" });
+    expect(request).not.toHaveBeenCalledWith("/api/v1/approve", expect.anything());
+    expect(document.activeElement).toBe(button);
+    fireEvent.click(button);
+    expect(request).toHaveBeenCalledWith("/api/v1/approve", expect.objectContaining({
+      method: "POST", body: JSON.stringify({ id: "approval-1", allow }),
+    }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: label })).toBeNull());
+    expect(screen.queryByText("Jarvis wants to: Open Calculator")).toBeNull();
+  });
+
+  it("updates the steps while connected and stops polling on End call", async () => {
+    vi.useFakeTimers();
+    let connect!: () => void;
+    sdk.room.connect.mockReturnValueOnce(new Promise<void>(resolve => { connect = resolve; }));
+    const polls = () => request.mock.calls.filter(([path]) => path === pendingPath);
+    open();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(polls()).toHaveLength(0);
+
+    await act(async () => { connect(); });
+    expect(polls()).toHaveLength(1);
+    expect(request).toHaveBeenCalledWith(pendingPath, expect.objectContaining({ method: "GET" }));
+    liveStatus = {
+      pending: null, busy: true,
+      steps: [{ tool: "file_search", summary: "Find the report" }, { tool: "file_read", summary: "Read the report" }],
+    };
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(polls()).toHaveLength(2);
+    expect(screen.getByText("Working...")).toBeTruthy();
+    expect(screen.getByText("Find the report")).toBeTruthy();
+    expect(screen.getByText("Read the report")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "End call" }));
+    expect(polls()[1]?.[1]?.signal?.aborted).toBe(true);
+    expect(screen.queryByText("Working...")).toBeNull();
+    expect(screen.queryByText("Read the report")).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3000); });
+    expect(polls()).toHaveLength(2);
+  });
+
   it("requests a session, publishes the mic and follows the agent through a turn", async () => {
     open();
     expect(screen.getByText("Connecting")).toBeTruthy();

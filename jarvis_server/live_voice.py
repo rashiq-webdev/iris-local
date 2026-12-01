@@ -310,7 +310,8 @@ async def chat(request):
         _turns.pop(gone, None)
     _turns[owner[1]] = turn  # this room's current turn: a stop for an older turn no longer applies
     # A new turn in the same call replaces an interrupted one still running (barge-in).
-    return await voice.text_stream_for_caller(request, session=key, stream_key=key, supersede=True)
+    return await voice.text_stream_for_caller(request, session=key, stream_key=key, supersede=True,
+                                              live_owner=(who.channel, who.device))
 
 
 _turns = {}  # room -> the agent's id for the room's current turn
@@ -426,10 +427,17 @@ async def pending(request):
         return web.denied()
     from . import voice
 
-    with voice.srv._live_lock:
+    room = request.query_params.get("room")
+    owner = (who.channel, who.device)
+    with voice._streams_lock, voice.srv._live_lock:
+        token = next((turn for key, turn in voice._streams.items()
+                      if getattr(turn, "live_owner", None) == owner
+                      and (room is None or key == "live:" + room)), None)
+        steps = [{"tool": step["tool"], "summary": step["summary"]}
+                 for step in token.live_steps] if token is not None else []
         waiting = voice.srv.LIVE["pending"]
         body = {"id": waiting["id"], "summary": waiting["summary"]} if waiting and not waiting["event"].is_set() else None
-    return JSONResponse({"pending": body}, headers={"Cache-Control": "no-store"})
+    return JSONResponse({"pending": body, "busy": token is not None, "steps": steps}, headers={"Cache-Control": "no-store"})
 
 
 async def session(request):

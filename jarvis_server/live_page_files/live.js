@@ -10,18 +10,28 @@ const approval = document.getElementById("approval");
 const approvalSummary = document.getElementById("approval-summary");
 const allowButton = document.getElementById("allow");
 const denyButton = document.getElementById("deny");
+const working = document.getElementById("working");
+const stepList = document.getElementById("steps");
 let waiting = null;  // the approval shown now: {id, summary}
 
 // An action Jarvis wants to do on the PC waits for a tap here (the same rule as the rest of the phone app).
 async function checkApproval(call) {
-  if (active !== call) return;
+  if (active !== call || call.polling) return;
+  call.polling = true;
   try {
-    const response = await fetch("/api/v1/live/pending", { credentials: "same-origin", cache: "no-store" });
+    const url = "/api/v1/live/pending?room=" + encodeURIComponent(call.room.name);
+    const response = await fetch(url, { credentials: "same-origin", cache: "no-store", signal: call.request.signal });
     if (!response.ok || active !== call) return;
-    const { pending } = await response.json();
+    const { pending, busy, steps } = await response.json();
+    if (active !== call) return;
+    working.hidden = !busy;
+    const lines = busy && Array.isArray(steps) ? steps.map(s => `${s.tool} · ${s.summary}`).join("\n") : "";
+    if (stepList.textContent !== lines) stepList.textContent = lines;
     showApproval(pending && typeof pending.id === "string" ? pending : null);
   } catch {
     // the next check tries again
+  } finally {
+    call.polling = false;
   }
 }
 
@@ -106,6 +116,8 @@ function finish(call, message = "") {
   route("off");
   clearInterval(call.approvals);
   showApproval(null);
+  working.hidden = true;
+  stepList.textContent = "";
   startButton.hidden = false;
   showPhase("Ended");
   errorLine.textContent = message;

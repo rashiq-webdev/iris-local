@@ -7,6 +7,7 @@ apply.
 import asyncio
 import json
 import threading
+from collections import deque
 
 import anyio
 import numpy
@@ -336,7 +337,7 @@ async def text_stream(request):
 SUPERSEDE_WAIT = 5.0  # seconds a superseding turn waits for the one it cancelled to wind down
 
 
-async def text_stream_for_caller(request, *, session, stream_key, supersede=False):
+async def text_stream_for_caller(request, *, session, stream_key, supersede=False, live_owner=None):
     """The streaming turn itself, once the caller is authorized: /api/v1/chat/stream (its own sign-in and grant check
     above) and Jarvis Live's /api/v1/live/chat (the agent's room proof and the room caller's grant, checked on every
     turn in live_voice). Both run the turn exactly the same way."""
@@ -369,13 +370,16 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
         loop.call_soon_threadsafe(events.put_nowait, event)
 
     def on_text(kind, piece=""):
-        send({"type": "text", "text": piece} if kind == "text" else {"type": "reset"})
+        send({"type": kind, "text": piece} if kind in ("text", "progress") else {"type": "reset"})
 
     mine = []   # this request's token
 
     def on_request(token):
         if stream_key.startswith("live:"):
             token.live_call = stream_key  # a Jarvis Live call: an approval is asked aloud in this call
+            token.live_owner = live_owner
+            token.live_steps = deque(maxlen=4)  # references to this turn's running entries in LIVE["steps"]
+            token.next_progress = float("-inf")
         mine.append(token)
         with _streams_lock:
             _streams[stream_key] = token

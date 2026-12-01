@@ -76,3 +76,13 @@ on hardware.
 | Language | Replies follow the language just spoken (Tamil works end to end, 11.5-26 s on this PC because Tamil STT and voice run on the CPU when the GPU is full) |
 | Security review | Independent review of round T + night changes: the six guarantees hold; fixed one room per caller, keep a room while the caller reconnects, relay needs the live.session permission (cap 4, 1 MiB), call page files out of static/, lock release on cancelled supersede. Verified after deploy: relay with real LiveKit, /static/live gone (404), page 401 without sign-in |
 | Still not tried | A real call from the phone (needs the new APK and the phone's assistant grant); Desktop rebuild with the PC sound switch |
+
+## 2026-12-01 morning: the owner's first phone calls
+
+| Area | State |
+|---|---|
+| Phone calls | Hardware verified by the owner: connects from the Android app (Jarvis Live (preview)), replies heard. First call after a night failed (no reply: 22.5 s STT, Tamil fallback on the CPU while the model was unloaded) - fixed: warm-up when a call starts, no Tamil load mid-call unless the call is in Tamil |
+| Call audio | Earpiece by default (screen off at the ear via the proximity sensor), Speaker / Earpiece button, a headset wins; restored when the call ends. Built and installed; owner's check pending |
+| PC actions in a call | Approvals asked on the call itself ("Shall I go ahead?", clear spoken yes/no) or Allow/Deny on the call screen; a waiting approval isn't cancelled by speech. Wordless interruptions (echo, noise) no longer stop a task: Jarvis resumes after 2 s; only words replace a request. PC commands use the owner's normal brain (Claude when allowed), conversation stays local (brain "live") |
+| Speech | Streaming synthesis (Codex w1): no pause over 0.35 s in long replies (headless) |
+| Still to verify on the phone | earpiece/speaker routing in the WebView, a spoken approval, "open Chrome and pick the office profile" end to end |

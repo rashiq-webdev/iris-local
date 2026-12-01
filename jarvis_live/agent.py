@@ -41,6 +41,15 @@ WAITING_FOR_APPROVAL = {
 }
 
 
+def greeting(lang, hour):
+    """What Jarvis says as soon as a call connects (owner, 2026-12-01: Jarvis should speak first)."""
+    if lang == "ta":
+        return "வணக்கம், நான் ஜார்விஸ். என்ன செய்யட்டும்?"
+    part = "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 17 else "Good evening" \
+        if 17 <= hour < 23 else "Hi"
+    return f"{part}, Jarvis here. How can I help?"
+
+
 def next_language(current, detected):
     """The language Jarvis answers in (and hints to the next STT): the one the caller just spoke, like Jarvis's voice
     calls (2026-12-01: a Tamil question was answered in English because the call stayed on its starting language).
@@ -108,7 +117,7 @@ def parse_event(line):
         kind = obj.get("type")
         if kind in ("reset", "error"):
             return kind, ""
-        for event, key in (("text", "text"), ("done", "reply")):
+        for event, key in (("text", "text"), ("progress", "text"), ("done", "reply")):
             if kind == event and isinstance(obj.get(key), str):
                 return kind, obj[key]
     raise ValueError("Invalid Jarvis stream event")
@@ -123,6 +132,9 @@ class ReplyDraft:
         kind, value = event
         if kind == "error":
             raise RuntimeError("Jarvis could not complete the turn")
+        if kind == "progress":
+            # Newlines release the sentence to TTS even when the model sends nothing for several seconds.
+            return False, "\n" + value.strip() + "\n"
         if kind == "text":
             self.text += value
             return False, value
@@ -263,12 +275,12 @@ async def entrypoint(ctx):
             if item is None or not item.text_content:
                 return
 
-            def send(text="", reset=False):
+            def send(text="", reset=False, progress=False):
                 if text and turn.token is None:
                     turn.token = turn.mark("first_token", time.monotonic())
                     turn.metric("stt_to_first_token", turn.stt_done, turn.token)
                     turn.metric("chat_request_to_first_token", chat_start, turn.token)
-                delta = llm.ChoiceDelta(role="assistant", content=text, extra={"reset": reset})
+                delta = llm.ChoiceDelta(role="assistant", content=text, extra={"reset": reset, "progress": progress})
                 self._event_ch.send_nowait(llm.ChatChunk(id=turn.id, delta=delta))
 
             draft = ReplyDraft()
@@ -288,7 +300,7 @@ async def entrypoint(ctx):
                     if reset:
                         send(reset=True)
                     if delta:
-                        send(delta)
+                        send(delta, progress=event[0] == "progress")
                     if event[0] == "done":
                         info = json.loads(line).get("brain")
                         route = info.get("brain") if isinstance(info, dict) else None
@@ -396,7 +408,9 @@ async def entrypoint(ctx):
                             transferred = True
                             return
                     elif part.delta.content:
-                        emitted = True
+                        # A reset after only progress has no model text to retract. Keep its playout alive.
+                        if not part.delta.extra.get("progress"):
+                            emitted = True
                         yield part.delta.content
             finally:
                 if not transferred:
@@ -407,14 +421,20 @@ async def entrypoint(ctx):
             try:
                 revised = []
                 async with stream:
+                    await stopped
+                    if turn is not current or epoch != speech_epoch:
+                        return
+                    current = turn = replace(turn, speech_id=None)
                     async for part in stream:
                         if part.delta.extra["reset"]:
                             revised.clear()
+                        elif part.delta.extra.get("progress"):
+                            if turn is current and epoch == speech_epoch:
+                                self.session.say(part.delta.content.strip(), allow_interruptions=True,
+                                                 add_to_chat_ctx=False)
                         elif part.delta.content:
                             revised.append(part.delta.content)
-                await stopped
                 if turn is current and epoch == speech_epoch and revised:
-                    current = replace(turn, speech_id=None)
                     self.session.say("".join(revised), allow_interruptions=True)
             except Exception:
                 LOG.warning("Revised Live reply was unavailable")
@@ -523,6 +543,7 @@ async def entrypoint(ctx):
     await session.start(agent, room=ctx.room, record=False, session_host=False,
                         room_options=room_io.RoomOptions(text_input=False, text_output=False,
                             audio_input=room_io.AudioInputOptions(sample_rate=16000, num_channels=1)))
+    session.say(greeting(lang, time.localtime().tm_hour), allow_interruptions=True)
 
 
 # One job executor is kept ready with Silero loaded (2026-11-30: with none ready, the first call after a restart

@@ -17,6 +17,7 @@ import asyncio
 import base64
 from collections import deque
 from datetime import datetime
+from functools import partial
 import hmac
 import json
 import os
@@ -38,7 +39,7 @@ import time
 import numpy
 
 import assistant
-from jarvis_core import state
+from jarvis_core import live_progress, state
 import ollama_runtime
 
 HOST, PORT = "127.0.0.1", 8765
@@ -423,12 +424,24 @@ def _now():
     return datetime.now(state.IST).strftime("%H:%M:%S")
 
 
-def record_step(event, name, details=""):
+def record_step(event, name, details="", *, live_request=None):
     labels = {"allowed": "approved to run", "denied": "denied", "running": "running", "done": "done",
               "failed": "failed"}
+    spoken = None
     with _live_lock:
-        LIVE["steps"].append({"time": _now(), "tool": name, "event": labels.get(event, event),
-                              "details": str(details)[:200] if event in {"denied", "failed"} else ""})
+        step = {"time": _now(), "tool": name, "event": labels.get(event, event),
+                "details": str(details)[:200] if event in {"denied", "failed"} else ""}
+        LIVE["steps"].append(step)
+        if event == "running" and live_request is not None and not live_request.cancelled:
+            summary = live_progress.progress_phrase(name, details)
+            step["summary"] = summary
+            live_request.live_steps.append(step)
+            now = time.monotonic()
+            if now >= live_request.next_progress:
+                live_request.next_progress = now + 4.0
+                spoken = summary
+    if spoken is not None:
+        live_request.on_text("progress", spoken)
 
 
 def phone_confirm(summary):
@@ -446,7 +459,7 @@ def phone_confirm(summary):
         # Jarvis Live (owner's request 2026-12-01): ask on the call itself; the caller answers yes or no aloud
         # (jarvis_server/live_voice.py) or taps Allow / Deny on the call screen.
         request["live"] = call
-        asking.on_text("text", f" I need your OK to: {summary.splitlines()[0][:160].rstrip('.')}. Shall I go ahead? ")
+        asking.on_text("progress", f"I need your OK to: {summary.splitlines()[0][:160].rstrip('.')}. Shall I go ahead?")
     import jarvis_push
 
     jarvis_push.send("jarvis_tasks", "Jarvis needs your approval", summary.splitlines()[0][:200], tag="approval",
@@ -794,8 +807,11 @@ def answer(text, language, session, spoken=False, cancel=None, *, deep=False, lo
     # Conversation memory (including what was tried and what failed) is shared across the phone, the PC HUD,
     # voice and the terminal; run_request adds it, and only cloud-handled exchanges ever go to the cloud.
     info = {}
+    observer = record_step
+    if getattr(cancel, "live_call", None):
+        observer = partial(record_step, live_request=cancel)
     content, trace, _ = assistant.run_request(
-        text, assistant.MODELS[0], "phone", language=language, confirmer=phone_confirm, observer=record_step,
+        text, assistant.MODELS[0], "phone", language=language, confirmer=phone_confirm, observer=observer,
         info=info, spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
         **({"local_only": local_only} if local_only else {}))
     LIVE["last_brain"] = info

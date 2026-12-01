@@ -4,7 +4,7 @@ import {
   type LocalAudioTrack, type RemoteTrack,
 } from "livekit-client";
 import { ApiError, type JarvisClient } from "../api";
-import { requestLiveSession } from "../liveApi";
+import { answerLiveApproval, requestLiveSession, requestLiveStatus, type LiveStatus } from "../liveApi";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 
 type Phase = "Ready" | "Connecting" | "Listening" | "Thinking" | "Speaking" | "Ended";
@@ -13,6 +13,7 @@ const statusText: Partial<Record<Phase, CallStatus>> = {
   Listening: "Listening…", Thinking: "Thinking…", Speaking: "Speaking…",
 };
 const capture = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+const approvalButtonStyle = { minHeight: "3rem", minWidth: "6rem" };
 
 interface Call {
   room: Room;
@@ -21,6 +22,7 @@ interface Call {
   audio: Map<RemoteTrack, HTMLMediaElement>;
   started?: number;
   timer?: number;
+  answering?: boolean;
 }
 
 function detach(call: Call, track: RemoteTrack) {
@@ -91,8 +93,14 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
   const [lowGpu, setLowGpu] = useState(false);
   const [input, setInput] = useState("default");
   const [output, setOutput] = useState("default");
+  const [liveStatus, setLiveStatus] = useState<LiveStatus | null>(null);
+  const [answeredId, setAnsweredId] = useState<string | null>(null);
+  const [answering, setAnswering] = useState(false);
   const active = phase !== "Ready" && phase !== "Ended";
-  const devices = useDevices(active && phase !== "Connecting");
+  const connected = active && phase !== "Connecting";
+  const devices = useDevices(connected);
+  const pending = liveStatus?.pending;
+  const approval = connected && pending && pending.id !== answeredId ? pending : null;
 
   useEffect(() => () => {
     const call = current.current;
@@ -109,6 +117,9 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
     setCaption("");
     setBusy(false);
     setBlockedAudio(false);
+    setLiveStatus(null);
+    setAnsweredId(null);
+    setAnswering(false);
     setError(message);
   }
 
@@ -156,6 +167,20 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
       else setPhase("Listening");
     };
 
+    let polling = false;
+    async function pollLiveStatus() {
+      if (!live() || reconnecting || polling) return;
+      polling = true;
+      try {
+        const status = await requestLiveStatus(client, room.name, call.request.signal);
+        if (live() && !reconnecting) setLiveStatus(status);
+      } catch {
+        // The next poll retries.
+      } finally {
+        polling = false;
+      }
+    }
+
     room.on(RoomEvent.TrackSubscribed, (track) => {
       if (!live() || track.kind !== Track.Kind.Audio || call.audio.has(track) || !playback.current) return;
       const element = track.attach();
@@ -177,7 +202,9 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
     });
     const reconnect = () => {
       reconnecting = true;
-      if (live()) setPhase("Connecting");
+      if (!live()) return;
+      setLiveStatus(null);
+      setPhase("Connecting");
     };
     room.on(RoomEvent.Reconnecting, reconnect);
     room.on(RoomEvent.SignalReconnecting, reconnect);
@@ -210,11 +237,34 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
       if (!live()) return;
       const started = performance.now();
       call.started = started;
-      call.timer = window.setInterval(() => setSeconds(Math.floor((performance.now() - started) / 1000)), 1000);
+      call.timer = window.setInterval(() => {
+        setSeconds(Math.floor((performance.now() - started) / 1000));
+        void pollLiveStatus();
+      }, 1000);
+      void pollLiveStatus();
       setQuality(room.localParticipant.connectionQuality);
       sync();
     } catch (cause) {
       finish(call, failure(cause, openingMic));
+    }
+  }
+
+  async function answerApproval(allow: boolean) {
+    const call = current.current;
+    if (!call || !approval || call.answering) return;
+    call.answering = true;
+    setAnswering(true);
+    setError("");
+    try {
+      await answerLiveApproval(client, approval.id, allow, call.request.signal);
+      if (current.current === call) setAnsweredId(approval.id);
+    } catch {
+      if (current.current === call) setError("Cannot send your answer. Try again.");
+    } finally {
+      if (current.current === call) {
+        call.answering = false;
+        setAnswering(false);
+      }
     }
   }
 
@@ -273,7 +323,35 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
           </div>
         )}
         {(active || phase === "Ended") && <span aria-label="Call duration">{duration}</span>}
-        {active && <span className="muted">Connection quality · {quality}</span>}
+        {active && <div style={{ width: "min(100%, 32rem)", overflowWrap: "anywhere" }}>
+          <div className="muted" style={{ textAlign: "center" }}>Connection quality · {quality}</div>
+          <div role="status" aria-atomic="false">
+            {connected && liveStatus?.busy && <>
+              <p>Working...</p>
+              {liveStatus.steps.length > 0 && <ul className="muted">
+                {liveStatus.steps.map(({ tool, summary }, index) => (
+                  <li key={`${index}:${tool}`}>{summary}</li>
+                ))}
+              </ul>}
+            </>}
+          </div>
+          <div style={approval ? {
+            marginTop: "1rem", padding: "1rem", border: "1px solid var(--accent)", borderRadius: "0.75rem",
+          } : undefined}>
+            {/* Rendered only while an approval waits: an alert is announced when it appears, and an empty one
+                would hide the call's error message from screen readers and tests. */}
+            {approval && <p id="live-approval" role="alert" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
+              {`Jarvis wants to: ${approval.summary}`}
+            </p>}
+            {approval && <div className="row" role="group" aria-labelledby="live-approval"
+              style={{ flexWrap: "wrap", marginTop: "0.75rem" }}>
+              <button type="button" className="primary" disabled={answering} style={approvalButtonStyle}
+                onClick={() => void answerApproval(true)}>Allow</button>
+              <button type="button" className="danger" disabled={answering} style={approvalButtonStyle}
+                onClick={() => void answerApproval(false)}>Deny</button>
+            </div>}
+          </div>
+        </div>}
         {caption && <p aria-label="Live captions" aria-live="polite">{caption}</p>}
         {error && <p role="alert">{error}</p>}
         <div ref={playback} hidden />

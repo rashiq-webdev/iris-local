@@ -37,12 +37,16 @@ async def main():
     room = rtc.Room()
     first_audio = asyncio.get_running_loop().create_future()
     reply = []
+    speaking = {"since": None}
 
     async def listen(track):
         stream = rtc.AudioStream(track, sample_rate=48000, num_channels=1)
         async for event in stream:
             samples = np.frombuffer(event.frame.data, dtype="<i2")
-            if not first_audio.done() and samples.size and np.sqrt(np.mean(samples.astype(float) ** 2)) > 300:
+            # Only Jarvis's answer counts: the greeting it says on joining plays before the question.
+            asking = speaking["since"] is not None
+            if asking and not first_audio.done() and samples.size and \
+                    np.sqrt(np.mean(samples.astype(float) ** 2)) > 300:
                 first_audio.set_result(time.monotonic())
             if first_audio.done():
                 reply.append(samples.copy())
@@ -64,9 +68,10 @@ async def main():
             break
         await asyncio.sleep(0.1)
     agent_joined = time.monotonic()
-    await asyncio.sleep(3.0)  # let the agent subscribe to our audio first
+    await asyncio.sleep(4.0)  # let the agent subscribe to our audio first, and its greeting finish
     step = 480  # 10 ms at 48 kHz
     spoke_start = time.monotonic()
+    speaking["since"] = spoke_start
     for i in range(0, len(pcm48), step):
         chunk = pcm48[i:i + step]
         if len(chunk) < step:
