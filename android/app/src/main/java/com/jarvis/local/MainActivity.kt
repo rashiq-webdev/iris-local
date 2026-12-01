@@ -37,7 +37,7 @@ class MainActivity : Activity() {
         @Volatile internal var internalTab: String? = null
 
         internal fun takeTab(): String? = internalTab.also { internalTab = null }
-            ?.takeIf { it == "screen" || it == "pc" || it == "home" }
+            ?.takeIf { it == "screen" || it == "pc" || it == "home" || it == "live" }
     }
     private var fileCallback: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
     private lateinit var web: WebView
@@ -467,7 +467,8 @@ class MainActivity : Activity() {
         handlePairIntent(intent)
         tab?.let {
             pendingTab = it
-            openPendingTab()
+            // Live uses a device-bound web session. Classic tabs need the HUD document.
+            if (it == "live" || web.url == "$openedPc/app/live") openJarvis() else openPendingTab()
         }
     }
 
@@ -487,6 +488,13 @@ class MainActivity : Activity() {
         val tab = pendingTab ?: return
         val url = web.url ?: return
         if (openedPc != Jarvis.base || !url.startsWith("https://") || !Jarvis.trustedPage(url)) return
+        if (tab == "live") {
+            // Wait for /app/login to finish redirecting to the HUD with the phone's session cookie.
+            if (Jarvis.deviceKey(this) == null || android.net.Uri.parse(url).path != "/") return
+            pendingTab = null
+            web.loadUrl("$openedPc/app/live")
+            return
+        }
         val script = "typeof window.openJarvisTab === 'function' && window.openJarvisTab(${JSONObject.quote(tab)}) === true"
         web.evaluateJavascript(script) { result ->
             if (result == "true" && pendingTab == tab) pendingTab = null
@@ -654,7 +662,9 @@ class MainActivity : Activity() {
                             Jarvis.saveDeviceKey(this, JSONObject(reply.body).getString("device_key"))
                             if (publicKey != null) LanClient.update(this) { it.put("identity", "pinned") }
                             runOnUiThread {
-                                if (pc == Jarvis.base && Jarvis.deviceKey(this) != null) startPairedListener()
+                                if (pc == Jarvis.base && Jarvis.deviceKey(this) != null) {
+                                    if (pendingTab == "live") openJarvis() else startPairedListener()
+                                }
                             }
                         }
                     }

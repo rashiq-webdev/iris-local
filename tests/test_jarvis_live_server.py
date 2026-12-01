@@ -64,7 +64,7 @@ class Lifecycle(unittest.TestCase):
 
     def test_session_creates_one_room_and_returns_only_participant_credentials(self):
         config = lk.Config("100.64.1.2", "key", "secret", "agent")
-        with patch.object(lk, "_http", return_value=(200, b"{}")) as post:
+        with patch.object(lk, "_http", return_value=(200, b'{"sid": "RM_one"}')) as post, patch.object(lk, "_rooms", {}):
             result = lk.create_session(config, "phone:one", True)
         (create, dispatch) = (call.args for call in post.call_args_list)
         method, path, body, headers = create
@@ -75,7 +75,11 @@ class Lifecycle(unittest.TestCase):
         # Then the agent is sent into that one room, with an admin grant for that room only.
         method, path, body, headers = dispatch
         self.assertEqual((method, path), ("POST", "/twirp/livekit.AgentDispatchService/CreateDispatch"))
-        self.assertEqual(json.loads(body), {"agent_name": "jarvis-live", "room": room})
+        sent = json.loads(body)
+        self.assertEqual({k: sent[k] for k in ("agent_name", "room")}, {"agent_name": "jarvis-live", "room": room})
+        # The agent's room proof travels only in the dispatch (job metadata), never to the participant.
+        self.assertGreaterEqual(len(sent["metadata"]), 32)
+        self.assertNotIn(sent["metadata"], json.dumps(result))
         self.assertEqual(json.loads(parts(headers["Authorization"][7:])[1])["video"], {"room": room, "roomAdmin": True})
         claims = json.loads(parts(result["token"])[1])
         self.assertEqual((claims["sub"], claims["video"]["room"]), ("phone:one", room))
@@ -143,6 +147,9 @@ class Routes(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(lk.supervisor, "snapshot", return_value=self.config))
         entry = self.enterContext(patch.object(live.web.srv._sessions, "entry"))
         entry.side_effect = lambda t: {"exp": 10**12, "device": "desktop"} if t == "desktop-token" else None
+        # Agent-token requests run inside a room it was dispatched to (room ownership: tests/test_jarvis_live_callers).
+        self.enterContext(patch.object(lk, "room_caller", return_value=permissions.Caller("phone", "phone-1", False)))
+        self.enterContext(patch.object(live.permissions, "authorize", return_value=None))
 
     async def test_media_credentials(self):
         for req in (request(host="100.64.1.2"), request(headers={"x-forwarded-for": "127.0.0.1"}),

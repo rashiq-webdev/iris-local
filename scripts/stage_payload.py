@@ -22,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE = [
     "*.py", "voice_call.html", "jarvis_core/*.py", "jarvis_server/*.py", "jarvis_skills/*/SKILL.md",
+    "jarvis_server/live_page_files/*", "jarvis_live/*.py",  # Jarvis Live: the phone's call page and the agent
     "skills/*/SKILL.md", "skills/*/README.md", "skills/*/scripts/*.py", "skills/*/*.example.json",
     "static/*", "static/**/*", "config/config.example.toml", "VERSION", "requirements/*.txt", "requirements/*.json", "requirements.lock",
     "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "SECURITY.md", "README.md",

@@ -57,3 +57,22 @@ Android, phone callers (blocked on passing the caller's own grants to the brain)
 
 Next (for Codex): shorten model turns (first-sentence TTS, STT), Android UI, phone caller grants, interruption and Tamil
 on hardware.
+
+## 2026-12-01 night: round T (Codex t1-t3, reviewed) and fixes
+
+| Area | State |
+|---|---|
+| Phone callers | Server side done and unit tested: rooms record their caller; the agent proves its room (dispatch metadata) on every request; `/api/v1/live/chat` runs the turn exactly like the phone's own `/api/v1/chat/stream`, admitting it by the phone's `assistant` grant on every turn. `live.session` allows a paired phone with the `assistant` grant. Not yet tried from the phone |
+| Phone call page | `/app/live` page + "Jarvis Live (preview)" on the native Home screen; LiveKit signalling relayed over Jarvis's own HTTPS address (`/livekit/rtc`), audio direct to LiveKit over Tailscale. Built (APK), not yet installed or tried |
+| Desktop calls | Work through the new caller-scoped path (headless calls, correct replies) |
+| Measured (headless, same PC) | fast commands 1.26-1.36 s; model turns 2.83-3.19 s; first call after restart 5.25 s |
+| Known limits | Tools in a phone call run with the PC's global grants after admission, as the phone's typed chat does today (no per-device tool grants in the broker yet); the voice environment stays a user install (livekit-local-inference model licence) |
+
+## 2026-12-01 01:05: barge-in, Tamil, security review
+
+| Area | State |
+|---|---|
+| Barge-in | Fixed and measured (headless): Jarvis stops 0.66-0.70 s after an interruption starts and answers it (7/7 + 1 after the review fixes). The interrupted turn is stopped on the server at once (`/api/v1/live/chat/stop`); a new turn in the same call supersedes it. livekit-agents' 3 s echo warm-up on a call's first reply is kept (tune after a real phone call) |
+| Language | Replies follow the language just spoken (Tamil works end to end, 11.5-26 s on this PC because Tamil STT and voice run on the CPU when the GPU is full) |
+| Security review | Independent review of round T + night changes: the six guarantees hold; fixed one room per caller, keep a room while the caller reconnects, relay needs the live.session permission (cap 4, 1 MiB), call page files out of static/, lock release on cancelled supersede. Verified after deploy: relay with real LiveKit, /static/live gone (404), page 401 without sign-in |
+| Still not tried | A real call from the phone (needs the new APK and the phone's assistant grant); Desktop rebuild with the PC sound switch |

@@ -34,6 +34,8 @@ ANDROID = [
 ]
 VENDORED = [
     ("three.js r170 (static/vendor)", "MIT", "https://github.com/mrdoob/three.js"),
+    ("livekit-client 2.25.0 (static/vendor, the phone's Jarvis Live page)", "Apache-2.0",
+     "https://github.com/livekit/client-sdk-js"),
     ("livekit-wakeword code ported in LiveKitWake.kt; livekit_hey_jarvis model", "Apache-2.0", "https://github.com/livekit/wakeword"),
     ("openWakeWord feature pipeline ported in WakeDetector.kt (code only)", "Apache-2.0", "https://github.com/dscripka/openWakeWord"),
 ]

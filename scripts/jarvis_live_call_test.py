@@ -14,6 +14,7 @@ from livekit import rtc
 BASE = "http://127.0.0.1:8765/api/v1"
 DATA = os.path.join(os.environ["LOCALAPPDATA"], "OpenJarvisLocal")
 QUESTION = sys.argv[1] if len(sys.argv) > 1 else "What time is it?"
+LANG = sys.argv[2] if len(sys.argv) > 2 else "en"  # "ta": the question is spoken in Tamil
 
 
 def call(path, body=None, bearer=None, raw=False, data=None, query=""):
@@ -30,7 +31,7 @@ def call(path, body=None, bearer=None, raw=False, data=None, query=""):
 async def main():
     token = open(os.path.join(DATA, "local-hud-token"), encoding="utf-8").read().strip()
     desk = call("/session", {"token": token})["session"]
-    pcm24 = np.frombuffer(call("/live/tts", {"text": QUESTION, "lang": "en"}, desk, raw=True), dtype="<i2")
+    pcm24 = np.frombuffer(call("/live/tts", {"text": QUESTION, "lang": LANG}, desk, raw=True), dtype="<i2")
     pcm48 = np.repeat(pcm24, 2)  # 24 kHz -> 48 kHz (good enough for speech in a test)
     session = call("/live/session", {}, desk)
     room = rtc.Room()
@@ -92,7 +93,7 @@ async def main():
             await source.capture_frame(rtc.AudioFrame(silence, 48000, 1, step))
         audio = np.concatenate(reply) if reply else np.zeros(0, dtype="<i2")
         pcm16 = audio[::3].astype("<i2").tobytes()  # 48 kHz -> 16 kHz for Jarvis's recognizer
-        heard = call("/live/stt", bearer=desk, data=pcm16, query="?lang=en") if len(pcm16) > 3200 else {}
+        heard = call("/live/stt", bearer=desk, data=pcm16, query="?lang=" + LANG) if len(pcm16) > 3200 else {}
         result["reply_heard_back"] = heard.get("text", "")[:200]
     else:
         result["speech_end_to_first_reply_audio_s"] = None

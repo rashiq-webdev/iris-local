@@ -55,3 +55,17 @@ class VersionShipsTests(unittest.TestCase):
     def test_the_version_file_ships(self):
         # jarvis_core/updates.py reads it on the user's PC (Check for updates).
         self.assertIn("VERSION", stage_payload.selected(stage_payload.tracked()))
+
+
+class JarvisLivePayloadTests(unittest.TestCase):
+    def test_the_installed_app_gets_jarvis_live(self):
+        import sys
+        from pathlib import Path
+
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+        import stage_payload
+
+        chosen = stage_payload.selected(stage_payload.tracked())
+        for path in ("jarvis_server/live_page_files/live.html", "jarvis_server/live_page_files/live.js",
+                     "jarvis_live/agent.py", "jarvis_server/live_relay.py", "static/vendor/livekit-client.umd.js"):
+            self.assertIn(path, chosen)

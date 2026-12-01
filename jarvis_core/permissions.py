@@ -102,8 +102,8 @@ ACTIONS = {
     "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
     # PC sound on a phone (C13): the phone needs the pc_audio grant; the PC-side switch is this PC only.
     "connect.audio.listen": Rule(capability="pc_audio"),
-    # Jarvis Live (PoC): calls start on this PC only until a phone caller's own grants can reach the brain.
-    "live.session": Rule(this_pc_only=True),
+    # Talking to Jarvis uses the same device grant as /turn and /api/v1/chat/stream.
+    "live.session": Rule(capability="assistant"),
     "connect.audio.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     "connect.input.stop": Rule(while_paused=True),
     "models.install": Rule(this_pc_only=True, confirm=True),
@@ -188,6 +188,7 @@ ROUTES = {
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/audio/settings": "connect.audio.settings",
     "/api/v1/live/session": "live.session", "/api/v1/live/tts/cancel": "request.stop",
+    "/api/v1/live/chat": "assistant", "/api/v1/live/chat/stop": "request.stop",
     # Speech for the Live agent: their own owner check (this PC's desktop session or the agent's local token).
     "/api/v1/live/stt": "read", "/api/v1/live/tts": "read",
     "/voice/enroll": "voice.enroll", "/voice/save": "voice.enroll", "/voice/lock": "voice.lock",

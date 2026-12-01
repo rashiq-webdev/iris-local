@@ -1,0 +1,189 @@
+const statusLine = document.getElementById("phase");
+const duration = document.getElementById("duration");
+const errorLine = document.getElementById("error");
+const startButton = document.getElementById("start");
+const muteButton = document.getElementById("mute");
+const endButton = document.getElementById("end");
+const soundButton = document.getElementById("sound");
+const playback = document.getElementById("playback");
+const cantConnect = "Can't connect to Jarvis Live.";
+let active = null;
+
+function showPhase(value) {
+  if (statusLine.textContent !== value) statusLine.textContent = value;
+  statusLine.dataset.phase = value;
+}
+
+function tick(call) {
+  const seconds = Math.floor((performance.now() - call.started) / 1000);
+  duration.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+}
+
+function detach(call, track) {
+  const element = call.audio.get(track);
+  if (!element) return;
+  track.detach(element);
+  element.remove();
+  call.audio.delete(track);
+}
+
+function finish(call, message = "") {
+  if (!call || active !== call) return;
+  active = null;
+  call.request.abort();
+  clearInterval(call.timer);
+  if (call.started !== undefined) tick(call);
+  call.mic?.stop();
+  if (call.ownsMic) window.JarvisApp?.micInUse(false);
+  for (const track of call.audio.keys()) detach(call, track);
+  void call.room.dispose().catch(() => {});
+  muteButton.hidden = true;
+  endButton.hidden = true;
+  soundButton.hidden = true;
+  startButton.hidden = false;
+  showPhase("Ended");
+  errorLine.textContent = message;
+}
+
+function bindRoom(call, events) {
+  const { room } = call;
+  let lastLocal = false;
+  const update = () => {
+    if (active !== call || call.started === undefined || call.reconnecting) return;
+    // A private Live room has two participants: the phone and the dispatched agent.
+    const agent = room.remoteParticipants.values().next().value;
+    const state = agent?.attributes?.["lk.agent.state"];
+    const remote = room.activeSpeakers.some(peer => !peer.isLocal);
+    const local = !call.mic.isMuted && room.activeSpeakers.includes(room.localParticipant);
+    if (remote || state === "speaking") {
+      lastLocal = false;
+      showPhase("Speaking");
+    } else if (local) {
+      lastLocal = true;
+      showPhase("Listening");
+    } else {
+      showPhase(state === "thinking" || (!state && lastLocal) ? "Thinking" : "Listening");
+    }
+  };
+  room.on(events.ActiveSpeakersChanged, update);
+  room.on(events.ParticipantAttributesChanged, update);
+  room.on(events.ParticipantConnected, update);
+  room.on(events.TrackSubscribed, track => {
+    if (active !== call || track.kind !== "audio" || call.audio.has(track)) return;
+    const element = track.attach();
+    call.audio.set(track, element);
+    playback.appendChild(element);
+  });
+  room.on(events.TrackUnsubscribed, track => detach(call, track));
+  room.on(events.AudioPlaybackStatusChanged, () => {
+    if (active === call) soundButton.hidden = room.canPlaybackAudio;
+  });
+  const reconnect = () => {
+    if (active !== call) return;
+    call.reconnecting = true;
+    showPhase("Connecting");
+  };
+  room.on(events.Reconnecting, reconnect);
+  room.on(events.SignalReconnecting, reconnect);
+  room.on(events.Reconnected, () => {
+    call.reconnecting = false;
+    update();
+  });
+  room.on(events.Disconnected, () => finish(call, cantConnect));
+  room.on(events.ParticipantDisconnected, () => finish(call));
+  return update;
+}
+
+async function start() {
+  if (active) return;
+  errorLine.textContent = "";
+  duration.textContent = "0:00";
+  let call;
+  let openingMic = false;
+  try {
+    const sdk = window.LivekitClient;
+    call = { room: new sdk.Room(), request: new AbortController(), audio: new Map() };
+    active = call;
+    const update = bindRoom(call, sdk.RoomEvent);
+    showPhase("Connecting");
+    startButton.hidden = true;
+    endButton.hidden = false;
+    const response = await fetch("/api/v1/live/session", {
+      method: "POST", credentials: "same-origin", mode: "same-origin", redirect: "error",
+      cache: "no-store", signal: call.request.signal,
+    });
+    if (active !== call) return;
+    if (response.status === 503) return finish(call, "Jarvis Live is off");
+    if (response.status === 403) return finish(call, "Allow Jarvis Live calls from this phone in Jarvis Desktop");
+    if (!response.ok) throw new Error();
+    const { url, token } = await response.json();
+    if (active !== call) return;
+    if (typeof url !== "string" || !/^wss?:\/\//.test(url) || typeof token !== "string" || !token) {
+      throw new Error();
+    }
+    await call.room.connect(url, token);
+    if (active !== call) return;
+    openingMic = true;
+    call.ownsMic = true;
+    window.JarvisApp?.micInUse(true);
+    const mic = await sdk.createLocalAudioTrack({
+      echoCancellation: true, noiseSuppression: true, autoGainControl: true,
+    });
+    if (active !== call) {
+      mic.stop();
+      return;
+    }
+    openingMic = false;
+    call.mic = mic;
+    await call.room.localParticipant.publishTrack(mic, { source: sdk.Track.Source.Microphone });
+    if (active !== call) return;
+    call.started = performance.now();
+    call.timer = setInterval(() => tick(call), 1000);
+    muteButton.disabled = false;
+    muteButton.hidden = false;
+    muteButton.textContent = "Mute";
+    soundButton.hidden = call.room.canPlaybackAudio;
+    update();
+  } catch (error) {
+    if (!call) {
+      showPhase("Ended");
+      errorLine.textContent = cantConnect;
+      return;
+    }
+    const denied = ["NotAllowedError", "PermissionDeniedError", "SecurityError"].includes(error?.name);
+    const micError = denied ? "Microphone access denied. Allow it in Android Settings." : "Can't open the microphone.";
+    finish(call, openingMic ? micError : cantConnect);
+  }
+}
+
+startButton.addEventListener("click", start);
+endButton.addEventListener("click", () => finish(active));
+muteButton.addEventListener("click", async () => {
+  const call = active;
+  if (!call?.mic || muteButton.disabled) return;
+  muteButton.disabled = true;
+  errorLine.textContent = "";
+  try {
+    if (call.mic.isMuted) await call.mic.unmute();
+    else await call.mic.mute();
+    if (active === call) muteButton.textContent = call.mic.isMuted ? "Unmute" : "Mute";
+  } catch {
+    if (active === call) errorLine.textContent = "Can't change microphone mute.";
+  } finally {
+    if (active === call) muteButton.disabled = false;
+  }
+});
+soundButton.addEventListener("click", async () => {
+  const call = active;
+  if (!call) return;
+  try {
+    await call.room.startAudio();
+    if (active === call) soundButton.hidden = call.room.canPlaybackAudio;
+  } catch {
+    if (active === call) errorLine.textContent = "Can't play call audio.";
+  }
+});
+window.addEventListener("pagehide", () => finish(active));
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) finish(active);
+});

@@ -21,6 +21,9 @@ async def audio_settings(request):
     refused = await web.check(request, "connect.audio.settings")  # the shared rules first (this PC only)
     if refused is not None:
         return refused
+    if request.method in {"GET", "HEAD"}:
+        settings = await asyncio.to_thread(state.load_settings)
+        return JSONResponse({"enabled": settings.get("connect_pc_audio") is True})
     if "json" not in request.headers.get("content-type", ""):
         return JSONResponse({"error": "Send JSON."}, status_code=415)
     try:

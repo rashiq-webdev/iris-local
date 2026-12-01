@@ -14,7 +14,7 @@ import numpy
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 
-from jarvis_core import gpu, livekit_server, speech, state
+from jarvis_core import gpu, livekit_server, permissions, speech, state
 from . import web
 
 
@@ -34,13 +34,34 @@ def _media_owner(request):
     if not token or request.headers.get("x-jarvis-device"):
         return None
     if web.authorized(request):
-        kind = "desktop"
-    else:
-        config = livekit_server.supervisor.snapshot()
-        if config is None or not hmac.compare_digest(token.encode(), config.agent.encode()):
-            return None
-        kind = "agent"
-    return kind, hashlib.sha256(token.encode()).digest()
+        return "desktop", hashlib.sha256(token.encode()).digest()
+    config = livekit_server.supervisor.snapshot()
+    if config is None or not hmac.compare_digest(token.encode(), config.agent.encode()):
+        return None
+    return "agent", config
+
+
+async def _access(request, *, agent_only=False, stopping=False):
+    credential = _media_owner(request)
+    if credential is None or (agent_only and credential[0] != "agent"):
+        return None, None, web.denied()
+    if credential[0] == "desktop":
+        return credential, permissions.Caller("desktop", "", True), None
+    room = request.headers.get("x-jarvis-live-room", "")
+    proof = request.headers.get("x-jarvis-live-job", "")
+    who = await anyio.to_thread.run_sync(livekit_server.room_caller, credential[1], room, proof)
+    if who is None:
+        return None, None, _error("This Live room is unavailable.", 403)
+    # Re-read the device's grant on every turn, including in a call that was
+    # already connected when the owner removed access. Stopping needs no grant.
+    action = "request.stop" if stopping else "live.session"
+    reason = permissions.authorize(action, caller=who)
+    if reason:
+        return None, None, _error(*reason)
+    return ("agent", room), who, None
+
+
+_HOST = re.compile(r"[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?")
 
 
 def _unavailable():
@@ -68,9 +89,15 @@ class _Segmented:
 def _recognize(pcm, lang, source):
     from jarvis_core import voiceprint
 
-    audio = numpy.frombuffer(pcm, dtype="<i2").astype("float32") / 32768.0
+    # The room already supplies mono 16 kHz PCM. Share one normalized array with both models.
+    audio = numpy.frombuffer(pcm, dtype="<i2").astype("float32")
+    audio *= 1.0 / 32768.0
     gate = voiceprint.gate(audio, source)
     if not gate["ok"] or not voiceprint.verify(audio, gate["speech"], source)["ok"]:
+        return "", "en"
+    rms = float(numpy.sqrt(numpy.mean(audio ** 2)))
+    if rms < speech.VERY_QUIET_RMS:
+        # This threshold rejects every transcript, regardless of its language or length.
         return "", "en"
     with speech._hear_lock:
         general = _Segmented(speech.recognizer())
@@ -84,21 +111,22 @@ def _recognize(pcm, lang, source):
                 chosen = ta, "ta"
             elif score is None or (not sentence and score < speech.ENGLISH_BAR["en"]):
                 chosen = "", "en"
-    rms = float(numpy.sqrt(numpy.mean(audio ** 2)))
-    if rms < speech.VERY_QUIET_RMS or (len(chosen[0].split()) <= 1 and rms < speech.QUIET_RMS):
+    if len(chosen[0].split()) <= 1 and rms < speech.QUIET_RMS:
         return "", "en"
     return chosen
 
 
 async def stt(request):
-    owner = _media_owner(request)
-    if owner is None:
-        return web.denied()
+    owner, who, refused = await _access(request)
+    if refused is not None:
+        return refused
     refused = _unavailable()
     if refused is not None:
         return refused
     lang = request.query_params.get("lang", "en")
     source = "desktop" if owner[0] == "desktop" else request.headers.get("x-jarvis-live-source", "app")
+    if who.channel == "phone":
+        source = "app"
     if lang not in _languages or source not in ("desktop", "app"):
         return _error("Unsupported language or microphone.", 400)
     try:
@@ -107,12 +135,20 @@ async def stt(request):
         return _error("Send at most 30 seconds of audio.", 413)
     if not pcm or len(pcm) % 2:
         return _error("Send whole 16-bit mono samples at 16 kHz.", 400)
+
+    def recognize():
+        worker_start = time.monotonic()
+        result = _recognize(pcm, lang, source)
+        return result, worker_start, time.monotonic()
+
     started = time.monotonic()
     try:
-        text, language = await anyio.to_thread.run_sync(_recognize, pcm, lang, source)
+        (text, language), worker_start, worker_end = await anyio.to_thread.run_sync(recognize)
     except Exception:
         return _error("Speech recognition is unavailable.", 503)
     state.audit("live_voice", "stt", {"bytes": len(pcm), "chars": len(text),
+                                     "worker_wait_ms": round((worker_start - started) * 1000),
+                                     "recognition_ms": round((worker_end - worker_start) * 1000),
                                      "ms": round((time.monotonic() - started) * 1000)})
     return JSONResponse({"text": text, "language": language, "seconds": len(pcm) / 32000},
                         headers={"Cache-Control": "no-store"})
@@ -155,9 +191,9 @@ class _AudioResponse(StreamingResponse):
 
 
 async def tts(request):
-    owner = _media_owner(request)
-    if owner is None:
-        return web.denied()
+    owner, _, refused = await _access(request)
+    if refused is not None:
+        return refused
     refused = _unavailable()
     if refused is not None:
         return refused
@@ -208,12 +244,13 @@ async def tts(request):
 
 
 async def cancel(request):
-    refused = await web.check(request, "request.stop")  # the shared rules first (allowed while paused)
+    if web.authorized(request):
+        refused = await web.check(request, "request.stop")
+        if refused is not None:
+            return refused
+    owner, _, refused = await _access(request, stopping=True)
     if refused is not None:
         return refused
-    owner = _media_owner(request)
-    if owner is None:
-        return web.denied()
     data, error = await _json(request, 512)
     if error is not None:
         return error
@@ -227,10 +264,71 @@ async def cancel(request):
     return JSONResponse({"ok": True, "stopped": matched})
 
 
+async def chat(request):
+    owner, who, refused = await _access(request, agent_only=True)
+    if refused is not None:
+        return refused
+    refused = _unavailable()
+    if refused is not None:
+        return refused
+    from . import voice
+
+    key = "live:" + owner[1]
+    turn = await _turn_id(request)
+    if turn is None:
+        return _error("Send a JSON object.", 400)
+    for gone in [room for room in _turns if room not in livekit_server._rooms]:
+        _turns.pop(gone, None)
+    _turns[owner[1]] = turn  # this room's current turn: a stop for an older turn no longer applies
+    # A new turn in the same call replaces an interrupted one still running (barge-in).
+    return await voice.text_stream_for_caller(request, session=key, stream_key=key, supersede=True)
+
+
+_turns = {}  # room -> the agent's id for the room's current turn
+
+
+async def _turn_id(request):
+    """The agent's turn id from the JSON body ("" when it sent none), or None for a body that isn't a JSON object."""
+    try:
+        data = await request.json()
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    turn = data.get("turn", "")
+    return turn if isinstance(turn, str) and len(turn) <= 64 else None
+
+
+async def chat_stop(request):
+    """The agent was interrupted: stop its room's running turn now (as the caller's Stop would). Only the agent, only
+    its own room's turn; allowed while paused like any stop."""
+    if web.authorized(request):  # the shared rules first, like /live/tts/cancel (a signed-in caller is still refused below)
+        refused = await web.check(request, "request.stop")
+        if refused is not None:
+            return refused
+    owner, _, refused = await _access(request, agent_only=True, stopping=True)
+    if refused is not None:
+        return refused
+    from . import voice
+
+    turn = await _turn_id(request)
+    if turn is None:
+        return _error("Send a JSON object.", 400)
+    if turn != _turns.get(owner[1], ""):
+        return JSONResponse({"ok": True, "stopped": False})  # a late stop for a turn that's already been replaced
+    with voice._streams_lock:
+        token = voice._streams.get("live:" + owner[1])
+    if token is None:
+        return JSONResponse({"ok": True, "stopped": False})
+    token.cancel()
+    state.audit("live_voice", "turn_stopped", {})
+    return JSONResponse({"ok": True, "stopped": True})
+
+
 async def session(request):
     if not web.authorized(request):
         return web.denied()
-    refused = await web.check(request, "live.session")  # the shared rules first (this PC only for the PoC)
+    refused = await web.check(request, "live.session")
     if refused is not None:
         return refused
     who = web.caller(request)
@@ -251,6 +349,11 @@ async def session(request):
         result = await anyio.to_thread.run_sync(livekit_server.create_session, config, identity, bool(phone))
     except Exception:
         return _error("Could not open a Live room.", 503)
+    host = request.headers.get("host", "")
+    if phone and web.transport(request) == "tailscale" and _HOST.fullmatch(host):
+        # The phone reached Jarvis over HTTPS (Tailscale Serve): its WebView can't open ws:// from an HTTPS page, so
+        # signalling goes through Jarvis's own address (jarvis_server/live_relay.py); audio still goes to LiveKit.
+        result = {**result, "url": f"wss://{host}/livekit"}
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 
@@ -258,5 +361,7 @@ ROUTES = [
     Route(ROOT + "/stt", stt, methods=["POST"]),
     Route(ROOT + "/tts", tts, methods=["POST"]),
     Route(ROOT + "/tts/cancel", cancel, methods=["POST"]),
+    Route(ROOT + "/chat", chat, methods=["POST"]),
+    Route(ROOT + "/chat/stop", chat_stop, methods=["POST"]),
     Route(ROOT + "/session", session, methods=["POST"]),
 ]

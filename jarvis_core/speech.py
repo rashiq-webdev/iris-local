@@ -152,6 +152,10 @@ def recognizer():
                                      cpu_threads=min(12, os.cpu_count() or 4))
                 _cache["whisper_device"] = "cpu"
             _cache["whisper"], _cache["whisper_name"] = model, folder.name
+            device = _cache["whisper_device"]
+            state.audit("speech", "recognizer_loaded", {
+                "model": "large-v3-turbo" if folder == TURBO_DIR else "base", "device": device,
+                "requested_compute_type": "int8_float16" if device == "cuda" else "int8"})
         return _cache["whisper"]
 
 
@@ -316,8 +320,13 @@ def _kokoro():
         return _cache["kokoro"]
 
 
+# Loading the Tamil voice (~21 s at start-up) has its own lock: under _lock it held up every English sentence, and the
+# first Jarvis Live reply after a restart waited 20-27 s for it (2026-11-30). Tamil synthesis still runs under _lock.
+_mms_lock = threading.Lock()
+
+
 def _mms_tamil():
-    with _lock:
+    with _mms_lock:
         if "mms" not in _cache:
             import torch
             from transformers import AutoTokenizer, VitsModel

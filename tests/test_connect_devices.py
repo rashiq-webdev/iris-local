@@ -97,6 +97,31 @@ class EnforcementTests(IsolatedState):
     def grant(self, *grants):
         app_devices.update(self.device_id, grants=list(grants))
 
+    def test_live_call_uses_authenticated_device_and_assistant_grant(self):
+        from jarvis_core import livekit_server as lk
+
+        config = lk.Config("100.64.1.2", "key", "secret", "agent")
+        with mock.patch.object(lk, "enabled", return_value=True), \
+                mock.patch.object(lk.supervisor, "snapshot", return_value=config), \
+                mock.patch.object(lk, "create_session", return_value={"token": "participant"}) as create:
+            def call():
+                return self.phone.post("/api/v1/live/session", headers=self.headers,
+                                       json={"device": "another-device", "identity": "desktop", "room": "other"})
+
+            self.grant("calls")
+            self.assertEqual(call().status_code, 403)
+            create.assert_not_called()
+            self.grant("assistant")
+            state.save_settings({"mode": "safe"})
+            self.assertEqual(call().status_code, 200)
+            create.assert_called_once_with(config, "phone:" + self.device_id, True)
+            state.pause()
+            self.addCleanup(state.resume)
+            self.assertEqual(call().status_code, 409)
+            self.assertEqual(create.call_count, 1)
+            self.assertIn(self.phone.post("/api/v1/live/chat", headers=self.headers,
+                                          json={"text": "hello"}).status_code, (401, 403))
+
     def test_screen_view_and_input_follow_the_grants(self):
         from jarvis_core import remote_screen
 
@@ -140,9 +165,13 @@ class EnforcementTests(IsolatedState):
         open_on_purpose = {
             "/", "/hud.js", "/sw.js", "/manifest.webmanifest", "/local-login", "/status", "/push/key",  # page shell, sign-in state
             "/live",                                         # checks its own grant inside (assistant)
+            "/app/live", "/app/live.js",                     # Jarvis Live page shell: signed-in only, no data
+            "/livekit/rtc", "/livekit/rtc/v1",               # Jarvis Live signalling relay: signed-in only, LiveKit's room token inside
+            "/livekit/rtc/validate", "/livekit/rtc/v1/validate",  # LiveKit's connection check (same relay)
             "/screen", "/screen/stream", "/screen/ws",       # check screen.view inside
             "/screen/video",                                 # checks screen.view inside (and again every 2 s)
             "/api/v1/connect/audio",                         # C13: authorize(connect.audio.listen) + pc_audio grant inside
+            "/api/v1/connect/audio/settings",                # C13 PC-side switch state: this PC only (authorize inside)
             "/api/v1/connect/input/ws",                      # C11: authorize(connect.input.ready) + the session's own device inside
             "/app/events",                                   # checks assistant inside
             "/app/login", "/app/devices", "/app/download",   # pairing, the device's own settings, the APK

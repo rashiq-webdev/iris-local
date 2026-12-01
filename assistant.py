@@ -8,7 +8,7 @@ import sys
 
 import re
 
-from jarvis_core import conversation, runtime, state, taint
+from jarvis_core import conversation, models, runtime, state, taint
 from jarvis_core.tools_system import disk_space as disk, gpu  # noqa: F401 - used by the dashboard
 
 ROOT = state.ROOT
@@ -173,7 +173,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
     try:
         result = agent.run(agent.jarvis_input)
     finally:
-        engine._client.close()
+        models.release_engine(engine)
     trace = [{"name": item.tool_name, "success": item.success, "content": item.content}
              for item in result.tool_results]
     content = result.content

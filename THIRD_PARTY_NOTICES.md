@@ -7,6 +7,7 @@ Jarvis's own code is licensed under the Apache License 2.0 (see LICENSE and NOTI
 | Component | Licence | Source |
 |---|---|---|
 | three.js r170 (static/vendor) | MIT | https://github.com/mrdoob/three.js |
+| livekit-client 2.25.0 (static/vendor, the phone's Jarvis Live page) | Apache-2.0 | https://github.com/livekit/client-sdk-js |
 | livekit-wakeword code ported in LiveKitWake.kt; livekit_hey_jarvis model | Apache-2.0 | https://github.com/livekit/wakeword |
 | openWakeWord feature pipeline ported in WakeDetector.kt (code only) | Apache-2.0 | https://github.com/dscripka/openWakeWord |
 
@@ -27,11 +28,27 @@ Jarvis's own code is licensed under the Apache License 2.0 (see LICENSE and NOTI
 
 | Package | Version | Licence |
 |---|---|---|
+| @bufbuild/protobuf | 1.10.1 | (Apache-2.0 AND BSD-3-Clause) |
+| @livekit/mutex | 1.1.1 | Apache-2.0 |
+| @livekit/protocol | 1.53.0 | Apache-2.0 |
 | @tauri-apps/api | 2.12.5 | Apache-2.0 OR MIT |
 | @tauri-apps/plugin-autostart | 2.7.0 | MIT OR Apache-2.0 |
+| @types/dom-mediacapture-record | 1.0.22 | MIT |
+| @types/sdp-transform | 2.15.0 | MIT |
+| events | 3.3.0 | MIT |
+| jose | 6.2.18 | MIT |
+| livekit-client | 2.25.0 | Apache-2.0 |
+| loglevel | 1.9.2 | MIT |
+| machina | 7.0.1 | MIT |
 | react | 19.3.1 | MIT |
 | react-dom | 19.3.1 | MIT |
+| rxjs | 7.8.2 | Apache-2.0 |
 | scheduler | 0.28.0 | MIT |
+| sdp | 3.2.3 | MIT |
+| sdp-transform | 2.15.0 | MIT |
+| tslib | 2.8.1 | 0BSD |
+| typed-emitter | 2.1.0 | MIT |
+| webrtc-adapter | 9.0.6 | BSD-3-Clause |
 
 ## Jarvis Desktop: Rust crates
 

@@ -41,9 +41,12 @@ class WarmUpTests(IsolatedState):
         return recognizer, speech, opener
 
     def run_warm_up(self, speech, opener):
+        from jarvis_core import models
+
         with mock.patch.dict(sys.modules, {"jarvis_core.speech": speech}), \
                 mock.patch("jarvis_core.speech", speech, create=True), \
                 mock.patch("urllib.request.build_opener", return_value=opener), \
+                mock.patch.object(models, "make_engine") as self.make_engine, \
                 mock.patch.object(state, "audit") as audit:
             timings = livekit_server.warm_up()
         return timings, audit
@@ -51,7 +54,8 @@ class WarmUpTests(IsolatedState):
     def test_every_step_is_timed_and_audited_without_content(self):
         recognizer, speech, opener = self.fakes()
         timings, audit = self.run_warm_up(speech, opener)
-        self.assertEqual(set(timings), {"brain", "stt", "tts"})
+        self.assertEqual(set(timings), {"brain", "turn", "stt", "tts"})
+        self.make_engine.assert_called_once()
         self.assertTrue(all(isinstance(value, float) for value in timings.values()), timings)
         self.assertEqual(recognizer.calls, 1)
         speech.english_wav.assert_called_once()

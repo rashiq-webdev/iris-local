@@ -18,11 +18,19 @@ const phone: ConnectDevice = {
   transport: "lan",
 };
 
-function renderDevices(devices: ConnectDevice[] = [phone], privacy: Partial<PrivacyStatus> = {}) {
+function renderDevices(
+  devices: ConnectDevice[] = [phone],
+  privacy: Partial<PrivacyStatus> = {},
+  pcAudioSettings = vi.fn<JarvisClient["pcAudioSettings"]>().mockResolvedValue({ enabled: false }),
+) {
   const client = {
     connectDevices: vi.fn<JarvisClient["connectDevices"]>().mockResolvedValue({
-      devices, capabilities: { clipboard: "Share the clipboard", input_share: "Share keyboard and mouse" }, max: 5, types: ["phone", "tablet", "pc"],
+      devices,
+      capabilities: { clipboard: "Share the clipboard", input_share: "Share keyboard and mouse", pc_audio: "Listen to PC sound" },
+      max: 5, types: ["phone", "tablet", "pc"],
     }),
+    pcAudioSettings,
+    setPcAudio: vi.fn<JarvisClient["setPcAudio"]>().mockImplementation((enabled) => Promise.resolve({ enabled })),
     inputShareStatus: vi.fn<JarvisClient["inputShareStatus"]>().mockResolvedValue({ phase: "idle" }),
     startInputShare: vi.fn<JarvisClient["startInputShare"]>().mockResolvedValue({ phase: "starting", device: phone.id }),
     stopInputShare: vi.fn<JarvisClient["stopInputShare"]>().mockResolvedValue({ phase: "idle" }),
@@ -75,6 +83,57 @@ describe("Devices", () => {
     expect(within(panel).getByText("online · local network")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Devices", selected: true })).toBeTruthy();
     expect(within(panel).queryByRole("button", { name: "Start" })).toBeNull();
+  });
+
+  it("loads the PC sound setting and lists the phone's PC sound permission", async () => {
+    const read = vi.fn<JarvisClient["pcAudioSettings"]>().mockResolvedValue({ enabled: true });
+    const client = renderDevices([{ ...phone, grants: ["pc_audio"] }], {}, read);
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC sound on phones (preview)" });
+    expect(toggle.disabled).toBe(true);
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    expect(toggle.disabled).toBe(false);
+    expect(read).toHaveBeenCalled();
+    expect(client.setPcAudio).not.toHaveBeenCalled();
+    expect((await screen.findByRole<HTMLInputElement>("checkbox", { name: "Listen to PC sound" })).checked).toBe(true);
+  });
+
+  it("turns PC sound on and off", async () => {
+    const client = renderDevices();
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC sound on phones (preview)" });
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.checked).toBe(false);
+
+    await act(async () => { fireEvent.click(toggle); });
+    expect(client.setPcAudio).toHaveBeenNthCalledWith(1, true);
+    expect(toggle.checked).toBe(true);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(client.setPcAudio).toHaveBeenNthCalledWith(2, false);
+    expect(toggle.checked).toBe(false);
+  });
+
+  it("shows read errors and lets the PC sound setting be loaded again", async () => {
+    const read = vi.fn<JarvisClient["pcAudioSettings"]>()
+      .mockRejectedValueOnce(new Error("Couldn't read PC sound."))
+      .mockResolvedValue({ enabled: true });
+    renderDevices([phone], {}, read);
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC sound on phones (preview)" });
+    expect((await screen.findByRole("alert")).textContent).toBe("Couldn't read PC sound.");
+    expect(toggle.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(toggle.checked).toBe(true));
+    expect(toggle.disabled).toBe(false);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows write errors and keeps the last saved PC sound setting", async () => {
+    const client = renderDevices();
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC sound on phones (preview)" });
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    client.setPcAudio.mockRejectedValueOnce(new Error("Jarvis is paused. Tap Resume first."));
+    fireEvent.click(toggle);
+    expect((await screen.findByRole("alert")).textContent).toBe("Jarvis is paused. Tap Resume first.");
+    expect(toggle.checked).toBe(false);
+    expect(toggle.disabled).toBe(false);
   });
 
   it("opens Pair when there are no paired devices", async () => {

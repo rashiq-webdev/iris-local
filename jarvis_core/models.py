@@ -14,6 +14,7 @@ runtime.py re-exports these names, so callers and tests that use runtime.make_en
 from contextvars import ContextVar
 from dataclasses import dataclass
 import json
+import threading
 from typing import Callable
 
 from ollama_runtime import request_keep_alive
@@ -325,7 +326,30 @@ def _ollama_model_for_turn(chosen, installed):
     return fit.model
 
 
+# One local engine per performance profile, reused by every turn (2026-11-30: building it per turn cost ~0.42 s - two
+# HTTP clients each loading the system certificate store, for a plain http://127.0.0.1 connection - on every model
+# turn, typed or spoken). The engine keeps no per-turn state; httpx clients are thread-safe.
+_engines = {}
+_engines_lock = threading.Lock()
+
+
+def release_engine(engine):
+    """Close a per-turn engine's connection after use. The shared local engine stays open: closing it after a turn
+    broke every later local turn (2026-11-30)."""
+    if getattr(engine, "jarvis_shared", False) is not True:
+        engine._client.close()
+
+
 def make_engine(model, profile="balanced"):
+    with _engines_lock:
+        engine = _engines.get(profile)
+        if engine is None:
+            engine = _engines[profile] = _local_engine(profile)
+            engine.jarvis_shared = True  # never closed after a turn (assistant.release_engine)
+    return engine
+
+
+def _local_engine(profile):
     import httpx
     from openjarvis.engine.ollama import OllamaEngine
 

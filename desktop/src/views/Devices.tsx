@@ -15,6 +15,59 @@ function since(iso?: string) {
   return iso ? relative(Date.parse(iso) / 1000) : "not yet";
 }
 
+function PcAudioPanel({ client }: { client: JarvisClient }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState("");
+  const [readAttempt, setReadAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setEnabled(null);
+    setNote("");
+    client.pcAudioSettings().then(
+      ({ enabled }) => { if (!cancelled) setEnabled(enabled); },
+      (error) => { if (!cancelled) setNote(error instanceof Error ? error.message : String(error)); },
+    );
+    return () => { cancelled = true; };
+  }, [client, readAttempt]);
+
+  async function toggle(next: boolean) {
+    setSaving(true);
+    setNote("");
+    try {
+      setEnabled((await client.setPcAudio(next)).enabled);
+    } catch (error) {
+      setNote(error instanceof Error ? error.message : String(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="card">
+      <label className="toggle">
+        <input
+          type="checkbox"
+          role="switch"
+          aria-describedby="pc-audio-description"
+          checked={enabled === true}
+          disabled={enabled === null || saving}
+          onChange={(event) => void toggle(event.target.checked)}
+        />
+        PC sound on phones (preview)
+      </label>
+      <p id="pc-audio-description" className="muted small">
+        Lets phones with the PC sound permission play this PC's audio
+      </p>
+      {note && <p className="error" role="alert">{note}</p>}
+      {note && enabled === null && (
+        <button type="button" onClick={() => setReadAttempt((attempt) => attempt + 1)}>Try again</button>
+      )}
+    </section>
+  );
+}
+
 function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing }: {
   device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void;
   canStartSharing: boolean;
@@ -561,6 +614,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
       )}
       <Tabs tabs={DEVICE_TABS} active={activeTab} onChange={selectTab} label="Device sections">
         <div className="tab-content" hidden={activeTab !== "devices"}>
+          <PcAudioPanel client={client} />
           {data === null ? <p className="muted">Loading…</p> : data.devices.length === 0 ? (
             <p className="muted">No devices paired yet. Use Pair a new device in the Pair tab.</p>
           ) : (

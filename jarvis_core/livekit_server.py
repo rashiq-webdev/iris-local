@@ -2,6 +2,7 @@
 import csv
 import http.client
 import ipaddress
+import hmac
 import json
 import logging
 import os
@@ -16,7 +17,7 @@ from dataclasses import dataclass
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import livekit_tokens, state
+from . import livekit_tokens, permissions, state
 
 
 def enabled():
@@ -109,7 +110,7 @@ def _http(method, path, body=None, headers=None):
     try:
         conn.request(method, path, body=body, headers=headers or {})
         response = conn.getresponse()
-        return response.status, response.read(4096)
+        return response.status, response.read(65536)
     finally:
         conn.close()
 
@@ -125,22 +126,132 @@ def healthy():
 AGENT_NAME = "jarvis-live"  # jarvis_live/agent.py registers this name
 
 
+@dataclass(frozen=True, repr=False)
+class _Room:
+    config: Config
+    sid: str
+    identity: str
+    caller: permissions.Caller
+    proof: str
+    expires: float
+
+
+_rooms = {}
+_rooms_lock = threading.Lock()
+_ROOM_LIFETIME = 2 * 60 * 60
+# A room LiveKit confirmed (same SID, caller present) is trusted for this long before asking again: the two lookups
+# cost ~100 ms per request, paid for STT, the chat and every spoken sentence (2026-11-30). The caller's grant is
+# still checked on every request (live_voice._access); only "the room still exists" may lag by up to this long.
+_ROOM_RECHECK = 3.0
+_confirmed = {}  # room name -> monotonic time LiveKit last confirmed it
+
+
+def room_caller(config, name, proof):
+    """Resolve a dispatch to its admitted caller, including after silence or a worker crash."""
+    with _rooms_lock:
+        room = _rooms.get(name)
+        if room is None or room.config is not config:
+            return None
+        if time.monotonic() >= room.expires:
+            del _rooms[name]
+            _confirmed.pop(name, None)
+            return None
+        if not hmac.compare_digest(proof.encode(), room.proof.encode()):
+            return None
+        if time.monotonic() - _confirmed.get(name, float("-inf")) < _ROOM_RECHECK:
+            return room.caller
+
+    # LiveKit owns the empty/departure timers. Check the SID as a join token can
+    # recreate a room with the same name. Also check that the original caller is there.
+    def query(method, data, token):
+        return _http("POST", "/twirp/livekit.RoomService/" + method, json.dumps(data).encode(),
+                     {"Content-Type": "application/json", "Authorization": "Bearer " + token})
+
+    try:
+        listing = livekit_tokens._sign(config.key, config.secret, 30, video={"roomList": True})
+        status, body = query("ListRooms", {"names": [name]}, listing)
+        if status != 200:
+            return None
+        present = any(item.get("sid") == room.sid and item.get("name") == name
+                      for item in json.loads(body).get("rooms", []))
+        if present:
+            admin = livekit_tokens.dispatch_token(config.key, config.secret, name)
+            status, _ = query("GetParticipant", {"room": name, "identity": room.identity}, admin)
+            if status not in (200, 404):
+                return None
+            if status == 404:
+                # The caller isn't in the room right now (e.g. the phone is reconnecting): refuse this request but
+                # keep the room, so the call can carry on when they're back (security review, 2026-12-01).
+                return None
+    except (OSError, http.client.HTTPException, ValueError, TypeError, AttributeError):
+        return None
+
+    with _rooms_lock:
+        if _rooms.get(name) is not room:
+            return None
+        if not present or time.monotonic() >= room.expires:
+            del _rooms[name]
+            _confirmed.pop(name, None)
+            return None
+        _confirmed[name] = time.monotonic()
+        return room.caller
+
+
+def _owner(caller):
+    return (caller.channel, caller.device)
+
+
+def _close_room(config, name):
+    """Best effort: ask LiveKit to close a room (its agent job ends with it)."""
+    try:
+        admin = livekit_tokens.creation_token(config.key, config.secret)
+        _http("POST", "/twirp/livekit.RoomService/DeleteRoom", json.dumps({"room": name}).encode(),
+              {"Content-Type": "application/json", "Authorization": "Bearer " + admin})
+    except (OSError, http.client.HTTPException, ValueError):
+        pass
+
+
 def create_session(config, identity, phone):
     if phone and config.address == "127.0.0.1":
         raise ValueError("Tailscale is unavailable.")
+    kind, separator, subject = identity.partition(":")
+    if not separator or not subject or kind != ("phone" if phone else "desktop"):
+        raise ValueError("Invalid room participant.")
+    caller = permissions.Caller(kind, subject if phone else "", not phone)
     room = "jarvis-live-" + secrets.token_hex(16)
+    expires = time.monotonic() + _ROOM_LIFETIME
     body = json.dumps({"name": room, "empty_timeout": 60, "max_participants": 2}).encode()
     admin = livekit_tokens.creation_token(config.key, config.secret)
-    status, _ = _http("POST", "/twirp/livekit.RoomService/CreateRoom", body,
-                      {"Content-Type": "application/json", "Authorization": "Bearer " + admin})
+    status, created = _http("POST", "/twirp/livekit.RoomService/CreateRoom", body,
+                            {"Content-Type": "application/json", "Authorization": "Bearer " + admin})
     if status != 200:
         raise RuntimeError("LiveKit could not create the room.")
-    # Send the Jarvis Live agent (registered as "jarvis-live") into this private room.
-    dispatch = json.dumps({"agent_name": AGENT_NAME, "room": room}).encode()
+    sid = json.loads(created).get("sid")
+    if not isinstance(sid, str) or not sid:
+        raise RuntimeError("LiveKit did not return a room SID.")
+    # Only the dispatched job receives this value. The room name is also known to the participant.
+    proof = secrets.token_urlsafe(32)
+    # Registered before the dispatch, so the agent's first request finds it. One open room per caller (each phone,
+    # or this PC's Desktop): a new call closes that caller's previous room, so repeated session requests can't pile up
+    # rooms and agent jobs (security review, 2026-12-01).
+    with _rooms_lock:
+        now = time.monotonic()
+        replaced = [name for name, binding in _rooms.items()
+                    if binding.expires <= now or _owner(binding.caller) == _owner(caller)]
+        for name in replaced:
+            del _rooms[name]
+            _confirmed.pop(name, None)
+        _rooms[room] = _Room(config, sid, identity, caller, proof, expires)
+    for name in replaced:
+        _close_room(config, name)
+    dispatch = json.dumps({"agent_name": AGENT_NAME, "room": room, "metadata": proof}).encode()
     status, _ = _http("POST", "/twirp/livekit.AgentDispatchService/CreateDispatch", dispatch,
                       {"Content-Type": "application/json",
                        "Authorization": "Bearer " + livekit_tokens.dispatch_token(config.key, config.secret, room)})
     if status != 200:
+        with _rooms_lock:
+            _rooms.pop(room, None)
+        _close_room(config, room)
         raise RuntimeError("LiveKit could not dispatch the Jarvis Live agent.")
     token = livekit_tokens.room_token(config.key, config.secret, room, identity, "Phone" if phone else "Desktop")
     address = config.address if phone else "127.0.0.1"
@@ -469,8 +580,17 @@ def warm_up():
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=120) as reply:
             reply.read()
 
+    def turn():
+        # The first model turn after a restart spent ~8 s in Python before reaching Ollama (2026-11-30): importing the
+        # agent libraries (~3.5 s idle, more while the speech models load) and building the local engine.
+        import openjarvis.agents  # noqa: F401
+
+        from . import models, runtime
+
+        models.make_engine(runtime.MODELS[0], state.load_settings().get("performance_profile", "balanced"))
+
     # The brain first: the speech models place themselves on the GPU (jarvis_core/gpu.py place) by the memory left.
-    for name, work in (("brain", brain), ("stt", stt), ("tts", tts)):
+    for name, work in (("brain", brain), ("turn", turn), ("stt", stt), ("tts", tts)):
         step(name, work)
     state.audit("jarvis_live", "warmed", timings)
     return timings

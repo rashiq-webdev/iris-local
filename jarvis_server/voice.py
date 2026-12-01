@@ -265,6 +265,32 @@ _streams_lock = threading.Lock()
 _DEEP_UNAVAILABLE = "The deep brain isn't running: start it in Models."
 
 
+async def _supersede(stream_key, allowed):
+    """Jarvis Live: a new turn in the same call replaces that call's unfinished turn (the caller interrupted Jarvis;
+    2026-12-01 the follow-up got 409 because the interrupted turn still held the turn lock). Only this caller's own
+    turn is cancelled, the same way its Stop would; anyone else's turn still gets 409. True once the lock is ours."""
+    if not allowed:
+        return False
+    with _streams_lock:
+        token = _streams.get(stream_key)
+    if token is None:
+        return False
+    token.cancel()
+    state.audit("voice_call", "chat_superseded", {})
+    got = {}
+
+    def wait_for_lock():
+        got["lock"] = srv._turn_lock.acquire(timeout=SUPERSEDE_WAIT)
+        return got["lock"]
+
+    try:
+        return await anyio.to_thread.run_sync(wait_for_lock)
+    except BaseException:
+        if got.get("lock"):  # cancelled after the thread took the lock: give it back, or every later turn gets 409
+            srv._turn_lock.release()
+        raise
+
+
 def _stream_key(request):
     """Whose streaming reply this is, for /api/v1/chat/stop: a paired device by its id (device-key requests carry no
     session), anyone else by their session. Two callers never share a key, so one can't stop the other's reply."""
@@ -295,6 +321,16 @@ async def text_stream(request):
     refused = web.capability_refused(request, "assistant")
     if refused:
         return refused
+    return await text_stream_for_caller(request, session=web.session_token(request), stream_key=_stream_key(request))
+
+
+SUPERSEDE_WAIT = 5.0  # seconds a superseding turn waits for the one it cancelled to wind down
+
+
+async def text_stream_for_caller(request, *, session, stream_key, supersede=False):
+    """The streaming turn itself, once the caller is authorized: /api/v1/chat/stream (its own sign-in and grant check
+    above) and Jarvis Live's /api/v1/live/chat (the agent's room proof and the room caller's grant, checked on every
+    turn in live_voice). Both run the turn exactly the same way."""
     if state.paused():
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     data = await request.json()
@@ -313,10 +349,8 @@ async def text_stream(request):
         )
     # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
     brain_options = {"deep": True} if deep else {"local_only": True} if data.get("brain") == "fast" else {}
-    if not srv._turn_lock.acquire(blocking=False):
+    if not srv._turn_lock.acquire(blocking=False) and not await _supersede(stream_key, supersede):
         return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
-    session = web.session_token(request)
-    stream_key = _stream_key(request)
     loop = asyncio.get_running_loop()
     events = asyncio.Queue()
 

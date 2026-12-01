@@ -34,7 +34,7 @@ Use `--list <private-list>` to override the privacy scanner's default list. The 
 | Wake word | Try “Hey Jarvis” in quiet and in ordinary conversation on the PC and the signed phone build. Record missed and false wakes. Check requests spoken after a pause and in the same breath. | |
 | Update check | Check from the installed candidate using the configured beta feed. Record the current-version outcome and test discovery of a newer beta when available. | |
 | Version, checksums and privacy | Confirm all versions match `VERSION`. Compare every candidate file against `SHA256SUMS.txt`. Run `scripts/check_release_privacy.py` on the candidate, generated metadata and unpacked Desktop payload. Require zero findings. | |
-| Licences | Confirm `LICENSE`, `NOTICE` and applicable third-party notices are present. Review what actually ships against [Open-source readiness](OPEN_SOURCE_READINESS.md), including model and binary redistribution terms. | |
+| Licences | Confirm `LICENSE`, `NOTICE` and applicable third-party notices are present. Review what actually ships against [Open-source readiness](OPEN_SOURCE_READINESS.md), including model and binary redistribution terms. | 2026-11-30: LICENSE, NOTICE, THIRD_PARTY_NOTICES.md present and regenerated (`--check` up to date); Jarvis Live components reviewed in Open-source readiness. Open: livekit-local-inference's proprietary model licence (owner decision before bundling the voice environment), FFmpeg x264/x265, icons, no lawyer review |
 | Untested coverage | Record any unrun OS or device combinations, previous-version upgrades, Google Play delivery from the AAB and untested update-feed paths. Mark any gaps that block approval. | |
 
 ## Signed Android acceptance build (2026-11-30, commit 86b9786, not published)

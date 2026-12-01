@@ -1,9 +1,43 @@
+import asyncio
 import unittest
+from contextlib import aclosing
 from types import SimpleNamespace
 from unittest.mock import patch
 
 from jarvis_live import agent
 from jarvis_live.agent import ReplyDraft, chat_body, detect_command, parse_event, split_sentences
+
+
+class BufferedFramesTests(unittest.IsolatedAsyncioTestCase):
+    async def test_next_sentence_starts_with_previous_frames_still_to_play(self):
+        second_started = asyncio.Event()
+        closed = asyncio.Event()
+
+        async def frames():
+            try:
+                yield "first sentence, frame one"
+                yield "first sentence, frame two"
+                second_started.set()
+                yield "second sentence, frame one"
+                await asyncio.Future()
+            finally:
+                closed.set()
+
+        async with aclosing(agent.buffered_frames(frames())) as playback:
+            self.assertEqual(await anext(playback), "first sentence, frame one")
+            await asyncio.wait_for(second_started.wait(), timeout=1)
+            self.assertEqual(await anext(playback), "first sentence, frame two")
+        self.assertTrue(closed.is_set())
+
+    async def test_synthesis_error_reaches_consumer_after_queued_frames(self):
+        async def frames():
+            yield "first frame"
+            raise RuntimeError("synthesis failed")
+
+        async with aclosing(agent.buffered_frames(frames())) as playback:
+            self.assertEqual(await anext(playback), "first frame")
+            with self.assertRaisesRegex(RuntimeError, "synthesis failed"):
+                await anext(playback)
 
 
 class LiveHelpersTest(unittest.TestCase):
@@ -33,7 +67,13 @@ class LiveHelpersTest(unittest.TestCase):
     def test_short_sentence_wins_and_short_clause_waits(self):
         self.assertEqual(split_sentences("Yes. One two three four, five. ", first_clause=True),
                          (["Yes.", "One two three four, five."], " "))
-        self.assertEqual(split_sentences("One two three, ", first_clause=True), ([], "One two three, "))
+        self.assertEqual(split_sentences("In short, ", first_clause=True), ([], "In short, "))
+        for punctuation in (";", ":"):
+            text = "One two three" + punctuation + " "
+            self.assertEqual(split_sentences(text, first_clause=True), ([], text))
+        self.assertEqual(split_sentences("As you said,", first_clause=True), ([], "As you said,"))
+        self.assertEqual(split_sentences("As you said, it costs 1,200, including tax. ", first_clause=True),
+                         (["As you said,", "it costs 1,200, including tax."], " "))
         self.assertEqual(split_sentences("One two three four,", first_clause=True),
                          ([], "One two three four,"))
         self.assertEqual(split_sentences("One two three four, ", first_clause=True),
@@ -99,6 +139,14 @@ class PrewarmTests(unittest.TestCase):
     def test_one_executor_is_kept_ready_with_room_to_start(self):
         self.assertGreaterEqual(agent.IDLE_EXECUTORS, 1)
         self.assertGreater(agent.EXECUTOR_START_TIMEOUT, 10)
+
+
+class LanguageTests(unittest.TestCase):
+    def test_jarvis_answers_in_the_language_just_spoken(self):
+        self.assertEqual(agent.next_language("en", "ta"), "ta")
+        self.assertEqual(agent.next_language("ta", "en"), "en")
+        for unknown in (None, "", "fr", 3):
+            self.assertEqual(agent.next_language("ta", unknown), "ta")
 
 if __name__ == "__main__":
     unittest.main()

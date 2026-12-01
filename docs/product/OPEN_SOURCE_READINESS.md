@@ -98,6 +98,16 @@ locally: attribute), Kokoro-82M (Apache-2.0), Qwen3-1.7B GGUF (Apache-2.0), 3D-S
 unchecked), Silero VAD (MIT), LiveKit hey_jarvis (Apache-2.0). three.js r170 (MIT, licence file present).
 Colibri (planned Deep Brain engine): Apache-2.0; ship as an optional user install (multi-GB models, each with its own licence).
 
+## Jarvis Live (reviewed 2026-11-30, not a lawyer's review)
+
+| Component | Licence | How Jarvis gets it | Note |
+|---|---|---|---|
+| LiveKit Server v1.13.11 (Windows exe) | Apache-2.0 | user setup step: official GitHub release, SHA-256 checked | not bundled; Authenticode-unsigned upstream |
+| livekit-client 2.25.0 (JS) | Apache-2.0 | npm in Jarvis Desktop; vendored UMD in static/vendor for the phone page | licence file vendored; its bundled dependencies (protobuf-es, jose, loglevel, events, ...) are MIT/Apache-2.0/BSD-3-Clause and listed in THIRD_PARTY_NOTICES.md |
+| livekit, livekit-api, livekit-protocol, livekit-agents 1.9.0, livekit-plugins-silero, livekit-blingfire | Apache-2.0 | pip, into the separate Jarvis Live venv on the user's PC | not bundled |
+| livekit-local-inference 0.3.2 (required by livekit-agents) | Apache-2.0 code + **LiveKit Model License** (proprietary: models usable only with LiveKit Agents) | pip, pulled in by livekit-agents | Jarvis doesn't use its models (Silero VAD only, no LiveKit turn detector) and doesn't redistribute it. **Owner decision before any bundled voice environment:** keep Jarvis Live's venv a user install (current), or confirm the terms allow bundling |
+| onnxruntime 1.32 (CPU), av 18 (FFmpeg), numpy, aiohttp, grpcio, opentelemetry, pydantic, ... | MIT / BSD / Apache-2.0 / PSF / MPL-2.0 (certifi) | pip, the same venv | `av` carries the same FFmpeg x264/x265 GPL question as the main venv (table above) |
+
 ## Naming
 
 "OpenJarvis" is a separate Apache-2.0 project used as a dependency; Apache-2.0 grants no trademark rights, so the

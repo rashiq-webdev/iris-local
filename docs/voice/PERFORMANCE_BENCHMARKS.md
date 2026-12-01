@@ -112,3 +112,66 @@ brain first text 0.8-1.3 s + first sentence TTS 0.6-0.9 s). One model turn (21:3
 with the model loaded and the same context size; a typed request with web tools had started at 21:35 and Ollama serves
 one request at a time, but that can't be confirmed from the logs. It did not recur in the next batch. A human call is
 still the real measure.
+
+## After round T and the night fixes (2026-12-01 00:00; headless same-PC caller; first call right after a restart)
+
+Round T moved the agent to the caller-scoped `/api/v1/live/chat` (room proof on every request), shortened the lean
+spoken prompt and overlapped synthesis. Measuring it found and fixed:
+- every model turn rebuilt the local engine: two HTTP clients each loading the certificate store, ~0.42 s per turn
+  (typed or spoken). Now one engine per profile, reused; a later fix stops assistant/describe_screen closing it;
+- the first turn after a restart spent ~8 s in Python (agent library imports) before reaching Ollama: the Jarvis Live
+  warm-up now does those imports ("turn" step);
+- the server's start-up preload held the speech lock while loading the Tamil voice (~21 s), so the first reply
+  after a restart waited 20-27 s for TTS. The Tamil load has its own lock now;
+- the room checks added ~100 ms per agent request; a confirmed room is trusted for 3 s (grants still checked on
+  every request).
+
+| Turn (in order) | Caller: end of question -> reply heard |
+|---|---|
+| Tell me a short joke. (first call after restart) | 5.25 s (before these fixes: 12.8 s, 23.2 s, 29.8 s) |
+| What time is it? / What day is it today? (fast commands) | 1.26-1.36 s |
+| Why is the sky blue? / fun fact / joke / capital of France / sleep tip (model) | 2.83-3.19 s |
+
+Agent-side for model turns (previous run, same build minus the Tamil-lock fix): STT 0.48-0.63 s, brain first text
+0.61-1.1 s, first token -> first audio frame ~1.3 s (waiting for the first clause from the model, then its TTS).
+The 0.8-1.5 s goal is met for fast commands only. Same-PC headless caller; no human or phone call measured yet.
+
+## Barge-in and pauses (2026-12-01 00:15-00:35, headless same-PC caller, no echo)
+
+`scripts/jarvis_live_bargein_test.py`: a short exchange first, then "Tell me a long story about a friendly dragon.",
+interrupted 1.5 s into the reply. Findings, each fixed or explained:
+- The follow-up after an interruption got HTTP 409 (3/3): the interrupted turn still held the server's turn lock.
+  Fixed: a new turn in the same call supersedes it, and the agent now stops its turn on the server the moment it is
+  interrupted (`/api/v1/live/chat/stop`).
+- livekit-agents ignores interruptions during the first 3 s of the agent's first reply in a call (echo-cancellation
+  warm-up, `aec_warmup_duration`). Kept: on a phone speaker, echo could otherwise cut Jarvis off at the start of a
+  call (false interruptions are not resumed). Tune only after a real phone call.
+- The test caller's own 1 s audio queue had delayed its speech by ~1 s (fixed in the test: 100 ms queue).
+
+| Measure (interrupting the second reply) | Result |
+|---|---|
+| Jarvis stops talking after the interruption starts | 0.69-0.70 s (4 runs where Jarvis was mid-sentence) |
+| Answer to the interruption (after the interruption ends) | 1.28-4.33 s (fast command or short model answer) |
+| Answer correct | 7/7 ("It's 12.19am", "The capital of Japan is Tokyo.") |
+
+Pauses inside a long reply (`scripts/jarvis_live_gap_test.py`, 7 replies): sentence breaks 0.38-0.55 s; in 2/7 a
+1.2-1.8 s pause about 3 s in, after the short opening clause, while the rest of the first sentence was still being
+synthesised (the price of starting to speak at the first clause; a streaming TTS would remove it). A human should
+judge whether the earlier start is worth it.
+
+## Tamil (2026-12-01 00:45-00:56, headless same-PC caller; question spoken by Jarvis's own Tamil voice)
+
+Before the fix a Tamil question was answered in English (the call kept its starting language); the agent now follows
+the language STT detects each turn.
+
+| Question (Tamil) | Caller: end of question -> reply heard | Reply (transcribed back) |
+|---|---|---|
+| இப்போது நேரம் என்ன? (first Tamil turn) | 25.98 s | இப்போது காலை பன்னிரண்டு ஐம்பத்து மூன்று மணி (correct time, in Tamil) |
+| இன்று என்ன கிழமை? | 11.82 s | in Tamil (partly garbled in the transcription) |
+| ஒரு சிறிய நகைச்சுவை சொல்லுங்கள். | 11.54 s | the atoms joke, in Tamil |
+| What time is it? (English, right after) | 1.28 s | It's 12.54am |
+
+Tamil is slow on this PC: with the local model, English Whisper and Kokoro on the 8 GB laptop GPU, only ~270 MB was
+free, so the Tamil Whisper model was placed on the CPU (audit `gpu placed tamil_whisper cpu`, one turn's STT 25.7 s),
+and the Tamil voice (MMS) runs on the CPU. Not tuned tonight: it needs a decision on GPU memory (e.g. release English
+Whisper while a call is in Tamil, or a smaller local model during Tamil calls).

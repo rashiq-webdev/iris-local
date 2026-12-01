@@ -484,6 +484,18 @@ export class JarvisClient {
     return this.request<InputShareStatus>("/api/v1/connect/input/stop", { method: "POST" });
   }
 
+  /** PC sound on paired phones (Connect C13, this PC only). */
+  pcAudioSettings() {
+    return this.request<{ enabled: boolean }>("/api/v1/connect/audio/settings", { cache: "no-store" });
+  }
+
+  setPcAudio(enabled: boolean) {
+    return this.request<{ enabled: boolean }>("/api/v1/connect/audio/settings", {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    });
+  }
+
   /** Phones mirroring their screen now (Connect C8). */
   mirrorStatus() {
     return this.request<{ streams: MirrorStream[] }>("/api/v1/connect/mirror");

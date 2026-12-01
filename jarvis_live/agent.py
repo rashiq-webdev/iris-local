@@ -35,18 +35,26 @@ COMMANDS = {
 }
 
 
+def next_language(current, detected):
+    """The language Jarvis answers in (and hints to the next STT): the one the caller just spoke, like Jarvis's voice
+    calls (2026-12-01: a Tamil question was answered in English because the call stayed on its starting language).
+    An unknown or missing detection keeps the current language."""
+    return detected if detected in ("en", "ta") else current
+
+
 def detect_command(text):
     words = " ".join(text.casefold().strip(" \t\r\n.!?,…。！？").split())
     return COMMANDS.get(words)
 
 
 def split_sentences(text, *, final=False, first_clause=False):
-    """Optionally release a four-word opening clause before the first sentence ends."""
+    """Release at most one opening clause at a natural punctuation boundary."""
     result = []
     start = 0
     for match in BOUNDARY.finditer(text):
         if match["clause"]:
-            if not first_clause or result or len(WORD.findall(text, start, match.start())) < 4:
+            minimum = 3 if match["clause"] == "," else 4
+            if not first_clause or result or len(WORD.findall(text, start, match.start())) < minimum:
                 continue
         sentence = text[start:match.end()].strip()
         if sentence:
@@ -56,6 +64,31 @@ def split_sentences(text, *, final=False, first_clause=False):
     if final and tail.strip():
         result.append(tail.strip())
     return result, "" if final else tail
+
+
+async def buffered_frames(frames):
+    """Let synthesis reach the next sentence while the caller consumes the previous frames."""
+    slots = asyncio.Semaphore(50)  # At most one second of 20 ms frames queued here.
+    queue = asyncio.Queue()
+
+    async def produce():
+        try:
+            async with aclosing(frames):
+                async for frame in frames:
+                    await slots.acquire()
+                    queue.put_nowait(frame)
+        finally:
+            queue.put_nowait(None)  # Completion can always be signalled, even with all slots occupied.
+
+    producer = asyncio.create_task(produce())
+    try:
+        while (frame := await queue.get()) is not None:
+            slots.release()
+            yield frame
+        await producer
+    finally:
+        producer.cancel()
+        await asyncio.gather(producer, return_exceptions=True)
 
 
 def parse_event(line):
@@ -120,7 +153,7 @@ class Turn:
     endpoint: float | None = None
     token: float | None = None
     audio: bool = False
-    speech_id: str = field(default_factory=lambda: uuid4().hex)
+    speech_id: str | None = None  # Currently active synthesis for this turn.
 
     def mark(self, name, at):
         LOG.info("turn=%s event=%s monotonic_s=%.6f", self.id, name, at)
@@ -156,20 +189,6 @@ async def entrypoint(ctx):
     def post(path, **kwargs):
         return http.post(ROOT + path, allow_redirects=False, **kwargs)
 
-    desktop = {"session": None}
-
-    async def desktop_session():
-        """The brain is called as Jarvis Desktop (this proof of concept takes calls started on this PC only: the
-        caller is the owner at the PC). The agent's own token only reaches the speech endpoints."""
-        if desktop["session"] is None:
-            token = (runtime_dir().parent / "local-hud-token").read_text(encoding="utf-8-sig").strip()
-            async with http.post(ROOT + "/session", json={"token": token}, allow_redirects=False,
-                                 headers={"Authorization": ""}) as res:
-                if res.status != 200:
-                    raise RuntimeError(f"Jarvis refused the desktop session (HTTP {res.status})")
-                desktop["session"] = (await res.json())["session"]
-        return desktop["session"]
-
     def check(response):
         if response.status != 200:
             raise RuntimeError(f"Jarvis returned HTTP {response.status}")
@@ -180,6 +199,15 @@ async def entrypoint(ctx):
                 check(res)
         except (aiohttp.ClientError, TimeoutError, RuntimeError):
             LOG.warning("Live TTS cancellation was not acknowledged")
+
+    async def stop_turn(turn_id):
+        """Interrupted: stop this call's turn on the server now, so the model and the speech queue free the GPU while
+        the caller is still talking (2026-12-01: the next turn's STT took 1.3-2.2 s instead of ~0.45 s)."""
+        try:
+            async with post("/live/chat/stop", json={"turn": turn_id}, timeout=2) as res:
+                check(res)
+        except (aiohttp.ClientError, TimeoutError, RuntimeError):
+            LOG.warning("Live turn stop was not acknowledged")
 
     def background(coro):
         task = asyncio.create_task(coro)
@@ -194,6 +222,7 @@ async def entrypoint(ctx):
 
     class Recognizer(stt.STT):
         async def _recognize_impl(self, buffer, *, language=None, conn_options):
+            nonlocal lang
             frame = rtc.combine_audio_frames(buffer)
             if frame.sample_rate != 16000 or frame.num_channels != 1:
                 raise RuntimeError("Expected mono 16 kHz room input")
@@ -208,6 +237,8 @@ async def entrypoint(ctx):
             text = result["text"]
             if not isinstance(text, str):
                 raise RuntimeError("Invalid Live STT response")
+            if text.strip():
+                selected = lang = next_language(lang, result.get("language"))
             turn.stt_done = turn.mark("stt_done", time.monotonic())
             turn.metric("stt_request", turn.stt_start, turn.stt_done)
             if not text.strip() or result.get("ignored"):
@@ -236,11 +267,10 @@ async def entrypoint(ctx):
                 self._event_ch.send_nowait(llm.ChatChunk(id=turn.id, delta=delta))
 
             draft = ReplyDraft()
-            brain = {"Authorization": "Bearer " + await desktop_session()}
-            body = chat_body(item.text_content, lang)
+            body = {**chat_body(item.text_content, lang), "turn": turn.id}  # ties a later stop to this turn
             chat_start = turn.mark("chat_request_start", time.monotonic())
             turn.metric("endpoint_to_chat_request", turn.endpoint, chat_start)
-            async with post("/chat/stream", json=body, headers=brain) as res:
+            async with post("/live/chat", json=body) as res:
                 check(res)
                 async for line in res.content:  # aiohttp frames complete lines even across TCP reads
                     event = parse_event(line)
@@ -273,7 +303,9 @@ async def entrypoint(ctx):
             turn = self.turn
             output_emitter.initialize(request_id=uuid4().hex, sample_rate=24000, num_channels=1,
                                       mime_type="audio/pcm", frame_size_ms=20)
-            body = {"text": self.input_text, "lang": self.language, "speech_id": turn.speech_id}
+            speech_id = uuid4().hex
+            turn.speech_id = speech_id
+            body = {"text": self.input_text, "lang": self.language, "speech_id": speech_id}
             try:
                 async with post("/live/tts", json=body) as res:
                     check(res)
@@ -286,8 +318,11 @@ async def entrypoint(ctx):
                     if not size or size % 2:
                         raise RuntimeError("Incomplete Live TTS audio")
             except asyncio.CancelledError:
-                await cancel_tts(turn.speech_id)
+                await cancel_tts(speech_id)
                 raise
+            finally:
+                if turn.speech_id == speech_id:
+                    turn.speech_id = None
 
     class Assistant(Agent):
         async def stt_node(self, audio, model_settings):
@@ -371,7 +406,7 @@ async def entrypoint(ctx):
                             revised.append(part.delta.content)
                 await stopped
                 if turn is current and epoch == speech_epoch and revised:
-                    current = replace(turn, speech_id=uuid4().hex)
+                    current = replace(turn, speech_id=None)
                     self.session.say("".join(revised), allow_interruptions=True)
             except Exception:
                 LOG.warning("Revised Live reply was unavailable")
@@ -390,18 +425,30 @@ async def entrypoint(ctx):
                 for sentence in split_sentences(tail, final=True, first_clause=first)[0]:
                     yield sentence
 
-            async with aclosing(sentences()) as source:
-                async for sentence in source:
+            async def sentence_frames():
+                async with aclosing(sentences()) as source:
+                    async for sentence in source:
+                        if turn is not current:
+                            return
+                        ready = turn.mark("tts_chunk_ready", time.monotonic())
+                        async with self.tts.synthesize(sentence) as audio:
+                            first = True
+                            async for ev in audio:
+                                if first:
+                                    turn.metric("tts_chunk_to_first_frame", ready, time.monotonic())
+                                    first = False
+                                yield ev.frame
+
+            async with aclosing(buffered_frames(sentence_frames())) as audio:
+                async for frame in audio:
                     if turn is not current:
                         return
-                    async with self.tts.synthesize(sentence) as audio:
-                        async for ev in audio:
-                            if not turn.audio:
-                                frame_at = turn.mark("first_audio_frame", time.monotonic())
-                                turn.metric("first_token_to_first_audio", turn.token, frame_at)
-                                turn.metric("speech_end_to_first_frame", turn.speech_end, frame_at)
-                                turn.audio = True
-                            yield ev.frame
+                    if not turn.audio:
+                        frame_at = turn.mark("first_audio_frame", time.monotonic())
+                        turn.metric("first_token_to_first_audio", turn.token, frame_at)
+                        turn.metric("speech_end_to_first_frame", turn.speech_end, frame_at)
+                        turn.audio = True
+                    yield frame
 
     async def cleanup():
         await session.aclose()
@@ -436,17 +483,19 @@ async def entrypoint(ctx):
 
                 def finished(speech):
                     if speech.interrupted:
-                        turn.metric("interruption", start, time.monotonic())
+                        turn.metric("interruption", start, turn.mark("interrupted", time.monotonic()))
 
                 handle.add_done_callback(finished)
 
     @session.on("speech_created")
     def speech_created(event):
-        speech_id = current.speech_id
+        turn = current
 
         def finished(handle):
             if handle.interrupted:
-                background(cancel_tts(speech_id))
+                background(stop_turn(turn.id))
+                if turn.speech_id:
+                    background(cancel_tts(turn.speech_id))
 
         event.speech_handle.add_done_callback(finished)
 
@@ -457,6 +506,8 @@ async def entrypoint(ctx):
         tts=Voice(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=24000, num_channels=1),
     )
     await ctx.connect()
+    http.headers["X-Jarvis-Live-Room"] = ctx.room.name
+    http.headers["X-Jarvis-Live-Job"] = ctx.job.metadata
     await session.start(agent, room=ctx.room, record=False, session_host=False,
                         room_options=room_io.RoomOptions(text_input=False, text_output=False,
                             audio_input=room_io.AudioInputOptions(sample_rate=16000, num_channels=1)))

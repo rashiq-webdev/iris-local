@@ -22,6 +22,7 @@ internal fun HomeScreen(
     state: HomeState,
     onTalk: () -> Unit,
     onAsk: () -> Unit,
+    onLive: () -> Unit,
     onPcScreen: () -> Unit,
     onSetPaused: (Boolean) -> Unit,
     onApprove: (id: String, allow: Boolean) -> Unit,
@@ -82,6 +83,9 @@ internal fun HomeScreen(
             Button(onClick = onTalk) { Text("Talk") }
             OutlinedButton(onClick = onAsk) { Text("Ask") }
             OutlinedButton(onClick = onPcScreen) { Text("PC screen") }
+        }
+        OutlinedButton(onClick = onLive, modifier = Modifier.fillMaxWidth()) {
+            Text("Jarvis Live (preview)")
         }
         if (status != null) {
             OutlinedButton(onClick = { onSetPaused(!status.paused) }) {

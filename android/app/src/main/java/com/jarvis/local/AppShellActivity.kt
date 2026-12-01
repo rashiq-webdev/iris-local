@@ -113,6 +113,7 @@ class AppShellActivity : ComponentActivity() {
                             Tab.Home -> HomeScreen(
                                 state = home, onTalk = ::talk,
                                 onAsk = { tab = Tab.AI },
+                                onLive = { openClassic("live") },
                                 onPcScreen = { openClassic("screen") },
                                 onSetPaused = { post("/api/v1/control", JSONObject().put("action", if (it) "pause" else "resume")) },
                                 onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },

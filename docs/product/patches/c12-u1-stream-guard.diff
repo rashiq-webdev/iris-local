@@ -1,0 +1,400 @@
+diff --git a/jarvis_core/permissions.py b/jarvis_core/permissions.py
+--- a/jarvis_core/permissions.py
++++ b/jarvis_core/permissions.py
+@@ -97,6 +97,9 @@ ACTIONS = {
+     # Keyboard/mouse sharing (C11): started only on this PC, never in safe mode; stopping is always allowed.
+     "connect.input.start": Rule(this_pc_only=True, in_safe_mode=False),
+     "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
++    # Extended display changes this PC's topology. The owner can restore it even while paused.
++    "connect.extended_display.start": Rule(this_pc_only=True, in_safe_mode=False),
++    "connect.extended_display.stop": Rule(this_pc_only=True, while_paused=True),
+     # PC sound on a phone (C13): the phone needs the pc_audio grant; the PC-side switch is this PC only.
+     "connect.audio.listen": Rule(capability="pc_audio"),
+     # Talking to Jarvis uses the same device grant as /turn and /api/v1/chat/stream.
+@@ -183,6 +186,8 @@ ROUTES = {
+     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
+     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
+     "/api/v1/connect/input/ready": "connect.input.ready",
++    "/api/v1/connect/extended-display/start": "connect.extended_display.start",
++    "/api/v1/connect/extended-display/stop": "connect.extended_display.stop",
+     "/api/v1/connect/audio/settings": "connect.audio.settings",
+     "/api/v1/live/session": "live.session", "/api/v1/live/tts/cancel": "request.stop",
+     "/api/v1/live/chat": "assistant",
+diff --git a/jarvis_core/extended_display.py b/jarvis_core/extended_display.py
+--- a/jarvis_core/extended_display.py
++++ b/jarvis_core/extended_display.py
+@@ -282,7 +282,7 @@ def recover():
+     return turn_off()
+ 
+ 
+-def binding(device, session=None, *, watching=False):
++def binding(device, session=None, *, watching=False, capture_target=None):
+     global _last_view
+     from . import app_devices
+ 
+@@ -294,6 +294,8 @@ def binding(device, session=None, *, watching=False):
+             raise RuntimeError("This extended display session has ended.")
+         if not all(app_devices.allowed(device, grant) for grant in ("extended_display", "screen.view")):
+             raise PermissionError("Extended display access was removed.")
++        if capture_target is not None and capture_target != data["target"]:
++            raise RuntimeError("The captured frame could not be tied to the virtual monitor.")
+         monitor = _verified(_api(), data)
+         if watching:
+             _last_view = (data["session"], time.monotonic())
+diff --git a/jarvis_server/extended_display.py b/jarvis_server/extended_display.py
+--- a/jarvis_server/extended_display.py
++++ b/jarvis_server/extended_display.py
+@@ -5,8 +5,9 @@ from contextlib import asynccontextmanager
+ 
+ import anyio
+ from starlette.responses import JSONResponse
++from starlette.routing import Route
+ 
+-from jarvis_core import extended_display as mode
++from jarvis_core import extended_display as mode, permissions
+ from jarvis_server import web
+ 
+ LOG = logging.getLogger(__name__)
+@@ -26,9 +27,24 @@ async def _call(fn, *args):
+         return _reply({"error": str(error)}, 409)
+ 
+ 
+-async def start(request):
++def _owner_refused(request, action=None):
+     if not web.authorized(request):
+         return web.denied()
++    who = web.caller(request)
++    if action is not None:
++        # Both control rules are independent of the body. Check before reading device or JSON.
++        refused = permissions.authorize(action, {}, who)
++        if refused is not None:
++            message, code = refused
++            return _reply({"error": message}, code)
++    if not who.this_pc or who.device:
++        return _reply({"error": "Open Extended display on this PC."}, 403)
++    return None
++
++
++async def start(request):
++    refused = _owner_refused(request, "connect.extended_display.start")
++    if refused is not None:
++        return refused
+     if request.headers.get("content-type", "").partition(";")[0].strip().lower() != "application/json":
+         return _reply({"error": "Send JSON."}, 415)
+     try:
+@@ -43,9 +59,6 @@ async def start(request):
+     device = data.get("device")
+     if not isinstance(device, str) or not 0 < len(device) <= 128:
+         return _reply({"error": "Choose a paired phone or tablet."}, 400)
+-    refused = await web.check(request, "connect.extended_display.start")
+-    if refused is not None:
+-        return refused
+     import voice_call_server as srv
+     from jarvis_core import sessions
+ 
+@@ -54,22 +67,18 @@ async def start(request):
+     return await _call(mode.turn_on, device)
+ 
+ 
+ async def stop(request):
+-    if not web.authorized(request):
+-        return web.denied()
+-    refused = await web.check(request, "connect.extended_display.stop")
++    refused = _owner_refused(request, "connect.extended_display.stop")
+     if refused is not None:
+         return refused
+     return await _call(mode.turn_off)
+ 
+ 
+ async def status(request):
+-    if not web.authorized(request):
+-        return web.denied()
+-    who = web.caller(request)
+-    if not who.this_pc or who.device:
+-        return _reply({"error": "Open Extended display on this PC."}, 403)
++    refused = _owner_refused(request)
++    if refused is not None:
++        return refused
+     return await _call(mode.status)
+ 
+ 
+ async def viewer(request):
+@@ -78,13 +87,22 @@ async def viewer(request):
+     return await _call(mode.binding, web.caller(request).device)
+ 
+ 
+-async def media_monitor(connection, screens, *, watching=False):
++ROUTES = [
++    Route("/api/v1/connect/extended-display/start", start, methods=["POST"]),
++    Route("/api/v1/connect/extended-display/stop", stop, methods=["POST"]),
++    Route("/api/v1/connect/extended-display/status", status, methods=["GET"]),
++    Route("/api/v1/connect/extended-display/viewer", viewer, methods=["GET"]),
++]
++
++
++async def media_monitor(connection, screens, *, watching=False, capture_target=None):
+     """Resolve an explicitly tagged video or input request against the transport's own enumeration."""
+     session = connection.query_params.get("extended_session")
+     if not session:
+         raise RuntimeError("The extended display session is missing.")
+     who = web.caller(connection)
+-    bound = await anyio.to_thread.run_sync(lambda: mode.binding(who.device, session, watching=watching))
++    bound = await anyio.to_thread.run_sync(
++        lambda: mode.binding(who.device, session, watching=watching, capture_target=capture_target))
+     i = bound["monitor"]
+     if (not 0 <= i < len(screens) or screens[i]["index"] != i
+             or any(screens[i][k] != bound[k] for k in ("x", "y", "w", "h"))):
+@@ -104,7 +122,7 @@ async def _sweep():
+ 
+ 
+ @asynccontextmanager
+-async def lifespan():
++async def lifespan(app=None):
+     try:
+         await anyio.to_thread.run_sync(mode.recover)
+     except (OSError, RuntimeError, ValueError):
+diff --git a/jarvis_server/screen.py b/jarvis_server/screen.py
+--- a/jarvis_server/screen.py
++++ b/jarvis_server/screen.py
+@@ -295,8 +295,16 @@ async def screen_video(websocket):
+         await websocket.close(code=4000, reason="Jarvis is paused." if state.paused()
+                               else "The PC is locked. Sign in on the PC first.")
+         return
++    extended = "extended_session" in websocket.query_params
++
++    async def close_video(code, reason):
++        # The tile transport captures the ordinary desktop and has no C12 binding.
++        if extended and code == TILES:
++            code, reason = 4000, "Extended display video is unavailable."
++        await websocket.close(code=code, reason=reason)
++
+     if sessions.delegate(sessions.SCREEN):  # the other Windows account's screen comes through its helper as pictures
+-        await websocket.close(code=TILES, reason="tiles")
++        await close_video(TILES, "tiles")
+         return
+     settings = await anyio.to_thread.run_sync(state.load_settings)
+     ladder = _video_ladder(websocket.query_params.get("q", ""))
+@@ -305,11 +313,27 @@ async def screen_video(websocket):
+     chosen = ladder[0]
+     ack_window = _video_ack_window(settings, websocket.query_params.get("ack_window"), chosen)
+     screens = await anyio.to_thread.run_sync(video_stream.monitors)
+-    try:
+-        monitor = int(websocket.query_params.get("m", "0"))
+-    except ValueError:
+-        monitor = 0
+-    monitor = monitor if 0 <= monitor < len(screens) else 0
++
++    async def bound_monitor(capture_target=None):
++        from jarvis_server import extended_display
++
++        try:
++            return await extended_display.media_monitor(
++                websocket, screens, watching=True, capture_target=capture_target)
++        except (OSError, RuntimeError, ValueError, LookupError):
++            return None
++
++    if extended:
++        monitor = await bound_monitor()
++        if monitor is None:
++            await close_video(4403, "Extended display is unavailable to this viewer.")
++            return
++    else:
++        try:
++            monitor = int(websocket.query_params.get("m", "0"))
++        except ValueError:
++            monitor = 0
++        monitor = monitor if 0 <= monitor < len(screens) else 0
+     level = {"index": 0, "lag": 0.1, "good_since": time.monotonic(), "key": True}
+     inflight = deque()
+     closed = anyio.Event()
+@@ -368,7 +392,12 @@ async def screen_video(websocket):
+                 break
+             if now - last_check > 2:
+                 last_check = now
+-                await anyio.to_thread.run_sync(privacy_mode.heartbeat)  # Privacy Mode lasts while someone watches
++                if extended:
++                    if await bound_monitor() != monitor:
++                        stats["why"] = "extended display ended"
++                        return "Extended display ended.", 4000
++                else:
++                    await anyio.to_thread.run_sync(privacy_mode.heartbeat)
+                 if who.device and not app_devices.allowed(who.device, "screen.view"):
+                     reason = "This device isn't allowed to see the PC screen any more."
+                     stats["why"] = "grant removed"
+@@ -409,6 +438,15 @@ async def screen_video(websocket):
+                 reason, code, stats["why"] = "tiles", TILES, header.get("message", "worker error")[:160]
+                 break
+             is_frame = header.get("type") == "frame"
++            # The encoder runs in another process. Its opened output can differ from the
++            # parent's monitor list after hot-plug or a capture backend fallback.
++            capture_target = header.pop("capture_target", None)
++            if extended and is_frame:
++                if not capture_target:
++                    stats["why"] = "unidentified capture target"
++                    return "The encoder could not identify the virtual monitor.", 4000
++                if await bound_monitor(capture_target) != monitor:
++                    stats["why"] = "extended display binding changed"
++                    return "Extended display ended.", 4000
+             if is_frame:
+                 header.update(profile=ladder[level["index"]], lag=round(level["lag"] * 1000))
+                 stats.update(frames=stats["frames"] + 1, encoder=header.get("encoder", ""),
+@@ -450,7 +488,7 @@ async def screen_video(websocket):
+         session = await anyio.to_thread.run_sync(lambda: video_stream.VideoSession(monitor, chosen))
+     except Exception as error:  # noqa: BLE001 - too many viewers, or the worker can't start: use tiles
+         state.audit("voice_call", "screen_video_end", {"why": "no worker", "error": str(error)[:160]})
+-        await websocket.close(code=TILES, reason=str(error)[:120] or "tiles")
++        await close_video(TILES, str(error)[:120] or "tiles")
+         return
+     try:
+         who = web.caller(websocket)
+@@ -482,7 +520,7 @@ async def screen_video(websocket):
+         state.audit("voice_call", "screen_video_end", stats)
+     try:
+         with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
+-            await websocket.close(code=code, reason=reason)
++            await close_video(code, reason)
+     except RuntimeError:
+         pass
+ 
+diff --git a/tests/test_connect_devices.py b/tests/test_connect_devices.py
+--- a/tests/test_connect_devices.py
++++ b/tests/test_connect_devices.py
+@@ -129,6 +129,31 @@ class EnforcementTests(IsolatedState):
+             self.assertEqual(refused.status_code, 403)
+             self.assertIn("Devices", refused.json()["error"])
+ 
++    def test_extended_display_owner_routes_and_input_are_gated(self):
++        from jarvis_core import extended_display as mode
++
++        base = "/api/v1/connect/extended-display"
++        self.grant("extended_display", "screen.view")
++        with mock.patch.object(mode, "turn_on") as start, mock.patch.object(mode, "turn_off") as stop, \
++                mock.patch.object(mode, "status") as status:
++            # A valid device with both grants is refused before even validating the body.
++            self.assertEqual(self.phone.post(base + "/start", headers=self.headers,
++                                            content=b"invalid").status_code, 403)
++            self.assertEqual(self.phone.post(base + "/stop", headers=self.headers).status_code, 403)
++            self.assertEqual(self.phone.get(base + "/status", headers=self.headers).status_code, 403)
++            start.assert_not_called()
++            stop.assert_not_called()
++            status.assert_not_called()
++        with mock.patch.object(mode, "binding", side_effect=PermissionError("No session.")) as binding:
++            self.assertEqual(self.phone.get(base + "/viewer?device=another",
++                                           headers=self.headers).status_code, 403)
++            binding.assert_called_once_with(self.device_id)
++        with mock.patch("jarvis_core.remote_screen.do_input") as play:
++            reply = self.phone.post("/screen/input?extended_session=example", headers=self.headers,
++                                    json={"action": "click", "x": 0.5, "y": 0.5})
++            self.assertEqual(reply.status_code, 403)
++            play.assert_not_called()
++
+     def test_agents_need_their_grant_but_stopping_never_does(self):
+         self.grant()                                                                 # nothing at all
+         send = self.phone.post("/claude/send", json={"session": "s", "message": "m", "confirmed": True},
+@@ -172,6 +197,8 @@ class EnforcementTests(IsolatedState):
+             "/screen/video",                                 # checks screen.view inside (and again every 2 s)
+             "/api/v1/connect/audio",                         # C13: authorize(connect.audio.listen) + pc_audio grant inside
+             "/api/v1/connect/input/ws",                      # C11: authorize(connect.input.ready) + the session's own device inside
++            "/api/v1/connect/extended-display/status",        # signed-in owner at this PC
++            "/api/v1/connect/extended-display/viewer",        # binding checks the signed-in device and both grants
+             "/app/events",                                   # checks assistant inside
+             "/app/login", "/app/devices", "/app/download",   # pairing, the device's own settings, the APK
+             "/app/connect-info",                             # the device's own connection details and key state
+diff --git a/tests/test_extended_display.py b/tests/test_extended_display.py
+--- a/tests/test_extended_display.py
++++ b/tests/test_extended_display.py
+@@ -3,7 +3,7 @@ import tempfile
+ import unittest
+ from contextlib import ExitStack, nullcontext
+ from pathlib import Path
+-from unittest.mock import patch
++from unittest.mock import Mock, patch
+ 
+ from jarvis_core import app_devices, display_topology as ccd, extended_display as mode, video_stream
+ 
+@@ -68,7 +68,7 @@ class FakeTopology:
+         for path in reversed(self.active):
+             s = self.modes[path.sourceInfo.modeInfoIdx].mode.sourceMode
+             out.append({"index": len(out), "x": s.position.x, "y": s.position.y,
+-                        "w": s.width, "h": s.height})
++                        "w": s.width, "h": s.height, "primary": path.targetInfo.id == 11})
+         return out
+ 
+ 
+@@ -113,6 +113,74 @@ class ExtendedDisplayTests(unittest.TestCase):
+         self.assertFalse(mode.JOURNAL.exists())
+         mode.turn_off()
+ 
++    def check_video(self, second_capture):
++        from starlette.testclient import TestClient
++        from starlette.websockets import WebSocketDisconnect
++
++        import voice_call_server as server
++        from jarvis_core import permissions, remote_screen, sessions
++        from jarvis_server import web
++
++        started = mode.turn_on("tablet")
++        target = "display#mtt1337"
++
++        def frames():
++            yield {"type": "frame", "capture_target": target}, b"virtual"
++            yield {"type": "frame", "capture_target": second_capture(target)}, b"discard"
++
++        packets = frames()
++        worker = Mock()
++        worker.next.side_effect = lambda key: next(packets)
++        with ExitStack() as stack:
++            stack.enter_context(patch.object(server, "pc_locked", return_value=False))
++            stack.enter_context(patch.object(server, "record_step"))
++            stack.enter_context(patch.object(mode.state, "load_settings", return_value={}))
++            stack.enter_context(patch.object(sessions, "delegate", return_value=False))
++            stack.enter_context(patch.object(web, "authorized", return_value=True))
++            stack.enter_context(patch.object(web, "capability_refused", return_value=None))
++            stack.enter_context(patch.object(web, "caller", return_value=permissions.Caller(device="tablet")))
++            stack.enter_context(patch.object(remote_screen, "pack", side_effect=lambda h, p: p or b"hello"))
++            create = stack.enter_context(patch.object(video_stream, "VideoSession", return_value=worker))
++            client = TestClient(server.build_app())
++            path = "/screen/video?m=1&extended_session=" + started["session"]
++            with client.websocket_connect(path) as ws:
++                self.assertEqual(ws.receive_bytes(), b"hello")
++                self.assertEqual(ws.receive_bytes(), b"virtual")
++                with self.assertRaises(WebSocketDisconnect) as closed:
++                    ws.receive_bytes()
++            self.assertEqual(closed.exception.code, 4000)
++            create.assert_called_once_with(0, "balanced")
++            worker.close.assert_called_once_with()
++
++    def test_video_discards_frame_when_session_stops_during_capture(self):
++        def stop(target):
++            mode.turn_off()
++            return target
++        self.check_video(stop)
++
++    def test_video_discards_frame_when_virtual_monitor_disappears(self):
++        def unplug(target):
++            self.t.active = [p for p in self.t.active if p.targetInfo.id != 12]
++            return target
++        self.check_video(unplug)
++
++    def test_video_discards_physical_frame_even_if_parent_topology_still_matches(self):
++        self.check_video(lambda target: "physical-b")
++
++    def test_video_discards_unidentified_frame(self):
++        self.check_video(lambda target: None)
++
++    def test_primary_app_recovers_before_serving_and_again_on_shutdown(self):
++        from starlette.testclient import TestClient
++        import voice_call_server as server
++
++        mode.turn_on("tablet")
++        with patch.object(mode, "recover", wraps=mode.recover) as recover:
++            with TestClient(server.build_app(manage_displays=True)):
++                recover.assert_called_once_with()
++                self.assertEqual(self.layout(), self.before)
++                with TestClient(server.build_app()):
++                    recover.assert_called_once_with()
++            self.assertEqual(recover.call_count, 2)
++
+     def test_preexisting_extended_display_survives_stop(self):
+         self.t.active.append(self.t.path(2, 12, 2))
+         self.t.modes.append(self.t.mode(2, 1280))
