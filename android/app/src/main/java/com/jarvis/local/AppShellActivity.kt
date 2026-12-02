@@ -136,7 +136,8 @@ class AppShellActivity : ComponentActivity() {
                                 onRefresh = ::refreshStatus,
                                 modifier = modifier,
                             )
-                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline)
+                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline,
+                                onOpenHub = { startActivity(Intent(this, AiHubActivity::class.java)) })
                             Tab.Devices -> DevicesScreen(
                                 state = devices,
                                 pcLoad = statusPoll.state,
@@ -153,6 +154,7 @@ class AppShellActivity : ComponentActivity() {
                                 onRetryTasks = tasksPoll::retry,
                                 onRetryStatus = ::refreshStatus,
                                 modifier = modifier,
+                                sender = ::sendToSession,
                             )
                             Tab.Settings -> SettingsScreen(
                                 overview = overview.value,
@@ -288,6 +290,26 @@ class AppShellActivity : ComponentActivity() {
     private fun requestChat(text: String) {
         request("/api/v1/chat", JSONObject().put("text", text).put("lang", "en")) { reply ->
             ai = reply.json()?.let(ai::applyReply) ?: ai.applyError(reply?.status)
+        }
+    }
+
+    /** The owner's message to a Claude Code or Codex session on the PC (confirmed on the card first, like the HUD). */
+    private fun sendToSession(session: ActivityState.Session, text: String, idle: String, done: (SendOutcome) -> Unit) {
+        val id = session.id ?: return done(SendOutcome(false, message = "This session can't take messages."))
+        val codex = session.kind == "codex"
+        val body = JSONObject().put("session", id).put("message", text).put("confirmed", true)
+        if (!codex) body.put("idle_action", idle)
+        request(if (codex) "/api/v1/codex/send" else "/api/v1/claude/send", body, timeoutMs = 120_000) { reply ->
+            val json = try { reply?.body?.let { JSONObject(it) } } catch (_: JSONException) { null }
+            done(when {
+                reply == null -> SendOutcome(false, message = "Couldn't reach the PC.")
+                json?.optBoolean("needs_choice") == true -> SendOutcome(false, needsChoice = true)
+                reply.status in 200..299 && json?.optBoolean("ok") == true -> SendOutcome(true,
+                    message = json.optString("delivery").takeIf { it.isNotBlank() }?.let { "Sent: $it" } ?: "Sent.")
+                else -> SendOutcome(false, message = json?.optString("error")?.takeIf { it.isNotBlank() }
+                    ?.removePrefix("CHOOSE_DELIVERY: ")?.take(240) ?: "The PC couldn't send it (${reply.status}).")
+            })
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
         }
     }
 

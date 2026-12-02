@@ -4,5 +4,14 @@
         <item name="android:windowBackground">#0B1220</item>
         <item name="android:statusBarColor">#0B1220</item>
         <item name="android:navigationBarColor">#0B1220</item>
+        <item name="android:alertDialogTheme">@style/JarvisDialog</item>
+    </style>
+    <!-- The pairing dialog and other system-style dialogs in the redesign's look (2026-12-02). -->
+    <style name="JarvisDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:colorAccent">#38BDF8</item>
+        <item name="android:textColorPrimary">#DCE2F6</item>
+        <item name="android:textColorSecondary">#BDC8D1</item>
+        <item name="android:colorBackground">#121A2B</item>
     </style>
 </resources>

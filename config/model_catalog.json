@@ -1,0 +1,1672 @@
+{
+ "schema": 1,
+ "version": "2026.12.02",
+ "updated": "2026-12-02",
+ "notes": "Verified against the Ollama library on the date shown. Memory figures are ESTIMATES (weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Jarvis measures real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash on the library page (it can differ from the installed digest for tags that ship two builds); Ollama verifies each layer's sha256 when it downloads.",
+ "models": [
+  {
+   "id": "qwen3.5-0.8b",
+   "name": "Qwen3.5 0.8B",
+   "family": "qwen3.5",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.5",
+   "params_b": 0.75,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.5:0.8b",
+     "quantization": "Q8_0",
+     "download_gb": 1.3,
+     "listing_digest": "6a061203ed02",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.5:0.8b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 1.0,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "untested"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "lite"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen3.5-2b",
+   "name": "Qwen3.5 2B",
+   "family": "qwen3.5",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.5",
+   "params_b": 1.88,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.5:2b",
+     "quantization": "Q8_0",
+     "download_gb": 2.7,
+     "listing_digest": "0b28bbb3449d",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.5:2b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 2.08,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "untested"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "lite",
+    "voice"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen3.5-4b",
+   "name": "Qwen3.5 4B",
+   "family": "qwen3.5",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.5",
+   "params_b": 4.21,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.5:4b",
+     "quantization": "Q4_K_M",
+     "download_gb": 3.3,
+     "listing_digest": "492e37dc6907",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.5:4b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 2.54,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "untested"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "lite",
+    "voice",
+    "balanced"
+   ],
+   "status": "supported",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Jarvis's approved small everyday model."
+  },
+  {
+   "id": "qwen3.5-9b",
+   "name": "Qwen3.5 9B",
+   "family": "qwen3.5",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.5",
+   "params_b": 8.95,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.5:9b",
+     "quantization": "Q4_K_M",
+     "download_gb": 6.6,
+     "listing_digest": "fdf5fd4cd409",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.5:9b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 5.08,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "good"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "voice",
+    "balanced"
+   ],
+   "status": "supported",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Jarvis's default everyday and Jarvis Live model (tested with tools on an 8 GB RTX 4070)."
+  },
+  {
+   "id": "qwen3.5-27b",
+   "name": "Qwen3.5 27B",
+   "family": "qwen3.5",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.5",
+   "params_b": 26.9,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.5:27b",
+     "quantization": "Q4_K_M",
+     "download_gb": 17,
+     "listing_digest": "1476e7035481",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.5:27b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 13.09,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen3.5-35b",
+   "name": "Qwen3.5 35B (MoE)",
+   "family": "qwen3.5",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.5",
+   "params_b": 34.7,
+   "active_params_b": null,
+   "moe": true,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.5:35b",
+     "quantization": "Q4_K_M",
+     "download_gb": 22,
+     "listing_digest": "154688af885e",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.5:35b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 16.94,
+    "kv_gb_per_8k": 0.4,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Mixture of experts (alias of 35b-a3b); the active parameter count isn't stated on the page."
+  },
+  {
+   "id": "gemma3-270m",
+   "name": "Gemma 3 270M",
+   "family": "gemma3",
+   "publisher": "Google",
+   "version": "gemma3",
+   "params_b": 0.27,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma3:270m",
+     "quantization": "Q8_0",
+     "download_gb": 0.292,
+     "listing_digest": "e7d36fb2c3b3",
+     "min_version": "0.6"
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma3:270m",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 0.27,
+    "kv_gb_per_8k": 0.15,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": false,
+    "reasoning": false,
+    "coding": false,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": "https://ai.google.dev/gemma/terms",
+    "commercial": true,
+    "restrictions": "Google's Gemma Terms of Use and Prohibited Use Policy apply (not an OSI licence)."
+   },
+   "purposes": [
+    "lite"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Very small: simple replies only; no tool calling."
+  },
+  {
+   "id": "gemma3-1b",
+   "name": "Gemma 3 1B",
+   "family": "gemma3",
+   "publisher": "Google",
+   "version": "gemma3",
+   "params_b": 1.0,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma3:1b",
+     "quantization": "Q4_K_M",
+     "download_gb": 0.806,
+     "listing_digest": "97558784bdc9",
+     "min_version": "0.6"
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma3:1b",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 0.74,
+    "kv_gb_per_8k": 0.15,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": false,
+    "reasoning": false,
+    "coding": false,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": "https://ai.google.dev/gemma/terms",
+    "commercial": true,
+    "restrictions": "Google's Gemma Terms of Use and Prohibited Use Policy apply (not an OSI licence)."
+   },
+   "purposes": [
+    "lite"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "gemma3-4b",
+   "name": "Gemma 3 4B",
+   "family": "gemma3",
+   "publisher": "Google",
+   "version": "gemma3",
+   "params_b": 3.88,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma3:4b",
+     "quantization": "Q4_K_M",
+     "download_gb": 3.4,
+     "listing_digest": "68ceab7e468a",
+     "min_version": "0.6"
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma3:4b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 3.13,
+    "kv_gb_per_8k": 0.6,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": false,
+    "reasoning": false,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": "https://ai.google.dev/gemma/terms",
+    "commercial": true,
+    "restrictions": "Google's Gemma Terms of Use and Prohibited Use Policy apply (not an OSI licence)."
+   },
+   "purposes": [
+    "lite",
+    "balanced"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "gemma3-12b",
+   "name": "Gemma 3 12B",
+   "family": "gemma3",
+   "publisher": "Google",
+   "version": "gemma3",
+   "params_b": 11.8,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma3:12b",
+     "quantization": "Q4_K_M",
+     "download_gb": 8.2,
+     "listing_digest": "b92b218582c5",
+     "min_version": "0.6"
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma3:12b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 7.54,
+    "kv_gb_per_8k": 0.6,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": false,
+    "reasoning": false,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": "https://ai.google.dev/gemma/terms",
+    "commercial": true,
+    "restrictions": "Google's Gemma Terms of Use and Prohibited Use Policy apply (not an OSI licence)."
+   },
+   "purposes": [
+    "balanced"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "gemma3-27b",
+   "name": "Gemma 3 27B",
+   "family": "gemma3",
+   "publisher": "Google",
+   "version": "gemma3",
+   "params_b": 27,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma3:27b",
+     "quantization": "Q4_K_M",
+     "download_gb": 17,
+     "listing_digest": "6be2e2ba6843",
+     "min_version": "0.6"
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma3:27b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 15.64,
+    "kv_gb_per_8k": 0.6,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": false,
+    "reasoning": false,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": "https://ai.google.dev/gemma/terms",
+    "commercial": true,
+    "restrictions": "Google's Gemma Terms of Use and Prohibited Use Policy apply (not an OSI licence)."
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "gemma4-e2b",
+   "name": "Gemma 4 E2B",
+   "family": "gemma4",
+   "publisher": "Google DeepMind",
+   "version": "gemma4",
+   "params_b": 4.65,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma4:e2b",
+     "quantization": "Q4_K_M",
+     "download_gb": 4.6,
+     "listing_digest": "862c9e801351",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma4:e2b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 4.23,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "untested"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "lite",
+    "voice"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "About 2.3B effective parameters; audio input per the model card (not used by Jarvis)."
+  },
+  {
+   "id": "gemma4-e4b",
+   "name": "Gemma 4 E4B",
+   "family": "gemma4",
+   "publisher": "Google DeepMind",
+   "version": "gemma4",
+   "params_b": 7.52,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma4:e4b",
+     "quantization": "Q4_K_M",
+     "download_gb": 6.6,
+     "listing_digest": "009acb0d7fe1",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma4:e4b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 6.07,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "untested"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "voice",
+    "balanced"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "About 4.5B effective parameters."
+  },
+  {
+   "id": "gemma4-12b",
+   "name": "Gemma 4 12B",
+   "family": "gemma4",
+   "publisher": "Google DeepMind",
+   "version": "gemma4",
+   "params_b": 11.9,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma4:12b",
+     "quantization": "Q4_K_M",
+     "download_gb": 8.0,
+     "listing_digest": "312246b09fab",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma4:12b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 7.36,
+    "kv_gb_per_8k": 0.7,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "balanced"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "gemma4-26b",
+   "name": "Gemma 4 26B (MoE)",
+   "family": "gemma4",
+   "publisher": "Google DeepMind",
+   "version": "gemma4",
+   "params_b": 25.2,
+   "active_params_b": 3.8,
+   "moe": true,
+   "engines": {
+    "ollama": {
+     "tag": "gemma4:26b",
+     "quantization": "Q4_K_M",
+     "download_gb": 19,
+     "listing_digest": "ed3c4359df98",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma4:26b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 17.48,
+    "kv_gb_per_8k": 0.5,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Mixture of experts (26b-a4b)."
+  },
+  {
+   "id": "gemma4-31b",
+   "name": "Gemma 4 31B",
+   "family": "gemma4",
+   "publisher": "Google DeepMind",
+   "version": "gemma4",
+   "params_b": 30.7,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gemma4:31b",
+     "quantization": "Q4_K_M",
+     "download_gb": 20,
+     "listing_digest": "70d0e663aeb9",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gemma4:31b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 18.4,
+    "kv_gb_per_8k": 0.7,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen2.5-coder-1.5b",
+   "name": "Qwen2.5 Coder 1.5B",
+   "family": "qwen2.5-coder",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen2.5-coder",
+   "params_b": 1.54,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen2.5-coder:1.5b",
+     "quantization": "Q4_K_M",
+     "download_gb": 0.986,
+     "listing_digest": "d7372fd82851",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen2.5-coder:1.5b",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 0.91,
+    "kv_gb_per_8k": 0.25,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": false,
+    "coding": true,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding",
+    "lite"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen2.5-coder-3b",
+   "name": "Qwen2.5 Coder 3B",
+   "family": "qwen2.5-coder",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen2.5-coder",
+   "params_b": 3.09,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen2.5-coder:3b",
+     "quantization": "Q4_K_M",
+     "download_gb": 1.9,
+     "listing_digest": "f72c60cabf62",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen2.5-coder:3b",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 1.75,
+    "kv_gb_per_8k": 0.25,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": false,
+    "coding": true,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Qwen Research License",
+    "url": "https://ollama.com/library/qwen2.5-coder:3b/blobs/45fc3ea7579a",
+    "commercial": false,
+    "restrictions": "Non-commercial: research or evaluation purposes only; commercial use needs a separate licence from Alibaba Cloud."
+   },
+   "purposes": [
+    "coding"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Non-commercial licence, unlike the other Qwen2.5 Coder sizes."
+  },
+  {
+   "id": "qwen2.5-coder-7b",
+   "name": "Qwen2.5 Coder 7B",
+   "family": "qwen2.5-coder",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen2.5-coder",
+   "params_b": 7.62,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen2.5-coder:7b",
+     "quantization": "Q4_K_M",
+     "download_gb": 4.7,
+     "listing_digest": "dae161e27b0e",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen2.5-coder:7b",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 4.32,
+    "kv_gb_per_8k": 1.1,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": false,
+    "coding": true,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen2.5-coder-14b",
+   "name": "Qwen2.5 Coder 14B",
+   "family": "qwen2.5-coder",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen2.5-coder",
+   "params_b": 14.8,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen2.5-coder:14b",
+     "quantization": "Q4_K_M",
+     "download_gb": 9.0,
+     "listing_digest": "9ec8897f747e",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen2.5-coder:14b",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 8.28,
+    "kv_gb_per_8k": 1.1,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": false,
+    "coding": true,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen2.5-coder-32b",
+   "name": "Qwen2.5 Coder 32B",
+   "family": "qwen2.5-coder",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen2.5-coder",
+   "params_b": 32.8,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen2.5-coder:32b",
+     "quantization": "Q4_K_M",
+     "download_gb": 20,
+     "listing_digest": "b92d6a0bd47e",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen2.5-coder:32b",
+   "context": {
+    "max_tokens": 32768,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 18.4,
+    "kv_gb_per_8k": 2.1,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": false,
+    "coding": true,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen3-coder-30b",
+   "name": "Qwen3-Coder 30B A3B (MoE)",
+   "family": "qwen3-coder",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3-coder",
+   "params_b": 30.5,
+   "active_params_b": 3.3,
+   "moe": true,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3-coder:30b",
+     "quantization": "Q4_K_M",
+     "download_gb": 19,
+     "listing_digest": "06c1097efce0",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3-coder:30b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 17.48,
+    "kv_gb_per_8k": 0.8,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": false,
+    "coding": true,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Mixture of experts. Colibri also lists this architecture."
+  },
+  {
+   "id": "qwen3.6-27b",
+   "name": "Qwen3.6 27B",
+   "family": "qwen3.6",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.6",
+   "params_b": 27.3,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.6:27b",
+     "quantization": "Q4_K_M",
+     "download_gb": 18,
+     "listing_digest": "1e2b3d172b7c",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.6:27b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 13.86,
+    "kv_gb_per_8k": 0.3,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": true,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding",
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": ""
+  },
+  {
+   "id": "qwen3.6-35b",
+   "name": "Qwen3.6 35B A3B (MoE)",
+   "family": "qwen3.6",
+   "publisher": "Qwen (Alibaba)",
+   "version": "qwen3.6",
+   "params_b": 35.5,
+   "active_params_b": null,
+   "moe": true,
+   "engines": {
+    "ollama": {
+     "tag": "qwen3.6:35b",
+     "quantization": "Q4_K_M",
+     "download_gb": 23,
+     "listing_digest": "86b2d171ce90",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/qwen3.6:35b",
+   "context": {
+    "max_tokens": 262144,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 17.71,
+    "kv_gb_per_8k": 0.4,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": true,
+    "vision": true,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": true,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "coding",
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Mixture of experts (35b-a3b; active count implied by the tag, not stated). Colibri lists this model."
+  },
+  {
+   "id": "gpt-oss-20b",
+   "name": "GPT-OSS 20B (MoE)",
+   "family": "gpt-oss",
+   "publisher": "OpenAI",
+   "version": "gpt-oss",
+   "params_b": 20.9,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gpt-oss:20b",
+     "quantization": "MXFP4",
+     "download_gb": 14,
+     "listing_digest": "f38aa0c53da5",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gpt-oss:20b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 12.88,
+    "kv_gb_per_8k": 0.25,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Mixture of experts; the page says it runs in 16 GB of memory."
+  },
+  {
+   "id": "gpt-oss-120b",
+   "name": "GPT-OSS 120B (MoE)",
+   "family": "gpt-oss",
+   "publisher": "OpenAI",
+   "version": "gpt-oss",
+   "params_b": 117,
+   "active_params_b": null,
+   "moe": false,
+   "engines": {
+    "ollama": {
+     "tag": "gpt-oss:120b",
+     "quantization": "MXFP4",
+     "download_gb": 65,
+     "listing_digest": "714d86958b6e",
+     "min_version": null
+    }
+   },
+   "source_url": "https://ollama.com/library/gpt-oss:120b",
+   "context": {
+    "max_tokens": 131072,
+    "recommended_tokens": 4096
+   },
+   "memory": {
+    "estimate": true,
+    "weights_gb": 59.8,
+    "kv_gb_per_8k": 0.25,
+    "overhead_gb": 0.4
+   },
+   "inputs": [
+    "text"
+   ],
+   "capabilities": {
+    "chat": true,
+    "tools": true,
+    "reasoning": true,
+    "coding": false,
+    "vision": false,
+    "voice_conversation": "no"
+   },
+   "languages": {
+    "documented": [
+     "en"
+    ],
+    "multilingual_claimed": false,
+    "tamil": "untested"
+   },
+   "license": {
+    "name": "Apache-2.0",
+    "url": "https://www.apache.org/licenses/LICENSE-2.0",
+    "commercial": true,
+    "restrictions": ""
+   },
+   "purposes": [
+    "deep"
+   ],
+   "status": "candidate",
+   "verified": {
+    "date": "2026-12-02",
+    "source": "ollama.com library and tags pages"
+   },
+   "notes": "Mixture of experts; the page says it fits a single 80 GB GPU."
+  }
+ ]
+}

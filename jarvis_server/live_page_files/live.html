@@ -200,6 +200,10 @@
     #phase[data-phase="Speaking"]::before { color: var(--accent); }
     #phase[data-phase="Thinking"]::before,
     #phase[data-phase="Connecting"]::before { color: #fbbf24; }
+    #audio-device {
+      color: var(--muted, #87929A);
+      font-size: .8125rem;
+    }
     #duration {
       font: 600 1.5rem/1.2 ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
@@ -392,6 +396,7 @@
           </div>
         </div>
         <span id="duration" role="timer" aria-label="Call duration">0:00</span>
+        <span id="audio-device" hidden></span>
       </div>
 
       <div class="task">

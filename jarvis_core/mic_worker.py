@@ -63,7 +63,9 @@ class Microphone:
 
 class Notice:
     def __init__(self, device, message="Your phone ({name}) is listening to this PC's microphone",
-                 button="Stop listening"):
+                 button="Stop listening", corner="left"):
+        """corner: "left" (top-left, the PC microphone) or "right" (top-right, Talk through PC). Each notice must
+        stay uncovered, so the two never share a spot: both can run at once (owner, 2026-12-02)."""
         import tkinter as tk
         from . import display_topology
 
@@ -93,7 +95,10 @@ class Notice:
         self.hwnd = self.ancestor(root.winfo_id(), 2)
         position = bind(user, "SetWindowPos", W.BOOL, W.HWND, W.HWND, C.c_int, C.c_int,
                         C.c_int, C.c_int, W.UINT)
-        if not position(self.hwnd, -1, monitor["x"] + 8, monitor["y"] + 8, 0, 0, 0x11):
+        x = monitor["x"] + 8
+        if corner == "right":
+            x = monitor["x"] + max(8, monitor["w"] - root.winfo_reqwidth() - 8)
+        if not position(self.hwnd, -1, x, monitor["y"] + 8, 0, 0, 0x11):
             raise OSError("Cannot position microphone notice")
         root.update()
         root.bind("<Unmap>", lambda event: self.stop() if event.widget is root else None)
@@ -153,6 +158,10 @@ def main(device):
     import av  # noqa: F401
     import numpy  # noqa: F401
 
+    from . import echo_cancel
+
+    cancel_echo = echo_cancel.available()  # loads the LiveKit SDK's native library now too, for the same reason
+
     # The LAN listener and loopback server may accept requests on different event loops.
     # The kernel also excludes workers left running by a previous server instance.
     kernel = C.WinDLL("kernel32", use_last_error=True)
@@ -175,6 +184,13 @@ def main(device):
             with ExitStack() as stack:
                 encoder = audio.Encoder()
                 source = Microphone(stack)
+                if cancel_echo:
+                    # What the PC's speakers play (e.g. the phone's voice with Talk through PC) is removed from the
+                    # microphone, so the phone doesn't hear itself (owner, 2026-12-02).
+                    try:
+                        source = echo_cancel.EchoCancelled(source, audio.Loopback(stack))
+                    except Exception:  # noqa: BLE001 - no output to listen to: the plain microphone as before
+                        pass
                 audio.serve(source, encoder, wanted, threading.Event(), sys.stdout.buffer)
         finally:
             os._exit(23)

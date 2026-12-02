@@ -151,6 +151,15 @@ class SpeakTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("return 21", source)  # no notice: nothing plays
         self.assertIn("OpenJarvisLocal.PcSpeak", source)  # one talker system-wide
 
+    def test_talk_and_pc_microphone_notices_never_share_a_corner(self):
+        # Each notice must stay uncovered; in one spot the second covered the first and the PC microphone stopped
+        # whenever Talk through PC started (owner, 2026-12-02: "need to use both at a time").
+        from jarvis_core import mic_worker
+
+        self.assertIn('corner="right"', inspect.getsource(speak_worker.main))
+        self.assertNotIn("corner=", inspect.getsource(mic_worker.main))  # the PC microphone keeps the default
+        self.assertEqual(inspect.signature(mic_worker.Notice).parameters["corner"].default, "left")
+
 
 if __name__ == "__main__":
     unittest.main()

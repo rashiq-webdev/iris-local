@@ -33,6 +33,15 @@ import androidx.compose.material.icons.outlined.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.automirrored.outlined.Send
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -79,6 +88,7 @@ internal fun ActivityScreen(
     onRetryTasks: () -> Unit,
     onRetryStatus: () -> Unit,
     modifier: Modifier = Modifier,
+    sender: SessionSender? = null,
 ) {
     var selected by rememberSaveable { mutableStateOf(TaskFilter.All) }
     val groups = state.tasks.groupBy { it.filterGroup() }
@@ -95,9 +105,9 @@ internal fun ActivityScreen(
         }
         // The Claude Code sessions on the PC, the working one first (owner, 2026-12-02).
         if (statusLoad == ShellLoadState.Ready || state.sessions.isNotEmpty()) {
-            item { ActivityHeading("Claude sessions") }
-            if (state.sessions.isEmpty()) item { EmptyCard("No Claude sessions") }
-            items(state.sessions) { SessionCard(it) }
+            item { ActivityHeading("Claude & Codex sessions") }
+            if (state.sessions.isEmpty()) item { EmptyCard("No Claude or Codex sessions") }
+            items(state.sessions, key = { "${it.kind}:${it.id ?: it.name}" }) { SessionCard(it, sender) }
         }
         item { ActivityHeading("Tasks") }
         item {
@@ -315,31 +325,117 @@ private fun ActivityIcon(icon: ImageVector, tint: Color = JColors.TextMuted) {
     }
 }
 
+/** What the PC said about a message to a session: sent, needs a delivery choice (idle Claude session), or failed. */
+internal data class SendOutcome(val ok: Boolean, val needsChoice: Boolean = false, val message: String = "")
+
+/** Sends the owner's message to a session; `idle` is "", "wait" or "copy" (Claude only). */
+internal fun interface SessionSender {
+    fun send(session: ActivityState.Session, text: String, idle: String, done: (SendOutcome) -> Unit)
+}
+
 @Composable
-private fun SessionCard(session: ActivityState.Session) {
+private fun SessionCard(session: ActivityState.Session, sender: SessionSender?) {
     val (chip, tone) = when {
         session.needsYou -> "Needs you" to Tone.Warn
         session.working -> "Working" to Tone.Info
         session.state == "quiet" -> "Quiet" to Tone.Neutral
         else -> "Idle" to Tone.Neutral
     }
+    var open by rememberSaveable(session.id) { mutableStateOf(false) }
+    var draft by rememberSaveable(session.id) { mutableStateOf("") }
+    var confirming by remember { mutableStateOf(false) }
+    var sending by remember { mutableStateOf(false) }
+    var choice by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<String?>(null) }
+    val limit = if (session.kind == "codex") 4000 else 2000
+    fun send(idle: String) {
+        val text = draft.trim()
+        if (text.isEmpty() || sender == null) return
+        sending = true
+        sender.send(session, text, idle) { outcome ->
+            sending = false
+            choice = outcome.needsChoice
+            result = when {
+                outcome.needsChoice -> "This session is idle. Deliver the message when it next replies, or continue now as a copy?"
+                outcome.ok -> outcome.message.ifBlank { "Sent." }
+                else -> outcome.message.ifBlank { "Couldn't send it." }
+            }
+            if (outcome.ok) draft = ""
+        }
+    }
     JCard(modifier = Modifier.fillMaxWidth(),
         border = if (session.needsYou) JColors.Amber else if (session.working) JColors.LineStrong else JColors.Line) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            ActivityIcon(Icons.Outlined.Terminal, tint = if (session.working) JColors.Cyan else JColors.TextMuted)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(session.name, style = JType.BodyLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
-                    color = JColors.Text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                session.doing?.let {
-                    Text(it, style = JType.BodySm, color = JColors.TextMuted, maxLines = 2,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+                ActivityIcon(Icons.Outlined.Terminal, tint = if (session.working) JColors.Cyan else JColors.TextMuted)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(session.name, style = JType.BodyLg.copy(fontWeight = FontWeight.Medium),
+                        color = JColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    session.doing?.let {
+                        Text(it, style = JType.BodySm, color = JColors.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    listOfNotNull(session.project, session.updated).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                        Text(it, style = JType.BodySm, color = JColors.TextFaint)
+                    }
                 }
-                listOfNotNull(session.project, session.updated).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
-                    Text(it, style = JType.BodySm, color = JColors.TextFaint)
+                StatusChip(chip, tone)
+            }
+            if (sender != null && session.id != null) {
+                if (!open) {
+                    SecondaryButton("Message", onClick = { open = true; result = null }, modifier = Modifier.fillMaxWidth(),
+                        icon = { Icon(Icons.AutoMirrored.Outlined.Send, contentDescription = null, modifier = Modifier.size(18.dp)) })
+                } else {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(JColors.CardHigh)
+                            .border(1.dp, JColors.LineStrong, RoundedCornerShape(8.dp)).padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        BasicTextField(
+                            value = draft,
+                            onValueChange = { if (it.length <= limit) { draft = it; choice = false } },
+                            modifier = Modifier.weight(1f).semantics { contentDescription = "Message to ${session.name}" },
+                            textStyle = JType.BodyMd.copy(color = JColors.Text),
+                            cursorBrush = SolidColor(JColors.Cyan),
+                            maxLines = 5,
+                            enabled = !sending,
+                            decorationBox = { inner ->
+                                Box(Modifier.fillMaxWidth().padding(vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
+                                    if (draft.isEmpty()) Text(
+                                        if (session.kind == "codex") "Message Codex…" else "Message Claude…",
+                                        style = JType.BodyMd, color = JColors.TextFaint)
+                                    inner()
+                                }
+                            },
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SecondaryButton("Close", onClick = { open = false; choice = false; result = null }, modifier = Modifier.weight(1f))
+                        PrimaryButton(if (sending) "Sending…" else "Send", onClick = { confirming = true },
+                            modifier = Modifier.weight(1f), enabled = draft.isNotBlank() && !sending)
+                    }
+                    result?.let { Text(it, style = JType.BodySm, color = if (choice) JColors.Amber else JColors.TextMuted) }
+                    if (choice) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SecondaryButton("At next reply", onClick = { send("wait") }, modifier = Modifier.weight(1f), enabled = !sending)
+                            PrimaryButton("Copy now", onClick = { send("copy") }, modifier = Modifier.weight(1f), enabled = !sending)
+                        }
+                    }
                 }
             }
-            StatusChip(chip, tone)
         }
+    }
+    if (confirming) {
+        // The tap after seeing the exact text is the approval (as on the HUD and the desktop app).
+        AlertDialog(
+            onDismissRequest = { confirming = false },
+            containerColor = JColors.CardHigh,
+            titleContentColor = JColors.Text,
+            textContentColor = JColors.TextMuted,
+            title = { Text("Send to ${session.name}?") },
+            text = { Text(draft.trim(), maxLines = 12, overflow = TextOverflow.Ellipsis) },
+            dismissButton = { TextButton(onClick = { confirming = false }) { Text("Cancel", color = JColors.TextMuted) } },
+            confirmButton = { TextButton(onClick = { confirming = false; send("") }) { Text("Send", color = JColors.Cyan) } },
+        )
     }
 }
 

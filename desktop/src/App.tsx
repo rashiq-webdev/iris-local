@@ -14,7 +14,7 @@ import Notifications from "./views/Notifications";
 import PhoneScreen from "./views/PhoneScreen";
 import Security from "./views/Security";
 import Settings from "./views/Settings";
-import Models from "./views/Models";
+import AiHub from "./views/AiHub";
 import JarvisCore from "./ui/JarvisCore";
 import { CommandPalette, Icon, openSearch, Sidebar, type Section } from "./nav";
 
@@ -152,7 +152,8 @@ export default function App() {
         </div>
         {section === "tasks" && <Tasks client={client} visible={section === "tasks"} />}
         {section === "developer" && <Developer client={client} status={status} visible={section === "developer"} />}
-        {section === "models" && <Models client={client} />}
+        {/* "models" = the old Models page, now the AI Hub's Brains tab (a saved section still opens the Hub). */}
+        {(section === "ai-hub" || section === "models") && <AiHub client={client} />}
         {section === "jarvis-live" && (
           status?.paused ? <p role="status">Jarvis is paused. Resume Jarvis to call.</p> :
           <Suspense fallback={<p role="status">Opening Jarvis Live…</p>}>

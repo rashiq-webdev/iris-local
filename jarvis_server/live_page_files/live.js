@@ -8,6 +8,7 @@ const endButton = document.getElementById("end");
 const soundButton = document.getElementById("sound");
 const routeButton = document.getElementById("route");
 const routeLabel = document.getElementById("route-label");
+const audioDevice = document.getElementById("audio-device");
 const caption = document.getElementById("caption");
 const lastLine = document.getElementById("last-line");
 const approval = document.getElementById("approval");
@@ -78,9 +79,25 @@ function route(target) {
   }
 }
 
+// Which device the call uses ("headset:<name>", "earpiece", "speaker"), from the app; a Bluetooth headset's
+// microphone and speaker carry the call when one is connected.
+let headset = "";
+
+function device() {
+  try {
+    return app && typeof app.callAudioDevice === "function" ? String(app.callAudioDevice() || "") : "";
+  } catch {
+    return "";
+  }
+}
+
 function showRoute() {
-  routeLabel.textContent = onSpeaker ? "Earpiece" : "Speaker";
+  const now = device();
+  if (!onSpeaker) headset = now.startsWith("headset:") ? now.slice(8) || "Headset" : "";
+  routeLabel.textContent = onSpeaker ? (headset ? "Headset" : "Earpiece") : "Speaker";
   routeButton.setAttribute("aria-pressed", String(onSpeaker));
+  audioDevice.textContent = !onSpeaker && headset ? "Using " + headset : "";
+  audioDevice.hidden = !audioDevice.textContent;
 }
 
 function showMute(muted) {
@@ -100,6 +117,7 @@ function showPhase(value) {
 function tick(call) {
   const seconds = Math.floor((performance.now() - call.started) / 1000);
   duration.textContent = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+  if (app && seconds % 2 === 0) showRoute();  // a headset connected or dropped mid-call
 }
 
 function detach(call, track) {
@@ -125,6 +143,8 @@ function finish(call, message = "") {
   soundButton.hidden = true;
   routeButton.hidden = true;
   route("off");
+  headset = "";
+  audioDevice.hidden = true;
   clearInterval(call.approvals);
   showApproval(null);
   working.hidden = true;

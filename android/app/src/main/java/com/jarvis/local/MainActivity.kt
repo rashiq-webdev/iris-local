@@ -30,6 +30,7 @@ internal object NativeDefault {
 class MainActivity : Activity() {
     companion object {
         private const val SPEECH_REQUEST = 41; private const val FILE_REQUEST = 42; private const val MIRROR_REQUEST = 43
+        private const val BLUETOOTH_REQUEST = 46
 
         /** A tab asked for by this app's own native screens. In memory, never an intent extra: MainActivity is the
          *  exported launcher, so another app could add an extra (e.g. "screen" would start live viewing). */
@@ -135,11 +136,15 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun callAudio(route: String) = runOnUiThread {
                 when (route) {
-                    "earpiece" -> callAudio.start(CallAudio.Route.EARPIECE)
+                    "earpiece" -> { callAudio.start(CallAudio.Route.EARPIECE); askBluetoothForCalls() }
                     "speaker" -> callAudio.start(CallAudio.Route.SPEAKER)
                     else -> callAudio.stop()
                 }
             }
+
+            /** What the call uses now: "headset:<name>", "earpiece", "speaker" or "" (shown on the Live page). */
+            @android.webkit.JavascriptInterface
+            fun callAudioDevice(): String = callAudio.current()
 
             @android.webkit.JavascriptInterface
             fun micInUse(inUse: Boolean) =
@@ -725,8 +730,20 @@ class MainActivity : Activity() {
         ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(action))
     }
 
+    /** A Bluetooth headset is around but Jarvis may not use it yet (Android 12+): ask once per app run, when a Live
+     *  call starts. Without it the WebView's own call audio leaves Bluetooth headsets out. */
+    private fun askBluetoothForCalls() {
+        if (Build.VERSION.SDK_INT < 31 || askedBluetooth || !callAudio.bluetoothNearby()) return
+        if (checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED) return
+        askedBluetooth = true
+        requestPermissions(arrayOf(Manifest.permission.BLUETOOTH_CONNECT), BLUETOOTH_REQUEST)
+    }
+
+    private var askedBluetooth = false
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
+        if (requestCode == BLUETOOTH_REQUEST) callAudio.refresh()  // the headset can be chosen now
         if (Jarvis.deviceKey(this) != null) startPairedListener()
     }
 

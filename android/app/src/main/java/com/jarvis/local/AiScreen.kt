@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,6 +54,7 @@ internal fun AiScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     pcOffline: Boolean = false,
+    onOpenHub: (() -> Unit)? = null,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
@@ -70,7 +72,15 @@ internal fun AiScreen(
             .padding(bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenHeader(title = "AI")
+        ScreenHeader(title = "AI", trailing = onOpenHub?.let { open ->
+            {
+                // The PC's local models (AI Hub, 2026-12-02).
+                SecondaryButton("AI Hub", onClick = open, icon = {
+                    Icon(Icons.Outlined.Memory, contentDescription = null,
+                        modifier = Modifier.size(18.dp))
+                })
+            }
+        })
 
         if (pcOffline) {
             Text(

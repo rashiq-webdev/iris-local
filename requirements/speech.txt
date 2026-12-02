@@ -5,6 +5,8 @@
 # (AGENTS.md). Licences: phonemizer + espeak-ng are GPL-3.0 (downloaded from PyPI on the user's PC, never bundled).
 # Not here: the NVIDIA CUDA libraries (gpu-speech), torch/transformers (only the opt-in, non-commercial Tamil voice)
 # and the desktop wake-word model (CC BY-NC-SA).
+# livekit (Apache-2.0, with WebRTC's BSD audio processing): echo cancellation for the PC microphone.
+aiofiles==25.1.0
 av==18.1.1
 cloudpickle==3.1.3
 ctranslate2==4.9.0
@@ -14,6 +16,7 @@ faster-whisper==1.2.1
 flatbuffers==25.12.19
 joblib==1.6.0
 kokoro-onnx==0.6.1
+livekit==1.2.1
 mpmath==1.3.0
 onnxruntime-gpu==1.23.2
 phonemizer==3.6.0
@@ -22,3 +25,4 @@ sherpa-onnx==2.0.3
 sherpa-onnx-core==2.0.3
 sympy==1.14.0
 tokenizers==0.23.3
+types-protobuf==7.35.1.20261122

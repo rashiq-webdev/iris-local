@@ -157,7 +157,8 @@ class Overlay(
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics).toInt()
 
     private fun create(): Boolean {
-        glow = GlowDrawable(dp(28f).toFloat(), dp(2f).toFloat())
+        // The Stitch look (2026-12-02): navy card, hairline edge with a cyan light travelling round it, Inter.
+        glow = GlowDrawable(dp(16f).toFloat(), dp(1.5f).toFloat())
         val card = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = glow
@@ -167,35 +168,32 @@ class Overlay(
             // completely, so it stopped listening (2026-11-25). ✕ and Stop are the card's only actions.
         }
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        orb = View(context).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF4F86FF.toInt(), 0xFF9B6BFF.toInt(), 0xFFFF6FA8.toInt())).apply { shape = GradientDrawable.OVAL }
-        }
-        header.addView(orb, LinearLayout.LayoutParams(dp(18f), dp(18f)))
+        orb = CoreView(context)  // the Jarvis core, as in the app
+        header.addView(orb, LinearLayout.LayoutParams(dp(22f), dp(22f)))
         header.addView(TextView(context).apply {
-            text = "Jarvis"; setTextColor(0xFFB9C8E6.toInt()); textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+            text = "Jarvis"; setTextColor(TEXT_MUTED); textSize = 14f; typeface = font(R.font.inter_semibold)
             setPadding(dp(10f), 0, dp(10f), 0)
         })
         bars = WaveBars(context)
         header.addView(bars, LinearLayout.LayoutParams(0, dp(22f), 1f))
         header.addView(TextView(context).apply {  // a full finger-sized target (48 dp): small taps missed it
-            text = "✕"; setTextColor(0xFFB9C8E6.toInt()); textSize = 20f; gravity = Gravity.CENTER
+            text = "✕"; setTextColor(TEXT_MUTED); textSize = 18f; gravity = Gravity.CENTER
             minWidth = dp(48f); minHeight = dp(48f)
-            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x1AFFFFFF) }
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(CARD_HIGH) }
             setOnClickListener { dismissed = true; onClosed(); removeNow() }
         }, LinearLayout.LayoutParams(dp(48f), dp(48f)))
         card.addView(header)
 
         youText = TextView(context).apply {
-            setTextColor(Color.WHITE); textSize = 21f; setPadding(0, dp(12f), 0, 0)
+            setTextColor(TEXT); textSize = 21f; setPadding(0, dp(12f), 0, 0); typeface = font(R.font.inter_semibold)
             maxLines = 4; ellipsize = TextUtils.TruncateAt.END
         }
         statusText = TextView(context).apply {
-            setTextColor(0xFF8FB4FF.toInt()); textSize = 14f; setPadding(0, dp(10f), 0, 0)
+            setTextColor(CYAN_SOFT); textSize = 14f; setPadding(0, dp(10f), 0, 0); typeface = font(R.font.inter_medium)
             maxLines = 2; ellipsize = TextUtils.TruncateAt.END
         }
         replyText = TextView(context).apply {
-            setTextColor(0xFFDCE4F2.toInt()); textSize = 16f; setPadding(0, dp(12f), 0, 0)
+            setTextColor(TEXT); textSize = 16f; setPadding(0, dp(12f), 0, 0); typeface = font(R.font.inter_regular)
             maxLines = 8; ellipsize = TextUtils.TruncateAt.END; setLineSpacing(dp(2f).toFloat(), 1f)
         }
         listOf(youText, statusText, replyText).forEach { it.visibility = View.GONE; card.addView(it) }
@@ -205,27 +203,29 @@ class Overlay(
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
             background = GradientDrawable().apply {
-                cornerRadius = dp(16f).toFloat(); setColor(0x22FFB36B); setStroke(dp(1f), 0x88FFB36B.toInt())
+                cornerRadius = dp(12f).toFloat(); setColor(AMBER_TINT); setStroke(dp(1f), AMBER)
             }
         }
         approvalBox.addView(TextView(context).apply {
-            text = "Jarvis needs your OK"; setTextColor(0xFFFFC98F.toInt()); textSize = 13f; typeface = Typeface.DEFAULT_BOLD
+            text = "Jarvis needs your OK"; setTextColor(AMBER); textSize = 13f; typeface = font(R.font.inter_semibold)
         })
         approvalText = TextView(context).apply {
-            setTextColor(Color.WHITE); textSize = 15f; setPadding(0, dp(6f), 0, dp(10f))
+            setTextColor(TEXT); textSize = 15f; setPadding(0, dp(6f), 0, dp(10f)); typeface = font(R.font.inter_regular)
             maxLines = 5; ellipsize = TextUtils.TruncateAt.END
         }
         approvalBox.addView(approvalText)
         val choices = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.END }
-        fun choice(label: String, fill: Int, allow: Boolean) = TextView(context).apply {
-            text = label; setTextColor(Color.WHITE); textSize = 15f; typeface = Typeface.DEFAULT_BOLD
+        fun choice(label: String, fill: Int, ink: Int, allow: Boolean) = TextView(context).apply {
+            text = label; setTextColor(ink); textSize = 15f; typeface = font(R.font.inter_semibold)
             gravity = Gravity.CENTER; minHeight = dp(48f); minWidth = dp(104f)
             setPadding(dp(18f), 0, dp(18f), 0)
-            background = GradientDrawable().apply { cornerRadius = dp(24f).toFloat(); setColor(fill) }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(8f).toFloat(); setColor(fill); if (!allow) setStroke(dp(1f), LINE)
+            }
             setOnClickListener { answerApproval(allow) }
         }
-        choices.addView(choice("Deny", 0x44FFFFFF, false))
-        choices.addView(choice("Allow", 0xFF2E7D4F.toInt(), true),
+        choices.addView(choice("Deny", CARD_HIGH, TEXT, false))
+        choices.addView(choice("Allow", CYAN, ON_CYAN, true),
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
                 .apply { leftMargin = dp(10f) })
         approvalBox.addView(choices)
@@ -233,11 +233,11 @@ class Overlay(
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(12f) })
 
         stopButton = TextView(context).apply {
-            text = "■  Stop"; setTextColor(Color.WHITE); textSize = 14f; typeface = Typeface.DEFAULT_BOLD
+            text = "■  Stop"; setTextColor(TEXT); textSize = 14f; typeface = font(R.font.inter_semibold)
             gravity = Gravity.CENTER
             setPadding(dp(20f), dp(9f), dp(20f), dp(9f))
             background = GradientDrawable().apply {
-                cornerRadius = dp(20f).toFloat(); setColor(0x33FFFFFF); setStroke(dp(1f), 0x66FFFFFF)
+                cornerRadius = dp(8f).toFloat(); setColor(CARD_HIGH); setStroke(dp(1f), LINE)
             }
             visibility = View.GONE
             setOnClickListener { onStop() }
@@ -305,15 +305,14 @@ class Overlay(
             }.start()
     }
 
-    /** A dark card body inside a rounded edge whose blue-violet-pink gradient slowly turns around the card. */
+    /** The navy card inside a hairline edge with a cyan light that slowly travels round it (brighter when busy). */
     private class GlowDrawable(private val radius: Float, private val stroke: Float) : Drawable() {
         var busy = false
         private var angle = 0f
         private val edgePaint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val haloPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xF20B1220.toInt() }
-        private val colors = intArrayOf(0xFF4F86FF.toInt(), 0xFF9B6BFF.toInt(), 0xFFFF6FA8.toInt(),
-            0xFFFFB36B.toInt(), 0xFF4F86FF.toInt())
+        private val bodyPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = CARD_BODY }
+        private val colors = intArrayOf(CYAN, LINE_STRONG, LINE, LINE_STRONG, CYAN_SOFT, CYAN)
         private val matrix = Matrix()
         private var shader: SweepGradient? = null
         private val rect = RectF()
@@ -333,7 +332,7 @@ class Overlay(
             matrix.setRotate(angle, b.exactCenterX(), b.exactCenterY())
             shader?.setLocalMatrix(matrix)
             rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
-            haloPaint.alpha = if (busy) 120 else 60  // the edge glows brighter while Jarvis works
+            haloPaint.alpha = if (busy) 70 else 25  // the edge glows a little brighter while Jarvis works
             canvas.drawRoundRect(rect, radius, radius, haloPaint)
             rect.inset(stroke, stroke)
             canvas.drawRoundRect(rect, radius - stroke, radius - stroke, bodyPaint)
@@ -355,8 +354,7 @@ class Overlay(
         private var level = 0f
         private var phase = 0f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val colors = intArrayOf(0xFF4F86FF.toInt(), 0xFF7A78FF.toInt(), 0xFF9B6BFF.toInt(),
-            0xFFCB6DD6.toInt(), 0xFFFF6FA8.toInt())
+        private val colors = intArrayOf(CYAN, 0xFF5CC9F9.toInt(), CYAN_SOFT, 0xFF5CC9F9.toInt(), CYAN)
         private val shape = floatArrayOf(0.55f, 0.85f, 1f, 0.8f, 0.5f)
 
         fun tick() {
@@ -391,5 +389,40 @@ class Overlay(
             const val SPEAKING = 2
             @Suppress("unused") private const val TWO_PI = (2 * PI).toFloat()
         }
+    }
+
+    /** The Jarvis core (as JarvisCore in the app): a soft disc, a cyan ring and a dot. */
+    private class CoreView(context: Context) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        override fun onDraw(canvas: Canvas) {
+            val r = min(width, height) / 2f
+            val cx = width / 2f
+            val cy = height / 2f
+            paint.style = Paint.Style.FILL; paint.color = CYAN_TINT
+            canvas.drawCircle(cx, cy, r, paint)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = r * 0.14f; paint.color = CYAN
+            canvas.drawCircle(cx, cy, r * 0.78f, paint)
+            paint.style = Paint.Style.FILL
+            canvas.drawCircle(cx, cy, r * 0.30f, paint)
+        }
+    }
+
+    private fun font(id: Int): Typeface =
+        androidx.core.content.res.ResourcesCompat.getFont(context, id) ?: Typeface.DEFAULT_BOLD
+
+    private companion object {
+        // The redesign's palette (JColors in JarvisDesign.kt), as ints for these classic views.
+        val CARD_BODY = 0xF5121A2B.toInt()
+        val CARD_HIGH = 0xFF19202E.toInt()
+        val LINE = 0xFF1F2A40.toInt()
+        val LINE_STRONG = 0xFF2D3B59.toInt()
+        val TEXT = 0xFFDCE2F6.toInt()
+        val TEXT_MUTED = 0xFFBDC8D1.toInt()
+        val CYAN = 0xFF38BDF8.toInt()
+        val CYAN_SOFT = 0xFF8ED5FF.toInt()
+        val CYAN_TINT = 0x2638BDF8
+        val ON_CYAN = 0xFF04202F.toInt()
+        val AMBER = 0xFFF5B942.toInt()
+        val AMBER_TINT = 0x1FF5B942
     }
 }

@@ -518,6 +518,10 @@ async def session(request):
         # The phone reached Jarvis over HTTPS (Tailscale Serve): its WebView can't open ws:// from an HTTPS page, so
         # signalling goes through Jarvis's own address (jarvis_server/live_relay.py); audio still goes to LiveKit.
         result = {**result, "url": f"wss://{host}/livekit"}
+    elif desktop:
+        # Jarvis Desktop runs on this PC: LiveKit always listens on 127.0.0.1 (livekit_server bind_addresses), and
+        # that is the one LiveKit address the app's content policy allows (src-tauri/tauri.conf.json, 2026-12-02).
+        result = {**result, "url": "ws://127.0.0.1:7880"}
     return JSONResponse(result, headers={"Cache-Control": "no-store"})
 
 

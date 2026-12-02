@@ -18,6 +18,9 @@ internal data class ActivityState(
         val state: String,       // "working", "needs_you", "idle" or "quiet"
         val doing: String?,      // working: the current step; otherwise what it waits for
         val updated: String?,
+        /** The PC's id for it, sent back when the owner messages the session (never shown). Null: can't message. */
+        val id: String? = null,
+        val kind: String = "claude",  // "claude" or "codex": which send endpoint
     ) {
         val needsYou: Boolean get() = state == "needs_you"
         val working: Boolean get() = state == "working"
@@ -79,7 +82,7 @@ internal object ActivityModel {
                 activityPreview(notification.opt("message"), 160),
             )
         }
-        val sessions = status?.optJSONArray("claude_code").objects().map { session ->
+        val sessions = (status?.optJSONArray("claude_code").objects().map { session ->
             val state = (session.opt("state") as? String).orEmpty().ifBlank { "idle" }
             val tool = activityPreview(session.opt("tool"), 32)
             val detail = activityPreview(session.opt("detail"), 120)
@@ -95,10 +98,30 @@ internal object ActivityModel {
                 updated = (session.opt("seconds_ago") as? Number)?.let {
                     relativeTime(nowEpochSeconds - it.toDouble(), nowEpochSeconds)
                 },
+                id = sessionId(session.opt("session")),
             )
-        }.sortedBy { listOf("needs_you", "working", "quiet", "idle").indexOf(it.state).let { i -> if (i < 0) 4 else i } }
+        } + status?.optJSONArray("codex").objects().map { session ->
+            // Codex sessions on the PC (owner, 2026-12-02: messaging Claude and Codex was missing in the new design).
+            val state = (session.opt("state") as? String).orEmpty().let { if (it == "unknown" || it.isBlank()) "idle" else it }
+            ActivityState.Session(
+                name = "Codex · " + (activityPreview(session.opt("project"), 40) ?: "session"),
+                project = activityPreview(session.opt("model"), 40),
+                state = state,
+                doing = when (state) {
+                    "working" -> activityPreview(session.opt("step"), 120)
+                    "needs_you" -> activityPreview(session.opt("needs"), 120)
+                    else -> activityPreview(session.opt("request"), 120)
+                },
+                updated = null,
+                id = sessionId(session.opt("session")),
+                kind = "codex",
+            )
+        }).sortedBy { listOf("needs_you", "working", "quiet", "idle").indexOf(it.state).let { i -> if (i < 0) 4 else i } }
         return ActivityState(taskRows, steps, notifications, sessions)
     }
+
+    private fun sessionId(value: Any?): String? =
+        (value as? String)?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9_.-]{1,80}")) }
 
     private fun stateLabel(state: String): String = state.takeIf { it.matches(Regex("[a-z_]{1,40}")) }
         ?.replace('_', ' ')?.trim()?.takeIf { it.isNotEmpty() }

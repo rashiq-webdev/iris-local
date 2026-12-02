@@ -112,7 +112,8 @@ def main(device):
     deadline.daemon = True
     deadline.start()
     try:
-        notice = Notice(device, message="Your phone ({name}) is talking through this PC's speakers", button="Stop")
+        notice = Notice(device, message="Your phone ({name}) is talking through this PC's speakers", button="Stop",
+                        corner="right")  # the PC microphone's notice is top-left: both can be on at once
     except Exception:  # noqa: BLE001 - the notice is required
         return 21
     listen(notice, start)

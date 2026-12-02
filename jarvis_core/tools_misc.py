@@ -832,69 +832,33 @@ def unload_model(model):
     return {"ok": True, "unloaded": model}
 
 
-# Downloading a model (launch brief B4): only the models the hardware advice can recommend, one at a time, in the
-# background; the Models page polls pull_status().
-_pull_lock = threading.Lock()
-_pull = {"model": None, "running": False, "status": "idle", "completed": 0, "total": 0, "error": None}
-
-
+# Downloading a model: the AI Hub's download manager (jarvis_core/model_downloads.py, 2026-12-02) - only models in
+# Jarvis's catalog, confirmed, one at a time, with progress, speed, cancel and a disk-space check. These keep the
+# original API (/api/v1/models/install and the Models page).
 def installable_models():
-    from . import hardware
+    from . import model_catalog
 
-    return sorted({tier["model"] for tier in hardware.TIERS.values()})
+    return sorted(entry["engines"]["ollama"]["tag"] for entry in model_catalog.models() if "ollama" in entry["engines"])
 
 
 def pull_status():
-    with _pull_lock:
-        return dict(_pull)
+    from . import model_downloads
+
+    return model_downloads.status()
 
 
 def start_pull(model):
-    """Start downloading `model` (one of installable_models()). ValueError if it isn't one; RuntimeError if a
-    download is already running."""
-    if model not in installable_models():
-        raise ValueError("Jarvis only installs the models it recommends.")
-    with _pull_lock:
-        if _pull["running"]:
-            raise RuntimeError(f"Already downloading {_pull['model']}.")
-        _pull.update(model=model, running=True, status="starting", completed=0, total=0, error=None)
-    try:
-        threading.Thread(target=_run_pull, args=(model,), daemon=True, name="ollama-pull").start()
-    except Exception as error:  # noqa: BLE001
-        with _pull_lock:
-            _pull.update(running=False, status="failed", error=str(error)[:200] or type(error).__name__)
-    return pull_status()
-
-
-def _run_pull(model):
+    """Start downloading `model` (a catalog id or tag). ValueError if it isn't in the catalog; RuntimeError if a
+    download is running, the disk is too full or Ollama isn't answering. The caller has confirmed it (the
+    models.install rule requires confirmed: true)."""
     import httpx
 
-    finished = False
+    from . import model_downloads
+
     try:
-        # The read timeout is per chunk: Ollama sends progress lines every few seconds while it downloads.
-        with httpx.Client(base_url=ENDPOINT, timeout=httpx.Timeout(120, connect=3), trust_env=False) as client:
-            with client.stream("POST", "/api/pull", json={"model": model, "stream": True}) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if not line.strip():
-                        continue
-                    item = json.loads(line)
-                    if item.get("error"):
-                        raise RuntimeError(str(item["error"]))
-                    finished = finished or item.get("status") == "success"
-                    with _pull_lock:
-                        _pull["status"] = str(item.get("status", ""))[:80]
-                        # Progress is per layer; steps without a size (verifying, writing) show their name instead.
-                        known = isinstance(item.get("total"), int) and item["total"] > 0
-                        _pull["total"] = item["total"] if known else 0
-                        _pull["completed"] = int(item.get("completed") or 0) if known else 0
-        if not finished:
-            raise RuntimeError("Ollama stopped before the download finished.")
-        with _pull_lock:
-            _pull.update(running=False, status="done")
-    except Exception as error:  # noqa: BLE001
-        with _pull_lock:
-            _pull.update(running=False, status="failed", error=str(error)[:200] or type(error).__name__)
+        return model_downloads.start(model, confirmed=True)
+    except httpx.HTTPError as error:
+        raise RuntimeError("The local model server isn't answering.") from error
 
 
 def grab_screen():

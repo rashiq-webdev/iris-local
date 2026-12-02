@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { setTheme, THEMES } from "./theme";
 
 export type Section =
-  | "overview" | "chat" | "jarvis-live" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "tasks" | "developer"
+  | "overview" | "chat" | "jarvis-live" | "ai-hub" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "tasks" | "developer"
   | "security" | "settings";
 
 export interface SectionInfo {
@@ -19,7 +19,7 @@ export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = 
   { id: "intelligence", label: "Intelligence", sections: [
     { id: "chat", label: "Chat", icon: "M3 4h14v10H8l-5 4zM10 17h6l5 4V8", keywords: "ask talk voice live call assistant" },
     { id: "jarvis-live", label: "Jarvis Live (preview)", icon: "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4", keywords: "jarvis live voice call talk conversation livekit" },
-    { id: "models", label: "Models", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5", keywords: "brain ollama cloud claude colibri gpu" },
+    { id: "ai-hub", label: "AI Hub", icon: "M7 7h10v10H7zM9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4", keywords: "models brains download local ollama hardware gpu recommend free qwen gemma colibri cloud unload" },
     { id: "memory", label: "Memory", icon: "M6 4h12v16l-6-4-6 4z", keywords: "notes remember preferences search" },
   ] },
   { id: "connect", label: "Connect", sections: [

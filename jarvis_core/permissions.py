@@ -96,7 +96,8 @@ ACTIONS = {
     "settings.keys": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     "devices.revoke": Rule(while_paused=True),
     "models.unload": Rule(while_paused=True),
-    "models.select": Rule(this_pc_only=True),  # the everyday local model, or warming one up (b03)
+    # The everyday local model, or warming one up (b03): this PC, or a paired phone with the "models" grant.
+    "models.select": Rule(capability="models"),
     # Keyboard/mouse sharing (C11): started only on this PC, never in safe mode; stopping is always allowed.
     "connect.input.start": Rule(this_pc_only=True, in_safe_mode=False),
     "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
@@ -113,6 +114,12 @@ ACTIONS = {
     "connect.audio.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     "connect.input.stop": Rule(while_paused=True),
     "models.install": Rule(this_pc_only=True, confirm=True),
+    # AI Hub (2026-12-02): downloads and deletions only from this PC; starting a download or deleting is confirmed
+    # on the screen (cancelling isn't). Phones get these later with their own grant.
+    # AI Hub downloads and deletions: this PC, or a paired phone with the "models" grant (off by default).
+    "models.download": Rule(capability="models", confirm=lambda data: data.get("action") in ("start", "retry"),
+                            while_paused=lambda data: data.get("action") == "cancel"),  # stopping always works
+    "models.delete": Rule(capability="models", confirm=True),
     "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
                         while_paused=lambda data: data.get("action") == "stop"),
     "voice.enroll": Rule(capability="assistant"),
@@ -190,6 +197,7 @@ ROUTES = {
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
+    "/api/v1/ai-hub/downloads": "models.download", "/api/v1/ai-hub/models/delete": "models.delete",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",

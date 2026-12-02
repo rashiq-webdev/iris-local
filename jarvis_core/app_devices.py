@@ -75,6 +75,7 @@ CAPABILITIES = {
     "pc_speak": "Talk through this PC's speakers",                      # off by default (owner, 2026-12-01)
     "extended_display": "Use this device as an extended display",       # C12 (preview, routes not registered yet)
     "continuity": "Send links, text and files; ring the phone; media controls",
+    "models": "Download, delete and switch AI models on the PC",       # AI Hub on the phone; off by default
 }
 # What the phone app could do before Connect: devices paired earlier (no "grants" yet) and new pairings get this.
 DEFAULT_GRANTS = ("assistant", "screen.view", "screen.input", "agents", "pc.power")

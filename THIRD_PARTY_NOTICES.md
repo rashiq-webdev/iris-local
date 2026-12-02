@@ -560,6 +560,7 @@ Installed on the user's machine (by scripts/setup.ps1 today), never bundled in a
 
 | Package | Version | Licence |
 |---|---|---|
+| aiofiles | 25.1.0 | Apache Software License |
 | aiohappyeyeballs | 2.7.1 | Python Software Foundation License |
 | aiohttp | 3.14.5 | Apache-2.0 AND MIT |
 | aiosignal | 1.4.0 | Apache Software License |
@@ -610,6 +611,7 @@ Installed on the user's machine (by scripts/setup.ps1 today), never bundled in a
 | jiter | 0.19.0 | MIT |
 | joblib | 1.6.0 | BSD-3-Clause |
 | kokoro-onnx | 0.6.1 | see the package |
+| livekit | 1.2.1 | Apache-2.0 |
 | lxml | 6.1.3 | BSD-3-Clause |
 | markdown-it-py | 4.3.0 | MIT License |
 | MarkupSafe | 3.0.3 | BSD-3-Clause |
@@ -685,6 +687,7 @@ Installed on the user's machine (by scripts/setup.ps1 today), never bundled in a
 | transformers | 5.24.0 | Apache 2.0 License |
 | truststore | 0.10.5 | MIT |
 | typer | 0.29.2 | MIT |
+| types-protobuf | 7.35.1.20261122 | Apache-2.0 |
 | typing-inspection | 0.4.5 | MIT |
 | typing_extensions | 4.16.0 | PSF-2.0 |
 | tzdata | 2026.6 | Apache-2.0 |

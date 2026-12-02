@@ -147,7 +147,8 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
 
         self.addAsyncCleanup(cleanup)
         for _ in range(audio_stream.WINDOW):
-            await asyncio.wait_for(self.phone.frames.get(), 2)
+            # 5 s ceiling: under a full-suite load the first frames sometimes took over 2 s (2026-12-02).
+            await asyncio.wait_for(self.phone.frames.get(), 5)
         self.spawn.assert_called_once_with(microphone="Kitchen phone")
         return task
 
@@ -158,7 +159,7 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(other.code, 1013)
         self.spawn.assert_called_once()
         self.device["grants"] = ["pc_audio"]
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertTrue(self.worker.closed)
         self.assertEqual(self.phone.reason, mic.GRANT)
         events = [c.args for c in self.audit.call_args_list if c.args[0] == "connect_mic"]
@@ -172,50 +173,52 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
     async def test_pc_stop_ends_stalled_phone(self):
         task = await self.listening()
         self.worker.process.returncode = 20
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.reason, "Stopped at the PC.")
         self.assertTrue(self.worker.closed)
 
     async def test_thirty_minute_cap(self):
         self.assertEqual(audio_stream.MIC_LIMIT_SECONDS, 30 * 60)
-        with patch.object(audio_stream, "MIC_LIMIT_SECONDS", 0.5):
+        # 1.5 s, not 0.5: the cap runs from the start, and on a busy PC the first frames took longer than 0.5 s, so the
+        # cap ended the session before listening() had its frames (a test race, seen 2026-12-02).
+        with patch.object(audio_stream, "MIC_LIMIT_SECONDS", 1.5):
             task = await self.listening()
-            await asyncio.wait_for(task, 2)
+            await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.reason, mic.LIMIT)
         self.assertTrue(self.worker.closed)
 
     async def test_emergency_stop_while_streaming(self):
         task = await self.listening()
         self.paused.return_value = True
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.reason, "Jarvis is paused.")
         self.assertTrue(self.worker.closed)
 
     async def test_disconnect_closes_worker(self):
         task = await self.listening()
         self.phone.incoming.put_nowait({"type": "websocket.disconnect"})
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertTrue(self.worker.closed)
         self.assertEqual(self.phone.reason, "Phone disconnected.")
 
     async def test_switch_removal_while_stalled(self):
         task = await self.listening()
         self.settings["connect_pc_mic"] = False
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.reason, mic.SWITCH)
         self.assertTrue(self.worker.closed)
 
     async def test_lock_while_stalled(self):
         task = await self.listening()
         self.locked.return_value = True
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.code, 4403)
         self.assertTrue(self.worker.closed)
 
     async def test_privacy_mode_while_stalled(self):
         task = await self.listening()
         self.privacy.return_value = {"on": True}
-        await asyncio.wait_for(task, 2)
+        await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.reason, "Privacy Mode is on.")
         self.assertTrue(self.worker.closed)
 

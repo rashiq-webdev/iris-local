@@ -110,4 +110,21 @@ class ActivityModelTest {
         assertEquals(ActivityState(emptyList(), emptyList(), emptyList()),
             ActivityModel.parse(JSONObject(), JSONObject(), 1_001))
     }
+
+    @Test
+    fun sessionsCarryTheirIdAndCodexRowsAreListed() {
+        val status = JSONObject("""{"claude_code":[
+            {"name":"jarvis","project":"local-jarvis","state":"idle","session":"0b5a-41c2-9e7f","seconds_ago":5},
+            {"name":"odd","project":"x","state":"idle","session":"bad id; rm"}],
+          "codex":[{"session":"019a7c3e-aaaa-bbbb","project":"desktop","state":"working","step":"Running tests",
+            "model":"gpt-6.2-sol","account":"me"}]}""")
+        val sessions = ActivityModel.parse(null, status, 10_000).sessions
+        val codex = sessions.first { it.kind == "codex" }
+        assertEquals("Codex · desktop", codex.name)
+        assertEquals("019a7c3e-aaaa-bbbb", codex.id)
+        assertEquals("Running tests", codex.doing)
+        assertEquals("working", sessions[0].state)  // working first
+        assertEquals("0b5a-41c2-9e7f", sessions.first { it.name == "jarvis" }.id)
+        assertEquals(null, sessions.first { it.name == "odd" }.id)  // never sent back as-is
+    }
 }

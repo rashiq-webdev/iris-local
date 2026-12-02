@@ -3,6 +3,7 @@
 # onnxruntime-gpu (see AGENTS.md):
 #   python -m pip install --no-deps -r requirements.lock --extra-index-url https://download.pytorch.org/whl/cpu
 # Check an existing venv against it:  python scripts/check_lock.py
+aiofiles==25.1.0
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.5
 aiosignal==1.4.0
@@ -53,6 +54,7 @@ Jinja2==3.1.6
 jiter==0.19.0
 joblib==1.6.0
 kokoro-onnx==0.6.1
+livekit==1.2.1
 lxml==6.1.3
 markdown-it-py==4.3.0
 MarkupSafe==3.0.3
@@ -128,6 +130,7 @@ tqdm==4.70.1
 transformers==5.24.0
 truststore==0.10.5
 typer==0.29.2
+types-protobuf==7.35.1.20261122
 typing-inspection==0.4.5
 typing_extensions==4.16.0
 tzdata==2026.6
