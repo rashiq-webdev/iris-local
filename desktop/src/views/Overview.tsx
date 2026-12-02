@@ -1,8 +1,10 @@
+import "./Overview.css";
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
-import type { Section } from "../nav";
+import { Icon, openSearch, type Section } from "../nav";
 import type { ConnectDevice, Status, Step } from "../types";
 import { confirmAsk } from "../ui/ask";
+import JarvisCore from "../ui/JarvisCore";
 
 const KEYS_NOTE_DISMISSED = "jarvis.keysNoteDismissed";
 
@@ -13,7 +15,7 @@ function stepText(step: Step): string {
   return JSON.stringify(step).slice(0, 140);
 }
 
-/** Recent steps with repeats in a row merged ("live screen view ×6"), newest last. */
+/** Consecutive repeats share one row. The newest step is last. */
 export function mergeSteps(texts: string[], limit = 10): { text: string; count: number }[] {
   const merged: { text: string; count: number }[] = [];
   for (const text of texts) {
@@ -24,30 +26,39 @@ export function mergeSteps(texts: string[], limit = 10): { text: string; count: 
   return merged.slice(-limit);
 }
 
+function reading(value: unknown): number | null {
+  if (typeof value !== "number" && !(typeof value === "string" && value.trim())) return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? number : null;
+}
+
 function Meter({ label, value, detail }: { label: string; value: number | null; detail: string }) {
-  const pct = value === null || Number.isNaN(value) ? null : Math.max(0, Math.min(100, value));
+  const number = reading(value);
+  const pct = number === null ? null : Math.max(0, Math.min(100, number));
   return (
-    <div className="meter">
-      <div className="meter-head">
+    <div className="ov-meter">
+      <div className="ov-reading">
         <span>{label}</span>
         <strong>{pct === null ? "—" : `${Math.round(pct)}%`}</strong>
       </div>
-      <div className="bar" role="meter" aria-valuenow={pct ?? 0} aria-valuemin={0} aria-valuemax={100}>
-        <div className={pct !== null && pct > 85 ? "fill hot" : "fill"} style={{ width: `${pct ?? 0}%` }} />
+      <div className="ov-track" role="meter" aria-label={label} aria-valuenow={pct ?? 0}
+           aria-valuetext={pct === null ? "Unavailable" : `${Math.round(pct)}%`} aria-valuemin={0} aria-valuemax={100}>
+        {pct !== null && (
+          <div className={pct > 85 ? "ov-fill ov-hot" : "ov-fill"} style={{ width: `${pct}%` }} />
+        )}
       </div>
-      <span className="muted small">{detail}</span>
+      {detail && <div className="ov-meter-detail">{detail}</div>}
     </div>
   );
 }
 
-/** One paired device at a glance: online and how, battery. Opens My devices. */
 function DeviceChip({ device, onOpen }: { device: ConnectDevice; onOpen: () => void }) {
   const battery = device.status?.battery;
   return (
-    <button className="device-chip" onClick={onOpen} title={`Open ${device.name} in My devices`}>
-      <span className={device.online ? "dot on" : "dot"} aria-hidden="true" />
-      <span className="device-name">{device.name}</span>
-      <span className="muted small">
+    <button className="ov-device" onClick={onOpen} title={`Open ${device.name} in My devices`}>
+      <span className={device.online ? "ov-dot ov-online" : "ov-dot"} aria-hidden="true" />
+      <span className="ov-device-name">{device.name}</span>
+      <span className="ov-device-detail">
         {device.online ? `online${device.transport ? ` · ${device.transport}` : ""}` : "offline"}
         {battery != null ? ` · ${battery}%${device.status?.charging ? " charging" : ""}` : ""}
       </span>
@@ -121,149 +132,182 @@ export default function Overview({ client, status, onOpen }: {
     }
   }
 
-  if (!status) return <p className="muted">Waiting for Jarvis…</p>;
+  if (!status) return <p className="ov-wait">Waiting for Jarvis…</p>;
+
   const system = status.pc?.system;
   const gpu = system?.gpu?.[0];
   const disk = system?.disks?.find((item) => item.drive.toUpperCase().startsWith("C")) ?? system?.disks?.[0];
   const sessions = status.claude_code ?? [];
+  const state = status.paused ? "Paused" : status.busy ? "Working" : "Ready";
+  const pending = status.pending;
+  const gpuUsed = reading(gpu?.vram_used_mib);
+  const gpuTotal = reading(gpu?.vram_total_mib);
+  const temperature = reading(gpu?.temperature_c);
+  const gpuPct = gpuUsed !== null && gpuTotal !== null && gpuTotal > 0 ? gpuUsed / gpuTotal * 100 : null;
 
   return (
-    <div className="overview">
-      <header className="topbar">
-        <div>
-          <h1>{status.paused ? "Paused" : status.busy ? "Working" : "Ready"}</h1>
-          <p className="muted">
-            {status.busy && status.request ? status.request : status.last_reply ? `Last: ${status.last_reply.slice(0, 160)}` : "Nothing running."}
-          </p>
+    <div className="ov-page">
+      <div className="ov-heading">
+        <h1>Overview</h1>
+        <div className="ov-chips">
+          <span className={`ov-chip ov-${state.toLowerCase()}`}>
+            <span className="ov-dot" aria-hidden="true" />{state}
+          </span>
+          <span className="ov-chip">{status.cloud?.on ? `Cloud: ${status.cloud.label ?? "on"}` : "Local brain"}</span>
+          <span className="ov-chip">{status.mode} mode</span>
+          {status.locked && <span className="ov-chip ov-paused">PC locked</span>}
         </div>
-        <div className="badges">
-          <span className="badge">{status.mode} mode</span>
-          <span className="badge">{status.cloud?.on ? `Cloud: ${status.cloud.label ?? "on"}` : "Local brain"}</span>
-          {status.locked && <span className="badge warn">PC locked</span>}
-          <button
-            className="danger"
-            disabled={busy || status.paused}
-            onClick={async () => {
-              if (await confirmAsk("Emergency stop: stop everything Jarvis is doing and pause it?", { title: "Emergency stop", action: "Stop everything", danger: true })) void act(() => client.stop());
-            }}
-          >
-            Stop
-          </button>
-        </div>
-      </header>
+        <button className="ov-stop" aria-label="Stop" title="Emergency stop" disabled={busy || status.paused}
+                onClick={async () => {
+                  if (await confirmAsk("Emergency stop: stop everything Jarvis is doing and pause it?", {
+                    title: "Emergency stop", action: "Stop everything", danger: true,
+                  })) void act(() => client.stop());
+                }}>
+          <Icon path="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0zM9 9h6v6H9z" />
+          Emergency stop
+        </button>
+        <p className="ov-context">
+          {status.busy && status.request ? status.request : status.last_reply ? `Last: ${status.last_reply.slice(0, 160)}` : "Nothing running."}
+        </p>
+      </div>
 
-      {status.pending && (
-        <section className="card approval" aria-live="assertive">
-          <h2>Jarvis is asking first</h2>
-          <pre className="summary">{status.pending.summary}</pre>
-          <div className="row">
-            <button className="primary" disabled={busy} onClick={() => void act(() => client.approve(status.pending!.id, true))}>
+      <section className="ov-prompt">
+        <button className="ov-ask" onClick={() => open("chat")} aria-label="Ask Jarvis">
+          <JarvisCore />
+          {/* Looks like the Stitch input; opens Chat, where the conversation happens (2026-12-01). */}
+          <span className="ov-placeholder">Ask Jarvis or type a command…</span>
+          <span className="ov-mic" aria-hidden="true">
+            <Icon path="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
+          </span>
+          <span className="ov-enter" aria-hidden="true">
+            Enter <Icon path="M20 5v8H5m5-5-5 5 5 5" />
+          </span>
+        </button>
+        <div className="ov-shortcuts">
+          <h2>Quick actions</h2>
+          <button onClick={() => open("devices")}>Pair a device</button>
+          <button onClick={() => open("devices")}>Privacy Mode</button>
+          <button onClick={() => open("files")}>Send a file</button>
+          <button onClick={openSearch} aria-label="Search Ctrl K">Search <kbd>Ctrl+K</kbd></button>
+        </div>
+      </section>
+
+      {pending && (
+        <section className="ov-approval" aria-live="assertive">
+          <span className="ov-shield">
+            <Icon path="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zm-4 8 3 3 5-6" />
+          </span>
+          <div className="ov-proposal">
+            <h2>Needs your OK</h2>
+            <pre>{pending.summary}</pre>
+          </div>
+          <div className="ov-decisions">
+            <button disabled={busy} onClick={() => void act(() => client.approve(pending.id, false))}>Deny</button>
+            <button className="primary" disabled={busy} onClick={() => void act(() => client.approve(pending.id, true))}>
               Allow once
-            </button>
-            <button disabled={busy} onClick={() => void act(() => client.approve(status.pending!.id, false))}>
-              Deny
             </button>
           </div>
         </section>
       )}
-      {error && <p className="error">{error}</p>}
+      {error && <p className="ov-error" role="alert">{error}</p>}
+
+      <div className="ov-grid">
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h2><Icon path="M12 16H3V5h15v3M8 16v3m-4 0h8m3-8h6v10h-6z" />Your devices</h2>
+            <button className="ov-link" onClick={() => open("devices")}>Manage</button>
+          </div>
+          <div className="ov-body">
+            {devices === null ? (
+              <p className="ov-empty">Loading…</p>
+            ) : devices.length === 0 ? (
+              <p className="ov-empty">No phone or tablet paired yet. <button className="ov-link" onClick={() => open("devices")}>Pair one</button></p>
+            ) : (
+              <div className="ov-devices">
+                {devices.map((device) => <DeviceChip key={device.id} device={device} onOpen={() => open("devices")} />)}
+              </div>
+            )}
+          </div>
+        </section>
+
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h2><Icon path="M4 7h16v13H4zm8-4v4m-5 6h1m8 0h1m-8 4h6" />Claude Code</h2>
+            {sessions.length > 0 && <span className="ov-count">{sessions.length} open</span>}
+          </div>
+          <div className="ov-body">
+            {sessions.length === 0 ? (
+              <p className="ov-empty">No sessions open.</p>
+            ) : (
+              <ul className="ov-sessions">
+                {sessions.map((row) => (
+                  <li key={row.session_id}>
+                    <strong>{row.name || row.folder?.split(/[\\/]/).pop() || row.session_id.slice(0, 8)}</strong>
+                    <span className="ov-state" data-state={row.state}>{row.state}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h2><Icon path="M3 10a9 9 0 1 1 1 7M3 4v6h6m3-3v5l4 3" />Activity</h2>
+          </div>
+          <div className="ov-body">
+            {status.steps.length === 0 ? (
+              <p className="ov-empty">No steps yet.</p>
+            ) : (
+              <ol className="ov-feed" role="list">
+                {mergeSteps(status.steps.map(stepText)).map((item, index) => (
+                  <li key={index}>
+                    <Icon path="M4 7h10M4 12h16M4 17h12" />
+                    <span>{item.text}{item.count > 1 && <span className="ov-repeat"> ×{item.count}</span>}</span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </section>
+
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h2><Icon path="M3 4h18v13H3zm5 9 3-5 2 4 3-3m-4 8v3m-4 0h8" />This PC</h2>
+          </div>
+          <div className="ov-body">
+            {!system ? (
+              <p className="ov-empty">Measuring…</p>
+            ) : system.error ? (
+              <p className="ov-error">{system.error}</p>
+            ) : (
+              <div className="ov-meters">
+                <Meter label="CPU" value={system.cpu_percent ?? null}
+                       detail={system.uptime_hours != null ? `up ${Math.round(system.uptime_hours)} h` : ""} />
+                <Meter label="Memory" value={system.ram_percent ?? null}
+                       detail={system.ram_used_gib != null && system.ram_total_gib != null
+                         ? `${system.ram_used_gib.toFixed(1)} of ${system.ram_total_gib.toFixed(0)} GB` : ""} />
+                {gpu && (
+                  <Meter label={temperature === null ? "GPU" : `GPU · ${temperature}°C`} value={gpuPct}
+                         detail={gpuUsed !== null && gpuTotal !== null
+                           ? `${Math.round(gpuUsed / 1024)} of ${Math.round(gpuTotal / 1024)} GB video memory` : ""} />
+                )}
+                {disk && <Meter label={`Disk ${disk.drive}`} value={disk.used_percent} detail={`${disk.free_gib.toFixed(0)} GB free`} />}
+              </div>
+            )}
+          </div>
+        </section>
+      </div>
 
       {noStoredKeys && !keysNoteDismissed && (
-        <section className="card" aria-label="Optional API keys">
+        <section className="ov-keys" aria-label="Optional API keys">
           <p>Jarvis works fully on this PC, no account or key needed. Want a cloud brain? Add your own key in Settings.</p>
-          <div className="row">
+          <div className="ov-decisions">
             {onOpen && <button onClick={() => open("settings")}>Open Settings</button>}
             <button onClick={dismissKeysNote}>Dismiss</button>
           </div>
         </section>
       )}
-
-      <div className="grid two">
-        <section className="card">
-          <div className="row spread">
-            <h2>Your devices</h2>
-            <button className="small-button" onClick={() => open("devices")}>Manage</button>
-          </div>
-          {devices === null ? (
-            <p className="muted small">Loading…</p>
-          ) : devices.length === 0 ? (
-            <p className="muted small">No phone or tablet paired yet. <button className="link-button" onClick={() => open("devices")}>Pair one</button></p>
-          ) : (
-            <div className="device-strip">
-              {devices.map((device) => <DeviceChip key={device.id} device={device} onOpen={() => open("devices")} />)}
-            </div>
-          )}
-        </section>
-        <section className="card">
-          <h2>Quick actions</h2>
-          <div className="quick-actions">
-            <button onClick={() => open("chat")}>Ask Jarvis</button>
-            <button onClick={() => open("devices")}>Pair a device</button>
-            <button onClick={() => open("devices")}>Privacy Mode</button>
-            <button onClick={() => open("files")}>Send a file</button>
-            <button onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}>
-              Search <kbd>Ctrl K</kbd>
-            </button>
-          </div>
-        </section>
-      </div>
-
-      <div className="grid">
-        <section className="card">
-          <h2>Activity</h2>
-          {status.steps.length === 0 ? (
-            <p className="muted">No steps yet.</p>
-          ) : (
-            <ol className="steps">
-              {mergeSteps(status.steps.map(stepText)).map((item, index) => (
-                <li key={index}>{item.text}{item.count > 1 && <span className="muted small"> ×{item.count}</span>}</li>
-              ))}
-            </ol>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>This PC</h2>
-          {!system ? (
-            <p className="muted">Measuring…</p>
-          ) : system.error ? (
-            <p className="error">{system.error}</p>
-          ) : (
-            <div className="meters">
-              <Meter label="CPU" value={system.cpu_percent ?? null} detail={system.uptime_hours ? `up ${Math.round(system.uptime_hours)} h` : ""} />
-              <Meter
-                label="Memory"
-                value={system.ram_percent ?? null}
-                detail={system.ram_used_gib ? `${system.ram_used_gib.toFixed(1)} of ${system.ram_total_gib?.toFixed(0)} GB` : ""}
-              />
-              {gpu && (
-                <Meter
-                  label={`GPU · ${gpu.temperature_c}°C`}
-                  value={(Number(gpu.vram_used_mib) / Number(gpu.vram_total_mib)) * 100}
-                  detail={`${Math.round(Number(gpu.vram_used_mib) / 1024)} of ${Math.round(Number(gpu.vram_total_mib) / 1024)} GB video memory`}
-                />
-              )}
-              {disk && <Meter label={`Disk ${disk.drive}`} value={disk.used_percent} detail={`${disk.free_gib.toFixed(0)} GB free`} />}
-            </div>
-          )}
-        </section>
-
-        <section className="card">
-          <h2>Claude Code</h2>
-          {sessions.length === 0 ? (
-            <p className="muted">No sessions open.</p>
-          ) : (
-            <ul className="sessions">
-              {sessions.map((row) => (
-                <li key={row.session_id}>
-                  <strong>{row.name || row.folder?.split(/[\\/]/).pop() || row.session_id.slice(0, 8)}</strong>
-                  <span className={`state ${row.state}`}>{row.state}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      </div>
     </div>
   );
 }

@@ -18,6 +18,7 @@ internal data class ActivityState(
         val maxAttempts: Int?,
         val updated: String?,
         val summary: String?,
+        val count: Int = 1,
     )
 
     data class Entry(val time: String?, val label: String, val detail: String?)
@@ -29,14 +30,15 @@ internal object ActivityModel {
      * Pass the current Unix time in seconds when refreshing relative-time labels.
      */
     fun parse(tasks: JSONObject?, status: JSONObject?, nowEpochSeconds: Long): ActivityState {
-        val taskRows = tasks?.optJSONArray("tasks").objects().map { task ->
+        val taskRows = mutableListOf<ActivityState.Task>()
+        for (task in tasks?.optJSONArray("tasks").objects()) {
             val rawState = (task.opt("state") as? String).orEmpty()
                 .trim().lowercase(Locale.ROOT).replace('-', '_').replace(' ', '_')
             val waiting = rawState in setOf("waiting_approval", "awaiting_approval", "pending_approval",
                 "waiting_for_approval", "awaiting_for_approval", "approval_required")
             val error = task.opt("error") as? String
             val summary = error?.takeIf { it.isNotBlank() } ?: task.opt("result")
-            ActivityState.Task(
+            val row = ActivityState.Task(
                 title = activityPreview(task.opt("title"), 120) ?: "Task",
                 state = if (waiting) "Waiting for approval" else stateLabel(rawState),
                 waitingForApproval = waiting,
@@ -45,6 +47,12 @@ internal object ActivityModel {
                 updated = relativeTime(task.optDouble("updated"), nowEpochSeconds),
                 summary = activityPreview(summary, 160),
             )
+            val previous = taskRows.lastOrNull()
+            if (previous != null && previous.title == row.title && previous.state == row.state) {
+                taskRows[taskRows.lastIndex] = previous.copy(count = previous.count + 1)
+            } else {
+                taskRows.add(row)
+            }
         }
         val steps = status?.optJSONArray("steps").objects().map { step ->
             val label = listOfNotNull(activityPreview(step.opt("tool"), 64), activityPreview(step.opt("event"), 64))

@@ -17,7 +17,7 @@ import zipfile
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
-from jarvis_core import broker as broker_module, state, tools_android, tools_files, tools_terminal  # noqa: E402
+from jarvis_core import broker as broker_module, power, state, tools_android, tools_files, tools_terminal  # noqa: E402
 from jarvis_core.tooling import Assessment, ToolDef, validate  # noqa: E402
 import reminders  # noqa: E402
 
@@ -71,7 +71,9 @@ class IsolatedState(unittest.TestCase):
                    mock.patch.object(conversation, "PATH", root / "conversation.json"),  # never the real chat history
                    mock.patch.object(state, "AUDIT", root / "audit.jsonl"),
                    # Never look at the real running Claude Code sessions from a test.
-                   mock.patch.object(tools_misc, "live_claude_sessions", return_value=None)]
+                   mock.patch.object(tools_misc, "live_claude_sessions", return_value=None),
+                   # The same results plugged in or not: battery behaviour has its own tests (test_power_battery).
+                   mock.patch.object(power, "on_battery", return_value=False)]
         real = Path(self.REAL_ROOT)
         for module, attr, value in real_data_paths(real):  # the rest of the real data folder, moved too
             if not (module is state and attr in ("ROOT", "SETTINGS", "AUDIT")):

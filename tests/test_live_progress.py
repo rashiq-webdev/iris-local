@@ -123,7 +123,7 @@ class LiveProgress(unittest.IsolatedAsyncioTestCase):
             "steps": [{"tool": "type_text", "summary": "Typing."}] * 4,
         })
         self.assertEqual(response.headers["Cache-Control"], "no-store")
-        grant.assert_called_with("live.session", {}, who)
+        grant.assert_called_with("live.session", {}, who, quiet=True)
         who.device = "tablet"
         idle = {"pending": approval, "busy": False, "steps": []}
         self.assertEqual(json.loads((await live_voice.pending(req)).body), idle)

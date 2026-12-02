@@ -71,6 +71,8 @@ class SpeakTests(unittest.IsolatedAsyncioTestCase):
                                        return_value=permissions.Caller("phone", "pixel", False)))
         self.enterContext(patch.object(speak.permissions, "authorize", return_value=None))
         self.environment = self.enterContext(patch.object(speak, "_environment", return_value=""))
+        # Never the real Windows mute state (this PC's speakers really were muted, 2026-12-02).
+        self.speakers_muted = self.enterContext(patch.object(speak.audio_endpoints, "muted", return_value=False))
         self.allowed = self.enterContext(patch.object(speak.app_devices, "allowed", return_value=True))
         self.enterContext(patch.object(speak.app_devices, "info", return_value={"name": "Kitchen phone"}))
         self.worker = FakeWorker()
@@ -104,6 +106,14 @@ class SpeakTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn(why if why != "paused" else "paused", phone.reason)
         self.spawn.assert_not_called()
         self.assertEqual(self.outcomes(), ["refused", "refused"])
+
+    async def test_muted_pc_speakers_are_named_instead_of_playing_into_silence(self):
+        self.speakers_muted.return_value = True
+        phone = Phone([CONFIG])
+        await speak.pc_speak(phone)
+        self.assertEqual((phone.code, phone.reason), (4403, speak.SPEAKERS_MUTED))
+        self.speakers_muted.assert_called_with(speak.audio_endpoints.RENDER)
+        self.spawn.assert_not_called()
 
     async def test_only_one_phone_at_a_time(self):
         self.assertTrue(speak._talker.acquire(blocking=False))

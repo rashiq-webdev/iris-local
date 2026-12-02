@@ -72,6 +72,8 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
         fake(mic.sessions, "own_session", 1)
         self.privacy = fake(mic.privacy_mode, "_journal", {})
         self.audit = fake(mic.state, "audit", None)
+        # Never the real Windows mute state (this PC's microphone really was muted, 2026-12-02).
+        self.mic_muted = fake(mic.audio_endpoints, "muted", False)
 
     async def setting(self, method="GET", enabled=True):
         async def receive():
@@ -104,6 +106,13 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
             self.device["grants"] = grants
             await mic.pc_mic(self.phone)
             self.assertEqual((self.phone.code, self.phone.reason), (4403, mic.GRANT))
+        self.spawn.assert_not_called()
+
+    async def test_a_muted_pc_microphone_is_named_instead_of_streaming_silence(self):
+        self.mic_muted.return_value = True
+        await mic.pc_mic(self.phone)
+        self.assertEqual((self.phone.code, self.phone.reason), (4403, mic.MIC_MUTED))
+        self.mic_muted.assert_called_with(mic.audio_endpoints.CAPTURE)
         self.spawn.assert_not_called()
 
     async def test_pc_sound_switch_does_not_enable_microphone(self):

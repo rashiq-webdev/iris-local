@@ -36,6 +36,43 @@ class ActivityModelTest {
     }
 
     @Test
+    fun collapsesFiveConsecutiveTasksAndKeepsNewestDetails() {
+        val newest = """{"title":"Retry","state":"done","updated":990,"result":"retried","attempts":2}"""
+        val older = """{"title":"Retry","state":"done","updated":800,"result":"older","attempts":1}"""
+        val tasks = JSONObject("""{"tasks":[${(listOf(newest) + List(4) { older }).joinToString()}]}""")
+
+        val row = ActivityModel.parse(tasks, null, 1_001).tasks.single()
+        assertEquals(5, row.count)
+        assertEquals("Retry", row.title)
+        assertEquals("retried", row.summary)
+        assertEquals("Just now", row.updated)
+        assertEquals(2, row.attempts)
+    }
+
+    @Test
+    fun keepsNonConsecutiveDuplicatesSeparate() {
+        val tasks = JSONObject(
+            """{"tasks":[{"title":"A","state":"done"},{"title":"A","state":"done"},
+                         {"title":"B","state":"done"},{"title":"A","state":"done"}]}""",
+        )
+
+        val rows = ActivityModel.parse(tasks, null, 1_001).tasks
+        assertEquals(listOf("A", "B", "A"), rows.map { it.title })
+        assertEquals(listOf(2, 1, 1), rows.map { it.count })
+    }
+
+    @Test
+    fun keepsConsecutiveTasksWithDifferentStatesSeparate() {
+        val tasks = JSONObject(
+            """{"tasks":[{"title":"Retry","state":"done"},{"title":"Retry","state":"running"}]}""",
+        )
+
+        val rows = ActivityModel.parse(tasks, null, 1_001).tasks
+        assertEquals(listOf("Done", "Running"), rows.map { it.state })
+        assertEquals(listOf(1, 1), rows.map { it.count })
+    }
+
+    @Test
     fun limitsStepDetailsAndHidesSensitivePreviews() {
         val detail = "x ".repeat(50)
         val status = JSONObject(

@@ -226,8 +226,10 @@ ROUTES = {
 CODE_ACTIONS_LABEL = "Safe mode is on: Jarvis doesn't control the PC or message coding agents. Change the mode at the PC."
 
 
-def authorize(action, data=None, caller=None):
-    """None when this direct action may go ahead; otherwise (message, http status) to refuse it. Audited either way."""
+def authorize(action, data=None, caller=None, *, quiet=False):
+    """None when this direct action may go ahead; otherwise (message, http status) to refuse it. Audited either way,
+    except quiet=True for re-checks that repeat every second or sentence during a call (a refusal is always audited:
+    one Jarvis Live call wrote an "allowed" entry every second, 2026-12-01)."""
     rule = ACTIONS[action]
     data = data or {}
     caller = caller or Caller()
@@ -248,7 +250,8 @@ def authorize(action, data=None, caller=None):
         detail["control"] = str(data.get("action", ""))[:40]
     if reason:
         detail["why"] = reason[0][:80]
-    state.audit("direct_action", "refused" if reason else "allowed", detail)
+    if reason or not quiet:
+        state.audit("direct_action", "refused" if reason else "allowed", detail)
     return reason
 
 

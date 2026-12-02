@@ -18,12 +18,13 @@ from pathlib import Path
 
 from starlette.websockets import WebSocketDisconnect
 
-from jarvis_core import app_devices, audio_stream, permissions, state
+from jarvis_core import app_devices, audio_endpoints, audio_stream, permissions, state
 from jarvis_core.video_stream import console_python
 from jarvis_server import web
 from jarvis_server.mic import _environment
 
 GRANT = "This phone doesn't have permission to talk through the PC."
+SPEAKERS_MUTED = "The PC's speakers are muted in Windows. Unmute them on the PC, then try again."
 LIMIT_SECONDS = audio_stream.MIC_LIMIT_SECONDS
 IDLE_SECONDS = 10      # no packet for this long: the phone has gone
 MAX_PACKET = 1500      # one 20 ms Opus packet is far smaller
@@ -44,6 +45,9 @@ def _access(ws, device):
     reason = _environment(state.load_settings())
     if reason:
         return 4403, reason
+    if audio_endpoints.muted(audio_endpoints.RENDER):
+        # The phone's voice played into speakers Windows had muted: say so instead (2026-12-02).
+        return 4403, SPEAKERS_MUTED
     if not app_devices.allowed(device, "pc_speak"):
         return 4403, GRANT
     info = app_devices.info(device) or {}

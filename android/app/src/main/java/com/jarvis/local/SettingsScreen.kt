@@ -1,13 +1,26 @@
 package com.jarvis.local
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -16,11 +29,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.jarvis.local.PhoneOverview.Switch as PhoneSwitch
 
@@ -33,8 +50,6 @@ internal sealed interface SettingsUpdateState {
 @Composable
 internal fun SettingsScreen(
     overview: PhoneOverview,
-    nativeFirst: Boolean,
-    onNativeFirstChange: (Boolean) -> Unit,
     openSettings: (PhoneOverview.Settings) -> Unit,
     changeSwitch: (PhoneSwitch, Boolean) -> Unit,
     saveAddress: (String) -> Boolean,
@@ -42,7 +57,6 @@ internal fun SettingsScreen(
     updateState: SettingsUpdateState,
     onCheckForUpdates: () -> Unit,
     onOpenRelease: (String) -> Unit,
-    onClassicView: () -> Unit,
     appVersion: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
@@ -53,89 +67,144 @@ internal fun SettingsScreen(
     var addressError by rememberSaveable { mutableStateOf(false) }
     var showPairAgain by rememberSaveable { mutableStateOf(false) }
 
-    Column(modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-        onBack?.let { TextButton(onClick = it) { Text("Back") } }
-        ListItem(
-            headlineContent = { Text("Set up this phone") },
-            supportingContent = { Text("A short guide to the permissions Jarvis uses") },
-            trailingContent = { TextButton(onClick = onSetup) { Text("Open guide") } },
-        )
-        overview.sections().forEach { section ->
-            Text(
-                section.title,
-                modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, top = 20.dp, bottom = 8.dp)
-                    .semantics { heading() },
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.titleSmall,
-            )
-            section.rows.forEach { row ->
-                when (row) {
-                    is PhoneOverview.Row.Status -> ListItem(
-                        headlineContent = { Text(row.label) },
-                        supportingContent = { Text(row.value) },
-                        trailingContent = if (row.label == "PC address") { {
-                            TextButton(onClick = {
+    val sections = overview.sections()
+    val renderRow: @Composable (PhoneOverview.Row) -> Unit = { row ->
+        when (row) {
+            is PhoneOverview.Row.Status -> {
+                if (row.label == "PC address") {
+                    SettingsItem(
+                        title = row.label,
+                        detail = row.value,
+                        singleLineDetail = false,
+                        leading = {
+                            SettingsIconWell {
+                                Icon(
+                                    Icons.Outlined.DesktopWindows,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                    tint = JColors.Cyan,
+                                )
+                            }
+                        },
+                        trailing = {
+                            SecondaryButton("Change", onClick = {
                                 address = row.value
                                 addressError = false
                                 editingAddress = true
-                            }) { Text("Change") }
-                        } } else null,
-                    )
-                    is PhoneOverview.Row.Toggle -> ListItem(
-                        headlineContent = { Text(row.id.label) },
-                        supportingContent = { Text(row.id.description) },
-                        trailingContent = {
-                            Switch(
-                                checked = row.enabled,
-                                onCheckedChange = { enabled ->
-                                    if (enabled && row.id.needsConfirm) pendingSwitch = row.id
-                                    else changeSwitch(row.id, enabled)
-                                },
-                                modifier = Modifier.semantics { contentDescription = row.id.label },
-                            )
+                            })
                         },
                     )
-                    is PhoneOverview.Row.PermissionState -> ListItem(
-                        headlineContent = { Text(row.permission.label) },
-                        leadingContent = {
-                            Text(
-                                if (row.allowed) "✓" else "⚠",
-                                modifier = Modifier.clearAndSetSemantics {
-                                    contentDescription = if (row.allowed) "Allowed" else "Not allowed"
-                                },
-                                color = if (row.allowed) MaterialTheme.colorScheme.primary
-                                else MaterialTheme.colorScheme.error,
-                            )
-                        },
-                        trailingContent = row.settings?.let { destination ->
-                            { TextButton(onClick = { openSettings(destination) }) { Text("Open settings") } }
-                        },
+                } else {
+                    SettingsItem(
+                        title = row.label,
+                        detail = row.value,
+                        singleLineDetail = false,
                     )
-                    PhoneOverview.Row.CheckForUpdates -> SettingsUpdateRow(updateState, onCheckForUpdates, onOpenRelease)
+                }
+            }
+
+            is PhoneOverview.Row.Toggle -> SettingsSwitchRow(
+                title = row.id.label,
+                detail = row.id.description,
+                checked = row.enabled,
+                onCheckedChange = { enabled ->
+                    if (enabled && row.id.needsConfirm) pendingSwitch = row.id
+                    else changeSwitch(row.id, enabled)
+                },
+            )
+
+            is PhoneOverview.Row.PermissionState -> {
+                val status = if (row.allowed) "Allowed" else "Not allowed"
+                val destination = row.settings
+                SettingsItem(
+                    title = row.permission.label,
+                    detail = if (destination != null) "Open settings" else null,
+                    modifier = if (destination == null) Modifier else Modifier.clickable(
+                        role = Role.Button,
+                        onClickLabel = "Open settings",
+                        onClick = { openSettings(destination) },
+                    ),
+                    trailing = {
+                        StatusChip(
+                            text = status,
+                            tone = if (row.allowed) Tone.Ok else Tone.Warn,
+                            modifier = Modifier.clearAndSetSemantics {
+                                contentDescription = status
+                            },
+                        )
+                    },
+                )
+            }
+
+            PhoneOverview.Row.CheckForUpdates ->
+                SettingsUpdateRow(updateState, onCheckForUpdates, onOpenRelease)
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(JColors.Ground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        ScreenHeader("Settings") {
+            onBack?.let { SecondaryButton("Back", onClick = it) }
+        }
+
+        val (aboutSections, settingsSections) = sections.partition {
+            it.title.equals("About", ignoreCase = true)
+        }
+        settingsSections.sortedByDescending { section ->
+            section.title.equals("Connection", ignoreCase = true) ||
+                section.rows.any { it is PhoneOverview.Row.Status && it.label == "PC address" }
+        }.forEach { section ->
+            val permissions = section.rows.filterIsInstance<PhoneOverview.Row.PermissionState>()
+            SettingsGroup(
+                title = section.title,
+                labelEnd = {
+                    if (permissions.isNotEmpty() && permissions.size == section.rows.size) {
+                        Text(
+                            "${permissions.count { it.allowed }} of ${permissions.size} allowed",
+                            style = JType.Section,
+                            color = JColors.TextFaint,
+                        )
+                    } else if (section.title.equals("Hey Jarvis", ignoreCase = true)) {
+                        JarvisCore(size = 18.dp)
+                    }
+                },
+            ) {
+                section.rows.forEachIndexed { index, row ->
+                    if (index > 0) SettingsDivider()
+                    renderRow(row)
                 }
             }
         }
-        ListItem(
-            headlineContent = { Text("Open the new app first") },
-            supportingContent = { Text("Preview · Applies when you launch Jarvis.") },
-            trailingContent = {
-                Switch(
-                    checked = nativeFirst,
-                    onCheckedChange = onNativeFirstChange,
-                    modifier = Modifier.semantics { contentDescription = "Open the new app first" },
-                )
-            },
-        )
-        ListItem(
-            headlineContent = { Text("Classic view") },
-            supportingContent = { Text("Open the PC page to sign in or pair.") },
-            trailingContent = { TextButton(onClick = onClassicView) { Text("Open classic view") } },
-        )
-        ListItem(
-            headlineContent = { Text("About") },
-            supportingContent = { Text("Version $appVersion") },
-        )
+
+        SettingsGroup("App preferences") {
+            SettingsActionRow(
+                title = "Set up this phone",
+                detail = "A short guide to the permissions Jarvis uses",
+                action = "Open guide",
+                onClick = onSetup,
+            )
+        }
+
+        SettingsGroup(aboutSections.firstOrNull()?.title ?: "About") {
+            SettingsItem(
+                title = "Jarvis Mobile for Android",
+                detail = "Version $appVersion",
+                singleLineDetail = false,
+                leading = { SettingsIconWell { JarvisCore(size = 24.dp) } },
+            )
+            aboutSections.forEach { section ->
+                section.rows.forEach { row ->
+                    SettingsDivider()
+                    renderRow(row)
+                }
+            }
+        }
     }
 
     if (editingAddress) {
@@ -190,35 +259,166 @@ internal fun SettingsScreen(
 }
 
 @Composable
+private fun SettingsGroup(
+    title: String,
+    labelEnd: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        SectionLabel(title, modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
+            labelEnd?.invoke()
+        }
+        JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) { content() }
+        }
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(color = JColors.Line)
+}
+
+@Composable
+private fun SettingsIconWell(content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        modifier = Modifier
+            .size(36.dp)
+            .background(JColors.CardHigh, shape)
+            .border(1.dp, JColors.Line, shape),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+@Composable
+private fun SettingsItem(
+    title: String,
+    detail: String? = null,
+    modifier: Modifier = Modifier,
+    singleLineDetail: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        leading?.invoke()
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                title,
+                style = JType.BodyLg.copy(fontWeight = FontWeight.Medium),
+                color = JColors.Text,
+            )
+            if (detail != null) {
+                Text(
+                    detail,
+                    style = JType.BodySm,
+                    color = JColors.TextMuted,
+                    maxLines = if (singleLineDetail) 1 else Int.MAX_VALUE,
+                    overflow = if (singleLineDetail) TextOverflow.Ellipsis else TextOverflow.Clip,
+                )
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    SettingsItem(title = title, detail = detail) {
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            modifier = Modifier.semantics { contentDescription = title },
+        )
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    detail: String,
+    action: String,
+    onClick: () -> Unit,
+) {
+    SettingsItem(
+        title = title,
+        detail = detail,
+        modifier = Modifier.clickable(
+            role = Role.Button,
+            onClickLabel = action,
+            onClick = onClick,
+        ),
+        trailing = { SettingsChevron() },
+    )
+}
+
+@Composable
+private fun SettingsChevron() {
+    Icon(
+        Icons.Outlined.ChevronRight,
+        contentDescription = null,
+        modifier = Modifier.size(20.dp),
+        tint = JColors.TextFaint,
+    )
+}
+
+@Composable
 private fun SettingsUpdateRow(
     state: SettingsUpdateState,
     onCheck: () -> Unit,
     onOpenRelease: (String) -> Unit,
 ) {
-    ListItem(
-        headlineContent = {
-            TextButton(onClick = onCheck, enabled = state != SettingsUpdateState.Checking) {
-                Text("Check for updates")
-            }
-        },
-        supportingContent = {
-            when (state) {
-                SettingsUpdateState.Idle -> Unit
-                SettingsUpdateState.Checking -> Text("Checking for updates...")
-                is SettingsUpdateState.Finished -> when (val result = state.result) {
-                    AndroidUpdates.Result.UpToDate -> Text("Jarvis is up to date")
-                    AndroidUpdates.Result.Failed -> Text("Couldn't check for updates. Try again.")
-                    is AndroidUpdates.Result.Available -> Column {
-                        Text("Jarvis ${result.version} is available")
-                        val apk = result.apk
-                        if (apk == null) Text("No APK with verified release metadata is listed")
-                        else Text("${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}")
-                        TextButton(onClick = { onOpenRelease(result.releaseUrl) }) {
-                            Text("Open release page")
-                        }
-                    }
-                }
-            }
-        },
+    val result = (state as? SettingsUpdateState.Finished)?.result
+    val detail = when (state) {
+        SettingsUpdateState.Idle -> null
+        SettingsUpdateState.Checking -> "Checking for updates..."
+        is SettingsUpdateState.Finished -> when (val finished = state.result) {
+            AndroidUpdates.Result.UpToDate -> "Jarvis is up to date"
+            AndroidUpdates.Result.Failed -> "Couldn't check for updates. Try again."
+            is AndroidUpdates.Result.Available -> "Jarvis ${finished.version} is available"
+        }
+    }
+
+    SettingsItem(
+        title = "Check for updates",
+        detail = detail,
+        singleLineDetail = false,
+        modifier = Modifier.clickable(
+            enabled = state != SettingsUpdateState.Checking,
+            role = Role.Button,
+            onClick = onCheck,
+        ),
+        trailing = { if (state != SettingsUpdateState.Checking) SettingsChevron() },
     )
+
+    if (result is AndroidUpdates.Result.Available) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val apk = result.apk
+            Text(
+                if (apk == null) "No APK with verified release metadata is listed"
+                else "${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}",
+                style = JType.BodySm,
+                color = JColors.TextMuted,
+            )
+            SecondaryButton("Open release page", onClick = { onOpenRelease(result.releaseUrl) })
+        }
+    }
 }

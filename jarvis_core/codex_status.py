@@ -44,9 +44,33 @@ def _step(item):
     return ""
 
 
+_parsed = {}  # path -> ((size, mtime_ns), info, working): an unchanged log isn't read again
+
+
 def summarize(path):
-    """One session's status from its rollout file."""
-    size = path.stat().st_size
+    """One session's status from its rollout file. The log is parsed again only when it changed: re-reading every
+    recent log every 10 s cost ~0.45 s of CPU each round, ~40% of the idle server's CPU (2026-12-01)."""
+    stat = path.stat()
+    key = (stat.st_size, stat.st_mtime_ns)
+    cached = _parsed.get(str(path))
+    if cached is not None and cached[0] == key:
+        info, working = dict(cached[1]), cached[2]
+    else:
+        info, working = _parse(path, stat.st_size)
+        _parsed[str(path)] = (key, dict(info), working)
+    age = time.time() - stat.st_mtime
+    if info["needs"]:
+        info["state"] = "needs_you"
+    elif working:
+        info["state"] = "working" if age < ACTIVE_SECONDS else "quiet"
+    else:
+        info["state"] = "idle"
+    info["seconds_ago"] = int(age)
+    info["updated"] = datetime.fromtimestamp(stat.st_mtime, timezone.utc).astimezone().isoformat(timespec="seconds")
+    return info
+
+
+def _parse(path, size):
     with open(path, "rb") as handle:
         if size > TAIL_BYTES:
             # Big log: the start has the project and first request, the end has the current state.
@@ -87,16 +111,7 @@ def summarize(path):
             step = _step(item)
             if step and working:
                 info["step"] = step
-    age = time.time() - path.stat().st_mtime
-    if info["needs"]:
-        info["state"] = "needs_you"
-    elif working:
-        info["state"] = "working" if age < ACTIVE_SECONDS else "quiet"
-    else:
-        info["state"] = "idle"
-    info["seconds_ago"] = int(age)
-    info["updated"] = datetime.fromtimestamp(path.stat().st_mtime, timezone.utc).astimezone().isoformat(timespec="seconds")
-    return info
+    return info, working
 
 
 def sessions(home=None):
@@ -113,6 +128,9 @@ def sessions(home=None):
         except OSError:
             continue
     files.sort(key=lambda item: item.stat().st_mtime, reverse=True)
+    recent = {str(path) for path in files}
+    for stale in [name for name in _parsed if name not in recent and Path(name).is_relative_to(root)]:
+        del _parsed[stale]  # no longer recent: forget it
     result = []
     for path in files:
         if len(result) >= MAX_SESSIONS:

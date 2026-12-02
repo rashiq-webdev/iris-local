@@ -17,11 +17,10 @@ import org.json.JSONObject
 import kotlin.concurrent.thread
 
 internal object NativeDefault {
-    const val PREF = "open_native_first"
-    const val DEFAULT = false
-
-    fun shouldOpen(enabled: Boolean, action: String?, launcher: Boolean, hasData: Boolean, tab: String?) =
-        enabled && action == Intent.ACTION_MAIN && launcher && !hasData && tab == null
+    /** The redesigned native screens are the app (owner, 2026-12-02: "always use this new design"). This HUD page opens
+     *  only for what it alone does: a link (pairing), a panel the native screens ask for (PC screen, PC tools, Jarvis
+     *  Live), or pairing a phone that isn't paired yet. Launcher taps and notification taps go to the native screens. */
+    fun shouldOpen(paired: Boolean, hasData: Boolean, tab: String?) = paired && !hasData && tab == null
 }
 
 /**
@@ -56,7 +55,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         // Android 15 draws apps edge to edge: keep the HUD clear of the status bar, the camera notch and the
         // navigation bar by padding a dark container by exactly those areas.
-        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF02060D.toInt()) }
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF0B1220.toInt()) }
         frame.addView(web, android.widget.FrameLayout.LayoutParams(
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->
@@ -229,7 +228,9 @@ class MainActivity : Activity() {
                     return@runOnUiThread
                 }
                 thread {
-                    val status = try { PhoneClipboard.sendToPc(this@MainActivity, text) } catch (e: Exception) { "Couldn't reach the PC." }
+                    val status = try { PhoneClipboard.sendToPc(this@MainActivity, text) }
+                        catch (e: java.io.IOException) { "Couldn't reach the PC." }
+                        catch (e: Exception) { "Couldn't send the clipboard: ${e.message ?: "unknown error"}" }
                     runOnUiThread { android.widget.Toast.makeText(this@MainActivity, status, android.widget.Toast.LENGTH_SHORT).show() }
                 }
             }
@@ -237,7 +238,9 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun getPcClipboard() {
                 thread {
-                    val status = try { PhoneClipboard.getFromPc(this@MainActivity) } catch (e: Exception) { "Couldn't reach the PC." }
+                    val status = try { PhoneClipboard.getFromPc(this@MainActivity) }
+                        catch (e: java.io.IOException) { "Couldn't reach the PC." }
+                        catch (e: Exception) { "Couldn't get the PC's clipboard: ${e.message ?: "unknown error"}" }
                     runOnUiThread { android.widget.Toast.makeText(this@MainActivity, status, android.widget.Toast.LENGTH_LONG).show() }
                 }
             }
@@ -485,10 +488,8 @@ class MainActivity : Activity() {
 
 
     private fun openNativeFirst(launch: Intent, tab: String?): Boolean {
-        val enabled = getSharedPreferences("jarvis", MODE_PRIVATE).getBoolean(NativeDefault.PREF, NativeDefault.DEFAULT)
-        val open = NativeDefault.shouldOpen(
-            enabled, launch.action, launch.hasCategory(Intent.CATEGORY_LAUNCHER), launch.data != null, tab,
-        )
+        Jarvis.appContext = applicationContext
+        val open = NativeDefault.shouldOpen(Jarvis.deviceKey(this) != null, launch.data != null, tab)
         if (!open) return false
         startActivity(Intent(this, AppShellActivity::class.java).setAction(Intent.ACTION_MAIN))
         finish()
@@ -735,7 +736,10 @@ class MainActivity : Activity() {
             web.evaluateJavascript("window.exitFull && window.exitFull()", null)
             return
         }
-        if (web.canGoBack()) web.goBack() else moveTaskToBack(true)
+        // The native screens are the app: Back returns to them (live view stops; a Jarvis Live call carries on).
+        if (Jarvis.deviceKey(this) == null) { if (web.canGoBack()) web.goBack() else moveTaskToBack(true); return }
+        web.evaluateJavascript("window.leaveFocus && window.leaveFocus()", null)
+        startActivity(Intent(this, AppShellActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 }
 

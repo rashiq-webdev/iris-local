@@ -32,6 +32,12 @@ class _Reply:
 
 
 class WarmUpTests(IsolatedState):
+    def setUp(self):
+        super().setUp()
+        ac_power = mock.patch.object(livekit_server.power, "on_battery", return_value=False)
+        ac_power.start()
+        self.addCleanup(ac_power.stop)
+
     def fakes(self, tts_error=None):
         recognizer = FakeRecognizer()
         speech = types.SimpleNamespace(_hear_lock=threading.RLock(), _lock=threading.RLock(),
@@ -47,6 +53,7 @@ class WarmUpTests(IsolatedState):
                 mock.patch("jarvis_core.speech", speech, create=True), \
                 mock.patch("urllib.request.build_opener", return_value=opener), \
                 mock.patch.object(models, "make_engine") as self.make_engine, \
+                mock.patch.object(livekit_server, "warm_hooks", []), \
                 mock.patch.object(state, "audit") as audit:
             timings = livekit_server.warm_up()
         return timings, audit
@@ -61,6 +68,20 @@ class WarmUpTests(IsolatedState):
         speech.english_wav.assert_called_once()
         self.assertEqual(opener.open.call_count, 1)
         audit.assert_called_once_with("jarvis_live", "warmed", timings)
+
+    def test_hooks_run_after_the_voice_is_warm(self):
+        recognizer, speech, opener = self.fakes()
+        order = []
+        speech.english_wav.side_effect = lambda text: order.append("tts")
+        with mock.patch.object(livekit_server, "warm_hooks", [lambda: order.append("hook")]):
+            from jarvis_core import models
+
+            with mock.patch.dict(sys.modules, {"jarvis_core.speech": speech}), \
+                    mock.patch("jarvis_core.speech", speech, create=True), \
+                    mock.patch("urllib.request.build_opener", return_value=opener), \
+                    mock.patch.object(models, "make_engine"), mock.patch.object(state, "audit"):
+                livekit_server.warm_up()
+        self.assertEqual(order, ["tts", "hook"])
 
     def test_a_failing_step_is_skipped_and_the_rest_still_run(self):
         recognizer, speech, opener = self.fakes(tts_error=RuntimeError("no voice"))

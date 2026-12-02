@@ -543,8 +543,16 @@ async def entrypoint(ctx):
     await session.start(agent, room=ctx.room, record=False, session_host=False,
                         room_options=room_io.RoomOptions(text_input=False, text_output=False,
                             audio_input=room_io.AudioInputOptions(sample_rate=16000, num_channels=1)))
+    # Greet only once the caller is in the room: Jarvis refuses speech for a room whose caller isn't there, and a warm
+    # agent joined before the phone, so the greeting got HTTP 403 and was lost (emulator call, 2026-12-01).
+    try:
+        await asyncio.wait_for(ctx.wait_for_participant(), GREETING_WAIT)
+    except asyncio.TimeoutError:
+        return
     session.say(greeting(lang, time.localtime().tm_hour), allow_interruptions=True)
 
+
+GREETING_WAIT = 15.0  # seconds for the caller to join before the greeting is skipped
 
 # One job executor is kept ready with Silero loaded (2026-11-30: with none ready, the first call after a restart
 # waited for a cold executor, timed out at the 10 s default, retried and joined after ~10 s; every call also spent

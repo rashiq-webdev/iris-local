@@ -19,7 +19,7 @@ from .input_capture_win import bind
 
 RATE = 48000
 FRAME = 960          # 20 ms at 48 kHz
-MAX_BUFFER = 0.2     # seconds queued for the speakers before late audio is dropped (no growing delay)
+MAX_BUFFER = 0.35    # seconds queued for the speakers before late audio is dropped (no growing delay)
 
 
 def to_float(samples, sample_format):
@@ -61,7 +61,7 @@ def main(device):
         # After an underrun, wait for ~60 ms of audio before playing again: packets through the Tailscale relay
         # arrive unevenly, and playing every fragment as it came made speech crackle.
         if not pending.get("primed"):
-            if audio.qsize() < 3:
+            if audio.qsize() < 4:  # ~80 ms
                 out.fill(0)
                 return
             pending["primed"] = True

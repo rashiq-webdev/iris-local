@@ -996,8 +996,8 @@ async def clipboard_pc_write(request):
         return _error(f"At most {connect_clipboard.TEXT_MAX} characters.", 413)
     try:
         await anyio.to_thread.run_sync(connect_clipboard.write_pc, text)
-    except OSError as error:
-        return _error(error, 409)
+    except Exception as error:  # noqa: BLE001 - pywin32 raises its own error type, not OSError: say so, don't crash
+        return _error(f"Couldn't use the PC's clipboard: {getattr(error, 'strerror', None) or error}"[:200], 409)
     who = web.caller(request)
     connect_clipboard.record("to PC", who.device or "this-pc", text)
     state.audit("connect_clipboard", "written", {"device": who.device, "length": len(text)})

@@ -17,7 +17,8 @@ import org.json.JSONObject
 class Notifier(private val context: Context) {
     /** What the status notification shows (the listener's state at that moment). */
     data class Status(val micBlocked: Boolean, val muted: Boolean, val pageMic: Boolean, val progressTitle: String?,
-                      val progressText: String, val lastReply: String, val lastHeard: String)
+                      val progressText: String, val lastReply: String, val lastHeard: String,
+                      val batterySaver: Boolean = false)
 
     private val manager get() = context.getSystemService(NotificationManager::class.java)
 
@@ -141,11 +142,17 @@ class Notifier(private val context: Context) {
             val state = when {
                 view.micBlocked -> "Android paused the microphone after Jarvis was closed. Tap here to turn listening back on."
                 view.muted -> "Muted. Tap Unmute to listen for \"Hey Jarvis\" again."
+                // Android's Battery Saver pauses "Hey Jarvis" (no microphone, no wake model) (2026-12-01).
+                view.batterySaver -> "Battery Saver is on: \"Hey Jarvis\" is paused. Tap Talk in Jarvis, or turn Battery Saver off."
                 view.pageMic -> "The Jarvis window's call is using the microphone."
                 else -> "Say \"Hey Jarvis\" and your request."
             }
-            val title = view.progressTitle ?: if (view.micBlocked) "Jarvis can't hear you" else
-                if (view.lastReply.isBlank()) "Jarvis is listening" else "Jarvis: ${view.lastReply.take(60)}"
+            val title = view.progressTitle ?: when {
+                view.micBlocked -> "Jarvis can't hear you"
+                view.batterySaver && !view.muted -> "Jarvis is paused (Battery Saver)"
+                view.lastReply.isBlank() -> "Jarvis is listening"
+                else -> "Jarvis: ${view.lastReply.take(60)}"
+            }
             val text = if (view.progressTitle != null) view.progressText else state
             val big = if (view.progressTitle != null) view.progressText
                       else if (view.lastHeard.isBlank()) state else "You: ${view.lastHeard}\nJarvis: ${view.lastReply}\n\n$state"

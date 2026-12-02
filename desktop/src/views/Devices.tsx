@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import "./Devices.css";
+import { useEffect, useId, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import type { InputShareEdge, InputShareStatus, JarvisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, RemoteAccess } from "../types";
 import { relative } from "../time";
@@ -11,8 +13,96 @@ const DEVICE_TABS = [
   { id: "privacy", label: "Privacy & network" },
 ];
 
+const ICON_PATHS = {
+  phone: "M8 2.5h8a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2ZM11 18.5h2",
+  tablet: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM11 18h2",
+  pc: "M3 4h18v13H3zM12 17v4m-4 0h8",
+  devices: "M14 16H3V4h16v3M8 16v4m-4 0h8M16 10h5v11h-5z",
+  plus: "M12 5v14M5 12h14",
+  refresh: "M20 10a8 8 0 0 0-14-4L3 9m0-5v5h5m-4 5a8 8 0 0 0 14 4l3-3m0 5v-5h-5",
+  privacy: "m3 3 18 18M9.7 5.4A12 12 0 0 1 12 5c5 0 8.5 4.5 10 7a18 18 0 0 1-3 3.8M6.4 6.4A19 19 0 0 0 2 12c1.5 2.5 5 7 10 7 1.8 0 3.3-.5 4.7-1.3M10 10a3 3 0 0 0 4 4",
+  keyboard: "M2 6h20v12H2zM5 10h1m3 0h1m3 0h1m3 0h1M7 14h10",
+  folder: "M3 6a1 1 0 0 1 1-1h5l2 3h9a1 1 0 0 1 1 1v10H3z",
+  sound: "M3 9h4l5-4v14l-5-4H3zM16 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12",
+  key: "M14 4a5 5 0 1 1-2 9l-7 7H2v-3l7-7a5 5 0 0 1 5-6Zm2 3h.01",
+  trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
+  previous: "M5 5v14M19 5 8 12l11 7z",
+  playPause: "m3 5 9 7-9 7zM16 5v14m5-14v14",
+  next: "M19 5v14M5 5l11 7-11 7z",
+  charge: "m13 2-9 12h7l-1 8 10-13h-8z",
+};
+
+type IconName = keyof typeof ICON_PATHS;
+
+function Icon({ name }: { name: IconName }) {
+  return (
+    <svg className="dev-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      <path d={ICON_PATHS[name]} />
+    </svg>
+  );
+}
+
+function deviceIcon(type: string): IconName {
+  if (type === "phone" || type === "tablet" || type === "pc") return type;
+  return "devices";
+}
+
 function since(iso?: string) {
   return iso ? relative(Date.parse(iso) / 1000) : "not yet";
+}
+
+function message(error: unknown) {
+  return error instanceof Error ? error.message : String(error);
+}
+
+function DeviceSummary({ device, selected, onSelect }: {
+  device: ConnectDevice; selected: boolean; onSelect: () => void;
+}) {
+  const status = device.status ?? {};
+  const transport = device.transport === "lan" ? "local network" : device.transport;
+
+  return (
+    <button type="button" className="dev-summary" aria-pressed={selected}
+      aria-label={device.name} onClick={onSelect}>
+      <span className="dev-summary-head">
+        <span className="dev-tile"><Icon name={deviceIcon(device.type)} /></span>
+        <span className="dev-summary-copy">
+          <span className="dev-name-row">
+            <strong>{device.name}</strong>
+            {selected && <span className="dev-selected">Selected</span>}
+          </span>
+          <span className="dev-caption">
+            {[device.type, status.model, status.os].filter(Boolean).join(" · ")}
+          </span>
+        </span>
+        <span className={device.online ? "dev-status dev-online" : "dev-status"}>
+          {device.online ? `online${transport ? ` · ${transport}` : ""}` : "offline"}
+        </span>
+      </span>
+      <span className="dev-facts">
+        {typeof status.battery === "number" && (
+          <span>
+            <span className="dev-kicker">Battery</span>
+            <span className="dev-value">
+              {status.battery}%
+              {status.charging && <><Icon name="charge" /> Charging</>}
+            </span>
+          </span>
+        )}
+        <span>
+          <span className="dev-kicker">Last seen</span>
+          <span className="dev-value">{since(device.last_seen)}</span>
+        </span>
+      </span>
+      {(device.trusted || device.preferred) && (
+        <span className="dev-tags">
+          {device.trusted && <span className="dev-trusted">trusted</span>}
+          {device.preferred && <span>preferred</span>}
+        </span>
+      )}
+    </button>
+  );
 }
 
 function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; microphone?: boolean }) {
@@ -28,7 +118,7 @@ function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; mi
     setNote("");
     (microphone ? client.pcMicSettings() : client.pcAudioSettings()).then(
       ({ enabled }) => { if (!cancelled) setEnabled(enabled); },
-      (error) => { if (!cancelled) setNote(error instanceof Error ? error.message : String(error)); },
+      (error) => { if (!cancelled) setNote(message(error)); },
     );
     return () => { cancelled = true; };
   }, [client, microphone, readAttempt]);
@@ -40,26 +130,21 @@ function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; mi
       const result = await (microphone ? client.setPcMic(next) : client.setPcAudio(next));
       setEnabled(result.enabled);
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <section className="card">
-      <label className="toggle">
-        <input
-          type="checkbox"
-          role="switch"
-          aria-describedby={description}
-          checked={enabled === true}
-          disabled={enabled === null || saving}
-          onChange={(event) => void toggle(event.target.checked)}
-        />
-        {microphone ? "PC microphone on phones (preview)" : "PC sound on phones (preview)"}
+    <section className="dev-panel dev-audio">
+      <label className="dev-control">
+        <span>{microphone ? "PC microphone on phones (preview)" : "PC sound on phones (preview)"}</span>
+        <input className="dev-switch" type="checkbox" role="switch" aria-describedby={description}
+          checked={enabled === true} disabled={enabled === null || saving}
+          onChange={(event) => void toggle(event.target.checked)} />
       </label>
-      <p id={description} className="muted small">
+      <p id={description} className="dev-caption">
         {microphone
           ? "Lets phones with the microphone permission hear this PC's surroundings. A notice shows on this screen while anyone listens."
           : "Lets phones with the PC sound permission play this PC's audio"}
@@ -72,15 +157,48 @@ function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; mi
   );
 }
 
-function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing }: {
+const GROUPS = [
+  { id: "input", title: "Core & input", icon: "keyboard" },
+  { id: "files", title: "Files & media", icon: "folder" },
+  { id: "audio", title: "Audio & peripherals", icon: "sound" },
+] as const;
+
+type Group = typeof GROUPS[number]["id"];
+
+// The server supplies the permission label, including for newly added capabilities.
+function permissionInfo(key: string, label: string, allowed: boolean): [Group, string] {
+  const words = `${key} ${label}`.toLowerCase().replace(/[_-]/g, " ");
+  if (/\bmicrophone\b|\bpc mic\b/.test(words)) return ["audio", "Hear sound picked up by this PC’s microphone."];
+  if (/\btalkback\b|\btalk through\b|\bintercom\b/.test(words)) return ["audio", "Speak through this PC’s speakers."];
+  if (/\bpc audio\b|\bpc sound\b/.test(words)) return ["audio", "Listen to sound playing on this PC."];
+  if (/\bclipboard\b/.test(words)) return ["input", "Share copied content between devices."];
+  if (/\binput share\b/.test(words)) return ["input", "Use the PC’s keyboard and mouse on this device."];
+  if (/\bkeyboard\b|\bmouse\b/.test(words)) return ["input", "Allow keyboard and mouse input."];
+  if (/\bscreen\b/.test(words)) return ["input", "Allow access to the shared screen."];
+  if (/\bassistant\b/.test(words)) return ["input", "Use Jarvis from this device."];
+  if (/\bcontinuity\b/.test(words)) return ["files", "Send links, text and files to this device."];
+  if (/\bfiles?\b/.test(words)) return ["files", "Allow file access for this device."];
+  if (/\bnotifications?\b/.test(words)) return ["files", "Share notifications with Jarvis."];
+  if (/\bcalls?\b/.test(words)) return ["files", "Use phone call features with Jarvis."];
+  const group = /\baudio\b|\bsound\b|\bspeakers?\b/.test(words) ? "audio" : "input";
+  return [group, allowed ? "Allowed for this device." : "Off for this device."];
+}
+
+function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing, children }: {
   device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void;
   canStartSharing: boolean;
   onStartSharing: (device: ConnectDevice, edge: InputShareEdge) => void;
+  children?: ReactNode;
 }) {
   const [name, setName] = useState(device.name);
   const [note, setNote] = useState("");
   const [edge, setEdge] = useState<InputShareEdge>("right");
-  const status = device.status ?? {};
+  const descriptionId = useId();
+  const permissions = Object.entries(labels).map(([key, label]) => {
+    const on = device.grants.includes(key);
+    const [group, description] = permissionInfo(key, label, on);
+    return { key, label, on, group, description };
+  });
 
   async function save(change: Parameters<JarvisClient["updateDevice"]>[1], done = "Saved.") {
     try {
@@ -88,160 +206,181 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
       setNote(done);
       onChange();
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     }
   }
 
+  async function changeGrant(key: string, label: string, on: boolean) {
+    const grants = on ? device.grants.filter((grant) => grant !== key) : [...device.grants, key];
+    if (on || await confirmAsk(`Allow ${device.name} to: ${label.toLowerCase()}?`, {
+      title: "Allow this ability?", action: "Allow",
+    })) void save({ grants });
+  }
+
+  async function remove() {
+    if (!await confirmAsk(`Remove ${device.name}? It stops working with Jarvis at once and must pair again.`, {
+      title: "Remove this device", action: "Remove", danger: true,
+    })) return;
+    await client.revokeDevice(device.id).catch(() => undefined);
+    onChange();
+  }
+
   return (
-    <section className="card device-card">
-      <div className="row spread">
-        <div>
-          <h3 className="device-name">{device.name}</h3>
-          <span className="muted small">
-            {device.type}{status.model ? ` · ${status.model}` : ""}{status.os ? ` · ${status.os}` : ""} · seen {since(device.last_seen)}
-          </span>
+    <section className="dev-detail">
+      <div className="dev-panel dev-identity">
+        <div className="dev-identity-head">
+          <span className="dev-tile dev-accent"><Icon name={deviceIcon(device.type)} /></span>
+          <div>
+            <h3>{device.name}</h3>
+            <span className="dev-caption">
+              {[device.status?.model || device.type, device.status?.os].filter(Boolean).join(" · ")}
+            </span>
+          </div>
         </div>
-        <div className="badges">
-          {device.online
-            ? <span className="badge ok-text">online{device.transport ? ` · ${device.transport === "lan" ? "local network" : device.transport}` : ""}</span>
-            : <span className="badge muted">offline</span>}
-          {typeof status.battery === "number" && (
-            <span className="badge">{status.battery}%{status.charging ? " ⚡" : ""}</span>
-          )}
-          {device.trusted && <span className="badge ok-text">trusted</span>}
-          {device.preferred && <span className="badge">preferred</span>}
+        <form className="dev-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (name.trim() && name !== device.name) void save({ name: name.trim() }, "Renamed.");
+        }}>
+          <input className="field" value={name} onChange={(event) => setName(event.target.value)}
+            maxLength={60} aria-label="Device name" />
+          <button type="submit" disabled={!name.trim() || name === device.name}>Rename</button>
+        </form>
+        <div className="dev-flags">
+          <label><input type="checkbox" className="dev-switch" checked={device.trusted}
+            onChange={(event) => void save({ trusted: event.target.checked })} /> Trusted</label>
+          <label><input type="checkbox" className="dev-switch" checked={device.preferred}
+            onChange={(event) => void save({ preferred: event.target.checked })} /> Preferred device</label>
         </div>
       </div>
 
-      <form className="row" onSubmit={(event) => { event.preventDefault(); if (name.trim() && name !== device.name) void save({ name: name.trim() }, "Renamed."); }}>
-        <input className="field" value={name} onChange={(event) => setName(event.target.value)} maxLength={60} aria-label="Device name" />
-        <button type="submit" disabled={!name.trim() || name === device.name}>Rename</button>
-      </form>
+      {children}
 
-      <div className="row wrap">
-        <label className="toggle"><input type="checkbox" checked={device.trusted} onChange={(event) => void save({ trusted: event.target.checked })} /> Trusted</label>
-        <label className="toggle"><input type="checkbox" checked={device.preferred} onChange={(event) => void save({ preferred: event.target.checked })} /> Preferred device</label>
-      </div>
-
-      <p className="muted small">
-        {device.identity?.state === "pinned" && <>Security key pinned: <span className="mono">{device.identity.fingerprint}</span></>}
-        {(!device.identity || device.identity.state === "none") && "No security key yet: this device can't use the local-network connection. Update its app, or pair it again."}
-      </p>
-      {device.identity?.state === "offered" && (
-        <div className="row wrap">
-          <span className="small">
-            This device offers a security key <span className="mono">{device.identity.fingerprint}</span>. Accept it only if the
-            device shows the same code.
-          </span>
-          <button className="small-button" onClick={() => void save({ accept_key: true }, "Key accepted.")}>Accept</button>
-          <button className="small-button" onClick={() => void save({ accept_key: false }, "Key declined.")}>Decline</button>
+      <section className="dev-permissions">
+        <h4 className="dev-section-title">What this device may do</h4>
+        <div className="dev-permission-grid">
+          {GROUPS.map(({ id, title, icon }) => {
+            const entries = permissions.filter((permission) => permission.group === id);
+            if (!entries.length) return null;
+            return (
+              <section className="dev-group" key={id}>
+                <h5>{title}<Icon name={icon} /></h5>
+                {entries.map(({ key, label, on, description }) => (
+                  <label key={key} className="dev-permission">
+                    <span>
+                      <span className="dev-permission-name">{label}</span>
+                      <span className="dev-caption" id={`${descriptionId}-${key}`}>{description}</span>
+                    </span>
+                    <input className="dev-switch" type="checkbox" aria-label={label}
+                      aria-describedby={`${descriptionId}-${key}`} checked={on}
+                      onChange={() => void changeGrant(key, label, on)} />
+                  </label>
+                ))}
+              </section>
+            );
+          })}
         </div>
-      )}
+      </section>
 
       {device.grants.includes("continuity") && <SendPanel device={device} client={client} onNote={setNote} />}
 
       {device.grants.includes("input_share") && (
-        <div>
-          <h4 className="sub-label">Share keyboard and mouse</h4>
-          <label>
-            PC screen edge{" "}
-            <select className="field" value={edge} onChange={(event) => setEdge(event.target.value as InputShareEdge)}>
-              <option value="left">Left</option>
-              <option value="right">Right</option>
-              <option value="top">Top</option>
-              <option value="bottom">Bottom</option>
-            </select>
-          </label>
-          <button type="button" disabled={!canStartSharing} onClick={() => onStartSharing(device, edge)}>Start</button>
+        <div className="dev-panel dev-tools">
+          <h4 className="dev-section-title">Share keyboard and mouse</h4>
+          <div className="dev-actions">
+            <label>
+              PC screen edge{" "}
+              <select value={edge} onChange={(event) => setEdge(event.target.value as InputShareEdge)}>
+                <option value="left">Left</option>
+                <option value="right">Right</option>
+                <option value="top">Top</option>
+                <option value="bottom">Bottom</option>
+              </select>
+            </label>
+            <button type="button" disabled={!canStartSharing} onClick={() => onStartSharing(device, edge)}>Start</button>
+          </div>
         </div>
       )}
 
-      <h4 className="sub-label">What this device may do</h4>
-      <div className="grant-grid">
-        {Object.entries(labels).map(([capability, label]) => {
-          const on = device.grants.includes(capability);
-          return (
-            <label key={capability} className={on ? "option on" : "option"}>
-              <input
-                type="checkbox"
-                checked={on}
-                onChange={async () => {
-                  const next = on ? device.grants.filter((grant) => grant !== capability) : [...device.grants, capability];
-                  if (on || await confirmAsk(`Allow ${device.name} to: ${label.toLowerCase()}?`, { title: "Allow this ability?", action: "Allow" })) void save({ grants: next });
-                }}
-              />
-              <span>{label}</span>
-            </label>
-          );
-        })}
-      </div>
-
-      <div className="row spread">
-        <span className="muted small">{note}</span>
-        <button
-          className="danger small-button"
-          onClick={async () => {
-            if (!await confirmAsk(`Remove ${device.name}? It stops working with Jarvis at once and must pair again.`, { title: "Remove this device", action: "Remove", danger: true })) return;
-            await client.revokeDevice(device.id).catch(() => undefined);
-            onChange();
-          }}
-        >
-          Remove device
-        </button>
-      </div>
+      <footer className="dev-panel dev-footer">
+        <div className="dev-key">
+          <Icon name="key" />
+          <div>
+            {device.identity?.state === "pinned" && (
+              <p>Security key pinned: <code>{device.identity.fingerprint}</code></p>
+            )}
+            {(!device.identity || device.identity.state === "none") && (
+              <p>No security key yet: this device can't use the local-network connection. Update its app, or pair it again.</p>
+            )}
+            {device.identity?.state === "offered" && (
+              <>
+                <p>This device offers a security key <code>{device.identity.fingerprint}</code>. Accept it only if the device shows the same code.</p>
+                <div className="dev-actions">
+                  <button onClick={() => void save({ accept_key: true }, "Key accepted.")}>Accept</button>
+                  <button onClick={() => void save({ accept_key: false }, "Key declined.")}>Decline</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+        <button className="dev-remove" onClick={() => void remove()}><Icon name="trash" />Remove device</button>
+        {note && <p className="dev-feedback" aria-live="polite">{note}</p>}
+      </footer>
     </section>
   );
 }
 
-/** Send to this device (Jarvis Connect C9): a link or text (a notification there), a file (a one-time download),
- *  ring it, its music. "Sent" means queued: ringing and music also need the switch on the phone. */
 function SendPanel({ device, client, onNote }: { device: ConnectDevice; client: JarvisClient; onNote: (n: string) => void }) {
   const [value, setValue] = useState("");
+
   async function send(body: Record<string, unknown>, done: string) {
     try {
       await client.sendToDevice(device.id, body);
       onNote(done);
     } catch (error) {
-      onNote(error instanceof Error ? error.message : String(error));
+      onNote(message(error));
     }
   }
-  const isLink = /^https?:\/\/\S+$/i.test(value.trim());
+
+  async function call() {
+    const number = await promptAsk(`Call which number from ${device.name}? (digits only)`, {
+      title: "Call from the phone", action: "Next", placeholder: "+91 98765 43210",
+    });
+    if (!number || !await confirmAsk(`Call ${number} from ${device.name}? The call happens on the phone.`, {
+      title: "Place the call?", action: "Call",
+    })) return;
+    try {
+      await client.callCommand(device.id, { kind: "dial", number, confirmed: true });
+      onNote(`Asked ${device.name} to call (it reports back in Notifications › Calls).`);
+    } catch (error) {
+      onNote(message(error));
+    }
+  }
+
   return (
-    <div className="send-panel">
-      <h4 className="sub-label">Send to {device.name}</h4>
-      <div className="row">
-        <input className="field" value={value} onChange={(e) => setValue(e.target.value)}
+    <div className="dev-panel dev-tools">
+      <h4 className="dev-section-title">Send to {device.name}</h4>
+      <div className="dev-form">
+        <input className="field" value={value} onChange={(event) => setValue(event.target.value)}
           placeholder="A link, some text, or a file path on this PC" aria-label={`Send to ${device.name}`} />
         <button disabled={!value.trim()} onClick={() => {
           const v = value.trim();
-          const body = isLink ? { kind: "link", url: v } : /^[a-zA-Z]:\\/.test(v) ? { kind: "file", path: v } : { kind: "text", text: v };
+          const body = /^https?:\/\/\S+$/i.test(v) ? { kind: "link", url: v }
+            : /^[a-zA-Z]:\\/.test(v) ? { kind: "file", path: v } : { kind: "text", text: v };
           void send(body, `Sent to ${device.name}.`).then(() => setValue(""));
         }}>Send</button>
       </div>
-      <div className="row wrap">
-        <button className="small-button" onClick={() => void send({ kind: "ring" }, `Asked ${device.name} to ring (if its switch allows).`)}>Ring</button>
-        {device.grants.includes("calls") && (
-          <button className="small-button" onClick={async () => {
-            const number = await promptAsk(`Call which number from ${device.name}? (digits only)`, { title: "Call from the phone", action: "Next", placeholder: "+91 98765 43210" });
-            if (!number || !await confirmAsk(`Call ${number} from ${device.name}? The call happens on the phone.`, { title: "Place the call?", action: "Call" })) return;
-            try {
-              await client.callCommand(device.id, { kind: "dial", number, confirmed: true });
-              onNote(`Asked ${device.name} to call (it reports back in Notifications › Calls).`);
-            } catch (error) {
-              onNote(error instanceof Error ? error.message : String(error));
-            }
-          }}>Call…</button>
-        )}
-        <button className="small-button" onClick={() => void send({ kind: "ring_stop" }, "Stop sent.")}>Stop ringing</button>
-        <button className="small-button" onClick={() => void send({ kind: "media", action: "previous" }, "Sent.")}>⏮</button>
-        <button className="small-button" onClick={() => void send({ kind: "media", action: "play_pause" }, "Sent.")}>⏯</button>
-        <button className="small-button" onClick={() => void send({ kind: "media", action: "next" }, "Sent.")}>⏭</button>
+      <div className="dev-actions">
+        <button onClick={() => void send({ kind: "ring" }, `Asked ${device.name} to ring (if its switch allows).`)}>Ring</button>
+        {device.grants.includes("calls") && <button onClick={() => void call()}>Call…</button>}
+        <button onClick={() => void send({ kind: "ring_stop" }, "Stop sent.")}>Stop ringing</button>
+        <button aria-label="⏮" title="Previous track" onClick={() => void send({ kind: "media", action: "previous" }, "Sent.")}><Icon name="previous" /></button>
+        <button aria-label="⏯" title="Play or pause" onClick={() => void send({ kind: "media", action: "play_pause" }, "Sent.")}><Icon name="playPause" /></button>
+        <button aria-label="⏭" title="Next track" onClick={() => void send({ kind: "media", action: "next" }, "Sent.")}><Icon name="next" /></button>
       </div>
     </div>
   );
 }
 
-/** Pair a new device: a one-time 6-digit code and QR code, valid for a few minutes (Jarvis Connect C2). */
 function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired: () => void; count: number }) {
   const [pairing, setPairing] = useState<PairingStart | null>(null);
   const [left, setLeft] = useState(0);
@@ -252,8 +391,8 @@ function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired
     if (!pairing) return;
     const timer = window.setInterval(() => {
       setLeft((value) => Math.max(0, value - 1));
-      onPaired(); // refresh the list: a new device shows up there once the phone redeems the code
-    }, 1000 * 3);
+      onPaired();
+    }, 3000);
     return () => window.clearInterval(timer);
   }, [pairing]);
 
@@ -279,7 +418,7 @@ function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired
       setLeft(Math.floor(started.expires_in / 3));
       setNote("");
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     }
   }
 
@@ -290,10 +429,11 @@ function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired
   }
 
   return (
-    <section className="card">
-      <div className="row spread">
+    <section className="dev-panel">
+      <div className="dev-spread">
         <h2>Pair a device</h2>
-        {pairing ? <button onClick={() => void cancel()}>Cancel</button> : <button onClick={() => void start()}>Pair a new device</button>}
+        {pairing ? <button onClick={() => void cancel()}>Cancel</button>
+          : <button className="primary dev-action" onClick={() => void start()}><Icon name="plus" />Pair a new device</button>}
       </div>
       {pairing ? (
         <div className="pair-panel">
@@ -303,18 +443,16 @@ function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired
           <div>
             <p>Scan the QR code with the phone's camera, or open the Jarvis app and enter this code:</p>
             <p className="pair-code mono" aria-label="Pairing code">{pairing.code.slice(0, 3)} {pairing.code.slice(3)}</p>
-            <p className="muted small">Works once, for about {Math.max(1, Math.ceil((left * 3) / 60))} more minute(s). Only pair devices you own.</p>
+            <p className="dev-caption">Works once, for about {Math.max(1, Math.ceil((left * 3) / 60))} more minute(s). Only pair devices you own.</p>
           </div>
         </div>
       ) : (
-        <p className="muted small">{note || "Gives a new phone or tablet its own key. It starts with the usual phone abilities; you choose the rest."}</p>
+        <p className="dev-caption">{note || "Gives a new phone or tablet its own key. It starts with the usual phone abilities; you choose the rest."}</p>
       )}
     </section>
   );
 }
 
-/** This PC's address for the phone's setup, from the user's own Tailscale; or the steps still to do. Read-only:
- *  publishing Jarvis to the tailnet stays an explicit step the user runs. */
 export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
   const [access, setAccess] = useState<RemoteAccess | null>(null);
   const [note, setNote] = useState("");
@@ -324,7 +462,7 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
     try {
       setAccess(await client.remoteAccess());
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     }
   }
 
@@ -341,8 +479,8 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
   }
 
   return (
-    <section className="card">
-      <div className="row spread">
+    <section className="dev-panel">
+      <div className="dev-spread">
         <h2>Phone access</h2>
         <button onClick={() => void refresh()}>Check again</button>
       </div>
@@ -351,11 +489,11 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
         access.address ? (
           <>
             <p>Enter this address in the Jarvis app's setup on your phone:</p>
-            <div className="row">
-              <code className="mono" aria-label="This PC's address">{access.address}</code>
+            <div className="dev-actions">
+              <code className="dev-address" aria-label="This PC's address">{access.address}</code>
               <button onClick={() => void copy()}>Copy</button>
             </div>
-            <p className="muted small">Reachable only from devices signed in to your own Tailscale, never from the internet.</p>
+            <p className="dev-caption">Reachable only from devices signed in to your own Tailscale, never from the internet.</p>
           </>
         ) : (
           <p className="muted">
@@ -368,34 +506,34 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
         <ol className="small">{access.next.map((step) => <li key={step}>{step}</li>)}</ol>
       )}
       {access?.error && <p className="error">Tailscale: {access.error}</p>}
-      <p className="muted small" aria-live="polite">{note}</p>
+      <p className="dev-caption" aria-live="polite">{note}</p>
     </section>
   );
 }
 
-/**
- * Privacy Mode from Jarvis Desktop (Connect C4): the same switch as on the phone. On: every physical screen goes dark and
- * only the virtual monitor stays, for working on this PC from a paired device. Off: the screens come back and Windows
- * locks, so nobody walks up to an unlocked PC. Win+P or signing in at the PC always brings the screens back.
- */
-function PrivacyPanel({ client }: { client: JarvisClient }) {
+// Both tabs control the same PC setting and share one poll.
+function usePrivacy(client: JarvisClient) {
   const [privacy, setPrivacy] = useState<PrivacyStatus | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function refresh() {
-    try {
-      setPrivacy(await client.privacyStatus());
-    } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
-    }
-  }
-
   useEffect(() => {
+    let cancelled = false;
+    async function refresh() {
+      try {
+        const next = await client.privacyStatus();
+        if (!cancelled) setPrivacy(next);
+      } catch (error) {
+        if (!cancelled) setNote(message(error));
+      }
+    }
     void refresh();
     const timer = window.setInterval(() => void refresh(), 5000);
-    return () => window.clearInterval(timer);
-  }, []);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [client]);
 
   async function change(on: boolean) {
     if (on && !await confirmAsk(
@@ -407,49 +545,53 @@ function PrivacyPanel({ client }: { client: JarvisClient }) {
     try {
       setPrivacy(await client.setPrivacy(on));
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     } finally {
       setBusy(false);
     }
   }
 
+  return { privacy, note, busy, change };
+}
+
+function PrivacyPanel({ privacy, note, busy, change }: ReturnType<typeof usePrivacy>) {
   return (
-    <section className="card">
-      <div className="row spread">
+    <section className="dev-panel dev-privacy">
+      <span className="dev-tile dev-accent"><Icon name="privacy" /></span>
+      <div className="dev-privacy-copy">
         <h2>Privacy Mode</h2>
-        {privacy?.supported && (
-          <button className={privacy.on ? "" : "primary"} disabled={busy} onClick={() => void change(!privacy.on)}>
-            {privacy.on ? "Turn off (locks Windows)" : "Turn on"}
-          </button>
+        <p className="dev-caption">
+          Hides this PC's screens while you work on it from a paired device. It needs the signed Virtual Display Driver.
+        </p>
+        {privacy && !privacy.supported && <p className="small">Not available here: {privacy.why}</p>}
+        {privacy?.on && <p className="small"><strong>On</strong> since {since(privacy.since)}{privacy.device ? ` (from ${privacy.device})` : ""}.</p>}
+        {privacy?.on && privacy.audio_muted && <p className="small">The PC's speakers are muted until Privacy Mode ends.</p>}
+        {privacy?.pending_restore && (
+          <p className="error small" role="alert">Jarvis couldn't restore the speakers last time; it will try again.</p>
         )}
+        {privacy && !privacy.on && privacy.ended && (
+          <p className="dev-caption">Last ended {since(privacy.ended)}{privacy.end_reason ? `: ${privacy.end_reason}` : ""}.</p>
+        )}
+        {note && <p className="error">{note}</p>}
       </div>
-      <p className="muted small">
-        Hides this PC's screens while you work on it from a paired device. It needs the signed Virtual Display Driver.
-      </p>
-      {privacy && !privacy.supported && <p className="small">Not available here: {privacy.why}</p>}
-      {privacy?.on && <p className="small"><strong>On</strong> since {since(privacy.since)}{privacy.device ? ` (from ${privacy.device})` : ""}.</p>}
-      {privacy?.on && privacy.audio_muted && (
-        <p className="small">The PC's speakers are muted until Privacy Mode ends.</p>
+      {privacy?.supported && (
+        <button className="dev-privacy-button" aria-pressed={privacy.on} disabled={busy}
+          onClick={() => void change(!privacy.on)}>
+          <span className="dev-switch dev-privacy-track" aria-hidden="true" />
+          {privacy.on ? "Turn off (locks Windows)" : "Turn on"}
+        </button>
       )}
-      {privacy?.pending_restore && (
-        <p className="error small" role="alert">Jarvis couldn't restore the speakers last time; it will try again.</p>
-      )}
-      {privacy && !privacy.on && privacy.ended && (
-        <p className="muted small">Last ended {since(privacy.ended)}{privacy.end_reason ? `: ${privacy.end_reason}` : ""}.</p>
-      )}
-      {note && <p className="error">{note}</p>}
     </section>
   );
 }
 
-/** The local-network connection: off by default; only devices with a pinned key can use it (Connect C2). */
 function LanPanel({ client }: { client: JarvisClient }) {
   const [lan, setLan] = useState<LanStatus | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    client.lanStatus().then(setLan).catch((error) => setNote(error instanceof Error ? error.message : String(error)));
+    client.lanStatus().then(setLan).catch((error) => setNote(message(error)));
   }, []);
 
   async function toggle(enabled: boolean) {
@@ -461,22 +603,23 @@ function LanPanel({ client }: { client: JarvisClient }) {
       setLan(await client.setLan(enabled));
       setNote("");
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <section className="card">
-      <div className="row spread">
+    <section className="dev-panel">
+      <div className="dev-spread">
         <h2>Local network connection</h2>
-        <label className="toggle">
-          <input type="checkbox" disabled={!lan || busy} checked={!!lan?.enabled} onChange={(event) => void toggle(event.target.checked)} />
+        <label className="dev-action">
+          <input className="dev-switch" type="checkbox" disabled={!lan || busy} checked={!!lan?.enabled}
+            onChange={(event) => void toggle(event.target.checked)} />
           {lan?.enabled ? (lan.running ? " On" : " On, not running") : " Off"}
         </label>
       </div>
-      <p className="muted small">
+      <p className="dev-caption">
         Faster at home, and works without Tailscale on the same Wi-Fi. Off by default. Only paired devices with a pinned security key
         can use it, and only from this home network.
       </p>
@@ -485,7 +628,7 @@ function LanPanel({ client }: { client: JarvisClient }) {
           Port {lan.port}{lan.addresses.length ? ` on ${lan.addresses.join(", ")}` : ""}
           {lan.discovery ? " · discoverable" : " · not discoverable"}
           <br />
-          <span className="muted">Certificate </span><span className="mono">{lan.fingerprint.slice(0, 23).replace(/(..)(?=.)/g, "$1:")}…</span>
+          <span className="muted">Certificate </span><code className="dev-address">{lan.fingerprint.slice(0, 23).replace(/(..)(?=.)/g, "$1:")}…</code>
         </p>
       )}
       {(lan?.error || note) && <p className="error">{lan?.error || note}</p>}
@@ -499,6 +642,9 @@ export default function Devices({ client }: { client: JarvisClient }) {
   const [initialTab, setInitialTab] = useState<string>();
   const [rememberedTab, selectTab] = useRememberedTab("devices", DEVICE_TABS);
   const activeTab = rememberedTab ?? initialTab ?? "devices";
+  const [selectedId, setSelectedId] = useState<ConnectDevice["id"]>();
+  const selected = data?.devices.find((device) => device.id === selectedId) ?? data?.devices[0];
+  const privacy = usePrivacy(client);
 
   const [sharing, setSharing] = useState<InputShareStatus | null>(null);
   const [operation, setOperation] = useState<"starting" | "stopping" | null>(null);
@@ -515,15 +661,15 @@ export default function Devices({ client }: { client: JarvisClient }) {
     try {
       const result = await client.connectDevices();
       setInitialTab((previous) => previous ?? (result.devices.length === 0 ? "pair" : "devices"));
+      setSelectedId((previous) => result.devices.some((device) => device.id === previous)
+        ? previous : result.devices[0]?.id);
       setData(result);
     } catch (error) {
-      setNote(error instanceof Error ? error.message : String(error));
+      setNote(message(error));
     }
   }
 
-  useEffect(() => {
-    void refresh();
-  }, []);
+  useEffect(() => { void refresh(); }, []);
 
   useEffect(() => {
     if (!showSharing || operation) return;
@@ -539,7 +685,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
         setSharingReadError("");
         poll = next.phase !== "idle";
       } catch (error) {
-        if (!cancelled) setSharingReadError(error instanceof Error ? error.message : String(error));
+        if (!cancelled) setSharingReadError(message(error));
       }
       if (!cancelled && poll) timer = window.setTimeout(() => void readSharing(), 2000);
     }
@@ -561,7 +707,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
       const next = await pending;
       if (!actions.current.stopping) setSharing(next);
     } catch (error) {
-      if (!actions.current.stopping) setSharingError(error instanceof Error ? error.message : String(error));
+      if (!actions.current.stopping) setSharingError(message(error));
     } finally {
       actions.current.start = null;
       if (!actions.current.stopping) setOperation(null);
@@ -575,11 +721,11 @@ export default function Devices({ client }: { client: JarvisClient }) {
     setOperation("stopping");
     setSharingError("");
     try {
-      // Stop immediately, and stop again if the pending Start could have reached the server afterward.
+      // A pending Start can reach the server after the first Stop.
       if (pendingStart) await Promise.allSettled([client.stopInputShare(), pendingStart]);
       setSharing(await client.stopInputShare());
     } catch (error) {
-      setSharingError(error instanceof Error ? error.message : String(error));
+      setSharingError(message(error));
     } finally {
       actions.current.stopping = false;
       setOperation(null);
@@ -587,21 +733,30 @@ export default function Devices({ client }: { client: JarvisClient }) {
   }
 
   return (
-    <div className="page">
-      <header className="topbar">
+    <div className="dev-page">
+      <header className="dev-heading">
         <div>
-          <h1>My devices</h1>
-          <p className="muted">
+          <div className="dev-breadcrumb">Connect <span>/</span> <b>My devices</b></div>
+          <div className="dev-title">
+            <h1>My devices</h1>
+            {data && <span className="dev-count">{data.devices.length} paired {data.devices.length === 1 ? "device" : "devices"}</span>}
+          </div>
+          <p className="dev-caption">
             Phones and tablets paired with Jarvis. Each one can do only what you allow here; new abilities start off.
             {data && ` Up to ${data.max} devices.`}
           </p>
         </div>
-        <button onClick={() => void refresh()}>Refresh</button>
+        <div className="dev-actions">
+          <button className="dev-action" onClick={() => void refresh()}><Icon name="refresh" />Refresh</button>
+          {activeTab !== "pair" && (
+            <button className="primary dev-action" onClick={() => selectTab("pair")}><Icon name="plus" />Pair a new device</button>
+          )}
+        </div>
       </header>
       {note && <p className="error">{note}</p>}
       {showSharing && (
-        <section className="card" aria-label="Keyboard and mouse sharing">
-          <div className="row spread">
+        <section className="dev-panel" aria-label="Keyboard and mouse sharing">
+          <div className="dev-spread">
             <p role="status">
               {operation === "starting" ? "Starting keyboard and mouse sharing…"
                 : operation === "stopping" ? "Stopping keyboard and mouse sharing…"
@@ -611,33 +766,47 @@ export default function Devices({ client }: { client: JarvisClient }) {
             </p>
             <button type="button" onClick={() => void stopSharing()}>Stop</button>
           </div>
-          <p className="small">Press Ctrl+Alt+Shift+Esc on the PC to take keyboard and mouse back.</p>
+          <p className="dev-caption">Press Ctrl+Alt+Shift+Esc on the PC to take keyboard and mouse back.</p>
           {sharingError && <p className="error" role="alert">{sharingError}</p>}
           {sharingReadError && <p className="error" role="alert">Couldn’t check sharing. {sharingReadError}</p>}
         </section>
       )}
       <Tabs tabs={DEVICE_TABS} active={activeTab} onChange={selectTab} label="Device sections">
         <div className="tab-content" hidden={activeTab !== "devices"}>
-          <PcAudioPanel client={client} />
-          <PcAudioPanel client={client} microphone />
           {data === null ? <p className="muted">Loading…</p> : data.devices.length === 0 ? (
             <p className="muted">No devices paired yet. Use Pair a new device in the Pair tab.</p>
           ) : (
-            <div className="device-list">
+            <>
+              <div className="dev-device-grid">
+                {data.devices.map((device) => (
+                  <DeviceSummary key={device.id} device={device} selected={device.id === selected?.id}
+                    onSelect={() => setSelectedId(device.id)} />
+                ))}
+              </div>
               {data.devices.map((device) => (
-                <DeviceCard key={device.id} device={device} labels={data.capabilities} client={client}
-                  onChange={() => void refresh()} canStartSharing={canStartSharing}
-                  onStartSharing={startSharing} />
+                <div key={device.id} hidden={device.id !== selected?.id}>
+                  <DeviceCard device={device} labels={data.capabilities} client={client}
+                    onChange={() => void refresh()} canStartSharing={canStartSharing} onStartSharing={startSharing}>
+                    {activeTab === "devices" && device.id === selected?.id && <PrivacyPanel {...privacy} />}
+                  </DeviceCard>
+                </div>
               ))}
-            </div>
+            </>
           )}
+          <section className="dev-pc-settings">
+            <h2 className="dev-section-title">Audio on this PC</h2>
+            <div className="dev-audio-grid">
+              <PcAudioPanel client={client} />
+              <PcAudioPanel client={client} microphone />
+            </div>
+          </section>
         </div>
         <div className="tab-content" hidden={activeTab !== "pair"}>
           <PhoneAccessPanel client={client} />
           <PairPanel client={client} onPaired={() => void refresh()} count={data?.devices.length ?? 0} />
         </div>
         <div className="tab-content" hidden={activeTab !== "privacy"}>
-          <PrivacyPanel client={client} />
+          {activeTab === "privacy" && <PrivacyPanel {...privacy} />}
           <LanPanel client={client} />
         </div>
       </Tabs>

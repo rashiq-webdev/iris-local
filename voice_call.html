@@ -8,9 +8,15 @@
 <link rel="icon" href="/static/icons/icon-192.png">
 <title>Jarvis</title>
 <style>
+  /* The Stitch redesign, "Obsidian Cyan Precision" (2026-12-01): the same tokens as the native app and Jarvis Desktop. */
+  @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
+  @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-Medium.woff2") format("woff2"); font-weight:500; font-display:swap; }
+  @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-SemiBold.woff2") format("woff2"); font-weight:600; font-display:swap; }
   :root {
-    --bg:#02060d; --bg2:#06101e; --panel:rgba(8,22,40,.62); --edge:rgba(79,216,255,.28); --edge-strong:rgba(79,216,255,.65);
-    --text:#dff6ff; --muted:#86a9c4; --accent:#4fd8ff; --accent2:#2f7dff; --ok:#7dffcf; --warn:#ffb454; --danger:#ff5c7a;
+    --bg:#0b1220; --bg2:#121a2b; --panel:#121a2b; --panel2:#19202e; --panel3:#232a39; --edge:#1f2a40; --edge-strong:#2d3b59;
+    --text:#dce2f6; --muted:#bdc8d1; --faint:#87929a; --accent:#38bdf8; --accent-soft:#8ed5ff; --accent-tint:rgba(56,189,248,.12);
+    --accent2:#8ed5ff; --ok:#52e87c; --warn:#f5b942; --danger:#ffb4ab; --danger-fill:#e11d48;
+    --font:"Inter","Segoe UI",system-ui,sans-serif;
     --mono:"Cascadia Mono","Consolas","SFMono-Regular",ui-monospace,monospace;
   }
   * { box-sizing:border-box; }
@@ -18,7 +24,7 @@
   body { font:14px/1.45 "Segoe UI","Bahnschrift",system-ui,sans-serif; min-height:100vh; overflow-x:hidden;
          background:radial-gradient(ellipse at 50% 18%, #0b2340 0%, #050d1a 45%, var(--bg) 75%); }
   body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:0;
-    background-image:linear-gradient(rgba(79,216,255,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(79,216,255,.05) 1px, transparent 1px);
+    background-image:linear-gradient(rgba(56,189,248,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,.05) 1px, transparent 1px);
     background-size:44px 44px; mask-image:radial-gradient(ellipse at 50% 30%, #000 30%, transparent 80%); }
   body::after { content:""; position:fixed; inset:0; pointer-events:none; z-index:50; opacity:.35;
     background:repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
@@ -26,7 +32,7 @@
   header { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
   .brand { display:flex; align-items:baseline; gap:12px; }
   .brand h1 { margin:0; font:600 22px/1 "Bahnschrift","Segoe UI",sans-serif; letter-spacing:.55em; color:var(--accent);
-              text-shadow:0 0 18px rgba(79,216,255,.7); }
+              text-shadow:0 0 18px rgba(56,189,248,.7); }
   .brand small { color:var(--muted); letter-spacing:.25em; font-size:10px; text-transform:uppercase; }
   .pill { font:12px var(--mono); padding:5px 12px; border-radius:999px; border:1px solid var(--edge); color:var(--accent);
           background:rgba(4,16,30,.7); white-space:nowrap; letter-spacing:.06em; }
@@ -75,7 +81,7 @@
     border-radius:12px; box-shadow:none; }
   #tabBar button svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.8;
     stroke-linecap:round; stroke-linejoin:round; }
-  #tabBar button[aria-selected="true"] { color:var(--accent); background:rgba(79,216,255,.1); }
+  #tabBar button[aria-selected="true"] { color:var(--accent); background:rgba(56,189,248,.1); }
   #tabBar button[aria-selected="true"]::before { content:""; position:absolute; top:-7px; left:30%; right:30%; height:2px;
     background:var(--accent); box-shadow:0 0 10px var(--accent); border-radius:2px; }
   #tabBar .badge { position:absolute; top:3px; right:calc(50% - 20px); min-width:16px; height:16px; padding:0 4px;
@@ -83,7 +89,7 @@
   @media (min-width:1050px) { .wide.split { display:grid; grid-template-columns:1.4fr 1fr; gap:14px; } }
 
   .panel { position:relative; background:var(--panel); border:1px solid var(--edge); border-radius:4px; padding:14px 14px 12px;
-           backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); box-shadow:inset 0 0 30px rgba(79,216,255,.05); }
+           backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px); box-shadow:inset 0 0 30px rgba(56,189,248,.05); }
   .panel::before, .panel::after { content:""; position:absolute; width:14px; height:14px; border:2px solid var(--accent); opacity:.85; }
   .panel::before { top:-2px; left:-2px; border-right:0; border-bottom:0; }
   .panel::after { bottom:-2px; right:-2px; border-left:0; border-top:0; }
@@ -99,7 +105,7 @@
   @media (min-width:1050px) { .core-wrap { height:430px; } }
   #core { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:pointer; touch-action:none; }
   .core-label { position:absolute; left:0; right:0; bottom:8px; text-align:center; font:12px var(--mono); letter-spacing:.3em;
-                color:var(--accent); text-transform:uppercase; pointer-events:none; text-shadow:0 0 10px rgba(79,216,255,.8); }
+                color:var(--accent); text-transform:uppercase; pointer-events:none; text-shadow:0 0 10px rgba(56,189,248,.8); }
   .core-hint { position:absolute; left:0; right:0; top:8px; text-align:center; font:11px var(--mono); color:var(--muted);
                letter-spacing:.12em; pointer-events:none; }
   .ticker { position:absolute; top:10px; font:10px var(--mono); color:rgba(134,169,196,.75); line-height:1.6; pointer-events:none; }
@@ -111,11 +117,11 @@
                           border:1px solid var(--edge); border-radius:3px; padding:9px 13px; letter-spacing:.03em; }
   a.button { display:inline-block; text-decoration:none; padding:8px 12px; }
   button, a.button, label.button { cursor:pointer; font:600 14px/1.2 "Segoe UI","Bahnschrift",system-ui,sans-serif; letter-spacing:.01em; min-height:44px; transition:border-color .15s, box-shadow .15s, background .15s; }
-  button:hover { border-color:var(--edge-strong); box-shadow:0 0 12px rgba(79,216,255,.25); }
+  button:hover { border-color:var(--edge-strong); box-shadow:0 0 12px rgba(56,189,248,.25); }
   button:focus-visible, select:focus-visible, input:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
   button.primary { border-color:var(--accent); color:var(--accent); background:rgba(14,58,82,.8); }
   button.danger { border-color:#8b2640; color:#ffd5de; background:rgba(74,20,34,.85); }
-  button.on, button[aria-pressed="true"] { border-color:var(--accent); color:#02060d; background:var(--accent); box-shadow:0 0 16px rgba(79,216,255,.5); }
+  button.on, button[aria-pressed="true"] { border-color:var(--accent); color:#02060d; background:var(--accent); box-shadow:0 0 16px rgba(56,189,248,.5); }
   #liveBtn[aria-pressed="true"] { background:var(--danger); border-color:var(--danger); color:#fff; box-shadow:0 0 16px rgba(255,92,122,.5); }
   button.switch[role="switch"] {
     position:relative; width:100%; min-height:48px; padding-right:68px; text-align:left;
@@ -140,8 +146,8 @@
   .type { display:flex; gap:8px; margin-top:10px; } .type input { flex:1; min-width:0; font-size:14px; }
   .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
   .chip { border-radius:999px; padding:7px 14px; font:600 13px "Segoe UI",system-ui,sans-serif; letter-spacing:.01em; white-space:nowrap; min-height:36px;
-          background:rgba(79,216,255,.06); border-color:var(--edge); color:var(--accent); }
-  .chip:hover:not(:disabled) { background:rgba(79,216,255,.16); }
+          background:rgba(56,189,248,.06); border-color:var(--edge); color:var(--accent); }
+  .chip:hover:not(:disabled) { background:rgba(56,189,248,.16); }
   .chip:disabled { opacity:.45; cursor:default; box-shadow:none; }
   @media (max-width:700px) {
     .chips { flex-wrap:nowrap; overflow-x:auto; padding-bottom:4px; scroll-snap-type:x proximity; -webkit-overflow-scrolling:touch;
@@ -154,9 +160,9 @@
   .gauges { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; }
   .gauge { position:relative; aspect-ratio:1; display:grid; place-items:center; }
   .gauge svg { position:absolute; inset:0; width:100%; height:100%; transform:rotate(-225deg); }
-  .gauge .track { fill:none; stroke:rgba(79,216,255,.12); stroke-width:7; stroke-dasharray:198 264; }
+  .gauge .track { fill:none; stroke:rgba(56,189,248,.12); stroke-width:7; stroke-dasharray:198 264; }
   .gauge .bar { fill:none; stroke:var(--accent); stroke-width:7; stroke-linecap:round; stroke-dasharray:0 264;
-                transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1), stroke .4s; filter:drop-shadow(0 0 4px rgba(79,216,255,.8)); }
+                transition:stroke-dasharray .9s cubic-bezier(.2,.8,.2,1), stroke .4s; filter:drop-shadow(0 0 4px rgba(56,189,248,.8)); }
   .gauge .val { font:600 16px var(--mono); color:var(--text); text-align:center; line-height:1.1; }
   .gauge .val small { display:block; font:9px var(--mono); color:var(--muted); letter-spacing:.2em; margin-top:2px; }
   .gauge.hot .bar { stroke:var(--warn); filter:drop-shadow(0 0 4px rgba(255,180,84,.9)); }
@@ -171,7 +177,7 @@
 
   /* lists */
   .steps { list-style:none; margin:0; padding:0; max-height:260px; overflow:auto; font:12px var(--mono); }
-  .steps li { padding:5px 0; border-bottom:1px dashed rgba(79,216,255,.12); display:flex; gap:10px; animation:rise .35s ease-out; }
+  .steps li { padding:5px 0; border-bottom:1px dashed rgba(56,189,248,.12); display:flex; gap:10px; animation:rise .35s ease-out; }
   .steps time { color:var(--muted); flex:none; }
   .steps li > span { min-width:0; flex:1; }
   .steps .long { cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
@@ -182,7 +188,7 @@
   @keyframes rise { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
   .ev-denied, .ev-failed { color:var(--danger); } .ev-done { color:var(--ok); } .ev-waiting { color:var(--warn); }
   .ev-running, .ev-approved { color:#9ec8ff; }
-  .cc .session { padding:8px 0; border-bottom:1px dashed rgba(79,216,255,.14); }
+  .cc .session { padding:8px 0; border-bottom:1px dashed rgba(56,189,248,.14); }
   .cc .session:last-child { border-bottom:0; }
   .cc .head { display:flex; justify-content:space-between; gap:8px; align-items:center; }
   .cc .project { font-weight:600; overflow-wrap:anywhere; }
@@ -255,7 +261,7 @@
   .approval pre { white-space:pre-wrap; overflow-wrap:anywhere; margin:0 0 12px; font:14px/1.4 "Segoe UI",system-ui,sans-serif; }
   .approval .row { justify-content:flex-end; }
   .announce { position:fixed; top:12px; left:12px; right:12px; max-width:640px; margin:0 auto; z-index:61; padding:14px 16px;
-              background:rgba(6,30,44,.96); border:1px solid var(--accent); box-shadow:0 0 40px rgba(79,216,255,.4); }
+              background:rgba(6,30,44,.96); border:1px solid var(--accent); box-shadow:0 0 40px rgba(56,189,248,.4); }
   .announce h2 { margin:0 0 6px; color:var(--accent); font:600 12px var(--mono); letter-spacing:.24em; }
   #login { display:flex; flex-direction:column; gap:14px; align-items:center; margin:12vh auto 0; max-width:320px; text-align:center; }
   #login input { text-align:center; letter-spacing:.5em; width:220px; font:600 20px var(--mono); }
@@ -264,11 +270,116 @@
   .boot.done { opacity:0; pointer-events:none; }
   [hidden] { display:none !important; }
   @media (prefers-reduced-motion: reduce) { .steps li, .cc .badge.needs_you { animation:none; } .gauge .bar { transition:none; } }
+  /* ---- Stitch layer (2026-12-01): the redesign's look over the HUD's layout. Hairline cards instead of glass and
+     glow, one cyan accent, Inter, sentence-case labels. Only appearance: sizes, layout and behaviour are unchanged. */
+  body { font-family:var(--font); background:var(--bg); }
+  body::before, body::after { display:none; }  /* no grid, no scan lines */
+  .brand h1 { font:600 22px/1 var(--font); letter-spacing:-.01em; color:var(--text); text-shadow:none; }
+  .brand small { font:500 11px var(--font); letter-spacing:.04em; color:var(--faint); }
+  .pill { font:500 12px var(--font); letter-spacing:0; color:var(--muted); background:var(--panel2); border-color:var(--edge); }
+  .pill.busy { color:var(--accent-soft); border-color:var(--edge); background:var(--accent-tint); box-shadow:none; }
+  .pill.paused { color:var(--danger); border-color:var(--edge); background:rgba(255,107,107,.12); box-shadow:none; }
+  .status { font-family:var(--font); color:var(--muted); }
+  #lockBanner { font:500 13px var(--font); letter-spacing:0; border-color:var(--edge); border-radius:12px;
+    background:rgba(255,107,107,.12); color:var(--danger); }
+  #tabBar button { font:500 11px var(--font); letter-spacing:0; color:var(--faint); }
+  body.tabbed #tabBar { background:var(--bg); border-top-color:var(--edge); backdrop-filter:none; -webkit-backdrop-filter:none; }
+  #tabBar button[aria-selected="true"] { color:var(--accent); background:var(--accent-tint); }
+  #tabBar button[aria-selected="true"]::before { display:none; }
+  #tabBar .badge { font:600 10px/16px var(--font); background:var(--danger-fill); }
+
+  .panel { background:var(--panel); border:1px solid var(--edge); border-radius:12px; padding:16px;
+           backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; }
+  .panel::before, .panel::after { display:none; }  /* no corner brackets */
+  .panel h2 { font:500 11px/16px var(--font); letter-spacing:.04em; color:var(--faint); margin:0 0 12px; }
+  .panel h2::after { display:none; }
+  .panel.alert { border-color:var(--warn); box-shadow:none; }
+
+  .core-label { font:500 13px var(--font); letter-spacing:.02em; text-transform:none; color:var(--accent); text-shadow:none; }
+  .core-hint { font:12px var(--font); letter-spacing:0; color:var(--faint); }
+  .ticker { font:11px var(--font); color:var(--faint); }
+
+  button, select, input, a.button, label.button { font-family:var(--font); color:var(--text); background:var(--panel2);
+    border:1px solid var(--edge); border-radius:8px; letter-spacing:0; }
+  button, a.button, label.button { font:500 14px/1.2 var(--font); }
+  button:hover { border-color:var(--edge-strong); box-shadow:none; background:var(--panel3); }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#04202f; }
+  button.primary:hover { background:var(--accent-soft); border-color:var(--accent-soft); }
+  button.danger { background:rgba(255,107,107,.12); border-color:var(--edge); color:var(--danger); }
+  button.on, button[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:#04202f; box-shadow:none; }
+  #liveBtn[aria-pressed="true"] { background:var(--danger-fill); border-color:var(--danger-fill); color:#fff; box-shadow:none; }
+  button.switch[role="switch"] { background:var(--panel2); border-color:var(--edge); --switch-track:var(--panel3); }
+  button.switch[role="switch"][aria-checked="true"] { --switch-track:var(--accent); }
+  button.switch::before { background:var(--text); }
+  button.switch[role="switch"][aria-checked="true"]::before { background:#04202f; }
+  .warn-note { border-left-color:var(--warn); color:var(--warn); }
+  .chip { font:500 13px var(--font); letter-spacing:0; background:var(--panel2); border-color:var(--edge); color:var(--muted); }
+  .chip:hover:not(:disabled) { background:var(--panel3); color:var(--text); }
+
+  .gauge .track { stroke:var(--panel3); }
+  .gauge .bar { stroke:var(--accent); filter:none; }
+  .gauge.hot .bar { stroke:var(--warn); filter:none; }
+  .gauge .val { font:600 16px var(--font); }
+  .gauge .val small { font:500 10px var(--font); letter-spacing:.04em; color:var(--faint); }
+  .sysline { font:12px var(--font); color:var(--muted); }
+
+  .steps { font:13px var(--font); }
+  .steps li { border-bottom:1px solid var(--edge); }
+  .steps time { color:var(--faint); font-variant-numeric:tabular-nums; }
+  .ev-running, .ev-approved { color:var(--accent-soft); }
+  .cc .session { border-bottom:1px solid var(--edge); }
+  .cc .badge { font:500 11px var(--font); letter-spacing:0; text-transform:none; border-radius:999px; border-color:var(--edge);
+    background:var(--panel2); padding:3px 10px; }
+  .cc .badge.working { color:var(--accent-soft); background:var(--accent-tint); }
+  .cc .badge.needs_you { color:var(--warn); border-color:var(--edge); background:rgba(245,185,66,.12); }
+  .cc .badge.idle { color:var(--ok); background:rgba(82,232,124,.12); }
+  .ccform { border-top-color:var(--edge); }
+  .ccform textarea { font-family:var(--font); background:var(--panel2); border-color:var(--edge); border-radius:8px; }
+  .muted { color:var(--muted); }
+  .you { font:600 12px var(--font); letter-spacing:0; color:var(--accent-soft); }
+  .jarvis { font:600 12px var(--font); letter-spacing:0; color:var(--accent); }
+  .evidence { font:12px var(--font); color:var(--faint); }
+
+  #screenWrap { border-color:var(--edge); border-radius:12px; overflow:hidden; }
+  #screenWrap.full { border-radius:0; }
+  #screenWrap.control #screenView { outline-color:var(--accent); }
+  #zoomBar, #screenWrap.full #zoomBar { background:var(--bg); border-bottom:1px solid var(--edge); }
+  #zoomBar > [role="group"] + [role="group"] { border-left-color:var(--edge); }
+  #zoomLevel { color:var(--accent-soft); }
+  #screenWrap.full #keyBar { background:var(--bg); border-top-color:var(--edge); }
+  #tapMark { background:rgba(56,189,248,.45); }
+  #padArea { border-radius:12px; border-color:var(--edge); background:var(--panel2); }
+  #padArea.active { border-color:var(--accent); }
+  .padHint, #padScroll span { color:var(--faint); font-family:var(--font); }
+  #padScroll { border-radius:12px; border-color:var(--edge); background:var(--panel2); }
+  #padDrag[aria-pressed="true"] { background:var(--accent); color:#04202f; border-color:var(--accent); }
+
+  .approval { background:var(--panel); border:1px solid var(--warn); border-radius:12px;
+    box-shadow:0 12px 32px -4px rgba(0,0,0,.6); }
+  .approval h2 { font:600 13px var(--font); letter-spacing:0; text-transform:none; color:var(--warn); }
+  .approval pre { font:15px/1.5 var(--font); color:var(--text); }
+  .announce { background:var(--panel); border:1px solid var(--edge-strong); border-radius:12px;
+    box-shadow:0 12px 32px -4px rgba(0,0,0,.6); }
+  .announce h2 { font:600 13px var(--font); letter-spacing:0; color:var(--accent); }
+  #login input { font:600 20px var(--font); letter-spacing:.4em; }
+  .boot { font:500 13px var(--font); letter-spacing:.04em; color:var(--accent); }
+  /* In the Jarvis app the native screens are the app: this page shows only the one panel they asked for, under a
+     header with Back (owner, 2026-12-02: "always use this new design"). */
+  #focusBar[hidden] { display:none; }
+  #focusBar { position:sticky; top:0; z-index:950; display:flex; align-items:center; gap:12px; margin:-14px -16px 12px;
+    padding:12px 16px; background:var(--bg); border-bottom:1px solid var(--edge); }
+  #focusBar button { min-height:40px; padding:8px 12px 8px 8px; display:inline-flex; align-items:center; gap:4px; }
+  #focusTitle { font:600 18px var(--font); color:var(--text); }
+  body.focus header, body.focus #tabBar, body.focus #status { display:none !important; }
+  body.focus.tabbed .shell { padding-bottom:calc(24px + env(safe-area-inset-bottom)); }
+  body.focus-pending #app, body.focus-pending header, body.focus-pending #tabBar { visibility:hidden; }
+  @media (max-width:520px) { #focusBar { margin:-10px -10px 12px; } }
 </style>
 </head>
 <body>
 <div class="boot" id="boot" aria-hidden="true"><div id="bootText">INITIALIZING</div></div>
 <div class="shell">
+<div id="focusBar" hidden><button type="button" id="focusBack" aria-label="Back to Jarvis"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button><span id="focusTitle"></span></div>
 <header>
   <div class="brand"><h1>JARVIS</h1><small>local intelligence</small></div>
   <span class="pill" id="statePill">CONNECTING</span>
@@ -277,7 +388,7 @@
 <div id="lockBanner" role="alert" hidden><span>🔒 THE PC IS LOCKED</span><button class="primary" id="bannerUnlock">Unlock PC</button></div>
 
 <form id="login" hidden>
-  <svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#4fd8ff" stroke-width="3"/><circle cx="50" cy="50" r="28" fill="none" stroke="#4fd8ff" stroke-width="1.5" opacity=".6"/><circle cx="50" cy="50" r="10" fill="#bff3ff"/></svg>
+  <svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#38bdf8" stroke-width="3"/><circle cx="50" cy="50" r="28" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity=".6"/><circle cx="50" cy="50" r="10" fill="#bff3ff"/></svg>
   <label for="pin" class="muted">ENTER ACCESS PIN</label>
   <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
   <button type="submit" class="primary">Authenticate</button>
@@ -408,7 +519,7 @@
       <p class="muted" style="margin:0 0 8px">Phones signed in to Jarvis with the app. Remove one you lost or don't use:
         it is signed out at once. A new PIN signs out all of them.</p>
       <ul id="deviceList" style="list-style:none;margin:0;padding:0"></ul>
-      <p id="autoSignInWarn" class="muted" hidden style="margin:10px 0 0;color:#ffb454">⚠ Sign-in at power-on is on:
+      <p id="autoSignInWarn" class="muted" hidden style="margin:10px 0 0;color:#f5b942">⚠ Sign-in at power-on is on:
         after a restart this PC types its PIN by itself and then locks, so for a few seconds the desktop may be
         unlocked. Turn it off at the PC (as administrator): <code>scripts\setup-unlock.ps1 -Update -AutoSignIn off</code></p>
     </section>
@@ -633,9 +744,9 @@ const Core = (() => {
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
-  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(220,250,255,1)", "rgba(79,216,255,.35)"), ...additive }));
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(220,250,255,1)", "rgba(56,189,248,.35)"), ...additive }));
   glow.scale.set(3.2, 3.2, 1); rig.add(glow);
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(79,216,255,.25)", "rgba(47,125,255,.08)"), ...additive }));
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(56,189,248,.25)", "rgba(47,125,255,.08)"), ...additive }));
   halo.scale.set(9, 9, 1); rig.add(halo);
 
   const shellMat = new THREE.LineBasicMaterial({ color: 0x4fd8ff, opacity: 0.55, ...additive });
@@ -684,7 +795,7 @@ const Core = (() => {
   // satellites
   const sats = [];
   for (let i = 0; i < 3; i++) {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,255,255,1)", "rgba(79,216,255,.5)"), ...additive }));
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture("rgba(255,255,255,1)", "rgba(56,189,248,.5)"), ...additive }));
     s.scale.set(0.28, 0.28, 1); rig.add(s); sats.push({ s, r: 2.05 + i * 0.4, speed: 0.6 + i * 0.25, phase: i * 2.1, tilt: 0.4 + i * 0.5 });
   }
 
@@ -1788,8 +1899,13 @@ function startVideo(quality) {
         if (videoSubmits.size >= 128) videoSubmits.delete(videoSubmits.keys().next().value);
         videoSubmits.set(chunk.timestamp, performance.now());
         liveDecoder.decode(chunk);
-        // Ack on submit; if the decoder queue is building up, wait for it to take one first.
-        if (liveDecoder.decodeQueueSize > 4) await new Promise((done) => liveDecoder.addEventListener("dequeue", done, { once: true }));
+        // Ack on submit; if the decoder queue is building up, give it up to 120 ms to take one first. Never wait
+        // longer: a hardware decoder can hold frames until more arrive, and one that failed never says "dequeue";
+        // an unbounded wait stopped all acks (the PC stalled, the feed crawled at <1 fps, 2026-12-01).
+        if (liveDecoder.decodeQueueSize > 4) {
+          const decoder = liveDecoder;
+          await new Promise((done) => { decoder.addEventListener("dequeue", done, { once: true }); setTimeout(done, 120); });
+        }
       }
       if (socket.readyState === 1) socket.send("ack");
       if (liveSocket !== socket) return;
@@ -2032,9 +2148,27 @@ if (window.JarvisApp && window.JarvisApp.openNativeApp) {
   $("nativeAppOpen").addEventListener("click", () => window.JarvisApp.openNativeApp());
 }
 // The native app's links back to this page ("PC screen", "Classic view") land on the named tab.
+const FOCUS_TITLES = { screen: "PC screen", pc: "PC tools" };
+const inApp = !!(window.JarvisApp && window.JarvisApp.openNativeApp);
+function enterFocus(name) {
+  document.body.classList.remove("focus-pending");
+  document.body.classList.add("focus");
+  $("focusTitle").textContent = FOCUS_TITLES[name] || "Jarvis";
+  $("focusBar").hidden = false;
+}
+// Leaving for the native screens: stop the live view (it would keep streaming behind them).
+window.leaveFocus = () => { if (liveOn && !fullOn) setLive(false, "Live view paused."); };
+$("focusBack").addEventListener("click", () => { window.leaveFocus(); if (inApp) window.JarvisApp.openNativeApp(); });
+// In the app, hide the page until the native screens say which panel to show (no flash of the old layout); never
+// for good: pairing and sign-in still use this page.
+if (inApp) {
+  document.body.classList.add("focus-pending");
+  setTimeout(() => document.body.classList.remove("focus-pending"), 4000);
+}
 window.openJarvisTab = (name) => {
   if (!["home", "screen", "pc"].includes(name) || !document.body.classList.contains("tabbed")) return false;
-  showTab(name);
+  if (inApp && name !== "home") enterFocus(name);
+  showTab(name, !inApp);  // in the app, Back returns to the native screens, not to another tab
   return true;
 };
 function setSwitch(el, label, on) {
@@ -2247,7 +2381,8 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
     setSwitch(button, "Talk through PC", true);
     say("Connecting…");
     try {
-      const config = {codec: "opus", sampleRate: 48000, numberOfChannels: 1, bitrate: 32000};
+      // 64 kbit/s voice at full encoder quality, with in-band FEC for the Tailscale relay (2026-12-01).
+      const config = {codec: "opus", sampleRate: 48000, numberOfChannels: 1, bitrate: 64000};
       const support = await AudioEncoder.isConfigSupported(config);
       if (!support.supported) { stopTalk("This phone can't encode Opus audio."); return; }
       window.JarvisApp?.micInUse?.(true);
@@ -2273,7 +2408,15 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
         },
         error: () => stopTalk("The phone's audio encoder stopped.")
       });
-      r.encoder.configure({...config, opus: {frameDuration: 20000}});
+      // The best settings when this WebView knows them, else plain 20 ms Opus (an unknown option must never stop
+      // Talk through PC).
+      const best = {...config, opus: {frameDuration: 20000, complexity: 10, signal: "voice",
+                                      useinbandfec: true, packetlossperc: 10}};
+      const plain = {...config, opus: {frameDuration: 20000}};
+      let chosen = plain;
+      try { if ((await AudioEncoder.isConfigSupported(best)).supported) chosen = best; } catch (_) {}
+      if (run !== r) return;
+      r.encoder.configure(chosen);
       const track = r.stream.getAudioTracks()[0];
       r.reader = new MediaStreamTrackProcessor({track}).readable.getReader();
       say("Talking through the PC");

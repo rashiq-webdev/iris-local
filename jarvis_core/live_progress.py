@@ -21,6 +21,12 @@ _APPS = {
 }
 
 
+def phrases():
+    """Every phrase progress_phrase can return (Jarvis Live keeps them as ready audio)."""
+    fixed = set(_PHRASES.values()) | {"Working on it.", "Clicking."}
+    return sorted(fixed | {f"Opening {app}." for app in _APPS.values()})
+
+
 def _choice(args, *keys):
     for key in keys:
         value = args.get(key)

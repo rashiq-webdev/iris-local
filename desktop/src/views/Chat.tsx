@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { DeepBrainToggle } from "./DeepBrainToggle";
+import "./Chat.css";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { JarvisClient } from "../api";
 import { LiveListener, playWav, Recorder } from "../audio";
 import { inline } from "../markdown";
 import { describeTool } from "../tools";
 import type { Status, TurnResult } from "../types";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
+import { DeepBrainToggle } from "./DeepBrainToggle";
 
 interface Message {
   id: number;
@@ -26,12 +27,85 @@ const LANGUAGES = [
 
 const DEEP_STORAGE_KEY = "jarvis.chat.deep";
 
+const iconPaths = {
+  context: "M3 6h6m4 0h8M3 12h12m4 0h2M3 18h2m4 0h12M9 3v6m6 0v6M5 15v6",
+  check: "m5 12 4 4L19 6",
+  cross: "m6 6 12 12M18 6 6 18",
+  mic: "M9 5a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0ZM5 10v1a7 7 0 0 0 14 0v-1M12 18v4m-4 0h8",
+  stop: "M6 6h12v12H6z",
+  send: "M12 20V4m-7 7 7-7 7 7",
+  call: "M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a15 15 0 0 1-7-7l2-2z",
+  prompt: "m9 6 6 6-6 6",
+};
+
+function ChatIcon({ name }: { name: keyof typeof iconPaths }) {
+  return (
+    <svg
+      className="chat-icon"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d={iconPaths[name]} />
+    </svg>
+  );
+}
+
+function JarvisCore() {
+  return (
+    <span className="chat-core" aria-hidden="true">
+      <span className="ring chat-core-ring" />
+    </span>
+  );
+}
+
+function JarvisByline() {
+  return (
+    <div className="chat-byline">
+      <JarvisCore />
+      <strong>Jarvis</strong>
+    </div>
+  );
+}
+
+function ToolSteps({ tools }: { tools: string[] }) {
+  return (
+    <div className="chat-tools">
+      <div className="chat-tools-heading">
+        {tools.length} {tools.length === 1 ? "tool step" : "tool steps"}
+      </div>
+      <ul className="chat-tool-list" aria-label="What Jarvis did">
+        {tools.map((tool, index) => {
+          const { label, outcome } = describeTool(tool);
+          const done = outcome === "ok";
+          return (
+            <li key={`${index}:${tool}`} className={`chat-tool ${done ? "chat-tool-ok" : "chat-tool-failed"}`}>
+              <span className="chat-tool-mark">
+                <ChatIcon name={done ? "check" : "cross"} />
+              </span>
+              <span>
+                {label}
+                <span className="sr-only">{done ? " (done)" : " (didn't work or wasn't allowed)"}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function brainLabel(result: TurnResult): string | undefined {
   const brain = result.brain as { label?: unknown; model?: unknown; brain?: unknown } | undefined;
   for (const name of [brain?.label, brain?.model]) {
     if (typeof name === "string" && name.trim()) return name.trim();
   }
-  return brain?.brain === "local" ? "Local" : undefined;  // as before: a local reply without a model name
+  return brain?.brain === "local" ? "Local" : undefined;
 }
 
 export default function Chat({ client, status }: { client: JarvisClient; status: Status | null }) {
@@ -54,7 +128,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     try {
       window.sessionStorage.setItem(DEEP_STORAGE_KEY, String(deep));
     } catch {
-      // The toggle still works for this view when storage is unavailable.
+      // Storage is optional for this view.
     }
   }, [deep]);
   const deepStatus = useCallback(async () => ({ running: (await client.deepBrain()).running }), [client]);
@@ -67,8 +141,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   const playbackLevel = useRef<() => number>(() => 0);
   const readCallLevel = useRef((source: "mic" | "playback") => source === "mic" ? micLevel.current : playbackLevel.current());
   const stopAudio = useRef<() => void>(() => {});
-  // Spoken approvals in a Live call: the approval being answered by voice, the one already asked about (each is
-  // asked once), and whether this call's own request is in flight (only then is a waiting approval ours).
+  // Only ask about approvals from this call's own request.
   const answering = useRef<{ id: string; tries: number } | null>(null);
   const askedFor = useRef("");
   const turnInFlight = useRef(false);
@@ -76,16 +149,14 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   const counter = useRef(0);
 
   useEffect(() => {
-    // A block body on purpose: newer WebView2 returns a Promise from scrollIntoView, and an effect must return
-    // nothing or a cleanup function (returning the Promise crashed the window on the first reply).
-    end.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+    // WebView2 can return a Promise. Keep the effect's return value empty.
+    end.current?.scrollIntoView({ block: "end" });
   }, [messages, waiting, draftReply]);
   useEffect(() => () => {
     stopAudio.current();
     void live.current?.stop();
   }, []);
 
-  /** Say something with Windows' own voice (offline); resolves when it has finished (or after 15 s). */
   function say(words: string): Promise<void> {
     return new Promise((resolve) => {
       const synth = window.speechSynthesis;
@@ -93,7 +164,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       const timer = setTimeout(resolve, 15_000);
       const done = () => {
         clearTimeout(timer);
-        setTimeout(resolve, 300);  // the room's echo of the last word dies down before listening again
+        setTimeout(resolve, 300);  // Let the last word's echo fade.
       };
       const utterance = new SpeechSynthesisUtterance(words);
       utterance.lang = lang === "ta" ? "ta-IN" : "en-US";
@@ -104,9 +175,6 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     });
   }
 
-  // A request of this Live call is waiting for an approval: ask out loud, then listen for "yes" or "no". The
-  // listener stays paused while the question is spoken and its detector is reset after, so the question's own
-  // words never answer it. Answered with a button instead: stop listening for it.
   useEffect(() => {
     const pending = status?.pending ?? null;
     const listener = live.current;
@@ -204,10 +272,11 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   function show(result: TurnResult, spoken: boolean, quietNoise = false, listener?: LiveListener): Promise<void> {
     if (result.ignored || (!result.reply && !result.heard)) {
       const noise = ["background voice or noise", "no speech", "no clear speech"].includes(result.ignored ?? "");
-      if (!(quietNoise && noise)) add({ from: "note", text: result.note ?? `Not sent to Jarvis: ${result.ignored ?? "nothing heard"}.` });
-      // In a call, room sounds stay quiet, but something as long as a sentence that was only too soft is said.
-      else if (result.ignored === "background voice or noise" && (result.speech_seconds ?? 0) >= 0.6)
+      if (!(quietNoise && noise)) {
+        add({ from: "note", text: result.note ?? `Not sent to Jarvis: ${result.ignored ?? "nothing heard"}.` });
+      } else if (result.ignored === "background voice or noise" && (result.speech_seconds ?? 0) >= 0.6) {
         add({ from: "note", text: "Didn't catch that (it was too quiet). Say it again, a little closer." });
+      }
       return Promise.resolve();
     }
     if (spoken && result.heard) add({ from: "you", text: result.heard, spoken: true });
@@ -221,7 +290,6 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     return play(result, listener);
   }
 
-  /** Live call: listen hands-free; each sentence goes to Jarvis, the reply is spoken, then it listens again. */
   async function toggleCall() {
     if (inCall) {
       const listener = live.current;
@@ -238,7 +306,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     const listener = new LiveListener(async (pcm) => {
       listener.pause();
       const asking = answering.current;
-      if (asking) {  // an answer to the approval that was asked out loud, not a new request
+      if (asking) {
         await answerByVoice(pcm, asking, listener);
         return;
       }
@@ -285,7 +353,11 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     setWaiting(true);
     setDraftReply("");
     try {
-      const result = await client.chatStream(command, { speak: speakReplies, lang, ...(deep ? { brain: "deep" as const } : {}) }, (event) => {
+      const result = await client.chatStream(command, {
+        speak: speakReplies,
+        lang,
+        ...(deep ? { brain: "deep" as const } : {}),
+      }, (event) => {
         if (event.type === "text") setDraftReply((draft) => (draft ?? "") + event.text);
         if (event.type === "reset") setDraftReply("");
       });
@@ -347,150 +419,178 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   const steps = status?.busy ? status.steps.slice(-4) : [];
 
   return (
-    <div className="chat">
-      <header className="topbar">
+    <div className="chat-view">
+      <header className="chat-header">
         <h1>Chat</h1>
-        <div className="badges">
-          <label className="toggle">
-            <input type="checkbox" checked={speakReplies} onChange={(event) => setSpeakReplies(event.target.checked)} />
-            Speak replies
-          </label>
-          <DeepBrainToggle selected={deep} onChange={setDeep} getStatus={deepStatus} />
-          <select value={lang} onChange={(event) => setLang(event.target.value)} aria-label="Language">
-            {LANGUAGES.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.label}
-              </option>
-            ))}
-          </select>
-        </div>
       </header>
 
-      <div className="transcript" aria-live="polite">
-        {messages.length === 0 && (
-          <p className="muted empty">
-            Ask anything, or press the microphone and talk. Jarvis asks you first before anything consequential, here
-            and on your phone.
-          </p>
-        )}
-        {messages.map((message, index) => (
-          <div key={message.id} className={`bubble ${message.from}`}>
-            <div className="text">{message.from === "jarvis" ? inline(message.text) : message.text}</div>
-            {message.retryText !== undefined && index === messages.length - 1 && (
-              <button
-                type="button"
-                className="small-button"
-                disabled={waiting || stoppingReply || recording}
-                onClick={() => void send(message.retryText)}
-              >
-                Retry
-              </button>
-            )}
-            {(message.tools?.length || message.brain || message.spoken) && (
-              <div className="meta">
-                {message.spoken && <span>spoken</span>}
-                {message.brain && <span>{message.brain}</span>}
-                {message.seconds !== undefined && <span>{message.seconds}s</span>}
-                {message.tools && message.tools.length > 0 && (
-                  <ul className="tool-cards" aria-label="What Jarvis did">
-                    {message.tools.map((tool, index) => {
-                      const { label, outcome } = describeTool(tool);
-                      return (
-                        <li key={`${index}:${tool}`} className={"tool-card " + outcome}>
-                          <span aria-hidden="true">{outcome === "ok" ? "✓" : "✕"}</span>
-                          {label}
-                          <span className="sr-only">{outcome === "ok" ? " (done)" : " (didn't work or wasn't allowed)"}</span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
+      <div className="chat-layout">
+        <div className="chat-conversation">
+          <div className="chat-transcript" aria-live="polite">
+            {messages.length === 0 && (
+              <div className="chat-empty">
+                <JarvisCore />
+                <p>
+                  Ask anything, or press the microphone and talk. Jarvis asks you first before anything consequential, here
+                  and on your phone.
+                </p>
               </div>
             )}
-          </div>
-        ))}
-        {waiting && (
-          <div className={`bubble jarvis${draftReply ? "" : " thinking"}`}>
-            {draftReply !== null && (
-              <div className="text" aria-live="polite">{draftReply || (status?.pending ? "" : "Working…")}</div>
-            )}
-            {status?.pending ? (
-              <>
-                <div className="text">
-                  Jarvis needs your approval: {status.pending.summary.split("\n")[0]}
-                  {inCall ? " (say yes or no, or tap)" : ""}
-                </div>
-                <div className="row">
-                  <button type="button" className="primary small-button" onClick={() => void decide(true)}>Allow</button>
-                  <button type="button" className="small-button" onClick={() => void decide(false)}>Deny</button>
-                </div>
-              </>
-            ) : draftReply === null && (
-              <div className="text">Working…</div>
-            )}
-            {draftReply !== null && (
-              <button
-                type="button"
-                className="small-button"
-                disabled={stoppingReply}
-                onClick={() => void stopReply()}
-              >
-                Stop
-              </button>
-            )}
-            {steps.length > 0 && <div className="meta">{steps.map((_, i) => <span key={i}>step {i + 1}</span>)}</div>}
-          </div>
-        )}
-        <div ref={end} />
-      </div>
 
-      <Visualizer inCall={inCall} status={callState} readLevel={readCallLevel.current} />
-      <form
-        className="composer"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void send();
-        }}
-      >
-        <button
-          type="button"
-          className={recording ? "mic on" : "mic"}
-          onClick={() => void toggleMic()}
-          disabled={(waiting && !recording) || inCall}
-          aria-pressed={recording}
-          aria-label={recording ? "Stop and send" : "Talk to Jarvis"}
-          title={recording ? "Stop and send" : "Talk to Jarvis"}
-          style={recording ? { boxShadow: `0 0 0 ${2 + Math.round(level * 10)}px color-mix(in srgb, var(--danger) 35%, transparent)` } : undefined}
-        >
-          {recording ? "■" : "🎙"}
-        </button>
-        <textarea
-          value={text}
-          rows={1}
-          placeholder={inCall ? `In a call · ${callState}` : recording ? "Listening… press ■ to send" : "Message Jarvis"}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey) {
+            {messages.map((message, index) => (
+              <div key={message.id} className={`chat-turn chat-turn-${message.from}`}>
+                {message.from === "you" && <div className="chat-author">You</div>}
+                {message.from === "jarvis" && <JarvisByline />}
+                <div className={`bubble chat-bubble chat-bubble-${message.from}`}>
+                  {!!message.tools?.length && <ToolSteps tools={message.tools} />}
+                  <div className="chat-text">{message.from === "jarvis" ? inline(message.text) : message.text}</div>
+                  {(message.spoken || message.brain || (!!message.tools?.length && message.seconds !== undefined)) && (
+                    <div className="meta chat-meta">
+                      {message.spoken && <span>spoken</span>}
+                      {message.brain && <span className="chat-brain-name">{message.brain}</span>}
+                      {message.seconds !== undefined && <span>{message.seconds}s</span>}
+                    </div>
+                  )}
+                  {message.retryText !== undefined && index === messages.length - 1 && (
+                    <button
+                      type="button"
+                      className="chat-small-button"
+                      disabled={waiting || stoppingReply || recording}
+                      onClick={() => void send(message.retryText)}
+                    >
+                      Retry
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+
+            {waiting && (
+              <div className="chat-turn chat-turn-jarvis">
+                <JarvisByline />
+                <div className={`bubble chat-bubble chat-bubble-jarvis${draftReply ? "" : " chat-thinking"}`}>
+                  {draftReply !== null && (
+                    <div className="chat-text" aria-live="polite">{draftReply || (status?.pending ? "" : "Working…")}</div>
+                  )}
+                  {status?.pending ? (
+                    <div className="chat-approval">
+                      <div className="chat-text">
+                        Jarvis needs your approval: {status.pending.summary.split("\n")[0]}
+                        {inCall ? " (say yes or no, or tap)" : ""}
+                      </div>
+                      <div className="chat-actions">
+                        <button type="button" className="primary chat-small-button" onClick={() => void decide(true)}>Allow</button>
+                        <button type="button" className="chat-small-button" onClick={() => void decide(false)}>Deny</button>
+                      </div>
+                    </div>
+                  ) : draftReply === null && (
+                    <div className="chat-text">Working…</div>
+                  )}
+                  {draftReply !== null && (
+                    <button type="button" className="chat-small-button" disabled={stoppingReply} onClick={() => void stopReply()}>
+                      Stop
+                    </button>
+                  )}
+                  {steps.length > 0 && (
+                    <div className="meta chat-meta">{steps.map((_, i) => <span key={i}>step {i + 1}</span>)}</div>
+                  )}
+                </div>
+              </div>
+            )}
+            <div className="chat-end" ref={end} />
+          </div>
+
+          <Visualizer inCall={inCall} status={callState} readLevel={readCallLevel.current} />
+
+          <form
+            className="chat-composer"
+            onSubmit={(event) => {
               event.preventDefault();
               void send();
-            }
-          }}
-          disabled={recording}
-        />
-        <button type="submit" className="primary" disabled={!text.trim() || waiting || stoppingReply || recording}>
-          Send
-        </button>
-        <button
-          type="button"
-          className={inCall ? "danger" : ""}
-          onClick={() => void toggleCall()}
-          disabled={recording || draftReply !== null}
-          aria-pressed={inCall}
-          title="Talk hands-free: every sentence goes to Jarvis and the reply is spoken"
-        >
-          {inCall ? "End call" : "Live call"}
-        </button>
-      </form>
+            }}
+          >
+            <div className="chat-input-row">
+              <ChatIcon name="prompt" />
+              <textarea
+                value={text}
+                rows={2}
+                placeholder={inCall ? `In a call · ${callState}` : recording ? "Listening… press ■ to send" : "Message Jarvis"}
+                onChange={(event) => setText(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    void send();
+                  }
+                }}
+                disabled={recording}
+              />
+            </div>
+            <div className="chat-composer-bar">
+              <button
+                type="button"
+                className="chat-mic"
+                onClick={() => void toggleMic()}
+                disabled={(waiting && !recording) || inCall}
+                aria-pressed={recording}
+                aria-label={recording ? "Stop and send" : "Talk to Jarvis"}
+                title={recording ? "Stop and send" : "Talk to Jarvis"}
+                style={recording ? { boxShadow: `0 0 0 ${2 + Math.round(level * 10)}px var(--danger-tint)` } : undefined}
+              >
+                <ChatIcon name={recording ? "stop" : "mic"} />
+              </button>
+              <kbd className="chat-shortcut" aria-hidden="true">↵ Enter</kbd>
+              <button
+                type="submit"
+                className="chat-send"
+                aria-label="Send"
+                title="Send"
+                disabled={!text.trim() || waiting || stoppingReply || recording}
+              >
+                <ChatIcon name="send" />
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <aside className="chat-context" aria-label="Context">
+          <h2><ChatIcon name="context" />Context</h2>
+          <div className="chat-context-section">
+            <h3>Brain</h3>
+            <div className="chat-context-inset">
+              <DeepBrainToggle selected={deep} onChange={setDeep} getStatus={deepStatus} />
+            </div>
+          </div>
+          <div className="chat-context-section">
+            <h3>Hands-free voice</h3>
+            <button
+              type="button"
+              className="chat-call"
+              onClick={() => void toggleCall()}
+              disabled={recording || draftReply !== null}
+              aria-pressed={inCall}
+              title="Talk hands-free: every sentence goes to Jarvis and the reply is spoken"
+            >
+              <ChatIcon name="call" />
+              {inCall ? "End call" : "Live call"}
+            </button>
+          </div>
+          <div className="chat-context-section">
+            <h3>Voice and language</h3>
+            <div className="chat-context-inset chat-voice-settings">
+              <label className="toggle chat-speech-toggle">
+                <input type="checkbox" checked={speakReplies} onChange={(event) => setSpeakReplies(event.target.checked)} />
+                Speak replies
+              </label>
+              <label className="chat-language">
+                Language
+                <select value={lang} onChange={(event) => setLang(event.target.value)} aria-label="Language">
+                  {LANGUAGES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+              </label>
+            </div>
+          </div>
+        </aside>
+      </div>
     </div>
   );
 }

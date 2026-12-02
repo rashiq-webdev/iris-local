@@ -106,6 +106,8 @@ class ClipboardTests(Base):
         self.assertEqual(self.clip.data[13], "from the phone")
         self.assertEqual(self.clip.data[f["CanIncludeInClipboardHistory"]], struct.pack("<I", 0))
         self.assertEqual(self.clip.data[f["CanUploadToCloudClipboard"]], struct.pack("<I", 0))
+        # Never empty: Windows refuses a zero-length value (error 158), which failed every send (2026-12-02).
+        self.assertTrue(self.clip.data[f["ExcludeClipboardContentFromMonitorProcessing"]])
         self.assertEqual(cc._own["sequence"], self.clip.seq)  # noqa: SLF001 - the watcher skips this change
 
     def test_auto_send_is_latest_only_fresh_and_allowed(self):
@@ -155,6 +157,18 @@ class RouteTests(Base):
         self.addCleanup(patch.stop)
         self.desk = TestClient(server.build_app(), client=LOCAL)
         self.auth = {"Authorization": "Bearer " + self.desk.post("/api/v1/session", json={"token": "t0ken"}).json()["session"]}
+
+    def test_a_windows_clipboard_error_is_a_clear_refusal_not_a_crash(self):
+        # pywin32 raises its own error type (not OSError): it crashed the route with a 500, which the phone showed as
+        # "Couldn't reach the PC" (2026-12-02).
+        class Pywin32Error(Exception):
+            strerror = "The segment is already unlocked."
+
+        app_devices.update(self.device_id, grants=["clipboard"])
+        with mock.patch.object(cc, "write_pc", side_effect=Pywin32Error(158)):
+            reply = self.phone.post("/api/v1/connect/clipboard/pc", json={"text": "x"}, headers=self.headers)
+        self.assertEqual(reply.status_code, 409)
+        self.assertIn("segment is already unlocked", reply.json()["error"])
 
     def test_reading_and_writing_follow_the_grant_and_the_pc_state(self):
         self.clip.copy("hello from the PC")

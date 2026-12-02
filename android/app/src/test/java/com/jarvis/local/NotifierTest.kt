@@ -48,4 +48,18 @@ class NotifierTest {
         assertEquals("Jarvis: It's 8:03.", after.first)
         assertTrue(after.third.startsWith("You: what time is it\nJarvis: It's 8:03."))
     }
+
+    @Test
+    fun batterySaverStatusShowsPauseAndMuteTakesPrecedenceInText() {
+        val saving = Notifier.Status(false, false, false, null, "", "", "", batterySaver = true)
+        val (title, text, expanded) = Notifier.statusText(saving)
+        assertEquals("Jarvis is paused (Battery Saver)", title)
+        assertEquals("Battery Saver is on: \"Hey Jarvis\" is paused. Tap Talk in Jarvis, or turn Battery Saver off.",
+            text)
+        assertEquals(text, expanded)
+
+        val muted = Notifier.statusText(saving.copy(muted = true))
+        assertEquals("Muted. Tap Unmute to listen for \"Hey Jarvis\" again.", muted.second)
+        assertEquals(muted.second, muted.third)
+    }
 }

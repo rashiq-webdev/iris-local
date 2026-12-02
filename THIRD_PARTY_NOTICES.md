@@ -10,6 +10,7 @@ Jarvis's own code is licensed under the Apache License 2.0 (see LICENSE and NOTI
 | livekit-client 2.25.0 (static/vendor, the phone's Jarvis Live page) | Apache-2.0 | https://github.com/livekit/client-sdk-js |
 | livekit-wakeword code ported in LiveKitWake.kt; livekit_hey_jarvis model | Apache-2.0 | https://github.com/livekit/wakeword |
 | openWakeWord feature pipeline ported in WakeDetector.kt (code only) | Apache-2.0 | https://github.com/dscripka/openWakeWord |
+| Inter typeface 4.1 (android res/font, desktop/src/fonts) | OFL-1.1 | https://github.com/rsms/inter |
 
 ## Android app
 
@@ -20,7 +21,7 @@ Jarvis's own code is licensed under the Apache License 2.0 (see LICENSE and NOTI
 | kotlinx.coroutines | Apache-2.0 | https://github.com/Kotlin/kotlinx.coroutines |
 | Anthropic Java SDK | Apache-2.0 | https://github.com/anthropics/anthropic-sdk-java |
 | AndroidX | Apache-2.0 | https://developer.android.com/jetpack/androidx |
-| Jetpack Compose (UI, Material 3, Activity Compose) | Apache-2.0 | https://developer.android.com/jetpack/compose |
+| Jetpack Compose (UI, Material 3, Material Icons Extended, Activity Compose) | Apache-2.0 | https://developer.android.com/jetpack/compose |
 | ONNX Runtime for Android | MIT | https://github.com/microsoft/onnxruntime |
 | llama.cpp (on-phone model engine, built from source) | MIT | https://github.com/ggml-org/llama.cpp |
 

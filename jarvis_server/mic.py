@@ -9,13 +9,14 @@ import time
 from starlette.responses import JSONResponse
 from starlette.websockets import WebSocketDisconnect
 
-from jarvis_core import app_devices, audio_stream, permissions, privacy_mode, sessions, state
+from jarvis_core import app_devices, audio_endpoints, audio_stream, permissions, privacy_mode, sessions, state
 from jarvis_server import web
 import voice_call_server as srv
 
 _listener = threading.Lock()
 GRANT = "This phone doesn't have the microphone permission."
 SWITCH = "Allow PC microphone on the PC first."
+MIC_MUTED = "The PC's microphone is muted in Windows. Unmute it on the PC, then try again."
 LIMIT = "PC microphone ended after 30 minutes."
 WORKER_EXIT = {
     20: (1000, "Stopped at the PC."),
@@ -94,6 +95,9 @@ def _access(ws, device, epochs=None):
     reason = _environment(settings)
     if reason:
         return 4403, reason, None
+    if epochs is None and audio_endpoints.muted(audio_endpoints.CAPTURE):
+        # It streamed silence while Windows had the microphone muted: say so instead (2026-12-02).
+        return 4403, MIC_MUTED, None
     if settings.get("connect_pc_mic") is not True:
         return 4403, SWITCH, None
     grant = app_devices.mic_grant(device)

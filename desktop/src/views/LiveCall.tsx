@@ -1,3 +1,4 @@
+import "./LiveCall.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ConnectionQuality, Room, RoomEvent, Track, createLocalAudioTrack,
@@ -13,7 +14,29 @@ const statusText: Partial<Record<Phase, CallStatus>> = {
   Listening: "Listening…", Thinking: "Thinking…", Speaking: "Speaking…",
 };
 const capture = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
-const approvalButtonStyle = { minHeight: "3rem", minWidth: "6rem" };
+
+const iconPaths = {
+  voice: "M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4",
+  captions: "M4 5h16a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM6 10h4m3 0h5M6 14h7m3 0h2",
+  steps: "m3 7 1.5 1.5L7 5.5M10 7h11M3 13l1.5 1.5L7 11.5M10 13h11M10 19h11",
+  shield: "m12 3 8 3v5c0 5-3.5 8-8 10-4.5-2-8-5-8-10V6l8-3Zm0 5v5m0 3h.01",
+  check: "m4 12 5 5L20 6",
+  mic: "M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0V6ZM5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6",
+  micOff: "m3 3 18 18M9 9v3a3 3 0 0 0 5 2m1-4V6a3 3 0 0 0-5.5-1.6M5 11v1a7 7 0 0 0 11.9 5m2-4a7 7 0 0 0 .1-1v-1m-7 8v3m-3 0h6",
+  speaker: "M3 9h4l5-4v14l-5-4H3V9Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14",
+  call: "m6 3 3 1 1 4-2 2a15 15 0 0 0 6 6l2-2 4 1 1 3c0 2-1.5 3-3.5 3C10 20 4 14 3 6.5 3 4.5 4 3 6 3Z",
+  end: "M3 12c4-5 14-5 18 0l.5 3a1 1 0 0 1-1 1.2H17a1 1 0 0 1-1-1v-2a14 14 0 0 0-8 0v2a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1.2l.5-3Z",
+};
+
+function Icon({ name }: { name: keyof typeof iconPaths }) {
+  return (
+    <svg className="lc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round"
+      aria-hidden="true" focusable="false">
+      <path d={iconPaths[name]} />
+    </svg>
+  );
+}
 
 interface Call {
   room: Room;
@@ -86,6 +109,7 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
   const [seconds, setSeconds] = useState(0);
   const [quality, setQuality] = useState(ConnectionQuality.Unknown);
   const [caption, setCaption] = useState("");
+  const [captionSpeaker, setCaptionSpeaker] = useState("");
   const [error, setError] = useState("");
   const [muted, setMuted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -194,8 +218,10 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
     room.on(RoomEvent.ActiveSpeakersChanged, sync);
     room.on(RoomEvent.ParticipantAttributesChanged, sync);
     room.on(RoomEvent.ParticipantConnected, sync);
-    room.on(RoomEvent.TranscriptionReceived, segments => {
-      if (live() && segments.length) setCaption(segments.map(segment => segment.text).join(" ").trim());
+    room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
+      if (!live() || !segments.length) return;
+      setCaptionSpeaker(participant?.isLocal ? "You" : participant?.isAgent ? "Jarvis" : "");
+      setCaption(segments.map(segment => segment.text).join(" ").trim());
     });
     room.on(RoomEvent.ConnectionQualityChanged, (next, peer) => {
       if (live() && peer.isLocal) setQuality(next);
@@ -305,69 +331,112 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
 
   const duration = Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
   const visual = statusText[phase];
+  const working = connected && liveStatus?.busy;
   return (
-    <section className="fill-height" aria-labelledby="live-title"
-      style={{ display: "grid", gridTemplateRows: "auto 1fr auto", gap: "1rem" }}>
-      <header className="topbar">
-        <h1 id="live-title">Jarvis Live</h1>
-        <label className="toggle">
+    <section className="lc-view" aria-labelledby="live-title">
+      <header className="lc-panel lc-header">
+        <div className="lc-heading">
+          <Icon name="voice" />
+          <h1 id="live-title">Jarvis Live</h1>
+        </div>
+        {(active || phase === "Ended") && (
+          <div className="lc-session">
+            {connected && <span className="lc-connected">In call</span>}
+            <span className="lc-duration" aria-label="Call duration">{duration}</span>
+          </div>
+        )}
+        <label className="lc-gpu toggle">
           <input type="checkbox" checked={lowGpu} onChange={event => setLowGpu(event.target.checked)} />
           Low GPU mode
         </label>
       </header>
-      <div style={{ display: "grid", alignContent: "center", justifyItems: "center", gap: "1rem" }}>
-        {visual && !lowGpu ? <Visualizer inCall status={visual} readLevel={readLevel} /> : (
-          <div role="status" style={{ display: "grid", justifyItems: "center", gap: "0.5rem" }}>
-            <span aria-hidden="true" style={{ border: "2px solid var(--accent)", borderRadius: "50%", width: 48, height: 48 }} />
-            {visual ?? phase}
+
+      <div className="lc-workspace">
+        <div className="lc-left">
+          <section className="lc-panel lc-stage" aria-label="Voice call">
+            <div className="lc-stage-center">
+              {visual && !lowGpu ? (
+                <Visualizer inCall status={visual} readLevel={readLevel} />
+              ) : (
+                <div className="lc-static" role="status">
+                  <div className="lc-orbit" aria-hidden="true">
+                    <div className="lc-core" />
+                  </div>
+                  <span className="lc-phase"><Icon name="voice" />{visual ?? phase}</span>
+                </div>
+              )}
+            </div>
+            {active && (
+              <div className="lc-quality">Connection quality · {quality}</div>
+            )}
+          </section>
+
+          {active && (
+            <div className="lc-task-status" role="status" aria-atomic="false">
+              {working && liveStatus && (
+                <section className="lc-panel lc-task">
+                  <div className="lc-task-head">
+                    <h2 className="lc-section-label"><Icon name="steps" />Task steps</h2>
+                    <p className="lc-working">Working...</p>
+                  </div>
+                  {liveStatus.steps.length > 0 && (
+                    <ul className="lc-steps">
+                      {liveStatus.steps.map(({ tool, summary }, index) => (
+                        <li key={`${index}:${tool}`}>
+                          <span className="lc-step-number">Step {index + 1}</span>
+                          <span>{summary}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              )}
+            </div>
+          )}
+
+          {approval && (
+            <section className="lc-approval">
+              <h2 className="lc-section-label"><Icon name="shield" />Needs your OK</h2>
+              <p id="live-approval" role="alert">{`Jarvis wants to: ${approval.summary}`}</p>
+              <div className="lc-approval-actions" role="group" aria-labelledby="live-approval">
+                <button type="button" className="lc-button lc-primary" disabled={answering}
+                  onClick={() => void answerApproval(true)}><Icon name="check" />Allow</button>
+                <button type="button" className="lc-button" disabled={answering}
+                  onClick={() => void answerApproval(false)}>Deny</button>
+              </div>
+            </section>
+          )}
+        </div>
+
+        <section className="lc-panel lc-transcript" aria-labelledby="lc-transcript-title">
+          <h2 className="lc-transcript-title" id="lc-transcript-title">
+            <Icon name="captions" />Live transcript
+          </h2>
+          <div className="lc-feed">
+            {caption ? (
+              <div className="lc-turn" data-local={captionSpeaker === "You"}>
+                {captionSpeaker && <span className="lc-speaker">{captionSpeaker}</span>}
+                <p className="lc-caption" aria-label="Live captions" aria-live="polite">{caption}</p>
+              </div>
+            ) : (
+              <p className="lc-empty">Captions appear here during a call.</p>
+            )}
           </div>
-        )}
-        {(active || phase === "Ended") && <span aria-label="Call duration">{duration}</span>}
-        {active && <div style={{ width: "min(100%, 32rem)", overflowWrap: "anywhere" }}>
-          <div className="muted" style={{ textAlign: "center" }}>Connection quality · {quality}</div>
-          <div role="status" aria-atomic="false">
-            {connected && liveStatus?.busy && <>
-              <p>Working...</p>
-              {liveStatus.steps.length > 0 && <ul className="muted">
-                {liveStatus.steps.map(({ tool, summary }, index) => (
-                  <li key={`${index}:${tool}`}>{summary}</li>
-                ))}
-              </ul>}
-            </>}
-          </div>
-          <div style={approval ? {
-            marginTop: "1rem", padding: "1rem", border: "1px solid var(--accent)", borderRadius: "0.75rem",
-          } : undefined}>
-            {/* Rendered only while an approval waits: an alert is announced when it appears, and an empty one
-                would hide the call's error message from screen readers and tests. */}
-            {approval && <p id="live-approval" role="alert" style={{ margin: 0, whiteSpace: "pre-wrap" }}>
-              {`Jarvis wants to: ${approval.summary}`}
-            </p>}
-            {approval && <div className="row" role="group" aria-labelledby="live-approval"
-              style={{ flexWrap: "wrap", marginTop: "0.75rem" }}>
-              <button type="button" className="primary" disabled={answering} style={approvalButtonStyle}
-                onClick={() => void answerApproval(true)}>Allow</button>
-              <button type="button" className="danger" disabled={answering} style={approvalButtonStyle}
-                onClick={() => void answerApproval(false)}>Deny</button>
-            </div>}
-          </div>
-        </div>}
-        {caption && <p aria-label="Live captions" aria-live="polite">{caption}</p>}
-        {error && <p role="alert">{error}</p>}
-        <div ref={playback} hidden />
-        {blockedAudio && <button onClick={() => {
-          const call = current.current;
-          void call?.room.startAudio().catch(() => {
-            if (current.current === call) setError("Cannot play call audio.");
-          });
-        }}>Enable sound</button>}
+        </section>
       </div>
-      <footer style={{ display: "grid", gap: "1rem", paddingBottom: "1rem" }}>
-        <div className="row" style={{ flexWrap: "wrap" }}>
+
+      <div ref={playback} hidden />
+      {error && <p className="lc-error" role="alert">{error}</p>}
+
+      <footer className="lc-panel lc-dock">
+        <div className="lc-devices">
           {(["audioinput", "audiooutput"] as const).map(kind => {
             const label = kind === "audioinput" ? "Microphone" : "Speaker";
             return (
-              <label key={kind}>{label}{" "}
+              <label className="lc-device" key={kind}>
+                <span className="lc-device-label">
+                  <Icon name={kind === "audioinput" ? "mic" : "speaker"} />{label}
+                </span>
                 <select value={kind === "audioinput" ? input : output} disabled={busy || phase === "Connecting"}
                   onChange={event => void selectDevice(kind, event.target.value)}>
                   <option value="default">System default</option>
@@ -378,13 +447,26 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
             );
           })}
         </div>
-        <div className="row">
+        <div className="lc-controls">
+          {blockedAudio && <button className="lc-button" onClick={() => {
+            const call = current.current;
+            void call?.room.startAudio().catch(() => {
+              if (current.current === call) setError("Cannot play call audio.");
+            });
+          }}><Icon name="speaker" />Enable sound</button>}
           {active ? <>
-            <button disabled={phase === "Connecting" || busy} aria-pressed={muted} onClick={() => void toggleMute()}>
-              {muted ? "Unmute" : "Mute"}
+            <button className="lc-button lc-mute" disabled={phase === "Connecting" || busy}
+              aria-pressed={muted} onClick={() => void toggleMute()}>
+              <Icon name={muted ? "micOff" : "mic"} />{muted ? "Unmute" : "Mute"}
             </button>
-            <button className="danger" onClick={() => { if (current.current) finish(current.current); }}>End call</button>
-          </> : <button className="primary" onClick={() => void start()}>Call</button>}
+            <button className="lc-button lc-end" onClick={() => { if (current.current) finish(current.current); }}>
+              <Icon name="end" />End call
+            </button>
+          </> : (
+            <button className="lc-button lc-primary" onClick={() => void start()}>
+              <Icon name="call" />Call
+            </button>
+          )}
         </div>
       </footer>
     </section>

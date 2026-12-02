@@ -2,37 +2,363 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#091019">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B1220">
   <title>Jarvis Live</title>
   <style>
-    :root { color-scheme: dark; font: 100%/1.45 system-ui, sans-serif; color: #edf5ff; background: #091019; }
+    :root {
+      color-scheme: dark;
+      --canvas: #0B1220;
+      --card: #121A2B;
+      --line: #1F2A40;
+      --accent: #38BDF8;
+      --text: #f1f5f9;
+      --muted: #a1afc2;
+      font: 100%/1.45 Inter, system-ui, sans-serif;
+      background: var(--canvas);
+      color: var(--text);
+    }
+
     * { box-sizing: border-box; }
-    body { margin: 0; }
-    main { max-width: 30rem; min-height: 100vh; min-height: 100dvh; margin: auto; padding: 1.5rem; display: grid; grid-template-rows: auto 1fr auto; gap: 1rem; }
-    h1 { margin: 0; font-size: 1.4rem; }
-    section { align-self: center; text-align: center; }
-    #phase { margin: 0; font-size: 2rem; font-weight: 600; }
-    #phase::before { content: ""; display: block; width: 3.25rem; height: 3.25rem; margin: 0 auto 1rem;
-      border: 3px solid #7295af; border-radius: 50%; }
-    #phase[data-phase="Speaking"]::before { background: #74d9e8; border-color: #74d9e8; }
-    #duration { color: #b5c6d7; font-variant-numeric: tabular-nums; }
-    #steps { color: #b5c6d7; white-space: pre-line; overflow-wrap: anywhere; }
-    #error { color: #ffb8ae; }
-    footer { display: grid; gap: .75rem; }
-    button { width: 100%; min-height: 3.5rem; padding: .75rem; border: 0; border-radius: .8rem; background: #273648; color: #fff; font: inherit; font-weight: 650; }
-    button:disabled { opacity: .6; }
-    #approval { margin: 1rem 0; padding: 1rem; border-radius: .8rem; background: #3a2f14; text-align: left; }
-    #approval-summary { white-space: pre-wrap; word-break: break-word; font-weight: 600; }
-    .approval-buttons { display: flex; gap: .75rem; }
-    #allow { background: #1f6f43; }
-    #deny { background: #7a2630; }
-    button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
-    #start { background: #88dfeb; color: #091019; }
-    #end { background: #71383b; }
-    [hidden] { display: none; }
+    body, h1, p { margin: 0; }
+    [hidden] { display: none !important; }
+
+    main {
+      width: 100%;
+      max-width: 420px;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 0 1rem;
+      padding-top: max(clamp(1rem, 5vh, 3rem), env(safe-area-inset-top));
+      padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      border-inline: 1px solid rgb(31 42 64 / 45%);
+      box-shadow: 0 16px 56px rgb(0 0 0 / 18%);
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    svg {
+      width: 1em;
+      height: 1em;
+      flex: none;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    header { display: flex; justify-content: center; }
+    .chip, #phase {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: .5rem;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--card);
+      font-size: .75rem;
+      font-weight: 600;
+      letter-spacing: .025em;
+    }
+    .chip { padding: .375rem .75rem; color: #cbd5e1; }
+    .chip svg { color: var(--accent); font-size: .9375rem; }
+
+    .call-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem;
+      min-width: 0;
+      text-align: center;
+    }
+
+    .caption, .task, #approval {
+      border: 1px solid var(--line);
+      border-radius: .75rem;
+      background: var(--card);
+    }
+    .caption {
+      max-width: min(100%, 20rem);
+      padding: .625rem 1rem;
+    }
+    .caption-label {
+      display: inline-flex;
+      align-items: center;
+      gap: .375rem;
+      color: var(--accent);
+      font-size: .6875rem;
+      font-weight: 600;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .caption-label::before, #phase::before {
+      content: "";
+      width: .375rem;
+      height: .375rem;
+      border-radius: 50%;
+      background: currentColor;
+    }
+    #last-line {
+      margin-top: .25rem;
+      color: #e2e8f0;
+      font-size: .875rem;
+      line-height: 1.4;
+      overflow-wrap: anywhere;
+    }
+
+    .call-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .375rem;
+    }
+    .core {
+      order: -1;
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: clamp(7rem, min(57vw, 27vh), 14rem);
+      aspect-ratio: 1;
+      margin: .375rem 0 .75rem;
+      border-radius: 50%;
+    }
+    .core::before, .core::after {
+      content: "";
+      position: absolute;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .core::before {
+      inset: 0;
+      border: 1px solid rgb(56 189 248 / 20%);
+      background: rgb(56 189 248 / 5%);
+    }
+    .core::after { inset: 11%; border: 1px solid rgb(56 189 248 / 35%); }
+    .orb {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4%;
+      width: 50%;
+      height: 50%;
+      border: 1px solid rgb(56 189 248 / 65%);
+      border-radius: 50%;
+      background: linear-gradient(#15233d, #0e1726);
+      box-shadow: 0 0 24px rgb(56 189 248 / 12%);
+    }
+    .brand-ring {
+      display: grid;
+      place-items: center;
+      width: 44%;
+      aspect-ratio: 1;
+      border: 1px solid var(--accent);
+      border-radius: 50%;
+    }
+    .brand-ring::after {
+      content: "";
+      width: 33%;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgb(56 189 248 / 40%);
+    }
+    .bars {
+      height: 14%;
+      display: flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .bars i {
+      width: 3px;
+      height: 35%;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .bars i:nth-child(even) { height: 65%; }
+    .bars i:nth-child(3) { height: 100%; }
+
+    #phase { padding: .25rem .75rem; }
+    #phase::before { width: .5rem; height: .5rem; color: var(--muted); }
+    #phase[data-phase="Listening"]::before,
+    #phase[data-phase="Speaking"]::before { color: var(--accent); }
+    #phase[data-phase="Thinking"]::before,
+    #phase[data-phase="Connecting"]::before { color: #fbbf24; }
+    #duration {
+      font: 600 1.5rem/1.2 ui-monospace, monospace;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -.035em;
+    }
+
+    .task {
+      position: relative;
+      width: 100%;
+      max-width: 21.25rem;
+      padding: .625rem .875rem .625rem 3.25rem;
+      text-align: left;
+    }
+    .task:has(#working[hidden]) { display: none; }
+    .task-icon, .approval-icon {
+      display: grid;
+      place-items: center;
+      flex: none;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+    }
+    .task-icon {
+      position: absolute;
+      left: .875rem;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 1.75rem;
+      height: 1.75rem;
+      background: var(--canvas);
+      color: var(--accent);
+    }
+    #working { color: var(--muted); font-size: .75rem; font-weight: 600; }
+    #steps {
+      color: #e2e8f0;
+      font-size: .8125rem;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+    #error { color: #ffb8ae; font-size: .875rem; overflow-wrap: anywhere; }
+    #error:empty { position: absolute; }
+    #error:not(:empty) {
+      align-self: stretch;
+      padding: .625rem .875rem;
+      border: 1px solid #653341;
+      border-radius: .75rem;
+      background: #291c29;
+    }
+
+    footer { display: grid; gap: 1rem; }
+    #approval {
+      padding: .875rem 1rem 1rem;
+      border-radius: 1rem;
+      box-shadow: 0 12px 32px rgb(0 0 0 / 24%);
+    }
+    #approval::before {
+      content: "";
+      display: block;
+      width: 2.5rem;
+      height: .25rem;
+      margin: 0 auto .75rem;
+      border-radius: 999px;
+      background: var(--line);
+    }
+    .approval-heading { display: flex; align-items: flex-start; gap: .75rem; }
+    .approval-icon {
+      width: 2rem;
+      height: 2rem;
+      border-color: rgb(251 191 36 / 30%);
+      background: rgb(251 191 36 / 8%);
+      color: #fbbf24;
+    }
+    .approval-copy { min-width: 0; }
+    .approval-title { color: #fcd34d; font-size: .75rem; font-weight: 600; }
+    #approval-summary {
+      margin-top: .125rem;
+      font-size: .875rem;
+      font-weight: 600;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .approval-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: .625rem;
+      margin-top: .75rem;
+      padding-top: .625rem;
+      border-top: 1px solid var(--line);
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--line);
+      border-radius: .625rem;
+      background: var(--card);
+      color: var(--text);
+      font: inherit;
+      font-size: .875rem;
+      font-weight: 600;
+    }
+    button:disabled { opacity: .6; cursor: default; }
+    button:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    .approval-buttons button, #start, #sound {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .375rem;
+      min-height: 2.75rem;
+      padding: .5rem .875rem;
+    }
+    #deny { background: var(--canvas); color: #cbd5e1; }
+    #allow, #start { background: var(--accent); color: var(--canvas); border-color: transparent; }
+
+    .controls { display: flex; justify-content: space-evenly; gap: .5rem; }
+    #start:not([hidden]) + .controls { display: none; }
+    .control {
+      min-width: 4rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: .375rem;
+      padding: .25rem;
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-size: .75rem;
+    }
+    .disc {
+      display: grid;
+      place-items: center;
+      width: 3.5rem;
+      height: 3.5rem;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--card);
+      color: #cbd5e1;
+      box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+    }
+    .disc svg { font-size: 1.5rem; }
+    #route[aria-pressed="true"] .disc, #mute[data-muted="true"] .disc {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    #end { color: #fda4af; }
+    #end .disc { background: #e11d48; border-color: transparent; color: #fff; }
+    #end svg { fill: currentColor; stroke: none; transform: rotate(135deg); }
+
+    @keyframes speak {
+      from { transform: scale(.97); opacity: .7; }
+      to { transform: scale(1.035); opacity: 1; }
+    }
     @media (prefers-reduced-motion: no-preference) {
-      #phase::before { transition: background-color .15s, border-color .15s; }
+      #phase[data-phase="Speaking"] ~ .core::before {
+        animation: speak 1.6s ease-in-out infinite alternate;
+      }
+    }
+    @media (max-height: 700px) {
+      main { gap: .75rem; padding-top: max(1rem, env(safe-area-inset-top)); }
+      .call-body { gap: .625rem; }
+      .core { width: clamp(7rem, 23vh, 11rem); margin-block: .25rem; }
     }
   </style>
   <script defer src="/static/vendor/livekit-client.umd.js"></script>
@@ -40,28 +366,102 @@
 </head>
 <body>
   <main>
-    <h1>Jarvis Live</h1>
-    <section aria-label="Call status">
-      <p id="phase" role="status">Ready</p>
-      <span id="duration" role="timer" aria-label="Call duration">0:00</span>
-      <p id="working" role="status" hidden>Working...</p>
-      <div id="steps"></div>
-      <p id="error" role="alert"></p>
-      <section id="approval" hidden aria-live="assertive">
-        <p>Jarvis wants to:</p>
-        <p id="approval-summary"></p>
-        <div class="approval-buttons">
-          <button id="allow" type="button">Allow</button>
-          <button id="deny" type="button">Deny</button>
+    <header>
+      <h1 class="sr-only">Jarvis Live</h1>
+      <div class="chip">
+        <svg aria-hidden="true" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="13" rx="2"></rect>
+          <path d="M12 17v3m-4 0h8"></path>
+        </svg>
+        Your PC
+      </div>
+    </header>
+
+    <section class="call-body" aria-label="Call status">
+      <div id="caption" class="caption" hidden>
+        <span class="caption-label">Jarvis</span>
+        <p id="last-line" dir="auto"></p>
+      </div>
+
+      <div class="call-state">
+        <p id="phase" role="status">Ready</p>
+        <div class="core" aria-hidden="true">
+          <div class="orb">
+            <span class="brand-ring"></span>
+            <span class="bars"><i></i><i></i><i></i><i></i><i></i></span>
+          </div>
         </div>
-      </section>
+        <span id="duration" role="timer" aria-label="Call duration">0:00</span>
+      </div>
+
+      <div class="task">
+        <span class="task-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="8" opacity=".25"></circle>
+            <path d="M12 4a8 8 0 0 1 8 8"></path>
+          </svg>
+        </span>
+        <p id="working" role="status" hidden>Working...</p>
+        <div id="steps"></div>
+      </div>
+      <p id="error" role="alert"></p>
       <div id="playback" hidden></div>
     </section>
+
     <footer>
+      <section id="approval" hidden aria-live="assertive">
+        <div class="approval-heading">
+          <span class="approval-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="m10.3 4-7.2 13a2 2 0 0 0 1.7 3h14.4a2 2 0 0 0 1.7-3L13.7 4a2 2 0 0 0-3.4 0Z"></path>
+              <path d="M12 9v4m0 3h.01"></path>
+            </svg>
+          </span>
+          <div class="approval-copy">
+            <p class="approval-title">Needs your OK</p>
+            <p id="approval-summary" dir="auto"></p>
+          </div>
+        </div>
+        <div class="approval-buttons">
+          <button id="deny" type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"></path></svg>
+            Deny
+          </button>
+          <button id="allow" type="button">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"></path></svg>
+            Allow
+          </button>
+        </div>
+      </section>
+
       <button id="start" type="button">Call</button>
-      <button id="mute" type="button" hidden>Mute</button>
-      <button id="route" type="button" hidden aria-pressed="false">Speaker</button>
-      <button id="end" type="button" hidden>End call</button>
+      <div class="controls">
+        <button id="mute" class="control" type="button" hidden>
+          <span class="disc" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <rect x="9" y="2" width="6" height="13" rx="3"></rect>
+              <path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"></path>
+            </svg>
+          </span>
+          <span id="mute-label">Mute</span>
+        </button>
+        <button id="route" class="control" type="button" hidden aria-pressed="false">
+          <span class="disc" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="m11 5-6 4H2v6h3l6 4V5Zm4 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"></path>
+            </svg>
+          </span>
+          <span id="route-label">Speaker</span>
+        </button>
+        <button id="end" class="control" type="button" hidden>
+          <span class="disc" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+              <path d="M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.61 21 3 13.39 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2Z"></path>
+            </svg>
+          </span>
+          <span>End call</span>
+        </button>
+      </div>
       <button id="sound" type="button" hidden>Enable sound</button>
     </footer>
   </main>

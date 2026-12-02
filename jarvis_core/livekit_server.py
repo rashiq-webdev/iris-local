@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from . import livekit_tokens, permissions, state
+from . import livekit_tokens, permissions, power, state
 
 
 def enabled():
@@ -537,6 +537,11 @@ class Supervisor:
             delay = min(delay * 2, 30)
 
 
+# Run after the speech models are warm (jarvis_server.live_voice adds its fixed-phrase audio here; core code never
+# imports the server).
+warm_hooks = []
+
+
 def warm_up():
     """Right after a restart the first Jarvis Live call waited ~38 s for STT and ~30 s for TTS while the models
     loaded (2026-11-30). Load them now: one short transcription, one short synthesis, and the everyday local brain.
@@ -566,6 +571,8 @@ def warm_up():
 
         with speech._lock:
             speech.english_wav("Ready.")
+        for hook in list(warm_hooks):
+            hook()
 
     def brain():
         import urllib.request
@@ -590,7 +597,11 @@ def warm_up():
         models.make_engine(runtime.MODELS[0], state.load_settings().get("performance_profile", "balanced"))
 
     # The brain first: the speech models place themselves on the GPU (jarvis_core/gpu.py place) by the memory left.
-    for name, work in (("brain", brain), ("turn", turn), ("stt", stt), ("tts", tts)):
+    if power.on_battery():
+        timings["brain"] = "skipped: on battery"
+    else:
+        step("brain", brain)
+    for name, work in (("turn", turn), ("stt", stt), ("tts", tts)):
         step(name, work)
     state.audit("jarvis_live", "warmed", timings)
     return timings

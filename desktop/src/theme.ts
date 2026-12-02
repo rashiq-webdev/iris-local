@@ -28,7 +28,8 @@ function write(key: string, value: string) {
 
 export function savedTheme(): Theme {
   const value = read("jarvis.theme");
-  return THEMES.some((theme) => theme.id === value) ? (value as Theme) : "system";
+  // Dark by default: the Stitch redesign (2026-12-01). "Same as Windows" is still a choice.
+  return THEMES.some((theme) => theme.id === value) ? (value as Theme) : "dark";
 }
 
 export function savedReducedMotion(): boolean {

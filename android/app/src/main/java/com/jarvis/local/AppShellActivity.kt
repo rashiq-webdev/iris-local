@@ -13,7 +13,7 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -23,20 +23,25 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Psychology
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.core.content.ContextCompat
 import com.jarvis.local.PhoneOverview.Permission
@@ -56,11 +61,11 @@ internal fun tasksPollData(json: JSONObject?): JSONObject? =
 
 class AppShellActivity : ComponentActivity() {
     private enum class Tab(val icon: ImageVector) {
-        Home(Icons.Filled.Home),
-        AI(Icons.Filled.Face),
-        Devices(Icons.Filled.Phone),
-        Activity(Icons.AutoMirrored.Filled.List),
-        Settings(Icons.Filled.Settings),
+        Home(Icons.Outlined.Home),
+        AI(Icons.Outlined.Psychology),
+        Devices(Icons.Outlined.Devices),
+        Activity(Icons.Outlined.History),
+        Settings(Icons.Outlined.Tune),
     }
 
     private val handler = Handler(android.os.Looper.getMainLooper())
@@ -71,8 +76,6 @@ class AppShellActivity : ComponentActivity() {
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
     private lateinit var overview: androidx.compose.runtime.MutableState<PhoneOverview>
     private var updateState by mutableStateOf<SettingsUpdateState>(SettingsUpdateState.Idle)
-    private val launchPrefs by lazy { getSharedPreferences("jarvis", MODE_PRIVATE) }
-    private var nativeFirst by mutableStateOf(NativeDefault.DEFAULT)
     private var status: JSONObject? = null
     private var tasks: JSONObject? = null
 
@@ -88,22 +91,35 @@ class AppShellActivity : ComponentActivity() {
                 startActivity(Intent(this, SetupActivity::class.java))
             }
         }
-        enableEdgeToEdge()
+        // The app is dark: light status and navigation bar icons (they were dark on the navy canvas, 2026-12-01).
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         overview = mutableStateOf(readOverview())
         devices = readDevices()
         setContent {
             var tab by rememberSaveable { mutableStateOf(Tab.Home) }
             val savedTabs = rememberSaveableStateHolder()
-            MaterialTheme(colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
-                Scaffold(modifier = Modifier.fillMaxSize(), bottomBar = {
-                    NavigationBar {
-                        Tab.entries.forEach { item ->
-                            NavigationBarItem(
-                                selected = tab == item,
-                                onClick = { tab = item },
-                                icon = { Icon(item.icon, contentDescription = null) },
-                                label = { Text(item.name) },
-                            )
+            JarvisTheme {
+                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = JColors.Ground, bottomBar = {
+                    // The Stitch bottom bar: the canvas colour under a hairline, cyan for the open tab (2026-12-01).
+                    Column {
+                        HorizontalDivider(color = JColors.Line)
+                        NavigationBar(containerColor = JColors.Ground, tonalElevation = 0.dp) {
+                            Tab.entries.forEach { item ->
+                                NavigationBarItem(
+                                    selected = tab == item,
+                                    onClick = { tab = item },
+                                    icon = { Icon(item.icon, contentDescription = null) },
+                                    label = { Text(item.name, style = JType.Label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = JColors.Cyan, selectedTextColor = JColors.Cyan,
+                                        indicatorColor = JColors.CyanTint,
+                                        unselectedIconColor = JColors.TextFaint, unselectedTextColor = JColors.TextFaint,
+                                    ),
+                                )
+                            }
                         }
                     }
                 }) { padding ->
@@ -140,11 +156,6 @@ class AppShellActivity : ComponentActivity() {
                             )
                             Tab.Settings -> SettingsScreen(
                                 overview = overview.value,
-                                nativeFirst = nativeFirst,
-                                onNativeFirstChange = { enabled ->
-                                    launchPrefs.edit().putBoolean(NativeDefault.PREF, enabled).apply()
-                                    nativeFirst = enabled
-                                },
                                 openSettings = ::openSettings,
                                 changeSwitch = ::changeSwitch,
                                 saveAddress = ::saveAddress,
@@ -152,7 +163,6 @@ class AppShellActivity : ComponentActivity() {
                                 updateState = updateState,
                                 onCheckForUpdates = ::checkForUpdates,
                                 onOpenRelease = ::openRelease,
-                                onClassicView = { openClassic("home") },
                                 appVersion = BuildConfig.VERSION_NAME,
                                 modifier = modifier,
                             )
@@ -165,7 +175,6 @@ class AppShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        nativeFirst = launchPrefs.getBoolean(NativeDefault.PREF, NativeDefault.DEFAULT)
         if (intent.action == Intent.ACTION_MAIN) startPairedListener()
         overview.value = readOverview()
         statusPoll.run()

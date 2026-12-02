@@ -15,7 +15,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -35,10 +34,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -62,7 +57,10 @@ class SetupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Jarvis.appContext = applicationContext
         includeAddress = savedInstanceState?.getBoolean("includeAddress") ?: !Jarvis.hasAddress
-        enableEdgeToEdge()
+        enableEdgeToEdge(  // dark app: light bar icons (2026-12-01)
+            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+        )
         setContent {
             SetupScreen(
                 SetupGuide.steps(Build.VERSION.SDK_INT, includeAddress),
@@ -138,13 +136,6 @@ private fun SetupScreen(
         advance()
     }
     val context = LocalContext.current
-    val dark = isSystemInDarkTheme()
-    val colors = when {
-        Build.VERSION.SDK_INT >= 31 && dark -> dynamicDarkColorScheme(context)
-        Build.VERSION.SDK_INT >= 31 -> dynamicLightColorScheme(context)
-        dark -> darkColorScheme()
-        else -> lightColorScheme()
-    }
 
     // A step whose permission is already given just says so and moves on (seen on the owner's phone: the microphone
     // step showed "Allowed" and still offered Allow / Not now).
@@ -158,7 +149,7 @@ private fun SetupScreen(
         else -> "Open settings"
     }
 
-    MaterialTheme(colorScheme = colors) {
+    JarvisTheme {  // the redesign's look, like the rest of the app (2026-12-01)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {

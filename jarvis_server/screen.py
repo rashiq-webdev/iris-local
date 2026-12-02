@@ -12,6 +12,7 @@ from jarvis_core import state
 from starlette.responses import StreamingResponse
 from starlette.responses import JSONResponse
 from starlette.responses import Response
+from starlette.websockets import WebSocketDisconnect
 import voice_call_server as srv
 from jarvis_server import web
 
@@ -229,6 +230,9 @@ async def screen_ws(websocket):
 
 TILES = 4010  # close code: use the tile stream instead (the other Windows account, too many viewers, no encoder)
 _VIDEO_STATS_INTERVAL = 2.0
+# Unacknowledged frames this old count as lost: capture resumes with a keyframe. 10 s turned a viewer that dropped a
+# frame without acking it into ~3 frames per 10 s (owner's phone: 17 frames in 41 s, 2026-12-01).
+_LOST_ACK_SECONDS = 2.0
 _VIDEO_WRITE_TIMEOUT = 5.0
 
 
@@ -255,6 +259,14 @@ def _video_ladder(requested):
     if chosen == "smooth":
         return ("smooth", "low", "saver")
     return LADDER[LADDER.index(chosen):]
+
+
+async def _close_quietly(websocket, code, reason):
+    """Close a viewer's socket; it may already be gone (the phone's "Stop feed" left a traceback in the log, 2026-12-01)."""
+    try:
+        await websocket.close(code=code, reason=reason)
+    except (WebSocketDisconnect, RuntimeError):
+        pass
 
 
 async def screen_video(websocket):
@@ -289,7 +301,7 @@ async def screen_video(websocket):
     async def close_video(code, reason):
         if extended and code == TILES:
             code, reason = 4000, "Extended display video is unavailable."
-        await websocket.close(code=code, reason=reason)
+        await _close_quietly(websocket, code, reason)
 
     if sessions.delegate(sessions.SCREEN):  # the other Windows account's screen comes through its helper as pictures
         await close_video(TILES, "tiles")
@@ -401,8 +413,9 @@ async def screen_video(websocket):
             if len(inflight) >= ack_window:
                 if window_since is None:
                     window_since = time.monotonic()
-                if now - inflight[0] > 10:  # a lost ack: don't stall forever
+                if now - inflight[0] > _LOST_ACK_SECONDS:  # a lost ack: don't stall
                     inflight.clear()
+                    stats["lost_ack_resets"] = stats.get("lost_ack_resets", 0) + 1
                     finish_window_wait(time.monotonic())
                     level["key"] = True
                 await anyio.sleep(0.005)
@@ -485,6 +498,12 @@ async def screen_video(websocket):
     finally:
         with anyio.CancelScope(shield=True):  # even when the connection is torn down: free the viewer slot, stop the worker
             await anyio.to_thread.run_sync(session.close)
+        try:  # how the session went (frame rate, link): slow feeds were invisible in the log (2026-12-01)
+            snapshot = session.timings.snapshot()
+            link = (snapshot.get("stages_ms") or {}).get("ack_wait") or {}
+            stats.update(fps=snapshot.get("fps"), ack_p50_ms=link.get("p50"), ack_p95_ms=link.get("p95"))
+        except Exception:  # noqa: BLE001 - the audit line must still be written
+            pass
         state.audit("voice_call", "screen_video_end", stats)
     try:
         with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):

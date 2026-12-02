@@ -137,7 +137,9 @@ def write_pc(text):
         zero = struct.pack("<I", 0)
         win32clipboard.SetClipboardData(win32clipboard.RegisterClipboardFormat("CanIncludeInClipboardHistory"), zero)
         win32clipboard.SetClipboardData(win32clipboard.RegisterClipboardFormat("CanUploadToCloudClipboard"), zero)
-        win32clipboard.SetClipboardData(win32clipboard.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), b"")
+        # Any value marks it; an empty one made Windows refuse ("The segment is already unlocked", error 158), which
+        # failed every "Send phone clipboard" after the text was already on the clipboard (2026-12-02).
+        win32clipboard.SetClipboardData(win32clipboard.RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing"), zero)
     finally:
         win32clipboard.CloseClipboard()
     _own["sequence"] = sequence()

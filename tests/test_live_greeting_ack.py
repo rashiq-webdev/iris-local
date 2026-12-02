@@ -15,6 +15,15 @@ class GreetingTests(unittest.TestCase):
         self.assertTrue(agent.greeting("en", 2).startswith("Hi"))
         self.assertIn("ஜார்விஸ்", agent.greeting("ta", 9))
 
+    def test_the_greeting_waits_for_the_caller_to_join(self):
+        # A warm agent joined before the phone; Jarvis refused speech for a room without its caller (HTTP 403) and
+        # the greeting was lost (emulator call, 2026-12-01).
+        import inspect
+
+        source = inspect.getsource(agent.entrypoint)
+        self.assertLess(source.index("wait_for_participant()"), source.index("session.say(greeting("))
+        self.assertGreater(agent.GREETING_WAIT, 5)
+
 
 class AcknowledgeTests(IsolatedState):
     def live_request(self):

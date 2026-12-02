@@ -1,11 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { setTheme, THEMES } from "./theme";
 
-/**
- * The app's sections, grouped as in docs/product/DESIGN_SYSTEM.md (Home / Intelligence / Connect / Productivity /
- * System), with collapsible groups, favourites pinned on top, and Ctrl+K search. Only sections with a real backend are
- * listed (Skills and MCP servers come when their APIs exist).
- */
 export type Section =
   | "overview" | "chat" | "jarvis-live" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "tasks" | "developer"
   | "security" | "settings";
@@ -13,37 +8,41 @@ export type Section =
 export interface SectionInfo {
   id: Section;
   label: string;
-  icon: string;          // an SVG path (24×24, stroked)
-  keywords: string;      // extra words Ctrl+K search matches
+  icon: string;
+  keywords: string;
 }
 
 export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = [
   { id: "home", label: "Home", sections: [
-    { id: "overview", label: "Overview", icon: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z", keywords: "home status stop activity" },
+    { id: "overview", label: "Overview", icon: "M3.5 3.5h7v9h-7zM14 3.5h6.5v5H14zM14 12h6.5v8.5H14zM3.5 16h7v4.5h-7z", keywords: "home status stop activity" },
   ] },
   { id: "intelligence", label: "Intelligence", sections: [
-    { id: "chat", label: "Chat", icon: "M4 5h16v11H8l-4 4z", keywords: "ask talk voice live call assistant" },
-    { id: "jarvis-live", label: "Jarvis Live (preview)", icon: "M12 3a9 9 0 100 18 9 9 0 000-18zM8 12h1M11 9v6M14 10v4M16 12h0", keywords: "jarvis live voice call talk conversation livekit" },
+    { id: "chat", label: "Chat", icon: "M3 4h14v10H8l-5 4zM10 17h6l5 4V8", keywords: "ask talk voice live call assistant" },
+    { id: "jarvis-live", label: "Jarvis Live (preview)", icon: "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4", keywords: "jarvis live voice call talk conversation livekit" },
     { id: "models", label: "Models", icon: "M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5", keywords: "brain ollama cloud claude colibri gpu" },
     { id: "memory", label: "Memory", icon: "M6 4h12v16l-6-4-6 4z", keywords: "notes remember preferences search" },
   ] },
   { id: "connect", label: "Connect", sections: [
-    { id: "devices", label: "My devices", icon: "M7 3h10v18H7zM11 18h2", keywords: "phone pair privacy mode network tablet" },
+    { id: "devices", label: "My devices", icon: "M12 16H3V5h15v3M8 16v3m-4 0h8m3-8h6v10h-6z", keywords: "phone pair privacy mode network tablet" },
     { id: "files", label: "Files", icon: "M3 6h7l2 2h9v11H3z", keywords: "share transfer upload download" },
-    { id: "phone", label: "Phone screen", icon: "M8 3h8v18H8zM4 8v8M20 8v8", keywords: "mirror control" },
+    { id: "phone", label: "Phone screen", icon: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 15h2", keywords: "mirror control" },
     { id: "notifications", label: "Notifications", icon: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4", keywords: "clipboard calls reply sms" },
   ] },
   { id: "productivity", label: "Productivity", sections: [
-    { id: "tasks", label: "Tasks", icon: "M5 6h14M5 12h14M5 18h9", keywords: "reminders jobs schedule" },
-    { id: "developer", label: "Developer", icon: "M8 8l-4 4 4 4M16 8l4 4-4 4M13 6l-2 12", keywords: "claude code codex agents processes" },
+    { id: "tasks", label: "Tasks", icon: "M21 12a9 9 0 1 1-9-9m-4 9 3 3 9-10", keywords: "reminders jobs schedule" },
+    { id: "developer", label: "Developer", icon: "M3 5h18v14H3zm4 4 3 3-3 3m6 0h4", keywords: "claude code codex agents processes" },
   ] },
   { id: "system", label: "System", sections: [
     { id: "security", label: "Security", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", keywords: "permissions audit lock" },
-    { id: "settings", label: "Settings", icon: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM4 12h2M18 12h2M12 4v2M12 18v2", keywords: "appearance theme mode brain voice" },
+    { id: "settings", label: "Settings", icon: "M4 7h8m4 0h4M4 17h3m4 0h9M16 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm-5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z", keywords: "appearance theme mode brain voice" },
   ] },
 ];
 
 export const SECTIONS = GROUPS.flatMap((group) => group.sections);
+
+export function openSearch() {
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
+}
 
 function readList(key: string): string[] {
   try {
@@ -58,13 +57,14 @@ function writeList(key: string, value: string[]) {
   try {
     window.localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // storage blocked: the choice lasts until the window closes
+    // The choice lasts until the window closes.
   }
 }
 
 export function Icon({ path }: { path: string }) {
   return (
-    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <svg className="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75"
+         strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
       <path d={path} />
     </svg>
   );
@@ -75,7 +75,8 @@ function NavItem({ item, active, pinned, onOpen, onPin }: {
 }) {
   return (
     <div className={active ? "nav-row active" : "nav-row"}>
-      <button className={active ? "nav active" : "nav"} aria-current={active ? "page" : undefined} onClick={onOpen}>
+      <button className={active ? "nav active" : "nav"} aria-current={active ? "page" : undefined}
+              title={item.label} onClick={onOpen}>
         <Icon path={item.icon} />
         <span>{item.label}</span>
       </button>
@@ -86,7 +87,7 @@ function NavItem({ item, active, pinned, onOpen, onPin }: {
         title={pinned ? "Unpin" : "Pin to favourites"}
         onClick={onPin}
       >
-        ★
+        <Icon path="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" />
       </button>
     </div>
   );
@@ -128,7 +129,7 @@ export function Sidebar({ section, onOpen, children }: {
           <div key={group.id} className="nav-group" role="group" aria-label={group.label}>
             <button className="nav-heading" aria-expanded={!closed} onClick={() => toggleGroup(group.id)}>
               {group.label}
-              <span className="chevron" aria-hidden="true">{closed ? "▸" : "▾"}</span>
+              <Icon path={closed ? "m9 6 6 6-6 6" : "m6 9 6 6 6-6"} />
             </button>
             {!closed && group.sections.map((item) => (
               <NavItem key={item.id} item={item} active={item.id === section} pinned={favourites.includes(item.id)}
@@ -150,7 +151,6 @@ interface Command {
   words: string;
 }
 
-/** Ctrl+K: jump to any section or run a few safe actions (theme). Consequential actions stay on their screens. */
 export function CommandPalette({ onOpen }: { onOpen: (section: Section) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");

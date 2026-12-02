@@ -122,12 +122,46 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         self.start_video()
         async with asyncio.timeout(3):
             await self.full_window()
-            self.now += 10.1
+            self.now += screen._LOST_ACK_SECONDS + 0.1
             recovered = await self.frames.get()
             self.assertTrue(recovered["key"])
             stages = self.session.timings.snapshot()["stages_ms"]
             self.assertEqual(stages["ack_wait"]["samples"], 0)
-            self.assertEqual(stages["ack_window_wait"]["p50"], 10100)
+            self.assertEqual(stages["ack_window_wait"]["p50"], 2100)
+
+    async def test_a_slow_ack_is_not_treated_as_lost(self):
+        # 2 s, not 10: a viewer that dropped one ack crawled at ~3 frames per 10 s (owner's phone, 2026-12-01).
+        self.assertEqual(screen._LOST_ACK_SECONDS, 2.0)
+        self.start_video()
+        async with asyncio.timeout(3):
+            await self.full_window()
+            self.now += 1.9
+            await asyncio.sleep(0.05)
+            self.assertTrue(self.frames.empty())  # still waiting for the viewer
+            self.incoming.put_nowait("ack")
+            await self.frames.get()
+            # Counted as a (slow) ack, not cleared as lost. (The slow link may still step the quality down.)
+            self.assertEqual(self.session.timings.snapshot()["stages_ms"]["ack_wait"]["samples"], 1)
+
+    async def test_the_session_audit_says_how_the_link_did(self):
+        self.start_video()
+        async with asyncio.timeout(3):
+            await self.full_window()
+            self.now += screen._LOST_ACK_SECONDS + 0.1
+            await self.frames.get()
+        await self.stop_video()  # the cleanup's second stop finds it already finished
+        end =[c.args[2] for c in screen.state.audit.call_args_list if c.args[1] == "screen_video_end"][-1]
+        self.assertEqual(end["lost_ack_resets"], 1)
+        for key in ("fps", "ack_p50_ms", "ack_p95_ms"):
+            self.assertIn(key, end)
+
+    def test_the_phone_viewer_never_waits_unbounded_for_its_decoder(self):
+        from pathlib import Path
+
+        page = (Path(__file__).resolve().parent.parent / "voice_call.html").read_text(encoding="utf-8")
+        start = page.index("if (liveDecoder.decodeQueueSize > 4)")
+        block = page[start:start + 300]
+        self.assertIn("setTimeout(done, 120)", block)
 
 
 if __name__ == "__main__":

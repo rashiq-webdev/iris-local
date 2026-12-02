@@ -105,6 +105,24 @@ class JarvisService : Service() {
 
     @Volatile private var running = false
     @Volatile private var muted = false
+    @Volatile private var batterySaver = false
+    @Volatile private var screenOff = false
+    @Volatile private var charging = false
+    private var powerSaveReceiverRegistered = false
+    // Battery Saver, the screen and the charger decide when listening pauses and the phone may sleep (ListenPolicy).
+    private val powerSaveReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> refreshBatterySaver()
+                Intent.ACTION_SCREEN_OFF -> screenOff = true
+                Intent.ACTION_SCREEN_ON -> screenOff = false
+                Intent.ACTION_POWER_CONNECTED -> charging = true
+                Intent.ACTION_POWER_DISCONNECTED -> charging = false
+            }
+            asleepAt = 0L  // decide again now
+            applyAwake()
+        }
+    }
     @Volatile private var appOpen = false
     @Volatile private var pageMic = false  // the window's own call (or voice teaching) is using the microphone
     @Volatile private var speaking = false
@@ -538,12 +556,29 @@ class JarvisService : Service() {
             }
         }
         createChannels()
+        if (!running) {
+            val power = getSystemService(PowerManager::class.java)
+            batterySaver = power.isPowerSaveMode
+            screenOff = !power.isInteractive
+            charging = getSystemService(android.os.BatteryManager::class.java).isCharging
+        }
         ServiceCompat.startForeground(this, Notifier.STATUS_ID, statusNotification(),
             if (Build.VERSION.SDK_INT >= 30) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
         if (!running) {
             running = true
             wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jarvis::listening").apply { acquire() }
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jarvis::listening")
+                .apply { setReferenceCounted(false); acquire() }
+            androidx.core.content.ContextCompat.registerReceiver(this, powerSaveReceiver,
+                android.content.IntentFilter().apply {
+                    addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED)
+                    addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON)
+                    addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED)
+                },
+                androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            powerSaveReceiverRegistered = true
+            refreshBatterySaver()
+            applyAwake()
             work("jarvis-events") { eventsLoop() }
             // The on-phone model, when downloaded: loaded now (a few seconds) so the first command is quick.
             if (LocalModel.downloaded(this)) work("jarvis-model-load") { LocalModel.get(this).load() }
@@ -595,9 +630,69 @@ class JarvisService : Service() {
         return START_STICKY
     }
 
+    private fun refreshBatterySaver() {
+        val enabled = getSystemService(PowerManager::class.java).isPowerSaveMode
+        if (batterySaver != enabled) {
+            batterySaver = enabled
+            updateStatus()
+        }
+    }
+
+    /** Something is in progress that must keep the phone awake even with the screen off. */
+    private fun busy(): Boolean {
+        val mode = getSystemService(android.media.AudioManager::class.java)?.mode
+        return pageMic || teaching || phoneConversationActive || woke || speaking || brainBusy.get() ||
+            System.currentTimeMillis() < followUpUntil ||
+            mode == android.media.AudioManager.MODE_IN_COMMUNICATION || mode == android.media.AudioManager.MODE_IN_CALL
+    }
+
+    /** Charging right now, from the battery's own status: the plug broadcasts weren't reliable on the owner's phone
+     *  (ColorOS), and the service may have started while charging. Only read with the screen off. */
+    private fun chargingNow(): Boolean {
+        val status = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        charging = (status?.getIntExtra(android.os.BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
+        return charging
+    }
+
+    /** Screen off, not charging, nothing in progress. Cheap when the screen is on; otherwise decided at most once a
+     *  second (each check asks Android for the battery and audio state: per 100 ms chunk was ~20 calls a second). */
+    @Volatile private var asleepAt = 0L
+    @Volatile private var asleepNow = false
+    private fun asleep(): Boolean {
+        if (!screenOff) return false
+        val now = SystemClock.elapsedRealtime()
+        if (now - asleepAt >= 1_000L) {
+            asleepNow = ListenPolicy.asleep(screenOff = true, charging = chargingNow(), busy = busy())
+            asleepAt = now
+        }
+        return asleepNow
+    }
+
+    /** Hold the listening wake lock unless the phone may sleep (screen off, not charging, nothing in progress). */
+    @Synchronized private fun applyAwake() {
+        val lock = wakeLock ?: return
+        if (!running) return
+        val hold = !screenOff || ListenPolicy.holdAwake(screenOff, chargingNow(), busy())
+        // Warning level: the owner's phone (ColorOS) hides apps' info logs, and these show what was decided and why.
+        if (hold && !lock.isHeld) {
+            lock.acquire()
+            android.util.Log.w("JarvisWake", "awake: listening (screenOff=$screenOff charging=$charging busy=${busy()})")
+        } else if (!hold && lock.isHeld) {
+            lock.release()
+            android.util.Log.w("JarvisWake", "asleep: screen off on battery, listening paused")
+        }
+    }
+
+    private fun unregisterPowerSaveReceiver() {
+        if (!powerSaveReceiverRegistered) return
+        unregisterReceiver(powerSaveReceiver)
+        powerSaveReceiverRegistered = false
+    }
+
     private fun stopEverything() {
         overlay.hide()
         running = false
+        unregisterPowerSaveReceiver()
         inputShare.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -606,6 +701,7 @@ class JarvisService : Service() {
 
     override fun onDestroy() {
         running = false  // the loops check this between reads; then every job in the scope is cancelled
+        unregisterPowerSaveReceiver()
         inputShare.stop()
         wakeLock?.let { if (it.isHeld) it.release() }
         scope.cancel()
@@ -622,8 +718,10 @@ class JarvisService : Service() {
     private val talkRequested = java.util.concurrent.atomic.AtomicBoolean(false)
 
     private fun talkBlockedReason(): String? = when {
-        !running || !micLoopReady || micBlocked -> "microphone loop unavailable"
+        !running || micBlocked -> "microphone loop unavailable"
         muted -> "microphone muted"
+        // In Battery Saver the loop is stopped (no recorder); a Talk tap starts it for that one conversation.
+        !micLoopReady && !batterySaver -> "microphone loop unavailable"
         pageMic -> "page is using the microphone"
         teaching -> "wake training is using the microphone"
         phoneConversationActive || woke || speaking || brainBusy.get() ||
@@ -638,7 +736,19 @@ class JarvisService : Service() {
     /** listenLoop, but a failure ends in a visible "can't hear you" notification instead of silence. */
     private fun listenSafely() {
         try {
-            listenLoop()
+            while (running && !micBlocked) {
+                // Muted, Battery Saver, or the screen off on battery: no recorder and no wake model at all (battery,
+                // 2026-12-01). listenLoop returns when such a pause starts (releasing its recorder) and a fresh one is
+                // opened when it ends: restarting the same recorder gave pure silence on the emulator, which reads as
+                // "blocked by Android". While asleep the wake lock is released too, so this wait costs nothing.
+                applyAwake()
+                val reason = ListenPolicy.pauseReason(muted, batterySaver, asleep())
+                if (reason != null && !(reason == "battery saver" && talkRequested.get())) {
+                    Thread.sleep(300)
+                    continue
+                }
+                listenLoop()
+            }
         } catch (error: Throwable) {
             android.util.Log.e("JarvisWake", "listening stopped", error)
             micBlocked = true
@@ -736,16 +846,25 @@ class JarvisService : Service() {
                     Thread.sleep(200)
                     continue
                 }
+                // Muted or Battery Saver (2026-12-01): a Talk tap in Battery Saver still gets its conversation; then
+                // return, so the recorder and the wake model are released (listenSafely waits for the pause to end).
+                val pauseReason = ListenPolicy.pauseReason(muted, batterySaver, asleep())
+                if (pauseReason != null) {
+                    if (pauseReason == "battery saver" && talkRequested.get() &&
+                        runPhoneWake(quiet = false, manual = true)) continue
+                    return
+                }
                 if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) recorder.startRecording()
                 val read = recorder.read(chunk, 0, chunk.size)
                 if (read < 0) { android.util.Log.e("JarvisWake", "microphone read error $read"); micBlocked = true; break }
                 if (read == 0) continue
+                if (ListenPolicy.pauseReason(muted, batterySaver, asleep()) != null) continue
                 if (gate.blocked(chunk, read) && !pageMic) {  // 10 s of exact zeros: the microphone is blocked, not quiet
                     android.util.Log.e("JarvisWake", "microphone gives only silence: blocked by Android")
                     micBlocked = true; break
                 }
                 if (talkRequested.get() && runPhoneWake(quiet = false, manual = true)) continue
-                if (muted || speaking) {  // paused: muted, or Jarvis is talking
+                if (speaking) {  // paused while Jarvis is talking
                     clear(); preroll.clear(); paused = true
                     continue
                 }
@@ -1201,7 +1320,8 @@ class JarvisService : Service() {
     private fun createChannels() = notifier.createChannels()
 
     private fun statusNotification(): Notification = notifier.status(
-        Notifier.Status(micBlocked, muted, pageMic, progressTitle, progressText, lastReply, lastHeard)) { action, code ->
+        Notifier.Status(micBlocked, muted, pageMic, progressTitle, progressText, lastReply, lastHeard,
+            batterySaver = batterySaver)) { action, code ->
         PendingIntent.getService(this, code, Intent(this, JarvisService::class.java).setAction(action),
             PendingIntent.FLAG_IMMUTABLE)
     }

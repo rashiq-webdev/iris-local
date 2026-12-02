@@ -22,10 +22,16 @@ SETTINGS = {
     "OLLAMA_FLASH_ATTENTION": "1",
     "OLLAMA_KV_CACHE_TYPE": "q8_0",
 }
+BATTERY_KEEP_ALIVE = "2m"
 
 
 def request_keep_alive():
     """Ollama accepts numeric seconds or a duration string in a chat request."""
+    from jarvis_core import power
+
+    if power.on_battery():
+        return BATTERY_KEEP_ALIVE
+
     value = SETTINGS["OLLAMA_KEEP_ALIVE"]
     try:
         return int(value)

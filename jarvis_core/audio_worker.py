@@ -132,7 +132,9 @@ class Encoder:
                 ctx.format = "s16" if candidate == "libopus" else "fltp"
                 ctx.time_base = Fraction(1, RATE)
                 ctx.bit_rate = 96000
-                ctx.options = ({"frame_duration": "20", "application": "lowdelay"}
+                # "audio" (not "lowdelay"): SILK+CELT, better for a room microphone and music, and it allows
+                # in-band FEC, which repairs single lost packets over the Tailscale relay (2026-12-01).
+                ctx.options = ({"frame_duration": "20", "application": "audio", "fec": "1", "packet_loss": "10"}
                                if candidate == "libopus" else {"profile": "aac_low"})
                 ctx.open()
                 expected = 960 if candidate == "libopus" else 1024

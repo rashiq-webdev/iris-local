@@ -11,6 +11,7 @@ import wave
 
 import anyio
 import numpy
+from starlette.requests import ClientDisconnect
 from starlette.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 
@@ -41,7 +42,7 @@ def _media_owner(request):
     return "agent", config
 
 
-async def _access(request, *, agent_only=False, stopping=False):
+async def _access(request, *, agent_only=False, stopping=False, quiet=False):
     credential = _media_owner(request)
     if credential is None or (agent_only and credential[0] != "agent"):
         return None, None, web.denied()
@@ -55,7 +56,7 @@ async def _access(request, *, agent_only=False, stopping=False):
     # Re-read the device's grant on every turn, including in a call that was
     # already connected when the owner removed access. Stopping needs no grant.
     action = "request.stop" if stopping else "live.session"
-    reason = permissions.authorize(action, caller=who)
+    reason = permissions.authorize(action, caller=who, quiet=quiet)
     if reason:
         return None, None, _error(*reason)
     return ("agent", room), who, None
@@ -125,7 +126,7 @@ def _recognize(pcm, lang, source):
 
 
 async def stt(request):
-    owner, who, refused = await _access(request)
+    owner, who, refused = await _access(request, quiet=True)
     if refused is not None:
         return refused
     refused = _unavailable()
@@ -168,6 +169,8 @@ async def _json(request, limit):
         data = json.loads(raw or b"{}")
     except web.BodyTooLarge:
         return None, _error("Request is too large.", 413)
+    except ClientDisconnect:
+        return None, _error("Client disconnected.", 499)
     except (ValueError, UnicodeError, RecursionError):
         return None, _error("Send a JSON object.", 400)
     if not isinstance(data, dict):
@@ -196,6 +199,44 @@ def _pcm(sentence, lang, stopped):
     yield numpy.rint(speech._resample(samples, rate, 24000)).clip(-32768, 32767).astype("<i2").tobytes()
 
 
+def _split(spoken):
+    return [part for part in re.split(r"(?<=[.!?])\s+", spoken) if part]
+
+
+# Fixed phrases (the greeting, "On it.", progress steps) kept as ready audio. On an emulator call after an idle hour
+# the greeting's first sentence took 7.0 s to synthesize while Ollama reloaded the brain; the next took 0.7 s
+# (2026-12-01). Keep in step with jarvis_live/agent.py greeting() (tests/test_live_phrase_audio.py checks).
+GREETING_PARTS = ("Good morning", "Good afternoon", "Good evening", "Hi")
+TAMIL_GREETING = "வணக்கம், நான் ஜார்விஸ். என்ன செய்யட்டும்?"
+_phrase_audio = {}  # (sentence, lang) -> 24 kHz s16le PCM
+_phrase_keys = []
+
+
+def _fixed_phrases():
+    if not _phrase_keys:
+        from jarvis_core import live_progress, runtime
+
+        texts = [(f"{part}, Jarvis here. How can I help?", "en") for part in GREETING_PARTS]
+        texts += [(TAMIL_GREETING, "ta")] + [(text, lang) for lang, text in runtime.LIVE_ACK.items()]
+        texts += [(text, "en") for text in live_progress.phrases()]
+        _phrase_keys.append(frozenset((sentence, lang) for text, lang in texts
+                                      for sentence in _split(speech.clean_for_speech(text, lang))))
+    return _phrase_keys[0]
+
+
+def _prefill_phrases():
+    """Warm-up: the English fixed phrases as ready audio. Tamil ones are kept once spoken (loading the Tamil voice
+    is heavy; never just for this)."""
+    for key in sorted(_fixed_phrases()):
+        if key[1] == "en" and key not in _phrase_audio:
+            audio = b"".join(_pcm(key[0], "en", threading.Event()))
+            if audio:
+                _phrase_audio[key] = audio
+
+
+livekit_server.warm_hooks.append(_prefill_phrases)
+
+
 class _AudioResponse(StreamingResponse):
     async def __call__(self, scope, receive, send):
         try:
@@ -206,7 +247,7 @@ class _AudioResponse(StreamingResponse):
 
 
 async def tts(request):
-    owner, _, refused = await _access(request)
+    owner, _, refused = await _access(request, quiet=True)
     if refused is not None:
         return refused
     refused = _unavailable()
@@ -226,7 +267,7 @@ async def tts(request):
         return _error("Invalid speech text.", 400)
     if not spoken:
         return _error("Send text to speak.", 400)
-    sentences = re.split(r"(?<=[.!?])\s+", spoken)
+    sentences = _split(spoken)
     # The agent may name the synthesis itself, so it can cancel before the first byte arrives.
     supplied = data.get("speech_id")
     request_id = supplied if isinstance(supplied, str) and 8 <= len(supplied) <= 128 and supplied.isalnum()         and supplied not in _streams else secrets.token_urlsafe(24)
@@ -241,11 +282,18 @@ async def tts(request):
             for sentence in sentences:
                 if stopped.is_set() or _unavailable() is not None:
                     return
-                pieces = _pcm(sentence, lang, stopped)
+                key = sentence, lang
+                ready = _phrase_audio.get(key)
+                pieces = iter([ready]) if ready is not None else _pcm(sentence, lang, stopped)
+                keep = [] if ready is None and key in _fixed_phrases() else None
                 while not stopped.is_set():
                     pcm = await anyio.to_thread.run_sync(next, pieces, None)
                     if pcm is None:
+                        if keep and not stopped.is_set():
+                            _phrase_audio[key] = b"".join(keep)
                         break
+                    if keep is not None:
+                        keep.append(pcm)
                     for offset in range(0, len(pcm), 1920):
                         if stopped.is_set():
                             return
@@ -423,7 +471,7 @@ async def pending(request):
     who = web.caller(request)
     if not ((who.channel == "phone" and who.device) or who.channel == "desktop"):
         return web.denied()
-    if permissions.authorize("live.session", {}, who):
+    if permissions.authorize("live.session", {}, who, quiet=True):  # polled every second during a call
         return web.denied()
     from . import voice
 

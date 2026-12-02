@@ -32,16 +32,21 @@ object PhoneClipboard {
         val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired."
         val reply = Jarvis.call("/api/v1/connect/clipboard/pc", "POST",
             JSONObject().put("text", text.take(20_000)).toString().toByteArray(), deviceKey = key, timeoutMs = 15_000)
-        return if (reply.status == 200) "Copied to the PC." else
-            JSONObject(reply.body.ifEmpty { "{}" }).optString("error", "The PC said ${reply.status}.")
+        return if (reply.status == 200) "Copied to the PC." else errorOf(reply.body, reply.status)
     }
+
+    /** The PC's own reason when it refused or failed (a server error has no JSON body: that used to read as "Couldn't
+     *  reach the PC" although the PC had answered, 2026-12-02). */
+    internal fun errorOf(body: String, status: Int): String =
+        try { JSONObject(body.ifEmpty { "{}" }).optString("error") } catch (_: org.json.JSONException) { "" }
+            .ifBlank { "The PC couldn't do it (error $status)." }
 
     /** Copy the PC's clipboard onto the phone. Returns a short status (never the text). */
     fun getFromPc(context: Context): String {
         val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired."
         val reply = Jarvis.call("/api/v1/connect/clipboard/pc", deviceKey = key, timeoutMs = 15_000)
+        if (reply.status != 200) return errorOf(reply.body, reply.status)
         val body = JSONObject(reply.body.ifEmpty { "{}" })
-        if (reply.status != 200) return body.optString("error", "The PC said ${reply.status}.")
         val text = body.optString("text")
         return when {
             text.isNotEmpty() -> { put(context, text); "Copied from the PC (${text.length} characters)." }

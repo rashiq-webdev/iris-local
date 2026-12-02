@@ -3,9 +3,13 @@ const duration = document.getElementById("duration");
 const errorLine = document.getElementById("error");
 const startButton = document.getElementById("start");
 const muteButton = document.getElementById("mute");
+const muteLabel = document.getElementById("mute-label");
 const endButton = document.getElementById("end");
 const soundButton = document.getElementById("sound");
 const routeButton = document.getElementById("route");
+const routeLabel = document.getElementById("route-label");
+const caption = document.getElementById("caption");
+const lastLine = document.getElementById("last-line");
 const approval = document.getElementById("approval");
 const approvalSummary = document.getElementById("approval-summary");
 const allowButton = document.getElementById("allow");
@@ -60,6 +64,7 @@ async function answerApproval(allow) {
   }
   if (waiting === shown) showApproval(null);
 }
+
 // Inside the Jarvis app the call sounds like a phone call: earpiece first (screen off at your ear), Speaker on request.
 const app = window.JarvisApp && typeof window.JarvisApp.callAudio === "function" ? window.JarvisApp : null;
 let onSpeaker = false;
@@ -74,9 +79,15 @@ function route(target) {
 }
 
 function showRoute() {
-  routeButton.textContent = onSpeaker ? "Earpiece" : "Speaker";
+  routeLabel.textContent = onSpeaker ? "Earpiece" : "Speaker";
   routeButton.setAttribute("aria-pressed", String(onSpeaker));
 }
+
+function showMute(muted) {
+  muteLabel.textContent = muted ? "Unmute" : "Mute";
+  muteButton.dataset.muted = String(muted);
+}
+
 const playback = document.getElementById("playback");
 const cantConnect = "Can't connect to Jarvis Live.";
 let active = null;
@@ -118,6 +129,8 @@ function finish(call, message = "") {
   showApproval(null);
   working.hidden = true;
   stepList.textContent = "";
+  caption.hidden = true;
+  lastLine.textContent = "";
   startButton.hidden = false;
   showPhase("Ended");
   errorLine.textContent = message;
@@ -146,6 +159,17 @@ function bindRoom(call, events) {
   room.on(events.ActiveSpeakersChanged, update);
   room.on(events.ParticipantAttributesChanged, update);
   room.on(events.ParticipantConnected, update);
+  if (events.TranscriptionReceived) {
+    room.on(events.TranscriptionReceived, (segments, participant) => {
+      if (active !== call || !participant || participant !== room.remoteParticipants.get(participant.identity)) return;
+      for (const segment of segments) {
+        if (segment.final && typeof segment.text === "string" && segment.text.trim()) {
+          lastLine.textContent = segment.text.trim();
+          caption.hidden = false;
+        }
+      }
+    });
+  }
   room.on(events.TrackSubscribed, track => {
     if (active !== call || track.kind !== "audio" || call.audio.has(track)) return;
     const element = track.attach();
@@ -220,7 +244,7 @@ async function start() {
     call.approvals = setInterval(() => checkApproval(call), 1000);
     muteButton.disabled = false;
     muteButton.hidden = false;
-    muteButton.textContent = "Mute";
+    showMute(false);
     soundButton.hidden = call.room.canPlaybackAudio;
     if (app) {
       // After the microphone is open: the WebView sets up its own call audio when it starts the microphone.
@@ -259,7 +283,7 @@ muteButton.addEventListener("click", async () => {
   try {
     if (call.mic.isMuted) await call.mic.unmute();
     else await call.mic.mute();
-    if (active === call) muteButton.textContent = call.mic.isMuted ? "Unmute" : "Mute";
+    if (active === call) showMute(call.mic.isMuted);
   } catch {
     if (active === call) errorLine.textContent = "Can't change microphone mute.";
   } finally {

@@ -1,24 +1,30 @@
 package com.jarvis.local
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.Button
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +33,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -47,99 +56,208 @@ internal fun AiScreen(
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     val listState = rememberLazyListState()
+
     LaunchedEffect(state.messages) {
         if (state.messages.isNotEmpty()) listState.scrollToItem(state.messages.lastIndex)
     }
 
     Column(
-        modifier.fillMaxSize().imePadding().padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = modifier
+            .fillMaxSize()
+            .background(JColors.Ground)
+            .imePadding()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        ScreenHeader(title = "AI")
+
         if (pcOffline) {
             Text(
                 "PC offline. You can keep writing while Jarvis reconnects.",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                color = MaterialTheme.colorScheme.error,
+                style = JType.BodySm,
+                color = JColors.Red,
             )
         }
+
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
         ) {
-            if (state.messages.isEmpty()) item { Text("No messages yet") }
+            if (state.messages.isEmpty()) {
+                item {
+                    Text("No messages yet", style = JType.BodyMd, color = JColors.TextMuted)
+                }
+            }
             items(state.messages) { message -> AiBubble(message) }
         }
-        if (state.sending) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+
+        if (state.sending) {
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = JColors.Cyan,
+                trackColor = JColors.CardHigh,
+            )
+        }
+
         state.error?.let { error ->
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    error,
-                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-                    color = MaterialTheme.colorScheme.error,
-                )
-                if (state.retryText != null) TextButton(onClick = onRetry, enabled = !pcOffline) { Text("Retry") }
+            JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Text(
+                        error,
+                        modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                        style = JType.BodyMd,
+                        color = JColors.Red,
+                    )
+                    if (state.retryText != null) {
+                        SecondaryButton(text = "Retry", onClick = onRetry, enabled = !pcOffline)
+                    }
+                }
             }
         }
-        OutlinedTextField(
-            value = draft,
-            onValueChange = { draft = it },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Message") },
-            maxLines = 4,
+
+        AiComposer(
+            draft = draft,
+            onDraftChange = { draft = it },
+            sending = state.sending,
+            canSend = !pcOffline && !state.sending && draft.isNotBlank(),
+            onTalk = onTalk,
+            onSend = {
+                val text = draft.trim()
+                draft = ""
+                onSend(text)
+            },
         )
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-        ) {
-            TextButton(onClick = onTalk, enabled = !state.sending) { Text("Talk") }
-            Button(
-                enabled = !pcOffline && !state.sending && draft.isNotBlank(),
-                onClick = {
-                    val text = draft.trim()
-                    draft = ""
-                    onSend(text)
-                },
-            ) {
-                Text(if (state.sending) "Sending…" else "Send")
-            }
-        }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AiBubble(message: AiMessage) {
-    val isUser = message is AiMessage.User
-    val colors = MaterialTheme.colorScheme
-    Column(
-        Modifier.fillMaxWidth(),
-        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(0.88f),
-            shape = MaterialTheme.shapes.medium,
-            color = if (isUser) colors.primaryContainer else colors.surfaceVariant,
-            contentColor = if (isUser) colors.onPrimaryContainer else colors.onSurfaceVariant,
-        ) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(if (isUser) "You" else "Jarvis", style = MaterialTheme.typography.labelMedium)
-                Text(message.text, style = MaterialTheme.typography.bodyMedium)
+    when (message) {
+        is AiMessage.User -> {
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
+                contentAlignment = Alignment.TopEnd,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .background(
+                            JColors.CardHigh,
+                            RoundedCornerShape(topStart = 12.dp, topEnd = 0.dp, bottomEnd = 12.dp, bottomStart = 12.dp),
+                        )
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text("You", style = JType.Label, color = JColors.TextMuted)
+                    Text(message.text, style = JType.BodyMd, color = JColors.Text)
+                }
             }
         }
-        if (message is AiMessage.Jarvis) {
-            val elapsed = message.seconds?.let { String.format(Locale.getDefault(), "%.2f s", it) }
-            val metadata = listOfNotNull(message.brainLabel, elapsed).joinToString(" · ")
-            if (metadata.isNotEmpty()) Text(metadata, style = MaterialTheme.typography.labelSmall)
-            if (message.tools.isNotEmpty()) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    message.tools.forEach { tool ->
-                        Surface(shape = MaterialTheme.shapes.small, color = colors.secondaryContainer, contentColor = colors.onSecondaryContainer) {
-                            Text(tool, Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelSmall)
+
+        is AiMessage.Jarvis -> {
+            JCard(
+                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
+                padding = PaddingValues(14.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    JarvisCore(size = 24.dp)
+                    Text("Jarvis", style = JType.Label, color = JColors.CyanSoft)
+                }
+                Text(message.text, style = JType.BodyMd, color = JColors.Text)
+
+                val elapsed = message.seconds?.let { String.format(Locale.getDefault(), "%.2f s", it) }
+                val metadata = listOfNotNull(message.brainLabel, elapsed).joinToString(" · ")
+                if (metadata.isNotEmpty()) {
+                    Text(metadata, style = JType.Section, color = JColors.TextFaint)
+                }
+                if (message.tools.isNotEmpty()) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        message.tools.forEach { tool ->
+                            Text(
+                                tool,
+                                modifier = Modifier
+                                    .background(JColors.CardHigh, RoundedCornerShape(4.dp))
+                                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                                style = JType.Section,
+                                color = JColors.TextMuted,
+                            )
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AiComposer(
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    sending: Boolean,
+    canSend: Boolean,
+    onTalk: () -> Unit,
+    onSend: () -> Unit,
+) {
+    JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IconButton(onClick = onTalk, enabled = !sending, modifier = Modifier.size(48.dp)) {
+                Icon(
+                    Icons.Outlined.Mic,
+                    contentDescription = "Talk",
+                    tint = if (sending) JColors.TextFaint else JColors.TextMuted,
+                )
+            }
+
+            BasicTextField(
+                value = draft,
+                onValueChange = onDraftChange,
+                modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
+                textStyle = JType.BodyMd.copy(color = JColors.Text),
+                cursorBrush = SolidColor(JColors.Cyan),
+                maxLines = 4,
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (draft.isEmpty()) {
+                            Text("Message Jarvis…", style = JType.BodyMd, color = JColors.TextFaint)
+                        }
+                        innerTextField()
+                    }
+                },
+            )
+
+            IconButton(
+                onClick = onSend,
+                enabled = canSend,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (canSend) JColors.Cyan else JColors.CardHighest),
+            ) {
+                Icon(
+                    Icons.Outlined.ArrowUpward,
+                    contentDescription = if (sending) "Sending…" else "Send",
+                    tint = if (canSend) JColors.OnCyan else JColors.TextFaint,
+                )
             }
         }
     }
