@@ -36,6 +36,23 @@ class ActivityModelTest {
     }
 
     @Test
+    fun claudeSessionsShowWhatTheyAreDoingWithTheOneThatNeedsYouFirst() {
+        val status = JSONObject("""{"claude_code":[
+            {"name":"Advisor Fable","project":"system32","state":"idle","needs":"Waiting for your next message","seconds_ago":4219},
+            {"name":"rashi-awewucn-7c","project":"desktop","state":"working","tool":"Bash","detail":"Inspect the status","seconds_ago":1},
+            {"name":"jarvis phone task","project":"local-jarvis","state":"needs_you","needs":"Approve: run npm test","seconds_ago":30}]}""")
+        val sessions = ActivityModel.parse(null, status, 10_000).sessions
+        assertEquals(listOf("jarvis phone task", "rashi-awewucn-7c", "Advisor Fable"), sessions.map { it.name })
+        assertTrue(sessions[0].needsYou)
+        assertEquals("Approve: run npm test", sessions[0].doing)
+        assertTrue(sessions[1].working)
+        assertEquals("Bash · Inspect the status", sessions[1].doing)
+        assertEquals("Just now", sessions[1].updated)
+        assertEquals("Waiting for your next message", sessions[2].doing)
+        assertEquals("1 h ago", sessions[2].updated)
+    }
+
+    @Test
     fun collapsesFiveConsecutiveTasksAndKeepsNewestDetails() {
         val newest = """{"title":"Retry","state":"done","updated":990,"result":"retried","attempts":2}"""
         val older = """{"title":"Retry","state":"done","updated":800,"result":"older","attempts":1}"""

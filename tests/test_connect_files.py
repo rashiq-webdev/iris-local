@@ -35,7 +35,11 @@ class Base(IsolatedState):
         for patch in (mock.patch.object(state, "ROOT", self.data),
                       mock.patch.object(connect_files, "UPLOADS", self.data / "connect" / "uploads"),
                       mock.patch.object(connect_files, "HISTORY", self.data / "connect" / "transfers.json"),
-                      mock.patch.object(tools_files, "protected_dirs", return_value=[self.home / "Protected"])):
+                      mock.patch.object(tools_files, "protected_dirs", return_value=[self.home / "Protected"]),
+                      # The test home's own private places (the real ones would fence the temp folders, which live
+                      # in the real AppData).
+                      mock.patch.object(connect_files, "_private_places", lambda: [
+                          connect_files.canon(self.home / "AppData"), connect_files.canon(self.home.parent / "OtherUser")])):
             patch.start()
             self.addCleanup(patch.stop)
         (self.home / "Protected").mkdir()
@@ -45,8 +49,12 @@ class Base(IsolatedState):
 
 class ShareRootTests(Base):
     def test_jarvis_data_and_protected_folders_cant_be_shared(self):
+        # A folder holding Jarvis's data may be shared now (owner, 2026-12-02: "all folders"), but the data inside
+        # stays out of reach on every access.
+        parent = connect_files.add_share(str(self.root), "Parent")
         with self.assertRaises(PermissionError):
-            connect_files.check_share_root(str(self.root))          # contains Jarvis's data folder
+            connect_files.resolve(parent["id"], self.data.name)
+        self.assertNotIn(self.data.name, [i["name"] for i in connect_files.listing(parent["id"], "")["items"]])
         (self.data / "connect").mkdir(exist_ok=True)
         with self.assertRaises(PermissionError):
             connect_files.check_share_root(str(self.data / "connect"))  # inside it
@@ -100,8 +108,9 @@ class ShareRootTests(Base):
                 connect_files.resolve(self.sid, Path(short_inside).name)     # PROTEC~1 is still the protected folder
         long_data_parent = self.data.parent
         (self.data / "connect").mkdir(exist_ok=True)
-        with self.assertRaises(PermissionError):
-            connect_files.check_share_root(short(long_data_parent))          # a short spelling of Jarvis's parent
+        parent = connect_files.add_share(short(long_data_parent), "Parent")  # a short spelling of Jarvis's parent
+        with self.assertRaises(PermissionError):                             # ...still never reaches Jarvis's data
+            connect_files.resolve(parent["id"], Path(short(self.data)).name)
 
     def test_a_junction_is_never_followed(self):
         junction(self.shared / "jump", self.home / "Protected")

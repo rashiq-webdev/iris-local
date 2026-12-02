@@ -6,8 +6,12 @@ share and checked on every access:
 - no junctions or symbolic links anywhere on the way (OneDrive's cloud placeholders are allowed: they are files);
 - nothing inside Jarvis's own program, data or PowerShell-profile folders (tools_files.protected_dirs plus
   state.ROOT);
-- a share can't be one of those folders, inside one, or contain one of them or Jarvis's data (sharing the user
-  profile would expose Jarvis's sign-in token).
+- nothing private on the PC, on every access (_private): Windows, program folders, ProgramData, AppData, other
+  Windows accounts, dot-files and dot-folders (.ssh, .codex, .claude, .env...), $-folders, page/hibernation files, and
+  known key folders. So whole drives and the user folder may be shared (owner, 2026-12-02: "give access to all
+  folders"); the fence travels with every path instead of being checked only when a folder is shared. It can never be
+  complete: a secret saved in an ordinary folder is reachable like any other file there.
+- a share can't be one of those folders or inside one.
 
 Uploads arrive in chunks (resumable by offset), are staged next to their destination (finishing is a rename on the
 same drive), are checked against the declared size and SHA-256, and never create program files. Deleting moves to
@@ -84,6 +88,46 @@ def _system():
     return [canon(p) for p in found]
 
 
+# Names private wherever they are (any part of the path).
+PRIVATE_NAMES = {"$recycle.bin", "system volume information", "recovery", "config.msi", "pagefile.sys",
+                 "hiberfil.sys", "swapfile.sys", "dumpstack.log", "dumpstack.log.tmp", "desktop.ini"}
+SEARCH_SECONDS = 10
+
+
+def _private_places():
+    """Folders holding secrets as files on this PC: AppData (browsers, CLI tokens, Jarvis's data), the other Windows
+    accounts, a "keys" folder, the Android signing key folder, and the owner's own list (setting
+    connect_private_folders: kept in the local settings, so no personal folder names are in the code)."""
+    home = Path(os.environ.get("USERPROFILE") or Path.home())
+    places = [home / "AppData", home / "keys"]
+    for extra in state.load_settings().get("connect_private_folders") or []:
+        if isinstance(extra, str) and extra.strip():
+            places.append(Path(os.path.expandvars(extra.strip())))
+    try:
+        places.append(Path(tools_files.known_folder("documents")) / "Jarvis signing")
+    except (OSError, ValueError):
+        pass
+    try:
+        places += [p for p in home.parent.iterdir() if p.name.casefold() not in (home.name.casefold(), "public")]
+    except OSError:
+        pass
+    return [canon(p) for p in places]
+
+
+def _fence():
+    return [*_guarded(), *_system(), *_private_places()]
+
+
+def _private(path, fence=None):
+    """Is this path private on the PC (never reachable from a device)? `path` is spelled out (canon) first, so short
+    names (USER~1, APPDAT~1), case or a trailing dot can't get round it."""
+    path = canon(path)
+    if any(_inside(path, place) for place in (fence if fence is not None else _fence())):
+        return True
+    return any(part.startswith((".", "$")) or part.casefold() in PRIVATE_NAMES
+               for part in PureWindowsPath(str(path)).parts[1:])
+
+
 def _inside(path, folder):
     path, folder = str(path).casefold(), str(folder).casefold().rstrip("\\")
     return path == folder or path.startswith(folder + "\\")
@@ -108,11 +152,12 @@ def check_share_root(path):
     for guarded in _guarded():
         if _inside(folder, guarded):
             raise PermissionError("That folder is inside Jarvis's own files, so it can't be shared.")
-    if _inside(canon(state.ROOT), folder):  # would expose Jarvis's sign-in token, sessions and keys
-        raise PermissionError("That folder contains Jarvis's own data, so it can't be shared.")
     for system in _system():
-        if _inside(folder, system) or _inside(system, folder):
+        if _inside(folder, system):
             raise PermissionError("Windows and program folders can't be shared.")
+    if _private(folder):
+        raise PermissionError("That folder is private on this PC (app data, keys or system files), so it can't be shared.")
+    # A drive or the user folder may be shared: what's private inside stays out of reach (_private on every access).
     return folder
 
 
@@ -217,6 +262,8 @@ def resolve(share_id, rel="", must_exist=True):
     for guarded in _guarded():
         if _inside(resolved, guarded):
             raise PermissionError("That holds Jarvis's own files.")
+    if _private(resolved):
+        raise PermissionError("That's private on this PC (app data, keys or system files).")
     if must_exist and not resolved.exists():
         raise FileNotFoundError("Not found.")
     return entry, resolved
@@ -246,15 +293,16 @@ def listing(share_id, rel=""):
     if not folder.is_dir():
         raise NotADirectoryError("That's a file.")
     items = []
+    fence = _fence()
     with os.scandir(folder) as found:
         for item in found:
             if len(items) >= LIST_LIMIT:
                 break
             try:
                 if is_link(item.path) or item.name.startswith(".jarvis-upload-"):
-                    continue
-                if any(_inside(canon(item.path), g) for g in _guarded()):
-                    continue  # Jarvis's own folders inside a share (the PowerShell profile in Documents): not shown
+                    continue  # links and junctions (incl. legacy "Application Data") are skipped, not followed
+                if _private(item.path, fence):
+                    continue  # Jarvis's own folders and private places inside a share: not shown
                 items.append(_entry(item))
             except OSError:
                 continue
@@ -273,19 +321,31 @@ def search(share_id, rel, query):
         raise ValueError("Type at least two letters.")
     entry, folder = resolve(share_id, rel)
     root = canon(entry["path"])
-    found = []
-    for item in tools_files._walk(folder, limit=50_000):  # noqa: SLF001 - skips links and junctions
-        if query in item.name.casefold():
-            path = Path(item.path)
-            if any(_inside(path, g) for g in _guarded()):
-                continue
+    fence = _fence()
+    found, seen, stopped = [], 0, False
+    deadline = time.monotonic() + SEARCH_SECONDS
+    stack = [folder]
+    while stack and not stopped:
+        try:
+            entries = list(os.scandir(stack.pop()))
+        except OSError:
+            continue
+        for item in entries:
+            seen += 1
+            if seen > 200_000 or time.monotonic() > deadline or len(found) >= SEARCH_LIMIT:
+                stopped = True  # a whole drive: stop rather than keep the phone waiting
+                break
             try:
-                found.append({**_entry(item), "path": path.relative_to(root).as_posix()})
+                if is_link(item.path) or _private(item.path, fence):
+                    continue  # never walk into private places
+                if item.is_dir(follow_symlinks=False):
+                    if item.name not in {"node_modules", "__pycache__", "venv"}:
+                        stack.append(item.path)
+                if query in item.name.casefold():
+                    found.append({**_entry(item), "path": canon(item.path).relative_to(root).as_posix()})
             except (OSError, ValueError):
                 continue
-            if len(found) >= SEARCH_LIMIT:
-                break
-    return {"items": found, "truncated": len(found) >= SEARCH_LIMIT}
+    return {"items": found, "truncated": stopped}
 
 
 def preview(share_id, rel):

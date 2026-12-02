@@ -9,7 +9,20 @@ internal data class ActivityState(
     val tasks: List<Task>,
     val steps: List<Entry>,
     val notifications: List<Entry>,
+    val sessions: List<Session> = emptyList(),
 ) {
+    /** A Claude Code session on the PC (owner, 2026-12-02: Activity didn't show the one working right now). */
+    data class Session(
+        val name: String,
+        val project: String?,
+        val state: String,       // "working", "needs_you", "idle" or "quiet"
+        val doing: String?,      // working: the current step; otherwise what it waits for
+        val updated: String?,
+    ) {
+        val needsYou: Boolean get() = state == "needs_you"
+        val working: Boolean get() = state == "working"
+    }
+
     data class Task(
         val title: String,
         val state: String,
@@ -66,7 +79,25 @@ internal object ActivityModel {
                 activityPreview(notification.opt("message"), 160),
             )
         }
-        return ActivityState(taskRows, steps, notifications)
+        val sessions = status?.optJSONArray("claude_code").objects().map { session ->
+            val state = (session.opt("state") as? String).orEmpty().ifBlank { "idle" }
+            val tool = activityPreview(session.opt("tool"), 32)
+            val detail = activityPreview(session.opt("detail"), 120)
+            val needs = activityPreview(session.opt("needs"), 120)
+            ActivityState.Session(
+                name = activityPreview(session.opt("name"), 60) ?: activityPreview(session.opt("project"), 60) ?: "Claude Code",
+                project = activityPreview(session.opt("project"), 40),
+                state = state,
+                doing = when {
+                    state == "working" -> listOfNotNull(tool, detail).joinToString(" · ").ifBlank { null }
+                    else -> needs
+                },
+                updated = (session.opt("seconds_ago") as? Number)?.let {
+                    relativeTime(nowEpochSeconds - it.toDouble(), nowEpochSeconds)
+                },
+            )
+        }.sortedBy { listOf("needs_you", "working", "quiet", "idle").indexOf(it.state).let { i -> if (i < 0) 4 else i } }
+        return ActivityState(taskRows, steps, notifications, sessions)
     }
 
     private fun stateLabel(state: String): String = state.takeIf { it.matches(Regex("[a-z_]{1,40}")) }

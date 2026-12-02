@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Schedule
@@ -91,6 +92,12 @@ internal fun ActivityScreen(
     ) {
         item {
             ScreenHeader(title = "Activity", modifier = Modifier.semantics { heading() })
+        }
+        // The Claude Code sessions on the PC, the working one first (owner, 2026-12-02).
+        if (statusLoad == ShellLoadState.Ready || state.sessions.isNotEmpty()) {
+            item { ActivityHeading("Claude sessions") }
+            if (state.sessions.isEmpty()) item { EmptyCard("No Claude sessions") }
+            items(state.sessions) { SessionCard(it) }
         }
         item { ActivityHeading("Tasks") }
         item {
@@ -305,6 +312,34 @@ private fun ActivityIcon(icon: ImageVector, tint: Color = JColors.TextMuted) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = tint)
+    }
+}
+
+@Composable
+private fun SessionCard(session: ActivityState.Session) {
+    val (chip, tone) = when {
+        session.needsYou -> "Needs you" to Tone.Warn
+        session.working -> "Working" to Tone.Info
+        session.state == "quiet" -> "Quiet" to Tone.Neutral
+        else -> "Idle" to Tone.Neutral
+    }
+    JCard(modifier = Modifier.fillMaxWidth(),
+        border = if (session.needsYou) JColors.Amber else if (session.working) JColors.LineStrong else JColors.Line) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            ActivityIcon(Icons.Outlined.Terminal, tint = if (session.working) JColors.Cyan else JColors.TextMuted)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(session.name, style = JType.BodyLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium),
+                    color = JColors.Text, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                session.doing?.let {
+                    Text(it, style = JType.BodySm, color = JColors.TextMuted, maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+                listOfNotNull(session.project, session.updated).joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                    Text(it, style = JType.BodySm, color = JColors.TextFaint)
+                }
+            }
+            StatusChip(chip, tone)
+        }
     }
 }
 

@@ -8,6 +8,7 @@ import FilePanes from "./FilePanes";
 const QUICK: { label: string; path: string }[] = [
   { label: "Downloads", path: "known:downloads" }, { label: "Pictures", path: "known:pictures" },
   { label: "Documents", path: "known:documents" }, { label: "Desktop", path: "known:desktop" },
+  { label: "This PC (C:)", path: "C:\\" },  // the whole drive; private places stay hidden (2026-12-02)
 ];
 
 /** Shared folders for your phone (Jarvis Connect C5): only what you share here is reachable, read-only unless you
@@ -75,7 +76,11 @@ export default function Files({ client }: { client: JarvisClient }) {
             </button>
           ))}
         </div>
-        <p className="muted small">Jarvis's own folders, Windows and program folders can't be shared.</p>
+        <p className="muted small">
+          You can share a whole drive or your user folder. Private places always stay hidden: Windows and program
+          folders, app data (browsers, sign-ins, Jarvis's own data), other Windows accounts, files and folders starting
+          with a dot (.ssh, .env…) and saved keys. A secret saved in an ordinary folder is shared like any other file.
+        </p>
       </section>
 
       <section className="card">
