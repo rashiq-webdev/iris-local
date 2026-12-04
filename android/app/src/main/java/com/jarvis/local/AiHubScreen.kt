@@ -89,6 +89,10 @@ internal data class AiHubUiState(
     /** The last error, shown as a red line under the top bar (or as the failed state before the first load). */
     val error: String? = null,
     val choices: AiHubChoices? = null,
+    /** GET /api/v1/ai-hub/community; null until it loaded (or when it failed). */
+    val community: CommunityState? = null,
+    /** Why the community list couldn't load; shown inline in the Community tab only. */
+    val communityError: String? = null,
     /** A request that changes something is in flight: its buttons are disabled. */
     val busy: Boolean = false,
     val confirm: AiHubConfirm? = null,
@@ -98,9 +102,10 @@ internal data class AiHubUiState(
 internal sealed interface AiHubConfirm {
     data class Download(val entry: AiHubEntry) : AiHubConfirm
     data class Delete(val tag: String, val name: String, val sizeGb: Double?) : AiHubConfirm
+    data class UseCommunity(val item: CommunityItem) : AiHubConfirm
 }
 
-internal enum class AiHubTab { RECOMMENDED, ALL, INSTALLED }
+internal enum class AiHubTab { RECOMMENDED, ALL, INSTALLED, COMMUNITY }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -113,6 +118,7 @@ internal fun AiHubScreen(
     onRetryDownload: () -> Unit,
     onDelete: (tag: String, name: String, sizeGb: Double?) -> Unit,
     onChoose: (tag: String) -> Unit,
+    onUseCommunity: (CommunityItem) -> Unit,
     onConfirm: (AiHubConfirm) -> Unit,
     onDismissConfirm: () -> Unit,
     onOpenLink: (String) -> Unit,
@@ -148,7 +154,7 @@ internal fun AiHubScreen(
                 if (hub != null && state.error != null) ErrorLine(state.error)
                 when {
                     hub != null -> HubContent(hub, state, onGet, onCancelDownload, onRetryDownload, onDelete,
-                        onChoose, onOpenLink)
+                        onChoose, onUseCommunity, onOpenLink)
                     state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         CircularProgressIndicator(
                             color = JColors.Cyan,
@@ -170,6 +176,12 @@ internal fun AiHubScreen(
                     text = listOfNotNull(AiHubModel.gb(confirm.sizeGb)?.let { "$it GB." },
                         "You can download it again later.").joinToString(" "),
                     confirmLabel = "Delete", danger = true,
+                    onConfirm = { onConfirm(confirm) }, onDismiss = onDismissConfirm,
+                )
+                is AiHubConfirm.UseCommunity -> ConfirmDialog(
+                    title = "Use ${confirm.item.name}?",
+                    text = CommunityModel.selectConfirmText(confirm.item),
+                    confirmLabel = "Use", danger = false,
                     onConfirm = { onConfirm(confirm) }, onDismiss = onDismissConfirm,
                 )
                 null -> Unit
@@ -214,6 +226,7 @@ private fun HubContent(
     onRetryDownload: () -> Unit,
     onDelete: (tag: String, name: String, sizeGb: Double?) -> Unit,
     onChoose: (tag: String) -> Unit,
+    onUseCommunity: (CommunityItem) -> Unit,
     onOpenLink: (String) -> Unit,
 ) {
     var tab by rememberSaveable { mutableStateOf(AiHubTab.RECOMMENDED) }
@@ -228,7 +241,7 @@ private fun HubContent(
     ) {
         item(key = "where") { WhereLine() }
         item(key = "hardware") { HardwareCard(hub) }
-        item(key = "brain") { BrainCard(hub, busy) { showSwitch = true } }
+        item(key = "brain") { BrainCard(hub, busy, state.community) { showSwitch = true } }
         if (hub.showDownloadCard) {
             item(key = "download") { DownloadCard(hub, busy, onCancelDownload, onRetryDownload) }
         }
@@ -266,6 +279,7 @@ private fun HubContent(
                     )
                 }
             }
+            AiHubTab.COMMUNITY -> communityItems(hub, state, busy, onUseCommunity)
         }
         item(key = "footer") { Footer(hub.canManage) }
     }
@@ -366,7 +380,7 @@ private fun IconText(icon: ImageVector, text: String, modifier: Modifier = Modif
 }
 
 @Composable
-private fun BrainCard(hub: AiHubState, busy: Boolean, onSwitch: () -> Unit) {
+private fun BrainCard(hub: AiHubState, busy: Boolean, community: CommunityState?, onSwitch: () -> Unit) {
     val entry = hub.selectedEntry
     JCard(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -384,6 +398,10 @@ private fun BrainCard(hub: AiHubState, busy: Boolean, onSwitch: () -> Unit) {
                 }
                 entry?.let { AiHubModel.needLine(it.fit) }?.let {
                     Text(it, style = JType.BodySm, color = JColors.TextMuted)
+                }
+                if (community != null) {
+                    Text(CommunityModel.activeSummary(hub, community).text, style = JType.BodySm,
+                        color = JColors.TextMuted)
                 }
             }
             if (hub.canManage) {
@@ -459,6 +477,7 @@ private fun Tabs(selected: AiHubTab, installedCount: Int, onSelect: (AiHubTab) -
                 AiHubTab.RECOMMENDED -> "Recommended"
                 AiHubTab.ALL -> "All models"
                 AiHubTab.INSTALLED -> "Installed ($installedCount)"
+                AiHubTab.COMMUNITY -> "Community"
             }
             val isSelected = tab == selected
             Box(

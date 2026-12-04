@@ -341,3 +341,52 @@ export function advise(entries: CatalogEntry[], inputs: AdvisorInputs): Advice {
   const [gpuBudget, ramBudget] = budgets(hw, {}, gpu);
   return { reflexOnly: reflex, tooSmall, needsDisk: reflex && !tooSmall, gpuBudget, ramBudget, picks };
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Experimental community models (config/community_catalog.json). They are NEVER part of advise()/recommend(): there is
+// no measurement behind them, so the website only shows the facts read from their listings and a rough fit.
+
+export interface CommunityEntry {
+  id: string;
+  name: string;
+  category: string;
+  modification: string;
+  publisher: string;
+  base_model: string;
+  params_b: number;
+  active_params_b: number | null;
+  moe: boolean;
+  quantization: string;
+  download_gb: number;
+  ollama_tag: string | null;
+  license: { name: string; commercial: boolean | null };
+  tools_claimed: boolean | null;
+  verified: string;
+  source_url: string;
+}
+
+/** A catalog-shaped stand-in so the same fit rules apply: weights about the size of the download, a cache that
+ *  grows with parameters, a fixed overhead. Every number is a guess, and the page says so. */
+export function roughEntry(model: CommunityEntry): CatalogEntry {
+  return {
+    id: model.id,
+    name: model.name,
+    params_b: model.params_b,
+    active_params_b: model.active_params_b,
+    engines: model.ollama_tag ? { ollama: { tag: model.ollama_tag, download_gb: model.download_gb } } : {},
+    context: { recommended_tokens: 4096 },
+    memory: {
+      weights_gb: model.download_gb,
+      kv_gb_per_8k: Math.max(0.3, round1(0.12 * model.params_b)),
+      overhead_gb: 0.5,
+    },
+    capabilities: { tools: null, voice_conversation: null },
+    license: { name: model.license.name, commercial: model.license.commercial === true },
+    purposes: [],
+    status: "experimental",
+  };
+}
+
+export function communityFit(model: CommunityEntry, hw: Hardware): Fit {
+  return classify(roughEntry(model), hw);
+}

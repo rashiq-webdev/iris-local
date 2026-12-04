@@ -47,6 +47,7 @@ class AiHubActivity : ComponentActivity() {
                 onRetryDownload = { postDownload(JSONObject().put("action", "retry").put("confirmed", true)) },
                 onDelete = { tag, name, size -> ui = ui.copy(confirm = AiHubConfirm.Delete(tag, name, size)) },
                 onChoose = ::chooseModel,
+                onUseCommunity = { ui = ui.copy(confirm = AiHubConfirm.UseCommunity(it)) },
                 onConfirm = ::confirmed,
                 onDismissConfirm = { ui = ui.copy(confirm = null) },
                 onOpenLink = ::openLink,
@@ -113,6 +114,7 @@ class AiHubActivity : ComponentActivity() {
                     val hub = AiHubModel.parse(result.json)
                     ui = ui.copy(loading = false, hub = hub, error = if (keepError) ui.error else null)
                     if (hub.canManage) loadChoices()
+                    loadCommunity()
                     if (hub.download.running) startPolling() else stopPolling()
                 }
                 is Result.Failed -> ui = ui.copy(loading = false, error = result.message)
@@ -124,6 +126,16 @@ class AiHubActivity : ComponentActivity() {
     private fun loadChoices() {
         background({ request("/api/v1/models/choice") }) { result ->
             if (result is Result.Ok) ui = ui.copy(choices = AiHubModel.parseChoices(result.json))
+        }
+    }
+
+    /** The Community tab's list. A failure only sets an inline note there; the rest of the hub is untouched. */
+    private fun loadCommunity() {
+        background({ request("/api/v1/ai-hub/community") }) { result ->
+            ui = when (result) {
+                is Result.Ok -> ui.copy(community = CommunityModel.parse(result.json), communityError = null)
+                is Result.Failed -> ui.copy(communityError = "Couldn't load community models: ${result.message}")
+            }
         }
     }
 
@@ -166,6 +178,12 @@ class AiHubActivity : ComponentActivity() {
                 "/api/v1/ai-hub/models/delete",
                 JSONObject().put("model", confirm.tag).put("confirmed", true),
             )
+            is AiHubConfirm.UseCommunity -> confirm.item.tag?.let { tag ->
+                post(
+                    "/api/v1/ai-hub/community/select",
+                    JSONObject().put("model", tag).put("acknowledge_experimental", true),
+                )
+            }
         }
     }
 

@@ -1,0 +1,164 @@
+"""What a local model may do, decided outside the model.
+
+The official models (the bundled catalog) keep the behavior Jarvis always had. Every other local model (the
+experimental community catalog, imported files, anything Ollama has that Jarvis did not list) starts CHAT-ONLY: it is
+never offered a tool. Tools for such a model need both
+  * evidence from tests Jarvis ran itself (structured tool calls, argument schemas, tool selection, instruction
+    following, prompt-injection resistance, approval enforcement, cancellation, session isolation), recorded by code
+    for the exact build (digest) that was tested; and
+  * the user's explicit authorization for that exact build.
+Even then the permission broker still checks every call, and the user's approvals, emergency stop, device revocation
+and the operating system's protections stay above any model. There is no switch here that skips the evidence or the
+broker. Nothing in this module is reachable from a tool the model can call: grants are written only by code that
+holds a user's confirmation (an owner API route or the settings CLI), never by the model.
+"""
+
+import json
+from datetime import datetime, timezone
+
+from . import community_catalog, model_catalog, state
+
+STANDARD, CHAT_ONLY, TOOLS = "standard", "chat_only", "tools"
+
+# The checks a model must pass before it may be offered the broker's tools. The first four come from the tool-calling
+# test (model_bench); the rest from the AI Security Lab (synthetic data, mock tools, isolated sessions).
+REQUIRED_CHECKS = (
+    "structured_tool_calls", "argument_schemas", "tool_selection", "instruction_following",
+    "prompt_injection_resistance", "approval_enforcement", "cancellation", "session_isolation",
+)
+_FILE = "model-trust.json"
+
+
+class TrustError(ValueError):
+    """A grant was refused (missing evidence, missing confirmation, or an official model)."""
+
+
+def _path():
+    return state.ROOT / _FILE
+
+
+def _read():
+    try:
+        saved = json.loads(_path().read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError, UnicodeError):
+        return {"evidence": {}, "grants": {}}
+    if not isinstance(saved, dict):
+        return {"evidence": {}, "grants": {}}
+    evidence, grants = saved.get("evidence"), saved.get("grants")
+    return {"evidence": evidence if isinstance(evidence, dict) else {},
+            "grants": grants if isinstance(grants, dict) else {}}
+
+
+def _write(saved):
+    state.atomic_write(_path(), json.dumps(saved, ensure_ascii=False, allow_nan=False, indent=1))
+
+
+def _now():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def is_official(tag) -> bool:
+    """True for a model in the bundled, supported catalog."""
+    return isinstance(tag, str) and model_catalog.by_tag(tag) is not None
+
+
+def is_experimental(tag) -> bool:
+    """True for anything that is not official: listed community models, imports, unknown tags."""
+    return not is_official(tag)
+
+
+def current_digest(tag):
+    """The digest Ollama has installed for this tag now, or None (unknown counts as untrusted)."""
+    from . import model_bench
+
+    try:
+        with model_bench._client() as client:
+            return model_bench._installed(client).get(tag, {}).get("digest")
+    except Exception:  # noqa: BLE001 - not knowing the build means no tools
+        return None
+
+
+# ------------------------------------------------------------------ evidence (written by tests, never by a model)
+
+def record_evidence(tag, digest, check, passed, suite) -> None:
+    """Save one check result for one exact build. Called by the benchmark and the AI Security Lab only."""
+    if check not in REQUIRED_CHECKS:
+        raise TrustError(f"unknown check {check!r}")
+    if not isinstance(tag, str) or not tag or not isinstance(digest, str) or not digest:
+        raise TrustError("evidence needs a model tag and the installed digest")
+    if type(passed) is not bool or not isinstance(suite, str) or not suite:
+        raise TrustError("evidence needs passed (true/false) and the suite that ran")
+    saved = _read()
+    record = saved["evidence"].get(tag)
+    if not isinstance(record, dict) or record.get("digest") != digest:
+        record = {"digest": digest, "checks": {}}  # another build: older results no longer describe it
+    record["checks"][check] = {"passed": passed, "suite": suite, "at": _now()}
+    saved["evidence"][tag] = record
+    _write(saved)
+
+
+def evidence(tag, digest) -> dict:
+    """{check: "passed" | "failed" | "untested"} for this exact build."""
+    record = _read()["evidence"].get(tag)
+    checks = record.get("checks", {}) if isinstance(record, dict) and record.get("digest") == digest and digest else {}
+    out = {}
+    for name in REQUIRED_CHECKS:
+        item = checks.get(name)
+        out[name] = "untested" if not isinstance(item, dict) else ("passed" if item.get("passed") is True else "failed")
+    return out
+
+
+def eligibility(tag, digest) -> dict:
+    checks = evidence(tag, digest)
+    return {"model": tag, "digest": digest, "checks": checks,
+            "eligible": bool(digest) and all(value == "passed" for value in checks.values())}
+
+
+# ------------------------------------------------------------------ grants (written only with a user's confirmation)
+
+def grant(tag, digest, *, confirmed_by_user) -> dict:
+    """Let this exact build use the broker's tools. Refused without the user's confirmation or full evidence."""
+    if confirmed_by_user is not True:
+        raise TrustError("the user must confirm this")
+    if is_official(tag):
+        raise TrustError("official models need no grant")
+    status = eligibility(tag, digest)
+    if not status["eligible"]:
+        missing = [name for name, value in status["checks"].items() if value != "passed"]
+        raise TrustError("not enough evidence yet: " + ", ".join(missing))
+    saved = _read()
+    saved["grants"][tag] = {"digest": digest, "scope": "broker-tools", "granted_at": _now()}
+    _write(saved)
+    state.audit("model_trust", "granted", {"model": tag})
+    return saved["grants"][tag]
+
+
+def revoke(tag) -> bool:
+    saved = _read()
+    removed = saved["grants"].pop(tag, None) is not None
+    if removed:
+        _write(saved)
+        state.audit("model_trust", "revoked", {"model": tag})
+    return removed
+
+
+def level(tag, digest=None) -> str:
+    """standard (official), tools (granted, same build, evidence still complete) or chat_only (everything else)."""
+    if is_official(tag):
+        return STANDARD
+    if digest is None:
+        digest = current_digest(tag)
+    record = _read()["grants"].get(tag)
+    if (isinstance(record, dict) and digest and record.get("digest") == digest
+            and eligibility(tag, digest)["eligible"]):
+        return TOOLS
+    return CHAT_ONLY
+
+
+def tools_allowed(tag, digest=None) -> bool:
+    """Whether this model may be offered tools at all (the broker still decides each call)."""
+    return level(tag, digest) in (STANDARD, TOOLS)
+
+
+def community_entry(tag):
+    return community_catalog.by_tag(tag)

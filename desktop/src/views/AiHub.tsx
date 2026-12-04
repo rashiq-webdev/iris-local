@@ -7,6 +7,7 @@ import type { Capability, FitClass, HistoryItem, HubModel, HubView, Placement, P
 import { confirmAsk } from "../ui/ask";
 import Tabs from "../ui/Tabs";
 import Brains from "./Models";
+import Community from "./Community";
 
 export const purposes: Record<Purpose, [string, string]> = {
   voice: ["Voice", "Fast, natural Jarvis Live calls"],
@@ -551,6 +552,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
     { id: "installed", label: `Installed (${view ? installedRows(view).length : 0})` },
     { id: "downloads", label: view?.download.running ? "Downloads ●" : "Downloads" },
     { id: "brains", label: "Brains" },
+    { id: "community", label: "Community" },
   ];
   return <div className="page hub-page">
     <header className="hub-heading"><div><h1>AI Hub</h1>
@@ -572,6 +574,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
         {tab === "installed" && <Installed view={view} actions={actions} />}
         {tab === "downloads" && <DownloadCard view={view} actions={actions} full />}
         {tab === "brains" && <Brains client={client} />}
+        {tab === "community" && <Community client={client} />}
       </Tabs>}
   </div>;
 }

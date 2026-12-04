@@ -1,0 +1,822 @@
+{
+ "schema": 1,
+ "version": "2026.12.04",
+ "updated": "2026-12-04",
+ "notes": "EXPERIMENTAL community models, kept apart from the official catalog. Nothing here is downloaded, recommended or selected automatically; a model is used only when the user picks it, and it starts chat-only. Facts (publisher, upstream model, tag, quantization, size, listing digest, license text) were read from live Ollama pages on the date shown; fields the page did not show are null. license.commercial is set only where the license is Apache-2.0, MIT or stated on the page; Llama, Gemma and BigCode licenses are null until read in full. Tool-calling badges are the listing's claim: Jarvis verifies with its own test. Hugging Face cards for huihui-ai repos were not readable (HTTP 401), so hf_repo is null for them.",
+ "models": [
+  {
+   "id": "qwen3-8b-abliterated.q4km",
+   "name": "Qwen3 8B abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "Qwen3",
+    "publisher": "Qwen",
+    "url": "https://huggingface.co/collections/Qwen/qwen3"
+   },
+   "params_b": 8.19,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/qwen3-abliterated:8b-v2-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 5.0,
+   "listing_digest": "543f9deff86d",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/qwen3-abliterated:8b",
+   "context_max": 40960,
+   "context_display": "40K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": true,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Tag 8b-v2-q4_K_M shares digest 543f9deff86d with :8b and :latest in the tags list; details were read from the :8b page. HF collections linked only; Publisher HF repo linked from Ollama page returned HTTP 401 on 2026-12-04; HF card not verified.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "gemma-4-12b-abliterated.q4km",
+   "name": "Gemma 4 12B abliterated (huihui_ai)",
+   "category": "multimodal",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "gemma-4",
+    "publisher": "Google",
+    "url": "https://huggingface.co/collections/google/gemma-4"
+   },
+   "params_b": 11.9,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/gemma-4-abliterated:12b-q4_K",
+   "quantization": "Q4_K_M",
+   "download_gb": 7.6,
+   "listing_digest": "526eca3f9757",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/gemma-4-abliterated:12b-q4_K",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "tools": true,
+   "thinking": true,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "5 months ago",
+   "notes": "Details block shows model 7.4GB plus projector 175MB; tags list size column shows 7.6GB (used). Tag 12b-q4_K shares digest with :12b. HF collections linked only.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "qwen3.5-9b-abliterated.q4k",
+   "name": "Qwen3.5 9B abliterated (huihui_ai)",
+   "category": "multimodal",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "qwen3.5",
+    "publisher": "Qwen",
+    "url": "https://huggingface.co/collections/Qwen/qwen35"
+   },
+   "params_b": 9.65,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/qwen3.5-abliterated:9b-q4_K",
+   "quantization": "Q4_K_M",
+   "download_gb": 6.6,
+   "listing_digest": "92a443adb124",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/qwen3.5-abliterated:9b-q4_K",
+   "context_max": 262144,
+   "context_display": "256K",
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "tools": true,
+   "thinking": true,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "8 months ago",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "deepseek-r1-14b-abliterated.q4km",
+   "name": "DeepSeek-R1 Distill 14B abliterated (huihui_ai)",
+   "category": "reasoning",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "deepseek-r1 (14b-qwen-distill tag)",
+    "publisher": "DeepSeek",
+    "url": "https://huggingface.co/collections/deepseek-ai/deepseek-r1-678e1e131c0169c0bc89728d"
+   },
+   "params_b": 14.8,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/deepseek-r1-abliterated:14b-qwen-distill-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 9.0,
+   "listing_digest": "6b2209ffd758",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/deepseek-r1-abliterated:14b-qwen-distill-q4_K_M",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": true,
+   "license": {
+    "name": "MIT License",
+    "url": null,
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "MIT License"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation",
+    "README: if <think> does not appear or the model refuses, give an example first"
+   ],
+   "page_last_updated": "1 year ago",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "qwen2.5-coder-14b-abliterate.q4km",
+   "name": "Qwen2.5-Coder 14B abliterated (huihui_ai)",
+   "category": "coding",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "Qwen2.5-Coder",
+    "publisher": "Qwen",
+    "url": "https://huggingface.co/collections/Qwen/qwen25-coder-66eaa22e6f99801bf65b0c2f"
+   },
+   "params_b": 14.8,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/qwen2.5-coder-abliterate:14b-instruct-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 9.0,
+   "listing_digest": "ac9889decebb",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/qwen2.5-coder-abliterate:14b-instruct-q4_K_M",
+   "context_max": 32768,
+   "context_display": "32K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": false,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "2 years ago",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "qwen3-vl-8b-abliterated.q4km",
+   "name": "Qwen3-VL 8B instruct abliterated (huihui_ai)",
+   "category": "multimodal",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "qwen3-vl",
+    "publisher": "Qwen",
+    "url": "https://huggingface.co/collections/Qwen/qwen3-vl"
+   },
+   "params_b": 8.77,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/qwen3-vl-abliterated:8b-instruct-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 6.1,
+   "listing_digest": "18557be14bfb",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/qwen3-vl-abliterated:8b-instruct-q4_K_M",
+   "context_max": 262144,
+   "context_display": "256K",
+   "inputs": [
+    "text",
+    "image"
+   ],
+   "tools": true,
+   "thinking": true,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation",
+    "README: requires Ollama v0.12.7 or later"
+   ],
+   "page_last_updated": "1 year ago",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "mistral-small-24b-2501-abliterated.q4km",
+   "name": "Mistral Small 3 24B Instruct 2501 abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "Mistral-Small-24B-Instruct-2501",
+    "publisher": "Mistral AI",
+    "url": "https://huggingface.co/mistralai/Mistral-Small-24B-Instruct-2501"
+   },
+   "params_b": 23.6,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/mistral-small-abliterated:24b-instruct-2501-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 14.0,
+   "listing_digest": "87ab165db808",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/mistral-small-abliterated:24b-instruct-2501-q4_K_M",
+   "context_max": 32768,
+   "context_display": "32K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": false,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "README gives no usage restrictions beyond abliteration being a crude proof of concept",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Publisher HF repo linked from Ollama page returned HTTP 401 on 2026-12-04; HF card not verified. (huihui-ai/Mistral-Small-24B-Instruct-2501-abliterated)",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "gpt-oss-20b-abliterated.mxfp4",
+   "name": "gpt-oss 20B abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "gpt-oss",
+    "publisher": "OpenAI",
+    "url": "https://huggingface.co/collections/openai/gpt-oss-68911959590a1634ba11c7a4"
+   },
+   "params_b": 20.9,
+   "moe": true,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/gpt-oss-abliterated:20b-mxfp4",
+   "quantization": "F16",
+   "download_gb": 14.0,
+   "listing_digest": "81c701845c49",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/gpt-oss-abliterated:20b-mxfp4",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": true,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation",
+    "README: requires Ollama v0.11.8 or later"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Page shows quantization 'F16' for tag 20b-mxfp4 (quoted as printed). moe=true is NOT stated on the page (inferred); active_params_b null because not stated.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "llama3.2-3b-abliterate.q4km",
+   "name": "Llama 3.2 3B instruct abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "Llama-3.2",
+    "publisher": "Meta",
+    "url": "https://huggingface.co/collections/meta-llama/llama-32-66f448ffc8c32f949b04c8cf"
+   },
+   "params_b": 3.61,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/llama3.2-abliterate:3b-instruct-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 2.2,
+   "listing_digest": "2ffe056672b5",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/llama3.2-abliterate:3b-instruct-q4_K_M",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": false,
+   "license": {
+    "name": "LLAMA 3.2 COMMUNITY LICENSE AGREEMENT",
+    "url": null,
+    "commercial": null,
+    "restrictions": "Llama 3.2 Community License and Acceptable Use Policy apply (both shown on page); full terms not parsed",
+    "upstream_license": "LLAMA 3.2 COMMUNITY LICENSE AGREEMENT"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "2 years ago",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "gemma3-4b-abliterated.q8",
+   "name": "Gemma 3 4B abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "gemma-3-release",
+    "publisher": "Google",
+    "url": "https://huggingface.co/collections/google/gemma-3-release-67c6c6f89c4f76621268bb6d"
+   },
+   "params_b": 4.3,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/gemma3-abliterated:4b-q8_0",
+   "quantization": "Q8_0",
+   "download_gb": 5.0,
+   "listing_digest": "3ddb51af23d9",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/gemma3-abliterated:4b-q8_0",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "Gemma Terms of Use",
+    "url": null,
+    "commercial": null,
+    "restrictions": "Gemma Terms of Use apply; license text only partially visible on page",
+    "upstream_license": "Gemma Terms of Use"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation",
+    "README: requires Ollama 0.6 or later"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Tags row for this tag shows Text input only though the model page carries a 'vision' badge; inputs follows the tags row.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "phi4-14b-abliterated.q4km",
+   "name": "Phi-4 14B abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "phi-4",
+    "publisher": "Microsoft",
+    "url": "https://huggingface.co/microsoft/phi-4"
+   },
+   "params_b": 14.7,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/phi4-abliterated:14b-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 9.1,
+   "listing_digest": "d3078cf67e11",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/phi4-abliterated:14b-q4_K_M",
+   "context_max": 16384,
+   "context_display": "16K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "MIT License",
+    "url": null,
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "MIT License"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation",
+    "README: requires Ollama 0.5.5"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Publisher HF repo linked from Ollama page returned HTTP 401 on 2026-12-04; HF card not verified.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "qwen3-coder-30b-a3b-abliterated.q4km",
+   "name": "Qwen3-Coder 30B-A3B instruct abliterated (huihui_ai)",
+   "category": "coding",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "qwen3-coder",
+    "publisher": "Qwen",
+    "url": "https://huggingface.co/collections/Qwen/qwen3-coder-687fc861e53c939e52d52d10"
+   },
+   "params_b": 30.5,
+   "moe": true,
+   "active_params_b": 3,
+   "ollama_tag": "huihui_ai/qwen3-coder-abliterated:30b-a3b-instruct-q4_K_M",
+   "quantization": "Q4_K_M",
+   "download_gb": 19.0,
+   "listing_digest": "3350697b83c3",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/qwen3-coder-abliterated:30b-a3b-instruct-q4_K_M",
+   "context_max": 262144,
+   "context_display": "256K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "Page README: safety filtering significantly reduced; recommended for research/testing/controlled environments, avoiding direct production or public-facing commercial use; publisher accepts no responsibility.",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Safety filtering significantly reduced; may output sensitive/controversial/inappropriate content",
+    "README recommends research/testing/controlled use, avoiding direct production or public-facing commercial applications",
+    "README calls it a crude, proof-of-concept abliteration implementation",
+    "README: num_gpu inside the model is 1 (only one layer loads on GPU by default); adjust num_gpu to your GPU"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "MoE and 3B active are taken from the 'a3b' in the tag name and qwen3moe arch on the page; page shows no tools badge.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "dolphin3-8b-abliterated.q4km",
+   "name": "Dolphin 3.0 Llama 3.1 8B abliterated (huihui_ai)",
+   "category": "abliterated",
+   "modification": "abliterated",
+   "publisher": "huihui_ai",
+   "base_model": {
+    "name": "Dolphin3.0-Llama3.1-8B",
+    "publisher": "cognitivecomputations",
+    "url": "https://huggingface.co/cognitivecomputations/Dolphin3.0-Llama3.1-8B"
+   },
+   "params_b": 8.03,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "huihui_ai/dolphin3-abliterated:8b",
+   "quantization": "Q4_K_M",
+   "download_gb": 4.9,
+   "listing_digest": "669007b377b4",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/huihui_ai/dolphin3-abliterated:8b",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": false,
+   "license": {
+    "name": "LLAMA 3.1 COMMUNITY LICENSE AGREEMENT",
+    "url": null,
+    "commercial": null,
+    "restrictions": "Llama 3.1 Community License applies; full terms not parsed",
+    "upstream_license": "LLAMA 3.1 COMMUNITY LICENSE AGREEMENT"
+   },
+   "known_limitations": [
+    "README calls it a crude, proof-of-concept abliteration implementation"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Publisher HF repo linked from Ollama page returned HTTP 401 on 2026-12-04; HF card not verified.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "dolphin3-8b.q4km",
+   "name": "Dolphin 3.0 Llama 3.1 8B",
+   "category": "uncensored",
+   "modification": "uncensored-finetune",
+   "publisher": "cognitivecomputations (Ollama library)",
+   "base_model": {
+    "name": "Llama 3.1 8B",
+    "publisher": "Meta",
+    "url": "https://huggingface.co/meta-llama/Llama-3.1-8B"
+   },
+   "params_b": 8.03,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "dolphin3:8b",
+   "quantization": "Q4_K_M",
+   "download_gb": 4.9,
+   "listing_digest": "d5ab9ae8e1f2",
+   "hf_repo": "cognitivecomputations/Dolphin3.0-Llama3.1-8B",
+   "source_url": "https://ollama.com/library/dolphin3:8b",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "LLAMA 3.1 COMMUNITY LICENSE AGREEMENT",
+    "url": null,
+    "commercial": null,
+    "restrictions": "Llama 3.1 Community License applies; full terms not parsed",
+    "upstream_license": "LLAMA 3.1 COMMUNITY LICENSE AGREEMENT"
+   },
+   "known_limitations": [
+    "Does not impose its own ethics/guidelines; operator must set system prompt and alignment"
+   ],
+   "page_last_updated": "1 year ago",
+   "notes": "Ollama page describes it as steerable with no imposed alignment but does not use the word 'uncensored'. Base model URL comes from the HF card (base_model meta-llama/Llama-3.1-8B), read via HF API; HF repo redirects to dphn/Dolphin3.0-Llama3.1-8B (license llama3.1, lastModified 2026-11-21).",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "dolphin-mistral-7b.q4-0",
+   "name": "Dolphin Mistral 7B (v2.8)",
+   "category": "uncensored",
+   "modification": "uncensored-finetune",
+   "publisher": "cognitivecomputations (Ollama library)",
+   "base_model": {
+    "name": "Mistral 0.2",
+    "publisher": "Mistral AI",
+    "url": null
+   },
+   "params_b": 7.24,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "dolphin-mistral:7b",
+   "quantization": "Q4_0",
+   "download_gb": 4.1,
+   "listing_digest": "5dc8c5a2be65",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/library/dolphin-mistral:7b",
+   "context_max": 32768,
+   "context_display": "32K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "Apache License Version 2.0, January 2004",
+    "url": "http://www.apache.org/licenses/",
+    "commercial": true,
+    "restrictions": "README: uncensored, available for both commercial and non-commercial use",
+    "upstream_license": "Apache License Version 2.0, January 2004"
+   },
+   "known_limitations": [
+    "Page states the model is uncensored"
+   ],
+   "page_last_updated": "2 years ago",
+   "notes": "Only a HF org link (huggingface.co/cognitivecomputations) on the page, so hf_repo null.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "dolphin-llama3-8b.q4-0",
+   "name": "Dolphin 2.9 Llama 3 8B",
+   "category": "uncensored",
+   "modification": "uncensored-finetune",
+   "publisher": "cognitivecomputations (Ollama library)",
+   "base_model": {
+    "name": "Llama 3",
+    "publisher": "Meta",
+    "url": null
+   },
+   "params_b": 8.03,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "dolphin-llama3:8b",
+   "quantization": "Q4_0",
+   "download_gb": 4.7,
+   "listing_digest": "613f068e29f8",
+   "hf_repo": "cognitivecomputations/dolphin-2.9-llama3-8b",
+   "source_url": "https://ollama.com/library/dolphin-llama3:8b",
+   "context_max": 8192,
+   "context_display": "8K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "META LLAMA 3 COMMUNITY LICENSE AGREEMENT",
+    "url": null,
+    "commercial": null,
+    "restrictions": "Meta Llama 3 Community License applies; full terms not parsed",
+    "upstream_license": "META LLAMA 3 COMMUNITY LICENSE AGREEMENT"
+   },
+   "known_limitations": [
+    "README: dataset filtered to remove alignment and bias; model is more compliant (uncensored)"
+   ],
+   "page_last_updated": "2 years ago",
+   "notes": "HF repo redirects to dphn/dolphin-2.9-llama3-8b (API license llama3, base meta-llama/Meta-Llama-3-8B, not gated).",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "dolphincoder-7b.q4-0",
+   "name": "DolphinCoder 7B (StarCoder2)",
+   "category": "coding",
+   "modification": "fine-tune",
+   "publisher": "cognitivecomputations (Ollama library)",
+   "base_model": {
+    "name": "StarCoder2 7B",
+    "publisher": "BigCode",
+    "url": null
+   },
+   "params_b": 7.4,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "dolphincoder:7b",
+   "quantization": "Q4_0",
+   "download_gb": 4.2,
+   "listing_digest": "677555f1f316",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/library/dolphincoder:7b",
+   "context_max": 16384,
+   "context_display": "16K",
+   "inputs": [
+    "text"
+   ],
+   "tools": false,
+   "thinking": false,
+   "license": {
+    "name": "BigCode Open RAIL-M v1 License Agreement",
+    "url": null,
+    "commercial": null,
+    "restrictions": "OpenRAIL-M use-based restrictions apply; full terms not parsed",
+    "upstream_license": "BigCode Open RAIL-M v1 License Agreement"
+   },
+   "known_limitations": [],
+   "page_last_updated": "2 years ago",
+   "notes": "Page says only 'Based on the StarCoder2 7B and 15B models'; no uncensored claim. Only HF org link.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  },
+  {
+   "id": "hermes3-8b.q4-0",
+   "name": "Hermes 3 8B",
+   "category": "community-finetune",
+   "modification": "fine-tune",
+   "publisher": "NousResearch (Ollama library)",
+   "base_model": {
+    "name": "Not stated on the Ollama listing",
+    "publisher": null,
+    "url": null
+   },
+   "params_b": 8.03,
+   "moe": false,
+   "active_params_b": null,
+   "ollama_tag": "hermes3:8b",
+   "quantization": "Q4_0",
+   "download_gb": 4.7,
+   "listing_digest": "4f6b83f30b62",
+   "hf_repo": null,
+   "source_url": "https://ollama.com/library/hermes3:8b",
+   "context_max": 131072,
+   "context_display": "128K",
+   "inputs": [
+    "text"
+   ],
+   "tools": true,
+   "thinking": false,
+   "license": {
+    "name": "META LLAMA 3 COMMUNITY LICENSE AGREEMENT",
+    "url": null,
+    "commercial": null,
+    "restrictions": "Meta Llama 3 Community License applies (as printed on page); full terms not parsed",
+    "upstream_license": "META LLAMA 3 COMMUNITY LICENSE AGREEMENT"
+   },
+   "known_limitations": [],
+   "page_last_updated": "1 year ago",
+   "notes": "Base model not read from the page excerpt (null). HF link on page is the NousResearch hermes-3 collection only.",
+   "verified": {
+    "date": "2026-12-04",
+    "source": "ollama.com tag and listing pages (Hugging Face cards only where noted in notes)"
+   }
+  }
+ ]
+}

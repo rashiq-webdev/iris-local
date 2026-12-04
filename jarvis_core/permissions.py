@@ -102,6 +102,17 @@ ACTIONS = {
     "models.unload": Rule(while_paused=True),
     # The everyday local model, or warming one up (b03): this PC, or a paired phone with the "models" grant.
     "models.select": Rule(capability="models"),
+    # Letting an experimental model use tools (after Jarvis's own tests passed): only on this PC, and confirmed.
+    # Taking the permission away is always allowed, even during an emergency stop.
+    # Importing a model file, adopting an Ollama model or registering a local endpoint: this PC only, confirmed.
+    "models.import": Rule(this_pc_only=True, in_safe_mode=False,
+                          confirm=lambda data: data.get("action") in ("import_gguf", "register_ollama",
+                                                                      "register_endpoint", "remove"),
+                          while_paused=lambda data: data.get("action") in ("inspect_gguf", "cancel", "remove")),
+    # The AI Security Lab loads a model and runs synthetic tests (GPU time, no real tools): this PC only.
+    "models.lab": Rule(this_pc_only=True, in_safe_mode=False, while_paused=lambda data: data.get("action") == "cancel"),
+    "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "grant",
+                         in_safe_mode=False, while_paused=lambda data: data.get("action") == "revoke"),
     # Keyboard/mouse sharing (C11): started only on this PC, never in safe mode; stopping is always allowed.
     "connect.input.start": Rule(this_pc_only=True, in_safe_mode=False),
     "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
@@ -205,6 +216,8 @@ ROUTES = {
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
     "/api/v1/ai-hub/downloads": "models.download", "/api/v1/ai-hub/models/delete": "models.delete",
     "/api/v1/ai-hub/benchmark": "models.benchmark",
+    "/api/v1/ai-hub/community/select": "models.select", "/api/v1/ai-hub/community/trust": "models.trust",
+    "/api/v1/ai-hub/import": "models.import", "/api/v1/ai-hub/lab": "models.lab",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",

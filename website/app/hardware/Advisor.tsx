@@ -2,10 +2,78 @@
 
 import { useEffect, useId, useState } from "react";
 import catalogData from "../../data/model_catalog.json";
+import communityData from "../../data/community_catalog.json";
 import {
-  advise, classify, hardwareFromInputs, PURPOSES,
-  type AdvisorInputs, type CatalogEntry, type Fit, type GpuChoice, type Purpose,
+  advise, classify, communityFit, hardwareFromInputs, PURPOSES,
+  type AdvisorInputs, type CatalogEntry, type CommunityEntry, type Fit, type GpuChoice, type Purpose,
 } from "./recommend";
+
+// Experimental community models: facts read from their listings (config/community_catalog.json), never ranked.
+const community = communityData as unknown as { version: string; updated: string; models: CommunityEntry[] };
+
+const FIT_WORDS: Record<string, string> = {
+  compatible: "Probably fits the graphics card",
+  compatible_reduced_context: "Probably fits the graphics card with a shorter conversation memory",
+  cpu_fallback: "Probably runs, split between the card and RAM or on the processor (slower)",
+  slow: "Probably runs, but slowly",
+  experimental: "Probably runs",
+  insufficient_memory: "Probably too big for this PC",
+  insufficient_storage: "Not enough free disk space",
+  incompatible: "Not compatible",
+};
+
+function CommunitySection({ inputs }: { inputs: AdvisorInputs }) {
+  const hw = hardwareFromInputs(inputs);
+  const rows = community.models
+    .map((model) => ({ model, fit: communityFit(model, hw) }))
+    .sort((a, b) => a.model.download_gb - b.model.download_gb);
+  return (
+    <details className="rounded-xl border border-warn/60 bg-panel p-5">
+      <summary className="cursor-pointer text-sm uppercase tracking-wider text-warn">
+        Experimental community models (optional, off by default)
+      </summary>
+      <div className="mt-3 grid gap-3 text-sm text-muted">
+        <p>
+          Community-modified models (abliterated, uncensored or fine-tuned by people outside the original lab) can be unreliable or
+          unsafe. Jarvis never downloads or selects them for you, never recommends one, and starts each in chat-only mode: it cannot
+          use Jarvis tools until Jarvis&apos;s own tests pass and you allow it on your PC. The permission checks stay in Jarvis, outside
+          the model.
+        </p>
+        <p>
+          Listed here are the facts read from each model&apos;s Ollama page on {community.updated}, and a <strong>rough</strong> fit
+          guessed from the download size. Nothing has been measured, so the list is sorted by size, not by quality, and a difference
+          between a community model and its original is not a ranking. Check each licence yourself.
+        </p>
+        <ul className="grid gap-3">
+          {rows.map(({ model, fit }) => (
+            <li key={model.id} className="rounded-lg border border-line bg-panel-2 p-4">
+              <p className="font-semibold text-text">
+                {model.name} <span className="ml-1 rounded border border-warn/60 px-1.5 py-0.5 text-xs font-normal text-warn">Experimental</span>
+              </p>
+              <p className="font-mono text-xs">{model.ollama_tag}</p>
+              <p className="mt-1">
+                {model.category} · {model.modification} by {model.publisher} · based on {model.base_model} · {model.quantization} ·
+                download {gb(model.download_gb)}
+              </p>
+              <p>
+                Licence: {model.license.name}
+                {model.license.commercial === true ? " (commercial use allowed)" : model.license.commercial === false ? " (non-commercial)" : " (commercial use not checked)"}
+              </p>
+              <p className="text-warn">
+                {FIT_WORDS[fit.fit_class ?? ""] ?? "Fit unknown"} (rough, ~{gb(fit.need_gb)}; not measured).
+              </p>
+              <p className="text-xs">
+                Tool calling: the listing says {model.tools_claimed === true ? "yes" : model.tools_claimed === false ? "no" : "nothing"}; not verified by Jarvis.
+                {" "}<a className="underline" href={model.source_url} rel="noreferrer" target="_blank">Source</a> · checked {model.verified}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
+  );
+}
+
 
 // The same versioned catalog Jarvis ships (config/model_catalog.json), copied by scripts/website_catalog.py.
 const catalog = catalogData as unknown as { version: string; updated: string; models: CatalogEntry[] };
@@ -291,6 +359,8 @@ export default function Advisor() {
               </p>
             </section>
           )}
+
+          <CommunitySection inputs={inputs} />
 
           {cpuOnly && (
             <section className="rounded-xl border border-line bg-panel p-5">

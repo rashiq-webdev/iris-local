@@ -14,7 +14,7 @@ from pathlib import Path
 
 import httpx
 
-from . import model_catalog, models, state
+from . import community_catalog, model_catalog, models, state
 
 TAG_RE = r"^[a-z0-9][a-z0-9._\-]{0,63}(:[a-z0-9][a-z0-9._\-]{0,63})?$"
 _GB = 1_000_000_000
@@ -209,13 +209,25 @@ def start(model, *, confirmed) -> dict:
     entry = None
     if _valid_tag(model):
         entry = model_catalog.by_id(model) or model_catalog.by_tag(model)
-    engine = entry["engines"].get("ollama", {}) if entry else {}
-    tag = engine.get("tag")
-    if not _valid_tag(tag):
-        raise ValueError("Jarvis downloads only models from its catalog.")
-    name, size = entry["name"], engine["download_gb"]
+    community = None
+    if entry is None and isinstance(model, str):
+        # An experimental community model (its own catalog, never recommended): only on the user's explicit request.
+        community = community_catalog.by_id(model) or community_catalog.by_tag(model)
+        if community is not None and not community.get("ollama_tag"):
+            community = None
+    if community is not None:
+        tag, name, size, entry_id = (community["ollama_tag"], community["name"], community["download_gb"],
+                                     community["id"])
+    else:
+        engine = entry["engines"].get("ollama", {}) if entry else {}
+        tag = engine.get("tag")
+        if not _valid_tag(tag):
+            raise ValueError("Jarvis downloads only models from its catalog.")
+        name, size, entry_id = entry["name"], engine["download_gb"], entry["id"]
     if confirmed is not True:
-        raise PermissionError(f"Confirm the download first: {name} is about {size} GB.")
+        raise PermissionError(
+            f"Confirm the download first: {name} is about {size} GB"
+            + (" and is an experimental community model." if community is not None else "."))
 
     # Ask Ollama before taking the lock: a hung Ollama must never freeze status() for the progress display.
     with _client() as client:
@@ -237,15 +249,18 @@ def start(model, *, confirmed) -> dict:
         _thread = None
         _job.update(_new_job())
         _job.update(
-            id=entry["id"], model=tag, name=name, started=time.time(),
+            id=entry_id, model=tag, name=name, started=time.time(),
             running=True, state="starting", status="starting",
         )
+        if community is not None:
+            _job.update(experimental=True, listing_digest=community.get("listing_digest"))
         if weight is not None:
             _finish("already_installed", began, weight=weight)
         else:
             try:
                 state.audit("models", "download_started", {
-                    "model": entry["id"], "tag": tag, "size_gb": size,
+                    "model": entry_id, "tag": tag, "size_gb": size,
+                    **({"experimental": True} if community is not None else {}),
                 })
                 worker = threading.Thread(
                     target=_run_pull, args=(tag, began, int(size * _GB)), daemon=True, name="ollama-pull"
@@ -329,6 +344,11 @@ def _run_pull(tag, began, expected=None):
                 weight = _local_weights(client).get(tag)
                 if weight is None:
                     raise RuntimeError("Ollama finished but the model isn't installed.")
+                listed = _job.get("listing_digest")
+                installed_digest = str(weight.get("digest") or "").removeprefix("sha256:")
+                if listed and not installed_digest.startswith(listed):
+                    with _lock:  # not a failure: Ollama verified each layer; the listing may simply be older
+                        _job["note"] = "The installed build differs from the listing Jarvis checked."
     except Exception as exc:
         error = _short_error(exc)
     _finish("failed" if error else "done", began, error=error, weight=weight)
@@ -360,11 +380,15 @@ def wait(timeout=None) -> bool:
 def delete(model, *, confirmed, protected=()) -> dict:
     if confirmed is not True:
         raise PermissionError("Confirm the deletion first.")
-    if not _valid_tag(model):
+    if not _valid_tag(model) and not (isinstance(model, str) and (community_catalog.by_id(model)
+                                                                  or community_catalog.by_tag(model))):
         raise ValueError("Expected a catalog id or an installed Ollama tag.")
     entry = model_catalog.by_id(model)
     tag = entry["engines"].get("ollama", {}).get("tag") if entry else model
     if not _valid_tag(tag):
+        community = community_catalog.by_id(model) or community_catalog.by_tag(model)
+        tag = community.get("ollama_tag") if community else None
+    if not isinstance(tag, str) or not tag:
         raise ValueError("Expected a valid Ollama tag.")
     if tag in protected:
         raise RuntimeError(f"{tag} is in use by Jarvis: choose another model first.")

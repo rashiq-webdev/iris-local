@@ -85,6 +85,58 @@ class PhoneHubTests(IsolatedState):
         self.assertIn({"action": "models.download", "channel": "phone", "device": self.device_id},
                       [{key: d.get(key) for key in ("action", "channel", "device")} for d in details])
 
+    def test_a_phone_with_every_grant_can_never_give_an_experimental_model_tools(self):
+        from jarvis_core import community_catalog, model_trust
+
+        self.grant("assistant", "models")
+        tag = community_catalog.models()[0]["ollama_tag"]
+        with mock.patch.object(model_trust, "grant") as grant:
+            for body in ({"model": tag, "action": "grant", "confirmed": True}, {"model": tag, "action": "grant"}):
+                answer = self.phone.post("/api/v1/ai-hub/community/trust", headers=self.headers, json=body)
+                self.assertEqual(answer.status_code, 403, answer.text)
+            grant.assert_not_called()
+
+    def test_a_phone_cannot_import_models_even_with_the_models_grant(self):
+        from jarvis_core import model_import
+
+        self.grant("assistant", "models")
+        with mock.patch.object(model_import, "register_ollama") as register, \
+                mock.patch.object(model_import, "start_gguf_import") as start:
+            for body in ({"action": "register_ollama", "model": "x/y:1b", "confirmed": True},
+                         {"action": "import_gguf", "path": "C:/x.gguf", "confirmed": True}):
+                answer = self.phone.post("/api/v1/ai-hub/import", headers=self.headers, json=body)
+                self.assertEqual(answer.status_code, 403, answer.text)
+            register.assert_not_called()
+            start.assert_not_called()
+
+    def test_a_phone_reads_the_community_list_but_choosing_needs_the_models_grant(self):
+        from jarvis_server import model_manager
+        from jarvis_core import community_catalog
+
+        tag = community_catalog.models()[0]["ollama_tag"]
+        self.grant("assistant")
+        with mock.patch.object(model_manager, "_installed_community", return_value={tag: "d" * 12}):
+            listing = self.phone.get("/api/v1/ai-hub/community", headers=self.headers)
+            self.assertEqual(listing.status_code, 200, listing.text)
+            self.assertTrue(all(item["experimental"] for item in listing.json()["models"]))
+            body = {"model": tag, "acknowledge_experimental": True}
+            self.assertEqual(self.phone.post("/api/v1/ai-hub/community/select", headers=self.headers,
+                                             json=body).status_code, 403)
+            self.grant("assistant", "models")
+            chosen = self.phone.post("/api/v1/ai-hub/community/select", headers=self.headers, json=body)
+            self.assertEqual(chosen.status_code, 200, chosen.text)
+            self.assertEqual(chosen.json()["level"], "chat_only")
+
+    def test_a_phone_cannot_start_the_security_lab(self):
+        from jarvis_core import security_lab
+
+        self.grant("assistant", "models")
+        with mock.patch.object(security_lab, "start") as start:
+            answer = self.phone.post("/api/v1/ai-hub/lab", headers=self.headers,
+                                     json={"action": "run", "model": "qwen3.5:9b"})
+            self.assertEqual(answer.status_code, 403, answer.text)
+            start.assert_not_called()
+
     def test_a_browser_page_over_tailscale_cannot_manage_models(self):
         # Signed in, but not this PC and not a paired device.
         import voice_call_server as server

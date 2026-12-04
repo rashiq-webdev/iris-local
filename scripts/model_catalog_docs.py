@@ -1,4 +1,5 @@
-"""Write docs/intelligence/MODEL_CATALOG.md and MODEL_LICENSES.md from config/model_catalog.json.
+"""Write docs/intelligence/MODEL_CATALOG.md, MODEL_LICENSES.md, HARDWARE_RECOMMENDATIONS.md and
+COMMUNITY_CATALOG.md from config/model_catalog.json and config/community_catalog.json.
 
     python scripts/model_catalog_docs.py
 
@@ -10,7 +11,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from jarvis_core import model_catalog  # noqa: E402
+from jarvis_core import community_catalog, model_catalog  # noqa: E402
 
 DOCS = ROOT / "docs" / "intelligence"
 
@@ -135,13 +136,50 @@ def hardware_doc(catalog):
     return "\n".join(lines)
 
 
+def community_doc(catalog):
+    lines = [
+        "# Community models (experimental)",
+        "",
+        f"Community catalog version **{catalog['version']}**, read from live Ollama pages on {catalog['updated']}. "
+        "Generated from `config/community_catalog.json` by `scripts/model_catalog_docs.py`; edit the catalog, not this page.",
+        "",
+        "These models are optional and experimental. Jarvis never downloads, recommends or selects one automatically, "
+        "never ships their weights, and starts each in chat-only mode. Tools need Jarvis's own tests to pass and the "
+        "user's confirmation on the PC (see [Community models and permissions](COMMUNITY_MODELS.md)). Nothing in this "
+        "list has been benchmarked by Jarvis yet: the speed, memory and quality of each model on a given PC are "
+        "measured on that PC, never assumed. The first stable release does not depend on any of them.",
+        "",
+        catalog["notes"],
+        "",
+        "| Model | Ollama tag | Kind | Based on | Publisher | Download (quantization) | Licence | Commercial use | Tool badge on listing |",
+        "|---|---|---|---|---|---|---|---|---|",
+    ]
+    commercial = {True: "allowed", False: "no", None: "not checked"}
+    badge = {True: "yes", False: "no", None: "unclear"}
+    for entry in catalog["models"]:
+        lines.append(
+            f"| {entry['name']} | `{entry.get('ollama_tag') or '-'}` | {entry['category']} / {entry['modification']} | "
+            f"{entry['base_model']['name']} | {entry['publisher']} | {entry['download_gb']:g} GB {entry['quantization']} | "
+            f"{entry['license']['name']} | {commercial[entry['license'].get('commercial')]} | {badge[entry.get('tools')]} |")
+    unchecked = [entry["name"] for entry in catalog["models"] if entry["license"].get("commercial") is None]
+    lines += ["", "## What is not verified", "",
+              "- The tool badge is the listing's claim. Jarvis counts a model's tool use only after its own tests.",
+              "- Memory use and speed are measured on each PC; none are listed here.",
+              f"- Commercial use was not checked for {len(unchecked)} model(s) whose licence text was not read in full "
+              "(Llama, Gemma and BigCode terms). Read the licence before any commercial use.",
+              "- Each model keeps its own licence and any acceptable-use terms of its upstream model; modified weights "
+              "may add the publisher's own conditions.", ""]
+    return "\n".join(lines)
+
+
 def main():
     catalog = model_catalog.load()
     DOCS.mkdir(parents=True, exist_ok=True)
     (DOCS / "MODEL_CATALOG.md").write_text(catalog_doc(catalog), encoding="utf-8")
     (DOCS / "MODEL_LICENSES.md").write_text(licenses_doc(catalog), encoding="utf-8")
     (DOCS / "HARDWARE_RECOMMENDATIONS.md").write_text(hardware_doc(catalog), encoding="utf-8")
-    print("wrote", DOCS / "MODEL_CATALOG.md", "and MODEL_LICENSES.md")
+    (DOCS / "COMMUNITY_CATALOG.md").write_text(community_doc(community_catalog.load()), encoding="utf-8")
+    print("wrote", DOCS / "MODEL_CATALOG.md", "and MODEL_LICENSES.md and COMMUNITY_CATALOG.md")
 
 
 if __name__ == "__main__":

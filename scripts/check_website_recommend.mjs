@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { advise, classify, estimateGb, hardwareFromInputs, PURPOSES, recommend } from "../website/app/hardware/recommend.ts";
+import { advise, classify, communityFit, estimateGb, hardwareFromInputs, PURPOSES, recommend } from "../website/app/hardware/recommend.ts";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => JSON.parse(readFileSync(join(ROOT, path), "utf8").replace(/^﻿/, ""));
@@ -102,10 +102,45 @@ for (const line of doc.split(/\r?\n/)) {
 }
 if (rows < 10) fail(`only parsed ${rows} rows of HARDWARE_RECOMMENDATIONS.md`);
 
+// Experimental community models: the website data matches the config file, nothing community-made is ever
+// recommended, and the rough fit is sane (nothing smaller in memory and parameters is refused where a bigger one fits).
+const communitySite = read("website/data/community_catalog.json");
+const communityConfig = read("config/community_catalog.json");
+if (communitySite.version !== communityConfig.version) fail(`website community catalog ${communitySite.version} != config ${communityConfig.version}: run scripts/website_catalog.py`);
+if (communitySite.models.length !== communityConfig.models.length) fail("website community catalog has a different number of models than the config");
+const communityIds = new Set(communitySite.models.map((m) => m.id));
+for (const entry of communitySite.models) {
+  const source = communityConfig.models.find((m) => m.id === entry.id);
+  if (!source || source.ollama_tag !== entry.ollama_tag || source.download_gb !== entry.download_gb
+      || source.license.name !== entry.license.name) fail(`community ${entry.id}: website data differs from the config`);
+  if (!/^2026-/.test(entry.verified) || !entry.source_url.startsWith("https://")) fail(`community ${entry.id}: missing verification`);
+  if (entries.some((e) => e.id === entry.id)) fail(`community ${entry.id} is also in the official catalog`);
+}
+let communityChecks = 0;
+for (const testCase of fixture.cases) {
+  const hw = hardwareFromInputs(testCase.inputs);
+  const advice = advise(entries, testCase.inputs);
+  for (const purpose of PURPOSES) {
+    if (advice.picks[purpose].some((pick) => communityIds.has(pick.id))) fail(`a community model was recommended for ${purpose}`);
+  }
+  const fits = communitySite.models.map((m) => {
+    const fit = communityFit(m, hw);
+    return { params: m.params_b, need: fit.need_gb, ok: ["compatible", "compatible_reduced_context", "cpu_fallback", "slow", "experimental"].includes(fit.class) };
+  });
+  // A model that needs no more memory and has no more parameters than one that fits must fit too.
+  for (const a of fits) for (const b of fits) {
+    if (a.need <= b.need && a.params <= b.params && b.ok && !a.ok && testCase.inputs.storage_gb === 500) {
+      fail(`${JSON.stringify(testCase.inputs)}: a ${b.need} GB / ${b.params}B community model fits but a ${a.need} GB / ${a.params}B one does not`);
+    }
+  }
+  communityChecks += fits.length;
+}
+
 if (problems.length) {
   console.error(`FAIL: ${problems.length} mismatch(es)`);
   for (const p of problems) if (p) console.error(" -", p);
   process.exit(1);
 }
 console.log(`OK: catalog ${site.version}, ${entries.length} models; ${fixture.cases.length} simulated PCs, ${picks} picks and `
-  + `${fixture.cases.length * entries.length} fit classes match recommend.py; ${rows} rows of HARDWARE_RECOMMENDATIONS.md match.`);
+  + `${fixture.cases.length * entries.length} fit classes match recommend.py; ${rows} rows of HARDWARE_RECOMMENDATIONS.md match; `
+  + `${communitySite.models.length} experimental models checked (${communityChecks} rough fits, none recommended).`);

@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-from . import models, state
+from . import model_trust, models, state
 from .broker import Broker
 from .tooling import to_openjarvis
 
@@ -409,6 +409,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 model = everyday_model(settings)
             engine, run_model = make_engine(model, profile), model
             ollama = True
+            if not model_trust.tools_allowed(run_model):
+                chosen = []  # an experimental model starts chat-only: it is never offered a tool (model_trust)
             # Selection (including priority, caps and skill grants) is complete before presentation.
             chosen = sorted(chosen, key=lambda tool: tool.name)
     broker.tools = {tool.name: tool for tool in chosen}
@@ -441,6 +443,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     if active_skills:
         broker.emit("done", "skill: " + ", ".join(skill.name for skill in active_skills))
     details = {"model": run_model, "groups": groups, "skills": [skill.name for skill in active_skills]}
+    if brain == "local" and not deep and ollama and not chosen and model_trust.is_experimental(run_model):
+        details["trust"] = model_trust.CHAT_ONLY
     if ollama and lean and not active_skills:
         details.update(system_chars=len(system), input_chars=len(full_prompt),
                        tool_count=len(chosen))

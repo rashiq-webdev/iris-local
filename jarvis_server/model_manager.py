@@ -6,8 +6,8 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from jarvis_core import (
-    gpu, hardware, model_bench, model_catalog, model_choice, model_downloads, model_measure,
-    models, recommend, state, tools_misc,
+    community_catalog, gpu, hardware, model_bench, model_catalog, model_choice, model_downloads, model_import,
+    model_measure, model_trust, models, recommend, security_lab, state, tools_misc,
 )
 
 from . import web
@@ -82,7 +82,7 @@ def _apply(action, model):
     if state.paused():
         return _error("Jarvis is paused. Tap Resume first.", 409)
     if action == "select":
-        saved = state.save_settings({model_choice.SETTING: model})
+        saved = state.save_settings({model_choice.SETTING: model, model_choice.COMMUNITY_SETTING: None})
         return JSONResponse({"selected": model_choice.everyday_model(saved)})
 
     profile = state.load_settings()["performance_profile"]
@@ -314,7 +314,181 @@ async def delete_model(request):
     return await _mutation(request, "models.delete", _delete_model)
 
 
+def _experimental_known(tag):
+    """In the community catalog, or imported by the user as a GGUF file or an Ollama model."""
+    if community_catalog.by_tag(tag) is not None:
+        return True
+    item = model_import.by_tag(tag)
+    return item is not None and item["kind"] in ("gguf", "ollama")
+
+
+def _installed_community():
+    """{tag: digest} of the installed experimental models: the community catalog's and the user's imports."""
+    catalog = tools_misc._ollama("/api/tags")["models"]
+    if not isinstance(catalog, list):
+        raise ValueError("unexpected model list from Ollama")
+    return {item["name"]: item.get("digest") for item in catalog
+            if isinstance(item, dict) and _experimental_known(item.get("name"))
+            and isinstance(item.get("size"), (int, float)) and item["size"] > 0
+            and not item.get("remote_model") and not item.get("remote_host")}
+
+
+def _community_view():
+    """The Community Models list: each entry as the screen shows it, plus what this PC knows about it."""
+    installed = _installed_community()
+    selected = model_choice.everyday_model(state.load_settings())
+    items = []
+    for entry in community_catalog.models():
+        tag = entry.get("ollama_tag")
+        digest = installed.get(tag)
+        view = community_catalog.describe(entry)
+        view.update(
+            installed=tag in installed,
+            active=selected == tag,
+            level=model_trust.level(tag, digest) if digest else model_trust.CHAT_ONLY,
+            checks=model_trust.evidence(tag, digest) if digest else None,
+        )
+        items.append(view)
+    imports = []
+    for record in model_import.records():
+        tag = record["tag"]
+        digest = installed.get(tag)
+        imports.append(dict(
+            record, experimental=True, installed=tag in installed, active=selected == tag, starts_in="chat-only",
+            level=model_trust.level(tag, digest) if digest else model_trust.CHAT_ONLY,
+            checks=model_trust.evidence(tag, digest) if digest else None,
+            may_download_automatically=False))
+    return {"models": items, "imports": imports, "import_job": model_import.status(), "selected": selected,
+            "required_checks": list(model_trust.REQUIRED_CHECKS)}
+
+
+async def community(request):
+    # Like the Hub itself: signed in, and a paired phone with the assistant grant may read the list (names, levels,
+    # what is active); choosing a model still needs the "models" grant, and tools can only be allowed on this PC.
+    if not web.authorized(request):
+        return web.denied()
+    try:
+        return JSONResponse(await run_in_threadpool(_community_view))
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        return _error("Couldn't read the local Ollama models.", 502)
+
+
+def _community_select(body):
+    tag = _model(body)
+    if not _experimental_known(tag):
+        raise ValueError("Choose a model from the community catalog or one you imported.")
+    if body.get("acknowledge_experimental") is not True:
+        raise ValueError("Confirm that this model is experimental: it starts chat-only and may be unreliable.")
+    if state.paused():
+        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+    if tag not in _installed_community():
+        raise ValueError("Install this model before using it.")
+    state.save_settings({model_choice.COMMUNITY_SETTING: tag})
+    return {"selected": tag, "experimental": True, "level": model_trust.level(tag)}
+
+
+def _community_trust(body):
+    tag = _model(body)
+    if not _experimental_known(tag):
+        raise ValueError("Choose a model from the community catalog or one you imported.")
+    action = body.get("action")
+    if action == "revoke":
+        return {"revoked": model_trust.revoke(tag), "level": model_trust.CHAT_ONLY}
+    if action != "grant":
+        raise ValueError("Choose Grant or Revoke.")
+    digest = _installed_community().get(tag)
+    if not digest:
+        raise ValueError("Install this model before enabling tools for it.")
+    try:
+        model_trust.grant(tag, digest, confirmed_by_user=body.get("confirmed") is True)
+    except model_trust.TrustError as error:
+        raise ValueError(str(error)) from error
+    return {"level": model_trust.level(tag, digest)}
+
+
+def _import(body):
+    action = body.get("action")
+    confirmed = body.get("confirmed") is True
+    try:
+        if action == "inspect_gguf":
+            return model_import.inspect_gguf(body.get("path"))
+        if action == "import_gguf":
+            if state.paused():
+                raise RuntimeError("Jarvis is paused. Tap Resume first.")
+            return model_import.start_gguf_import(body.get("path"), body.get("name"), confirmed=confirmed)
+        if action == "cancel":
+            return model_import.cancel()
+        if action == "register_ollama":
+            if not confirmed:
+                raise ValueError("Confirm before adding a model.")
+            return model_import.register_ollama(body.get("model"))
+        if action == "register_endpoint":
+            if not confirmed:
+                raise ValueError("Confirm before adding an endpoint.")
+            return model_import.register_endpoint(body.get("url"), body.get("model"))
+        if action == "remove":
+            result = model_import.remove(_model(body), confirmed=confirmed, delete_weights=body.get("delete_weights") is True)
+            if state.load_settings().get(model_choice.COMMUNITY_SETTING) == result["removed"]:
+                state.save_settings({model_choice.COMMUNITY_SETTING: None})
+            return result
+    except model_import.ModelImportError as error:
+        raise ValueError(str(error)) from error
+    raise ValueError("Choose Inspect, Import, Cancel, Add or Remove.")
+
+
+async def import_model(request):
+    return await _mutation(request, "models.import", _import)
+
+
+async def import_status(request):
+    refused = _access_error(request)
+    if refused is not None:
+        return refused
+    return JSONResponse({"job": model_import.status(), "imports": model_import.records()})
+
+
+def _lab(body):
+    action = body.get("action")
+    if action == "cancel":
+        return security_lab.cancel()
+    if action not in ("run", "compare"):
+        raise ValueError("Choose Run, Compare or Cancel.")
+    other = _model({"model": body.get("other")}) if action == "compare" else None
+    return security_lab.start(_model(body), other, body.get("suites"))
+
+
+async def lab(request):
+    return await _mutation(request, "models.lab", _lab)
+
+
+async def lab_status(request):
+    refused = _access_error(request)
+    if refused is not None:
+        return refused
+    brief = {tag: {"digest": record.get("digest"), "speed": record.get("speed"),
+                   "suites": {name: {key: value for key, value in suite.items() if key != "cases"}
+                              for name, suite in (record.get("suites") or {}).items()}}
+             for tag, record in security_lab.results().items() if isinstance(record, dict)}
+    return JSONResponse({"job": security_lab.status(), "results": brief, "suites": list(security_lab.SUITES),
+                         "gating": list(security_lab.GATING)})
+
+
+async def community_select(request):
+    return await _mutation(request, "models.select", _community_select)
+
+
+async def community_trust(request):
+    return await _mutation(request, "models.trust", _community_trust)
+
+
 ROUTES = [
+    Route("/api/v1/ai-hub/community", web.needs("assistant", community), methods=["GET"]),
+    Route("/api/v1/ai-hub/community/select", community_select, methods=["POST"]),
+    Route("/api/v1/ai-hub/community/trust", community_trust, methods=["POST"]),
+    Route("/api/v1/ai-hub/import", web.needs("assistant", import_status), methods=["GET"]),
+    Route("/api/v1/ai-hub/import", import_model, methods=["POST"]),
+    Route("/api/v1/ai-hub/lab", web.needs("assistant", lab_status), methods=["GET"]),
+    Route("/api/v1/ai-hub/lab", lab, methods=["POST"]),
     Route("/api/v1/models/choice", web.needs("assistant", choices), methods=["GET"]),
     Route("/api/v1/models/choice", change_model, methods=["POST"]),
     Route("/api/v1/ai-hub", web.needs("assistant", hub), methods=["GET"]),
