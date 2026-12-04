@@ -97,8 +97,12 @@ export default function Files({ client }: { client: JarvisClient }) {
                   <label className="toggle">
                     <input type="checkbox" checked={share.write}
                       onChange={async (event) => {
-                        if (event.target.checked && !await confirmAsk(`Let devices with upload permission add, rename and delete in ${share.name}?`)) return;
-                        void change({ op: "update", id: share.id, write: event.target.checked }, "Saved.");
+                        // Read the new value BEFORE any await: once the handler has returned, React puts a controlled
+                        // checkbox back to its old state, so reading it afterwards gave the old value and turning a
+                        // switch ON saved OFF (found 2026-12-04).
+                        const on = event.target.checked;
+                        if (on && !await confirmAsk(`Let devices with upload permission add, rename and delete in ${share.name}?`)) return;
+                        void change({ op: "update", id: share.id, write: on }, "Saved.");
                       }} /> Writable
                   </label>
                   <label className="toggle" title="Where files shared from the phone land">

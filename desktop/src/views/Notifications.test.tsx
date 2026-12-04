@@ -51,6 +51,21 @@ describe("Notifications", () => {
 
   afterEach(() => cleanup());
 
+  it("turning the clipboard switch ON saves ON (it used to save OFF after the question)", async () => {
+    const client = {
+      phoneNotifications: vi.fn().mockResolvedValue({ devices: [], muted: [], toast: false }),
+      clipboardState: vi.fn().mockResolvedValue({ auto: [], history: [] }),
+      connectDevices: vi.fn().mockResolvedValue({
+        devices: [{ ...phone, grants: ["clipboard"] }], capabilities: {}, max: 5, types: ["phone"] }),
+      callsOverview: vi.fn().mockResolvedValue({ devices: {} }),
+      changeClipboard: vi.fn().mockResolvedValue({ ok: true }),
+    };
+    render(<Notifications client={client as unknown as JarvisClient} />);
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Send the PC's copies to Pixel 8/ }));
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "OK" }));
+    await vi.waitFor(() => expect(client.changeClipboard).toHaveBeenCalledWith({ device: "phone-1", on: true }));
+  });
+
   it("lists the phone notification and dismisses it by device and key", async () => {
     const client = renderNotifications();
     expect(await screen.findByRole("heading", { name: phone.name })).toBeTruthy();

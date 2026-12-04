@@ -182,8 +182,8 @@ function installedRows(view: HubView) {
     benchmark: benchmarkFor(view, m), verified: m.tools_verified,
   }));
   return [...catalog, ...view.other_installed.map(local => ({
-    name: local.name, tag: local.name, subtitle: "Not in Jarvis's catalog", placement: null,
-    loaded: view.hardware.loaded.includes(local.name), size: local.size_gb,
+    name: local.tag, tag: local.tag, subtitle: "Not in Jarvis's catalog", placement: null,
+    loaded: view.hardware.loaded.includes(local.tag), size: local.size_gb,
     benchmark: undefined, verified: undefined,
   }))];
 }

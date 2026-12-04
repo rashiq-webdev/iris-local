@@ -77,6 +77,16 @@ class CommunityDownload(IsolatedState):
         with self.assertRaises(PermissionError):
             downloads.delete(TAG, confirmed=False)
 
+    def test_history_has_the_fields_the_screens_read_as_numbers_and_a_name(self):
+        downloads.start(TAG, confirmed=True)
+        self.assertTrue(downloads.wait(10))
+        record = downloads.history()[0]
+        self.assertEqual((record["model"], record["name"]), (TAG, ENTRY["name"]))
+        self.assertIsInstance(record["size_gb"], float)
+        self.assertGreater(record["size_gb"], 4)
+        self.assertIsInstance(record["duration_s"], float)  # the screens showed NaN GB / NaN min before
+        self.assertIn("bytes", record)  # the stored fields are kept
+
 
 if __name__ == "__main__":
     unittest.main()

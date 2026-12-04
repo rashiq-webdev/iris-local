@@ -196,6 +196,10 @@ class RouteTests(IsolatedState):
         self.assertTrue(body["link"].startswith("jarvis-connect://pair?"))
         self.assertNotIn("fp=", body["link"])                    # no addresses or certificates in the QR
         self.assertIn("<svg", body["qr_svg"])
+        # Shown as an image from a data: URL, so it must be a namespaced, well-formed SVG document (without the
+        # namespace the desktop drew a broken picture, 2026-12-04).
+        import xml.etree.ElementTree as ElementTree
+        self.assertEqual(ElementTree.fromstring(body["qr_svg"]).tag, "{http://www.w3.org/2000/svg}svg")
         paired = self.phone.post("/connect/pair", json={"code": body["code"], "name": "Pixel",
                                                         "public_key": self.public})
         self.assertEqual(paired.status_code, 200, paired.text)

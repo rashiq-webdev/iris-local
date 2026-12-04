@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { JarvisClient } from "../api";
 import Files from "./Files";
 
+
 afterEach(cleanup);
 
 function setup() {
@@ -30,6 +31,36 @@ function setup() {
 }
 
 describe("Files", () => {
+  it("turns a folder's Writable switch off and on, and the switch follows what the server saved", async () => {
+    const shares = [
+      { id: "one", path: "C:/One", name: "One", write: true, available: true, inbox: false },
+      { id: "two", path: "C:/Two", name: "Two", write: false, available: true, inbox: false },
+    ];
+    const fileShares = vi.fn().mockResolvedValue({ shares: structuredClone(shares), history: [] });
+    const request = vi.fn(async (_path: string, init?: RequestInit) => {
+      if (init?.method === "POST") {
+        const body = JSON.parse(String(init.body));
+        const target = shares.find((s) => s.id === body.id)!;
+        if (typeof body.write === "boolean") target.write = body.write;
+        return { ok: true, shares: structuredClone(shares) };
+      }
+      return { ok: true };
+    });
+    const listFiles = vi.fn().mockResolvedValue({ items: [] });
+    const client = Object.assign(Object.create(JarvisClient.prototype), { fileShares, listFiles, request }) as JarvisClient;
+    render(<Files client={client} />);
+    const one = (await screen.findAllByRole("checkbox", { name: /Writable/ }))[0] as HTMLInputElement;
+    const two = (await screen.findAllByRole("checkbox", { name: /Writable/ }))[1] as HTMLInputElement;
+    expect([one.checked, two.checked]).toEqual([true, false]);
+    fireEvent.click(one);                       // turn One off: no question, then the switch shows off
+    await waitFor(() => expect((screen.getAllByRole("checkbox", { name: /Writable/ })[0] as HTMLInputElement).checked).toBe(false));
+    fireEvent.click(two);                       // turn Two on: asks first, then saves ON (it used to save OFF)
+    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "OK" }));
+    await waitFor(() => expect((screen.getAllByRole("checkbox", { name: /Writable/ })[1] as HTMLInputElement).checked).toBe(true));
+    expect(request).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({
+      body: JSON.stringify({ op: "update", id: "two", write: true }) }));
+  });
+
   it("lists a shared folder in each pane", async () => {
     setup();
     const left = within(await screen.findByRole("region", { name: "Left pane" }));

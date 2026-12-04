@@ -150,7 +150,24 @@ def history(limit=50) -> list:
                         records.append(record)
         except FileNotFoundError:
             pass
-    return list(reversed(records))
+    return [_for_screens(record) for record in reversed(records)]
+
+
+def _for_screens(record):
+    """The stored record plus the fields the AI Hub screens read: model (the tag), a readable name, size_gb and
+    duration_s. The file keeps its own fields (id, tag, bytes, seconds); the screens used to get NaN from the gap."""
+    out = dict(record)
+    tag = record.get("tag") if isinstance(record.get("tag"), str) else None
+    ident = record.get("id") if isinstance(record.get("id"), str) else None
+    entry = (model_catalog.by_id(ident) if ident else None) or (model_catalog.by_tag(tag) if tag else None)
+    community = None if entry else ((community_catalog.by_id(ident) if ident else None)
+                                    or (community_catalog.by_tag(tag) if tag else None))
+    out.setdefault("model", tag or ident or "")
+    out.setdefault("name", (entry or community or {}).get("name") or tag or ident or "")
+    size, seconds = record.get("bytes"), record.get("seconds")
+    out["size_gb"] = round(size / _GB, 2) if isinstance(size, (int, float)) and not isinstance(size, bool) else 0.0
+    out["duration_s"] = round(seconds, 1) if isinstance(seconds, (int, float)) and not isinstance(seconds, bool) else 0.0
+    return out
 
 
 def _finish(outcome, began, *, error=None, weight=None):

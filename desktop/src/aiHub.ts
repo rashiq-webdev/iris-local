@@ -96,6 +96,15 @@ export interface HubModel {
   };
 }
 
+/** A model in Ollama that Jarvis's catalog does not list. The server names it `tag` (the hardware inventory uses `name`). */
+export interface OtherInstalledModel {
+  tag: string;
+  size_gb: number;
+  parameter_size?: string;
+  quantization?: string;
+  family?: string;
+}
+
 export interface InstalledModel {
   name: string;
   size_gb: number;
@@ -172,7 +181,7 @@ export interface HubView {
   reflex_only: boolean;
   models: HubModel[];
   recommendations: Record<Purpose, string[]>;
-  other_installed: InstalledModel[];
+  other_installed: OtherInstalledModel[];
   selected: string | null;
   download: Download;
   storage: { model_dir: string; free_gb: number; used_by_models_gb: number };

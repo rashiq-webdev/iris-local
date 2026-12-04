@@ -151,9 +151,23 @@
   .hub-heading, .hub-between { flex-wrap: wrap; }
 }
 
-/* Brain profiles (Brains tab) */
+/* Brains tab and its Profiles section. The hub page resets heading and paragraph margins to zero, so every gap here is
+   explicit: sections 1rem apart, a card's parts .6rem apart, fields .75rem apart. */
+.hub-brains { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.hub-brains > .card { display: grid; align-content: start; gap: .6rem; min-width: 0; }
+.hub-profiles { gap: .9rem; }
+.hub-profiles > h2 + p { margin-top: -.45rem; }
+.hub-profiles .hub-list { gap: .85rem; }
+.hub-profile, .hub-auto { display: grid; align-content: start; gap: .6rem; padding: 1rem 1.1rem; }
+.hub-profile h3, .hub-auto h3 { font-size: 1rem; }
+.hub-profile p, .hub-auto p { color: var(--text); line-height: 1.5; }
+.hub-profile small, .hub-auto small { font-size: .8rem; line-height: 1.45; }
 .hub-profile[data-active="true"], .hub-auto[data-active="true"] { border-color: var(--accent); }
-.hub-profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; margin: .7rem 0; }
-.hub-profile-fields label { display: grid; gap: .25rem; font-size: .77rem; color: var(--muted); }
-.hub-profile-fields .hub-check { display: flex; align-items: center; gap: .4rem; align-self: end; }
-.hub-auto { margin-bottom: .85rem; }
+.hub-profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: .75rem 1rem;
+  align-items: end; margin: .15rem 0 .1rem; }
+.hub-profile-fields label { display: grid; gap: .3rem; font-size: .77rem; color: var(--muted); min-width: 0; }
+.hub-profile-fields select, .hub-profile-fields input[type="number"] { width: 100%; min-height: 2.25rem; box-sizing: border-box; }
+.hub-profile-fields .hub-check { display: flex; align-items: center; gap: .45rem; min-height: 2.25rem; }
+.hub-profile .hub-toolbar, .hub-auto > .small-button { justify-content: flex-start; }
+.hub-profile .hub-wrap { gap: .5rem; flex-wrap: wrap; }
+.hub-profiles .small-button, .hub-auto .small-button { padding: .4rem .95rem; justify-self: start; }

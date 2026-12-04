@@ -29,6 +29,7 @@ function setup(options: {
       if (options.postError) throw new ApiError(409, options.postError);
       return { ok: true };
     }
+    if (path === `${root}/models/delete` && init.method === "POST") return { ok: true };
     if (path === `${root}/benchmark` && init.method === "POST") {
       if (options.benchmarkError) throw new ApiError(502, options.benchmarkError);
       const result = await options.benchmark;
@@ -182,7 +183,7 @@ it("shows Not tested for an installed catalog model without a result", async () 
 
 it("shows the Tools chips and compact speed in the Installed table", async () => {
   setup({ initial: {
-    ...HUB, other_installed: [{ name: "custom:latest", size_gb: 1 }],
+    ...HUB, other_installed: [{ tag: "custom:latest", size_gb: 1 }],  // the real server shape: `tag`, not `name`
   } });
   fireEvent.click(await screen.findByRole("tab", { name: /^Installed/ }));
   expect(screen.getByRole("columnheader", { name: "Tools" })).toBeTruthy();
@@ -191,6 +192,17 @@ it("shows the Tools chips and compact speed in the Installed table", async () =>
   expect(row(/Qwen3\.5 9B/).getByText("81 tok/s")).toBeTruthy();
   expect(row(/Qwen3\.5 2B/).getByText("Not verified")).toBeTruthy();
   expect(row(/custom:latest/).getByText("Not tested")).toBeTruthy();
+});
+
+it("deletes a model that is not in Jarvis's catalog by the tag the server sends", async () => {
+  vi.mocked(confirmAsk).mockResolvedValue(true);
+  const request = setup({ initial: { ...HUB, other_installed: [{ tag: "custom:latest", size_gb: 1 }] } });
+  fireEvent.click(await screen.findByRole("tab", { name: /^Installed/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete custom:latest" }));
+  await waitFor(() => expect(request).toHaveBeenCalledWith(`${root}/models/delete`, expect.objectContaining({
+    method: "POST", body: JSON.stringify({ model: "custom:latest", confirmed: true }),
+  })));
+  expect(screen.queryByText("Choose a model.")).toBeNull();
 });
 
 it("confirms the benchmark, posts once, shows progress and refetches on success", async () => {

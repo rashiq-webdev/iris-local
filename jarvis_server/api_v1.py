@@ -1269,7 +1269,10 @@ def qr_svg(text):
         import segno
     except ImportError:
         return ""
-    return segno.make(text, error="m").svg_inline(scale=6, border=2, dark="#0b1220", light="#ffffff")
+    svg = segno.make(text, error="m").svg_inline(scale=6, border=2, dark="#0b1220", light="#ffffff")
+    # segno's inline SVG has no namespace (it is meant for pasting into HTML). Shown as an image (data: URL, as the
+    # desktop's Pair tab does) a browser then draws a broken picture, so the namespace is added.
+    return svg if "xmlns=" in svg.split(">", 1)[0] else svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" ', 1)
 
 
 async def connect_pair_start(request):

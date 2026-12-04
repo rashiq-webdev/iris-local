@@ -152,8 +152,9 @@ export default function Notifications({ client }: { client: JarvisClient }) {
           <label key={device.id} className="toggle">
             <input type="checkbox" checked={!!clip?.auto.includes(device.id)}
               onChange={async (event) => {
-                if (event.target.checked && !await confirmAsk(`Send what you copy on this PC to ${device.name} by itself (latest copy, while it's online)?`)) return;
-                void clipChange({ device: device.id, on: event.target.checked });
+                const on = event.target.checked;  // before the await: afterwards React has reset the checkbox (see Files.tsx)
+                if (on && !await confirmAsk(`Send what you copy on this PC to ${device.name} by itself (latest copy, while it's online)?`)) return;
+                void clipChange({ device: device.id, on });
               }} /> Send the PC's copies to {device.name} by itself
           </label>
         ))}
