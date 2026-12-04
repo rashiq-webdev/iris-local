@@ -150,3 +150,10 @@
   .hub-purpose { min-height: auto; }
   .hub-heading, .hub-between { flex-wrap: wrap; }
 }
+
+/* Brain profiles (Brains tab) */
+.hub-profile[data-active="true"], .hub-auto[data-active="true"] { border-color: var(--accent); }
+.hub-profile-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .6rem; margin: .7rem 0; }
+.hub-profile-fields label { display: grid; gap: .25rem; font-size: .77rem; color: var(--muted); }
+.hub-profile-fields .hub-check { display: flex; align-items: center; gap: .4rem; align-self: end; }
+.hub-auto { margin-bottom: .85rem; }

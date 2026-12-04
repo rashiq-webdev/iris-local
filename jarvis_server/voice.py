@@ -13,7 +13,7 @@ import anyio
 import numpy
 import secrets
 import time
-from jarvis_core import state
+from jarvis_core import state, strict_local
 from starlette.responses import JSONResponse, StreamingResponse
 import voice_call_server as srv
 from jarvis_server import web
@@ -152,6 +152,8 @@ async def turn(request):
                                            "page_language": language,
                                            "spoken_language": result.get("spoken_language")})
         return JSONResponse(result)
+    except strict_local.CloudNotAllowed as error:  # the plain sentence, spoken/shown as it is
+        return JSONResponse({"error": str(error), "local_only_mode": True}, status_code=403)
     except Exception as error:  # noqa: BLE001 - report failures to the caller
         return JSONResponse({"error": f"Jarvis error: {error}"}, status_code=500)
     finally:
@@ -233,6 +235,9 @@ async def text(request):
     deep = data.get("brain") == "deep"
     if deep and not await anyio.to_thread.run_sync(_deep_running):
         return JSONResponse({"error": _DEEP_UNAVAILABLE}, status_code=409)
+    if _asks_cloud_in_strict_mode(data):  # "ask cloud: ..." with strict local-only mode on: say so, send nothing
+        return JSONResponse({"heard": command, "reply": strict_local.SENTENCE, "tools": [], "audio": "",
+                             "more_audio": "", "brain": {}, "seconds": 0, "local_only_mode": True})
     # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
     brain = data.get("brain")
     # "fast": the local brain only. "live" (Jarvis Live): local for conversation, the normal choice for PC commands.
@@ -257,6 +262,8 @@ async def text(request):
         result = await anyio.to_thread.run_sync(work)
         state.audit("voice_call", "text_turn", {"chars": len(command), "tools": result.get("tools")})
         return JSONResponse(result)
+    except strict_local.CloudNotAllowed as error:
+        return JSONResponse({"error": str(error), "local_only_mode": True}, status_code=403)
     except Exception as error:  # noqa: BLE001
         return JSONResponse({"error": f"Jarvis error: {error}"}, status_code=500)
     finally:
@@ -265,6 +272,14 @@ async def text(request):
 
 _streams = {}   # session -> the request token of its streaming chat reply, for /api/v1/chat/stop
 _streams_lock = threading.Lock()
+def _asks_cloud_in_strict_mode(data):
+    """The caller explicitly asked for the cloud brain ("ask cloud: ...") while strict local-only mode is on."""
+    if data.get("brain") == "cloud" and strict_local.enabled():
+        strict_local.audit_block("cloud_brain_request", "voice")
+        return True
+    return False
+
+
 _DEEP_UNAVAILABLE = "The deep brain isn't running: start it in Models."
 
 
@@ -357,6 +372,12 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
             media_type="application/x-ndjson",
             headers={"Cache-Control": "no-store"},
         )
+    if _asks_cloud_in_strict_mode(data):
+        return StreamingResponse(
+            iter((json.dumps({"type": "done", "heard": command, "reply": strict_local.SENTENCE, "tools": [],
+                              "audio": "", "more_audio": "", "brain": {}, "seconds": 0,
+                              "local_only_mode": True}) + "\n",)),
+            media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
     # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
     brain = data.get("brain")
     # "fast": the local brain only. "live" (Jarvis Live): local for conversation, the normal choice for PC commands.
@@ -398,6 +419,8 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
             send({"type": "done", "heard": command, "reply": reply, "tools": tools, "audio": audio,
                   "more_audio": more, "brain": srv.LIVE["last_brain"],
                   "seconds": round(time.monotonic() - started, 1)})
+        except strict_local.CloudNotAllowed as error:
+            send({"type": "error", "error": str(error), "local_only_mode": True})
         except Exception as error:  # noqa: BLE001
             send({"type": "error", "error": f"Jarvis error: {error}"})
         finally:

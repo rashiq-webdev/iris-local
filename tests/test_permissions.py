@@ -58,7 +58,7 @@ class RouteInventoryTests(IsolatedState):
                 body = {"action": "pause", "id": "0" * 32, "grants": [], "mode": "safe", "path": "x", "on": True,
                         "session": "s", "message": "m", "task": "t", "confirmed": True}
                 client.post(url, json=body, headers={"X-Jarvis-Device": "phone-1"} if "app/" in path or "wake" in path
-                            or "brain" in path else {})
+                            or ("brain" in path and "ai-hub" not in path) else {})
                 self.assertIn(guard, seen, f"{path} did not go through authorize({guard!r})")
 
 

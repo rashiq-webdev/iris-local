@@ -4,7 +4,7 @@ The AI Hub turns Jarvis's two-model Model Manager into a hardware-aware catalog 
 later, control from Android). Work is delivered in slices, each with its own commit and tests. Evidence is linked; any
 statement without "measured" or "tested on" is an estimate.
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-04 (afternoon).
 
 ## P0 — backend
 
@@ -39,13 +39,23 @@ Manual selection: the existing `/api/v1/models/choice` still limits the everyday
 | Website hardware advisor | Done (not deployed) | TypeScript port of `recommend.py`; `scripts/check_website_recommend.mjs` matches the Python engine on 456 simulated PCs |
 | Real download through the manager | Done | qwen3.5:2b, 2.68 GB in 150 s, Ollama sha256 check passed, then installed |
 
+## 2026-12-04: community models, profiles, voice brain, review
+
+| What | State | Evidence |
+|---|---|---|
+| Experimental community catalog (18 Ollama listings), import (GGUF, Ollama model, local endpoint), model trust gate, AI Security Lab | Done, deployed to the PC server, desktop app, phone and website | Stages 1-7 in `docs/intelligence/COMMUNITY_MODELS.md`; Security Lab run for real on one community model (Llama 3.2 3B abliterated vs Qwen3.5 2B): the community model failed 3 of 8 trust checks and stays chat-only |
+| Independent security review (Codex gpt-6.2-astra, 15 findings) | 14 fixed, 1 deferred (stored broker approvals), 3 sub-parts deferred | `tests/test_review_fixes_trust.py`, `tests/test_review_fixes_import.py`, `tests/test_security_lab.py`; merged tree: 1272 Python tests, only the known timing flake `test_pc_mic.test_thirty_minute_cap` errors in a full run and it passes alone |
+| Configurable brain profiles (Reflex, Lite, Voice, Balanced, Coding, Deep, Community, Custom, Auto) | Built and merged (not yet deployed to the running server) | `docs/intelligence/BRAIN_PROFILES.md`; `tests/test_brain_profiles.py` (22 tests); desktop 168 vitest tests; Profiles section in the Brains tab. Not yet seen on screen. The engine allow-list now admits catalog, community and imported models (before, a selected community model could never run); tools still go through `model_trust` |
+| Voice Brain benchmark (Qwen3.5 2B / 4B / 9B) | Measured, decision made | `docs/intelligence/VOICE_MODEL_BENCHMARKS.md`: 4B passed 12/12 tool cases and matched the 9B on accuracy with 2.3 GB less graphics memory; real Live calls: English median 2.18 s (4B) vs 1.79 s (9B), 3 calls each. Voice profile default = Qwen3.5 4B. **Tamil end-to-end latency not measured**: the recogniser returned empty text for the synthetic Tamil question in 5 of 6 calls; the 2B cannot yet be run through Live |
+| Website on https://jarvis-local-ai.duckdns.org | Live, verified | All 15 pages return 200 (unknown path 404); HTTPS certificate valid; security headers incl. Content-Security-Policy and COOP; headless-browser check: no CSP violations, filters hydrate, no element wider than the viewport at 390 px on 9 pages |
+
 ## Still to do
 
-
-
-- Windows AI Hub screens (Obsidian Cyan Precision), brain profiles (Reflex, Lite, Voice, Balanced, Coding, Deep, Auto),
-  dedicated Voice Brain and its benchmarks, Android AI Hub screen, first-run onboarding, website hardware advisor,
-  benchmark suite, bring-your-own-model import, llama.cpp/Colibri catalog entries.
+- Strict local-only mode (agent finished building; not yet verified or merged), optional LiveKit setup in the Windows installer
+  (in progress), Android AI Hub on real hardware (the phone's debugging port changed; needs a new port), Jarvis Connect
+  hardware tests (extended display, clipboard, remote desktop performance, Privacy Mode recovery), clean-machine install /
+  uninstall / reinstall, signed APK/AAB, release-candidate package with SHA-256 checksums, Tamil end-to-end voice
+  measurement with real speech, Gemma 4 voice candidates.
 
 ## Hardware actually tested
 

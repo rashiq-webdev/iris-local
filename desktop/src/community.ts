@@ -33,6 +33,8 @@ export interface CommunityItem {
   active: boolean;
   level: Level;
   checks: Checks;
+  /** The installed build the owner is looking at; "Allow tools" sends it back so only that build is allowed. */
+  digest?: string | null;
 }
 
 export interface Imported {
@@ -133,9 +135,9 @@ export function selectCommunity(client: Client, tag: string, signal?: AbortSigna
     client, `${root}/community/select`, { model: tag, acknowledge_experimental: true }, signal);
 }
 
-export function grantTools(client: Client, tag: string, signal?: AbortSignal) {
+export function grantTools(client: Client, tag: string, digest: string, signal?: AbortSignal) {
   return send<{ level: Level }>(client, `${root}/community/trust`,
-    { model: tag, action: "grant", confirmed: true }, signal);
+    { model: tag, action: "grant", confirmed: true, digest }, signal);
 }
 
 export function revokeTools(client: Client, tag: string, signal?: AbortSignal) {

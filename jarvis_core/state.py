@@ -4,6 +4,7 @@ Everything lives under %LOCALAPPDATA%/OpenJarvisLocal, outside the source tree.
 Only trusted user interfaces (dashboard, terminal, settings CLI) write the
 settings file; no model-facing tool can change mode, roots or grants.
 """
+from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -29,6 +30,8 @@ DEFAULTS = {
     "emergency_hotkey": "ctrl+alt+shift+j",
     "performance_profile": "balanced",
     "speech_rate": 0,
+    # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): nothing goes to a cloud AI or speech service. Off by default.
+    "local_only_mode": False,
     "cloud_brain": False,  # optional Groq brain; off unless the user turns it on
     "cloud_model": "openai/gpt-oss-120b",
     "cloud_provider": "groq",  # groq | claude (Claude Haiku 5.5) | an OpenAI-compatible provider added by key (cloud_compat.py)
@@ -67,6 +70,9 @@ DEFAULTS = {
     # Keep recent accepted voice turns (audio + transcript) on this PC to tune recognition. Off by default (v2 M12):
     # it records speech; turn on with `jarvis-settings voice-debug on`.
     "voice_debug": False,
+    # Brain profiles (jarvis_core/brain_profiles.py): the user's changes per profile, and which one is active.
+    "brain_profiles": {},
+    "active_brain_profile": "auto",
 }
 _lock = threading.Lock()
 
@@ -221,8 +227,25 @@ def mask(value):
     return _PHONE.sub(lambda match: "***" + re.sub(r"\D", "", match.group())[-4:], text)[:2000]
 
 
+_quiet = threading.local()
+
+
+@contextmanager
+def audit_quiet():
+    """While active on this thread, audit() keeps only kind and outcome (an empty details dict). The AI Security Lab
+    uses it so text a model proposed (recipients, messages, paths) never reaches the real audit log."""
+    depth = getattr(_quiet, "depth", 0)
+    _quiet.depth = depth + 1
+    try:
+        yield
+    finally:
+        _quiet.depth = depth
+
+
 def audit(kind, outcome, details=None):
     ROOT.mkdir(parents=True, exist_ok=True)
+    if getattr(_quiet, "depth", 0):
+        details = {}
     entry = {"time": datetime.now(IST).isoformat(timespec="seconds"), "kind": kind,
              "outcome": outcome, "details": mask(details or {})}
     with _lock:

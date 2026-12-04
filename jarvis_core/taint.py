@@ -35,6 +35,9 @@ OUTBOUND = {
 # Actions on the owner's paired phones (Jarvis Connect tools): after untrusted content, always the owner's OK, even
 # with a standing grant and even for a link copied unchanged from the page; only words the owner typed are exempt.
 CONNECT_OUT = {"connect_send_text": "text", "connect_send_link": "url", "connect_ring": None, "connect_media": None}
+# Search tools: not gated normally, but in strict local-only mode a query that is not the user's own words (after
+# untrusted or personal content was read) needs the owner's OK, so nothing read earlier rides out in a query.
+QUERY_OUT = {"web_search": "query", "youtube_search": "query", "play_on_youtube": "query"}
 MCP_PREFIX = "mcp_"  # tools from MCP servers the user added (v2 7.2, mcp_client.py)
 
 
@@ -129,6 +132,13 @@ def needs_approval(tool_name, args, request_text, tainted, seen_urls=()):
         # Any argument of an outside server's tool can carry data off the PC, whatever risk the user gave it.
         return (f"after reading untrusted content ({', '.join(sorted(tainted))}), Jarvis wants to call the MCP "
                 f"tool {tool_name} with {json.dumps(args or {}, ensure_ascii=False)[:200]}")
+    if tainted and tool_name in QUERY_OUT:
+        from . import strict_local
+
+        value = (args or {}).get(QUERY_OUT[tool_name], "")
+        if strict_local.enabled() and not user_gave(value, request_text):
+            return (f"strict local-only mode is on and, after reading untrusted content ({', '.join(sorted(tainted))}), "
+                    f"Jarvis wants to {tool_name} for {str(value)[:200]!r}, which you didn't say yourself")
     if tainted and tool_name in CONNECT_OUT:
         field = CONNECT_OUT[tool_name]
         value = (args or {}).get(field, "") if field else ""

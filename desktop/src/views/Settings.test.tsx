@@ -31,16 +31,17 @@ const report: SecurityReport = {
   audit: [],
 };
 
-async function renderSettings() {
+async function renderSettings(extra: Record<string, unknown> = {}, current?: () => SecurityReport) {
   let currentReport = report;
   const client = {
     keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({ keys: [], claude_endpoint: "" }),
-    security: vi.fn<JarvisClient["security"]>().mockImplementation(async () => currentReport),
+    security: vi.fn<JarvisClient["security"]>().mockImplementation(async () => current ? current() : currentReport),
     health: vi.fn<JarvisClient["health"]>().mockResolvedValue({ ok: true, api: 1, build: "abc123" }),
     setMode: vi.fn<JarvisClient["setMode"]>().mockImplementation(async (mode) => {
       currentReport = { ...currentReport, mode };
       return { ok: true, mode };
     }),
+    ...extra,
   };
   render(<Settings client={client as unknown as JarvisClient} status={null} />);
   await screen.findByRole("tablist", { name: "Settings sections" });
@@ -80,6 +81,22 @@ describe("Settings", () => {
     // The test library joins "assistant" and its description without a space, so no \b here.
     await act(async () => fireEvent.click(screen.getByRole("radio", { name: /^assistant/i })));
     expect(client.setMode).toHaveBeenCalledExactlyOnceWith("assistant", false);
+  });
+
+  it("turns strict local-only mode on without asking, and off only after confirmation", async () => {
+    let on = false;
+    const setLocalOnly = vi.fn(async (value: boolean, _confirmed?: boolean) => { on = value; return { ok: true, local_only_mode: value }; });
+    await renderSettings({ setLocalOnly }, () => ({ ...report, local_only_mode: on }));
+    const toggle = screen.getByRole("checkbox", { name: /Strict local-only mode/ });
+    expect(screen.getByText(/stays on your PC/)).toBeTruthy();
+    await act(async () => fireEvent.click(toggle));
+    expect(setLocalOnly).toHaveBeenCalledExactlyOnceWith(true, false);
+    await waitFor(() => expect((screen.getByRole("checkbox", { name: /Strict local-only mode/ }) as HTMLInputElement).checked).toBe(true));
+    fireEvent.click(screen.getByRole("checkbox", { name: /Strict local-only mode/ }));
+    const dialog = await screen.findByRole("dialog", { name: "Strict local-only mode" });
+    expect(setLocalOnly).toHaveBeenCalledTimes(1);
+    await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Turn off" })));
+    expect(setLocalOnly).toHaveBeenLastCalledWith(false, true);
   });
 
   it("sets Advanced mode only after confirmation", async () => {

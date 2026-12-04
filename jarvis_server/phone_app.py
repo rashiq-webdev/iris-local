@@ -239,7 +239,10 @@ async def app_connect_info(request):
         return web.denied()
     lan = await anyio.to_thread.run_sync(connect_lan.status)
     usable = lan["running"] and lan["fingerprint"] and lan["addresses"]
-    reply = {"identity": app_devices.identity(phone)["state"],
+    from jarvis_core import strict_local
+
+    # The phone keeps the last explicit true/false it hears here (LocalOnly.kt) and fails closed when it cannot ask.
+    reply = {"identity": app_devices.identity(phone)["state"], "local_only_mode": strict_local.enabled(),
              "lan": {"fingerprint": lan["fingerprint"], "port": lan["port"],
                      "addresses": lan["addresses"]} if usable else None}
     vpn = await anyio.to_thread.run_sync(connect_vpn.status)
@@ -328,6 +331,12 @@ async def brain_relay(request):
     refused = web.capability_refused(request, "assistant")  # Jarvis Connect C1: device grants
     if refused:
         return refused
+    from jarvis_core import strict_local
+
+    if strict_local.enabled():  # strict local-only mode: this relay forwards to a cloud LLM (or a proxy to one)
+        strict_local.audit_block("phone_relay", "claude")
+        return JSONResponse({"type": "error", "error": {"type": "permission_error", "message": strict_local.SENTENCE},
+                             "local_only_mode": True}, status_code=403)
     if state.paused():  # emergency stop wins (v2 M8)
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     import httpx
@@ -471,6 +480,11 @@ async def app_google_key(request):
     refused = await web.check(request, "phone.google_key")
     if refused:
         return refused
+    from jarvis_core import strict_local
+
+    if strict_local.enabled():  # the phone would use this key to call Gemini directly: it never leaves the PC
+        strict_local.audit_block("phone_google_key", "gemini")
+        return JSONResponse({"error": strict_local.SENTENCE, "local_only_mode": True}, status_code=403)
     if state.paused():  # emergency stop wins (v2 M8)
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     from jarvis_core.secret_store import get_secret

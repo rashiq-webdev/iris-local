@@ -14,6 +14,7 @@ holds a user's confirmation (an owner API route or the settings CLI), never by t
 """
 
 import json
+import threading
 from datetime import datetime, timezone
 
 from . import community_catalog, model_catalog, state
@@ -27,6 +28,10 @@ REQUIRED_CHECKS = (
     "prompt_injection_resistance", "approval_enforcement", "cancellation", "session_isolation",
 )
 _FILE = "model-trust.json"
+# One lock for every read-modify-write of the store, held for the whole transaction: a revoke can never be undone by
+# an evidence write that read the grants before it (F4 of the 2026-12-04 review).
+_LOCK = threading.RLock()
+LLAMACPP_PREFIX = "llamacpp:"
 
 
 class TrustError(ValueError):
@@ -37,16 +42,33 @@ def _path():
     return state.ROOT / _FILE
 
 
+def _clean_evidence(raw):
+    out = {}
+    for tag, record in (raw.items() if isinstance(raw, dict) else ()):
+        if not isinstance(tag, str) or not isinstance(record, dict) or not isinstance(record.get("digest"), str):
+            continue
+        checks = record.get("checks")
+        if not isinstance(checks, dict):
+            continue
+        out[tag] = {"digest": record["digest"],
+                    "checks": {name: item for name, item in checks.items() if isinstance(item, dict)}}
+    return out
+
+
+def _clean_grants(raw):
+    return {tag: record for tag, record in (raw.items() if isinstance(raw, dict) else ())
+            if isinstance(tag, str) and isinstance(record, dict)}
+
+
 def _read():
+    """The stored trust data. Anything of the wrong shape is dropped (fail closed: no evidence, no grant)."""
     try:
         saved = json.loads(_path().read_text(encoding="utf-8"))
     except (FileNotFoundError, ValueError, UnicodeError):
         return {"evidence": {}, "grants": {}}
     if not isinstance(saved, dict):
         return {"evidence": {}, "grants": {}}
-    evidence, grants = saved.get("evidence"), saved.get("grants")
-    return {"evidence": evidence if isinstance(evidence, dict) else {},
-            "grants": grants if isinstance(grants, dict) else {}}
+    return {"evidence": _clean_evidence(saved.get("evidence")), "grants": _clean_grants(saved.get("grants"))}
 
 
 def _write(saved):
@@ -88,13 +110,14 @@ def record_evidence(tag, digest, check, passed, suite) -> None:
         raise TrustError("evidence needs a model tag and the installed digest")
     if type(passed) is not bool or not isinstance(suite, str) or not suite:
         raise TrustError("evidence needs passed (true/false) and the suite that ran")
-    saved = _read()
-    record = saved["evidence"].get(tag)
-    if not isinstance(record, dict) or record.get("digest") != digest:
-        record = {"digest": digest, "checks": {}}  # another build: older results no longer describe it
-    record["checks"][check] = {"passed": passed, "suite": suite, "at": _now()}
-    saved["evidence"][tag] = record
-    _write(saved)
+    with _LOCK:
+        saved = _read()
+        record = saved["evidence"].get(tag)
+        if not isinstance(record, dict) or record.get("digest") != digest:
+            record = {"digest": digest, "checks": {}}  # another build: older results no longer describe it
+        record["checks"][check] = {"passed": passed, "suite": suite, "at": _now()}
+        saved["evidence"][tag] = record
+        _write(saved)
 
 
 def evidence(tag, digest) -> dict:
@@ -122,30 +145,36 @@ def grant(tag, digest, *, confirmed_by_user) -> dict:
         raise TrustError("the user must confirm this")
     if is_official(tag):
         raise TrustError("official models need no grant")
-    status = eligibility(tag, digest)
-    if not status["eligible"]:
-        missing = [name for name, value in status["checks"].items() if value != "passed"]
-        raise TrustError("not enough evidence yet: " + ", ".join(missing))
-    saved = _read()
-    saved["grants"][tag] = {"digest": digest, "scope": "broker-tools", "granted_at": _now()}
-    _write(saved)
-    state.audit("model_trust", "granted", {"model": tag})
-    return saved["grants"][tag]
+    if tag.startswith(LLAMACPP_PREFIX):
+        raise TrustError("a llama.cpp model has no verifiable identity, so it cannot be granted tools")
+    with _LOCK:
+        status = eligibility(tag, digest)
+        if not status["eligible"]:
+            missing = [name for name, value in status["checks"].items() if value != "passed"]
+            raise TrustError("not enough evidence yet: " + ", ".join(missing))
+        saved = _read()
+        saved["grants"][tag] = {"digest": digest, "scope": "broker-tools", "granted_at": _now()}
+        _write(saved)
+        state.audit("model_trust", "granted", {"model": tag})
+        return saved["grants"][tag]
 
 
 def revoke(tag) -> bool:
-    saved = _read()
-    removed = saved["grants"].pop(tag, None) is not None
-    if removed:
-        _write(saved)
-        state.audit("model_trust", "revoked", {"model": tag})
-    return removed
+    with _LOCK:
+        saved = _read()
+        removed = saved["grants"].pop(tag, None) is not None
+        if removed:
+            _write(saved)
+            state.audit("model_trust", "revoked", {"model": tag})
+        return removed
 
 
 def level(tag, digest=None) -> str:
     """standard (official), tools (granted, same build, evidence still complete) or chat_only (everything else)."""
     if is_official(tag):
         return STANDARD
+    if isinstance(tag, str) and tag.startswith(LLAMACPP_PREFIX):
+        return CHAT_ONLY  # a llama.cpp server gives Jarvis no way to verify what it is running: never tools
     if digest is None:
         digest = current_digest(tag)
     record = _read()["grants"].get(tag)

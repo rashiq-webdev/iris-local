@@ -222,11 +222,11 @@ export default function Community({ client, poll }: Props) {
     await reload();
   }
 
-  async function allow(tag: string, name: string) {
+  async function allow(tag: string, name: string, digest: string) {
     const text = `Allow ${name} to use Jarvis tools on this PC? The permission broker still checks every action, ` +
       "and you can revoke this at any time.";
     if (!await confirmAsk(text, { title: "Allow tools?", action: "Allow tools" })) return;
-    await grantTools(client, tag);
+    await grantTools(client, tag, digest);
     await reload();
   }
 
@@ -309,9 +309,9 @@ export default function Community({ client, poll }: Props) {
             {toolsOn ? <button disabled={busy}
               onClick={() => void guard("models", async () => { await revokeTools(client, tag); await reload(); })}>
               Revoke tools</button>
-              : <button disabled={busy || !m.installed || !passed}
+              : <button disabled={busy || !m.installed || !passed || !m.digest}
                 title={passed ? "" : "Every Jarvis check must pass first"}
-                onClick={() => void guard("models", () => allow(tag, m.name))}>Allow tools</button>}
+                onClick={() => void guard("models", () => allow(tag, m.name, m.digest ?? ""))}>Allow tools</button>}
             <button disabled={!m.installed} onClick={() => toLab(tag)}>Test in Security Lab</button>
             {m.installed && <button disabled={busy || m.active}
               title={m.active ? "In use by Jarvis" : ""} onClick={() => void guard("models", () => uninstall(m))}>

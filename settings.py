@@ -308,6 +308,9 @@ def main():
     vpn_cmd.add_argument("--live-address", help="also run Jarvis Live (LiveKit) on this VPN address; '' clears it")
     commands.add_parser("audit").add_argument("--limit", type=int, default=30)
     commands.add_parser("cloud").add_argument("switch", choices=("on", "off"))
+    local_only = commands.add_parser("local-only", help="Strict local-only mode: nothing goes to a cloud AI or speech "
+                                     "service (show, on, off). Turning it off asks you to type yes.")
+    local_only.add_argument("switch", nargs="?", choices=("show", "on", "off"), default="show")
     commands.add_parser("codex-hook", help="Approve Codex prompts from your phone: on adds Jarvis's hook to "
                         "~/.codex/hooks.json (Codex then asks you to trust it in /hooks)").add_argument(
         "switch", choices=("on", "off"))
@@ -354,6 +357,19 @@ def main():
             parser.error(f"Store a {CLOUD_PROVIDERS[provider][0]} key first "
                          f"({'cloud-key' if provider == 'groq' else 'claude-key'})")
         settings = state.save_settings({"cloud_brain": args.switch == "on"})
+    elif args.action == "local-only":
+        if args.switch == "show":
+            print("Strict local-only mode is " + ("ON" if settings.get("local_only_mode") else "off"))
+            return 0
+        if args.switch == "off":
+            if input("Turn off strict local-only mode? Cloud brains and voices may be used again. Type yes: ").strip().lower() != "yes":
+                print("Left on." if settings.get("local_only_mode") else "Left off.")
+                return 1
+        settings = state.save_settings({"local_only_mode": args.switch == "on"})
+        state.audit("local_only", args.switch, {"channel": "cli"})
+        print("Strict local-only mode is " + ("ON: " if args.switch == "on" else "off") +
+              ("this stays on your PC." if args.switch == "on" else ""))
+        return 0
     elif args.action == "claude-endpoint":
         from jarvis_core.runtime import claude_base_url
 

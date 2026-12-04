@@ -22,6 +22,7 @@ call the same code.
     POST /api/v1/claude/send | /api/v1/claude/start | /api/v1/codex/send   {"confirmed": true, ...} like the HUD
     GET  /api/v1/dev/processes  processes Jarvis started; /{name}/output (secrets scrubbed); POST /{name}/stop
     POST /api/v1/control        the HUD's controls (brain, cloud scope with consent, wake word, keep awake, pause/resume)
+    POST /api/v1/settings/local-only {"on", "confirmed"?}  strict local-only mode; off needs this PC + confirmed
     POST /api/v1/settings/mode  {"mode", "confirmed"?}  advanced needs confirmed; while paused only down to safe
     GET  /api/v1/devices        paired devices; POST /api/v1/devices/revoke {"id"}
     GET  /api/v1/models         installed and loaded local models, free video memory; POST /models/unload {"model"}
@@ -301,6 +302,28 @@ async def set_mode(request):
     state.audit("mode", "changed", {"from": previous, "to": mode, "channel": "desktop"})
     srv.record_step("done", f"mode: {mode}")
     return JSONResponse({"ok": True, "mode": mode})
+
+
+async def settings_local_only(request):
+    """POST /api/v1/settings/local-only {"on": bool, "confirmed"?}: strict local-only mode (docs/intelligence/LOCAL_ONLY.md).
+    On: this PC or a paired phone with the assistant grant, also while paused. Off: this PC only, confirmed."""
+    if not web.authorized(request):
+        return web.denied()
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
+        return _error('Send {"on": true} or {"on": false}.')
+    refused = await web.check(request, "settings.local_only")
+    if refused:
+        return refused
+    previous = bool(state.load_settings().get("local_only_mode"))
+    state.save_settings({"local_only_mode": data["on"]})
+    state.audit("local_only", "on" if data["on"] else "off",
+                {"was": previous, "channel": web.caller(request).channel})
+    srv.record_step("done", "strict local-only mode: " + ("on" if data["on"] else "off"))
+    return JSONResponse({"ok": True, "local_only_mode": data["on"]})
 
 
 async def models(request):
@@ -630,7 +653,8 @@ async def security(request):
         skills = {name: {"version": record.get("version"), "highest_risk": record.get("highest_risk"),
                          "approved": record.get("approved")} for name, record in skill_store.registry().items()}
         recent = diagnostics.recent_audit(60)[::-1]
-        return {"mode": settings["mode"], "modes": list(state.MODES), "grants": settings.get("grants", []),
+        return {"mode": settings["mode"], "local_only_mode": bool(settings.get("local_only_mode")),
+                "modes": list(state.MODES), "grants": settings.get("grants", []),
                 "grantable": list(state.GRANTABLE), "approved_roots": settings.get("approved_roots", []),
                 "paused": state.paused(),
                 "cloud": {**_cloud_with_keyed_providers(srv._cloud_status(settings), settings),
@@ -1336,6 +1360,7 @@ ROUTES = [
     Route("/api/v1/dev/processes/{name}/stop", dev_stop, methods=["POST"]),
     Route("/api/v1/control", control, methods=["POST"]),
     Route("/api/v1/settings/mode", set_mode, methods=["POST"]),
+    Route("/api/v1/settings/local-only", settings_local_only, methods=["POST"]),
     Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),
     Route("/api/v1/models", web.needs(A, models)), Route("/api/v1/models/unload", models_unload, methods=["POST"]),
     Route("/api/v1/models/deep", web.needs(A, models_deep)),

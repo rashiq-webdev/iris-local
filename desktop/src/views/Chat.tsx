@@ -4,6 +4,7 @@ import type { JarvisClient } from "../api";
 import { LiveListener, playWav, Recorder } from "../audio";
 import { inline } from "../markdown";
 import { describeTool } from "../tools";
+import { pickVoice } from "../speechVoice";
 import type { Status, TurnResult } from "../types";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 import { DeepBrainToggle } from "./DeepBrainToggle";
@@ -161,6 +162,8 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     return new Promise((resolve) => {
       const synth = window.speechSynthesis;
       if (!synth) return resolve();
+      const picked = pickVoice(synth.getVoices(), lang === "ta" ? "ta-IN" : "en-US", status?.local_only_mode === true);
+      if (!picked.allowed) return resolve();  // strict local-only mode and no on-device voice: no online voice
       const timer = setTimeout(resolve, 15_000);
       const done = () => {
         clearTimeout(timer);
@@ -168,6 +171,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       };
       const utterance = new SpeechSynthesisUtterance(words);
       utterance.lang = lang === "ta" ? "ta-IN" : "en-US";
+      if (picked.voice) utterance.voice = picked.voice as SpeechSynthesisVoice;
       utterance.onend = done;
       utterance.onerror = done;
       synth.cancel();

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { JarvisClient } from "../api";
 import { DOWNLOADS, type SetupOptions, type SetupState } from "../setup";
+import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
 
 export interface Check {
@@ -12,12 +13,14 @@ export interface Check {
 /** The first screen: is Jarvis running on this PC and can the app sign in; and on a PC without Jarvis, setting it up
  *  (D3), after saying what will be downloaded and from where. Once Jarvis answers, the first run continues with
  *  "Choose your AI model" (`chooseModel`), which can always be skipped. */
-export default function Onboarding({ checks, onRetry, setup, onSetup, chooseModel }: {
+export default function Onboarding({ checks, onRetry, setup, onSetup, chooseModel, liveSetup }: {
   checks: Check[];
   onRetry: () => void;
   setup?: SetupState | null;
   onSetup?: (onLine: (line: string) => void, options: SetupOptions) => Promise<void>;
   chooseModel?: { client: JarvisClient; onDone: (next?: "ai-hub") => void };
+  /** The optional Jarvis Live step after the model step; skippable. */
+  liveSetup?: { client: JarvisClient; onDone: () => void };
 }) {
   const failed = checks.some((check) => !check.ok);
   const canSetUp = Boolean(setup && setup.available && !setup.installed && !setup.other_setup && onSetup);
@@ -49,13 +52,15 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
 
   return (
     <div className="onboarding">
-      <div className={chooseModel ? "card wide onboarding-model" : "card wide"}>
+      <div className={chooseModel || liveSetup ? "card wide onboarding-model" : "card wide"}>
         <div className="brand big">
           <span className="ring" aria-hidden="true" />
           Jarvis
         </div>
         <p className="muted">Your private AI agent for work, development and everyday life, running on this PC.</p>
-        {chooseModel ? (
+        {liveSetup ? (
+          <LiveSetup client={liveSetup.client} onboarding onDone={liveSetup.onDone} />
+        ) : chooseModel ? (
           <ModelStep client={chooseModel.client} onDone={chooseModel.onDone} />
         ) : canSetUp ? (
           <section aria-label="Set up Jarvis">
@@ -141,7 +146,8 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
         <p className="fine">
           Jarvis Desktop only talks to Jarvis on this PC. Nothing here goes to the internet unless you turned the
           cloud brain on in Jarvis's settings{canSetUp ? ", apart from the setup downloads above" : ""}
-          {chooseModel ? ", apart from a model download you confirm" : ""}.
+          {chooseModel ? ", apart from a model download you confirm" : ""}
+          {liveSetup ? ", apart from the optional Jarvis Live download you confirm" : ""}.
         </p>
       </div>
     </div>

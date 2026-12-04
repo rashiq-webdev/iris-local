@@ -290,6 +290,13 @@ export class JarvisClient {
     return this.request<{ ok: boolean }>("/api/v1/control", { method: "POST", body: JSON.stringify({ action, ...extra }) });
   }
 
+  setLocalOnly(on: boolean, confirmed = false) {
+    return this.request<{ ok: boolean; local_only_mode: boolean }>("/api/v1/settings/local-only", {
+      method: "POST",
+      body: JSON.stringify({ on, confirmed }),
+    });
+  }
+
   setMode(mode: string, confirmed = false) {
     return this.request<{ ok: boolean; mode: string }>("/api/v1/settings/mode", {
       method: "POST",

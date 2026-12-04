@@ -128,7 +128,7 @@ class ImportJob(Files):
         self.assertEqual(model_import.status()["state"], "done", model_import.status())
         self.assertEqual(self.ollama.blobs[f"sha256:{sha}"], content)
         create = next(json.loads(body) for method, route, body in self.ollama.requests if route == "/api/create")
-        self.assertEqual(create["model"], f"imported/my-model:{sha[:8]}")
+        self.assertEqual(create["model"], f"imported/my-model:{sha[:12]}")
         self.assertEqual(create["files"], {"model.gguf": f"sha256:{sha}"})
         for forbidden in ("template", "system", "parameters", "modelfile", "adapters", "from", "messages"):
             self.assertNotIn(forbidden, create)
@@ -157,9 +157,9 @@ class ImportJob(Files):
         path = str(self.put())
         original = model_import._hash
 
-        def cancelling(target):
+        def cancelling(target, size, key):
             model_import.cancel()
-            return original(target)
+            return original(target, size, key)
 
         with mock.patch.object(model_import, "_hash", cancelling):
             model_import.start_gguf_import(path, confirmed=True, background=False)

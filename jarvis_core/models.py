@@ -19,7 +19,8 @@ from typing import Callable
 
 from ollama_runtime import request_keep_alive
 
-from . import cloud_compat, state
+from . import cloud_compat, state, strict_local
+from .strict_local import CloudNotAllowed
 
 ENDPOINT = "http://127.0.0.1:11436"
 MODELS = ("qwen3.5:9b", "qwen3.5:4b")
@@ -93,6 +94,7 @@ def claude_base_url(settings):
 
 def make_claude_engine(model):
     """Claude (Anthropic Messages API, official SDK) behind the same generate() contract OpenJarvis agents use."""
+    strict_local.guard("cloud_brain", "claude")  # also with a localhost proxy: it forwards to the cloud
     import anthropic
 
     from .secret_store import get_secret
@@ -164,6 +166,7 @@ def make_claude_engine(model):
                 return stream.get_final_message()
 
         def generate(self, messages, *, model, max_tokens=2048, tools=None, **_ignored):
+            strict_local.guard("cloud_brain", "claude")
             if state.paused():
                 raise RuntimeError("Jarvis is paused.")
             if model not in MESSAGES_MODELS or (MESSAGES_MODELS[model].get("proxy_only") and not base_url):
@@ -213,6 +216,7 @@ def make_claude_engine(model):
 def make_cloud_engine(model, provider=None):
     """The engine for a cloud model. `provider` names an OpenAI-compatible provider added by key (cloud_compat.py): their
     model ids can overlap, so the chosen provider (never the model id alone) decides where a request goes."""
+    strict_local.guard("cloud_brain", provider or "")
     if provider in cloud_compat.COMPAT:
         return cloud_compat.make_compat_engine(provider, model)
     if model in MESSAGES_MODELS:
@@ -234,6 +238,7 @@ def make_cloud_engine(model, provider=None):
             return name
 
         def generate(self, messages, *, model, **kwargs):
+            strict_local.guard("cloud_brain", "groq")
             if state.paused():
                 raise RuntimeError("Jarvis is paused.")
             if model not in GROQ_MODELS:
@@ -311,8 +316,21 @@ def local_weight_names(items):
 _turn_fallback = ContextVar("ollama_turn_fallback", default=None)
 
 
+def local_model_allowed(model):
+    """The two approved Fast models, the official catalog, the community catalog and the user's own imports. Whether a
+    non-official model may use tools is decided separately (model_trust)."""
+    if model in MODELS:
+        return True
+    from . import brain_profiles
+
+    return brain_profiles.local_model_allowed(model)
+
+
 def _ollama_model_for_turn(chosen, installed):
     from . import brain_fit, gpu
+
+    if chosen not in MODELS:
+        return chosen  # a profile's own model: no automatic swap to a smaller one
 
     request = state.current_request()
     previous = _turn_fallback.get()
@@ -354,20 +372,30 @@ def release_engine(engine):
         engine._client.close()
 
 
-def make_engine(model, profile="balanced"):
+def make_engine(model, profile="balanced", *, num_ctx=None, think=None, keep_alive=None):
+    """The shared local engine for a Performance profile. A brain profile's own context size, thinking or keep-alive
+    gets its own shared engine too (the values are validated to a few choices, so there are only a handful); every one
+    is shared and never closed after a turn."""
+    plain = num_ctx is None and not think and not keep_alive
+    key = profile if plain else (profile, num_ctx, bool(think), keep_alive)
+    if any(part == "cloud" or part.endswith("-cloud") for part in str(model).split(":")):
+        strict_local.guard("ollama_cloud_model", "ollama")  # an Ollama ":cloud" tag runs on Ollama's servers
     with _engines_lock:
-        engine = _engines.get(profile)
+        engine = _engines.get(key)
         if engine is None:
-            engine = _engines[profile] = _local_engine(profile)
+            engine = _engines[key] = (_local_engine(profile) if plain else
+                                      _local_engine(profile, num_ctx=num_ctx, think=think, keep_alive=keep_alive))
             engine.jarvis_shared = True  # never closed after a turn (assistant.release_engine)
     return engine
 
 
-def _local_engine(profile):
+def _local_engine(profile, num_ctx=None, think=None, keep_alive=None):
     import httpx
     from openjarvis.engine.ollama import OllamaEngine
 
-    settings = PROFILES[profile]
+    settings = dict(PROFILES[profile])
+    if num_ctx is not None:
+        settings["num_ctx"] = num_ctx
 
     class StreamingClient(httpx.Client):
         """Streams the reply when this request asked for it (Jarvis Desktop's chat, launch brief B5): the request
@@ -378,7 +406,7 @@ def _local_engine(profile):
             sink = getattr(request, "on_text", None)
             payload = kwargs.get("json")
             if url == "/api/chat" and isinstance(payload, dict) and payload.get("keep_alive") is None:
-                payload = {**payload, "keep_alive": request_keep_alive()}
+                payload = {**payload, "keep_alive": keep_alive or request_keep_alive()}
                 kwargs["json"] = payload
             if (sink is not None and url == "/api/chat" and isinstance(payload, dict) and not args
                     and payload.get("stream") is False and "format" not in payload):
@@ -396,7 +424,7 @@ def _local_engine(profile):
         def generate(self, messages, *, model, **kwargs):
             if state.paused():
                 raise RuntimeError("Jarvis is paused.")
-            if model not in MODELS:
+            if not local_model_allowed(model):
                 raise RuntimeError("Model is outside the local allowlist.")
             response = self._client.get("/api/tags")
             response.raise_for_status()
@@ -404,7 +432,7 @@ def _local_engine(profile):
             if model not in installed:
                 raise RuntimeError(f"Local model is unavailable: {model}")
             kwargs["num_ctx"] = settings["num_ctx"]
-            kwargs["think"] = False
+            kwargs["think"] = bool(think)
             if kwargs.get("tools"):
                 # Both the native template and the JSON fallback render the schemas as prompt text.
                 # Canonicalize a copy, including property maps supplied by approved MCP tools.
@@ -566,13 +594,10 @@ def catalog(settings):
     return out
 
 
-class CloudNotAllowed(RuntimeError):
-    pass
-
-
 def ensure_cloud_allowed(settings, everything):
-    """Raise unless a cloud engine may be built now: the cloud brain is on and, when it will see every request
-    (personal data), the user's consent is on record. Nothing falls back to anything silently."""
+    """Raise unless a cloud engine may be built now: strict local-only mode is off, the cloud brain is on and, when it
+    will see every request (personal data), the user's consent is on record. Nothing falls back to anything silently."""
+    strict_local.guard("cloud_brain", cloud_choice(settings)[0], settings)
     if not settings.get("cloud_brain"):
         raise CloudNotAllowed("The cloud brain is off; this request stays on the local brain.")
     consent = settings.get("cloud_consent") or {}

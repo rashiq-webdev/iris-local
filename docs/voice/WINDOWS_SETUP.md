@@ -1,5 +1,13 @@
 # Windows LiveKit PoC setup
 
+## One-step setup (recommended)
+
+Jarvis Live is optional. On Windows, either answer **Yes** to "Set up Jarvis Live (optional)?" at the end of the Jarvis installer (the default is No; silent installs never ask), or open **Settings > Voice > Jarvis Live** (or the optional step in first-run setup) and choose **Set up Jarvis Live**. Jarvis shows what it will download and the licences, asks you to confirm, then downloads the pinned LiveKit server (SHA-256 checked before unpacking), creates the separate voice environment with exact package pins, writes the config and tests that the server starts. **Remove** deletes only what setup created. Details: [LIVE_SETUP.md](LIVE_SETUP.md). Setup does not switch Jarvis Live on (the `jarvis_live` setting stays as it is).
+
+The manual steps below are the fallback, and the way to inspect an existing installation.
+
+## Manual setup (fallback)
+
 Run the manual PoC on the owner's PC, with the existing permission rules for host changes. Keep binaries, credentials, configs, and virtual environments under `%LOCALAPPDATA%\OpenJarvisLocal`.
 
 ## Verify the existing installation

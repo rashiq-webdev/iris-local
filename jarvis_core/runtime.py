@@ -4,7 +4,7 @@ import json
 import os
 import re
 
-from . import model_trust, models, state
+from . import model_trust, models, state, strict_local
 from .broker import Broker
 from .tooling import to_openjarvis
 
@@ -36,6 +36,8 @@ def cloud_ready(settings=None):
     from .secret_store import has_secret
 
     settings = settings or state.load_settings()
+    if strict_local.enabled(settings):
+        return False
     provider, _ = cloud_choice(settings)
     return (bool(settings.get("cloud_brain")) and has_secret(CLOUD_PROVIDERS[provider][1])
             and (provider not in models.cloud_compat.COMPAT or models.cloud_compat.is_ready(provider, settings)))
@@ -49,7 +51,7 @@ WEB_SEARCH = re.compile(r"^\s*(?:please\s+)?(?:search(?: the web)?(?: for)?|look
 
 def cloud_for_all(settings):
     """The user chose to let the cloud brain handle every request, personal ones included (cloud_scope "all")."""
-    if settings.get("cloud_scope") != "all" or not cloud_ready(settings):
+    if strict_local.enabled(settings) or settings.get("cloud_scope") != "all" or not cloud_ready(settings):
         return False
     if not models.consent_matches(settings):
         return False  # the consent was for another provider: this one only gets what the privacy guard allows
@@ -317,6 +319,11 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
 
     settings = state.load_settings()
     profile = profile or settings["performance_profile"]
+    from . import brain_profiles
+
+    active_profile = brain_profiles.active(settings)
+    if not deep and active_profile == "deep" and models.deep_brain_ready(settings):
+        deep = True  # the user's explicit choice: the deep profile maps to the Colibri deep brain when set up
 
     def vision_engine():  # screen analysis is always local
         return make_engine(model, profile), model
@@ -382,8 +389,15 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         # owner's normal brain choice and its privacy guard (2026-12-01: the local model couldn't finish screen tasks
         # like picking a Chrome profile; the owner turned the cloud brain on and asked Jarvis to do everything).
         brain = "local"
+    if brain == "cloud" and strict_local.enabled(settings):
+        strict_local.audit_block("cloud_brain", cloud_choice(settings)[0])
+        brain = "local"  # strict local-only mode: the request stays on this PC's brain
+    if brain != "deep" and not deep and active_profile == "reflex":
+        raise brain_profiles.ReflexOnly(brain_profiles.REFLEX_ANSWER)  # no language model at all, local or cloud
     ollama = False
+    selection = None
     if brain == "cloud":
+        strict_local.guard("cloud_brain", cloud_choice(settings)[0], settings)
         models.ensure_cloud_allowed(settings, everything=cloud_for_all(settings))  # v2 5.4: on, and consent if all
         provider, cloud_model = cloud_choice(settings, spoken)
         if provider in models.cloud_compat.COMPAT:   # added by key: the provider, not the model id, picks the endpoint
@@ -398,18 +412,28 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             context = cloud_context
     else:
         if deep:
+            # Known exception (docs/intelligence/COMMUNITY_MODELS.md): the Colibri deep brain keeps its tools because
+            # the owner configures that engine explicitly; the permission broker still checks every call.
             engine, run_model = models.make_colibri_engine(settings), settings["colibri_model"]
         elif models.local_provider(settings) == "llamacpp":  # the user's own llama.cpp server on this PC (v2 5.3)
             engine, run_model = models.make_llamacpp_engine(settings, profile), settings["llamacpp_model"]
+            # A llama.cpp server gives Jarvis no way to verify what it runs, so its model has no identity to test or
+            # grant: it passes the same trust gate as an Ollama model and is chat-only unless official (it is not).
+            if not model_trust.tools_allowed(model_trust.LLAMACPP_PREFIX + str(run_model)):
+                chosen = []
         else:
             # The everyday (Fast) model the user chose in Models (b03); an explicitly requested model still wins.
-            from .model_choice import everyday_model
-
+            engine_options = {}
+            max_tokens = PROFILES[profile]["max_tokens"]
             if model == MODELS[0]:
-                model = everyday_model(settings)
-            engine, run_model = make_engine(model, profile), model
+                selection = brain_profiles.resolve(active_profile, prompt=prompt, spoken=spoken, settings=settings,
+                                                   performance=profile)
+                model = selection.model
+                max_tokens = selection.max_tokens or max_tokens
+                engine_options = selection.engine_options(PROFILES[profile]["num_ctx"])
+            engine, run_model = make_engine(model, profile, **engine_options), model
             ollama = True
-            if not model_trust.tools_allowed(run_model):
+            if not model_trust.tools_allowed(run_model) or not brain_profiles.tools_in_catalog(run_model):
                 chosen = []  # an experimental model starts chat-only: it is never offered a tool (model_trust)
             # Selection (including priority, caps and skill grants) is complete before presentation.
             chosen = sorted(chosen, key=lambda tool: tool.name)
@@ -427,7 +451,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                                        ollama=ollama, now=datetime.now(state.IST), lean=lean)
     agent = JarvisAgent(
         engine, run_model, tools=[to_openjarvis(tool, broker) for tool in chosen], max_turns=MAX_TURNS,
-        temperature=0.3, max_tokens=PROFILES[profile]["max_tokens"] if brain == "local" else 2048,
+        temperature=0.3, max_tokens=(max_tokens if selection is not None else PROFILES[profile]["max_tokens"])
+        if brain == "local" else 2048,
         system_prompt=system, parallel_tools=False, before_tool_call=broker.before_tool_call,
     )
     if brain == "cloud":
@@ -437,12 +462,17 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         vendor = "Colibri" if deep else models.label_of(run_model, settings)[1]
         agent.jarvis_brain = {"brain": brain, "model": run_model, "label": run_model,
                               "provider": vendor}
+    if selection is not None:
+        agent.jarvis_brain["profile"] = selection.profile
     agent.jarvis_input = full_prompt
     agent.jarvis_brain["skills"] = [skill.name for skill in active_skills]
     agent.jarvis_system = system
     if active_skills:
         broker.emit("done", "skill: " + ", ".join(skill.name for skill in active_skills))
     details = {"model": run_model, "groups": groups, "skills": [skill.name for skill in active_skills]}
+    if selection is not None:
+        details["profile"] = selection.profile
+        details["profile_reason"] = selection.reason
     if brain == "local" and not deep and ollama and not chosen and model_trust.is_experimental(run_model):
         details["trust"] = model_trust.CHAT_ONLY
     if ollama and lean and not active_skills:

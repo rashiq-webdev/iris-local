@@ -8,7 +8,7 @@ import sys
 
 import re
 
-from jarvis_core import conversation, models, runtime, state, taint
+from jarvis_core import brain_profiles, conversation, models, runtime, state, taint
 from jarvis_core.tools_system import disk_space as disk, gpu  # noqa: F401 - used by the dashboard
 
 ROOT = state.ROOT
@@ -156,11 +156,17 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                 prior = history[-1]  # "continue" / "try again" keeps the previous task's tools and brain
     if _prior is not None:  # an automatic retry: the same tools, and a local task stays local (v2 M19)
         prior = _prior
-    agent, engine, broker, groups = runtime.build(prompt, model, channel, confirmer=confirmer, mode=mode,
-                                                  language=language, observer=observer, context=context,
-                                                  cloud_context=cloud_context, prior=prior, last_brain=last_brain,
-                                                  spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
-                                                  **({"local_only": local_only} if local_only else {}))
+    try:
+        agent, engine, broker, groups = runtime.build(prompt, model, channel, confirmer=confirmer, mode=mode,
+                                                      language=language, observer=observer, context=context,
+                                                      cloud_context=cloud_context, prior=prior, last_brain=last_brain,
+                                                      spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
+                                                      **({"local_only": local_only} if local_only else {}))
+    except brain_profiles.ReflexOnly as only:  # the Reflex profile is active: fixed commands only
+        if info is not None:
+            info.update({"brain": "local", "model": "reflex", "label": "reflex", "provider": "Jarvis",
+                         "unfinished": False})
+        return str(only), [], ["reflex"]
     # Only the user's own words may name destinations for data (v2 2.10, see jarvis_core/taint.py); a retry also
     # carries on knowing what untrusted content the request already read (its prompt quotes that output).
     broker.request_text = _task or prompt

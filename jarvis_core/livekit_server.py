@@ -595,11 +595,13 @@ def warm_up():
     def brain():
         import urllib.request
 
-        from . import models
-        from .model_choice import everyday_model
+        from . import brain_profiles, models
 
-        body = json.dumps({"model": everyday_model(state.load_settings()), "prompt": "", "stream": False,
-                           "keep_alive": "10m"}).encode()
+        # The model a spoken turn will use: the voice profile (the everyday model unless it was changed).
+        settings = state.load_settings()
+        chosen = brain_profiles.resolve(settings=settings, spoken=True)
+        body = json.dumps({"model": chosen.model or brain_profiles.default_model("balanced", settings),
+                           "prompt": "", "stream": False, "keep_alive": chosen.keep_alive or "10m"}).encode()
         request = urllib.request.Request(models.ENDPOINT + "/api/generate", data=body, method="POST",
                                          headers={"Content-Type": "application/json"})
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=120) as reply:

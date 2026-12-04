@@ -29,6 +29,7 @@ object ConnectSync {
         val reply = Jarvis.call("/app/connect-info", deviceKey = key, timeoutMs = 15_000)
         if (reply.status != 200) return
         val info = JSONObject(reply.body)
+        LocalOnly.learnFrom(context, reply.body)  // strict local-only mode: only an explicit true/false changes it
         val lan = info.optJSONObject("lan")
         val vpn = info.optJSONObject("vpn")?.let { PcAddress.vpnBase(it.optString("domain"), it.optInt("port")) }
         val base = Jarvis.base

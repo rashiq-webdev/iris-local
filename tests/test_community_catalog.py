@@ -72,6 +72,14 @@ class CommunityCatalogRules(unittest.TestCase):
         with self.assertRaises(cc.CommunityCatalogError):
             cc.validate(catalog(entry(), entry(id="other")))
 
+    def test_rejects_a_collision_with_the_official_catalog(self):
+        official = model_catalog.models()[0]
+        official_tag = official["engines"]["ollama"]["tag"]
+        with self.assertRaises(cc.CommunityCatalogError):
+            cc.validate(catalog(entry(ollama_tag=official_tag)))
+        with self.assertRaises(cc.CommunityCatalogError):
+            cc.validate(catalog(entry(id=official["id"])))
+
     def test_describe_shows_everything_the_screen_needs_and_grants_nothing(self):
         shown = cc.describe(entry())
         for key in ("base_model", "publisher", "modification", "license", "download_gb", "engines",

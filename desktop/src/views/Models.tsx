@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { DeepBrainStatus, ModelInfo } from "../types";
 import { confirmAsk } from "../ui/ask";
+import BrainProfiles from "./BrainProfiles";
 import ModelChoice from "./ModelChoice";
 
 /** The AI Hub's "Brains" tab (2026-12-02: the separate Models page was folded into the AI Hub; its hardware advice and
@@ -66,6 +67,7 @@ export default function Models({ client }: { client: JarvisClient }) {
     <div className="hub-brains">
       {note && <p className="error">{note}</p>}
       <ModelChoice client={client} models={models} onLoad={() => void refresh()} />
+      <BrainProfiles client={client} />
       <section className="card">
         <h2>In memory now</h2>
         {!models ? <p className="muted">Loading…</p> : models.error ? <p className="error">{models.error}</p> : (

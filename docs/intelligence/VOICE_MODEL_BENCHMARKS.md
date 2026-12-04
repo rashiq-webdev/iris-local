@@ -23,10 +23,49 @@ The 9B row is from the first run, before the warm-up prompt was added (its first
 delay, so its mean is slightly pessimistic). The tool-call test has four easy cases: passing it is a minimum check,
 not proof of reliable tool use. End-to-end voice latency, accuracy and interruption handling are not measured yet.
 
-## Planned measurements (not done)
+## Voice Brain comparison (2026-12-04)
 
-Candidates: Qwen3.5 2B, Qwen3.5 4B, Gemma 4 E2B, Gemma 4 E4B, against Qwen3.5 9B. For each: first-token latency,
-end-to-end voice latency, English and Tamil accuracy, structured tool-call accuracy, graphics memory, CPU use, and
-interruption handling. Also whether a smaller model lets Tamil Whisper and the voice stay on the GPU.
+Real measurements on the developer PC (RTX 4070 Laptop 8 GB, 32 GB RAM, Ollama, 4,096-token context, thinking off),
+produced by `scripts/voice_brain_benchmark.py` (results file: `%LOCALAPPDATA%\OpenJarvisLocal\benchmarks\voice_brain.json`).
 
-Each candidate needs a download (1.3–6.6 GB) and the owner's approval before it is fetched.
+| Model | First token | Tokens/s | Graphics memory | Tool-call test (v2, 12 cases) | English questions | Tamil questions |
+|---|---|---|---|---|---|---|
+| Qwen3.5 2B | 0.11 s | 87 | 2.18 GB | 10/12 | 7/8 | 5/8 |
+| Qwen3.5 4B | 0.13 s | 66 | 2.87 GB | 12/12 | 8/8 | 7/8 |
+| Qwen3.5 9B | 0.15 s | 41 | 5.16 GB | 11/12 | 8/8 | 7/8 |
+
+Questions are eight short fixed factual and arithmetic questions per language, asked with Jarvis's spoken-turn system
+prompt; an answer counts when it contains an expected word. Eight questions is a small sample: one miss moves a result.
+
+Real Jarvis Live calls (`scripts/jarvis_live_call_test.py`: a spoken question into a fresh room, time from the end of the
+speech to the first reply audio; one uncounted warm-up call first; the everyday model setting was switched per model and
+restored afterwards):
+
+| Model | English median (3 calls) | Tamil | Graphics memory used on the whole GPU during Live (with Whisper and Kokoro loaded) |
+|---|---|---|---|
+| Qwen3.5 4B | 2.18 s (1.84-2.35) | 1 of 3 calls answered, 1.47 s | 5.9 GB |
+| Qwen3.5 9B | 1.79 s (1.77-1.85) | 0 of 3 calls answered | 6.4 GB |
+| Qwen3.5 2B | not measured: it cannot be chosen as the everyday model yet | | |
+
+**Tamil end-to-end could not be measured.** In 5 of 6 Tamil calls Jarvis's speech recognition returned an empty
+transcript (the server audit shows `chars: 0` after the recogniser ran), so no turn started. The question audio is
+Jarvis's own Tamil text-to-speech played into the room, so this may be a harness artefact (the recogniser not reading
+synthetic Tamil) rather than a fault with real Tamil speech; it is independent of which model is used. Tamil accuracy
+above is text-level (the model answering Tamil text), which does not include recognition. Real Tamil speech through the
+phone has still to be checked by a person.
+
+**Reading the evidence.** The 4B matched the 9B on accuracy (English 8/8, Tamil 7/8), passed all 12 tool-call cases
+(the 9B passed 11 and missed one safety case, the 2B missed two), and needs 2.3 GB less graphics memory, which leaves room
+for the voices and a larger Tamil recogniser. The 9B was 0.4 s faster to the first reply sound in the English calls
+(three calls each, so this is not conclusive; the 4B decodes faster, so the gap probably comes from elsewhere in the
+pipeline). The 2B is the fastest and smallest but missed more questions and tool cases and is not recommended for voice.
+
+**Decision.** The Voice profile default is Qwen3.5 4B (best tool reliability and accuracy per gigabyte, English reply
+about 2 s). Qwen3.5 9B stays the Balanced/everyday model. Re-run this script after any change to the voice pipeline, and
+add the 2B and Tamil end-to-end rows when they can be measured.
+
+**Verified after deployment (2026-12-04, 15:57).** With the Auto profile active, three real English Jarvis Live calls on the deployed build were answered by `qwen3.5:4b` under the Voice profile (the audit log records profile `voice`, reason "This is a spoken conversation"): 2.05 s, 1.91 s and 2.47 s from the end of the question to the first reply sound, and all three replies were correct (Paris, 132, Mercury).
+
+## Not measured yet
+
+Gemma 4 E2B and E4B (each needs a download and the owner's approval), CPU use, and interruption handling.

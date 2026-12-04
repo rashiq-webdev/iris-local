@@ -8,6 +8,7 @@ import Tabs, { useRememberedTab } from "../ui/Tabs";
 import About from "./About";
 import Appearance from "./Appearance";
 import Keys from "./Keys";
+import LiveSetup from "./LiveSetup";
 import VoiceLock from "./VoiceLock";
 
 const SETTINGS_TABS = [
@@ -138,6 +139,22 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
                 ))}
               </div>
             </section>
+            <section className="card">
+              <SectionTitle icon="shield">Privacy</SectionTitle>
+              <label className="option toggle settings-switch">
+                <input type="checkbox" checked={report.local_only_mode === true}
+                  onChange={async (event) => {
+                    const on = event.target.checked;
+                    const confirmed = on || await confirmAsk(
+                      "Turn off strict local-only mode? Cloud brains and cloud voices may be used again.",
+                      { title: "Strict local-only mode", action: "Turn off" },
+                    );
+                    if (confirmed) void run(() => client.setLocalOnly(on, !on), on ? "Strict local-only mode is on." : "Strict local-only mode is off.");
+                  }}
+                />
+                <span><strong>Strict local-only mode</strong><span className="muted small"> Nothing you say, type or show leaves this PC for a cloud AI or speech service: cloud brains, cloud voices and sending to Claude Code or Codex are all refused, and your phone follows. Jarvis says &ldquo;Local-only mode is on: this stays on your PC.&rdquo; Web searches you ask for still use the internet. Turning it off needs this PC.</span></span>
+              </label>
+            </section>
           </div>
           <div className="settings-column">
             <Keys client={client} />
@@ -218,6 +235,7 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
 
         <div className="tab-content settings-sections" hidden={activeTab !== "voice"}>
           <VoiceLock client={client} />
+          <div className="card"><LiveSetup client={client} /></div>
           <section className="card">
             <SectionTitle icon="voice">Voice</SectionTitle>
             <label className="option toggle settings-switch">

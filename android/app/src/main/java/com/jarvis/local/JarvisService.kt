@@ -200,7 +200,10 @@ class JarvisService : Service() {
                     direct = PhoneActions(this) { summary -> askApproval(summary) }.run(decision)
                 }
             }
-            direct ?: PhoneBrain(this, confirm = { summary -> askApproval(summary) },
+            // Strict local-only mode: a request the on-phone model didn't handle goes to the PC's local brain, never
+            // to the phone's cloud brain (PhoneBrain refuses on its own as well).
+            direct ?: if (LocalOnly.sendToPcInstead(LocalOnly.isOn(this), false, false)) askPc(request, gen)
+            else PhoneBrain(this, confirm = { summary -> askApproval(summary) },
                 progress = { step -> if (gen == cancelGen) overlay.show(status = "$step…", working = true) },
                 stopped = { gen != cancelGen }).ask(request)
         } ?: return null

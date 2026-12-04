@@ -26,7 +26,7 @@ export const COMMUNITY: CommunityView = {
     item({ id: "qwen3-abliterated-8b", name: "Qwen3 Abliterated 8B", category: "abliterated",
       modification: "abliterated", publisher: "huihui-ai" }),
     item({ id: "dolphin3-8b", name: "Dolphin 3 8B", category: "uncensored", modification: "uncensored-finetune",
-      installed: true, checks: allPassed }),
+      installed: true, checks: allPassed, digest: "d01ph1n3b1d" }),
     item({ id: "r1-distill-14b-ft", name: "R1 Distill 14B Fine-tune", category: "reasoning", download_gb: 9,
       installed: true, active: true, checks: { ...allPassed, cancellation: "untested", session_isolation: "failed" } }),
   ],

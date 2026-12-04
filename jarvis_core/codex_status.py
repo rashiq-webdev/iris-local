@@ -206,6 +206,9 @@ def codex_executable():
 
 def send(thread, message):
     """Queue a message for an existing Codex session and resume it (`codex queue --resume`)."""
+    from . import strict_local
+
+    strict_local.guard("external_ai", "codex")
     import re
     import subprocess
 

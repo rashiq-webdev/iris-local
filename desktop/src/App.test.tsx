@@ -32,7 +32,17 @@ vi.mock("./api", () => {
   return { ApiError, JarvisClient };
 });
 
-import App, { MODEL_STEP_DONE } from "./App";
+const live = { flags: { setup_live: false }, request: null as null | (() => void) };
+vi.mock("./liveSetup", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./liveSetup")>()),
+  launchFlags: async () => ({ ...live.flags }),
+  onSetupLiveRequest: (callback: () => void) => {
+    live.request = callback;
+    return () => { live.request = null; };
+  },
+}));
+
+import App, { LIVE_STEP_DONE, MODEL_STEP_DONE } from "./App";
 
 async function start() {
   render(<App />);
@@ -52,6 +62,8 @@ describe("the app shell", () => {
     status.pending = null;
     status.claude_approvals = [];
     link.connected = true;
+    live.flags = { setup_live: false };
+    live.request = null;
   });
   afterEach(() => cleanup());
 
@@ -123,10 +135,35 @@ describe("the app shell", () => {
     expect(screen.getByRole("heading", { name: "Choose your AI model" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toContain("Checking this PC");
     go("Skip for now");
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
     expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");
+    // Then the optional Jarvis Live step, which Skip also ends.
+    expect(screen.getByRole("heading", { name: /Jarvis Live/ })).toBeTruthy();
+    go("Skip for now");
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(window.localStorage.getItem(LIVE_STEP_DONE)).toBe("done");
     cleanup();
     await start();
     expect(screen.queryByRole("heading", { name: "Choose your AI model" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: /Jarvis Live/ })).toBeNull();
+  });
+
+  it("does not show the Jarvis Live step to someone who already finished the first run", async () => {
+    await start();
+    expect(screen.queryByRole("heading", { name: /Jarvis Live/ })).toBeNull();
+  });
+
+  it("opens the Jarvis Live step when the installer's --setup-live flag is set", async () => {
+    live.flags = { setup_live: true };
+    await start();
+    expect(screen.getByRole("heading", { name: /Jarvis Live/ })).toBeTruthy();
+    go("Skip for now");
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("opens the Jarvis Live step when the app is launched again with --setup-live", async () => {
+    await start();
+    expect(screen.queryByRole("heading", { name: /Jarvis Live/ })).toBeNull();
+    await act(async () => live.request?.());
+    expect(screen.getByRole("heading", { name: /Jarvis Live/ })).toBeTruthy();
   });
 });

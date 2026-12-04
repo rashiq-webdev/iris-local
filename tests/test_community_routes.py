@@ -57,12 +57,12 @@ class CommunityRouteTests(SignedIn):
         self.installed = {TAG: DIGEST}
         refused = self.post("/trust", model=TAG, action="grant")
         self.assertGreaterEqual(refused.status_code, 400)
-        confirmed = self.post("/trust", model=TAG, action="grant", confirmed=True)
+        confirmed = self.post("/trust", model=TAG, action="grant", confirmed=True, digest=DIGEST)
         self.assertEqual(confirmed.status_code, 400)
         self.assertIn("not enough evidence", confirmed.text)
         for check in model_trust.REQUIRED_CHECKS:
             model_trust.record_evidence(TAG, DIGEST, check, True, "unit-test")
-        granted = self.post("/trust", model=TAG, action="grant", confirmed=True)
+        granted = self.post("/trust", model=TAG, action="grant", confirmed=True, digest=DIGEST)
         self.assertEqual(granted.status_code, 200, granted.text)
         self.assertEqual(granted.json()["level"], model_trust.TOOLS)
         revoked = self.post("/trust", model=TAG, action="revoke")

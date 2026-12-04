@@ -187,7 +187,8 @@ def _cloud_status(settings_now):
         options += [{"id": m, "label": MESSAGES_MODELS[m]["label"], "vendor": MESSAGES_MODELS[m]["vendor"]}
                     for m in messages_model_options(settings_now)]
     label, vendor = brain_label(provider, model)
-    return {"on": bool(settings_now.get("cloud_brain")), "provider": provider, "model": model, "label": label,
+    return {"on": bool(settings_now.get("cloud_brain")) and not settings_now.get("local_only_mode"),
+            "local_only_mode": bool(settings_now.get("local_only_mode")), "provider": provider, "model": model, "label": label,
             "vendor": vendor, "current": "groq" if provider == "groq" else model, "options": options,
             "key": bool(options), "scope": settings_now.get("cloud_scope", "safe")}
 
@@ -871,7 +872,7 @@ def build_app(*, manage_displays=False):
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, mic, speak, live_voice, live_page, live_relay, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, mic, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
     from jarvis_server import extended_display
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
@@ -879,7 +880,7 @@ def build_app(*, manage_displays=False):
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[cors], lifespan=extended_display.lifespan if manage_displays else None, routes=[
         *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
-        *live_voice.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
+        *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
         Route("/push/key", push.push_key), Route("/push/subscribe", push.push_subscribe, methods=["POST"]),

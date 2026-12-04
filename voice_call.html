@@ -958,6 +958,7 @@ function render(live) {
     } catch (_) {}
   }
   cloudState = live.cloud || {};
+  window.strictLocalOnly = live.local_only_mode === true;
   cloudOn = Boolean(cloudState.on); cloudKey = Boolean(cloudState.key);
   $("brainBtn").textContent = !cloudOn ? "Brain: Local" : `Brain: ☁ ${cloudState.label}`;
   $("brainBtn").setAttribute("aria-pressed", String(cloudOn));
@@ -1440,8 +1441,15 @@ async function play(b64) {
 }
 function speakLocal(text) {
   if (!("speechSynthesis" in window) || !text) return false;
-  speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
+  if (window.strictLocalOnly) {  // strict local-only mode: only an on-device voice; some browser voices are online
+    const local = speechSynthesis.getVoices().filter((v) => v.localService);
+    const lang = (document.documentElement.lang || "en").slice(0, 2).toLowerCase();
+    const voice = local.find((v) => v.lang.toLowerCase().startsWith(lang)) || local[0];
+    if (!voice) return false;
+    u.voice = voice;
+  }
+  speechSynthesis.cancel();
   u.onstart = () => { speaking = true; }; u.onend = u.onerror = () => { speaking = false; };
   speechSynthesis.speak(u); return true;
 }

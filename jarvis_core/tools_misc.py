@@ -215,6 +215,9 @@ def _queue(row, message):
 
 def open_claude_code_window(folder=""):
     """Open a visible PowerShell window running Claude Code in a folder, for the user to use or answer prompts."""
+    from . import strict_local
+
+    strict_local.guard("external_ai", "claude_code")
     target = Path(folder) if folder else Path(session_home(find_claude_session("")["session_id"]))
     target = target.resolve()
     if not target.is_dir() or str(target).startswith("\\\\"):
@@ -288,6 +291,9 @@ def claude_terminal_type(row, message, wanted=""):
     the tab with exactly this session's title, the one screen lock, checked before every key, Enter only once the
     message shows in the prompt box). Refused while Claude shows a question there (its option numbers would pick
     answers). `wanted` is no longer used to find the tab: it matched tabs by loose words (v2 3.5, B7)."""
+    from . import strict_local
+
+    strict_local.guard("external_ai", "claude_code")
     from . import claude_tab
     from .agent_prompts import parse, parse_choice
 
@@ -328,6 +334,9 @@ def claude_app_has(row):
 def claude_app_type(row, message):
     """Open this session in the Claude desktop app, type the message into its Prompt box and press Enter, like the
     user would at the PC. Only ever the app's own Prompt box: Jarvis still never types into terminals."""
+    from . import strict_local
+
+    strict_local.guard("external_ai", "claude_code")
     from pywinauto.keyboard import send_keys
 
     from . import tools_desktop as desk
@@ -404,6 +413,9 @@ def _task_folder(folder):
 
 def claude_code_start(task, folder="jarvis"):
     """Start a new background Claude Code session working on a task in a project folder."""
+    from . import strict_local
+
+    strict_local.guard("external_ai", "claude_code")
     target = _task_folder(folder)
     if not folder_trusted(target):
         return {"ok": False, "folder": str(target), "error": (
@@ -442,6 +454,9 @@ def claude_code_send(message, session="", idle_action=""):
     Idle session: the user chooses idle_action "wait" (same session, delivered at its next reply) or "copy"
     (start a background copy now with the full conversation). Without a choice nothing is sent.
     """
+    from . import strict_local
+
+    strict_local.guard("external_ai", "claude_code")
     row = find_claude_session(session)
     if row["state"] != "needs_you" and claude_terminal_tab(row, session):
         return claude_terminal_type(row, message, session)  # its tab in the Claude app: type it there, now

@@ -502,6 +502,9 @@ def gemini_wav(text):
     """Google Gemini TTS (online; the user's choice for Tamil and English, 2026-11-22). Only the reply text is sent."""
     import base64
 
+    from . import strict_local
+
+    strict_local.guard("cloud_speech", "gemini")  # before anything is imported or read: no text leaves the PC
     import httpx
 
     from .secret_store import get_secret
@@ -572,6 +575,12 @@ def synthesize(text, language="en", local=False):
     """Speak a reply: returns WAV bytes (mono 16-bit PCM), or b"" when nothing is worth saying.
     local=True uses this PC's voice even when Gemini's is chosen (it starts in ~0.7 s; Gemini's takes ~4 s)."""
     language = "ta" if language == "ta" or (language == "auto" and TAMIL_SCRIPT.search(text or "")) else "en"
+    if not local and state.load_settings().get("tamil_voice" if language == "ta" else "english_voice") == "gemini":
+        from . import strict_local
+
+        if strict_local.enabled():  # strict local-only mode: this PC's own voice speaks; nothing is sent to Google
+            strict_local.audit_block("cloud_speech", "gemini")
+            local = True
     if not local and state.load_settings().get("tamil_voice" if language == "ta" else "english_voice") == "gemini":
         spoken = clean_for_speech(text, language, spell_numbers=False)
         if not spoken:

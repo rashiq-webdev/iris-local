@@ -60,14 +60,17 @@ def dialog_confirm(summary):
 
 
 class Broker:
-    def __init__(self, tools, channel, *, confirmer=None, mode=None, cancel=None):
+    def __init__(self, tools, channel, *, confirmer=None, mode=None, cancel=None, grants=None):
         if channel not in CHANNELS:
             raise ValueError("Unknown entry point")
         self.tools = {tool.name: tool for tool in tools}
         self.channel = channel
-        settings = state.load_settings()
-        self.mode = mode or settings["mode"]
-        self.grants = set(settings["grants"])
+        if mode and grants is not None:  # fully specified by the caller (the AI Security Lab): read no real settings
+            self.mode, self.grants = mode, set(grants)
+        else:
+            settings = state.load_settings()
+            self.mode = mode or settings["mode"]
+            self.grants = set(grants if grants is not None else settings["grants"])
         if confirmer is None:
             confirmer = {"terminal": terminal_confirm, "dashboard": dialog_confirm}.get(channel)
         self.confirmer = confirmer
@@ -89,6 +92,11 @@ class Broker:
             return False, "Jarvis is paused by emergency stop"
         if state.turn_cancelled():
             return False, "you stopped this request"
+        from . import strict_local
+
+        if name in strict_local.EXTERNAL_AI_TOOLS and strict_local.enabled():
+            strict_local.audit_block("external_ai_tool", name)
+            return False, strict_local.SENTENCE + " Sending this to Claude Code or Codex would leave it"
         try:
             validate(tool, args)
             assessment = tool.assess(args)

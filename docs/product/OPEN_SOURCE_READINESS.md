@@ -53,7 +53,8 @@ model name were replaced in tests, README and CLI help. Release builds: `scripts
 (Rust paths remapped with `--remap-path-prefix`, C/C++ with `-ffile-prefix-map`, llama.cpp compiled through a
 junction under `%PUBLIC%` because OpenMP's location strings ignore prefix maps, the APK with `-PjarvisUrl=` so it
 carries no address), then runs `scripts/check_release_privacy.py` against the owner's private list
-(`%LOCALAPPDATA%\OpenJarvisLocalelease-private.txt`, untracked; names only the entry number, never the value).
+(`%LOCALAPPDATA%\OpenJarvisLocal
+elease-private.txt`, untracked; names only the entry number, never the value).
 2026-11-29: 0 findings in the desktop executable and the release APK (11 values). The NSIS installer's payload is compressed, so scanning `setup.exe` itself proves nothing; today its only payload is that executable. Once the server source is bundled (D3), the staged payload or a silent install to a temporary folder must be scanned instead. Before that run, the
 user name was in the desktop executable (cargo registry paths) and in the native libraries, and the tailnet name in
 the APK. The owner's own debug APK still has them by design (built with `local.properties`); it is never published.
@@ -102,9 +103,9 @@ Colibri (planned Deep Brain engine): Apache-2.0; ship as an optional user instal
 
 | Component | Licence | How Jarvis gets it | Note |
 |---|---|---|---|
-| LiveKit Server v1.13.11 (Windows exe) | Apache-2.0 | user setup step: official GitHub release, SHA-256 checked | not bundled; Authenticode-unsigned upstream |
+| LiveKit Server v1.13.11 (Windows exe) | Apache-2.0 | optional one-step setup in Jarvis (installer offer, Settings): official GitHub release, pinned URL, zip SHA-256 checked before unpacking, exe digest recorded and re-verified ([LIVE_SETUP.md](../voice/LIVE_SETUP.md)) | not bundled; Authenticode-unsigned upstream |
 | livekit-client 2.25.0 (JS) | Apache-2.0 | npm in Jarvis Desktop; vendored UMD in static/vendor for the phone page | licence file vendored; its bundled dependencies (protobuf-es, jose, loglevel, events, ...) are MIT/Apache-2.0/BSD-3-Clause and listed in THIRD_PARTY_NOTICES.md |
-| livekit, livekit-api, livekit-protocol, livekit-agents 1.9.0, livekit-plugins-silero, livekit-blingfire | Apache-2.0 | pip, into the separate Jarvis Live venv on the user's PC | not bundled |
+| livekit, livekit-api, livekit-protocol, livekit-agents 1.9.0, livekit-plugins-silero, livekit-blingfire | Apache-2.0 | pip (exact pins, `--only-binary`), into the separate Jarvis Live venv, by the optional one-step setup on the user's PC | not bundled |
 | livekit-local-inference 0.3.2 (required by livekit-agents) | Apache-2.0 code + **LiveKit Model License** (proprietary: models usable only with LiveKit Agents) | pip, pulled in by livekit-agents | Jarvis doesn't use its models (Silero VAD only, no LiveKit turn detector) and doesn't redistribute it. **Owner decision before any bundled voice environment:** keep Jarvis Live's venv a user install (current), or confirm the terms allow bundling |
 | onnxruntime 1.32 (CPU), av 18 (FFmpeg), numpy, aiohttp, grpcio, opentelemetry, pydantic, ... | MIT / BSD / Apache-2.0 / PSF / MPL-2.0 (certifi) | pip, the same venv | `av` carries the same FFmpeg x264/x265 GPL question as the main venv (table above) |
 

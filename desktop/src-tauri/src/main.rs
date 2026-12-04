@@ -13,12 +13,33 @@
 mod setup;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+
+/// Set when Jarvis Desktop is started with --setup-live (the installer's optional "Set up Jarvis Live" answer, or a
+/// second launch). The page asks for it with `launch_flags` once it is ready, so a flag that arrives before the page
+/// is listening is not lost.
+static SETUP_LIVE: AtomicBool = AtomicBool::new(false);
+
+fn wants_setup_live<I: IntoIterator<Item = String>>(args: I) -> bool {
+    args.into_iter().any(|arg| arg == "--setup-live")
+}
+
+#[derive(serde::Serialize)]
+struct LaunchFlags {
+    setup_live: bool,
+}
+
+/// The one-shot launch flags for the page: asking clears them.
+#[tauri::command]
+fn launch_flags() -> LaunchFlags {
+    LaunchFlags { setup_live: SETUP_LIVE.swap(false, Ordering::SeqCst) }
+}
 
 fn data_folder() -> Result<PathBuf, String> {
     let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
@@ -174,7 +195,13 @@ fn main() {
     let quick_ask_id = quick_ask.id();
     tauri::Builder::default()
         // First: a second launch only brings this window forward.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, args, _cwd| {
+            if wants_setup_live(args) {
+                SETUP_LIVE.store(true, Ordering::SeqCst);
+                let _ = app.emit("jarvis-open-live-setup", ());
+            }
+            show(app)
+        }))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
@@ -209,14 +236,17 @@ fn main() {
             if let Err(error) = app.global_shortcut().register(quick_ask) {
                 eprintln!("Could not register Ctrl+Alt+J: {error}");
             }
-            if std::env::args().any(|arg| arg == "--minimized") {
+            if wants_setup_live(std::env::args()) {
+                SETUP_LIVE.store(true, Ordering::SeqCst);
+            }
+            if std::env::args().any(|arg| arg == "--minimized") && !SETUP_LIVE.load(Ordering::SeqCst) {
                 if let Some(window) = app.get_webview_window("main") {
                     let _ = window.hide(); // started at sign-in: wait in the tray
                 }
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, setup::setup_state, setup::run_setup])
+        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, setup::setup_state, setup::run_setup])
         .build(tauri::generate_context!())
         .expect("Jarvis Desktop failed to start")
         .run(|_, event| {
@@ -226,4 +256,17 @@ fn main() {
                 }
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wants_setup_live;
+
+    #[test]
+    fn only_the_exact_flag_asks_for_live_setup() {
+        let args = |list: &[&str]| list.iter().map(|item| item.to_string()).collect::<Vec<_>>();
+        assert!(wants_setup_live(args(&["jarvis-desktop.exe", "--setup-live"])));
+        assert!(!wants_setup_live(args(&["jarvis-desktop.exe", "--minimized"])));
+        assert!(!wants_setup_live(args(&["jarvis-desktop.exe", "--setup-live-now"])));
+    }
 }

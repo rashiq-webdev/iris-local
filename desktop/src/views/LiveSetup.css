@@ -1,0 +1,11 @@
+.live-setup h2 { display: flex; align-items: center; gap: .6rem; }
+.live-plan { margin: 1rem 0; }
+.live-plan ul { margin: .4rem 0 .9rem 1.1rem; padding: 0; }
+.live-parts { list-style: none; margin: 1rem 0; padding: 0; display: grid; gap: .45rem; }
+.live-parts li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .4rem; }
+.live-progress { margin: 1rem 0; }
+.live-progress ol { margin: .7rem 0 0 1.1rem; padding: 0; }
+.live-progress li[data-state="running"] { color: var(--accent); }
+.live-progress li[data-state="done"] { color: var(--ok); }
+.live-progress li[data-state="failed"] { color: var(--danger); }
+.live-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }

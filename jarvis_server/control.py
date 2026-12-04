@@ -105,6 +105,8 @@ async def control(request):
         from jarvis_core import cloud_compat
 
         target = str(data.get("target", ""))
+        if target != "local" and state.load_settings().get("local_only_mode"):
+            return JSONResponse({"error": "Local-only mode is on: this stays on your PC."}, status_code=409)
         if target == "local":
             state.save_settings({"cloud_brain": False})
             srv.record_step("done", "brain: local only")
@@ -142,6 +144,8 @@ async def control(request):
             return JSONResponse({"ok": True, "cloud": True})
         return JSONResponse({"error": "That brain isn't available (no key or proxy)."}, status_code=409)
     if action in ("brain_cloud", "brain_claude", "brain_local"):
+        if action != "brain_local" and state.load_settings().get("local_only_mode"):
+            return JSONResponse({"error": "Local-only mode is on: this stays on your PC."}, status_code=409)
         if action == "brain_local":
             state.save_settings({"cloud_brain": False})
             srv.record_step("done", "brain: local only")

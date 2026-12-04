@@ -103,6 +103,7 @@ export interface Status {
   claude_approvals?: AgentPrompt[];
   codex?: CodexSession[];
   cloud?: { on: boolean; label?: string; vendor?: string };
+  local_only_mode?: boolean;
   pc?: { system?: SystemOverview; active_window?: { title: string; app: string } | null } | null;
   build?: string;
 }
@@ -261,6 +262,8 @@ export interface BrainOption {
 
 export interface SecurityReport {
   mode: string;
+  /** Strict local-only mode (nothing goes to a cloud AI or speech service). */
+  local_only_mode?: boolean;
   modes: string[];
   grants: string[];
   grantable: string[];

@@ -21,7 +21,7 @@ Rules for a direct action (all enforced here, audited with the caller):
 from dataclasses import dataclass
 from typing import Callable
 
-from . import state
+from . import state, strict_local
 
 
 @dataclass(frozen=True)
@@ -30,11 +30,14 @@ class Rule:
     confirm: bool | Callable[[dict], bool] = False
     while_paused: bool | Callable[[dict], bool] = False
     in_safe_mode: bool = True
-    this_pc_only: bool = False
+    this_pc_only: bool | Callable[[dict], bool] = False
     capability: str | Callable[[dict], str | None] | None = None  # the device grant this action uses
 
     def needs_capability(self, data):
         return self.capability(data) if callable(self.capability) else self.capability
+
+    def needs_this_pc(self, data):
+        return bool(self.this_pc_only(data) if callable(self.this_pc_only) else self.this_pc_only)
 
     def needs_confirm(self, data):
         return self.confirm(data) if callable(self.confirm) else self.confirm
@@ -90,6 +93,12 @@ ACTIONS = {
     "settings.mode": Rule(confirm=lambda data: data.get("mode") == "advanced", this_pc_only=True,
                           while_paused=lambda data: data.get("mode") == "safe"),
     "settings.grants": Rule(this_pc_only=True, while_paused=lambda data: not data.get("adds")),
+    # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): turning it ON only reduces what Jarvis can do, so this PC
+    # or a paired phone with the assistant grant may, even while paused. Turning it OFF: this PC only, confirmed,
+    # and not while paused.
+    "settings.local_only": Rule(this_pc_only=lambda data: data.get("on") is not True,
+                                confirm=lambda data: data.get("on") is not True,
+                                while_paused=lambda data: data.get("on") is True, capability="assistant"),
     "settings.roots": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     # The user's own API keys and Claude endpoint (public launch: nothing of the owner's ships). Only from this PC;
     # while paused, keys can only be removed.
@@ -111,8 +120,16 @@ ACTIONS = {
                           while_paused=lambda data: data.get("action") in ("inspect_gguf", "cancel", "remove")),
     # The AI Security Lab loads a model and runs synthetic tests (GPU time, no real tools): this PC only.
     "models.lab": Rule(this_pc_only=True, in_safe_mode=False, while_paused=lambda data: data.get("action") == "cancel"),
+    # Choosing which model each brain profile uses, and which profile is active: this PC only, never in safe mode.
+    # (It never grants tools: that stays with models.trust.)
+    "models.brains": Rule(this_pc_only=True, in_safe_mode=False),
     "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "grant",
                          in_safe_mode=False, while_paused=lambda data: data.get("action") == "revoke"),
+    # Setting up or removing Jarvis Live (downloads the LiveKit server and Python packages): this PC only, confirmed,
+    # never in safe mode. Cancelling is always allowed.
+    "live.setup": Rule(this_pc_only=True, in_safe_mode=False,
+                       confirm=lambda data: data.get("action") in ("start", "remove"),
+                       while_paused=lambda data: data.get("action") == "cancel"),
     # Keyboard/mouse sharing (C11): started only on this PC, never in safe mode; stopping is always allowed.
     "connect.input.start": Rule(this_pc_only=True, in_safe_mode=False),
     "connect.input.ready": Rule(in_safe_mode=False, capability="input_share"),
@@ -210,7 +227,8 @@ ROUTES = {
     "/api/v1/dev/processes/{name}/stop": "dev.stop",
     "/api/v1/tasks/{task_id}/cancel": "task.cancel", "/api/v1/tasks/{task_id}/answer": "task.answer",
     "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
-    "/api/v1/settings/roots": "settings.roots", "/api/v1/settings/keys": "settings.keys",
+    "/api/v1/settings/roots": "settings.roots",
+    "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/keys": "settings.keys",
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
@@ -218,12 +236,14 @@ ROUTES = {
     "/api/v1/ai-hub/benchmark": "models.benchmark",
     "/api/v1/ai-hub/community/select": "models.select", "/api/v1/ai-hub/community/trust": "models.trust",
     "/api/v1/ai-hub/import": "models.import", "/api/v1/ai-hub/lab": "models.lab",
+    "/api/v1/ai-hub/brains": "models.brains",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",
     "/api/v1/connect/extended-display/stop": "connect.extended_display.stop",
     "/api/v1/connect/audio/settings": "connect.audio.settings",
     "/api/v1/connect/mic/settings": "connect.mic.settings",
+    "/api/v1/live/setup": "live.setup",
     "/api/v1/live/session": "live.session", "/api/v1/live/tts/cancel": "request.stop",
     "/api/v1/live/chat": "assistant", "/api/v1/live/chat/stop": "request.stop",
     # Speech for the Live agent: their own owner check (this PC's desktop session or the agent's local token).
@@ -263,10 +283,13 @@ def authorize(action, data=None, caller=None, *, quiet=False):
     caller = caller or Caller()
     reason = None
     capability = rule.needs_capability(data)
-    if rule.this_pc_only and not caller.this_pc:
+    if rule.needs_this_pc(data) and not caller.this_pc:
         reason = ("This setting can only be changed on the PC itself (Jarvis Desktop or the HUD there).", 403)
     elif capability and caller.device and not _granted(caller.device, capability):
         reason = (f"This device isn't allowed to: {_label(capability)}. Change it in Jarvis Desktop > Devices.", 403)
+    elif action in strict_local.EXTERNAL_AI_ACTIONS and strict_local.enabled():
+        reason = (strict_local.SENTENCE + " Sending to Claude Code or Codex would leave this PC.", 403)
+        strict_local.audit_block("external_ai_action", action)
     elif state.paused() and not rule.allowed_paused(data):
         reason = ("Jarvis is paused. Tap Resume first.", 409)
     elif not rule.in_safe_mode and state.load_settings().get("mode") == "safe":

@@ -123,7 +123,7 @@ it("Allow tools needs all checks passed and a confirmation; Revoke needs none", 
   await act(async () => { fireEvent.click(allow); });
   expect(vi.mocked(confirmAsk).mock.calls[0][0]).toMatch(/permission broker still checks every action/);
   expect(vi.mocked(confirmAsk).mock.calls[0][0]).toMatch(/revoke this at any time/);
-  expect(posts(request, "/community/trust")).toEqual([{ model: "dolphin3-8b", action: "grant", confirmed: true }]);
+  expect(posts(request, "/community/trust")).toEqual([{ model: "dolphin3-8b", action: "grant", confirmed: true, digest: "d01ph1n3b1d" }]);
 
   cleanup();
   const level = structuredClone(COMMUNITY);

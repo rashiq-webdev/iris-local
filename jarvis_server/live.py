@@ -44,7 +44,7 @@ def snapshot():
     return {**snapshot, "paused": state.paused(), "mode": settings_now["mode"], "build": srv.page_build(),
                          "microphone_muted": state.microphone_muted(), "notifications": notices,
                          "claude_code": claude_code, "claude_approvals": srv.claude_approvals(), "codex": srv.CODEX["rows"], "locked": srv.pc_locked(), "unlock_ready": srv._unlock_ready(), "auto_sign_in": srv.AUTO_SIGN_IN.exists(), "switch": srv._switch_info(), "screen_account": srv.screen_account(), "wake_word": bool(settings_now.get("wake_word")), "keep_awake": srv.keep_awake().status(),
-                         "cloud": srv._cloud_status(settings_now),
+                         "cloud": srv._cloud_status(settings_now), "local_only_mode": bool(settings_now.get("local_only_mode")),
                          "pc": srv._metrics["data"],
                          "pc_age_seconds": round(time.monotonic() - srv._metrics["time"]) if srv._metrics["time"] else None}
 

@@ -19,7 +19,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from . import state
+from . import state, strict_local
 
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$")
 # OpenRouter ids are "vendor/model" with an optional ":variant" (":free"), so any such id is accepted there.
@@ -301,6 +301,7 @@ def make_compat_engine(provider_id, model, settings=None, *, transport=None, res
 
     from .secret_store import get_secret
 
+    strict_local.guard("cloud_brain", provider_id)
     provider = COMPAT[provider_id]
     settings = settings if settings is not None else state.load_settings()
     key = get_secret(provider.secret)
@@ -348,6 +349,7 @@ def make_compat_engine(provider_id, model, settings=None, *, transport=None, res
             yield  # pragma: no cover
 
         def generate(self, messages, *, model, **kwargs):
+            strict_local.guard("cloud_brain", provider_id)
             if state.paused():
                 raise RuntimeError("Jarvis is paused.")
             if not model_allowed(provider, model, settings):

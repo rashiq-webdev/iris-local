@@ -3,6 +3,7 @@ import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
 import { runSetup, setupState, type SetupState } from "./setup";
+import { launchFlags, onSetupLiveRequest } from "./liveSetup";
 import Overview from "./views/Overview";
 import Chat from "./views/Chat";
 import Tasks from "./views/Tasks";
@@ -23,6 +24,17 @@ const LiveCall = lazy(() => import("./views/LiveCall"));
 /** Set once the first-run "Choose your AI model" step was finished or skipped. */
 export const MODEL_STEP_DONE = "jarvis.onboarding.model-step";
 
+/** Set once the optional first-run "Jarvis Live" step was finished or skipped. */
+export const LIVE_STEP_DONE = "jarvis.onboarding.live-step";
+
+function liveStepDone() {
+  try {
+    return window.localStorage.getItem(LIVE_STEP_DONE) === "done";
+  } catch {
+    return false;
+  }
+}
+
 function modelStepDone() {
   try {
     return window.localStorage.getItem(MODEL_STEP_DONE) === "done";
@@ -42,6 +54,20 @@ export default function App() {
   const [liveCallGeneration, setLiveCallGeneration] = useState(0);
   const [version, setVersion] = useState("");
   const [chooseModel, setChooseModel] = useState(() => !modelStepDone());
+
+  // The optional Jarvis Live step: part of the first run only (an existing user finds it in Settings), or opened by
+  // the installer's --setup-live flag.
+  const [showLive, setShowLive] = useState(() => !modelStepDone() && !liveStepDone());
+  const [pendingLive, setPendingLive] = useState(false);
+
+  function finishLiveStep() {
+    try {
+      window.localStorage.setItem(LIVE_STEP_DONE, "done");
+    } catch {
+      // Without storage the step simply shows again next time; it never blocks.
+    }
+    setShowLive(false);
+  }
 
   function finishModelStep(next?: "ai-hub") {
     try {
@@ -100,6 +126,23 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    let alive = true;
+    void launchFlags().then((flags) => { if (alive && flags?.setup_live) setPendingLive(true); });
+    const stop = onSetupLiveRequest(() => {
+      void launchFlags();  // clears the flag; the event itself is the request
+      setPendingLive(true);
+    });
+    return () => { alive = false; stop(); };
+  }, []);
+
+  useEffect(() => {
+    if (ready && pendingLive) {
+      setShowLive(true);
+      setPendingLive(false);
+    }
+  }, [ready, pendingLive]);
+
+  useEffect(() => {
     if (!ready) return;
     return client.events(setStatus, setConnected);
   }, [ready, client]);
@@ -124,6 +167,7 @@ export default function App() {
 
   if (!ready) return <Onboarding checks={checks} onRetry={() => void start()} setup={setup} onSetup={(onLine, options) => runSetup(onLine, options)} />;
   if (chooseModel) return <Onboarding checks={checks} onRetry={() => void start()} chooseModel={{ client, onDone: finishModelStep }} />;
+  if (showLive) return <Onboarding checks={checks} onRetry={() => void start()} liveSetup={{ client, onDone: finishLiveStep }} />;
 
   return (
     <div className="shell">

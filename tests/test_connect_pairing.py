@@ -220,7 +220,7 @@ class RouteTests(IsolatedState):
     def test_connect_info_tells_the_app_its_key_state_and_no_lan_while_off(self):
         key = app_devices.register("Phone")
         info = self.phone.get("/app/connect-info", headers={"X-Jarvis-Device": key})
-        self.assertEqual(info.json(), {"identity": "none", "lan": None})
+        self.assertEqual(info.json(), {"identity": "none", "local_only_mode": False, "lan": None})
         self.assertEqual(self.phone.get("/app/connect-info").status_code, 401)
 
     def test_offer_and_accept_a_key(self):

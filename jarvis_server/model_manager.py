@@ -6,7 +6,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from jarvis_core import (
-    community_catalog, gpu, hardware, model_bench, model_catalog, model_choice, model_downloads, model_import,
+    brain_profiles, community_catalog, gpu, hardware, model_bench, model_catalog, model_choice, model_downloads, model_import,
     model_measure, model_trust, models, recommend, security_lab, state, tools_misc,
 )
 
@@ -333,8 +333,11 @@ def _installed_community():
             and not item.get("remote_model") and not item.get("remote_host")}
 
 
-def _community_view():
-    """The Community Models list: each entry as the screen shows it, plus what this PC knows about it."""
+def _community_view(full=True):
+    """The Community Models list: each entry as the screen shows it, plus what this PC knows about it.
+
+    full=False (a phone or browser, not this PC): the imports list is minimal (id, kind, name, installed, active,
+    level) with no file name, architecture, sizes, warnings, digests or import job."""
     installed = _installed_community()
     selected = model_choice.everyday_model(state.load_settings())
     items = []
@@ -348,18 +351,28 @@ def _community_view():
             level=model_trust.level(tag, digest) if digest else model_trust.CHAT_ONLY,
             checks=model_trust.evidence(tag, digest) if digest else None,
         )
+        if full:
+            view["digest"] = digest or None  # the build the owner reviews; granting tools must send it back
         items.append(view)
     imports = []
     for record in model_import.records():
         tag = record["tag"]
         digest = installed.get(tag)
+        level = model_trust.level(tag, digest) if digest else model_trust.CHAT_ONLY
+        if not full:
+            imports.append({"id": record["id"], "kind": record["kind"], "name": record.get("name"),
+                            "installed": tag in installed, "active": selected == tag, "level": level})
+            continue
         imports.append(dict(
             record, experimental=True, installed=tag in installed, active=selected == tag, starts_in="chat-only",
-            level=model_trust.level(tag, digest) if digest else model_trust.CHAT_ONLY,
+            level=level, digest=digest or None,
             checks=model_trust.evidence(tag, digest) if digest else None,
             may_download_automatically=False))
-    return {"models": items, "imports": imports, "import_job": model_import.status(), "selected": selected,
+    view = {"models": items, "imports": imports, "selected": selected,
             "required_checks": list(model_trust.REQUIRED_CHECKS)}
+    if full:
+        view["import_job"] = model_import.status()
+    return view
 
 
 async def community(request):
@@ -367,8 +380,10 @@ async def community(request):
     # what is active); choosing a model still needs the "models" grant, and tools can only be allowed on this PC.
     if not web.authorized(request):
         return web.denied()
+    who = web.caller(request)
+    full = bool(who.this_pc and web.transport(request) == "local")
     try:
-        return JSONResponse(await run_in_threadpool(_community_view))
+        return JSONResponse(await run_in_threadpool(_community_view, full))
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
         return _error("Couldn't read the local Ollama models.", 502)
 
@@ -399,6 +414,9 @@ def _community_trust(body):
     digest = _installed_community().get(tag)
     if not digest:
         raise ValueError("Install this model before enabling tools for it.")
+    reviewed = body.get("digest")
+    if not isinstance(reviewed, str) or not reviewed or reviewed != digest:
+        raise ValueError("The model changed since you looked at it; review it again.")
     try:
         model_trust.grant(tag, digest, confirmed_by_user=body.get("confirmed") is True)
     except model_trust.TrustError as error:
@@ -481,7 +499,62 @@ async def community_trust(request):
     return await _mutation(request, "models.trust", _community_trust)
 
 
+def _brains_view():
+    try:
+        installed = brain_profiles.installed_tags(fresh=True)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError):
+        installed = None
+    view = brain_profiles.view(installed)
+    view["installed"] = sorted(installed) if installed is not None else []
+    view["ollama_ok"] = installed is not None
+    return view
+
+
+async def brains(request):
+    # Like the Hub itself: signed in; a paired phone with the assistant grant may read. Changing needs this PC.
+    if not web.authorized(request):
+        return web.denied()
+    return JSONResponse(await run_in_threadpool(_brains_view))
+
+
+def _brains_change(body):
+    action = body.get("action")
+    profile = body.get("profile")
+    if not isinstance(profile, str):
+        raise ValueError("Choose a brain profile.")
+    if action not in ("set", "activate", "reset"):
+        raise ValueError("Choose Set, Activate or Reset.")
+    try:
+        installed = brain_profiles.installed_tags(fresh=True)
+    except (httpx.HTTPError, KeyError, TypeError, ValueError) as error:
+        raise ValueError("Couldn't read the local Ollama models.") from error
+    try:
+        if action == "set":
+            if profile == "auto":
+                raise brain_profiles.BrainProfileError("Auto is a router: choose Activate to use it.")
+            brain_profiles.set_profile(profile, body.get("config"), installed=installed)
+        elif action == "activate":
+            brain_profiles.activate(profile, installed=installed)
+        else:
+            if profile == "auto":
+                raise brain_profiles.BrainProfileError("Auto has nothing to reset.")
+            brain_profiles.reset(profile)
+    except brain_profiles.BrainProfileError as error:
+        raise ValueError(str(error)) from error
+    state.audit("brains", action, {"profile": profile})
+    view = brain_profiles.view(installed)
+    view["installed"] = sorted(installed)
+    view["ollama_ok"] = True
+    return view
+
+
+async def brains_change(request):
+    return await _mutation(request, "models.brains", _brains_change)
+
+
 ROUTES = [
+    Route("/api/v1/ai-hub/brains", web.needs("assistant", brains), methods=["GET"]),
+    Route("/api/v1/ai-hub/brains", brains_change, methods=["POST"]),
     Route("/api/v1/ai-hub/community", web.needs("assistant", community), methods=["GET"]),
     Route("/api/v1/ai-hub/community/select", community_select, methods=["POST"]),
     Route("/api/v1/ai-hub/community/trust", community_trust, methods=["POST"]),

@@ -110,17 +110,23 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
      */
     fun ask(request: String): String {
         val device = Jarvis.deviceKey(context)
+        // Strict local-only mode (LocalOnly.kt): learn the PC's current setting, and refuse every cloud path before
+        // any client is built or any key is read. The stored value is kept when the PC can't be asked.
+        val strict = LocalOnly.refresh(context, device)
+        if (LocalOnly.choosePath(strict, pcUp = false, hasGoogleKey = false, hasPhoneKey = false) ==
+            LocalOnly.BrainPath.REFUSED) return LocalOnly.SENTENCE
         // Not over the VPN: the Claude relay's client can't sign each request with the device key, which the VPN needs
         // (the PC's Google key and the phone's own key below still work there).
         val pcUp = device != null && !PcAddress.isVpnUrl(Jarvis.base) &&
             try { Jarvis.call("/", timeoutMs = 3_000).status in 200..499 } catch (_: Exception) { false }
-        if (pcUp) return askClaude(request, AnthropicOkHttpClient.builder()
+        val path = LocalOnly.choosePath(false, pcUp, Secrets.has(context, Secrets.GOOGLE), Secrets.hasApiKey(context))
+        if (path == LocalOnly.BrainPath.PC_CLAUDE) return askClaude(request, AnthropicOkHttpClient.builder()
             .baseUrl(Jarvis.base + "/brain")
             .apiKey("via-pc")  // not a key: the PC adds its own Claude access
             .putHeader("X-Jarvis-Device", device!!)
             .build())
-        Secrets.get(context, Secrets.GOOGLE)?.let { return askGemini(request, it) }
-        Secrets.apiKey(context)?.let { return askClaude(request, AnthropicOkHttpClient.builder().apiKey(it).build()) }
+        if (path == LocalOnly.BrainPath.GEMINI) Secrets.get(context, Secrets.GOOGLE)?.let { return askGemini(request, it) }
+        if (path != LocalOnly.BrainPath.NONE) Secrets.apiKey(context)?.let { return askClaude(request, AnthropicOkHttpClient.builder().apiKey(it).build()) }
         return "I can't reach your PC, and no Google key is saved on the phone yet. In Jarvis phone mode, tap Use the PC's Google key while the PC is on."
     }
 
@@ -171,6 +177,11 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             return "That took too many steps, so I stopped. Tell me what to do next."
         } catch (error: AnthropicServiceException) {
             synchronized(history) { history.clear() }  // a bad history would make every later turn fail too
+            // The PC turned strict local-only mode on (its relay answers 403 with the sentence). The message text is the
+            // SDK's, so a 403 also asks the PC itself, which is authoritative; the stored value is kept if it can't say.
+            if (LocalOnly.isRefusal(error.message)) LocalOnly.learn(context, true)
+            else if (error.statusCode() == 403) LocalOnly.refresh(context, Jarvis.deviceKey(context))
+            if (LocalOnly.isOn(context)) return LocalOnly.SENTENCE
             return "Claude couldn't answer: ${error.message?.take(120)}"
         } catch (error: Exception) {
             return "I couldn't reach Claude: ${error.message?.take(120)}"

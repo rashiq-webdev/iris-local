@@ -154,6 +154,20 @@ def validate(catalog):
             if tag in tags:
                 _fail(f"duplicate Ollama tag {tag!r}")
             tags.add(tag)
+    _reject_official_collisions(ids, tags)
+
+
+def _reject_official_collisions(ids, tags):
+    """A community entry must not reuse an official id or Ollama tag: official tags are trusted by name (the owner
+    installs them from the Ollama library), so a colliding community entry would inherit that trust."""
+    from . import model_catalog
+
+    for official in model_catalog.models():
+        if official["id"] in ids:
+            _fail(f"id {official['id']!r} collides with the official catalog")
+        official_tag = official["engines"].get("ollama", {}).get("tag")
+        if official_tag in tags:
+            _fail(f"Ollama tag {official_tag!r} collides with the official catalog")
 
 
 @lru_cache(maxsize=8)

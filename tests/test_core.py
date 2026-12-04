@@ -73,7 +73,10 @@ class IsolatedState(unittest.TestCase):
                    # Never look at the real running Claude Code sessions from a test.
                    mock.patch.object(tools_misc, "live_claude_sessions", return_value=None),
                    # The same results plugged in or not: battery behaviour has its own tests (test_power_battery).
-                   mock.patch.object(power, "on_battery", return_value=False)]
+                   mock.patch.object(power, "on_battery", return_value=False),
+                   # Brain profiles never probe the real PC or the real Ollama from a test (they have their own tests).
+                   mock.patch("jarvis_core.brain_profiles.pc_fits_balanced", return_value=True),
+                   mock.patch("jarvis_core.brain_profiles._installed_or_none", return_value=None)]
         real = Path(self.REAL_ROOT)
         for module, attr, value in real_data_paths(real):  # the rest of the real data folder, moved too
             if not (module is state and attr in ("ROOT", "SETTINGS", "AUDIT")):
