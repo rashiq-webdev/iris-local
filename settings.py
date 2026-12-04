@@ -75,6 +75,72 @@ def maintenance_command(args):
     return 0
 
 
+def vpn_command(args, parser):
+    """The private-VPN connection (jarvis_core/connect_vpn.py): off by default; status prints the effective
+    configuration (no secrets: the certificate key file is only checked to exist)."""
+    from jarvis_core import connect_vpn
+
+    if args.vpn_action == "set":
+        change = {}
+        if args.bind is not None:
+            if not connect_vpn.private_ipv4(args.bind):
+                parser.error("--bind must be this PC's private VPN address (for example 10.77.0.2), never 0.0.0.0")
+            change["connect_vpn_bind"] = connect_vpn.private_ipv4(args.bind)
+        if args.port is not None:
+            if not 1 <= args.port <= 65535 or args.port == connect_vpn.MAIN_PORT:
+                parser.error("--port must be 1-65535 and not Jarvis's own port")
+            change["connect_vpn_port"] = args.port
+        if args.domain is not None:
+            if not connect_vpn.clean_domain(args.domain):
+                parser.error("--domain must be a DNS name such as host.duckdns.org")
+            change["connect_vpn_domain"] = connect_vpn.clean_domain(args.domain)
+        if args.cert_dir is not None:
+            folder = Path(args.cert_dir).expanduser()
+            if not folder.is_absolute():
+                parser.error("--cert-dir must be a full path")
+            change["connect_vpn_cert_dir"] = str(folder)
+        if args.peer:
+            peers = [connect_vpn.private_ipv4(item) for item in args.peer]
+            if not all(peers):
+                parser.error("--peer must be a private address of the phone on the VPN (for example 10.77.0.3)")
+            change["connect_vpn_peers"] = list(dict.fromkeys(peers))
+        if args.live_address is not None:
+            if args.live_address and not (ipaddress_private(args.live_address)):
+                parser.error("--live-address must be this PC's private VPN address, or '' to clear it")
+            change["live_address"] = args.live_address
+        if change:
+            state.save_settings(change)
+    elif args.vpn_action in ("on", "off"):
+        if args.vpn_action == "on":
+            config = connect_vpn.settings()
+            problem = config["problems"][0] if config["problems"] else connect_vpn.check_cert(config)[0]
+            if problem:
+                print(f"Not turned on: {problem}")
+                print(json.dumps(vpn_summary(), indent=2))
+                return 1
+        state.save_settings({"connect_vpn_enabled": args.vpn_action == "on"})
+    print(json.dumps(vpn_summary(), indent=2))
+    print("The VPN listener follows this within about 15 seconds while Jarvis is running (no restart). "
+          "A changed --live-address (Jarvis Live / LiveKit) needs a Jarvis restart. "
+          "Tailscale and the home network are not affected.")
+    return 0
+
+
+def ipaddress_private(value):
+    from jarvis_core import connect_vpn
+
+    return bool(connect_vpn.private_ipv4(value))
+
+
+def vpn_summary():
+    from jarvis_core import connect_vpn, livekit_server
+
+    info = connect_vpn.status()
+    info.pop("running", None)  # that is the running server's state; this process only reads the settings
+    info["live_address"] = livekit_server.live_address()
+    return info
+
+
 def memory_command(args):
     """Local memory (v2 7.3). Only this command line adds folders or picks the embedding model."""
     from jarvis_core import memory
@@ -230,6 +296,16 @@ def main():
     mcp_cmd.add_argument("rest", nargs="*", help="add: the command and its arguments; risk: <tool> <risk>")
     mcp_cmd.add_argument("--secret", action="append", default=[],
                          help="ENV_VAR=secret-name: give the server a key stored in Windows Credential Manager")
+    vpn_cmd = commands.add_parser("vpn", help="The private VPN connection (off by default): status, on, off, or set "
+                                  "--bind --port --domain --cert-dir --peer --live-address")
+    vpn_cmd.add_argument("vpn_action", choices=("status", "on", "off", "set"))
+    vpn_cmd.add_argument("--bind", help="this PC's VPN address to listen on (default 10.77.0.2)")
+    vpn_cmd.add_argument("--port", type=int, help="the HTTPS port (default 443)")
+    vpn_cmd.add_argument("--domain", help="the VPN name on the certificate (host.duckdns.org)")
+    vpn_cmd.add_argument("--cert-dir", help="the folder with <domain>.crt and <domain>.key")
+    vpn_cmd.add_argument("--peer", action="append", help="a phone's VPN address that may connect (repeat; "
+                         "default 10.77.0.3)")
+    vpn_cmd.add_argument("--live-address", help="also run Jarvis Live (LiveKit) on this VPN address; '' clears it")
     commands.add_parser("audit").add_argument("--limit", type=int, default=30)
     commands.add_parser("cloud").add_argument("switch", choices=("on", "off"))
     commands.add_parser("codex-hook", help="Approve Codex prompts from your phone: on adds Jarvis's hook to "
@@ -267,6 +343,8 @@ def main():
                         "'direct' = api.anthropic.com").add_argument("url")
     args = parser.parse_args()
     settings = state.load_settings()
+    if args.action == "vpn":
+        return vpn_command(args, parser)
     if args.action == "cloud":
         from jarvis_core.runtime import CLOUD_PROVIDERS, cloud_choice
         from jarvis_core.secret_store import has_secret

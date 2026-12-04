@@ -44,7 +44,8 @@ class Tokens(unittest.TestCase):
 class Lifecycle(unittest.TestCase):
     def test_prepare_preserves_credentials_and_sets_private_files(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(lk, "_owner_sid", return_value="S-1-5-21-1"), \
-                patch.object(lk, "_run") as run, patch.object(lk, "node_ip", return_value="100.64.1.2"):
+                patch.object(lk, "_run") as run, patch.object(lk, "node_ip", return_value="100.64.1.2"), \
+                patch.object(lk, "live_address", return_value=""):  # never the real settings
             folder = Path(tmp)
             first = lk.prepare(folder)
             self.assertEqual(lk.prepare(folder), first)

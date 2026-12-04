@@ -31,7 +31,9 @@ DEFAULTS = {
     "speech_rate": 0,
     "cloud_brain": False,  # optional Groq brain; off unless the user turns it on
     "cloud_model": "openai/gpt-oss-120b",
-    "cloud_provider": "groq",  # groq | claude (Claude Haiku 5.5)
+    "cloud_provider": "groq",  # groq | claude (Claude Haiku 5.5) | an OpenAI-compatible provider added by key (cloud_compat.py)
+    "cloud_models": {},  # provider -> the model chosen for it (OpenAI-compatible providers added by key)
+    "custom_endpoint": {},  # {"base_url", "model", "tools"}: the user's own https OpenAI-compatible endpoint (its key is in Credential Manager)
     "claude_base_url": "",  # empty = api.anthropic.com; or a local Anthropic-compatible proxy
     "claude_model": "claude-haiku-5-5",
     # The local brain: "ollama" (default) or "llamacpp" (a llama.cpp server on this PC, v2 5.3).

@@ -1,4 +1,4 @@
-import type { HubModel, HubView, Purpose } from "../aiHub";
+import type { Benchmark, HubModel, HubView, Purpose } from "../aiHub";
 
 const modelDir = "C:\\Users\\you\\.ollama\\models";
 const hardware: HubView["hardware"] = {
@@ -45,6 +45,36 @@ const hardware: HubView["hardware"] = {
   loaded: ["qwen3.5:9b"], errors: [],
 };
 
+const measuredAt = "2026-12-02T13:10:07+00:00";
+const oldTestAt = "2026-12-01T14:00:00+00:00";
+const benchmarks: Record<string, Benchmark> = {
+  "qwen3.5-9b": {
+    tag: "qwen3.5:9b", digest: hardware.models.find(m => m.name === "qwen3.5:9b")!.digest, at: measuredAt,
+    bench: {
+      first_token_s: 0.092, tokens_per_s: 81.25, total_s: 3.638, cold_load_s: 10.108,
+      vram_gb: 2.18, ram_gb: 0, num_ctx: 4096, was_loaded: false, at: measuredAt,
+      prompts: [{
+        prompt: "english", first_token_s: 0.088, tokens_per_s: 80.87, total_s: 0.88,
+        reply_preview: "Hello! How can I help?",
+      }],
+    },
+    tool_test: {
+      passes: 4, total: 4, score: 1, passed: true, at: measuredAt, version: 2,
+      by_category: { routing: [2, 2], language: [1, 1], arguments: [1, 1] },
+      cases: [
+        { case: "time", passed: true, category: "routing" },
+        { case: "weather", passed: true, category: "routing" },
+        { case: "language", passed: true, category: "language" },
+        { case: "volume", passed: true, category: "arguments" },
+      ],
+    },
+  },
+  "qwen3.5-2b": {
+    tag: "qwen3.5:2b", digest: hardware.models.find(m => m.name === "qwen3.5:2b")!.digest, at: oldTestAt,
+    tool_test: { passes: 4, total: 4, score: 1, passed: true, at: oldTestAt },
+  },
+};
+
 const apache = {
   name: "Apache-2.0", url: "https://www.apache.org/licenses/LICENSE-2.0",
   commercial: true, restrictions: "",
@@ -58,6 +88,7 @@ interface Sample {
   purposes: Purpose[]; recommended: Purpose[]; reason: string;
   placement?: HubModel["fit"]["placement"]; fitClass?: HubModel["fit"]["class"];
   notes?: string; quant?: string; active?: number; license?: HubModel["license"];
+  toolsVerified?: boolean;
 }
 
 function sample(s: Sample): HubModel {
@@ -65,8 +96,9 @@ function sample(s: Sample): HubModel {
   const coder = family === "qwen2.5-coder";
   const installed = hardware.models.some(m => m.name === s.tag);
   const loaded = hardware.loaded.includes(s.tag);
+  const id = s.tag.replace(":", "-");
   return {
-    id: s.tag.replace(":", "-"), name: s.name, family,
+    id, name: s.name, family,
     publisher: family === "gemma4" ? "Google DeepMind" : family === "gpt-oss" ? "OpenAI" : "Qwen (Alibaba)",
     params_b: s.params, active_params_b: s.active ?? null, moe: s.active != null,
     engines: { ollama: { tag: s.tag, quantization: s.quant ?? "Q4_K_M", download_gb: s.download } },
@@ -75,6 +107,7 @@ function sample(s: Sample): HubModel {
     capabilities: { tools: true, reasoning: !coder, vision: !coder && family !== "gpt-oss", coding: coder },
     license: s.license ?? apache, purposes: s.purposes, recommended_for: s.recommended,
     notes: s.notes ?? "", installed, loaded,
+    benchmark: benchmarks[id] ?? null, tools_verified: s.toolsVerified ?? false,
     fit: {
       class: s.fitClass ?? "compatible", placement: s.placement === undefined ? "gpu" : s.placement,
       context_tokens: 4096, need_gb: s.need, estimate: !loaded, measured: loaded,
@@ -94,6 +127,7 @@ export const HUB: HubView = {
       "Ollama verifies each layer's sha256 when it downloads.",
   },
   hardware, reflex_only: false,
+  benchmarks,
   models: [
     sample({
       tag: "qwen3.5:0.8b", name: "Qwen3.5 0.8B", params: 0.75, download: 1.3,
@@ -112,6 +146,7 @@ export const HUB: HubView = {
       tag: "qwen3.5:9b", name: "Qwen3.5 9B", params: 8.95, download: 6.6, need: 5.16,
       purposes: ["voice", "balanced"], recommended: ["voice", "balanced"], reason: gpuReason("5.2"),
       notes: "Jarvis's default everyday and Jarvis Live model (tested with tools on an 8 GB RTX 4070).",
+      toolsVerified: true,
     }),
     sample({
       tag: "gemma4:26b", name: "Gemma 4 26B (MoE)", params: 25.2, active: 3.8, download: 19, need: 18.1,

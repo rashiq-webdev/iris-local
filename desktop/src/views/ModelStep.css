@@ -1,0 +1,21 @@
+.card.wide.onboarding-model { width: min(880px, 100%); }
+.ms-step { display: grid; gap: .9rem; min-width: 0; }
+.ms-step h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.015em; }
+.ms-step p { margin: 0; line-height: 1.5; }
+.ms-pc { font-size: .9rem; color: var(--muted); overflow-wrap: anywhere; }
+.ms-pc strong { color: var(--text); }
+.ms-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .75rem; }
+.ms-option { display: grid; gap: .6rem; cursor: pointer; transition: border-color var(--motion); }
+.ms-option:hover { border-color: var(--line-strong); }
+.ms-option[data-checked="true"] { border-color: var(--accent); background: var(--panel-2); }
+.ms-option:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ms-name { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.ms-name input { accent-color: var(--accent); margin: 0; flex: none; }
+.ms-facts { display: grid; gap: .3rem; font-size: .8rem; color: var(--muted); }
+.ms-reflex { font-size: .88rem; color: var(--text); border-color: var(--warn); }
+.ms-progress { display: grid; gap: .5rem; }
+.ms-progress small { color: var(--muted); font-size: .8rem; }
+.ms-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.ms-advanced-body { display: grid; gap: 1rem; margin-top: .8rem; }
+.ms-advanced-body .hub-label { margin: 0 0 .5rem; color: var(--muted); font-size: .69rem; text-transform: uppercase; letter-spacing: .055em; font-weight: 600; }
+@media (max-width: 520px) { .ms-actions button { flex: 1 1 100%; } }

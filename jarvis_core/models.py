@@ -19,7 +19,7 @@ from typing import Callable
 
 from ollama_runtime import request_keep_alive
 
-from . import state
+from . import cloud_compat, state
 
 ENDPOINT = "http://127.0.0.1:11436"
 MODELS = ("qwen3.5:9b", "qwen3.5:4b")
@@ -41,7 +41,9 @@ MESSAGES_MODELS = {
 }
 GROQ_MODELS = ("openai/gpt-oss-120b", "openai/gpt-oss-20b")
 CLOUD_MODELS = (*GROQ_MODELS, *MESSAGES_MODELS)
-CLOUD_PROVIDERS = {"groq": ("Groq", "groq"), "claude": ("Claude", "anthropic")}  # provider -> (label, secret name)
+# provider -> (label, secret name). The OpenAI-compatible providers added by key (cloud_compat.py) are listed too.
+CLOUD_PROVIDERS = {"groq": ("Groq", "groq"), "claude": ("Claude", "anthropic"),
+                   **{provider.id: (provider.label, provider.secret) for provider in cloud_compat.COMPAT.values()}}
 
 
 def messages_model_options(settings):
@@ -56,6 +58,8 @@ def cloud_choice(settings, spoken=False):
         options = messages_model_options(settings)
         model = (spoken and settings.get("voice_claude_model")) or settings.get("claude_model")
         return provider, model if model in options else options[0]
+    if provider in cloud_compat.COMPAT:
+        return provider, cloud_compat.compat_model(provider, settings)
     model = settings.get("cloud_model") if settings.get("cloud_model") in GROQ_MODELS else GROQ_MODELS[0]
     return provider, model
 
@@ -64,6 +68,8 @@ def brain_label(provider, model):
     if provider == "claude":
         info = MESSAGES_MODELS.get(model, {})
         return info.get("label", model), info.get("vendor", "Anthropic")
+    if provider in cloud_compat.COMPAT:
+        return model, cloud_compat.COMPAT[provider].label
     return model.replace("openai/", "").upper(), "Groq"
 
 
@@ -204,9 +210,17 @@ def make_claude_engine(model):
     return ClaudeEngine()
 
 
-def make_cloud_engine(model):
+def make_cloud_engine(model, provider=None):
+    """The engine for a cloud model. `provider` names an OpenAI-compatible provider added by key (cloud_compat.py): their
+    model ids can overlap, so the chosen provider (never the model id alone) decides where a request goes."""
+    if provider in cloud_compat.COMPAT:
+        return cloud_compat.make_compat_engine(provider, model)
     if model in MESSAGES_MODELS:
         return make_claude_engine(model)
+    if model not in GROQ_MODELS:
+        owner = provider_of(model, state.load_settings())
+        if owner is not None and owner.id in cloud_compat.COMPAT:
+            return cloud_compat.make_compat_engine(owner.id, model)
     from openjarvis.engine._openai_compat import _OpenAICompatibleEngine
 
     from .secret_store import get_secret
@@ -482,6 +496,9 @@ PROVIDERS = {
                         lambda settings: [settings["colibri_model"]] if settings.get("colibri_model") else []),
     "groq": Provider("groq", "Groq", "cloud", "groq", lambda settings: list(GROQ_MODELS)),
     "claude": Provider("claude", "Claude", "cloud", "anthropic", messages_model_options),
+    **{compat.id: Provider(compat.id, compat.label, "cloud", compat.secret,
+                           (lambda settings, _id=compat.id: cloud_compat.model_options(_id, settings)))
+       for compat in cloud_compat.COMPAT.values()},
 }
 
 
@@ -497,6 +514,14 @@ def provider_of(model, settings=None):
         return PROVIDERS["groq"]
     if model in MESSAGES_MODELS:
         return PROVIDERS["claude"]
+    if model:
+        for compat in cloud_compat.COMPAT.values():
+            if compat.custom:
+                cfg = cloud_compat.custom_config(settings) if settings else None
+                if cfg and model == cfg["model"]:
+                    return PROVIDERS[compat.id]
+            elif model in compat.models:
+                return PROVIDERS[compat.id]
     return None
 
 
@@ -523,14 +548,19 @@ def catalog(settings):
                 ready = False
         elif provider.id == "colibri":
             ready = deep_brain_ready(settings)
+        elif provider.id in cloud_compat.COMPAT:
+            ready = provider.has_key() and cloud_compat.is_ready(provider.id, settings)
         else:
             ready = provider.has_key() if provider.kind == "cloud" else True
         if provider.id == "colibri":
             active = ready
         else:
             active = provider.id == local_provider(settings) if provider.kind == "local" else None
+        compat = cloud_compat.COMPAT.get(provider.id)
         out.append({"id": provider.id, "label": provider.label, "kind": provider.kind, "ready": ready,
                     "active": active,
+                    "note": compat.note if compat else "",
+                    "chat_only": bool(compat) and not cloud_compat.tools_allowed(provider.id, settings),
                     "models": [{"id": model, "label": label_of(model, settings)[0]}
                                for model in provider.models(settings)]})
     return out
@@ -545,8 +575,24 @@ def ensure_cloud_allowed(settings, everything):
     (personal data), the user's consent is on record. Nothing falls back to anything silently."""
     if not settings.get("cloud_brain"):
         raise CloudNotAllowed("The cloud brain is off; this request stays on the local brain.")
-    if everything and not (settings.get("cloud_consent") or {}).get("since"):
+    consent = settings.get("cloud_consent") or {}
+    if everything and not consent.get("since"):
         raise CloudNotAllowed("Sending every request to the cloud needs your consent first (Settings > Brain).")
+    if everything and not consent_matches(settings):
+        raise CloudNotAllowed("Your consent to send everything was for another provider; confirm it again for this "
+                              "one (Settings > Brain).")
+
+
+def consent_covers(given, provider):
+    """A consent to "every request" recorded for `given` covers `provider`: the same one, or one from before the provider
+    was recorded. Groq and Claude, the two the owner already used, keep sharing one consent; any provider added by key
+    needs its own, so switching to it (or from it) never extends the consent silently."""
+    builtin = ("groq", "claude")
+    return not given or given == provider or (given in builtin and provider in builtin)
+
+
+def consent_matches(settings):
+    return consent_covers((settings.get("cloud_consent") or {}).get("provider"), cloud_choice(settings)[0])
 
 
 def engine_for(model, profile="balanced", settings=None):

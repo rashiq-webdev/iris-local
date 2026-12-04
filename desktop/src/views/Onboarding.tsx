@@ -1,5 +1,7 @@
 import { useState } from "react";
+import type { JarvisClient } from "../api";
 import { DOWNLOADS, type SetupOptions, type SetupState } from "../setup";
+import ModelStep from "./ModelStep";
 
 export interface Check {
   label: string;
@@ -8,12 +10,14 @@ export interface Check {
 }
 
 /** The first screen: is Jarvis running on this PC and can the app sign in; and on a PC without Jarvis, setting it up
- *  (D3), after saying what will be downloaded and from where. */
-export default function Onboarding({ checks, onRetry, setup, onSetup }: {
+ *  (D3), after saying what will be downloaded and from where. Once Jarvis answers, the first run continues with
+ *  "Choose your AI model" (`chooseModel`), which can always be skipped. */
+export default function Onboarding({ checks, onRetry, setup, onSetup, chooseModel }: {
   checks: Check[];
   onRetry: () => void;
   setup?: SetupState | null;
   onSetup?: (onLine: (line: string) => void, options: SetupOptions) => Promise<void>;
+  chooseModel?: { client: JarvisClient; onDone: (next?: "ai-hub") => void };
 }) {
   const failed = checks.some((check) => !check.ok);
   const canSetUp = Boolean(setup && setup.available && !setup.installed && !setup.other_setup && onSetup);
@@ -45,13 +49,15 @@ export default function Onboarding({ checks, onRetry, setup, onSetup }: {
 
   return (
     <div className="onboarding">
-      <div className="card wide">
+      <div className={chooseModel ? "card wide onboarding-model" : "card wide"}>
         <div className="brand big">
           <span className="ring" aria-hidden="true" />
           Jarvis
         </div>
         <p className="muted">Your private AI agent for work, development and everyday life, running on this PC.</p>
-        {canSetUp ? (
+        {chooseModel ? (
+          <ModelStep client={chooseModel.client} onDone={chooseModel.onDone} />
+        ) : canSetUp ? (
           <section aria-label="Set up Jarvis">
             <h2>Set up Jarvis on this PC</h2>
             <p>Jarvis runs on this PC for your Windows account. Setting it up downloads:</p>
@@ -134,7 +140,8 @@ export default function Onboarding({ checks, onRetry, setup, onSetup }: {
         )}
         <p className="fine">
           Jarvis Desktop only talks to Jarvis on this PC. Nothing here goes to the internet unless you turned the
-          cloud brain on in Jarvis's settings{canSetUp ? ", apart from the setup downloads above" : ""}.
+          cloud brain on in Jarvis's settings{canSetUp ? ", apart from the setup downloads above" : ""}
+          {chooseModel ? ", apart from a model download you confirm" : ""}.
         </p>
       </div>
     </div>

@@ -51,12 +51,22 @@ class PhoneBrain(
         }
     }
 
-    private val system = """You are Jarvis, the user's personal assistant, running on their Android phone.
+    private val baseSystem = """You are Jarvis, the user's personal assistant, running on their Android phone.
 Your answers are spoken aloud: reply in one to three short sentences, no lists, no markdown.
 You can act on the phone with your tools. To do something in an app: open_app, then read_screen, then tap or type by
 the element numbers from the latest read_screen, reading again after each step that changes the screen. Prefer
 doing over explaining. If phone control is off, say the user can turn on "Jarvis phone control" in Settings →
 Accessibility. Never invent what is on screen: read it. If the user declines an action, stop and say so.""".trimIndent()
+
+    /** The instructions plus the phone's clock, so "what time is it in Tokyo" can be worked out from the real time. */
+    private fun system(): String {
+        val now = java.util.Date()
+        val zone = java.util.TimeZone.getDefault()
+        val stamp = java.text.SimpleDateFormat("EEEE d MMMM yyyy, HH:mm", java.util.Locale.ENGLISH).apply { timeZone = zone }.format(now)
+        val offset = java.text.SimpleDateFormat("XXX", java.util.Locale.ENGLISH).apply { timeZone = zone }.format(now)
+        return baseSystem + "\nThe phone's clock now: $stamp, time zone ${zone.id} (UTC$offset). For the time in another " +
+            "place, work it out from this (and say the place)."
+    }
 
     /** One phone action, described once for both engines (Claude tools, Gemini function declarations). */
     private class Spec(val name: String, val description: String, val properties: Map<String, Map<String, Any>>,
@@ -100,7 +110,10 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
      */
     fun ask(request: String): String {
         val device = Jarvis.deviceKey(context)
-        val pcUp = device != null && try { Jarvis.call("/", timeoutMs = 3_000).status in 200..499 } catch (_: Exception) { false }
+        // Not over the VPN: the Claude relay's client can't sign each request with the device key, which the VPN needs
+        // (the PC's Google key and the phone's own key below still work there).
+        val pcUp = device != null && !PcAddress.isVpnUrl(Jarvis.base) &&
+            try { Jarvis.call("/", timeoutMs = 3_000).status in 200..499 } catch (_: Exception) { false }
         if (pcUp) return askClaude(request, AnthropicOkHttpClient.builder()
             .baseUrl(Jarvis.base + "/brain")
             .apiKey("via-pc")  // not a key: the PC adds its own Claude access
@@ -109,6 +122,16 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
         Secrets.get(context, Secrets.GOOGLE)?.let { return askGemini(request, it) }
         Secrets.apiKey(context)?.let { return askClaude(request, AnthropicOkHttpClient.builder().apiKey(it).build()) }
         return "I can't reach your PC, and no Google key is saved on the phone yet. In Jarvis phone mode, tap Use the PC's Google key while the PC is on."
+    }
+
+    /**
+     * The last ~20 messages, starting at a request the user typed or said. Cutting at a fixed count can leave a tool
+     * result without the tool call before it, and Claude then refuses every later turn ("unexpected tool_use_id").
+     */
+    private fun recentTurns(messages: List<MessageParam>): List<MessageParam> {
+        val window = messages.takeLast(20)
+        val start = window.indexOfFirst { it.role() == MessageParam.Role.USER && it.content().isString() }
+        return if (start < 0) emptyList() else window.drop(start)
     }
 
     private fun askClaude(request: String, client: AnthropicClient): String {
@@ -124,7 +147,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
                 val params = MessageCreateParams.builder()
                     .model(model(context))
                     .maxTokens(4096L)
-                    .system(system)
+                    .system(system())
                     .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build())
                     .messages(messages)
                     .apply { specs.forEach { addTool(claudeTool(it)) } }
@@ -134,7 +157,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
                 if (response.stopReason().orElse(null) != StopReason.TOOL_USE) {
                     val text = response.content().mapNotNull { block -> block.text().orElse(null)?.text() }
                         .joinToString(" ").trim().ifBlank { "Done." }
-                    synchronized(history) { history.clear(); history.addAll(messages.takeLast(20)) }
+                    synchronized(history) { history.clear(); history.addAll(recentTurns(messages)) }
                     return text
                 }
                 val results = response.content().mapNotNull { block -> block.toolUse().orElse(null) }.map { use ->
@@ -147,6 +170,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             }
             return "That took too many steps, so I stopped. Tell me what to do next."
         } catch (error: AnthropicServiceException) {
+            synchronized(history) { history.clear() }  // a bad history would make every later turn fail too
             return "Claude couldn't answer: ${error.message?.take(120)}"
         } catch (error: Exception) {
             return "I couldn't reach Claude: ${error.message?.take(120)}"
@@ -156,7 +180,8 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
     }
 
     // ------------------------------------------------------------------ Gemini (Google key) ------------------------
-    private val geminiModels = listOf("gemini-3.5-flash", "gemini-3.8-flash", "gemini-3.1-flash-lite")  // 503 = busy: next
+    // Fast first (2026-12-04, measured with tools: flash-lite ~4 s, flash 16-30 s). Busy/slow/gone = the next one.
+    private val geminiModels = listOf("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-3.1-flash-lite")
 
     /** Gemini's function declarations: the same actions (only the schema keywords its API takes). */
     private fun geminiTools(): org.json.JSONArray {
@@ -178,16 +203,30 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
         for (model in geminiModels) {
             val url = java.net.URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             val connection = (url.openConnection() as java.net.HttpURLConnection).apply {
-                requestMethod = "POST"; doOutput = true; connectTimeout = 15_000; readTimeout = 90_000
+                requestMethod = "POST"; doOutput = true; connectTimeout = 10_000; readTimeout = 25_000
                 setRequestProperty("content-type", "application/json"); setRequestProperty("x-goog-api-key", key)
             }
             try {
-                connection.outputStream.use { it.write(body.toString().toByteArray()) }
-                val status = connection.responseCode
-                val text = (if (status < 400) connection.inputStream else connection.errorStream)?.bufferedReader()?.readText() ?: ""
+                // The request runs on a helper thread so Stop / the card's X can end the wait at once.
+                val call = java.util.concurrent.FutureTask {
+                    connection.outputStream.use { it.write(body.toString().toByteArray()) }
+                    val code = connection.responseCode
+                    code to ((if (code < 400) connection.inputStream else connection.errorStream)?.bufferedReader()?.readText() ?: "")
+                }
+                Thread(call, "jarvis-gemini").apply { isDaemon = true; start() }
+                while (true) {
+                    if (stopped()) { connection.disconnect(); call.cancel(true); throw RuntimeException("stopped") }
+                    try { call.get(200, java.util.concurrent.TimeUnit.MILLISECONDS); break }
+                    catch (_: java.util.concurrent.TimeoutException) { }
+                }
+                val (status, text) = try { call.get() } catch (error: java.util.concurrent.ExecutionException) {
+                    throw (error.cause as? java.io.IOException ?: java.io.IOException(error.cause?.message))
+                }
                 if (status == 200) return JSONObject(text)
                 last = "Gemini error $status"
                 if (status != 503 && status != 429 && status != 404) break  // only "busy"/"gone" tries the next model
+            } catch (error: java.io.IOException) {
+                last = "Gemini did not answer in time"  // stuck or dropped: try the next model instead of waiting 90 s
             } finally {
                 connection.disconnect()
             }
@@ -207,7 +246,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             repeat(MAX_STEPS) {
                 if (stopped()) return "Stopped."
                 val reply = gemini(key, JSONObject()
-                    .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", system))))
+                    .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", system()))))
                     .put("contents", contents).put("tools", tools))
                 val content = reply.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                     ?: return "Gemini gave no answer."
@@ -219,7 +258,12 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
                         .joinToString(" ").trim().ifBlank { "Done." }
                     synchronized(geminiHistory) {
                         geminiHistory.clear()
-                        (maxOf(0, contents.length() - 20) until contents.length()).forEach { geminiHistory += contents.getJSONObject(it) }
+                        val from = (maxOf(0, contents.length() - 20) until contents.length()).firstOrNull {
+                            val turn = contents.getJSONObject(it)  // start at something the user said, not a tool answer
+                            turn.optString("role") == "user" && (0 until (turn.optJSONArray("parts")?.length() ?: 0))
+                                .any { n -> turn.getJSONArray("parts").getJSONObject(n).has("text") }
+                        } ?: contents.length()
+                        (from until contents.length()).forEach { geminiHistory += contents.getJSONObject(it) }
                     }
                     return text
                 }

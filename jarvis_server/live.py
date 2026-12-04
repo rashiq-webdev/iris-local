@@ -56,7 +56,8 @@ async def live(request):
     if refused:
         return refused
     srv._metrics["wanted"] = time.monotonic()
-    if request.headers.get("tailscale-user-login") or request.headers.get("x-forwarded-for"):
+    if (request.headers.get("tailscale-user-login") or request.headers.get("x-forwarded-for")
+            or web.transport(request) == "vpn"):
         # The phone has the call page open: Claude Code's permission hook may wait for a tap here.
         try:
             (srv.APPROVALS.parent / "phone-active").touch()

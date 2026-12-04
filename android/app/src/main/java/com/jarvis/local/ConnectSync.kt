@@ -30,10 +30,22 @@ object ConnectSync {
         if (reply.status != 200) return
         val info = JSONObject(reply.body)
         val lan = info.optJSONObject("lan")
+        val vpn = info.optJSONObject("vpn")?.let { PcAddress.vpnBase(it.optString("domain"), it.optInt("port")) }
+        val base = Jarvis.base
         var identity = info.optString("identity")
         val before = LanClient.state(context).optString("identity")
         if (identity == "none") identity = offerKey(context, key, notify = before != "offered") ?: identity
         LanClient.update(context) { data ->
+            // The PC's VPN name, told over this authenticated connection: switching the PC address between it and
+            // the address learned on (and back) keeps the pairing (Jarvis.setAddress). Learned over the VPN itself,
+            // the address it was first learned on stays.
+            if (vpn == null || identity != "pinned") {  // the VPN needs a pinned key, like the home network
+                data.remove("vpn_base"); data.remove("vpn_from")
+            } else if (vpn != base) {
+                data.put("vpn_base", vpn).put("vpn_from", base)
+            } else if (data.optString("vpn_base") != vpn) {
+                data.remove("vpn_base"); data.remove("vpn_from")  // nothing to go back to
+            }
             data.put("identity", identity)
             if (lan == null || identity != "pinned") {  // the PC accepts home-network calls only with a pinned key
                 data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")

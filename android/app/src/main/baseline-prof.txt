@@ -1,0 +1,6 @@
+# Baseline profile (2026-12-03, battery): Jarvis's own classes are compiled ahead of time when the app is installed,
+# instead of being interpreted and JIT-compiled for days (measured: the listening process used 56% of a CPU core
+# half-compiled, 25% compiled). Wildcards: every method of every class in the app's package.
+HSPLcom/jarvis/local/**;->**(**)**
+HSPLcom/jarvis/local/**;-><init>(**)V
+Lcom/jarvis/local/**;

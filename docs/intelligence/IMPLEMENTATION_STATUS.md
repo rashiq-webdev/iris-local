@@ -28,7 +28,20 @@ Manual selection: the existing `/api/v1/models/choice` still limits the everyday
   the permission broker). Phones get model control later, with their own per-device grant (off by default).
 - Model names sent to Ollama come only from the catalog, never from client text.
 
-## P1 / P2 — not started
+## P1 / P2 — done so far
+
+| What | State | Evidence |
+|---|---|---|
+| Windows AI Hub screen | Done | Designed in Stitch from real data; Overview, Explore, Installed, Downloads, Brains (the old Models page folded in). Installed and checked by screenshots against the live server |
+| Phone access | Done | Per-device `models` grant (off by default); phones read the Hub without the PC's folders (`tests/test_ai_hub_phone.py`) |
+| Android AI Hub screen | Built, not yet seen on a device | Designed in Stitch; build + 150 JVM tests pass. The phone's debugging port changed and the emulator couldn't run (low memory) |
+| First-run model step (desktop) | Done | One-time step after sign-in; never downloads on its own (`ModelStep.test.tsx`) |
+| Website hardware advisor | Done (not deployed) | TypeScript port of `recommend.py`; `scripts/check_website_recommend.mjs` matches the Python engine on 456 simulated PCs |
+| Real download through the manager | Done | qwen3.5:2b, 2.68 GB in 150 s, Ollama sha256 check passed, then installed |
+
+## Still to do
+
+
 
 - Windows AI Hub screens (Obsidian Cyan Precision), brain profiles (Reflex, Lite, Voice, Balanced, Coding, Deep, Auto),
   dedicated Voice Brain and its benchmarks, Android AI Hub screen, first-run onboarding, website hardware advisor,

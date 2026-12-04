@@ -9,6 +9,57 @@ export type FitClass =
   | "cpu_fallback" | "slow" | "experimental"
   | "insufficient_memory" | "insufficient_storage" | "incompatible";
 
+interface BenchTiming {
+  first_token_s?: number | null;
+  tokens_per_s?: number | null;
+  total_s?: number | null;
+}
+
+interface Bench extends BenchTiming {
+  cold_load_s?: number | null;
+  vram_gb?: number | null;
+  ram_gb?: number | null;
+  num_ctx?: number | null;
+  was_loaded?: boolean | null;
+  at?: string | null;
+  prompts?: ({
+    prompt?: string | null;
+    reply_preview?: string | null;
+  } & BenchTiming | null)[] | null;
+}
+
+export interface ToolTest {
+  passes?: number | null;
+  total?: number | null;
+  score?: number | null;
+  passed?: boolean | null;
+  at?: string | null;
+  version?: number | null;
+  by_category?: Record<string, [number | null, number | null] | null> | null;
+  cases?: ({
+    case?: string | null;
+    passed?: boolean | null;
+    reason?: string | null;
+    category?: string | null;
+  } | null)[] | null;
+}
+
+export interface Benchmark {
+  tag?: string | null;
+  digest?: string | null;
+  at?: string | null;
+  bench?: Bench | null;
+  tool_test?: ToolTest | null;
+}
+
+export interface BenchRun {
+  model?: string | null;
+  digest?: string | null;
+  bench?: Bench | null;
+  tool_test?: ToolTest | null;
+  tools_verified?: boolean | null;
+}
+
 export interface HubModel {
   id: string;
   name: string;
@@ -29,6 +80,8 @@ export interface HubModel {
   notes: string;
   installed: boolean;
   loaded: boolean;
+  benchmark?: Benchmark | null;
+  tools_verified?: boolean;
   fit: {
     class: FitClass;
     placement: Placement;
@@ -124,6 +177,7 @@ export interface HubView {
   download: Download;
   storage: { model_dir: string; free_gb: number; used_by_models_gb: number };
   history?: HistoryItem[];
+  benchmarks?: Record<string, Benchmark>;
 }
 
 export interface Downloads {
@@ -169,4 +223,11 @@ export function changeDownload(client: Client, command: Command, signal?: AbortS
 
 export function deleteModel(client: Client, tag: string, signal?: AbortSignal) {
   return post(client, `${root}/models/delete`, { model: tag, confirmed: true }, signal);
+}
+
+export function runBenchmark(client: Client, id: string, signal?: AbortSignal) {
+  return client.request<BenchRun>(`${root}/benchmark`, {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model: id, confirmed: true }), signal,
+  });
 }

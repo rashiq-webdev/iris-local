@@ -42,6 +42,16 @@ def node_ip():
     return "127.0.0.1"
 
 
+def live_address():
+    """The optional extra address LiveKit also listens on and advertises (setting live_address, e.g. this PC's private
+    VPN address, for phones that reach Jarvis over the VPN instead of Tailscale). "" unless it is a private IPv4
+    address (never 0.0.0.0 or loopback)."""
+    from . import connect_vpn
+
+    value = state.load_settings().get("live_address")
+    return connect_vpn.private_ipv4(value) if value else ""
+
+
 def _owner_sid():
     system = Path(os.environ["SystemRoot"]) / "System32"
     row = _run([str(system / "whoami.exe"), "/user", "/fo", "csv", "/nh"]).stdout
@@ -90,11 +100,19 @@ def prepare(folder):
     if not all(isinstance(item, str) and item.strip() for item in (key, secret)):
         raise ValueError("Invalid LiveKit credentials.")
     address = node_ip()
-    data.update(port=7880, keys=keys, bind_addresses=list(dict.fromkeys(("127.0.0.1", address))))
+    extra = live_address()
+    if extra and address == "127.0.0.1":
+        address = extra  # no Tailscale: the VPN address is the one phones are given
+    data.update(port=7880, keys=keys, bind_addresses=list(dict.fromkeys(("127.0.0.1", address, extra or address))))
     rtc = data.setdefault("rtc", {})
     if not isinstance(rtc, dict):
         raise ValueError("Invalid LiveKit RTC configuration.")
     rtc.update(node_ip=address, use_external_ip=False, tcp_port=7881, port_range_start=50100, port_range_end=50200)
+    if extra:
+        # LiveKit's node_ip is one address. To advertise Tailscale's AND the VPN's, name no node_ip and let LiveKit
+        # offer its own interfaces' addresses, limited to the ones wanted (127.0.0.1 for Jarvis Desktop).
+        rtc.pop("node_ip", None)
+        rtc["ips"] = {"includes": [f"{item}/32" for item in dict.fromkeys(("127.0.0.1", address, extra))]}
     agent_path = folder / "agent-token"
     agent = agent_path.read_text(encoding="ascii").strip() if agent_path.exists() else secrets.token_urlsafe(32)
     if not re.fullmatch(r"[A-Za-z0-9_-]{43,128}", agent):

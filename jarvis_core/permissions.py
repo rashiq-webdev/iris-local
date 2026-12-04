@@ -93,7 +93,11 @@ ACTIONS = {
     "settings.roots": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     # The user's own API keys and Claude endpoint (public launch: nothing of the owner's ships). Only from this PC;
     # while paused, keys can only be removed.
-    "settings.keys": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
+    # The custom OpenAI-compatible endpoint (a URL the user supplies; requests and its key go there) is confirmed on the
+    # screen when it is set; clearing it is not.
+    "settings.keys": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove",
+                          confirm=lambda data: data.get("action") == "custom_endpoint"
+                          and bool(str(data.get("url") or "").strip())),
     "devices.revoke": Rule(while_paused=True),
     "models.unload": Rule(while_paused=True),
     # The everyday local model, or warming one up (b03): this PC, or a paired phone with the "models" grant.
@@ -120,6 +124,8 @@ ACTIONS = {
     "models.download": Rule(capability="models", confirm=lambda data: data.get("action") in ("start", "retry"),
                             while_paused=lambda data: data.get("action") == "cancel"),  # stopping always works
     "models.delete": Rule(capability="models", confirm=True),
+    # AI Hub benchmark + tool-call test (2026-12-02): loads the model on the GPU for about a minute; confirmed.
+    "models.benchmark": Rule(capability="models", confirm=True),
     "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
                         while_paused=lambda data: data.get("action") == "stop"),
     "voice.enroll": Rule(capability="assistant"),
@@ -198,6 +204,7 @@ ROUTES = {
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
     "/api/v1/ai-hub/downloads": "models.download", "/api/v1/ai-hub/models/delete": "models.delete",
+    "/api/v1/ai-hub/benchmark": "models.benchmark",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",

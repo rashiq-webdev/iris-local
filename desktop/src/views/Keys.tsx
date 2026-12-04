@@ -46,17 +46,19 @@ export default function Keys({ client }: { client: JarvisClient }) {
       <h2>Your keys</h2>
       <p className="muted">
         Jarvis runs fully on this PC without any keys. Add your own key only if you want a cloud brain
-        (Claude or Groq) or Gemini voices. Keys stay in Windows Credential Manager on this PC and are never shown again.
+        (any provider below) or Gemini voices. Keys stay in Windows Credential Manager on this PC and are never shown
+        again. Saving a key does not turn a cloud brain on: choose that in Settings, Brain.
       </p>
       <div aria-live="polite">
         {loadError && <p className="error">{loadError}</p>}
         {!status && !loadError && <p className="muted">Loading…</p>}
       </div>
-      {status?.keys.map(({ name, label, stored }) => (
+      {status?.keys.map(({ name, label, stored, note }) => (
         <div className="note-row keys-row" key={name} role="group" aria-label={label}>
           <div>
             <strong>{label}</strong>{" "}
             <span className="muted" aria-live="polite">{stored ? "Stored" : "Not set"}</span>
+            {note && <p className="muted small">{note}</p>}
           </div>
           <form
             className="row"
@@ -140,6 +142,58 @@ export default function Keys({ client }: { client: JarvisClient }) {
           <div aria-live="polite">
             {actionErrors["endpoint:save"] && <p className="error">{actionErrors["endpoint:save"]}</p>}
             {actionErrors["endpoint:direct"] && <p className="error">{actionErrors["endpoint:direct"]}</p>}
+          </div>
+        </div>
+      )}
+      {status && (
+        <div className="note-row keys-row" role="group" aria-label="Custom endpoint">
+          <div>
+            <strong>Custom endpoint</strong>{" "}
+            <span className="muted" aria-live="polite">{status.custom_endpoint?.base_url || "Not set"}</span>
+            <p className="muted small">
+              An https address of an OpenAI-compatible service (public internet only; never an IP address or a local
+              network). Your requests and the Custom endpoint key above are sent there once you pick it as the brain.
+            </p>
+          </div>
+          <form
+            key={`${status.custom_endpoint?.base_url}|${status.custom_endpoint?.model}|${status.custom_endpoint?.tools}`}
+            className="row"
+            onSubmit={(event) => {
+              event.preventDefault();
+              if (busy) return;
+              const form = event.currentTarget.elements;
+              const url = (form.namedItem("custom-url") as HTMLInputElement).value.trim();
+              const model = (form.namedItem("custom-model") as HTMLInputElement).value.trim();
+              const tools = (form.namedItem("custom-tools") as HTMLInputElement).checked;
+              if (!url) return;
+              void run("custom:save", async () => {
+                const confirmed = await confirmAsk(
+                  `Jarvis will send your requests, and the Custom endpoint key, to ${url} when you choose it as the brain. Only use a service you trust.`,
+                  { title: "Use this endpoint?", action: "Use it" },
+                );
+                if (confirmed) return client.changeKeys({ action: "custom_endpoint", url, model, tools, confirmed: true });
+              });
+            }}
+          >
+            <input className="field" name="custom-url" aria-label="Custom endpoint URL" type="text"
+              placeholder="https://api.example.com/v1" defaultValue={status.custom_endpoint?.base_url ?? ""} disabled={busy} />
+            <input className="field" name="custom-model" aria-label="Custom endpoint model" type="text"
+              placeholder="model id" defaultValue={status.custom_endpoint?.model ?? ""} disabled={busy} />
+            <label className="muted small">
+              <input name="custom-tools" type="checkbox" defaultChecked={status.custom_endpoint?.tools ?? false} disabled={busy} />{" "}
+              Supports tool calls
+            </label>
+            <button type="submit" disabled={busy}>Save</button>
+            {status.custom_endpoint?.base_url && (
+              <button type="button" disabled={busy}
+                onClick={() => void run("custom:clear", () => client.changeKeys({ action: "custom_endpoint", url: "" }))}>
+                Clear
+              </button>
+            )}
+          </form>
+          <div aria-live="polite">
+            {actionErrors["custom:save"] && <p className="error">{actionErrors["custom:save"]}</p>}
+            {actionErrors["custom:clear"] && <p className="error">{actionErrors["custom:clear"]}</p>}
           </div>
         </div>
       )}

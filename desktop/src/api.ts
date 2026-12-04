@@ -110,6 +110,7 @@ export class JarvisClient {
     | { action: "set"; name: KeysStatus["keys"][number]["name"]; value: string }
     | { action: "remove"; name: KeysStatus["keys"][number]["name"] }
     | { action: "endpoint"; url: string }
+    | { action: "custom_endpoint"; url: string; model?: string; tools?: boolean; confirmed?: boolean }
   ): Promise<KeysStatus> {
     return this.request<KeysStatus>("/api/v1/settings/keys", {
       method: "POST",

@@ -74,7 +74,7 @@ def caller(request):
         return Caller("desktop", "", True)
     if request.headers.get("x-jarvis-device"):
         return Caller("phone", request_device(request), False)
-    entry = srv._sessions.entry(request.cookies.get("jarvis_call", ""))
+    entry = session_entry(request)
     if entry and entry.get("device"):  # the phone app's own web view: a session it opened with its device key
         return Caller("phone", entry["device"], False)
     return Caller("web", "", helper_local(request))
@@ -155,18 +155,35 @@ async def check(request, action, extra=None):
 
 
 def transport(request):
-    """Which connection a request came over: "lan" (set only by the local-network listener, connect_lan, in the ASGI
-    scope; never taken from a header), "tailscale" (Tailscale Serve adds its login header) or "local"."""
-    if request.scope.get("jarvis_transport") == "lan":
-        return "lan"
+    """Which connection a request came over: "lan" (set only by the local-network listener, connect_lan) or "vpn"
+    (set only by the VPN listener, connect_vpn), both in the ASGI scope and never taken from a header; "tailscale"
+    (Tailscale Serve adds its login header) or "local"."""
+    marked = request.scope.get("jarvis_transport")
+    if marked in ("lan", "vpn"):
+        return marked
     return "tailscale" if request.headers.get("tailscale-user-login") else "local"
+
+
+def session_entry(request):
+    """The web session this request's cookie names, only if it may be used on this connection: a session made over
+    the VPN works only over the VPN (and has a device), and a session made anywhere else never works over the VPN."""
+    entry = srv._sessions.entry(request.cookies.get("jarvis_call", ""))
+    if not entry:
+        return None
+    on_vpn = transport(request) == "vpn"
+    if (entry.get("via") == "vpn") != on_vpn:
+        return None
+    if on_vpn and not entry.get("device"):
+        return None
+    return entry
 
 
 def device_ok(request, key):
     """Whether this device key belongs to a paired device, checked once per request (Jarvis Connect C2).
 
-    On the local network the request must also be signed with the device's pinned key (connect_identity): there is
-    no Tailscale identity in front of the server there. Notes the device's presence and connection."""
+    On the local network and the VPN the request must also be signed with the device's pinned key
+    (connect_identity): there is no Tailscale identity in front of the server there. Notes the device's presence
+    and connection."""
     cached = request.scope.get("jarvis_device_ok")
     if cached is not None:
         return cached
@@ -175,14 +192,15 @@ def device_ok(request, key):
     ok = app_devices.check(key)  # the decision (and the seam tests use); details below
     item = app_devices.device(key) if ok else None
     via = transport(request)
-    if ok and via == "lan":
+    if ok and via in ("lan", "vpn"):
         pinned = (item or {}).get("public_key") or ""
         good, why = (connect_identity.verify(pinned, request.scope.get("method", "GET"),
                                              connect_identity.path_of(request.scope),
                                              request.headers.get(connect_identity.HEADER))
                      if pinned else (False, "no pinned key"))
         if not good:
-            state.audit("connect_lan", "refused", {"device": (item or {}).get("id", ""), "why": why})
+            state.audit("connect_lan" if via == "lan" else "connect_vpn", "refused",
+                        {"device": (item or {}).get("id", ""), "why": why})
             ok = False
     if ok and item:
         app_devices.mark_seen(item["id"], via)
@@ -197,8 +215,8 @@ def authorized(request):
         return bool(entry and entry.get("exp", 0) > time.time() and entry.get("device") == "desktop")
     allowed_login = srv.settings().get("call_tailscale_login", "")
     login = request.headers.get("tailscale-user-login", "")
-    if allowed_login and transport(request) != "lan" and login.casefold() != allowed_login.casefold():
-        return False  # on the local network a signed device request stands in for the Tailscale login
+    if allowed_login and transport(request) not in ("lan", "vpn") and login.casefold() != allowed_login.casefold():
+        return False  # on the local network and the VPN a signed device request stands in for the Tailscale login
     if request.scope.get("type") == "websocket" or request.method not in ("GET", "HEAD", "OPTIONS"):
         if not request.headers.get("x-jarvis-device") and cross_site(request):
             state.audit("voice_call", "cross_site_refused", {"origin": request.headers.get("origin", "")[:100]})
@@ -208,8 +226,7 @@ def authorized(request):
         return device_ok(request, device)
     if transport(request) == "lan":
         return False  # the local-network listener only serves paired devices with their key
-    token = request.cookies.get("jarvis_call", "")
-    entry = srv._sessions.entry(token)
+    entry = session_entry(request)  # a cookie works only over the connection that made it (VPN vs not)
     if not entry or entry.get("exp", 0) <= time.time():
         return False
     if entry.get("device"):
@@ -240,8 +257,11 @@ def set_session_cookie(request, response, token):
 
 
 def new_session_cookie(request, response, device=""):
+    via = "vpn" if transport(request) == "vpn" else ""  # recorded: a VPN session works only over the VPN
+    if via and not device:
+        raise ValueError("A VPN session belongs to a paired device.")
     token = secrets.token_urlsafe(32)
-    srv._sessions.add(token, time.time() + srv.SESSION_SECONDS, device)
+    srv._sessions.add(token, time.time() + srv.SESSION_SECONDS, device, via)
     return set_session_cookie(request, response, token)
 
 

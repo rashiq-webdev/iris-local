@@ -432,16 +432,34 @@ async def models_install(request):
 
 # The keys a user can bring (Credential Manager names) and what each one is for. Storing a key never turns a cloud
 # brain on: that stays a separate choice, with its own consent.
-KEYS = {"anthropic": "Claude", "groq": "Groq", "google": "Google AI Studio (Gemini voices)"}
+# The list is server-driven (the desktop shows whatever it gets): the OpenAI-compatible providers added by key come
+# from jarvis_core/cloud_compat.py, each under its own Credential Manager name. "google" is shared by the Gemini voices
+# and the Gemini cloud brain.
+def _key_slots():
+    from jarvis_core import cloud_compat
+
+    slots = {"anthropic": ("Claude", ""), "groq": ("Groq", ""),
+             "google": ("Google AI Studio (Gemini voices and the Gemini cloud brain)", "")}
+    for provider in cloud_compat.COMPAT.values():
+        if provider.secret not in slots:
+            slots[provider.secret] = (provider.label, provider.note)
+    return slots
+
+
+KEYS = {name: label for name, (label, _note) in _key_slots().items()}
 
 
 def _keys_view():
-    from jarvis_core import secret_store
+    from jarvis_core import cloud_compat, secret_store
 
     settings = state.load_settings()
-    return {"keys": [{"name": name, "label": label, "stored": secret_store.has_secret(name)}
-                     for name, label in KEYS.items()],
-            "claude_endpoint": str(settings.get("claude_base_url") or "")}
+    custom = cloud_compat.custom_config(settings)
+    return {"keys": [{"name": name, "label": label, "note": note, "stored": secret_store.has_secret(name)}
+                     for name, (label, note) in _key_slots().items()],
+            "claude_endpoint": str(settings.get("claude_base_url") or ""),
+            # The custom endpoint's address and model are not secrets; its key is under "custom" above.
+            "custom_endpoint": {"base_url": custom["base_url"], "model": custom["model"], "tools": custom["tools"]}
+            if custom else {"base_url": "", "model": "", "tools": False}}
 
 
 async def connect_remote(request):
@@ -495,6 +513,24 @@ async def settings_keys_change(request):
                 state.save_settings({"cloud_brain": False})
             elif name == "google":
                 state.save_settings({"tamil_voice": "local", "english_voice": "local"})
+            # Removing the key of the cloud brain in use turns the cloud brain off (it would have no key to use).
+            if name != "anthropic" and name == runtime.CLOUD_PROVIDERS[runtime.cloud_choice(settings)[0]][1]:
+                state.save_settings({"cloud_brain": False})
+        elif action == "custom_endpoint":
+            from jarvis_core import cloud_compat
+
+            url = str(data.get("url") or "").strip()
+            if not url:   # clearing it
+                state.save_settings({"custom_endpoint": {}})
+                if state.load_settings().get("cloud_provider") == "custom":
+                    state.save_settings({"cloud_brain": False, "cloud_provider": "groq"})
+            else:
+                try:
+                    saved = cloud_compat.check_custom_endpoint(url, str(data.get("model") or "").strip(),
+                                                               data.get("tools") is True)
+                except cloud_compat.EndpointRefused as error:
+                    raise ValueError(str(error)) from error
+                state.save_settings({"custom_endpoint": saved})
         elif action == "endpoint":
             url = str(data.get("url") or "").strip()
             try:
@@ -503,14 +539,14 @@ async def settings_keys_change(request):
                 raise ValueError(str(error)) from error
             state.save_settings({"claude_base_url": url})
         else:
-            raise ValueError("action must be set, remove or endpoint.")
+            raise ValueError("action must be set, remove, endpoint or custom_endpoint.")
         return _keys_view()
 
     try:
         result = await anyio.to_thread.run_sync(change)
     except ValueError as error:
         return _error(str(error))
-    state.audit("api", f"key_{action}", {"name": name} if action != "endpoint" else {"endpoint_set": bool(
+    state.audit("api", f"key_{action}", {"name": name} if action in ("set", "remove") else {"endpoint_set": bool(
         str(data.get("url") or "").strip())})
     return JSONResponse(result)
 
@@ -597,13 +633,34 @@ async def security(request):
         return {"mode": settings["mode"], "modes": list(state.MODES), "grants": settings.get("grants", []),
                 "grantable": list(state.GRANTABLE), "approved_roots": settings.get("approved_roots", []),
                 "paused": state.paused(),
-                "cloud": {**srv._cloud_status(settings), "scope": settings.get("cloud_scope", "safe"),
-                          "consent_since": consent.get("since")},
+                "cloud": {**_cloud_with_keyed_providers(srv._cloud_status(settings), settings),
+                          "scope": settings.get("cloud_scope", "safe"), "consent_since": consent.get("since")},
                 "voice_lock": voiceprint.status(), "auto_sign_in": srv.AUTO_SIGN_IN.exists(),
                 "devices": len(app_devices.devices()), "skills": skills, "mcp_servers": servers,
                 "wake_word": bool(settings.get("wake_word")), "audit": recent[:40]}
 
     return JSONResponse(await anyio.to_thread.run_sync(gather), headers={"Cache-Control": "no-store"})
+
+
+def _cloud_with_keyed_providers(status, settings):
+    """The HUD's brain choices plus the OpenAI-compatible providers that have a key (and, for the custom endpoint, a
+    saved address). Each lists its models; picking one never needs more than the key's presence, and nothing turns on
+    by itself."""
+    from jarvis_core import cloud_compat, runtime
+    from jarvis_core.secret_store import has_secret
+
+    options = list(status.get("options") or [])
+    for provider in cloud_compat.COMPAT.values():
+        if has_secret(provider.secret) and cloud_compat.is_ready(provider.id, settings):
+            options.append({"id": provider.id, "label": provider.label, "vendor": provider.label,
+                            "models": cloud_compat.model_options(provider.id, settings),
+                            "model": cloud_compat.compat_model(provider.id, settings),
+                            "any_model": provider.any_model, "chat_only": not cloud_compat.tools_allowed(
+                                provider.id, settings), "note": provider.note})
+    current = status.get("current")
+    if runtime.cloud_choice(settings)[0] in cloud_compat.COMPAT:
+        current = runtime.cloud_choice(settings)[0]
+    return {**status, "options": options, "key": bool(options), "current": current}
 
 
 def _error(error, status=400):
@@ -825,6 +882,10 @@ async def connect_device_update(request):
                                      accept_key=data.get("accept_key"))
     except (ValueError, LookupError) as error:
         return _error(error)
+    if data.get("accept_key") is True:
+        # A replaced pinned key ends every web session this device opened (VPN review, 2026-12-03): a cookie made
+        # with the old key must not outlive it. The phone signs in again with the new key.
+        srv._sessions.drop_device(device_id)
     return JSONResponse({"ok": True, "device": updated})
 
 

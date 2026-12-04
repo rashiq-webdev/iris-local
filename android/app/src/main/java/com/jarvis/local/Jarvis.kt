@@ -27,10 +27,19 @@ object Jarvis {
         val oldBase = base
         val pairingDropped = if (address != oldBase) {
             val wasPaired = deviceKey(context) != null
-            saveDeviceKey(context, null)
-            // The home-network endpoint belonged to the old PC: forget it, so nothing goes there either.
-            LanClient.update(context) { lan -> listOf("lan_host", "lan_port", "lan_fp", "identity").forEach(lan::remove) }
-            LanClient.setVerified(false)
+            val saved = LanClient.state(context)
+            // The same PC under its VPN name (told to this phone by the PC itself) keeps the pairing and the
+            // home-network endpoint; any other address is another PC.
+            val samePc = oldBase.isNotEmpty() &&
+                PcAddress.keepsPairing(oldBase, address, saved.optString("vpn_base"), saved.optString("vpn_from"))
+            if (!samePc) {
+                saveDeviceKey(context, null)
+                // The home-network endpoint belonged to the old PC: forget it, so nothing goes there either.
+                LanClient.update(context) { lan ->
+                    listOf("lan_host", "lan_port", "lan_fp", "identity", "vpn_base", "vpn_from").forEach(lan::remove)
+                }
+                LanClient.setVerified(false)
+            }
             if (oldBase.isNotEmpty()) {
                 // WebView has no origin-scoped deletion API that covers every cookie path and domain.
                 val cookies = CookieManager.getInstance()
@@ -38,7 +47,7 @@ object Jarvis {
                 cookies.removeAllCookie()
                 cookies.flush()
             }
-            wasPaired
+            wasPaired && !samePc
         } else {
             false
         }
@@ -124,6 +133,14 @@ object Jarvis {
         return send(target.pc + path, method, body, contentType, target.key, cookie, timeoutMs, null, path)
     }
 
+    /**
+     * The X-Jarvis-Sig header for a request to a VPN address, or null for any other address. The PC's VPN listener
+     * accepts a device request only with a fresh signature by this phone's Keystore key (like the home network);
+     * the app's web view has no such key, so it uses the cookie a signed /app/login gives it.
+     */
+    fun vpnSignature(url: String, method: String, pathAndQuery: String): String? =
+        if (PcAddress.isVpnUrl(url)) DeviceIdentity.signRequest(method, pathAndQuery) else null
+
     /** The home-network connection didn't open (nothing was sent). */
     class LanUnreachable(cause: Exception) : java.io.IOException(cause)
 
@@ -140,6 +157,12 @@ object Jarvis {
                     throw LanUnreachable(error)  // no Keystore key: nothing was sent, use Tailscale
                 }
                 connection.setRequestProperty("X-Jarvis-Sig", signature)
+            }
+            if (lan == null && deviceKey != null) {  // the VPN: every device request is signed (see vpnSignature)
+                val signature = try { vpnSignature(url, method, path) } catch (error: Exception) {
+                    throw java.io.IOException("This phone's security key isn't available", error)
+                }
+                if (signature != null) connection.setRequestProperty("X-Jarvis-Sig", signature)
             }
             connection.requestMethod = method
             connection.connectTimeout = if (lan != null) 2_000 else 15_000

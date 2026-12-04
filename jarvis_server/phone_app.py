@@ -20,6 +20,8 @@ from jarvis_server import web
 
 async def app_register(request):
     """The app, signed in with the PIN, asks for its long-lived device key."""
+    if web.transport(request) == "vpn":  # pairing is Tailscale / home network only (the VPN listener closes it too)
+        return JSONResponse({"error": "Pair over Tailscale or the home network."}, status_code=403)
     if not web.authorized(request) or request.headers.get("x-jarvis-device"):
         return web.denied()
     from jarvis_core import app_devices
@@ -50,6 +52,19 @@ async def app_login(request):
     if device is None:
         return JSONResponse({"error": "Unknown or expired device key. Sign in with the PIN again."},
                             status_code=401)
+    if web.transport(request) == "vpn":
+        # Over the VPN the device key alone isn't enough: the request must carry a fresh signature by the key pinned
+        # for this device (the listener checked it; checked again here), and the session it opens works only over
+        # the VPN. A page (not a redirect): the web view would repeat this request's headers, with its now stale
+        # signature, on a redirect; a fresh navigation sends only the cookie.
+        if not web.device_ok(request, request.headers.get("x-jarvis-device", "")):
+            return JSONResponse({"error": "Signed device requests only."}, status_code=401)
+        from starlette.responses import HTMLResponse
+
+        page = HTMLResponse('<!doctype html><meta charset="utf-8"><title>Jarvis</title>'
+                            '<meta http-equiv="refresh" content="0;url=/?app=1"><a href="/?app=1">Continue</a>',
+                            headers={"Cache-Control": "no-store"})
+        return web.new_session_cookie(request, page, device["id"])
     return web.new_session_cookie(request, RedirectResponse("/?app=1", status_code=303), device["id"])
 
 
@@ -169,6 +184,8 @@ async def connect_pair(request):
     code is the proof. Single use, attempt-capped and rate-limited (connect_pairing)."""
     from jarvis_core import connect_pairing
 
+    if web.transport(request) == "vpn":  # pairing is Tailscale / home network only (the VPN listener closes it too)
+        return JSONResponse({"error": "Pair over Tailscale or the home network."}, status_code=403)
     allowed = srv.settings().get("call_tailscale_login", "")
     login = request.headers.get("tailscale-user-login", "")
     if allowed and web.transport(request) == "tailscale" and login.casefold() != allowed.casefold():
@@ -215,16 +232,22 @@ async def app_connect_info(request):
     fingerprint to pin, port, addresses) and the state of its own security key (Jarvis Connect C2)."""
     if not web.authorized(request) or not request.headers.get("x-jarvis-device"):
         return web.denied()
-    from jarvis_core import app_devices, connect_lan
+    from jarvis_core import app_devices, connect_lan, connect_vpn
 
     phone = app_devices.device(request.headers.get("x-jarvis-device", ""))
     if not phone:
         return web.denied()
     lan = await anyio.to_thread.run_sync(connect_lan.status)
     usable = lan["running"] and lan["fingerprint"] and lan["addresses"]
-    return JSONResponse({"identity": app_devices.identity(phone)["state"],
-                         "lan": {"fingerprint": lan["fingerprint"], "port": lan["port"],
-                                 "addresses": lan["addresses"]} if usable else None})
+    reply = {"identity": app_devices.identity(phone)["state"],
+             "lan": {"fingerprint": lan["fingerprint"], "port": lan["port"],
+                     "addresses": lan["addresses"]} if usable else None}
+    vpn = await anyio.to_thread.run_sync(connect_vpn.status)
+    if vpn["running"] and vpn["domain"]:
+        # Told to the paired phone over its authenticated connection, so it can keep its pairing when the owner
+        # switches its PC address to this one (and back); never from a link or a QR code.
+        reply["vpn"] = {"domain": vpn["domain"], "port": vpn["port"]}
+    return JSONResponse(reply)
 
 
 async def app_events(request):

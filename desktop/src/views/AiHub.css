@@ -112,6 +112,29 @@
 .hub-history { padding: 0; }
 .hub-history li { flex-wrap: wrap; font-size: .82rem; }
 .hub-page .hub-error { color: var(--danger); overflow-wrap: anywhere; }
+.hub-tools-cell .hub-chip { white-space: nowrap; padding: .1rem .35rem; }
+.hub-benchmark, .hub-test-progress { display: grid; gap: .45rem; min-width: 0; }
+.hub-benchmark .hub-wrap { gap: .35rem; }
+.hub-test-failures {
+  margin: 0; padding-left: 1.15rem; color: var(--muted);
+  font-size: .82rem; overflow-wrap: anywhere;
+}
+.hub-test-failures li + li { margin-top: .25rem; }
+.hub-page .hub-test-button {
+  justify-self: start; margin-top: .2rem; border: 1px solid var(--accent);
+  background: transparent; color: var(--accent);
+}
+.hub-page .hub-test-button:hover:not(:disabled) { background: var(--accent-tint); }
+.hub-test-progress .hub-bar span {
+  width: 35%; animation: hub-testing 1.4s ease-in-out infinite alternate;
+}
+@keyframes hub-testing {
+  from { transform: translateX(0); }
+  to { transform: translateX(185%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hub-test-progress .hub-bar span { animation: none; margin-inline: auto; }
+}
 @container (max-width: 960px) {
   .hub-purposes { grid-template-columns: repeat(3,minmax(0,1fr)); }
   .hub-stats { grid-template-columns: repeat(2,minmax(0,1fr)); }

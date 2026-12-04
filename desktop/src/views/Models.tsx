@@ -99,6 +99,8 @@ export default function Models({ client }: { client: JarvisClient }) {
                 <div>
                   <p>{provider.label} <span className="muted small">{provider.kind === "local" ? "on this PC" : "cloud"}</span></p>
                   <span className="muted small">{provider.models.map((model) => model.label).join(" · ")}</span>
+                  {provider.note && <p className="muted small">{provider.note}</p>}
+                  {provider.chat_only && <p className="muted small">Chat only: Jarvis won't give it tools.</p>}
                 </div>
                 <span className={provider.ready ? "state working" : "state"}>
                   {provider.active ? "in use" : provider.ready ? "ready" : provider.kind === "local" ? "not set up" : "no key"}

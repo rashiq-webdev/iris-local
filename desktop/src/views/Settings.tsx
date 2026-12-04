@@ -156,8 +156,30 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
                   <span>
                     <strong>{option.label}</strong>
                     {option.id === "local" && <span className="muted small"> Nothing leaves this PC.</span>}
+                    {option.note && <span className="muted small"> {option.note}</span>}
+                    {option.chat_only && <span className="muted small"> Chat only: no tools.</span>}
                   </span>
                 </label>
+              ))}
+              {options.filter((option) => option.id === brain && option.models && option.models.length > 0).map((option) => (
+                <div key={`${option.id}-model`} className="row">
+                  <label className="muted small" htmlFor="cloud-model">{option.label} model</label>
+                  <select id="cloud-model" className="field" value={option.model ?? ""}
+                    onChange={(event) => void run(() => client.control("brain_set", { target: option.id, model: event.target.value }), `Model: ${event.target.value}.`)}>
+                    {option.models!.map((model) => <option key={model} value={model}>{model}</option>)}
+                  </select>
+                  {option.any_model && (
+                    <form onSubmit={(event) => {
+                      event.preventDefault();
+                      const input = event.currentTarget.elements.namedItem("other-model") as HTMLInputElement;
+                      const model = input.value.trim();
+                      if (model) void run(() => client.control("brain_set", { target: option.id, model }), `Model: ${model}.`);
+                    }}>
+                      <input className="field" name="other-model" aria-label="Another model id" placeholder="vendor/model:free" />
+                      <button type="submit">Use</button>
+                    </form>
+                  )}
+                </div>
               ))}
             </div>
           </section>

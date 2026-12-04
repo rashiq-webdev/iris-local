@@ -183,7 +183,7 @@ export interface ModelInfo {
   loaded: { name: string; vram_gib?: number; expires?: string }[];
   free_vram_mb?: number | null;
   error?: string;
-  providers?: { id: string; label: string; kind: string; ready: boolean; active?: boolean | null; models: { id: string; label: string }[] }[];
+  providers?: { id: string; label: string; kind: string; ready: boolean; active?: boolean | null; note?: string; chat_only?: boolean; models: { id: string; label: string }[] }[];
   recommendation?: HardwareAdvice | null;
 }
 
@@ -197,12 +197,17 @@ export interface InstallStatus {
 }
 
 export interface KeysStatus {
+  /** Server-driven: every key slot the PC offers (new providers appear without an app change). */
   keys: {
-    name: "anthropic" | "groq" | "google";
+    name: string;
     label: string;
     stored: boolean;
+    /** A plain-words pricing note, only where the provider's own docs say so. */
+    note?: string;
   }[];
   claude_endpoint: string;
+  /** The user's own https OpenAI-compatible endpoint (not a secret; its key is the "custom" slot). */
+  custom_endpoint?: { base_url: string; model: string; tools: boolean };
 }
 
 export interface HardwareAdvice {
@@ -245,6 +250,13 @@ export interface BrainOption {
   id: string;
   label: string;
   vendor?: string;
+  /** OpenAI-compatible providers added by key: the models to choose from and the one in use. */
+  models?: string[];
+  model?: string;
+  /** Any "vendor/model" id may be typed (OpenRouter). */
+  any_model?: boolean;
+  chat_only?: boolean;
+  note?: string;
 }
 
 export interface SecurityReport {

@@ -28,6 +28,17 @@ android {
         getByName("release") {
             if (signingFile != null) signingConfig = signingConfigs.getByName("release")
         }
+        // The build that runs on the owner's phone (2026-12-03, battery): identical to the debug build and signed with
+        // the same key (so it installs over it and keeps the pairing), but NOT debuggable. Android never fully
+        // compiles a debuggable app: it stayed half-compiled, with the JIT compiler and garbage collector running
+        // all the time (measured: the listening process used 56% of a CPU core). `assembleFast`; then
+        // `adb shell cmd package compile -m speed -f com.jarvis.local` compiles it at once instead of overnight.
+        create("fast") {
+            initWith(getByName("debug"))
+            isDebuggable = false
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "debug"
+        }
     }
 
     defaultConfig {

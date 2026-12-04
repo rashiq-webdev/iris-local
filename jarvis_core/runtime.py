@@ -37,7 +37,8 @@ def cloud_ready(settings=None):
 
     settings = settings or state.load_settings()
     provider, _ = cloud_choice(settings)
-    return bool(settings.get("cloud_brain")) and has_secret(CLOUD_PROVIDERS[provider][1])
+    return (bool(settings.get("cloud_brain")) and has_secret(CLOUD_PROVIDERS[provider][1])
+            and (provider not in models.cloud_compat.COMPAT or models.cloud_compat.is_ready(provider, settings)))
 
 
 PRIVATE_HINTS = re.compile(
@@ -50,6 +51,8 @@ def cloud_for_all(settings):
     """The user chose to let the cloud brain handle every request, personal ones included (cloud_scope "all")."""
     if settings.get("cloud_scope") != "all" or not cloud_ready(settings):
         return False
+    if not models.consent_matches(settings):
+        return False  # the consent was for another provider: this one only gets what the privacy guard allows
     if not (settings.get("cloud_consent") or {}).get("since"):
         record_consent(settings)  # chosen before v2 kept a record: count it from now, older history stays local
     return True
@@ -383,7 +386,13 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     if brain == "cloud":
         models.ensure_cloud_allowed(settings, everything=cloud_for_all(settings))  # v2 5.4: on, and consent if all
         provider, cloud_model = cloud_choice(settings, spoken)
-        engine, run_model = make_cloud_engine(cloud_model), cloud_model
+        if provider in models.cloud_compat.COMPAT:   # added by key: the provider, not the model id, picks the endpoint
+            engine = make_cloud_engine(cloud_model, provider)
+            if not models.cloud_compat.tools_allowed(provider, settings):
+                chosen = []   # chat-only: it is never offered a tool
+        else:
+            engine = make_cloud_engine(cloud_model)
+        run_model = cloud_model
         if not cloud_for_all(settings):
             chosen = [tool for tool in chosen if tool.name in CLOUD_SAFE_TOOLS]
             context = cloud_context

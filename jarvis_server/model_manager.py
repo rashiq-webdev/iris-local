@@ -6,7 +6,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Route
 
 from jarvis_core import (
-    gpu, hardware, model_catalog, model_choice, model_downloads, model_measure,
+    gpu, hardware, model_bench, model_catalog, model_choice, model_downloads, model_measure,
     models, recommend, state, tools_misc,
 )
 
@@ -155,6 +155,10 @@ def _hub_view():
 
     read("record_loaded", [], model_measure.record_loaded)
     measurements = read("measurements", {}, model_measure.measured)
+    benchmarks = read("benchmarks", {}, model_bench.results)
+    # Installed digests from the inventory (no extra Ollama call): a tool test counts only for the model build
+    # that is installed now.
+    digests = {item["name"]: item.get("digest") or "" for item in local if isinstance(item, dict)}
 
     def rank(purpose):
         ranked = recommend.recommend(entries, hw, purpose=purpose, workload=workload,
@@ -177,6 +181,9 @@ def _hub_view():
             "loaded": tags[model_id] in loaded,
             "fit": fit,
             "recommended_for": [purpose for purpose, ids in rankings.items() if model_id in ids],
+            "benchmark": benchmarks.get(model_id),
+            "tools_verified": bool(model_id in benchmarks and read(
+                f"tools_verified.{model_id}", False, model_bench.tools_verified, model_id, installed=digests)),
         })
 
     view = {
@@ -186,6 +193,7 @@ def _hub_view():
                             workload=workload),
         "models": rows,
         "recommendations": rankings,
+        "benchmarks": benchmarks,
         "other_installed": [
             {
                 "tag": item["name"],
@@ -286,6 +294,18 @@ async def _mutation(request, permission, operation):
         return _error("Couldn't reach the local Ollama server.", 502)
 
 
+def _benchmark(body):
+    model = _model(body)
+    if state.paused():
+        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+    return model_bench.benchmark(model)
+
+
+async def benchmark(request):
+    # Takes about a minute: _mutation runs it in a worker thread.
+    return await _mutation(request, "models.benchmark", _benchmark)
+
+
 async def change_download(request):
     return await _mutation(request, "models.download", _change_download)
 
@@ -301,4 +321,5 @@ ROUTES = [
     Route("/api/v1/ai-hub/downloads", web.needs("assistant", downloads), methods=["GET"]),
     Route("/api/v1/ai-hub/downloads", change_download, methods=["POST"]),
     Route("/api/v1/ai-hub/models/delete", delete_model, methods=["POST"]),
+    Route("/api/v1/ai-hub/benchmark", benchmark, methods=["POST"]),
 ]

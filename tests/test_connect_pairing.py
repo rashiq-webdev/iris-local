@@ -234,6 +234,25 @@ class RouteTests(IsolatedState):
         ok = self.desk.post(f"/api/v1/connect/devices/{device_id}", json={"accept_key": True}, headers=self.auth)
         self.assertEqual(ok.json()["device"]["identity"]["state"], "pinned")
 
+    def test_a_pinned_key_cannot_be_swapped_and_accepting_a_key_ends_that_devices_web_sessions(self):
+        """Codex review 2026-12-03. A pinned device can't offer another key at all (it must be removed and paired
+        again, which ends its sessions), so a VPN cookie can't outlive a key change; and accepting a first key
+        still ends the device's web sessions, as defence in depth."""
+        pinned = app_devices.register("Pinned", public_key=self.public)
+        self.assertEqual(self.phone.post("/app/identity", json={"public_key": new_key()[1]},
+                                         headers={"X-Jarvis-Device": pinned}).status_code, 400)
+        key = app_devices.register("Phone")
+        device_id = next(d["id"] for d in app_devices.devices() if d["name"] == "Phone")
+        self.server._sessions.add("old-session", time.time() + 600, device_id)
+        self.server._sessions.add("other-device-session", time.time() + 600, "someone-else")
+        self.phone.post("/app/identity", json={"public_key": new_key()[1]}, headers={"X-Jarvis-Device": key})
+        self.desk.post(f"/api/v1/connect/devices/{device_id}", json={"accept_key": False}, headers=self.auth)
+        self.assertIsNotNone(self.server._sessions.entry("old-session"))            # declining changes nothing
+        self.phone.post("/app/identity", json={"public_key": new_key()[1]}, headers={"X-Jarvis-Device": key})
+        self.desk.post(f"/api/v1/connect/devices/{device_id}", json={"accept_key": True}, headers=self.auth)
+        self.assertIsNone(self.server._sessions.entry("old-session"))
+        self.assertIsNotNone(self.server._sessions.entry("other-device-session"))
+
     def test_pin_sign_in_pins_the_key_the_app_sends(self):
         self.server._sessions.add("pin-session", time.time() + 600)  # what the PIN sign-in leaves behind
         self.phone.cookies.set("jarvis_call", "pin-session")

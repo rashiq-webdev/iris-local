@@ -6,14 +6,14 @@ import Models from "./Models";
 
 afterEach(cleanup);
 
-function renderBrains(loaded: { name: string; vram_gib?: number }[] = []) {
+function renderBrains(loaded: { name: string; vram_gib?: number }[] = [], extraProviders: unknown[] = []) {
   const unloadModel = vi.fn(async () => ({ ok: true }));
   const client = {
     models: async () => ({
       installed: [{ name: "qwen3.5:9b" }],
       loaded,
       providers: [{ id: "ollama", label: "Ollama (this PC)", kind: "local", ready: true, active: true,
-                    models: [{ label: "Qwen3.5 9B" }] }],
+                    models: [{ label: "Qwen3.5 9B" }] }, ...extraProviders],
     }),
     deepBrain: async () => ({ configured: false, running: false }),
     request: async () => ({ selected: "qwen3.5:9b", options: [] }),  // the everyday-model card (ModelChoice)
@@ -44,5 +44,22 @@ describe("AI Hub Brains tab", () => {
     await screen.findByText("Ollama (this PC)");
     expect(screen.queryByText("Recommended for this PC")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Install / })).toBeNull();
+  });
+
+  it("lists the cloud providers added by key as cloud, with ready or no key, never as on this PC", async () => {
+    renderBrains([], [
+      { id: "mistral", label: "Mistral", kind: "cloud", ready: true, active: null, models: [{ label: "mistral-large-latest" }] },
+      { id: "xai", label: "xAI Grok", kind: "cloud", ready: false, active: null, note: "Pay as you go: billed per token.",
+        models: [{ label: "grok-4.7" }] },
+      { id: "custom", label: "Custom OpenAI-compatible endpoint", kind: "cloud", ready: false, active: null, chat_only: true,
+        models: [] },
+    ]);
+    expect(await screen.findByText("Mistral")).toBeTruthy();
+    expect(screen.getByText("ready")).toBeTruthy();
+    expect(screen.getAllByText("no key")).toHaveLength(2);
+    expect(screen.getAllByText("cloud")).toHaveLength(3);
+    expect(screen.getByText("Pay as you go: billed per token.")).toBeTruthy();
+    expect(screen.getByText("Chat only: Jarvis won't give it tools.")).toBeTruthy();
+    expect(screen.queryByText(/free local/i)).toBeNull();
   });
 });

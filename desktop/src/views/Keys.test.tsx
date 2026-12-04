@@ -95,4 +95,51 @@ describe("Keys", () => {
     fireEvent.click(groq.getByRole("button", { name: "Save" }));
     expect((await groq.findByText("Jarvis is paused.")).className).toBe("error");
   });
+
+  it("lists every provider the server sends, with its note, so new ones need no app change", async () => {
+    const client = {
+      keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({
+        keys: [
+          ...initialStatus.keys,
+          { name: "openrouter", label: "OpenRouter", stored: false, note: "Models ending in :free cost nothing." },
+          { name: "mistral", label: "Mistral", stored: true, note: "" },
+          { name: "custom", label: "Custom OpenAI-compatible endpoint", stored: false },
+        ],
+        claude_endpoint: "",
+        custom_endpoint: { base_url: "", model: "", tools: false },
+      }),
+      changeKeys: vi.fn<JarvisClient["changeKeys"]>(),
+    };
+    render(<Keys client={client as unknown as JarvisClient} />);
+    const openrouter = within(await screen.findByRole("group", { name: "OpenRouter" }));
+    expect(openrouter.getByText("Models ending in :free cost nothing.")).toBeTruthy();
+    expect(openrouter.getByText("Not set")).toBeTruthy();
+    expect(openrouter.getByRole("button", { name: "Save" })).toBeTruthy();
+    const mistral = within(screen.getByRole("group", { name: "Mistral" }));
+    expect(mistral.getByText("Stored")).toBeTruthy();
+    expect(mistral.getByRole("button", { name: "Remove" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Custom OpenAI-compatible endpoint" })).toBeTruthy();
+    expect(screen.getByText(/does not turn a cloud brain on/)).toBeTruthy();
+  });
+
+  it("confirms the custom endpoint before sending it, and shows a refusal", async () => {
+    const client = {
+      keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({
+        ...initialStatus, custom_endpoint: { base_url: "", model: "", tools: false },
+      }),
+      changeKeys: vi.fn<JarvisClient["changeKeys"]>().mockRejectedValue(new Error("That host name isn't a public internet address")),
+    };
+    vi.mocked(confirmAsk).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+    render(<Keys client={client as unknown as JarvisClient} />);
+    const custom = within(await screen.findByRole("group", { name: "Custom endpoint" }));
+    fireEvent.change(custom.getByLabelText("Custom endpoint URL"), { target: { value: "https://llm.example.org/v1" } });
+    fireEvent.change(custom.getByLabelText("Custom endpoint model"), { target: { value: "my-model" } });
+    await act(async () => { fireEvent.click(custom.getByRole("button", { name: "Save" })); });
+    expect(client.changeKeys).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(custom.getByRole("button", { name: "Save" })); });
+    expect(client.changeKeys).toHaveBeenCalledExactlyOnceWith({
+      action: "custom_endpoint", url: "https://llm.example.org/v1", model: "my-model", tools: false, confirmed: true,
+    });
+    expect((await custom.findByText("That host name isn't a public internet address")).className).toBe("error");
+  });
 });

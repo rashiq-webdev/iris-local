@@ -102,11 +102,14 @@ class _SessionStore:
     def __setitem__(self, token, expiry):
         self.add(token, expiry)
 
-    def add(self, token, expiry, device=""):
+    def add(self, token, expiry, device="", via=""):
+        """`via` ("vpn") is kept in the entry only when set: a session made over the VPN works only over the VPN,
+        and any entry without it never works there (web.session_entry)."""
         with self._lock:
             now = time.time()
             data = {key: value for key, value in self._load().items() if value.get("exp", 0) > now}
-            data[self._key(token)] = {"exp": float(expiry), **({"device": device} if device else {})}
+            data[self._key(token)] = {"exp": float(expiry), **({"device": device} if device else {}),
+                                      **({"via": via} if via else {})}
             self._save(data)
 
     def drop_device(self, device_id):
@@ -922,7 +925,7 @@ def serve_with_lan(server):
     loop when the owner turned it on. It can never take the main server down, and stops with it."""
     from uvicorn._compat import asyncio_run
 
-    from jarvis_core import connect_lan
+    from jarvis_core import connect_lan, connect_vpn
 
     async def both():
         async def start_lan():
@@ -935,7 +938,14 @@ def serve_with_lan(server):
             except Exception as error:  # noqa: BLE001
                 state.audit("connect_lan", "failed", {"error": repr(error)[:200]})
 
+        async def run_vpn():
+            try:
+                await connect_vpn.supervise(server, build_app)  # off by default: it only reads the settings
+            except Exception as error:  # noqa: BLE001
+                state.audit("connect_vpn", "failed", {"error": repr(error)[:200]})
+
         starting = asyncio.get_running_loop().create_task(start_lan())  # kept: a task nobody holds can vanish
+        vpn = asyncio.get_running_loop().create_task(run_vpn())
         try:
             await server.serve()
         finally:
@@ -943,6 +953,9 @@ def serve_with_lan(server):
                 starting.cancel()
             await asyncio.gather(starting, return_exceptions=True)
             await connect_lan.stop()
+            vpn.cancel()  # supervise stops its listener as it ends
+            await asyncio.gather(vpn, return_exceptions=True)
+            await connect_vpn.stop()
 
     asyncio_run(both(), loop_factory=server.config.get_loop_factory())
 

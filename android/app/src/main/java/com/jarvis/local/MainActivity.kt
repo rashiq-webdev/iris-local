@@ -565,14 +565,55 @@ class MainActivity : Activity() {
         android.app.AlertDialog.Builder(this)
             .setTitle("Pair with Jarvis")
             .setMessage("On the PC, open Jarvis > My devices > Pair a new device. Scan its QR code with the camera, " +
-                "or enter the code here. You can also sign in with the PIN instead.")
+                "or enter the code here. You can also sign in with the PIN instead.\n\nPC address: $pc")
             .setView(field)
             .setPositiveButton("Pair") { _, _ ->
                 val code = field.text.toString().trim()
                 if (code.length == 6) redeem(pc, code = code)
             }
             .setNegativeButton("Use the PIN", null)
+            // A phone stuck on an address that can't pair (e.g. the VPN name, where pairing is closed by design)
+            // had no way out from here (2026-12-03). Only offered while unpaired, so it never drops a pairing.
+            .setNeutralButton("Change address") { _, _ -> askForAddress() }
             .show()
+    }
+
+    /** Unpaired only: type the PC's address (the same check as Settings), save it and offer the code again. */
+    private fun askForAddress() {
+        val field = android.widget.EditText(this).apply {
+            inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
+            setText(Jarvis.base)
+            setSelection(text.length)
+            hint = "https://your-pc.your-tailnet.ts.net"
+        }
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle("PC address")
+            .setMessage("Where Jarvis runs. Pair over your Tailscale address (https://<pc>.<tailnet>.ts.net): pairing " +
+                "is closed on the private VPN address.")
+            .setView(field)
+            .setPositiveButton("Save", null)  // set below, so a wrong address keeps the dialog open
+            .setNegativeButton("Cancel") { _, _ -> if (Jarvis.deviceKey(this) == null) askForCode() }
+            .create()
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                val address = PcAddress.normalize(field.text.toString())
+                when {
+                    address == null -> field.error = "Enter an https address like https://pc.example.ts.net"
+                    Jarvis.deviceKey(this) != null -> {  // paired meanwhile: Settings handles this, with its warning
+                        dialog.dismiss()
+                        android.widget.Toast.makeText(this, "Change the address in Settings while paired.",
+                            android.widget.Toast.LENGTH_LONG).show()
+                    }
+                    else -> {
+                        Jarvis.setAddress(this, address)
+                        dialog.dismiss()
+                        openJarvis()
+                        askForCode()
+                    }
+                }
+            }
+        }
+        dialog.show()
     }
 
     /** Redeem at the app's own server only (never an address from a link). Home-network details come later from
@@ -650,7 +691,10 @@ class MainActivity : Activity() {
         if (pc.isEmpty()) return
         openedPc = pc
         if (key != null) {
-            web.loadUrl("$pc/app/login", mapOf("X-Jarvis-Device" to key))
+            val headers = mutableMapOf("X-Jarvis-Device" to key)
+            // Over the VPN the PC wants a fresh signature with the device key (the window then lives on its cookie).
+            try { Jarvis.vpnSignature(pc, "GET", "/app/login")?.let { headers["X-Jarvis-Sig"] = it } } catch (_: Exception) {}
+            web.loadUrl("$pc/app/login", headers)
             startPairedListener()
         } else {
             web.loadUrl("$pc/")

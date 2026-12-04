@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { ApiError, type JarvisClient } from "../api";
-import type { Download, HubView } from "../aiHub";
+import type { BenchRun, Download, HubView } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
 import AiHub from "./AiHub";
 import { HUB } from "./aiHubFixture";
@@ -10,7 +10,13 @@ import { HUB } from "./aiHubFixture";
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
 const root = "/api/v1/ai-hub";
 
-function setup(options: { initial?: HubView; polls?: Download[]; postError?: string } = {}) {
+function setup(options: {
+  initial?: HubView;
+  polls?: Download[];
+  postError?: string;
+  benchmarkError?: string;
+  benchmark?: Promise<BenchRun>;
+} = {}) {
   let view = structuredClone(options.initial ?? HUB);
   const polls = [...(options.polls ?? [])];
   const request = vi.fn(async (path: string, init: RequestInit = {}) => {
@@ -22,6 +28,20 @@ function setup(options: { initial?: HubView; polls?: Download[]; postError?: str
     if (path === `${root}/downloads` && init.method === "POST") {
       if (options.postError) throw new ApiError(409, options.postError);
       return { ok: true };
+    }
+    if (path === `${root}/benchmark` && init.method === "POST") {
+      if (options.benchmarkError) throw new ApiError(502, options.benchmarkError);
+      const result = await options.benchmark;
+      if (!result?.model) throw new Error("Missing benchmark response in test.");
+      const { model, tools_verified, ...benchmark } = result;
+      view = {
+        ...view,
+        benchmarks: { ...view.benchmarks, [model]: benchmark },
+        models: view.models.map(m => m.id === model
+          ? { ...m, benchmark, tools_verified: tools_verified === true }
+          : m),
+      };
+      return result;
     }
     throw new Error(`Unexpected ${init.method} ${path}`);
   });
@@ -121,4 +141,164 @@ it("polls only download status while running, then refreshes the hub once", asyn
   await tick(6000);
   expect(calls(`${root}/downloads`)).toBe(2);
   expect(calls(root)).toBe(2);
+});
+
+function detail(name = "Qwen3.5 9B") {
+  fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}$`) }));
+  return within(screen.getByRole("complementary", { name }));
+}
+
+function testButton(panel: ReturnType<typeof within>) {
+  return panel.getByRole("button", { name: "Test on this PC" }) as HTMLButtonElement;
+}
+
+it("shows the 9B measurements, date and verified tool calling", async () => {
+  setup();
+  await explore();
+  const panel = detail();
+  expect(panel.getByRole("heading", { name: "Measured on this PC" })).toBeTruthy();
+  for (const value of ["0.09 s", "81 tokens/s", "2.2 GB", "10.1 s", "Verified", "routing 2/2"]) {
+    expect(panel.getByText(value)).toBeTruthy();
+  }
+  expect(panel.getByText(new Date("2026-12-02T13:10:07+00:00").toLocaleDateString()).tagName).toBe("TIME");
+  expect(screen.getAllByText("Tools verified")).toHaveLength(1);
+});
+
+it("shows the old 2B test without treating its passing result as verified", async () => {
+  setup();
+  await explore();
+  const panel = detail("Qwen3.5 2B");
+  expect(panel.getByText("Not verified")).toBeTruthy();
+  expect(panel.getByText(/older, easier test: run it again/)).toBeTruthy();
+});
+
+it("shows Not tested for an installed catalog model without a result", async () => {
+  const initial = structuredClone(HUB);
+  initial.models.find(m => m.id === "qwen3.5-4b")!.installed = true;
+  setup({ initial });
+  await explore();
+  expect(detail("Qwen3.5 4B").getByText("Not tested")).toBeTruthy();
+});
+
+it("shows the Tools chips and compact speed in the Installed table", async () => {
+  setup({ initial: {
+    ...HUB, other_installed: [{ name: "custom:latest", size_gb: 1 }],
+  } });
+  fireEvent.click(await screen.findByRole("tab", { name: /^Installed/ }));
+  expect(screen.getByRole("columnheader", { name: "Tools" })).toBeTruthy();
+  const row = (name: RegExp) => within(screen.getByRole("row", { name }));
+  expect(row(/Qwen3\.5 9B/).getByText("Verified")).toBeTruthy();
+  expect(row(/Qwen3\.5 9B/).getByText("81 tok/s")).toBeTruthy();
+  expect(row(/Qwen3\.5 2B/).getByText("Not verified")).toBeTruthy();
+  expect(row(/custom:latest/).getByText("Not tested")).toBeTruthy();
+});
+
+it("confirms the benchmark, posts once, shows progress and refetches on success", async () => {
+  vi.mocked(confirmAsk).mockResolvedValue(true);
+  let finish!: (value: BenchRun) => void;
+  const benchmark = new Promise<BenchRun>(resolve => { finish = resolve; });
+  const request = setup({ benchmark });
+  await explore();
+  const panel = detail();
+  fireEvent.click(testButton(panel));
+  expect(confirmAsk).toHaveBeenCalledWith(
+    "Loads the model and runs about 15 short checks (about a minute). " +
+    "It may briefly unload the model Jarvis is using. Nothing is changed on your PC.",
+    { title: "Test Qwen3.5 9B on this PC?", action: "Run test" },
+  );
+  expect((await panel.findByRole("status")).textContent).toBe("Testing… this takes about a minute");
+  expect(testButton(panel).disabled).toBe(true);
+  expect(testButton(detail("Qwen3.5 2B")).disabled).toBe(true);
+  detail();
+  const posts = request.mock.calls.filter(([, init]) => init?.method === "POST");
+  expect(posts).toHaveLength(1);
+  expect(posts[0][0]).toBe(`${root}/benchmark`);
+  expect(JSON.parse(String(posts[0][1]?.body))).toEqual({ model: "qwen3.5-9b", confirmed: true });
+  expect(request.mock.calls.filter(([path]) => path === root)).toHaveLength(1);
+
+  await act(async () => {
+    finish({ model: "qwen3.5-9b", bench: { tokens_per_s: 94.7 }, tools_verified: true });
+  });
+  expect(request.mock.calls.filter(([path]) => path === root)).toHaveLength(2);
+  expect(panel.getByText("95 tokens/s")).toBeTruthy();
+  expect(panel.queryByRole("status")).toBeNull();
+  expect(testButton(panel).disabled).toBe(false);
+});
+
+it("does not post a benchmark when confirmation is declined", async () => {
+  vi.mocked(confirmAsk).mockResolvedValue(false);
+  const request = setup();
+  await explore();
+  const panel = detail();
+  await act(async () => { fireEvent.click(testButton(panel)); });
+  expect(confirmAsk).toHaveBeenCalledOnce();
+  expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+  expect(panel.queryByRole("status")).toBeNull();
+  expect(testButton(panel).disabled).toBe(false);
+});
+
+it("shows the benchmark API error beneath the test button", async () => {
+  vi.mocked(confirmAsk).mockResolvedValue(true);
+  setup({ benchmarkError: "The model could not be loaded." });
+  await explore();
+  const panel = detail();
+  fireEvent.click(testButton(panel));
+  const error = await panel.findByRole("alert");
+  expect(error.textContent).toBe("The model could not be loaded.");
+  expect(error.previousElementSibling).toBe(testButton(panel));
+  expect(testButton(panel).disabled).toBe(false);
+});
+
+it("disables the test button while a download runs", async () => {
+  const request = setup({
+    initial: { ...HUB, download: { ...HUB.download, running: true, state: "running" } },
+  });
+  await explore();
+  const button = testButton(detail());
+  expect(button.disabled).toBe(true);
+  fireEvent.click(button);
+  expect(confirmAsk).not.toHaveBeenCalled();
+  expect(request.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(0);
+});
+
+it("omits missing, null and non-finite measurements and check counts", async () => {
+  const initial = structuredClone(HUB);
+  const model = initial.models.find(m => m.id === "qwen3.5-9b")!;
+  model.tools_verified = false;
+  model.benchmark = {
+    bench: { first_token_s: null, tokens_per_s: NaN, cold_load_s: Infinity, ram_gb: 0 },
+    tool_test: { version: 2, by_category: { routing: [null, 2] } },
+  };
+  setup({ initial });
+  await explore();
+  const panel = detail();
+  for (const label of ["First reply", "Speed", "Graphics memory", "Cold load", "RAM"]) {
+    expect(panel.queryByText(label, { exact: true })).toBeNull();
+  }
+  expect(panel.queryByText(/NaN|Infinity|tokens\/s|routing/)).toBeNull();
+});
+
+it("explains failures and an installed digest change without granting verification", async () => {
+  const initial = structuredClone(HUB);
+  const model = initial.models.find(m => m.id === "qwen3.5-9b")!;
+  model.tools_verified = false;
+  model.benchmark = {
+    digest: "old-digest",
+    bench: { vram_gb: 2, ram_gb: 1.5 },
+    tool_test: {
+      passes: 9, total: 12, passed: false, version: 2,
+      by_category: { language: [1, 2] },
+      cases: [{ case: "volume", passed: false, reason: "level should be 30" }],
+    },
+  };
+  setup({ initial });
+  await explore();
+  const panel = detail();
+  expect(panel.getByText("Not verified")).toBeTruthy();
+  expect(panel.getByText("2.0 GB + 1.5 GB RAM")).toBeTruthy();
+  expect(panel.getByText("Failed 3 of 12 checks.")).toBeTruthy();
+  expect(panel.getByText("The model changed since the test.")).toBeTruthy();
+  expect(panel.getByText("language 1/2").getAttribute("data-tone")).toBe("warn");
+  expect(panel.getByText("volume")).toBeTruthy();
+  expect(panel.getByText(/level should be 30/)).toBeTruthy();
 });

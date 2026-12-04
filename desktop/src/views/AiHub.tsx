@@ -2,13 +2,13 @@ import "./AiHub.css";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { JarvisClient } from "../api";
-import { changeDownload, deleteModel, getDownloads, getHub } from "../aiHub";
-import type { Capability, FitClass, HistoryItem, HubModel, HubView, Placement, Purpose } from "../aiHub";
+import { changeDownload, deleteModel, getDownloads, getHub, runBenchmark } from "../aiHub";
+import type { Capability, FitClass, HistoryItem, HubModel, HubView, Placement, Purpose, ToolTest } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
 import Tabs from "../ui/Tabs";
 import Brains from "./Models";
 
-const purposes: Record<Purpose, [string, string]> = {
+export const purposes: Record<Purpose, [string, string]> = {
   voice: ["Voice", "Fast, natural Jarvis Live calls"],
   balanced: ["Everyday", "Chat, tools and automation"],
   lite: ["Lite", "Battery saving and low memory"],
@@ -18,16 +18,16 @@ const purposes: Record<Purpose, [string, string]> = {
 const purposeKeys = Object.keys(purposes) as Purpose[];
 const capabilities: Capability[] = ["tools", "reasoning", "vision", "coding"];
 const fits = new Set<FitClass>(["recommended", "compatible", "compatible_reduced_context", "cpu_fallback"]);
-const blocked = new Set<FitClass>(["insufficient_memory", "insufficient_storage", "incompatible"]);
+export const blocked = new Set<FitClass>(["insufficient_memory", "insufficient_storage", "incompatible"]);
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1, useGrouping: false });
-const gb = (n: number) => `${number.format(n)} GB`;
+export const gb = (n: number) => `${number.format(n)} GB`;
 const elapsed = (s: number) => s < 60 ? `${Math.round(s)} s` : `${Math.round(s / 60)} min`;
 const titleCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
-const size = (m: HubModel) => m.engines.ollama.download_gb;
-const tag = (m: HubModel) => m.engines.ollama.tag;
+export const size = (m: HubModel) => m.engines.ollama.download_gb;
+export const tag = (m: HubModel) => m.engines.ollama.tag;
 const placement = { gpu: "GPU", hybrid: "GPU + RAM", cpu: "CPU" };
-const sentences = {
+export const sentences = {
   gpu: "Runs fully on the graphics card", hybrid: "Runs split between the graphics card and RAM",
   cpu: "Runs on the processor",
 };
@@ -35,9 +35,9 @@ const sentences = {
 const paths = {
   voice: "M9 5a3 3 0 0 1 6 0v7a3 3 0 0 1-6 0z M5 11a7 7 0 0 0 14 0 M12 18v4m-4 0h8",
   balanced: "m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5z M20 2v4m-2-2h4",
-  lite: "M20 3C9 3 3 8 4 15c1 6 9 7 13 1 3-4 3-9 3-13z M3 22l12-14",
+  lite: "M20 3C9 3 3 8 4 15c1 6 9 7 13 1 3-4 4-10 3-13z M3 22l12-14",
   coding: "m7 6-6 6 6 6m10-12 6 6-6 6m-4-15-3 18",
-  deep: "M12 5c-2-5-8-2-7 2-4 1-4 6-2 8-1 5 5 8 9 4 4 4 10 1 9-4 2-3 2-7-2-8 1-4-5-7-7-2z M12 5v14m-6-9 3 2m6 3 3-2",
+  deep: "M12 5c-2-5-8-2-7 2-4 1-4 6-2 8-1 5 5 8 9 4 4 4 10 1 9-4 3-2 3-7-2-8 1-4-5-7-7-2z M12 5v14m-6-9 3 2m6 3 3-2",
   refresh: "M20 10a8 8 0 1 0-1 7 M20 3v7h-7",
   pc: "M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3",
   trash: "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7",
@@ -51,9 +51,27 @@ function Icon({ name }: { name: keyof typeof paths }) {
   </svg>;
 }
 
-function Chip({ children, tone = "" }: { children: ReactNode; tone?: string }) {
+export function Chip({ children, tone = "" }: { children: ReactNode; tone?: string }) {
   return <span className="hub-chip" data-tone={tone}>{children}</span>;
 }
+
+function ToolStatus({ verified, test }: { verified?: boolean; test?: ToolTest | null }) {
+  if (verified) return <Chip tone="ok">Verified</Chip>;
+  if (test) return <Chip tone="warn">Not verified</Chip>;
+  return <Chip>Not tested</Chip>;
+}
+
+function benchmarkFor(view: HubView, model: HubModel) {
+  return model.benchmark === undefined ? view.benchmarks?.[model.id] : model.benchmark;
+}
+
+function finite(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+const seconds = (value: number) => `${value.toFixed(value < 1 ? 2 : 1)} s`;
+const measuredGb = (value: number) => `${value.toFixed(1)} GB`;
+const benchmarkKey = (id: string) => `benchmark:${id}`;
 
 function RunsOn({ value }: { value: Placement }) {
   return value ? <Chip tone={value === "hybrid" ? "warn" : "accent"}>{placement[value]}</Chip> : <>—</>;
@@ -73,7 +91,7 @@ function FitBadge({ fit }: { fit: HubModel["fit"] }) {
   return <Chip tone={tone}>{labels[fit.class]}</Chip>;
 }
 
-function Bar({ value, total, label }: { value: number; total: number; label: string }) {
+export function Bar({ value, total, label }: { value: number; total: number; label: string }) {
   const percent = total > 0 ? Math.max(0, Math.min(100, Math.round(value / total * 100))) : 0;
   return <div className="hub-bar" role="progressbar" aria-label={label}
     aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
@@ -116,6 +134,8 @@ function HardwareCard({ view }: { view: HubView }) {
 
 interface Actions {
   busy: boolean;
+  testing: string | null;
+  test: (m: HubModel) => void;
   start: (m: HubModel) => void;
   remove: (name: string, tag: string, size: number) => void;
   control: (action: "cancel" | "retry") => void;
@@ -158,10 +178,12 @@ function installedRows(view: HubView) {
     name: m.name, tag: tag(m), subtitle: tag(m), placement: m.fit.placement,
     loaded: m.loaded || view.hardware.loaded.includes(tag(m)),
     size: view.hardware.models.find(local => local.name === tag(m))?.size_gb ?? size(m),
+    benchmark: benchmarkFor(view, m), verified: m.tools_verified,
   }));
   return [...catalog, ...view.other_installed.map(local => ({
     name: local.name, tag: local.name, subtitle: "Not in Jarvis's catalog", placement: null,
     loaded: view.hardware.loaded.includes(local.name), size: local.size_gb,
+    benchmark: undefined, verified: undefined,
   }))];
 }
 
@@ -170,14 +192,17 @@ function Installed({ view, actions }: ContentProps) {
   return <section className="hub-card"><header className="hub-head">
     <h2>Installed models</h2><Chip>{rows.length} models</Chip></header>
     {rows.length ? <div className="hub-scroll"><table><thead><tr>
-      {["Model", "Size", "Runs on", "Status", "Actions"].map(s => <th key={s}>{s}</th>)}
+      {["Model", "Size", "Runs on", "Status", "Tools", "Actions"].map(s => <th key={s}>{s}</th>)}
     </tr></thead><tbody>{rows.map(row => {
       const everyday = row.tag === view.selected;
       const locked = row.loaded || everyday;
-      return <tr key={row.tag}><td><strong>{row.name}</strong><small>{row.subtitle}</small></td>
+      const speed = row.benchmark?.bench?.tokens_per_s;
+      return <tr key={row.tag}><td><strong>{row.name}</strong><small>{row.subtitle}</small>
+        {finite(speed) && <small>{Math.round(speed)} tok/s</small>}</td>
         <td>{gb(row.size)}</td><td><RunsOn value={row.placement} /></td>
         <td><Chip tone={locked ? "ok" : ""}>{row.loaded ? everyday ? "Loaded · everyday" : "Loaded"
           : everyday ? "Everyday" : "Ready"}</Chip></td>
+        <td className="hub-tools-cell"><ToolStatus verified={row.verified} test={row.benchmark?.tool_test} /></td>
         <td><button aria-label={`Delete ${row.name}`} title={locked ? "In use by Jarvis" : `Delete ${row.name}`}
           disabled={locked || actions.busy} onClick={() => actions.remove(row.name, row.tag, row.size)}>
           <Icon name="trash" /></button>{actions.error(row.tag)}</td></tr>;
@@ -224,6 +249,69 @@ function DownloadCard({ view, actions, full = false }: ContentProps & { full?: b
   </div>;
 }
 
+function BenchmarkDetail({ model, view, actions }: ContentProps & { model: HubModel }) {
+  const benchmark = benchmarkFor(view, model);
+  const bench = benchmark?.bench;
+  const test = benchmark?.tool_test;
+  const date = [bench?.at, benchmark?.at, test?.at].find(value => value && finite(Date.parse(value)));
+  const installedDigest = view.hardware.models.find(local => local.name === tag(model))?.digest;
+  const changed = !!(installedDigest && benchmark?.digest && installedDigest !== benchmark.digest);
+  const stats: [string, string][] = [];
+
+  if (finite(bench?.first_token_s)) stats.push(["First reply", seconds(bench.first_token_s)]);
+  if (finite(bench?.tokens_per_s)) stats.push(["Speed", `${Math.round(bench.tokens_per_s)} tokens/s`]);
+  const ram = finite(bench?.ram_gb) && bench.ram_gb > 0 ? measuredGb(bench.ram_gb) : "";
+  if (finite(bench?.vram_gb)) {
+    stats.push(["Graphics memory", measuredGb(bench.vram_gb) + (ram ? ` + ${ram} RAM` : "")]);
+  } else if (ram) {
+    stats.push(["RAM", ram]);
+  }
+  if (finite(bench?.cold_load_s)) stats.push(["Cold load", seconds(bench.cold_load_s)]);
+
+  const explanations: string[] = [];
+  if (test && !model.tools_verified) {
+    const { passes, total, version } = test;
+    if (finite(passes) && finite(total) && passes < total) {
+      explanations.push(`Failed ${total - passes} of ${total} checks.`);
+    }
+    if ((version ?? 1) < 2) explanations.push("Tested with an older, easier test: run it again.");
+    if (changed) explanations.push("The model changed since the test.");
+  }
+
+  const categories = Object.entries(test?.by_category ?? {}).map(([category, counts]) => {
+    const [passes, total] = counts ?? [];
+    if (!finite(passes) || !finite(total)) return null;
+    return <Chip key={category} tone={passes < total ? "warn" : ""}>{category} {passes}/{total}</Chip>;
+  }).filter(Boolean);
+  const failures = (test?.cases ?? []).map((entry, index) => {
+    if (entry?.passed !== false || !entry.case) return null;
+    return <li key={`${entry.case}-${index}`}>
+      <strong>{entry.case}</strong>{entry.reason && <> · {entry.reason}</>}
+    </li>;
+  }).filter(Boolean);
+
+  return <section className="hub-benchmark">
+    <h3>Measured on this PC</h3>
+    {date && <small>Measured <time dateTime={date}>{new Date(date).toLocaleDateString()}</time></small>}
+    {stats.length > 0 && <dl>
+      {stats.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+    </dl>}
+    <div className="hub-between"><h3>Tool calling</h3>
+      <ToolStatus verified={model.tools_verified} test={test} />
+    </div>
+    {explanations.map(text => <p key={text}>{text}</p>)}
+    {categories.length > 0 && <div className="hub-wrap">{categories}</div>}
+    {failures.length > 0 && <ul className="hub-test-failures">{failures}</ul>}
+    <button className="hub-test-button" disabled={actions.busy || view.download.running}
+      onClick={() => actions.test(model)}>Test on this PC</button>
+    {actions.testing === model.id && <div className="hub-test-progress" role="status">
+      <small>Testing… this takes about a minute</small>
+      <div className="hub-bar" aria-hidden="true"><span /></div>
+    </div>}
+    {actions.error(benchmarkKey(model.id))}
+  </section>;
+}
+
 function Detail({ model: m, view, actions }: ContentProps & { model: HubModel }) {
   const heading = useId();
   const fit = m.fit;
@@ -248,6 +336,7 @@ function Detail({ model: m, view, actions }: ContentProps & { model: HubModel })
         {fit.warnings.map(warning => <li key={warning} className="hub-warning">
           <span aria-label="Warning">⚠</span> {warning}</li>)}</ul>
     </section>
+    {m.installed && <BenchmarkDetail model={m} view={view} actions={actions} />}
     <section><h3 className="hub-label">Technical specifications</h3><dl>
       {specs.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
     </dl></section>
@@ -315,7 +404,9 @@ function Explore({ view, actions }: ContentProps) {
           <small>· {m.publisher}</small>{m.moe && <Chip>MoE</Chip>}</div>
           <FitBadge fit={m.fit} /></div>
         <div className="hub-wrap">{capabilities.filter(c => m.capabilities[c]).map(c =>
-          <Chip key={c}>{titleCase(c)}</Chip>)}</div>
+          <Chip key={c}>{titleCase(c)}</Chip>)}
+          {m.tools_verified && <Chip tone="ok">Tools verified</Chip>}
+        </div>
         {m.fit.reasons[0] && <p>{m.fit.reasons[0]}</p>}
         <footer className="hub-between"><span>{gb(size(m))} · {m.license.commercial ? m.license.name
           : <Chip tone="warn">Non-commercial</Chip>}</span>
@@ -332,6 +423,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState({ key: "", text: "" });
   const [busy, setBusy] = useState(false);
+  const [testing, setTesting] = useState<string | null>(null);
   const locked = useRef(false);
   const lifetime = useRef<AbortController | null>(null);
   const generation = useRef(0);
@@ -360,6 +452,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
     lifetime.current = life;
     locked.current = false;
     setBusy(false);
+    setTesting(null);
     setView(null);
     setLoadError("");
     setActionError({ key: "", text: "" });
@@ -388,7 +481,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
         }
       } catch (err) {
         if (controller.signal.aborted || generation.current !== id) return;
-        setActionError({ key: "poll", text: message(err) });
+        setActionError(old => old.key.startsWith("benchmark:") ? old : { key: "poll", text: message(err) });
       }
       if (running && !controller.signal.aborted) timer = setTimeout(read, 1500);
     }
@@ -414,6 +507,21 @@ export default function AiHub({ client }: { client: JarvisClient }) {
 
   const actions: Actions = {
     busy: busy || refreshing,
+    testing,
+    test: m => void act(benchmarkKey(m.id), async signal => {
+      if (!view || !m.installed || view.download.running || refreshing) return false;
+      const text = "Loads the model and runs about 15 short checks (about a minute). " +
+        "It may briefly unload the model Jarvis is using. Nothing is changed on your PC.";
+      if (!await confirmAsk(text, { title: `Test ${m.name} on this PC?`, action: "Run test" }) ||
+          signal.aborted) return false;
+      setTesting(m.id);
+      try {
+        await runBenchmark(client, m.id, signal);
+        return true;
+      } finally {
+        if (!signal.aborted) setTesting(null);
+      }
+    }),
     start: m => void act(m.id, async signal => {
       if (!view || m.installed || view.download.running || blocked.has(m.fit.class)) return false;
       const licence = m.license.commercial ? "commercial use allowed" : "non-commercial use only";

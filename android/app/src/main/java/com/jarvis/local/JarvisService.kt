@@ -193,7 +193,9 @@ class JarvisService : Service() {
             if (LocalModel.downloaded(this)) {
                 val decision = LocalModel.get(this).decide(request)
                 if (gen != cancelGen) return null
-                if (decision != null && decision.optString("action") != "none") {
+                val clock = decision?.optString("action") in setOf("tell_time", "tell_date")
+                if (decision != null && decision.optString("action") != "none" &&
+                    !(clock && PcRouting.asksAboutAnotherPlace(request))) {
                     overlay.show(status = "${decision.optString("action").replace('_', ' ')}…", working = true)
                     direct = PhoneActions(this) { summary -> askApproval(summary) }.run(decision)
                 }
@@ -270,6 +272,8 @@ class JarvisService : Service() {
     }
 
     // A null result requests one retry with the recognizer's own microphone.
+    private val WAKE_ONLY = Regex("""(?i)^\W*(hey|hi|ok|okay)?\W*jarvis\W*$""")
+
     private fun recognizeAttempt(
         timeoutMs: Long,
         quiet: Boolean,
@@ -279,6 +283,14 @@ class JarvisService : Service() {
         var heard = ""
         var retryLive = false
         var ready = false
+        var gotText = false
+        // The on-device recognizer keeps listening after you stop and sends only partial words, never a final result
+        // (seen 2026-12-04). So: the latest partial words, and when the last sound/word event was.
+        val lastPartial = java.util.concurrent.atomic.AtomicReference("")
+        val lastEvent = java.util.concurrent.atomic.AtomicLong(SystemClock.elapsedRealtime())
+        val inSpeech = java.util.concurrent.atomic.AtomicBoolean(false)
+        val finished = java.util.concurrent.CopyOnWriteArrayList<String>()  // earlier segments of this request
+        val segmentText = java.util.concurrent.atomic.AtomicReference("")   // text from onSegmentResults, if any
         var startedAt = 0L
         var recognizer: android.speech.SpeechRecognizer? = null
         val main = android.os.Handler(mainLooper)
@@ -289,25 +301,35 @@ class JarvisService : Service() {
                 active.apply {
                     setRecognitionListener(object : android.speech.RecognitionListener {
                         override fun onResults(results: android.os.Bundle?) {
+                            android.util.Log.i("JarvisWake", "recognizer onResults: ${results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.size}")
                             heard = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull().orEmpty(); done.countDown()
                         }
                         override fun onPartialResults(partial: android.os.Bundle?) {
                             partial?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull()?.takeIf { it.isNotBlank() }
+                                ?.also { gotText = true; lastPartial.set(it.trim()); lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("JarvisWake", "recognizer partial: ${it.take(40)}") }
                                 ?.let { overlay.show(you = it, status = "Listening…", fresh = quiet) }  // quiet wake: the card appears now
                         }
                         override fun onError(error: Int) {
+                            android.util.Log.w("JarvisWake", "recognizer onError $error after ${SystemClock.elapsedRealtime() - startedAt} ms (ready=$ready)")
                             retryLive = audioSource != null && SystemClock.elapsedRealtime() - startedAt <= 500 &&
                                 (!ready || error == android.speech.SpeechRecognizer.ERROR_CLIENT ||
                                     error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
                             done.countDown()
                         }
+                        override fun onSegmentResults(segmentResults: android.os.Bundle) {
+                            val text = segmentResults.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                            android.util.Log.i("JarvisWake", "recognizer onSegmentResults: \"${text.take(60)}\"")
+                            if (text.isNotBlank()) segmentText.set(text.trim())
+                        }
+                        override fun onEndOfSegmentedSession() { android.util.Log.i("JarvisWake", "recognizer onEndOfSegmentedSession") }
                         override fun onRmsChanged(rms: Float) { overlay.level(((rms + 2f) / 12f).coerceIn(0f, 1f)) }
-                        override fun onReadyForSpeech(params: android.os.Bundle?) { ready = true }
-                        override fun onBeginningOfSpeech() {}
+                        override fun onReadyForSpeech(params: android.os.Bundle?) { ready = true; android.util.Log.i("JarvisWake", "recognizer ready") }
+                        override fun onBeginningOfSpeech() { inSpeech.set(true)
+                            lastPartial.getAndSet("").takeIf { it.isNotBlank() && !it.matches(WAKE_ONLY) }?.let { finished.add(it) }; lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("JarvisWake", "recognizer: speech began") }
                         override fun onBufferReceived(buffer: ByteArray?) {}
-                        override fun onEndOfSpeech() {}
+                        override fun onEndOfSpeech() { inSpeech.set(false); lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("JarvisWake", "recognizer: speech ended") }
                         override fun onEvent(type: Int, params: android.os.Bundle?) {}
                     })
                     val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -315,6 +337,9 @@ class JarvisService : Service() {
                             android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                         .putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                         .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+                        // 2026-12-04: the online result never came back to the app (the recognizer heard the words but its
+                        // cloud call ended in a gRPC error); the on-device recognizer answers without the network.
+                        .putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
                     if (Build.VERSION.SDK_INT >= 33 && audioSource != null) {
                         intent.putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE, audioSource)
                             .putExtra(android.speech.RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -329,8 +354,33 @@ class JarvisService : Service() {
             }
         }
         return try {
-            if (!done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)) ""
-            else if (retryLive) null else heard.trim()
+            // Audio handed over through the pipe can leave the recognizer listening but silent (seen 2026-12-04: 15 s,
+            // no words, no error). Nothing heard within 6 s -> give up on the pipe and let it use its own microphone.
+            val began = SystemClock.elapsedRealtime()
+            var result: String? = ""
+            while (true) {
+                if (done.await(100, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+                    result = if (retryLive) null else heard.trim(); break
+                }
+                val now = SystemClock.elapsedRealtime()
+                val words = lastPartial.get()
+                if (!inSpeech.get() && words.isNotBlank() && now - lastEvent.get() > 1_400 &&
+                    !words.matches(WAKE_ONLY)) {
+                    main.post { try { recognizer?.stopListening() } catch (_: Exception) { } }  // asks for the final text
+                    done.await(900, java.util.concurrent.TimeUnit.MILLISECONDS)
+                    val joined = (finished + (if (done.count == 0L && heard.isNotBlank()) heard else words)).joinToString(" ").trim()
+                    android.util.Log.i("JarvisWake", "recognizer settled: \"${joined.take(80)}\" (final result ${done.count == 0L})")
+                    result = joined; break
+                }
+                if (audioSource != null && !gotText && now - began > 6_000) {
+                    android.util.Log.w("JarvisWake", "speech recognizer silent on the audio pipe: retrying with its own microphone")
+                    retryLive = true; result = null; break
+                }
+                if (now - began > timeoutMs) {
+                    result = (finished + words.takeUnless { it.matches(WAKE_ONLY) }.orEmpty()).joinToString(" ").trim(); break
+                }
+            }
+            result
         } finally {
             main.post { try { recognizer?.destroy() } catch (_: Exception) { } }
         }

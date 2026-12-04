@@ -507,6 +507,15 @@ async def session(request):
         return _error("Jarvis Live is unavailable.", 503)
     if phone and config.address == "127.0.0.1":
         return _error("Tailscale is unavailable.", 503)
+    vpn_origin = ""
+    if phone and web.transport(request) == "vpn":
+        # Over the VPN the web view reaches Jarvis at the VPN domain (the listener checks the Host header, so this is
+        # the configured name, not whatever the client sent); media goes to LiveKit's VPN address (live_address).
+        from jarvis_core import connect_vpn
+
+        vpn_origin = connect_vpn.public_origin()
+        if not vpn_origin or not livekit_server.live_address():
+            return _error("Jarvis Live over the VPN isn't set up on the PC (live_address).", 503)
     identity = "phone:" + who.device if phone else "desktop:" + secrets.token_hex(12)
     try:
         result = await anyio.to_thread.run_sync(livekit_server.create_session, config, identity, bool(phone))
@@ -514,7 +523,9 @@ async def session(request):
     except Exception:
         return _error("Could not open a Live room.", 503)
     host = request.headers.get("host", "")
-    if phone and web.transport(request) == "tailscale" and _HOST.fullmatch(host):
+    if vpn_origin:
+        result = {**result, "url": "wss://" + vpn_origin[len("https://"):] + "/livekit"}
+    elif phone and web.transport(request) == "tailscale" and _HOST.fullmatch(host):
         # The phone reached Jarvis over HTTPS (Tailscale Serve): its WebView can't open ws:// from an HTTPS page, so
         # signalling goes through Jarvis's own address (jarvis_server/live_relay.py); audio still goes to LiveKit.
         result = {**result, "url": f"wss://{host}/livekit"}

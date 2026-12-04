@@ -20,6 +20,17 @@ import { CommandPalette, Icon, openSearch, Sidebar, type Section } from "./nav";
 
 const LiveCall = lazy(() => import("./views/LiveCall"));
 
+/** Set once the first-run "Choose your AI model" step was finished or skipped. */
+export const MODEL_STEP_DONE = "jarvis.onboarding.model-step";
+
+function modelStepDone() {
+  try {
+    return window.localStorage.getItem(MODEL_STEP_DONE) === "done";
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const client = useMemo(() => new JarvisClient(), []);
   const [checks, setChecks] = useState<Check[]>([]);
@@ -30,6 +41,17 @@ export default function App() {
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [liveCallGeneration, setLiveCallGeneration] = useState(0);
   const [version, setVersion] = useState("");
+  const [chooseModel, setChooseModel] = useState(() => !modelStepDone());
+
+  function finishModelStep(next?: "ai-hub") {
+    try {
+      window.localStorage.setItem(MODEL_STEP_DONE, "done");
+    } catch {
+      // Without storage the step simply shows again next time; it never blocks.
+    }
+    setChooseModel(false);
+    if (next) setSection(next);
+  }
 
   async function start() {
     setReady(false);
@@ -101,6 +123,7 @@ export default function App() {
   }, [client]);
 
   if (!ready) return <Onboarding checks={checks} onRetry={() => void start()} setup={setup} onSetup={(onLine, options) => runSetup(onLine, options)} />;
+  if (chooseModel) return <Onboarding checks={checks} onRetry={() => void start()} chooseModel={{ client, onDone: finishModelStep }} />;
 
   return (
     <div className="shell">

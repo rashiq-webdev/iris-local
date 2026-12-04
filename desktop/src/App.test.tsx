@@ -32,7 +32,7 @@ vi.mock("./api", () => {
   return { ApiError, JarvisClient };
 });
 
-import App from "./App";
+import App, { MODEL_STEP_DONE } from "./App";
 
 async function start() {
   render(<App />);
@@ -48,6 +48,7 @@ describe("the app shell", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = () => undefined;  // not in jsdom
     window.localStorage.clear();
+    window.localStorage.setItem(MODEL_STEP_DONE, "done");  // first-run model step: see its own test
     status.pending = null;
     status.claude_approvals = [];
     link.connected = true;
@@ -114,5 +115,18 @@ describe("the app shell", () => {
     await start();
     expect(screen.getByRole("alert").textContent).toContain("Lost the connection to Jarvis");
     expect(screen.getByRole("status").textContent).toContain("Reconnecting");
+  });
+
+  it("asks for an AI model once on first run, and Skip never waits for the network", async () => {
+    window.localStorage.removeItem(MODEL_STEP_DONE);
+    await start();
+    expect(screen.getByRole("heading", { name: "Choose your AI model" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("Checking this PC");
+    go("Skip for now");
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");
+    cleanup();
+    await start();
+    expect(screen.queryByRole("heading", { name: "Choose your AI model" })).toBeNull();
   });
 });

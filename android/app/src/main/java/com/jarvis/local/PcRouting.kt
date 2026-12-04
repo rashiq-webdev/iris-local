@@ -16,6 +16,13 @@ object PcRouting {
     private val END = Regex("^\\s*(stop|that's all|that is all|thanks|thank you|bye|goodbye|nothing|never ?mind|" +
         "no thanks|cancel)[.!]?\\s*$", RegexOption.IGNORE_CASE)
 
+    private val OTHER_PLACE = Regex(
+        """\b(time|date|day)\b.*\b(in|at|for|of)\s+(?!the\b|my\b|a\b|an\b|this\b|that\b|\d)[a-z]{3,}""",
+        RegexOption.IGNORE_CASE)
+
+    /** "what is the time in Singapore": the phone's own clock can't answer it, so it goes to the brain. */
+    fun asksAboutAnotherPlace(text: String) = OTHER_PLACE.containsMatchIn(text)
+
     /** Ends the conversation ("stop", "that's all", "thanks"…). */
     fun isEnd(text: String) = END.matches(text)
 }

@@ -12,6 +12,17 @@ import voice_call_server as srv
 from jarvis_server import web
 
 
+def _withdraw_consent_for_other_provider(settings, provider):
+    """A consent to send every request was given for one provider; switching to another never extends it silently: the
+    new brain starts under the privacy guard and the owner must confirm "Everything" again (audited)."""
+    consent = settings.get("cloud_consent") or {}
+    from jarvis_core import models
+
+    if consent.get("since") and not models.consent_covers(consent.get("provider"), provider):
+        state.save_settings({"cloud_scope": "safe", "cloud_consent": {}})
+        state.audit("cloud_consent", "withdrawn", {"why": "brain changed", "from": consent["provider"], "to": provider})
+
+
 async def control(request):
     if not web.authorized(request):
         return web.denied()
@@ -91,16 +102,39 @@ async def control(request):
     if action == "brain_set":
         from jarvis_core.runtime import MESSAGES_MODELS, messages_model_options
 
+        from jarvis_core import cloud_compat
+
         target = str(data.get("target", ""))
         if target == "local":
             state.save_settings({"cloud_brain": False})
             srv.record_step("done", "brain: local only")
             return JSONResponse({"ok": True, "cloud": False})
+        if target in cloud_compat.COMPAT:
+            # An OpenAI-compatible provider added by key (jarvis_core/cloud_compat.py). Same rules as Groq: needs its key
+            # (and, for the custom endpoint, a saved address); the model must be one it offers.
+            compat = cloud_compat.COMPAT[target]
+            settings_now = state.load_settings()
+            if not srv._has_key(compat.secret) or not cloud_compat.is_ready(target, settings_now):
+                return JSONResponse({"error": "That brain isn't available (no key or endpoint)."}, status_code=409)
+            model = str(data.get("model") or "")
+            if model and not cloud_compat.model_allowed(compat, model, settings_now):
+                return JSONResponse({"error": "That model isn't offered by this provider."}, status_code=400)
+            _withdraw_consent_for_other_provider(settings_now, target)
+            changes = {"cloud_brain": True, "cloud_provider": target}
+            if model and not compat.custom:
+                changes["cloud_models"] = {**(settings_now.get("cloud_models") or {}), target: model}
+            state.save_settings(changes)
+            srv.record_step("done", f"brain: {compat.label} (privacy guard on)"
+                            if state.load_settings().get("cloud_scope", "safe") != "all" else
+                            f"brain: {compat.label} (every request)")
+            return JSONResponse({"ok": True, "cloud": True})
         if target == "groq" and srv._has_key("groq"):
+            _withdraw_consent_for_other_provider(state.load_settings(), "groq")
             state.save_settings({"cloud_brain": True, "cloud_provider": "groq"})
             srv.record_step("done", "brain: Groq (privacy guard on)")
             return JSONResponse({"ok": True, "cloud": True})
         if target in messages_model_options(state.load_settings()) and srv._has_key("anthropic"):
+            _withdraw_consent_for_other_provider(state.load_settings(), "claude")
             state.save_settings({"cloud_brain": True, "cloud_provider": "claude", "claude_model": target})
             scope = state.load_settings().get("cloud_scope", "safe")
             srv.record_step("done", f"brain: {MESSAGES_MODELS[target]['label']}"

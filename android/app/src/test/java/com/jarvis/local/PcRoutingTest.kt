@@ -32,4 +32,12 @@ class PcRoutingTest {
         for (text in listOf("stop the music", "thanks, now call mom", "cancel my 6 am alarm"))
             assertFalse(text, PcRouting.isEnd(text))
     }
+
+    @Test
+    fun timeOfAnotherPlaceIsNotTheLocalClock() {
+        for (text in listOf("what is the time in Singapore now", "what time is it in London", "tell me the date in Tokyo"))
+            assertTrue(text, PcRouting.asksAboutAnotherPlace(text))
+        for (text in listOf("what is the time", "what time is it now", "what's the time in the morning", "what is the date today"))
+            assertFalse(text, PcRouting.asksAboutAnotherPlace(text))
+    }
 }
