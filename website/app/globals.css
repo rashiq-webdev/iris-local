@@ -40,3 +40,30 @@
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Shared look: structural 1px borders, calm type, status chips. */
+@theme inline {
+  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 0.5rem; border: 1px solid var(--color-line); border-radius: 0.5rem;
+  background: var(--color-panel); padding: 0.2rem 0.65rem; font-size: 0.72rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--color-muted);
+}
+.eyebrow::before { content: ""; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: var(--color-accent); }
+.chip { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--color-line); border-radius: 0.5rem;
+  padding: 0.1rem 0.55rem; font-size: 0.75rem; line-height: 1.4; white-space: nowrap; color: var(--color-muted); }
+.chip::before { content: ""; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: currentColor; }
+.chip-verified { color: var(--color-ok); border-color: color-mix(in srgb, var(--color-ok) 40%, transparent); background: color-mix(in srgb, var(--color-ok) 8%, transparent); }
+.chip-experimental { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 40%, transparent); background: color-mix(in srgb, var(--color-warn) 8%, transparent); }
+.chip-coming { color: var(--color-muted); }
+.card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-panel); padding: 1.25rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 0.5rem; padding: 0.7rem 1.25rem; font-weight: 600; text-decoration: none; }
+.btn-primary { background: var(--color-accent); color: var(--color-accent-ink); }
+.btn-ghost { border: 1px solid var(--color-line); background: var(--color-panel-2); color: var(--color-text); }
+.btn-disabled { border: 1px solid var(--color-line); color: var(--color-muted); opacity: 0.8; cursor: not-allowed; }
+.navlink { position: relative; padding: 0.35rem 0; color: var(--color-muted); text-decoration: none; font-size: 0.9rem; }
+.navlink:hover { color: var(--color-text); }
+.navlink[aria-current="page"] { color: var(--color-accent); }
+.navlink[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--color-accent); }
+html { overflow-x: hidden; }

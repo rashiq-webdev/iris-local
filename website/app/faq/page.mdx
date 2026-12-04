@@ -7,10 +7,23 @@ export const metadata = { title: "FAQ" };
 ### Is Jarvis free?
 Yes. Jarvis is free and open source (Apache-2.0). There is no account and no subscription.
 
-### Does my data go to the cloud?
-Not unless you choose a cloud brain. The AI runs on your PC by default. If you turn a cloud brain on, a privacy guard
+### Does Jarvis send my data to the cloud?
+Local by default. The AI runs on your PC. Optional cloud brains are off by default and ask for consent, and a private-data guard
 keeps personal requests (files, screen, phone, memory) on the local brain unless you explicitly allow more. See
 [Privacy](/privacy/).
+
+### Can I use free AI providers with my own keys?
+Yes, optionally. You can add your own keys for providers such as Gemini, OpenRouter, Cerebras, Mistral, Together, DeepSeek, xAI or Fireworks,
+or one custom https endpoint. They are off by default, each provider asks for consent, and keys stay in Windows Credential Manager.
+This is experimental: a Gemini key has been verified on a phone, and the other providers are covered by automated tests only.
+
+### What are community models?
+Models modified by people outside the original lab, for example abliterated or uncensored fine-tunes. They are optional and experimental. Jarvis never
+downloads or switches one on automatically, never recommends them, and starts each in chat-only mode. A model gets tools only after Jarvis's own tests
+pass and you allow it on your PC. See [AI Hub](/docs/ai-hub/).
+
+### How does my phone connect to my PC?
+Over a private connection: Tailscale, or your own WireGuard VPN through a server you control (experimental, off by default).
 
 ### Do I need a powerful PC?
 For the AI to be fast, a graphics card helps; everything else works on any supported PC. See [Hardware](/hardware/).

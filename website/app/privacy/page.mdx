@@ -7,11 +7,12 @@ export const metadata = { title: "Privacy" };
 Jarvis has no account, no server of its own and no telemetry: the project collects nothing from you.
 
 Your data stays on your devices — on the PC in `%LOCALAPPDATA%\OpenJarvisLocal`, on the phone in the app's private
-storage. API keys you add stay in Windows Credential Manager.
+storage. API keys you add stay in Windows Credential Manager. Cloud brains and AI providers are off by default and ask for your
+consent; a private-data guard keeps personal requests on the local brain.
 
-Data leaves your devices only for features you use or turn on: an optional cloud brain (Groq or Anthropic), web search
+Data leaves your devices only for features you use or turn on: an optional cloud brain (Groq, Anthropic, or an AI provider you add with your own key, such as Gemini or OpenRouter), web search
 and reading pages you ask for, an optional Google voice, phone notifications through your browser's push service,
-downloads of models and engines, and the connection between your own devices (your Tailscale network or home Wi-Fi).
+downloads of models and engines, and the connection between your own devices (your Tailscale network, your own WireGuard VPN, or home Wi-Fi).
 
 The full list, with when each happens, is in PRIVACY.md in the repository.
 

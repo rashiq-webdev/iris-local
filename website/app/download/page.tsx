@@ -28,16 +28,31 @@ function size(bytes: number) {
   return bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${(bytes / 1e6).toFixed(1)} MB`;
 }
 
+const INFO = {
+  windows: { role: "PC", requirement: "Windows 11 x64", blurb: "The PC side: Jarvis Desktop, your local AI and the connection to your phone." },
+  android: { role: "Phone", requirement: "Android 16 tested", blurb: "The phone companion: pairs with your PC and shows only what you allow." },
+};
+
 function Platform({ id, title, release }: { id: "windows" | "android"; title: string; release?: Release }) {
   const assets = release?.assets.filter((asset) => asset.platform === id) ?? [];
+  const info = INFO[id];
   return (
-    <section id={id} aria-labelledby={`${id}-title`} className="rounded-xl border border-line bg-panel p-6">
-      <h2 id={`${id}-title`} className="text-xl font-semibold">{title}</h2>
+    <section id={id} aria-labelledby={`${id}-title`} className="card scroll-mt-6 p-6">
+      <div className="flex items-center justify-between border-b border-line pb-4">
+        <h2 id={`${id}-title`} className="text-xl font-semibold">{title}</h2>
+        <span className="text-xs uppercase tracking-wider text-muted">{info.role}</span>
+      </div>
+      <p className="mt-4 font-medium">{info.requirement}</p>
+      <p className="mt-1 text-muted">{info.blurb}</p>
       {!release || assets.length === 0 ? (
-        <p className="mt-3 text-muted">
-          No public build yet. Jarvis is being prepared for its first public beta; this page will list the real files,
-          with their size and SHA-256 checksum, as soon as they are published.
-        </p>
+        <>
+          <p className="mt-5 rounded-lg border border-line bg-bg px-4 py-3 text-center">No verified build published yet</p>
+          <p className="mt-3 text-sm text-muted">
+            Jarvis is being prepared for its first public beta; this page will list the real files,
+            with their size and SHA-256 checksum, as soon as they are published.
+          </p>
+          <button type="button" disabled aria-disabled="true" className="btn btn-disabled mt-4 w-full">Download for {title}</button>
+        </>
       ) : (
         <>
           <p className="mt-1 text-sm text-muted">Version {release.version} · {release.date} · {release.channel}</p>
@@ -61,18 +76,25 @@ export default function Download() {
   const latest = releases[0];
   return (
     <>
-      <h1 className="text-3xl font-bold">Download</h1>
-      <p className="mt-3 max-w-2xl text-muted">
-        Jarvis is free. Builds come only from the project&apos;s GitHub Releases; check the SHA-256 checksum before
-        installing. See <Link href="/hardware/">Hardware</Link> for what your PC needs.
+      <h1 className="text-4xl font-bold">Download Jarvis</h1>
+      <p className="mt-3 max-w-2xl text-lg text-muted">
+        There has been no public release yet. This page lists only real, verified builds. Jarvis is free; see{" "}
+        <Link href="/hardware/">Hardware</Link> for what your PC needs.
       </p>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
         <Platform id="windows" title="Windows" release={latest} />
         <Platform id="android" title="Android" release={latest} />
       </div>
-      <section className="mt-10 max-w-3xl text-muted">
-        <h2 className="mb-2 text-xl font-semibold text-text">Verify a download</h2>
-        <p>In PowerShell: <code className="rounded border border-line bg-panel-2 px-1">Get-FileHash .\file.exe -Algorithm SHA256</code>, then compare with the checksum above.</p>
+      <section aria-labelledby="verify" className="card mt-6 p-6">
+        <h2 id="verify" className="border-b border-line pb-4 text-xl font-semibold">How verification works</h2>
+        <p className="mt-4 max-w-3xl text-muted">
+          Once a release exists, each file will be listed here with its size and a SHA-256 checksum, and builds will carry signatures.
+          Check the checksum before installing. In PowerShell:
+        </p>
+        <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-4 font-mono text-sm">
+          <code>Get-FileHash .\file.exe -Algorithm SHA256</code>
+        </pre>
+        <p className="mt-3 text-sm text-muted">Compare the result with the checksum listed for that file.</p>
       </section>
     </>
   );

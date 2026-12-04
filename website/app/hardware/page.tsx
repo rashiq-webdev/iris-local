@@ -6,7 +6,8 @@ export const metadata: Metadata = { title: "Hardware" };
 export default function Hardware() {
   return (
     <>
-      <h1 className="text-3xl font-bold">What your PC needs</h1>
+      <p className="eyebrow">Hardware advisor</p>
+      <h1 className="mt-4 text-4xl font-bold">What your PC needs</h1>
       <p className="mt-3 max-w-2xl text-muted">
         Jarvis is tested on Windows 11, x64 (Windows 10 22H2 should work but hasn't been tested yet). The AI part depends on your hardware; everything else —
         remote desktop, files, notifications, Privacy Mode — works without a dedicated graphics card.

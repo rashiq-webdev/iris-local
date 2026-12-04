@@ -134,11 +134,11 @@ function ModelCard({ fit, rank }: { fit: Fit; rank: number }) {
   const ollama = entry.engines.ollama!;
   const tags = flags(fit);
   return (
-    <li className="rounded-xl border border-line bg-panel p-5">
+    <li className="card">
       <p className="text-xs uppercase tracking-wider text-muted">{rank === 0 ? "Best match" : `Option ${rank + 1}`}</p>
       <h4 className="mt-1 text-lg font-semibold">
         {entry.name}{" "}
-        <span className="font-mono text-sm font-normal text-muted">{ollama.tag}</span>
+        <span className="break-all font-mono text-sm font-normal text-muted">{ollama.tag}</span>
       </h4>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
         <div><dt className="text-muted">Runs on</dt><dd className="font-semibold">{PLACEMENT[fit.placement!]}</dd></div>
@@ -208,7 +208,7 @@ export default function Advisor() {
       </aside>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
-        <form className="grid content-start gap-4 rounded-xl border border-line bg-panel p-5" onSubmit={(event) => event.preventDefault()}
+        <form className="grid content-start gap-4 card" onSubmit={(event) => event.preventDefault()}
               aria-label="Your PC">
           <div>
             <label htmlFor={`${ids}-ram`} className="text-sm">RAM</label>
@@ -304,7 +304,7 @@ export default function Advisor() {
                   {picks.map((fit, index) => <ModelCard key={fit.id} fit={fit} rank={index} />)}
                 </ol>
               ) : (
-                <p className="mt-2 rounded-xl border border-line bg-panel p-5 text-muted">
+                <p className="mt-2 card text-muted">
                   No {USE_LABEL[use]} model fits this PC
                   {storageGb !== null ? " (memory or disk space)" : ""}.
                   {(() => {
@@ -317,7 +317,7 @@ export default function Advisor() {
           )}
 
           {!advice.reflexOnly && (
-            <section className="rounded-xl border border-line bg-panel p-5">
+            <section className="card">
               <h3 className="text-sm uppercase tracking-wider text-muted">Best match for every use</h3>
               <div className="mt-2 overflow-x-auto">
                 <table className="w-full border-collapse text-sm">
@@ -363,7 +363,7 @@ export default function Advisor() {
           <CommunitySection inputs={inputs} />
 
           {cpuOnly && (
-            <section className="rounded-xl border border-line bg-panel p-5">
+            <section className="card">
               <h3 className="text-sm uppercase tracking-wider text-muted">Without a dedicated graphics card</h3>
               <p className="mt-2 text-muted">
                 {gpu === "integrated" ? "Integrated graphics share the PC's RAM, so Jarvis doesn't count them as graphics memory. " : ""}

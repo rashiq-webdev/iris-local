@@ -1,6 +1,6 @@
 # Jarvis 2.0.0
 
-Jarvis is an open-source assistant for Windows with an Android companion app. It uses Ollama for local AI and supports optional Claude and Groq cloud brains. The code is licensed under Apache-2.0. See the [project website](https://jarvis-sable-eight-33.vercel.app).
+Jarvis is an open-source assistant for Windows with an Android companion app. It uses Ollama for local AI and supports optional Claude and Groq cloud brains. The code is licensed under Apache-2.0. See the [project website](https://jarvis-local-ai.duckdns.org).
 
 ## Get Jarvis
 

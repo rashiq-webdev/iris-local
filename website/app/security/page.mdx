@@ -7,6 +7,8 @@ export const metadata = { title: "Security" };
 - Every consequential action goes through a permission broker outside the AI model; the model can't grant itself
   permissions.
 - Each paired device has its own key and only the abilities you allow; revoking it stops it at once.
+- AI provider keys you add stay in Windows Credential Manager; each cloud provider is off by default and asks for consent.
+  Community models start chat-only and get tools only after Jarvis's own tests pass and you allow it.
 - Privacy Mode uses a virtual display, never a black overlay, and locks Windows when it ends.
 - Jarvis never bypasses Windows sign-in, UAC or the secure desktop, never stores your Windows password or PIN in the
   public product, and never installs drivers by itself.
