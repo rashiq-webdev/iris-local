@@ -18,7 +18,7 @@ class CommunityDownload(IsolatedState):
         super().setUp()
         for target, name, value in (
                 (downloads, "_job", downloads._new_job()), (downloads, "_cancel", threading.Event()),
-                (downloads, "_thread", None)):
+                (downloads, "_thread", None), (downloads, "_recovered", False)):
             self.enterContext(mock.patch.object(target, name, value))
         self.enterContext(mock.patch.object(downloads, "_free_gb", return_value=500))
         self.pulls, self.weights = [], []
@@ -86,6 +86,31 @@ class CommunityDownload(IsolatedState):
         self.assertGreater(record["size_gb"], 4)
         self.assertIsInstance(record["duration_s"], float)  # the screens showed NaN GB / NaN min before
         self.assertIn("bytes", record)  # the stored fields are kept
+
+    def test_a_download_cut_off_by_a_restart_is_shown_again_with_a_retry(self):
+        import json as _json
+
+        downloads._journal_path().write_text(_json.dumps({"id": ENTRY["id"], "model": TAG, "name": ENTRY["name"],
+                                                          "started": 1.0}), encoding="utf-8")
+        status = downloads.status()  # a fresh server process: nothing is running, but the journal says one was
+        self.assertEqual((status["state"], status["running"], status["id"]), ("failed", False, ENTRY["id"]))
+        self.assertIn("interrupted", status["error"])
+        self.assertFalse(downloads._journal_path().exists())
+        downloads.retry()  # the Retry button continues it (Ollama resumes the partial file)
+        self.assertTrue(downloads.wait(10))
+        self.assertEqual(downloads.status()["state"], "done")
+        self.assertEqual(self.pulls, [{"model": TAG, "stream": True}])
+
+    def test_a_finished_or_cancelled_download_leaves_no_journal(self):
+        downloads.start(TAG, confirmed=True)
+        self.assertTrue(downloads.wait(10))
+        self.assertFalse(downloads._journal_path().exists())
+        downloads._recovered = False
+        self.assertEqual(downloads.status()["state"], "done")  # nothing to recover
+
+    def test_a_damaged_journal_is_ignored(self):
+        downloads._journal_path().write_text("{broken", encoding="utf-8")
+        self.assertEqual(downloads.status()["state"], "idle")
 
 
 if __name__ == "__main__":

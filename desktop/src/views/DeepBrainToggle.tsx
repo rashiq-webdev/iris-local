@@ -39,6 +39,12 @@ export function DeepBrainToggle({ selected, onChange, getStatus, onOpenModels }:
   }, [getStatus]);
 
   const unavailable = status !== "running";
+  // Deep was left ON (it is remembered for the session) and the deep brain is not running: every message would fail
+  // with "The deep brain isn't running". Turn it off by itself, and never let a stopped deep brain keep it on.
+  const stranded = selected && status === "stopped";
+  useEffect(() => {
+    if (stranded) onChange(false);
+  }, [stranded, onChange]);
   const reasons = {
     checking: "Checking the deep brain.",
     running: "",
@@ -60,14 +66,14 @@ export function DeepBrainToggle({ selected, onChange, getStatus, onOpenModels }:
           type="button"
           aria-pressed={selected}
           aria-describedby={describedBy}
-          disabled={unavailable}
+          disabled={unavailable && !selected}
           onClick={() => onChange(!selected)}
         >
           Deep
         </button>
         <span id={descriptionId} hidden>{description}</span>
       </span>
-      {unavailable && <span id={hintId}>{startHint}</span>}
+      {unavailable && <span id={hintId}>{stranded ? "Deep was turned off: the deep brain isn't running, so Jarvis uses your normal model." : startHint}</span>}
       {unavailable && onOpenModels && (
         <button type="button" onClick={onOpenModels}>
           Open Models

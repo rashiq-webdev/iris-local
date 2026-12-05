@@ -86,3 +86,12 @@ on hardware.
 | PC actions in a call | Approvals asked on the call itself ("Shall I go ahead?", clear spoken yes/no) or Allow/Deny on the call screen; a waiting approval isn't cancelled by speech. Wordless interruptions (echo, noise) no longer stop a task: Jarvis resumes after 2 s; only words replace a request. PC commands use the owner's normal brain (Claude when allowed), conversation stays local (brain "live") |
 | Speech | Streaming synthesis (Codex w1): no pause over 0.35 s in long replies (headless) |
 | Still to verify on the phone | earpiece/speaker routing in the WebView, a spoken approval, "open Chrome and pick the office profile" end to end |
+
+## 2026-12-04: Tamil recognition, empty results explained
+
+| Area | State |
+|---|---|
+| Cause | Calls start as `lang=en`; `_recognize` only used the Tamil model when it was already loaded and nothing loaded it, so the first Tamil question of a call came back empty. Reproduced offline: 7 of 10 Tamil phrases empty (cold model, page `en`); not the test audio (old call-test chain scores the same as native), not the voice lock, not the voice gate. Details: [TAMIL_STT_EVALUATION.md](TAMIL_STT_EVALUATION.md) |
+| Fix | The Tamil model now loads in the background at call start (warm hook) and when an unsure English turn finds it missing; its load no longer holds the recognition lock. With it warm: 0 empty in 150 Tamil runs, English controls unchanged (0 empty, CER 0, 0.2-0.6 s). `tests/test_tamil_warm.py` |
+| Harness | `scripts/jarvis_live_call_test.py`: filtered resampling instead of sample repetition / every-3rd-sample; optional real-speech WAV as third argument |
+| Not verified | Tamil with a REAL human voice, through the phone: nobody has tested it. The evaluation uses Jarvis's own synthetic voice, so accuracy for a person is unknown. Page `en` with the model warm still sometimes accepts Latin-letter transliteration of Tamil (CER 0.29-0.47 on slow/noisy audio vs 0.12-0.14 on a Tamil page): not changed, needs real-voice data. The Tamil model runs on the CPU while the GPU is shared (about 5 s per phrase). The first turn within ~10-20 s of connecting can still miss Tamil. Manual checklist: [TAMIL_MANUAL_TEST.md](TAMIL_MANUAL_TEST.md) |

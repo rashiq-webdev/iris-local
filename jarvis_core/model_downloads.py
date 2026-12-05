@@ -20,6 +20,7 @@ TAG_RE = r"^[a-z0-9][a-z0-9._\-]{0,63}(:[a-z0-9][a-z0-9._\-]{0,63})?$"
 _GB = 1_000_000_000
 _lock = threading.RLock()
 _thread: threading.Thread | None = None
+_recovered = False
 _cancel = threading.Event()
 
 
@@ -123,7 +124,54 @@ def storage() -> dict:
     }
 
 
+def _journal_path():
+    return state.ROOT / "model_download_active.json"
+
+
+def _journal_write(entry_id, tag, name):
+    """Note that a pull is in progress. It is removed when the pull ends in any way we see. If it is still here when the
+    server starts, the pull was cut off (the server restarted, the PC lost power): see _recover_interrupted."""
+    try:
+        _journal_path().write_text(json.dumps({"id": entry_id, "model": tag, "name": name,
+                                               "started": time.time()}), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def _journal_clear():
+    try:
+        _journal_path().unlink()
+    except OSError:
+        pass
+
+
+def _recover_interrupted():
+    """A download that was running when this process died (a restart cuts the pull off; Ollama keeps the partial file
+    and resumes it) is shown again as a failed download with a Retry button, instead of vanishing. Done once per
+    process, and only when nothing is running here now."""
+    global _recovered
+    with _lock:
+        if _recovered or _job["running"]:
+            return
+        _recovered = True
+        try:
+            saved = json.loads(_journal_path().read_text(encoding="utf-8"))
+        except (OSError, ValueError, UnicodeError):
+            return
+        if not isinstance(saved, dict) or not isinstance(saved.get("id"), str) or not saved["id"]:
+            _journal_clear()
+            return
+        _job.update(_new_job())
+        _job.update(id=saved["id"], model=saved.get("model") if isinstance(saved.get("model"), str) else None,
+                    name=str(saved.get("name") or saved["id"])[:120], state="failed", status="failed",
+                    error="This download was interrupted (Jarvis restarted while it was running). "
+                          "Press Retry to continue where it left off.")
+    _journal_clear()
+    state.audit("models", "download_interrupted", {"model": saved["id"]})
+
+
 def status() -> dict:
+    _recover_interrupted()
     with _lock:
         return dict(_job)
 
@@ -172,6 +220,7 @@ def _for_screens(record):
 
 def _finish(outcome, began, *, error=None, weight=None):
     """Commit the terminal snapshot and its records while holding the job lock."""
+    _journal_clear()
     with _lock:
         if _cancel.is_set():
             outcome, error, weight = "cancelled", None, None
@@ -221,7 +270,7 @@ def _short_error(exc):
 
 
 def start(model, *, confirmed) -> dict:
-    global _thread
+    global _thread, _recovered
 
     entry = None
     if _valid_tag(model):
@@ -271,10 +320,12 @@ def start(model, *, confirmed) -> dict:
         )
         if community is not None:
             _job.update(experimental=True, listing_digest=community.get("listing_digest"))
+        _recovered = True  # a new download supersedes any interrupted one
         if weight is not None:
             _finish("already_installed", began, weight=weight)
         else:
             try:
+                _journal_write(entry_id, tag, name)
                 state.audit("models", "download_started", {
                     "model": entry_id, "tag": tag, "size_gb": size,
                     **({"experimental": True} if community is not None else {}),

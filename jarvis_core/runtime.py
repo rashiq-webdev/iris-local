@@ -263,7 +263,15 @@ SPOKEN_STYLE = ("\n\nThis reply will be spoken aloud on a voice call. Answer in 
                 "Give more detail only if the user asks for it.")
 
 
-def turn_prompts(prompt, context, active_skills, language, spoken, *, ollama, now, lean=False):
+# Said to a local model that was offered no tools (an experimental, chat-only model): without it such a model answers
+# "how much CPU is my PC using" with an invented number (seen 2026-12-04 with an abliterated 9B: "42%", no tool ran).
+NO_TOOLS_NOTE = (" In this conversation you have NO tools: you cannot read this PC, check CPU or memory, open apps or "
+                 "files, browse the web or run commands. If the user asks for something that needs them, say plainly "
+                 "that this model is chat-only and cannot do that (they can switch to a model with tools in the AI "
+                 "Hub). Never guess or invent live data about the PC, its files, its apps or the internet.")
+
+
+def turn_prompts(prompt, context, active_skills, language, spoken, *, ollama, now, lean=False, no_tools=False):
     """Build the system and user messages after routing has selected the permitted history."""
     stamp = now.strftime("%A %d %B %Y %H:%M")
     if ollama:
@@ -273,6 +281,8 @@ def turn_prompts(prompt, context, active_skills, language, spoken, *, ollama, no
         system = SYSTEM_PROMPT.format(now=stamp)
     for skill in active_skills:
         system += f"\n\nActive skill '{skill.name}':\n{skill.instructions}"
+    if no_tools and ollama:
+        system += NO_TOOLS_NOTE
     if language == "ta":
         system += " Reply in Tamil."
     if spoken:
@@ -448,7 +458,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
 
     acknowledge_live_command(spoken and not lean and brain != "deep", language)
     system, full_prompt = turn_prompts(prompt, context, active_skills, language, spoken,
-                                       ollama=ollama, now=datetime.now(state.IST), lean=lean)
+                                       ollama=ollama, now=datetime.now(state.IST), lean=lean,
+                                       no_tools=brain == "local" and not deep and not chosen)
     agent = JarvisAgent(
         engine, run_model, tools=[to_openjarvis(tool, broker) for tool in chosen], max_turns=MAX_TURNS,
         temperature=0.3, max_tokens=(max_tokens if selection is not None else PROFILES[profile]["max_tokens"])

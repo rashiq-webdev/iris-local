@@ -116,6 +116,9 @@ def _recognize(pcm, lang, source):
             elif score is None or (not sentence and score < speech.ENGLISH_BAR["en"]):
                 chosen = "", "en"
         elif score is None or score < speech.ENGLISH_BAR["en"]:
+            # Not confident English and the Tamil model isn't loaded: this turn stays as below, but load it now so
+            # the caller's next try works (it used to stay empty until a Tamil call page loaded it).
+            speech.warm_tamil_async()
             # No Tamil this turn: keep a shaky English guess only if it is a real sentence, as above.
             sentence = score is not None and score >= speech.AMBIGUOUS_ENGLISH and len(text.split()) >= 3
             if not sentence:
@@ -234,7 +237,13 @@ def _prefill_phrases():
                 _phrase_audio[key] = audio
 
 
+def _warm_tamil():
+    """Warm-up: the Tamil recogniser, in the background (its load no longer blocks English recognition)."""
+    speech.warm_tamil_async()
+
+
 livekit_server.warm_hooks.append(_prefill_phrases)
+livekit_server.warm_hooks.append(_warm_tamil)
 
 
 class _AudioResponse(StreamingResponse):

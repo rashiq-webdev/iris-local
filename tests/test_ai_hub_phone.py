@@ -82,7 +82,9 @@ class PhoneHubTests(IsolatedState):
 
         entries = [json.loads(line) for line in state.AUDIT.read_text(encoding="utf-8").splitlines()]
         details = [json.loads(entry["details"]) for entry in entries if entry["kind"] == "direct_action"]
-        self.assertIn({"action": "models.download", "channel": "phone", "device": self.device_id},
+        # The audit log masks long digit runs (phone numbers), and a random device id can contain one: compare the id the
+        # way the log writes it, or this test fails whenever the random id happens to have 9 digits in a row.
+        self.assertIn({"action": "models.download", "channel": "phone", "device": state.mask(self.device_id)},
                       [{key: d.get(key) for key in ("action", "channel", "device")} for d in details])
 
     def test_a_phone_with_every_grant_can_never_give_an_experimental_model_tools(self):

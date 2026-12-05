@@ -37,6 +37,24 @@ it("disables Deep and explains how to start it when Colibri is stopped", async (
   expect(onChange).not.toHaveBeenCalled();
 });
 
+it("turns Deep off by itself when it was left on but the deep brain is not running, and can always be turned off", async () => {
+  const onChange = vi.fn();
+  await act(async () => {
+    root.render(<DeepBrainToggle selected onChange={onChange} getStatus={vi.fn().mockResolvedValue({ running: false })} />);
+  });
+  expect(onChange).toHaveBeenCalledWith(false);  // chat stops sending brain: "deep" (which always failed)
+  expect(host.textContent).toContain("Deep was turned off");
+  // even when the status cannot be read, a selected Deep can be switched off by the user
+  const failing = vi.fn();
+  await act(async () => {
+    root.render(<DeepBrainToggle selected onChange={failing} getStatus={vi.fn().mockRejectedValue(new Error("x"))} />);
+  });
+  const button = host.querySelector("button")!;
+  expect(button.disabled).toBe(false);
+  act(() => button.click());
+  expect(failing).toHaveBeenCalledWith(false);
+});
+
 it("opens Models when navigation is available and Deep is disabled", async () => {
   const getStatus = vi.fn().mockResolvedValue({ running: false });
   const onOpenModels = vi.fn();

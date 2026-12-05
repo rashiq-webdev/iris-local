@@ -15,6 +15,46 @@ BASE = "http://127.0.0.1:8765/api/v1"
 DATA = os.path.join(os.environ["LOCALAPPDATA"], "OpenJarvisLocal")
 QUESTION = sys.argv[1] if len(sys.argv) > 1 else "What time is it?"
 LANG = sys.argv[2] if len(sys.argv) > 2 else "en"  # "ta": the question is spoken in Tamil
+# Optional third argument: a 16-bit WAV of REAL speech (any rate, mono or stereo) spoken instead of Jarvis's own voice,
+# e.g.  python jarvis_live_call_test.py "" ta my_tamil_question.wav   (synthetic Tamil is not what a person says)
+WAV = sys.argv[3] if len(sys.argv) > 3 else ""
+
+
+def resample(samples, source, target):
+    """Band-limited polyphase resampling (scipy), int16 in and out. The old np.repeat(x, 2) (sample repetition) adds
+    imaging noise above 12 kHz; speech recognition measured the same with it, but a real caller's audio is not that."""
+    from math import gcd
+
+    if source == target:
+        return samples
+    divisor = gcd(source, target)
+    up, down = target // divisor, source // divisor
+    try:
+        from scipy.signal import resample_poly
+
+        out = resample_poly(samples.astype(np.float64), up, down)
+    except ImportError:  # the LiveKit venv has numpy only
+        if max(up, down) > 8:  # odd rates (44.1 kHz...): plain interpolation, fine for a test
+            positions = np.arange(0, len(samples), source / target)
+            out = np.interp(positions, np.arange(len(samples)), samples.astype(np.float64))
+        else:  # zero-stuff, windowed-sinc low-pass at the lower Nyquist, keep every `down`-th sample
+            taps = 20 * max(up, down) + 1
+            n = np.arange(taps) - taps // 2
+            h = np.sinc(n / max(up, down)) / max(up, down) * np.hamming(taps) * up
+            stuffed = np.zeros(len(samples) * up)
+            stuffed[::up] = samples
+            out = np.convolve(stuffed, h)[taps // 2:taps // 2 + len(stuffed)][::down]
+    return np.clip(np.rint(out), -32768, 32767).astype("<i2")
+
+
+def read_wav(path):
+    with wave.open(path, "rb") as source:
+        if source.getsampwidth() != 2:
+            raise SystemExit("Use a 16-bit WAV file.")
+        data = np.frombuffer(source.readframes(source.getnframes()), dtype="<i2")
+        if source.getnchannels() > 1:
+            data = data.reshape(-1, source.getnchannels()).mean(axis=1).astype("<i2")
+        return data, source.getframerate()
 
 
 def call(path, body=None, bearer=None, raw=False, data=None, query=""):
@@ -31,8 +71,12 @@ def call(path, body=None, bearer=None, raw=False, data=None, query=""):
 async def main():
     token = open(os.path.join(DATA, "local-hud-token"), encoding="utf-8").read().strip()
     desk = call("/session", {"token": token})["session"]
-    pcm24 = np.frombuffer(call("/live/tts", {"text": QUESTION, "lang": LANG}, desk, raw=True), dtype="<i2")
-    pcm48 = np.repeat(pcm24, 2)  # 24 kHz -> 48 kHz (good enough for speech in a test)
+    if WAV:
+        recorded, rate = read_wav(WAV)
+        pcm48 = resample(recorded, rate, 48000)
+    else:
+        pcm24 = np.frombuffer(call("/live/tts", {"text": QUESTION, "lang": LANG}, desk, raw=True), dtype="<i2")
+        pcm48 = resample(pcm24, 24000, 48000)
     session = call("/live/session", {}, desk)
     room = rtc.Room()
     first_audio = asyncio.get_running_loop().create_future()
@@ -97,7 +141,7 @@ async def main():
         while time.monotonic() < end:
             await source.capture_frame(rtc.AudioFrame(silence, 48000, 1, step))
         audio = np.concatenate(reply) if reply else np.zeros(0, dtype="<i2")
-        pcm16 = audio[::3].astype("<i2").tobytes()  # 48 kHz -> 16 kHz for Jarvis's recognizer
+        pcm16 = resample(audio, 48000, 16000).tobytes()  # 48 kHz -> 16 kHz (filtered) for Jarvis's recognizer
         heard = call("/live/stt", bearer=desk, data=pcm16, query="?lang=" + LANG) if len(pcm16) > 3200 else {}
         result["reply_heard_back"] = heard.get("text", "")[:200]
     else:

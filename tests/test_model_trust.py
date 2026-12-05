@@ -102,6 +102,13 @@ class RuntimeEnforcement(IsolatedState):
         self.assertEqual(broker.tools, {})
         self.assertEqual(agent.jarvis_brain["model"], COMMUNITY)
 
+    def test_a_tool_less_model_is_told_it_has_no_tools_and_a_model_with_tools_is_not(self):
+        chat_only = self.build(COMMUNITY, "how much CPU is my PC using")[0]
+        self.assertIn("NO tools", chat_only.jarvis_system)
+        self.assertIn("Never guess or invent", chat_only.jarvis_system)
+        official = self.build(OFFICIAL, "how much CPU is my PC using")[0]
+        self.assertNotIn("NO tools", official.jarvis_system)
+
     def test_an_official_model_still_gets_its_tools(self):
         agent, engine, broker, groups = self.build(OFFICIAL)
         self.assertTrue(broker.tools)

@@ -176,30 +176,60 @@ HALLUCINATIONS = re.compile(r"^(?:(?:thank you(?: very much| so much)?|thanks(?:
 TAMIL_GPU_MB = 850  # measured 2026-11-27: +800 MB
 
 
+_tamil_load_lock = threading.Lock()  # one load at a time, without holding _hear_lock (English hearing goes on)
+
+
 def tamil_recognizer():
     """The Tamil-trained Whisper, or None if it isn't installed. On the GPU when there's room next to the local model
     (jarvis_core/gpu.py; 0.32 s per phrase there, 4.2 s on the CPU), loaded when first needed and released after
-    10 idle minutes (v2 4.4)."""
+    10 idle minutes (v2 4.4). The load (12-20 s on the CPU) does not hold the recognition lock, so English turns are
+    not stuck behind it (2026-12-04: it is now started in the background when a call begins)."""
     from . import gpu
 
     with _hear_lock:
-        if "tamil" not in _cache:
-            model = None
-            if (TAMIL_DIR / "model.bin").is_file():
-                from faster_whisper import WhisperModel
+        if "tamil" in _cache:
+            gpu.touch("tamil_whisper")
+            return _cache["tamil"]
+    with _tamil_load_lock:
+        with _hear_lock:
+            if "tamil" in _cache:
+                gpu.touch("tamil_whisper")
+                return _cache["tamil"]
+        model = None
+        if (TAMIL_DIR / "model.bin").is_file():
+            from faster_whisper import WhisperModel
 
-                recognizer()  # sets up the CUDA libraries and tells us whether the GPU works
-                device = _cache.get("whisper_device", "cpu")
-                if device == "cuda":
-                    device = gpu.place("tamil_whisper", TAMIL_GPU_MB)
-                model = WhisperModel(str(TAMIL_DIR), device=device,
-                                     compute_type="int8_float16" if device == "cuda" else "int8",
-                                     local_files_only=True,
-                                     **({"cpu_threads": min(12, os.cpu_count() or 4)} if device == "cpu" else {}))
-                gpu.optional("tamil_whisper", lambda: _cache.pop("tamil", None))
+            recognizer()  # sets up the CUDA libraries and tells us whether the GPU works
+            device = _cache.get("whisper_device", "cpu")
+            if device == "cuda":
+                device = gpu.place("tamil_whisper", TAMIL_GPU_MB)
+            model = WhisperModel(str(TAMIL_DIR), device=device,
+                                 compute_type="int8_float16" if device == "cuda" else "int8",
+                                 local_files_only=True,
+                                 **({"cpu_threads": min(12, os.cpu_count() or 4)} if device == "cpu" else {}))
+            gpu.optional("tamil_whisper", lambda: _cache.pop("tamil", None))
+        with _hear_lock:
             _cache["tamil"] = model
         gpu.touch("tamil_whisper")
-        return _cache["tamil"]
+        return model
+
+
+def warm_tamil_async():
+    """Start loading the Tamil model in the background (no-op if loaded, loading or not installed). Returns True if a
+    load was started. Evidence 2026-12-04: a call starts in English, the Tamil model was never loaded until a Tamil
+    call page asked for it, so the first Tamil question on an English-start call came back empty."""
+    if "tamil" in _cache or _tamil_load_lock.locked() or not (TAMIL_DIR / "model.bin").is_file():
+        return False
+
+    def load():
+        try:
+            tamil_recognizer()
+            state.audit("speech", "tamil_warmed", {})
+        except Exception as error:  # noqa: BLE001 - best effort
+            state.audit("speech", "tamil_warm_failed", {"error": str(error)[:200]})
+
+    threading.Thread(target=load, name="jarvis-tamil-warm", daemon=True).start()
+    return True
 
 
 def _believable(segment):
