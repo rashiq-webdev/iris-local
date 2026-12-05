@@ -75,6 +75,7 @@ DEFAULTS = {
     "active_brain_profile": "auto",
     # Remote-desktop video worker (docs/performance/NATIVE_ARCHITECTURE.md): "python" (default), "rust" (the native
     # worker when its exe exists, else Python) or "auto" (native only after the owner accepted it below).
+    "secure_screen_view": False,  # see the lock screen / Windows prompts on a paired device (view only; owner's opt-in)
     "video_engine": "python",
     "video_engine_native_accepted": False,  # the owner's acceptance flag: "auto" stays on Python until it is true
 }

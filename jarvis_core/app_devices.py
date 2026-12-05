@@ -56,6 +56,7 @@ CAPABILITIES = {
     "assistant": "Talk to Jarvis and answer its questions",
     "screen.view": "See the PC screen",
     "screen.input": "Control the PC with mouse and keyboard",
+    "screen.secure": "See the PC's lock screen and Windows permission prompts (view only)",  # off by default
     "agents": "Message and answer Claude Code and Codex",
     "pc.power": "Unlock or switch the PC's account (personal feature)",
     "privacy": "Turn Privacy Mode on and off",

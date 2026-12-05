@@ -76,7 +76,7 @@ object Jarvis {
     fun trustedPage(url: String?): Boolean {
         if (url == null) return false
         val pc = base
-        return url.startsWith("file:///android_asset/") ||
+        return url.startsWith("file:///android_asset/") || LanWeb.owns(url) ||
             (pc.isNotEmpty() && (url == pc || url.startsWith("$pc/") || url.startsWith("$pc?")))
     }
 

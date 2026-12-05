@@ -30,6 +30,8 @@ PRIVATE = [
     "scripts/setup-unlock.ps1",
     "scripts/setup-boot-start.ps1",       # power-on sign-in with the owner's password
     "docs/v2/MORNING_REPORT_*.md",        # dated working notes about the owner's PC
+    "scripts/secure_desktop_probe.py",    # experiment: SYSTEM capture of the lock screen / UAC (owner's PC only)
+    "scripts/run-secure-desktop-probe.ps1",
 ]
 
 

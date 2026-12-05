@@ -53,7 +53,7 @@ import secrets
 import time
 
 import anyio
-from starlette.responses import JSONResponse
+from starlette.responses import JSONResponse, Response
 from starlette.routing import Route, WebSocketRoute
 
 import voice_call_server as srv
@@ -361,6 +361,73 @@ async def settings_video_engine(request):
     state.save_settings(changes)
     state.audit("video_engine", "chosen", {"from": previous, "to": data["engine"], "channel": web.caller(request).channel})
     return JSONResponse({"ok": True, **video_stream.engine_status()})
+
+
+async def secure_screen_status(request):
+    """GET /api/v1/settings/secure-screen: whether lock screen viewing is on and the helper can do it."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import secure_screen
+
+    return JSONResponse({"on": secure_screen.enabled(), "installed": secure_screen.available()})
+
+
+async def settings_secure_screen(request):
+    """POST /api/v1/settings/secure-screen {"on": bool, "confirmed"?}: view the lock screen and Windows prompts on a paired
+    device (jarvis_core/secure_screen.py). On: this PC and confirmed. Off: any signed-in device with the assistant grant."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.secure_screen")
+    if refused:
+        return refused
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
+        return _error('Send {"on": true} or {"on": false}.')
+    previous = bool(state.load_settings().get("secure_screen_view"))
+    state.save_settings({"secure_screen_view": data["on"]})
+    state.audit("secure_screen", "on" if data["on"] else "off", {"was": previous, "channel": web.caller(request).channel})
+    return JSONResponse({"ok": True, "on": data["on"]})
+
+
+_secure_audit = {"at": 0.0}
+
+
+async def secure_screen(request):
+    """GET /api/v1/screen/secure: one JPEG of the lock screen or a Windows permission prompt, view only. Needs the setting
+    on, this device's screen.view AND screen.secure grants, and Jarvis not paused. 409 {"reason": "not_locked"} when the
+    normal desktop is showing (use the ordinary screen view)."""
+    if not web.authorized(request):
+        return web.denied()
+    who = web.caller(request)
+    if not (who.device or who.this_pc):  # a PIN-signed browser session has no per-device grants to check
+        return _error("The lock screen can only be viewed from a paired device or Jarvis on this PC.", 403)
+    refused = web.capability_refused(request, "screen.view")
+    if refused:
+        return refused
+    if state.paused():
+        return _error("Jarvis is paused.", 409)
+    from jarvis_core import secure_screen as secure
+
+    if not secure.enabled():
+        return JSONResponse({"error": "Viewing the lock screen is off. Turn it on in Jarvis Desktop > Settings.",
+                             "reason": "off"}, status_code=403)
+    if not secure.available():
+        return JSONResponse({"error": "Lock screen viewing isn't set up on this PC (scripts\\setup-unlock.ps1 -Update).",
+                             "reason": "not_installed"}, status_code=503)
+    result = await anyio.to_thread.run_sync(secure.request_shot)
+    if not result.get("ok"):
+        status = {"not_locked": 409, "too_fast": 429}.get(result.get("reason"), 502)
+        return JSONResponse({"error": result.get("detail", "No frame."), "reason": result.get("reason", "failed")},
+                            status_code=status, headers={"Retry-After": "1"} if status == 429 else None)
+    now = time.monotonic()
+    if now - _secure_audit["at"] > 60:  # once a minute, never the picture
+        _secure_audit["at"] = now
+        state.audit("secure_screen", "viewed", {"desktop": result["desktop"], "channel": web.caller(request).channel})
+    return Response(result["jpeg"], media_type="image/jpeg",
+                    headers={"Cache-Control": "no-store", "X-Jarvis-Desktop": result["desktop"]})
 
 
 async def models(request):
@@ -1416,6 +1483,9 @@ ROUTES = [
     Route("/api/v1/settings/local-only", settings_local_only, methods=["POST"]),
     Route("/api/v1/settings/video-engine", web.needs(A, video_engine_status), methods=["GET"]),
     Route("/api/v1/settings/video-engine", settings_video_engine, methods=["POST"]),
+    Route("/api/v1/settings/secure-screen", web.needs(A, secure_screen_status), methods=["GET"]),
+    Route("/api/v1/settings/secure-screen", settings_secure_screen, methods=["POST"]),
+    Route("/api/v1/screen/secure", web.needs("screen.secure", secure_screen)),
     Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),
     Route("/api/v1/models", web.needs(A, models)), Route("/api/v1/models/unload", models_unload, methods=["POST"]),
     Route("/api/v1/models/deep", web.needs(A, models_deep)),

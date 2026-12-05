@@ -102,12 +102,26 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
                 val url = request.url.toString()
                 if (Jarvis.trustedPage(url)) return false
+                val host = request.url.host
+                if (host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]") return true  // never another local server
                 if (request.isForMainFrame && (url.startsWith("https://") || url.startsWith("http://"))) {
                     try {
                         startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)))
                     } catch (_: Exception) { }
                 }
                 return true
+            }
+
+            // Cleartext is allowed to 127.0.0.1 for the proxy and nothing else may use it: a request to any other plain-http
+            // address (another app's local server) is blocked, so the proxy's secret cookie is never sent to it.
+            override fun shouldInterceptRequest(view: WebView, request: android.webkit.WebResourceRequest):
+                android.webkit.WebResourceResponse? {
+                val url = request.url
+                if (url.scheme.equals("http", ignoreCase = true) && !LanWeb.owns(url.toString())) {
+                    return android.webkit.WebResourceResponse("text/plain", "utf-8", 403, "Blocked", emptyMap(),
+                        java.io.ByteArrayInputStream(ByteArray(0)))
+                }
+                return null
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
@@ -117,8 +131,17 @@ class MainActivity : Activity() {
                 }
             }
 
+            override fun onReceivedHttpError(view: WebView, request: android.webkit.WebResourceRequest,
+                                             errorResponse: android.webkit.WebResourceResponse) {
+                if (request.isForMainFrame && LanWeb.owns(request.url.toString()) &&
+                    errorResponse.statusCode in listOf(401, 403, 502, 503, 504)) {
+                    runOnUiThread { lanFallback("the home network answered ${errorResponse.statusCode}") }
+                }
+            }
+
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.startsWith("http")) retryDelay = 3_000L  // reached the PC: next outage starts fresh
+                if (LanWeb.owns(url)) checkLanPageStarted()
                 if (Jarvis.deviceKey(this@MainActivity) == null) registerDevice()
                 openPendingTab()
             }
@@ -128,6 +151,10 @@ class MainActivity : Activity() {
             override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest,
                                          error: android.webkit.WebResourceError) {
                 if (!request.isForMainFrame) return
+                if (LanWeb.owns(request.url.toString())) {  // the home route is not working: the usual address, not a retry loop
+                    runOnUiThread { lanFallback("the page could not be loaded over the home network") }
+                    return
+                }
                 showReconnecting(error.description?.toString() ?: "")
             }
         }
@@ -286,6 +313,11 @@ class MainActivity : Activity() {
         // Downloads from the PC files panel (Connect C5): only from the PC's own address, handed to Android's
         // Download Manager with this window's sign-in, saved to Downloads.
         web.setDownloadListener { url, userAgent, disposition, mime, _ ->
+            if (LanWeb.owns(url)) {  // the loopback URL and its cookie must never go to the Download Manager
+                android.widget.Toast.makeText(this, "Downloads aren't available over the home network yet.",
+                    android.widget.Toast.LENGTH_LONG).show()
+                return@setDownloadListener
+            }
             if (!Jarvis.trustedPage(url)) return@setDownloadListener
             startDownload(url, android.webkit.URLUtil.guessFileName(url, disposition, mime), userAgent)
         }
@@ -504,11 +536,12 @@ class MainActivity : Activity() {
     private fun openPendingTab() {
         val tab = pendingTab ?: return
         val url = web.url ?: return
-        if (openedPc != Jarvis.base || !url.startsWith("https://") || !Jarvis.trustedPage(url)) return
+        if (openedPc != Jarvis.base || !(url.startsWith("https://") || LanWeb.owns(url)) || !Jarvis.trustedPage(url)) return
         if (tab == "live") {
             // Wait for /app/login to finish redirecting to the HUD with the phone's session cookie.
             if (Jarvis.deviceKey(this) == null || android.net.Uri.parse(url).path != "/") return
             pendingTab = null
+            LanWeb.stop()
             web.loadUrl("$openedPc/app/live")
             return
         }
@@ -686,10 +719,65 @@ class MainActivity : Activity() {
         if (!handlePairIntent(intent) && Jarvis.deviceKey(this) == null) askForCode()
     }
 
+    /** One per call of openJarvis (on the main thread): work started by an older call never acts after a newer one began. */
+    @Volatile private var openGeneration = 0
+    private var lanCheckedGeneration = -1
+
     private fun openJarvis() {
         val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
         if (pc.isEmpty()) return
         openedPc = pc
+        val generation = ++openGeneration
+        if (key != null && pendingTab == "screen" && !LanWeb.disabled()) {
+            // The PC screen is video: over the home network (a signed, pinned connection through a local proxy) when this
+            // phone is on the home Wi-Fi and the PC answers there; otherwise the usual address (VPN or Tailscale).
+            thread(name = "jarvis-lan-open") {
+                val url = try {
+                    LanClient.load(this)
+                    ConnectSync.probe(this)  // a signed request to the PC's home address, on this process too
+                    LanWeb.start(this, { generation == openGeneration }) {
+                        runOnUiThread { if (generation == openGeneration) lanFallback("the PC did not answer on the home network") }
+                    }
+                } catch (_: Exception) { null }
+                runOnUiThread {
+                    if (generation != openGeneration || isFinishing || isDestroyed) return@runOnUiThread  // a newer open owns the window
+                    if (url != null) {
+                        web.loadUrl(url)
+                        startPairedListener()
+                    } else {
+                        openOverPc(pc, key)
+                    }
+                }
+            }
+            return
+        }
+        openOverPc(pc, key)
+    }
+
+    /** The home route failed: back to the usual address, and no new attempt for ten minutes. */
+    private fun lanFallback(reason: String) {
+        if (isFinishing || isDestroyed) return
+        if (LanWeb.disabled() && !LanWeb.owns(web.url)) return  // already back on the usual address
+        LanWeb.disableFor(10 * 60_000L)
+        val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
+        if (pc.isNotEmpty()) openOverPc(pc, key)
+    }
+
+    /** The page loaded through the proxy must really start (its scripts need routes the home network may close). */
+    private fun checkLanPageStarted() {
+        val generation = openGeneration
+        if (lanCheckedGeneration == generation) return  // once per open, not on every page event
+        lanCheckedGeneration = generation
+        web.postDelayed({
+            if (generation != openGeneration || !LanWeb.owns(web.url)) return@postDelayed
+            web.evaluateJavascript("typeof window.openJarvisTab") { result ->
+                if (result != "\"function\"") lanFallback("the page did not start over the home network")
+            }
+        }, 9_000L)
+    }
+
+    private fun openOverPc(pc: String, key: String?) {
+        LanWeb.stop()
         if (key != null) {
             val headers = mutableMapOf("X-Jarvis-Device" to key)
             // Over the VPN the PC wants a fresh signature with the device key (the window then lives on its cookie).
@@ -760,6 +848,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        LanWeb.stop()
         callAudio.stop()  // never leave the phone in call mode or holding the proximity sensor
         super.onDestroy()
     }
