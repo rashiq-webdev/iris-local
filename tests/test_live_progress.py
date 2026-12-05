@@ -6,6 +6,7 @@ from collections import deque
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from jarvis_core import chat_sessions
 from jarvis_core.live_progress import progress_phrase
 from jarvis_live.agent import ReplyDraft, parse_event, split_sentences
 from jarvis_server import live_voice, voice
@@ -68,6 +69,7 @@ class LiveProgress(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(self.srv, "ensure_ollama"))
         self.enterContext(patch.object(self.srv.state, "paused", return_value=False))
         self.enterContext(patch.object(self.srv.state, "audit"))
+        self.enterContext(patch.object(chat_sessions, "record"))  # not the owner's chats: never the real folder
         self.clock = self.enterContext(patch.object(self.srv, "time"))
         self.clock.monotonic.return_value = 100.0
 

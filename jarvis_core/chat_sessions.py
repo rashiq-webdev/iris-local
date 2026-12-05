@@ -15,7 +15,12 @@ from datetime import datetime
 
 from . import state
 
-FOLDER = state.ROOT / "chat_sessions"
+
+def folder():
+    """Looked up on every call, never fixed at import: a test (or anything that moves state.ROOT) cannot reach the real folder."""
+    return state.ROOT / "chat_sessions"
+
+
 MAX_SESSIONS = 200
 MAX_MESSAGES = 1000
 MAX_TEXT = 20000
@@ -41,7 +46,7 @@ def _now():
 
 
 def _path(session_id):
-    return FOLDER / f"{session_id}.json"
+    return folder() / f"{session_id}.json"
 
 
 def _read(path):
@@ -57,9 +62,9 @@ def _write(session):
 
 
 def _all():
-    if not FOLDER.is_dir():
+    if not folder().is_dir():
         return []
-    found = [_read(path) for path in FOLDER.glob("*.json")]
+    found = [_read(path) for path in folder().glob("*.json")]
     return sorted((item for item in found if item), key=lambda item: item.get("updated", ""), reverse=True)
 
 
@@ -98,7 +103,7 @@ def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, s
         return None
     channel = str(channel or "web")[:20]
     with _lock:
-        FOLDER.mkdir(parents=True, exist_ok=True)
+        folder().mkdir(parents=True, exist_ok=True)
         session = _read(_path(chat_id)) if valid_id(chat_id) else _latest_for(channel)
         if session is None:
             stamp = _now().isoformat(timespec="seconds")
@@ -143,8 +148,8 @@ def delete(session_id):
 def delete_all():
     with _lock:
         count = 0
-        if FOLDER.is_dir():
-            for path in FOLDER.glob("*.json"):
+        if folder().is_dir():
+            for path in folder().glob("*.json"):
                 path.unlink(missing_ok=True)
                 count += 1
         return count

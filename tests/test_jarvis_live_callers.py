@@ -4,7 +4,7 @@ import json
 import unittest
 from unittest.mock import patch
 
-from jarvis_core import app_devices, livekit_server as lk, permissions
+from jarvis_core import app_devices, chat_sessions, livekit_server as lk, permissions
 from jarvis_server import live_voice as live, voice
 from tests.test_jarvis_live_server import request
 
@@ -21,6 +21,7 @@ class LiveCallers(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(lk.supervisor, "snapshot", return_value=self.config))
         self.enterContext(patch.object(lk, "enabled", return_value=True))
         self.enterContext(patch.object(live.state, "audit"))
+        self.enterContext(patch.object(chat_sessions, "record"))  # these turns are not the owner's chats: never the real folder
         self.enterContext(patch.object(live.state, "paused", return_value=False))
         self.enterContext(patch.object(live.web.srv._sessions, "entry", return_value=None))
         self.allowed = self.enterContext(patch.object(app_devices, "allowed", return_value=True))

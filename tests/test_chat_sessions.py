@@ -17,7 +17,7 @@ class StoreTests(IsolatedState):
         self.assertEqual(data["title"], "What is the weather?")
         self.assertEqual([m["from"] for m in data["messages"]], ["you", "jarvis"])
         self.assertEqual(data["messages"][1]["tools"], ["weather ok"])
-        self.assertEqual(len(list(chat_sessions.FOLDER.glob("*.json"))), 1)
+        self.assertEqual(len(list(chat_sessions.folder().glob("*.json"))), 1)
 
     def test_a_chat_id_groups_exchanges_and_an_unsent_one_uses_the_channel_within_30_minutes(self):
         a = chat_sessions.record("abcd1234", "desktop", "one", "1")
@@ -57,7 +57,7 @@ class StoreTests(IsolatedState):
 
     def test_a_damaged_file_is_skipped(self):
         chat_sessions.record("eeeeeeee", "web", "q", "a")
-        (chat_sessions.FOLDER / "ffffffff.json").write_text("{nope", encoding="utf-8")
+        (chat_sessions.folder() / "ffffffff.json").write_text("{nope", encoding="utf-8")
         self.assertEqual([item["id"] for item in chat_sessions.listing()], ["eeeeeeee"])
 
     def test_resume_gives_the_last_four_exchanges_to_the_model_as_local_memory(self):
@@ -168,3 +168,11 @@ class RouteTests(IsolatedState):
         with mock.patch.object(chat_sessions, "record", side_effect=OSError("disk full")):
             response = self.chat("hello", "mmmmnnnn")
         self.assertEqual(json.loads(response.text.splitlines()[-1])["reply"], "echo hello")
+
+
+class FolderIsNotFixedAtImport(IsolatedState):
+    def test_the_folder_follows_the_data_folder_so_tests_never_touch_the_real_one(self):
+        from pathlib import Path
+
+        self.assertEqual(chat_sessions.folder(), state.ROOT / "chat_sessions")
+        self.assertFalse(str(chat_sessions.folder()).lower().startswith(str(Path(self.REAL_ROOT)).lower()))
