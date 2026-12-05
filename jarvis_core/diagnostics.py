@@ -131,6 +131,39 @@ def recent_audit(limit=300):
     return events
 
 
+def _where(frame):
+    """The innermost function of a thread as 'folder/file.py:function' (no absolute path, so no account name)."""
+    code = frame.f_code
+    parts = code.co_filename.replace("\\", "/").split("/")
+    return f"{'/'.join(parts[-2:])}:{code.co_name}"
+
+
+def thread_cpu():
+    """Cumulative CPU time of every thread in this process, by the name the code gave it, for finding what burns idle CPU.
+    Take two readings a few seconds apart and subtract. Only names, numbers and the innermost function's name: no
+    arguments, no variables, no data. Threads started by native code (thread pools, audio, GPU) have no Python name and
+    are listed as "native-<id>"."""
+    import threading
+    import time
+
+    import psutil
+
+    process = psutil.Process()
+    names = {t.native_id: t for t in threading.enumerate() if t.native_id}
+    frames = sys._current_frames()
+    rows = []
+    for item in process.threads():
+        thread = names.get(item.id)
+        frame = frames.get(thread.ident) if thread else None
+        rows.append({"name": thread.name if thread else f"native-{item.id}", "id": item.id,
+                     "cpu_s": round(item.user_time + item.system_time, 3),
+                     "where": _where(frame) if frame is not None else ""})
+    rows.sort(key=lambda row: -row["cpu_s"])
+    cpu = process.cpu_times()
+    return {"time": round(time.time(), 3), "pid": process.pid, "process_cpu_s": round(cpu.user + cpu.system, 3),
+            "threads": rows}
+
+
 def tail(path, lines=LOG_LINES):
     try:
         with open(path, "rb") as stream:

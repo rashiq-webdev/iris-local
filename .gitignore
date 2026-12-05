@@ -23,3 +23,6 @@ settings.local.json
 *.bin
 *.safetensors
 speech-model*/
+
+# the native video worker installed next to the server (built by scripts/build-release.ps1)
+/bin/

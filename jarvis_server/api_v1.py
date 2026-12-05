@@ -23,6 +23,7 @@ call the same code.
     GET  /api/v1/dev/processes  processes Jarvis started; /{name}/output (secrets scrubbed); POST /{name}/stop
     POST /api/v1/control        the HUD's controls (brain, cloud scope with consent, wake word, keep awake, pause/resume)
     POST /api/v1/settings/local-only {"on", "confirmed"?}  strict local-only mode; off needs this PC + confirmed
+    GET  /api/v1/diag/threads   per-thread CPU time by name (this PC only), for finding idle CPU: scripts/thread_cpu_watch.py
     GET/POST /api/v1/settings/video-engine {"engine": python|auto|rust, "confirmed"?}  which video worker streams the screen; this PC only
     POST /api/v1/settings/mode  {"mode", "confirmed"?}  advanced needs confirmed; while paused only down to safe
     GET  /api/v1/devices        paired devices; POST /api/v1/devices/revoke {"id"}
@@ -1136,6 +1137,19 @@ async def clipboard_settings(request):
     return JSONResponse({"auto": connect_clipboard.auto_devices(), "history": connect_clipboard.history()})
 
 
+async def diag_threads(request):
+    """GET /api/v1/diag/threads: every thread's cumulative CPU time by name (jarvis_core.diagnostics.thread_cpu), to find what
+    burns idle CPU: read it twice a few seconds apart (scripts/thread_cpu_watch.py) and subtract. This PC only; names and
+    numbers, nothing else."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only Jarvis on this PC shows its thread diagnostics.", 403)
+    from jarvis_core import diagnostics
+
+    return JSONResponse(await anyio.to_thread.run_sync(diagnostics.thread_cpu))
+
+
 async def clipboard_settings_change(request):
     """{"device", "on"}: send the PC's copies to that device by itself (latest only, a minute at most), or stop;
     {"op": "clear"}: forget the history. Only at the PC; while paused only off."""
@@ -1423,6 +1437,7 @@ ROUTES = [
     Route("/api/v1/connect/clipboard/pc", web.needs_device("clipboard", clipboard_pc_read)),
     Route("/api/v1/connect/clipboard/pc", web.needs_device("clipboard", clipboard_pc_write, gate_only=True),
           methods=["POST"]),
+    Route("/api/v1/diag/threads", diag_threads),
     Route("/api/v1/connect/clipboard", clipboard_settings),
     Route("/api/v1/connect/continuity/send", continuity_send, methods=["POST"]),
     Route("/api/v1/connect/calls", calls_overview),

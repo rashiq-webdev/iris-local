@@ -1,0 +1,328 @@
+{
+ "when": "2026-12-05T11:35:02+0530",
+ "phases": [
+  {
+   "phase": "idle",
+   "seconds": 45.2,
+   "process_cpu_percent_of_one_core": 75.06,
+   "sampler_cpu_s": 33.39,
+   "cpu_percent_without_sampler": 1.18,
+   "cpu_seconds_by_thread": {
+    "MainThread": 33.547,
+    "jarvis-codex": 0.234,
+    "uvicorn-main": 0.062,
+    "jarvis-push-watch": 0.047,
+    "jarvis-claude-retry": 0.031
+   },
+   "running_samples": 16,
+   "on_stack_while_running": [
+    {
+     "function": "threading.py:_bootstrap",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "threading.py:run",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "threading.py:_bootstrap_inner",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "/voice_call_server.py:codex_loop",
+     "share_of_running_samples": 0.438
+    },
+    {
+     "function": "/jarvis_core/codex_status.py:sessions",
+     "share_of_running_samples": 0.25
+    },
+    {
+     "function": "pathlib.py:stat",
+     "share_of_running_samples": 0.25
+    },
+    {
+     "function": "uvicorn/_compat.py:asyncio_run",
+     "share_of_running_samples": 0.25
+    },
+    {
+     "function": "uvicorn/server.py:run",
+     "share_of_running_samples": 0.25
+    },
+    {
+     "function": "/jarvis_push.py:run_forever",
+     "share_of_running_samples": 0.188
+    },
+    {
+     "function": "/voice_call_server.py:claude_retry_loop",
+     "share_of_running_samples": 0.125
+    },
+    {
+     "function": "subprocess.py:run",
+     "share_of_running_samples": 0.125
+    },
+    {
+     "function": "/jarvis_core/tools_misc.py:live_claude_sessions",
+     "share_of_running_samples": 0.125
+    },
+    {
+     "function": "/jarvis_core/tools_misc.py:claude_code_sessions",
+     "share_of_running_samples": 0.125
+    },
+    {
+     "function": "/jarvis_push.py:check",
+     "share_of_running_samples": 0.125
+    }
+   ],
+   "innermost_while_running": [
+    {
+     "function": "pathlib.py:stat",
+     "share_of_running_samples": 0.25
+    },
+    {
+     "function": "asyncio/windows_events.py:_poll",
+     "share_of_running_samples": 0.25
+    },
+    {
+     "function": "/voice_call_server.py:codex_loop",
+     "share_of_running_samples": 0.188
+    },
+    {
+     "function": "/voice_call_server.py:claude_retry_loop",
+     "share_of_running_samples": 0.125
+    },
+    {
+     "function": "threading.py:_wait_for_tstate_lock",
+     "share_of_running_samples": 0.062
+    },
+    {
+     "function": "/jarvis_push.py:run_forever",
+     "share_of_running_samples": 0.062
+    },
+    {
+     "function": "subprocess.py:_execute_child",
+     "share_of_running_samples": 0.062
+    }
+   ]
+  },
+  {
+   "phase": "desktop",
+   "seconds": 45.1,
+   "process_cpu_percent_of_one_core": 66.88,
+   "sampler_cpu_s": 29.59,
+   "cpu_percent_without_sampler": 1.32,
+   "cpu_seconds_by_thread": {
+    "MainThread": 29.672,
+    "AnyIO worker thread": 0.25,
+    "jarvis-codex": 0.109,
+    "jarvis-metrics": 0.078,
+    "uvicorn-main": 0.031,
+    "jarvis-claude-retry": 0.016,
+    "jarvis-push-watch": 0.016,
+    "client-desktop": 0.016
+   },
+   "running_samples": 30,
+   "on_stack_while_running": [
+    {
+     "function": "threading.py:_bootstrap",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "threading.py:_bootstrap_inner",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "anyio/_backends/_asyncio.py:run",
+     "share_of_running_samples": 0.533
+    },
+    {
+     "function": "queue.py:get",
+     "share_of_running_samples": 0.467
+    },
+    {
+     "function": "threading.py:wait",
+     "share_of_running_samples": 0.467
+    },
+    {
+     "function": "threading.py:run",
+     "share_of_running_samples": 0.467
+    },
+    {
+     "function": "/jarvis_core/tools_system.py:overview",
+     "share_of_running_samples": 0.167
+    },
+    {
+     "function": "/voice_call_server.py:metrics_loop",
+     "share_of_running_samples": 0.167
+    },
+    {
+     "function": "/voice_call_server.py:codex_loop",
+     "share_of_running_samples": 0.133
+    },
+    {
+     "function": "psutil/__init__.py:cpu_percent",
+     "share_of_running_samples": 0.133
+    },
+    {
+     "function": "threading.py:join",
+     "share_of_running_samples": 0.1
+    },
+    {
+     "function": "subprocess.py:run",
+     "share_of_running_samples": 0.1
+    },
+    {
+     "function": "threading.py:_wait_for_tstate_lock",
+     "share_of_running_samples": 0.1
+    },
+    {
+     "function": "subprocess.py:communicate",
+     "share_of_running_samples": 0.1
+    }
+   ],
+   "innermost_while_running": [
+    {
+     "function": "threading.py:wait",
+     "share_of_running_samples": 0.467
+    },
+    {
+     "function": "/voice_call_server.py:codex_loop",
+     "share_of_running_samples": 0.133
+    },
+    {
+     "function": "psutil/__init__.py:cpu_percent",
+     "share_of_running_samples": 0.133
+    },
+    {
+     "function": "threading.py:_wait_for_tstate_lock",
+     "share_of_running_samples": 0.1
+    },
+    {
+     "function": "asyncio/windows_events.py:_poll",
+     "share_of_running_samples": 0.1
+    },
+    {
+     "function": "/voice_call_server.py:claude_retry_loop",
+     "share_of_running_samples": 0.033
+    },
+    {
+     "function": "contextlib.py:__exit__",
+     "share_of_running_samples": 0.033
+    }
+   ],
+   "events_received": 20
+  },
+  {
+   "phase": "desktop+phone",
+   "seconds": 45.0,
+   "process_cpu_percent_of_one_core": 62.33,
+   "sampler_cpu_s": 27.19,
+   "cpu_percent_without_sampler": 1.98,
+   "cpu_seconds_by_thread": {
+    "MainThread": 27.266,
+    "AnyIO worker thread": 0.469,
+    "jarvis-codex": 0.094,
+    "jarvis-metrics": 0.078,
+    "jarvis-push-watch": 0.031,
+    "uvicorn-main": 0.031,
+    "client-desktop": 0.031,
+    "client-phone": 0.031,
+    "jarvis-claude-retry": 0.016
+   },
+   "running_samples": 46,
+   "on_stack_while_running": [
+    {
+     "function": "threading.py:_bootstrap",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "threading.py:_bootstrap_inner",
+     "share_of_running_samples": 1.0
+    },
+    {
+     "function": "anyio/_backends/_asyncio.py:run",
+     "share_of_running_samples": 0.609
+    },
+    {
+     "function": "threading.py:wait",
+     "share_of_running_samples": 0.565
+    },
+    {
+     "function": "queue.py:get",
+     "share_of_running_samples": 0.522
+    },
+    {
+     "function": "threading.py:run",
+     "share_of_running_samples": 0.391
+    },
+    {
+     "function": "/voice_call_server.py:metrics_loop",
+     "share_of_running_samples": 0.109
+    },
+    {
+     "function": "/jarvis_core/tools_system.py:overview",
+     "share_of_running_samples": 0.087
+    },
+    {
+     "function": "/voice_call_server.py:codex_loop",
+     "share_of_running_samples": 0.087
+    },
+    {
+     "function": "subprocess.py:run",
+     "share_of_running_samples": 0.087
+    },
+    {
+     "function": "subprocess.py:communicate",
+     "share_of_running_samples": 0.087
+    },
+    {
+     "function": "subprocess.py:_communicate",
+     "share_of_running_samples": 0.087
+    },
+    {
+     "function": "/jarvis_server/live.py:snapshot",
+     "share_of_running_samples": 0.065
+    },
+    {
+     "function": "threading.py:join",
+     "share_of_running_samples": 0.065
+    }
+   ],
+   "innermost_while_running": [
+    {
+     "function": "threading.py:wait",
+     "share_of_running_samples": 0.565
+    },
+    {
+     "function": "asyncio/windows_events.py:_poll",
+     "share_of_running_samples": 0.087
+    },
+    {
+     "function": "/voice_call_server.py:codex_loop",
+     "share_of_running_samples": 0.065
+    },
+    {
+     "function": "threading.py:_wait_for_tstate_lock",
+     "share_of_running_samples": 0.065
+    },
+    {
+     "function": "psutil/__init__.py:cpu_percent",
+     "share_of_running_samples": 0.043
+    },
+    {
+     "function": "pathlib.py:stat",
+     "share_of_running_samples": 0.043
+    },
+    {
+     "function": "/jarvis_push.py:run_forever",
+     "share_of_running_samples": 0.043
+    },
+    {
+     "function": "socket.py:readinto",
+     "share_of_running_samples": 0.022
+    }
+   ]
+  }
+ ],
+ "client_errors": [],
+ "note": "isolated in-process copy of this checkout, temp data folder"
+}
