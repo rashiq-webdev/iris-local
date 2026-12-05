@@ -342,7 +342,10 @@ class Plumbing(unittest.TestCase):
         import tempfile
         from pathlib import Path
 
-        with tempfile.TemporaryDirectory() as folder, patch.object(app_devices, "FILE", Path(folder, "devices.json")):
+        from jarvis_core import state
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(app_devices, "FILE", Path(folder, "devices.json")), \
+            patch.object(state, "AUDIT", Path(folder, "audit.jsonl")):  # never the owner's real audit log
             Path(folder, "devices.json").write_text(json.dumps([{"id": "p1", "name": "P", "grants": ["pc_cam", "assistant"], "expires": "2999-01-01T00:00:00+05:30", "created": "2026-12-05T00:00:00+05:30"}]))
             before = app_devices.cam_grant("p1")
             app_devices.update("p1", grants=["assistant"])
