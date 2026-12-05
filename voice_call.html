@@ -596,7 +596,17 @@
       <span id="pcSoundStatus" role="status" class="muted small"></span>
     </div>
     <div id="pcCamBox" hidden style="margin-top:8px">
-      <img id="pcCamView" alt="Live view of the PC's camera" style="max-width:100%;border-radius:8px;background:#000">
+      <div id="pcCamFrame" style="overflow:hidden;border-radius:8px;background:#000;touch-action:none;position:relative">
+        <img id="pcCamView" alt="Live view of the PC's camera" draggable="false"
+             style="display:block;width:100%;height:auto;transform-origin:0 0;user-select:none;-webkit-user-select:none">
+      </div>
+      <div class="row" style="justify-content:flex-start;gap:8px;margin-top:6px" role="group" aria-label="Zoom the PC camera">
+        <button type="button" id="pcCamZoomOut" aria-label="Zoom out">&minus;</button>
+        <button type="button" id="pcCamZoomIn" aria-label="Zoom in">+</button>
+        <button type="button" id="pcCamZoomReset" aria-label="Reset zoom">Reset</button>
+        <span id="pcCamZoomLevel" class="muted small" role="status" aria-live="polite">1&times;</span>
+        <span class="muted small">Pinch or double-tap too; drag to move when zoomed in.</span>
+      </div>
       <p class="muted small" style="margin:4px 0 0">The PC shows a notice at the top of its screen while you watch. Nothing is recorded.
         It stops after 30 minutes or when you leave this page.</p>
     </div>
@@ -2460,7 +2470,81 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
   const button = $("pcCamSwitch");
   if (!button) return;
   const box = $("pcCamBox"), view = $("pcCamView"), status = $("pcSoundStatus");
+  const frame = $("pcCamFrame"), levelText = $("pcCamZoomLevel");
   let run = null;
+
+  // ---- Zoom: the picture is scaled on this phone (a closer look at the same pixels, not a different camera setting).
+  const ZOOM_MAX = 6, ZOOM_STEP = 1.5;
+  const zoom = {scale: 1, x: 0, y: 0};  // x, y: where the picture's top-left sits inside the frame, in CSS pixels (<= 0)
+  function zoomClamp() {
+    zoom.scale = Math.min(ZOOM_MAX, Math.max(1, zoom.scale));
+    const w = view.clientWidth * zoom.scale, h = view.clientHeight * zoom.scale;
+    zoom.x = zoom.scale === 1 ? 0 : Math.min(0, Math.max(frame.clientWidth - w, zoom.x));
+    zoom.y = zoom.scale === 1 ? 0 : Math.min(0, Math.max(view.clientHeight - h, zoom.y));
+  }
+  function zoomApply() {
+    zoomClamp();
+    view.style.transform = zoom.scale === 1 ? "" : `translate(${zoom.x}px, ${zoom.y}px) scale(${zoom.scale})`;
+    frame.style.height = view.clientHeight ? view.clientHeight + "px" : "";
+    levelText.textContent = (Math.round(zoom.scale * 10) / 10) + "\u00d7";
+  }
+  function zoomAt(px, py, factor) {  // keep the picture point under (px, py) in place while the scale changes
+    const before = zoom.scale;
+    zoom.scale = Math.min(ZOOM_MAX, Math.max(1, before * factor));
+    const ratio = zoom.scale / before;
+    zoom.x = px - (px - zoom.x) * ratio;
+    zoom.y = py - (py - zoom.y) * ratio;
+    zoomApply();
+  }
+  function zoomReset() { zoom.scale = 1; zoom.x = 0; zoom.y = 0; zoomApply(); }
+  const centre = () => [frame.clientWidth / 2, view.clientHeight / 2];
+  $("pcCamZoomIn").addEventListener("click", () => zoomAt(...centre(), ZOOM_STEP));
+  $("pcCamZoomOut").addEventListener("click", () => zoomAt(...centre(), 1 / ZOOM_STEP));
+  $("pcCamZoomReset").addEventListener("click", zoomReset);
+  const touches = new Map();
+  let pinch = null, drag = null, lastTap = 0;
+  frame.addEventListener("pointerdown", e => {
+    frame.setPointerCapture && frame.setPointerCapture(e.pointerId);
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1};
+      drag = null;
+    } else if (touches.size === 1) {
+      drag = {x: e.clientX, y: e.clientY};
+      const now = Date.now();
+      if (now - lastTap < 300) {  // double-tap: in to 2.5x where you tapped, or back out
+        const r = frame.getBoundingClientRect();
+        if (zoom.scale > 1) zoomReset(); else zoomAt(e.clientX - r.left, e.clientY - r.top, 2.5);
+        lastTap = 0;
+      } else lastTap = now;
+    }
+  });
+  frame.addEventListener("pointermove", e => {
+    if (!touches.has(e.pointerId)) return;
+    const previous = touches.get(e.pointerId);
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 2 && pinch) {
+      const [a, b] = [...touches.values()];
+      const d = Math.hypot(a[0] - b[0], a[1] - b[1]) || 1;
+      const r = frame.getBoundingClientRect();
+      zoomAt((a[0] + b[0]) / 2 - r.left, (a[1] + b[1]) / 2 - r.top, d / pinch.d);
+      pinch.d = d;
+    } else if (touches.size === 1 && drag && zoom.scale > 1) {
+      zoom.x += e.clientX - previous[0];
+      zoom.y += e.clientY - previous[1];
+      zoomApply();
+    }
+  });
+  const lift = e => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; if (!touches.size) drag = null; };
+  frame.addEventListener("pointerup", lift);
+  frame.addEventListener("pointercancel", lift);
+  frame.addEventListener("wheel", e => {  // a mouse wheel or trackpad when the page is opened on a computer
+    e.preventDefault();
+    const r = frame.getBoundingClientRect();
+    zoomAt(e.clientX - r.left, e.clientY - r.top, e.deltaY < 0 ? 1.2 : 1 / 1.2);
+  }, {passive: false});
+  view.addEventListener("load", () => { if (zoom.scale !== 1) zoomApply(); else frame.style.height = view.clientHeight + "px"; });
 
   function say(text) { if (status && "textContent" in status) status.textContent = text; }
 
@@ -2473,6 +2557,7 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
     try { r.ws && r.ws.readyState <= 1 && r.ws.close(); } catch (_) {}
     if (r.url) { try { URL.revokeObjectURL(r.url); } catch (_) {} }
     view.removeAttribute("src");  // nothing of the last picture stays on the page
+    zoomReset();  // the next watch starts at 1x
     if (message) say(message);
   }
 

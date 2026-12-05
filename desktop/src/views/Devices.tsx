@@ -105,7 +105,7 @@ function DeviceSummary({ device, selected, onSelect }: {
   );
 }
 
-function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; microphone?: boolean }) {
+function PcAudioPanel({ client, microphone = false, reload = 0 }: { client: JarvisClient; microphone?: boolean; reload?: number }) {
   const description = microphone ? "pc-mic-description" : "pc-audio-description";
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -121,7 +121,7 @@ function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; mi
       (error) => { if (!cancelled) setNote(message(error)); },
     );
     return () => { cancelled = true; };
-  }, [client, microphone, readAttempt]);
+  }, [client, microphone, readAttempt, reload]);
 
   async function toggle(next: boolean) {
     setSaving(true);
@@ -157,7 +157,7 @@ function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; mi
   );
 }
 
-function PcCameraPanel({ client }: { client: JarvisClient }) {
+function PcCameraPanel({ client, reload = 0 }: { client: JarvisClient; reload?: number }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
@@ -172,7 +172,7 @@ function PcCameraPanel({ client }: { client: JarvisClient }) {
       (error) => { if (!cancelled) setNote(message(error)); },
     );
     return () => { cancelled = true; };
-  }, [client, readAttempt]);
+  }, [client, readAttempt, reload]);
 
   async function toggle(next: boolean) {
     setSaving(true);
@@ -234,9 +234,88 @@ function permissionInfo(key: string, label: string, allowed: boolean): [Group, s
   return [group, allowed ? "Allowed for this device." : "Off for this device."];
 }
 
-function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing, children }: {
+// Sensitive abilities named in the "Enable all" confirmation, so nothing is switched on without being read.
+const ENABLE_ALL_WARNING =
+  "This turns on EVERY ability for this device, including the sensitive ones: viewing the lock screen and Windows prompts, " +
+  "tapping and typing on the lock screen (the phone must still be enrolled by an administrator), unlocking or switching the PC's " +
+  "account, controlling the PC, seeing the PC's camera, hearing the PC's microphone, and downloading, deleting and switching AI models. " +
+  "It also turns on the PC-side switches for PC sound, PC microphone and PC camera on phones (each still shows its notice on this " +
+  "screen while someone watches). Not included: the lock-screen viewing and control switches in Security. Turn those on there.";
+
+function BulkPermissions({ device, labels, client, onChange, onPcChanged }: {
+  device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void; onPcChanged: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<{ ok: boolean; text: string }[]>([]);
+  const keys = Object.keys(labels);
+
+  async function enableAll() {
+    if (busy || !await confirmAsk(`${ENABLE_ALL_WARNING}\n\nDevice: ${device.name}`, {
+      title: "Enable all permissions?", action: "Enable all", danger: true,
+    })) return;
+    setBusy(true);
+    setLines([]);
+    const result: { ok: boolean; text: string }[] = [];
+    try {
+      await client.updateDevice(device.id, { grants: keys });
+      result.push({ ok: true, text: `${device.name}: all ${keys.length} abilities allowed.` });
+    } catch (error) {
+      result.push({ ok: false, text: `${device.name}: abilities not changed (${message(error)}).` });
+    }
+    for (const [label, turnOn] of [["PC sound", () => client.setPcAudio(true)], ["PC microphone", () => client.setPcMic(true)],
+      ["PC camera", () => client.setPcCam(true)]] as const) {
+      try {
+        await turnOn();
+        result.push({ ok: true, text: `${label} on phones: on.` });
+      } catch (error) {
+        result.push({ ok: false, text: `${label} on phones: not turned on (${message(error)}).` });
+      }
+    }
+    setLines(result);
+    setBusy(false);
+    onPcChanged();   // the three switches below re-read what the PC really says
+    onChange();      // and the permission list below re-reads this device
+  }
+
+  async function disableAll() {
+    if (busy || !await confirmAsk(
+      `Turn off every ability for ${device.name}? The PC-side switches (PC sound, microphone, camera on phones) stay as they are.`,
+      { title: "Turn all permissions off?", action: "Turn all off" })) return;
+    setBusy(true);
+    setLines([]);
+    try {
+      await client.updateDevice(device.id, { grants: [] });
+      setLines([{ ok: true, text: `${device.name}: all abilities turned off.` }]);
+    } catch (error) {
+      setLines([{ ok: false, text: `${device.name}: abilities not changed (${message(error)}).` }]);
+    }
+    setBusy(false);
+    onChange();
+  }
+
+  return (
+    <section className="dev-panel dev-bulk" aria-label={`All permissions for ${device.name}`}>
+      <div className="dev-spread">
+        <span className="dev-caption">{device.grants.length} of {keys.length} abilities allowed</span>
+        <span className="dev-actions">
+          <button type="button" className="primary" disabled={busy || !keys.length} onClick={() => void enableAll()}>
+            Enable all permissions
+          </button>
+          <button type="button" disabled={busy || !device.grants.length} onClick={() => void disableAll()}>Turn all off</button>
+        </span>
+      </div>
+      {lines.length > 0 && (
+        <ul className="dev-caption" role="status" aria-label="Result">
+          {lines.map((line) => <li key={line.text} className={line.ok ? undefined : "error"}>{line.ok ? "✓ " : "✗ "}{line.text}</li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing, onPcChanged, children }: {
   device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void;
-  canStartSharing: boolean;
+  canStartSharing: boolean; onPcChanged: () => void;
   onStartSharing: (device: ConnectDevice, edge: InputShareEdge) => void;
   children?: ReactNode;
 }) {
@@ -302,6 +381,8 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
             onChange={(event) => void save({ preferred: event.target.checked })} /> Preferred device</label>
         </div>
       </div>
+
+      <BulkPermissions device={device} labels={labels} client={client} onChange={onChange} onPcChanged={onPcChanged} />
 
       {children}
 
@@ -692,6 +773,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
   const [initialTab, setInitialTab] = useState<string>();
   const [rememberedTab, selectTab] = useRememberedTab("devices", DEVICE_TABS);
   const activeTab = rememberedTab ?? initialTab ?? "devices";
+  const [pcReload, setPcReload] = useState(0);
   const [selectedId, setSelectedId] = useState<ConnectDevice["id"]>();
   const selected = data?.devices.find((device) => device.id === selectedId) ?? data?.devices[0];
   const privacy = usePrivacy(client);
@@ -836,7 +918,8 @@ export default function Devices({ client }: { client: JarvisClient }) {
               {data.devices.map((device) => (
                 <div key={device.id} hidden={device.id !== selected?.id}>
                   <DeviceCard device={device} labels={data.capabilities} client={client}
-                    onChange={() => void refresh()} canStartSharing={canStartSharing} onStartSharing={startSharing}>
+                    onChange={() => void refresh()} canStartSharing={canStartSharing} onStartSharing={startSharing}
+                    onPcChanged={() => setPcReload((n) => n + 1)}>
                     {activeTab === "devices" && device.id === selected?.id && <PrivacyPanel {...privacy} />}
                   </DeviceCard>
                 </div>
@@ -846,9 +929,9 @@ export default function Devices({ client }: { client: JarvisClient }) {
           <section className="dev-pc-settings">
             <h2 className="dev-section-title">Audio on this PC</h2>
             <div className="dev-audio-grid">
-              <PcAudioPanel client={client} />
-              <PcAudioPanel client={client} microphone />
-              <PcCameraPanel client={client} />
+              <PcAudioPanel client={client} reload={pcReload} />
+              <PcAudioPanel client={client} microphone reload={pcReload} />
+              <PcCameraPanel client={client} reload={pcReload} />
             </div>
           </section>
         </div>

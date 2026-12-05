@@ -51,6 +51,9 @@ function renderDevices(
       enabled: false, running: false, port: 8766, addresses: [], fingerprint: "", discovery: false, error: "",
     }),
     revokeDevice: vi.fn<JarvisClient["revokeDevice"]>().mockResolvedValue({ ok: true }),
+    updateDevice: vi.fn<JarvisClient["updateDevice"]>().mockResolvedValue({ ok: true, device: devices[0] }),
+    setSecureScreen: vi.fn(),
+    setSecureScreenControl: vi.fn(),
   };
   render(<Devices client={client as unknown as JarvisClient} />);
   return client;
@@ -254,5 +257,82 @@ describe("Devices", () => {
     await answer(dialog, action);
     expect(client.revokeDevice).toHaveBeenCalledTimes(revokes ? 1 : 0);
     if (revokes) expect(client.revokeDevice).toHaveBeenCalledWith(phone.id);
+  });
+
+  describe("Enable all permissions", () => {
+    const CAPS = ["clipboard", "input_share", "pc_audio", "pc_mic"];
+
+    async function open(name: string) {
+      fireEvent.click(await screen.findByRole("button", { name }));
+      return screen.findByRole("dialog");
+    }
+
+    it("is not shown when no device is paired", async () => {
+      renderDevices([]);
+      await screen.findByText(/No devices paired yet/);
+      expect(screen.queryByRole("button", { name: "Enable all permissions" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Turn all off" })).toBeNull();
+    });
+
+    it("asks first, names the sensitive abilities and what is not included, and changes nothing on Cancel", async () => {
+      const client = renderDevices();
+      const dialog = await open("Enable all permissions");
+      const text = dialog.textContent ?? "";
+      for (const word of ["lock screen", "unlocking or switching", "controlling the PC", "camera", "microphone", "AI models",
+        "PC sound", "Not included", "Security"]) expect(text).toContain(word);
+      await answer(dialog, "Cancel");
+      expect(client.updateDevice).not.toHaveBeenCalled();
+      expect(client.setPcAudio).not.toHaveBeenCalled();
+      expect(client.setPcMic).not.toHaveBeenCalled();
+      expect(client.setPcCam).not.toHaveBeenCalled();
+    });
+
+    it("on confirm allows every ability of that device and turns on the three PC switches, never the lock-screen settings", async () => {
+      const client = renderDevices();
+      const dialog = await open("Enable all permissions");
+      await answer(dialog, "Enable all");
+      expect(client.updateDevice).toHaveBeenCalledTimes(1);
+      expect(client.updateDevice).toHaveBeenCalledWith(phone.id, { grants: CAPS });
+      expect(client.setPcAudio).toHaveBeenCalledWith(true);
+      expect(client.setPcMic).toHaveBeenCalledWith(true);
+      expect(client.setPcCam).toHaveBeenCalledWith(true);
+      expect(client.setSecureScreen).not.toHaveBeenCalled();
+      expect(client.setSecureScreenControl).not.toHaveBeenCalled();
+      const result = await screen.findByRole("status", { name: "Result" });
+      expect(result.textContent).toContain("all 4 abilities allowed");
+      expect(result.textContent).toContain("PC camera on phones: on");
+    });
+
+    it("reports a failing call with the server's message and carries on with the rest", async () => {
+      const client = renderDevices();
+      client.setPcMic.mockRejectedValueOnce(new Error("Jarvis is paused"));
+      const dialog = await open("Enable all permissions");
+      await answer(dialog, "Enable all");
+      const result = await screen.findByRole("status", { name: "Result" });
+      expect(result.textContent).toContain("PC microphone on phones: not turned on (Jarvis is paused)");
+      expect(result.textContent).toContain("PC camera on phones: on");
+      expect(client.setPcCam).toHaveBeenCalledWith(true);
+
+      cleanup();
+      const second = renderDevices();
+      second.updateDevice.mockRejectedValueOnce(new Error("Not allowed"));
+      const again = await open("Enable all permissions");
+      await answer(again, "Enable all");
+      const text = (await screen.findByRole("status", { name: "Result" })).textContent ?? "";
+      expect(text).toContain("abilities not changed (Not allowed)");
+      expect(second.setPcAudio).toHaveBeenCalledWith(true);  // the PC switches are still tried
+    });
+
+    it("Turn all off clears this device's abilities only after a confirmation and leaves the PC switches alone", async () => {
+      const client = renderDevices([{ ...phone, grants: ["clipboard"] }]);
+      const dialog = await open("Turn all off");
+      await answer(dialog, "Cancel");
+      expect(client.updateDevice).not.toHaveBeenCalled();
+      const confirm = await open("Turn all off");
+      await answer(confirm, "Turn all off");
+      expect(client.updateDevice).toHaveBeenCalledWith(phone.id, { grants: [] });
+      expect(client.setPcAudio).not.toHaveBeenCalled();
+      expect(client.setPcCam).not.toHaveBeenCalled();
+    });
   });
 });
