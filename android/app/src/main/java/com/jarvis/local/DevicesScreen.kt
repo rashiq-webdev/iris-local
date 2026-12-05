@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SmartScreen
 import androidx.compose.material3.Icon
@@ -45,6 +46,7 @@ internal fun DevicesScreen(
     onPcTools: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onLockScreen: (() -> Unit)? = null,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize().background(JColors.Ground),
@@ -88,6 +90,15 @@ internal fun DevicesScreen(
                     Modifier.weight(1f).fillMaxHeight())
                 DeviceAction("Phone screen on the PC", Icons.Outlined.SmartScreen, onPhoneScreen,
                     Modifier.weight(1f).fillMaxHeight())
+            }
+        }
+        if (onLockScreen != null) item {
+            Row(
+                Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DeviceAction("PC lock screen", Icons.Outlined.Lock, onLockScreen, Modifier.weight(1f).fillMaxHeight())
+                Spacer(Modifier.weight(1f))
             }
         }
         item {

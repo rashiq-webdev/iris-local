@@ -201,6 +201,8 @@ class EnforcementTests(IsolatedState):
             "/api/v1/connect/speak",                         # talk through the PC: authorize(connect.speak) + pc_speak grant inside
             "/api/v1/connect/mic",                           # paired phone, live pc_mic and PC-side checks inside
             "/api/v1/connect/mic/settings",                  # authenticated local desktop session inside
+            "/api/v1/connect/camera",                        # paired phone, live pc_cam and PC-side checks inside
+            "/api/v1/connect/camera/settings",               # authenticated local desktop session inside
             "/api/v1/connect/input/ws",                      # C11: authorize(connect.input.ready) + the session's own device inside
             "/api/v1/connect/extended-display/status",        # signed-in owner at this PC
             "/api/v1/connect/extended-display/viewer",        # binding checks the device and both grants

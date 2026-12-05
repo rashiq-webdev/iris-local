@@ -2,7 +2,7 @@
 // Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
-import type { CallsOverview, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
 import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
 
 export interface PrivacyStatus extends BasePrivacyStatus {
@@ -127,14 +127,14 @@ export class JarvisClient {
 
   async chatStream(
     text: string,
-    options: { speak?: boolean; lang?: string; brain?: "deep" },
+    options: { speak?: boolean; lang?: string; brain?: "deep"; chatId?: string },
     onEvent: (event: ChatStreamEvent) => void,
   ): Promise<TurnResult> {
     const reply = await this.requestResponse("/api/v1/chat/stream", {
       method: "POST",
       // brain "deep": only when the user ticked Deep (the server refuses if Colibri isn't running; never automatic)
       body: JSON.stringify({ text, speak: options.speak === true, lang: options.lang ?? "en",
-        ...(options.brain ? { brain: options.brain } : {}) }),
+        ...(options.brain ? { brain: options.brain } : {}), ...(options.chatId ? { chat_id: options.chatId } : {}) }),
     });
 
     function readLines(lines: string[]): TurnResult | undefined {
@@ -189,12 +189,34 @@ export class JarvisClient {
   }
 
   /** A spoken request: 16 kHz 16-bit mono PCM. */
-  voice(pcm: ArrayBuffer, lang = "en"): Promise<TurnResult> {
-    return this.request(`/api/v1/voice?lang=${encodeURIComponent(lang)}`, {
+  voice(pcm: ArrayBuffer, lang = "en", chatId = ""): Promise<TurnResult> {
+    return this.request(`/api/v1/voice?lang=${encodeURIComponent(lang)}${chatId ? `&chat_id=${encodeURIComponent(chatId)}` : ""}`, {
       method: "POST",
       body: pcm,
       headers: { "Content-Type": "application/octet-stream" },
     });
+  }
+
+  /** The chats kept on this PC, newest first. `enabled` is false when the owner turned history off. */
+  chatSessions(): Promise<{ enabled: boolean; sessions: ChatSessionSummary[] }> {
+    return this.request("/api/v1/chat/sessions", { cache: "no-store" });
+  }
+
+  chatSession(id: string): Promise<ChatSession> {
+    return this.request(`/api/v1/chat/sessions/${encodeURIComponent(id)}`, { cache: "no-store" });
+  }
+
+  /** Make Jarvis remember a kept chat's last exchanges so the next message carries on from it. */
+  resumeChat(id: string): Promise<{ ok: boolean; remembered: number }> {
+    return this.request(`/api/v1/chat/sessions/${encodeURIComponent(id)}/resume`, { method: "POST", body: "{}" });
+  }
+
+  deleteChat(id: string): Promise<{ ok: boolean; deleted: number }> {
+    return this.request(`/api/v1/chat/sessions/${encodeURIComponent(id)}/delete`, { method: "POST", body: "{}" });
+  }
+
+  deleteAllChats(): Promise<{ ok: boolean; deleted: number }> {
+    return this.request("/api/v1/chat/sessions/delete-all", { method: "POST", body: JSON.stringify({ confirmed: true }) });
   }
 
   /** The rest of a long spoken reply (base64 WAV, or "" when there is none). */
@@ -292,6 +314,13 @@ export class JarvisClient {
 
   secureScreen() {
     return this.request<import("./views/SecureScreen").SecureScreenStatus>("/api/v1/settings/secure-screen");
+  }
+
+  setSecureScreenControl(on: boolean, confirmed = false) {
+    return this.request<{ ok: boolean; on: boolean }>("/api/v1/settings/secure-screen-control", {
+      method: "POST",
+      body: JSON.stringify({ on, confirmed }),
+    });
   }
 
   setSecureScreen(on: boolean, confirmed = false) {
@@ -521,6 +550,17 @@ export class JarvisClient {
 
   setPcAudio(enabled: boolean) {
     return this.request<{ enabled: boolean }>("/api/v1/connect/audio/settings", {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    });
+  }
+
+  pcCamSettings() {
+    return this.request<{ enabled: boolean }>("/api/v1/connect/camera/settings", { cache: "no-store" });
+  }
+
+  setPcCam(enabled: boolean) {
+    return this.request<{ enabled: boolean }>("/api/v1/connect/camera/settings", {
       method: "POST",
       body: JSON.stringify({ enabled }),
     });

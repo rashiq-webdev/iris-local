@@ -80,7 +80,7 @@ object Jarvis {
             (pc.isNotEmpty() && (url == pc || url.startsWith("$pc/") || url.startsWith("$pc?")))
     }
 
-    class Reply(val status: Int, val body: String, val lanRefused: Boolean = false)
+    class Reply(val status: Int, val body: String, val lanRefused: Boolean = false, val bytes: ByteArray? = null)
 
     internal class CallTarget(val pc: String, val key: String?, val lan: LanClient.Endpoint?)
 
@@ -116,12 +116,13 @@ object Jarvis {
         deviceKey: String? = null,
         cookie: String? = null,
         timeoutMs: Int = 30_000,
+        binary: Boolean = false,  // the body is bytes (a picture): Reply.bytes, not Reply.body
     ): Reply {
         val target = captureCallTarget(deviceKey, cookie)
         val lan = target.lan
         if (lan != null) {
             try {
-                val reply = send(lan.base + path, method, body, contentType, target.key, null, timeoutMs, lan, path)
+                val reply = send(lan.base + path, method, body, contentType, target.key, null, timeoutMs, lan, path, binary = binary)
                 if (!reply.lanRefused) return reply
                 LanClient.markDown(10 * 60_000L)  // the PC's guard said no (nothing ran): Tailscale for now
             } catch (error: java.io.IOException) {
@@ -130,7 +131,7 @@ object Jarvis {
                 if (error !is LanUnreachable && method != "GET") throw error
             }
         }
-        return send(target.pc + path, method, body, contentType, target.key, cookie, timeoutMs, null, path)
+        return send(target.pc + path, method, body, contentType, target.key, cookie, timeoutMs, null, path, binary = binary)
     }
 
     /**
@@ -146,7 +147,7 @@ object Jarvis {
 
     internal fun send(url: String, method: String, body: ByteArray?, contentType: String, deviceKey: String?,
                      cookie: String?, timeoutMs: Int, lan: LanClient.Endpoint?, path: String,
-                     followRedirects: Boolean = deviceKey == null): Reply {
+                     followRedirects: Boolean = deviceKey == null, binary: Boolean = false): Reply {
         val connection = URL(url).openConnection() as HttpURLConnection
         try {
             if (!followRedirects) connection.instanceFollowRedirects = false
@@ -182,12 +183,15 @@ object Jarvis {
             }
             val status = connection.responseCode
             val stream = if (status in 200..299) connection.inputStream else connection.errorStream
-            val text = stream?.use { input ->
+            val raw = stream?.use { input ->
                 val out = ByteArrayOutputStream()
                 input.copyTo(out)
-                out.toString("UTF-8")
-            } ?: ""
-            return Reply(status, text, lan != null && connection.getHeaderField("X-Jarvis-Lan-Refused") == "1")
+                out.toByteArray()
+            } ?: ByteArray(0)
+            val refused = lan != null && connection.getHeaderField("X-Jarvis-Lan-Refused") == "1"
+            // A picture is only kept as bytes when it worked; an error answer is JSON text either way.
+            return if (binary && status in 200..299) Reply(status, "", refused, raw)
+            else Reply(status, String(raw, Charsets.UTF_8), refused)
         } finally {
             connection.disconnect()
         }

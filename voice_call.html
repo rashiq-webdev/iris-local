@@ -259,6 +259,10 @@
   #padDrag[aria-pressed="true"] { background:#4f86ff; color:#04101f; border-color:#4f86ff; }
   #keyBar input { flex:1 1 180px; min-width:0; }
   #keyBar button { padding:6px 10px; font-size:12px; }
+  #ctrlRow { display:flex; flex:1 0 100%; flex-wrap:wrap; gap:4px; }
+  #ctrlRow[hidden] { display:none; }
+  #ctrlRow button { min-width:34px; padding:6px 0; }
+  #ctrlKey[aria-pressed="true"] { outline:2px solid var(--accent, currentColor); }
 
   /* overlays */
   .approval { position:fixed; inset:auto 12px 12px 12px; max-width:640px; margin:0 auto; z-index:60; padding:16px;
@@ -587,8 +591,14 @@
       <button type="button" id="pcSoundSwitch" class="switch" role="switch" aria-checked="false">PC sound</button>
       <button type="button" id="pcMicSwitch" class="switch" role="switch" aria-checked="false">PC microphone</button>
       <button type="button" id="pcSpeakSwitch" class="switch" role="switch" aria-checked="false">Talk through PC</button>
+      <button type="button" id="pcCamSwitch" class="switch" role="switch" aria-checked="false">PC camera</button>
       <span class="muted small">Preview</span>
       <span id="pcSoundStatus" role="status" class="muted small"></span>
+    </div>
+    <div id="pcCamBox" hidden style="margin-top:8px">
+      <img id="pcCamView" alt="Live view of the PC's camera" style="max-width:100%;border-radius:8px;background:#000">
+      <p class="muted small" style="margin:4px 0 0">The PC shows a notice at the top of its screen while you watch. Nothing is recorded.
+        It stops after 30 minutes or when you leave this page.</p>
     </div>
     <p id="contNote" class="muted small" style="margin:6px 0 0"></p>
   </section>
@@ -681,6 +691,8 @@
         <button data-key="up">↑</button><button data-key="down">↓</button>
         <button data-key="win">⊞ Win</button><button data-key="alt_tab">Alt+Tab</button>
         <button data-key="copy">Copy</button><button data-key="paste">Paste</button>
+        <button id="ctrlKey" aria-pressed="false" aria-label="Control: then tap a letter">Ctrl +…</button>
+        <div id="ctrlRow" role="group" aria-label="Control plus a letter" hidden></div>
       </div>
     </div>
   </section>
@@ -2443,6 +2455,56 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(current); });
   window.addEventListener("pagehide", () => stop(current));
 })();
+// ---- PC camera: JPEG frames from the PC over a WebSocket (video only; the PC shows a notice, the camera light is on)
+(function () {
+  const button = $("pcCamSwitch");
+  if (!button) return;
+  const box = $("pcCamBox"), view = $("pcCamView"), status = $("pcSoundStatus");
+  let run = null;
+
+  function say(text) { if (status && "textContent" in status) status.textContent = text; }
+
+  function stopCam(message) {
+    const r = run;
+    run = null;
+    setSwitch(button, "PC camera", false);
+    box.hidden = true;
+    if (!r) return;
+    try { r.ws && r.ws.readyState <= 1 && r.ws.close(); } catch (_) {}
+    if (r.url) { try { URL.revokeObjectURL(r.url); } catch (_) {} }
+    view.removeAttribute("src");  // nothing of the last picture stays on the page
+    if (message) say(message);
+  }
+
+  async function startCam() {
+    const r = run = {url: ""};
+    setSwitch(button, "PC camera", true);
+    say("Connecting…");
+    try {
+      const url = new URL("api/v1/connect/camera", location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = r.ws = new WebSocket(url);
+      ws.binaryType = "arraybuffer";
+      ws.onclose = e => { if (run === r) stopCam(e.reason || "PC camera stopped."); };
+      ws.onerror = () => { if (run === r) stopCam("PC camera connection failed."); };
+      ws.onmessage = e => {
+        if (run !== r) return;
+        if (typeof e.data === "string") { box.hidden = false; say("Watching the PC camera"); return; }
+        const next = URL.createObjectURL(new Blob([e.data], {type: "image/jpeg"}));
+        const old = r.url;
+        r.url = next;
+        view.src = next;
+        if (old) URL.revokeObjectURL(old);
+      };
+    } catch (_) {
+      stopCam("PC camera could not start.");
+    }
+  }
+
+  button.addEventListener("click", () => { if (run) stopCam("Stopped."); else startCam(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden && run) stopCam(); });
+  window.addEventListener("pagehide", () => { if (run) stopCam(); });
+})();
 // ---- Talk through PC: this phone's microphone on the PC's speakers (owner's request 2026-12-01)
 (function () {
   const button = $("pcSpeakSwitch");
@@ -2949,8 +3011,22 @@ $("screenShortcuts").addEventListener("click", (e) => {
   const button = e.target.closest("button[data-key]");
   if (controlOn && button) remote({ action: "key", key: button.dataset.key });
 });
+// Ctrl + a letter: the Ctrl button opens a row of letters; one tap sends Ctrl+that letter to the PC and closes the row.
+(() => {
+  const row = $("ctrlRow"), toggle = $("ctrlKey");
+  for (const c of "abcdefghijklmnopqrstuvwxyz0123456789") {
+    const b = document.createElement("button"); b.textContent = c.toUpperCase(); b.dataset.ctrl = c; b.setAttribute("aria-label", "Control " + c.toUpperCase());
+    row.appendChild(b);
+  }
+  const arm = (on) => { row.hidden = !on; toggle.setAttribute("aria-pressed", String(on)); };
+  toggle.addEventListener("click", () => arm(row.hidden));
+  row.addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-ctrl]"); if (!controlOn || !b) return;
+    remote({ action: "key", key: "ctrl_" + b.dataset.ctrl }); arm(false);
+  });
+})();
 $("keyBar").addEventListener("click", (e) => {
-  const button = e.target.closest("button"); if (!controlOn || !button) return;
+  const button = e.target.closest("button"); if (!controlOn || !button || button.dataset.ctrl || button.id === "ctrlKey") return;
   if (button.dataset.type) {
     const value = $("keyText").value; if (!value) return;
     $("keyText").value = ""; remote({ action: "type", text: value });

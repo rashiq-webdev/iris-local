@@ -157,6 +157,55 @@ function PcAudioPanel({ client, microphone = false }: { client: JarvisClient; mi
   );
 }
 
+function PcCameraPanel({ client }: { client: JarvisClient }) {
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [note, setNote] = useState("");
+  const [readAttempt, setReadAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setEnabled(null);
+    setNote("");
+    client.pcCamSettings().then(
+      ({ enabled }) => { if (!cancelled) setEnabled(enabled); },
+      (error) => { if (!cancelled) setNote(message(error)); },
+    );
+    return () => { cancelled = true; };
+  }, [client, readAttempt]);
+
+  async function toggle(next: boolean) {
+    setSaving(true);
+    setNote("");
+    try {
+      setEnabled((await client.setPcCam(next)).enabled);
+    } catch (error) {
+      setNote(message(error));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="dev-panel dev-audio">
+      <label className="dev-control">
+        <span>PC camera on phones (preview)</span>
+        <input className="dev-switch" type="checkbox" role="switch" aria-describedby="pc-cam-description"
+          checked={enabled === true} disabled={enabled === null || saving}
+          onChange={(event) => void toggle(event.target.checked)} />
+      </label>
+      <p id="pc-cam-description" className="dev-caption">
+        Lets phones with the PC camera permission see this PC's camera (video only, nothing is recorded, one phone at a time, 30 minutes
+        at most). A notice shows at the top of this screen, and the camera's own light comes on, while anyone watches.
+      </p>
+      {note && <p className="error" role="alert">{note}</p>}
+      {note && enabled === null && (
+        <button type="button" onClick={() => setReadAttempt((attempt) => attempt + 1)}>Try again</button>
+      )}
+    </section>
+  );
+}
+
 const GROUPS = [
   { id: "input", title: "Core & input", icon: "keyboard" },
   { id: "files", title: "Files & media", icon: "folder" },
@@ -168,6 +217,7 @@ type Group = typeof GROUPS[number]["id"];
 // The server supplies the permission label, including for newly added capabilities.
 function permissionInfo(key: string, label: string, allowed: boolean): [Group, string] {
   const words = `${key} ${label}`.toLowerCase().replace(/[_-]/g, " ");
+  if (/\bpc cam\b|\bcamera\b/.test(words)) return ["audio", "See this PC's camera (video only, with a notice on the PC)."];
   if (/\bmicrophone\b|\bpc mic\b/.test(words)) return ["audio", "Hear sound picked up by this PC’s microphone."];
   if (/\btalkback\b|\btalk through\b|\bintercom\b/.test(words)) return ["audio", "Speak through this PC’s speakers."];
   if (/\bpc audio\b|\bpc sound\b/.test(words)) return ["audio", "Listen to sound playing on this PC."];
@@ -798,6 +848,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
             <div className="dev-audio-grid">
               <PcAudioPanel client={client} />
               <PcAudioPanel client={client} microphone />
+              <PcCameraPanel client={client} />
             </div>
           </section>
         </div>

@@ -84,6 +84,77 @@ it("keeps Deep selected across Chat remounts", async () => {
   fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: "Hello" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
-  expect(chatStream).toHaveBeenCalledWith("Hello", { speak: false, lang: "en", brain: "deep" }, expect.any(Function));
+  expect(chatStream).toHaveBeenCalledWith("Hello", { speak: false, lang: "en", brain: "deep", chatId: expect.stringMatching(/^[0-9a-f]{16}$/) }, expect.any(Function));
   expect((await screen.findByText("Answer.")).closest(".bubble")?.querySelector(".meta")).toBeNull();
+});
+
+it("lists kept chats, opens one into the transcript and makes Jarvis remember it before the next message", async () => {
+  const chatSessions = vi.fn(async () => ({ enabled: true, sessions: [
+    { id: "aaaabbbbccccdddd", title: "Plan the trip", updated: "2026-12-05T10:00:00+05:30", created: "2026-12-05T09:00:00+05:30", count: 2, channel: "desktop" },
+    { id: "eeeeffffgggghhhh", title: "Fix the printer", updated: "2026-12-04T10:00:00+05:30", created: "2026-12-04T09:00:00+05:30", count: 4, channel: "phone" },
+  ] }));
+  const chatSession = vi.fn(async (id: string) => ({
+    id, title: "Plan the trip", updated: "", created: "", count: 2, channel: "desktop",
+    messages: [{ from: "you", text: "Where should we go?", time: "" }, { from: "jarvis", text: "Goa in winter.", time: "", brain: "Local" }],
+  }));
+  const calls: string[] = [];
+  const resumeChat = vi.fn(async () => { calls.push("resume"); return { ok: true, remembered: 1 }; });
+  const chatStream = vi.fn(async (_text: string, options: { chatId?: string }) => { calls.push("send:" + options.chatId); return { reply: "Sure." }; });
+  const client = { chatSessions, chatSession, resumeChat, chatStream } as unknown as JarvisClient;
+  render(<Chat client={client} status={null} />);
+
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  await waitFor(() => expect(screen.getByText("Plan the trip")).toBeTruthy());
+  fireEvent.change(screen.getByLabelText("Search chats"), { target: { value: "printer" } });
+  expect(screen.queryByText("Plan the trip")).toBeNull();
+  fireEvent.change(screen.getByLabelText("Search chats"), { target: { value: "" } });
+
+  await act(async () => { fireEvent.click(screen.getByText("Plan the trip")); });
+  await waitFor(() => expect(screen.getByText("Goa in winter.")).toBeTruthy());
+  expect(screen.getByText("Where should we go?")).toBeTruthy();
+  expect(resumeChat).not.toHaveBeenCalled(); // only when the next message is sent
+
+  fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: "and the budget?" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+  expect(calls).toEqual(["resume", "send:aaaabbbbccccdddd"]); // same chat id, memory first
+});
+
+it("starts a new chat with a fresh id and an empty transcript", async () => {
+  const ids: Array<string | undefined> = [];
+  const chatStream = vi.fn(async (_text: string, options: { chatId?: string }) => { ids.push(options.chatId); return { reply: "ok" }; });
+  const client = { chatStream } as unknown as JarvisClient;
+  render(<Chat client={client} status={null} />);
+  for (const word of ["one", "two"]) {
+    fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: word } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+    if (word === "one") fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+  }
+  expect(screen.queryByText("one")).toBeNull();
+  expect(ids[0]).toMatch(/^[0-9a-f]{16}$/);
+  expect(ids[1]).toMatch(/^[0-9a-f]{16}$/);
+  expect(ids[0]).not.toBe(ids[1]);
+});
+
+it("deleting needs a second click, and says when history is off", async () => {
+  let enabled = true;
+  const chatSessions = vi.fn(async () => ({ enabled, sessions: enabled ? [
+    { id: "aaaabbbbccccdddd", title: "Old chat", updated: "", created: "", count: 2, channel: "desktop" }] : [] }));
+  const deleteChat = vi.fn(async () => ({ ok: true, deleted: 1 }));
+  const deleteAllChats = vi.fn(async () => ({ ok: true, deleted: 1 }));
+  const client = { chatSessions, deleteChat, deleteAllChats } as unknown as JarvisClient;
+  render(<Chat client={client} status={null} />);
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  await waitFor(() => expect(screen.getByText("Old chat")).toBeTruthy());
+  fireEvent.click(screen.getByRole("button", { name: "Delete chat Old chat" }));
+  expect(deleteChat).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Delete chat Old chat" })); });
+  expect(deleteChat).toHaveBeenCalledWith("aaaabbbbccccdddd");
+  fireEvent.click(screen.getByRole("button", { name: "Delete all chats" }));
+  expect(deleteAllChats).not.toHaveBeenCalled();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Really delete ALL chats?" })); });
+  expect(deleteAllChats).toHaveBeenCalledTimes(1);
+  enabled = false;
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  await waitFor(() => expect(screen.getByText(/switched off/)).toBeTruthy());
 });

@@ -43,7 +43,7 @@ class RouteInventoryTests(IsolatedState):
         client = TestClient(app, client=("127.0.0.1", 50123), raise_server_exceptions=False)
         seen = []
 
-        def spy(action, data=None, caller=None):
+        def spy(action, data=None, caller=None, **options):
             seen.append(action)
             raise Refused(action)
 

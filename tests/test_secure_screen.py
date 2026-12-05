@@ -399,7 +399,7 @@ class PhoneViewWiring(IsolatedState):
     """The phone page's 'View lock screen' button: what the server tells it, and that the page asks only the one route."""
 
     def test_status_is_two_booleans_and_follows_the_setting(self):
-        self.assertEqual(set(secure_screen.status()), {"on", "installed"})
+        self.assertEqual(set(secure_screen.status()), {"on", "installed", "control"})
         self.assertFalse(secure_screen.status()["on"])
         state.save_settings({"secure_screen_view": True})
         self.assertTrue(secure_screen.status()["on"])
@@ -407,9 +407,9 @@ class PhoneViewWiring(IsolatedState):
     def test_the_live_snapshot_carries_it(self):
         from jarvis_server import live
 
-        self.assertEqual(set(live.snapshot()["secure_screen"]), {"on", "installed"})
+        self.assertEqual(set(live.snapshot()["secure_screen"]), {"on", "installed", "control"})
         with mock.patch.object(secure_screen, "status", side_effect=RuntimeError("boom")):
-            self.assertEqual(live.snapshot()["secure_screen"], {"on": False, "installed": False})  # never breaks the snapshot
+            self.assertEqual(live.snapshot()["secure_screen"], {"on": False, "installed": False, "control": False})  # never breaks the snapshot
 
     def test_the_page_wires_the_viewer_and_the_behaviour_is_tested_for_real(self):
         """The loop's behaviour (double tap, Hide mid-request, 429, 403, 5xx, non-image, hidden page, hung request) is tested by

@@ -153,6 +153,30 @@ export type ChatStreamEvent =
   | ({ type: "done" } & TurnResult)
   | { type: "error"; error: string };
 
+/** A chat kept on this PC (Chat > History). */
+export interface ChatSessionSummary {
+  id: string;
+  title: string;
+  updated: string;
+  created: string;
+  count: number;
+  channel: string;
+}
+
+export interface ChatSessionMessage {
+  from: "you" | "jarvis" | "note";
+  text: string;
+  time: string;
+  spoken?: boolean;
+  tools?: string[];
+  brain?: string;
+  seconds?: number;
+}
+
+export interface ChatSession extends ChatSessionSummary {
+  messages: ChatSessionMessage[];
+}
+
 /** A spoken answer to an approval: "yes"/"no" when it decided, otherwise why not (unclear, not_your_voice, ...). */
 export interface VoiceAnswer {
   answer: "yes" | "no" | null;

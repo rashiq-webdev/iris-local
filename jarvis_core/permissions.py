@@ -107,6 +107,13 @@ ACTIONS = {
     "settings.secure_screen": Rule(this_pc_only=lambda data: data.get("on") is True,
                                    confirm=lambda data: data.get("on") is True,
                                    while_paused=lambda data: data.get("on") is not True, capability="assistant"),
+    # Tapping and typing on the lock screen from an enrolled phone: ON needs this PC and a confirmation, OFF (which only removes
+    # ability) may come from a paired phone, also while paused.
+    "settings.secure_screen_control": Rule(this_pc_only=lambda data: data.get("on") is True,
+                                           confirm=lambda data: data.get("on") is True,
+                                           while_paused=lambda data: data.get("on") is not True, capability="assistant"),
+    # One signed tap or key from a paired phone (jarvis_core/secure_screen.request_input): never in safe mode, never while paused.
+    "screen.secure.input": Rule(in_safe_mode=False, capability="screen.secure.control"),
     "settings.roots": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     # The user's own API keys and Claude endpoint (public launch: nothing of the owner's ships). Only from this PC;
     # while paused, keys can only be removed.
@@ -146,6 +153,9 @@ ACTIONS = {
     # PC sound on a phone (C13): the phone needs the pc_audio grant; the PC-side switch is this PC only.
     "connect.audio.listen": Rule(capability="pc_audio"),
     "connect.mic.listen": Rule(in_safe_mode=False, capability="pc_mic"),
+    # The PC's camera on a phone: its own grant (off by default) and a PC-side switch; never in safe mode.
+    "connect.cam.listen": Rule(in_safe_mode=False, capability="pc_cam"),
+    "connect.cam.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is not True),
     # Talk through this PC: the phone's voice on the PC's speakers; its own grant, off by default.
     "connect.speak": Rule(in_safe_mode=False, capability="pc_speak"),
     "connect.mic.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is not True),
@@ -171,6 +181,10 @@ ACTIONS = {
     "connect.device": Rule(this_pc_only=True, while_paused=lambda data: not data.get("adds")),
     # Memory, preferences, reminders
     "memory.forget": Rule(confirm=True, while_paused=True),
+    # Chat history (jarvis_core/chat_sessions.py): carrying on an old chat needs the assistant grant; deleting is this PC only
+    # (deleting everything also confirmed), also while paused.
+    "chat.resume": Rule(capability="assistant"),
+    "chat.delete": Rule(this_pc_only=True, confirm=lambda data: data.get("all") is True, while_paused=True),
     "memory.folders": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     "preferences.set": Rule(),
     "preferences.forget": Rule(while_paused=True),
@@ -225,6 +239,8 @@ ROUTES = {
     "/api/v1/approve": "approval.answer", "/approve": "approval.answer", "/api/v1/approve/voice": "approval.answer",
     "/api/v1/stop": "request.stop", "/stop": "request.stop", "/api/v1/chat/stop": "request.stop",
     "/api/v1/chat/stream": "assistant",
+    "/api/v1/chat/sessions/{session_id}/resume": "chat.resume", "/api/v1/chat/sessions/{session_id}/delete": "chat.delete",
+    "/api/v1/chat/sessions/delete-all": "chat.delete",
     "/hangup": "read",  # ends the phone audio only; changes nothing on the server
     "/api/v1/control": "control", "/control": "control",
     "/api/v1/agents/answer": "agent.answer", "/claude/approve": "agent.answer",
@@ -237,7 +253,8 @@ ROUTES = {
     "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
     "/api/v1/settings/roots": "settings.roots",
     "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/video-engine": "settings.video_engine",
-    "/api/v1/settings/secure-screen": "settings.secure_screen", "/api/v1/settings/keys": "settings.keys",
+    "/api/v1/settings/secure-screen": "settings.secure_screen",
+    "/api/v1/settings/secure-screen-control": "settings.secure_screen_control", "/api/v1/screen/secure/input": "screen.secure.input", "/api/v1/settings/keys": "settings.keys",
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",
@@ -252,6 +269,7 @@ ROUTES = {
     "/api/v1/connect/extended-display/stop": "connect.extended_display.stop",
     "/api/v1/connect/audio/settings": "connect.audio.settings",
     "/api/v1/connect/mic/settings": "connect.mic.settings",
+    "/api/v1/connect/camera/settings": "connect.cam.settings",
     "/api/v1/live/setup": "live.setup",
     "/api/v1/live/session": "live.session", "/api/v1/live/tts/cancel": "request.stop",
     "/api/v1/live/chat": "assistant", "/api/v1/live/chat/stop": "request.stop",

@@ -387,12 +387,85 @@ async def settings_secure_screen(request):
     if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
         return _error('Send {"on": true} or {"on": false}.')
     previous = bool(state.load_settings().get("secure_screen_view"))
-    state.save_settings({"secure_screen_view": data["on"]})
+    changes = {"secure_screen_view": data["on"]}
+    if not data["on"]:
+        changes["secure_screen_control"] = False  # control rests on viewing: switching viewing off switches control off with it
+    state.save_settings(changes)
     state.audit("secure_screen", "on" if data["on"] else "off", {"was": previous, "channel": web.caller(request).channel})
     return JSONResponse({"ok": True, "on": data["on"]})
 
 
 _secure_audit = {"at": 0.0}
+_control_audit = {"at": 0.0, "count": 0}
+
+
+async def settings_secure_screen_control(request):
+    """POST /api/v1/settings/secure-screen-control {"on": bool, "confirmed"?}: let an enrolled phone tap and type on the lock screen.
+    On: this PC and confirmed, and viewing must already be on. Off: any signed-in device with the assistant grant."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.secure_screen_control")
+    if refused:
+        return refused
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
+        return _error('Send {"on": true} or {"on": false}.')
+    if data["on"] and not state.load_settings().get("secure_screen_view"):
+        return _error("Turn on viewing the lock screen first.", 409)
+    previous = bool(state.load_settings().get("secure_screen_control"))
+    state.save_settings({"secure_screen_control": data["on"]})
+    state.audit("secure_screen", "control_on" if data["on"] else "control_off", {"was": previous, "channel": web.caller(request).channel})
+    return JSONResponse({"ok": True, "on": data["on"]})
+
+
+async def secure_screen_input(request):
+    """POST /api/v1/screen/secure/input: ONE tap, key or text, signed by an enrolled phone (jarvis_core/secure_screen.request_input).
+    The body is the phone's signed JSON, relayed to the SYSTEM helper unchanged: the helper, not this server, decides whether the
+    signature is good. Needs a paired device with the screen.view, screen.secure and screen.secure.control grants, both settings on,
+    Jarvis not paused and not in safe mode. Nothing typed is ever logged here."""
+    if not web.authorized(request):
+        return web.denied()
+    who = web.caller(request)
+    if "json" not in request.headers.get("content-type", ""):
+        return _error("Send JSON.", 415)
+    try:
+        body = json.loads(await web.read_limited(request, 2048) or b"{}")
+    except web.BodyTooLarge:
+        return _error("That input is too large.", 413)
+    except ValueError:
+        return _error("Send JSON.", 400)
+    if not isinstance(body, dict):
+        return _error("Send a JSON object.", 400)
+    refused = await web.check(request, "screen.secure.input", quiet=True)  # rules first: grant, safe mode, pause (an "allowed" line per keystroke would show the typing rhythm)
+    if refused:
+        return refused
+    if not who.device:  # only a paired phone: a PIN browser or the PC itself has no key to sign with
+        return _error("Only a paired phone can control the lock screen.", 403)
+    for grant in ("screen.view", "screen.secure"):
+        refused = web.capability_refused(request, grant)
+        if refused:
+            return refused
+    from jarvis_core import secure_screen as secure
+
+    settings_now = state.load_settings()
+    if not (settings_now.get("secure_screen_view") and settings_now.get("secure_screen_control")):
+        return JSONResponse({"error": "Controlling the lock screen is off. Turn it on in Jarvis Desktop > Settings.",
+                             "reason": "off"}, status_code=403)
+    if not secure.available():
+        return JSONResponse({"error": "Lock screen control isn't set up on this PC.", "reason": "not_installed"}, status_code=503)
+    result = await anyio.to_thread.run_sync(secure.request_input, body)
+    now = time.monotonic()
+    _control_audit["count"] += 1
+    if now - _control_audit["at"] >= 10:  # one line every ten seconds with a count: the kind of action, never what was typed
+        state.audit("secure_screen", "control", {"events": _control_audit["count"], "channel": who.channel})
+        _control_audit["at"], _control_audit["count"] = now, 0
+    if result.get("ok"):
+        return JSONResponse({"ok": True, "detail": result.get("detail", "")})
+    status = 403 if result.get("detail") == "not authorised" else 409 if result.get("reason") == "not_locked" else 503 if result.get("reason") in ("unsafe_folder", "text_off") else 429 if result.get("reason") == "busy" else 502
+    return JSONResponse({"error": result.get("detail", "Not done."), "reason": result.get("reason", "failed")}, status_code=status)
 
 
 async def secure_screen(request):
@@ -699,6 +772,75 @@ async def memory_search(request):
         return JSONResponse({"results": await anyio.to_thread.run_sync(lambda: memory.search(query, 10))})
     except ValueError as error:
         return JSONResponse({"error": str(error)}, status_code=400)
+
+
+async def chat_sessions_list(request):
+    """GET /api/v1/chat/sessions: the chats kept on this PC, newest first {id, title, updated, created, count, channel}."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import chat_sessions
+
+    return JSONResponse({"enabled": chat_sessions.enabled(), "sessions": await anyio.to_thread.run_sync(chat_sessions.listing)},
+                        headers={"Cache-Control": "no-store"})
+
+
+async def chat_session_get(request):
+    """GET /api/v1/chat/sessions/{session_id}: one chat with all its messages."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import chat_sessions
+
+    session = await anyio.to_thread.run_sync(chat_sessions.get, request.path_params["session_id"])
+    if session is None:
+        return _error("That chat isn't kept on this PC.", 404)
+    return JSONResponse(session, headers={"Cache-Control": "no-store"})
+
+
+async def chat_session_resume(request):
+    """POST /api/v1/chat/sessions/{session_id}/resume: make Jarvis remember that chat's last exchanges, so the next message
+    carries on from it. Refused while a request is running."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "chat.resume")
+    if refused:
+        return refused
+    from jarvis_core import chat_sessions
+
+    if srv._turn_lock.locked():
+        return _error("Jarvis is working on a request. Try again when it is done.", 409)
+    seeded = await anyio.to_thread.run_sync(chat_sessions.resume, request.path_params["session_id"])
+    if seeded is None:
+        return _error("That chat isn't kept on this PC.", 404)
+    state.audit("chat_history", "resume", {"exchanges": seeded, "channel": web.caller(request).channel})
+    return JSONResponse({"ok": True, "remembered": seeded})
+
+
+async def chat_session_delete(request):
+    """POST /api/v1/chat/sessions/{session_id}/delete: forget one kept chat (this PC only)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "chat.delete")
+    if refused:
+        return refused
+    from jarvis_core import chat_sessions
+
+    gone = await anyio.to_thread.run_sync(chat_sessions.delete, request.path_params["session_id"])
+    state.audit("chat_history", "delete", {"found": gone})
+    return JSONResponse({"ok": True, "deleted": 1 if gone else 0})
+
+
+async def chat_sessions_delete_all(request):
+    """POST /api/v1/chat/sessions/delete-all {"confirmed": true}: forget every kept chat (this PC only, confirmed)."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "chat.delete", {"all": True})
+    if refused:
+        return refused
+    from jarvis_core import chat_sessions
+
+    count = await anyio.to_thread.run_sync(chat_sessions.delete_all)
+    state.audit("chat_history", "delete_all", {"count": count})
+    return JSONResponse({"ok": True, "deleted": count})
 
 
 async def memory_forget(request):
@@ -1463,6 +1605,11 @@ ROUTES = [
     Route("/api/v1/updates", web.needs(A, check_updates)),
     Route("/api/v1/status", web.needs(A, status)), Route("/api/v1/chat", chat, methods=["POST"]),
     Route("/api/v1/chat/stream", chat_stream, methods=["POST"]), Route("/api/v1/chat/stop", chat_stop, methods=["POST"]),
+    Route("/api/v1/chat/sessions", web.needs(A, chat_sessions_list), methods=["GET"]),
+    Route("/api/v1/chat/sessions/delete-all", chat_sessions_delete_all, methods=["POST"]),
+    Route("/api/v1/chat/sessions/{session_id}", web.needs(A, chat_session_get), methods=["GET"]),
+    Route("/api/v1/chat/sessions/{session_id}/resume", chat_session_resume, methods=["POST"]),
+    Route("/api/v1/chat/sessions/{session_id}/delete", chat_session_delete, methods=["POST"]),
     Route("/api/v1/voice", speak, methods=["POST"]), Route("/api/v1/voice/more", web.needs(A, speak_more)),
     Route("/api/v1/voice/status", web.needs(A, voice_status)), Route("/api/v1/voice/enroll", voice_enroll, methods=["POST"]),
     Route("/api/v1/voice/save", voice_save, methods=["POST"]), Route("/api/v1/voice/lock", voice_lock, methods=["POST"]),
@@ -1485,6 +1632,8 @@ ROUTES = [
     Route("/api/v1/settings/video-engine", settings_video_engine, methods=["POST"]),
     Route("/api/v1/settings/secure-screen", web.needs(A, secure_screen_status), methods=["GET"]),
     Route("/api/v1/settings/secure-screen", settings_secure_screen, methods=["POST"]),
+    Route("/api/v1/settings/secure-screen-control", settings_secure_screen_control, methods=["POST"]),
+    Route("/api/v1/screen/secure/input", secure_screen_input, methods=["POST"]),
     Route("/api/v1/screen/secure", web.needs("screen.secure", secure_screen)),
     Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),
     Route("/api/v1/models", web.needs(A, models)), Route("/api/v1/models/unload", models_unload, methods=["POST"]),

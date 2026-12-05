@@ -64,7 +64,7 @@ class Microphone:
 class Notice:
     def __init__(self, device, message="Your phone ({name}) is listening to this PC's microphone",
                  button="Stop listening", corner="left"):
-        """corner: "left" (top-left, the PC microphone) or "right" (top-right, Talk through PC). Each notice must
+        """corner: "left" (top-left, the PC microphone), "right" (top-right, Talk through PC) or "center" (the PC camera). Each notice must
         stay uncovered, so the two never share a spot: both can run at once (owner, 2026-12-02)."""
         import tkinter as tk
         from . import display_topology
@@ -98,6 +98,8 @@ class Notice:
         x = monitor["x"] + 8
         if corner == "right":
             x = monitor["x"] + max(8, monitor["w"] - root.winfo_reqwidth() - 8)
+        elif corner == "center":  # the PC camera's notice: top-centre, never over the other two
+            x = monitor["x"] + max(8, (monitor["w"] - root.winfo_reqwidth()) // 2)
         if not position(self.hwnd, -1, x, monitor["y"] + 8, 0, 0, 0x11):
             raise OSError("Cannot position microphone notice")
         root.update()

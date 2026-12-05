@@ -39,7 +39,7 @@ EXCLUDE = [
 ]
 # Must never be staged, whatever the patterns say (the check fails the build if they are).
 FORBIDDEN = ["unlock_agent.py", "scripts/setup-unlock.ps1", "scripts/setup-boot-start.ps1", "backup/**", "tests/**",
-             "scripts/secure_desktop_probe.py", "scripts/run-secure-desktop-probe.ps1"]
+             "scripts/secure_desktop_probe.py", "scripts/run-secure-desktop-probe.ps1", "scripts/trust-phone.ps1"]
 
 
 def tracked():

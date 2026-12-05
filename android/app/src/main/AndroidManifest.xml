@@ -73,6 +73,11 @@
             android:name=".AiHubActivity"
             android:exported="false"
             android:label="AI Hub" />
+        <!-- PC lock screen on the phone, with signed tap / keys / typing (docs/connect/LOCK_SCREEN_CONTROL.md). -->
+        <activity
+            android:name=".LockControlActivity"
+            android:exported="false"
+            android:label="PC lock screen" />
         <activity
             android:name=".SetupActivity"
             android:exported="false"

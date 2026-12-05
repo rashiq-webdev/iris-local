@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { confirmAsk } from "../ui/ask";
 import type { JarvisClient } from "../api";
 
-export type SecureScreenStatus = { on: boolean; installed: boolean };
+export type SecureScreenStatus = { on: boolean; installed: boolean; control?: boolean };
 
 export function describe(status: SecureScreenStatus) {
   if (!status.installed) {
@@ -13,6 +13,13 @@ export function describe(status: SecureScreenStatus) {
   return status.on
     ? "On. A paired phone that has this permission (Devices) can see the lock screen and Windows permission prompts, view only."
     : "Off. Nothing about the lock screen is shown on any phone.";
+}
+
+export function describeControl(status: SecureScreenStatus) {
+  if (!status.on) return "Turn on showing the lock screen first.";
+  return status.control
+    ? "On. A phone can tap and type on the lock screen only if an administrator enrolled it (C:\\ProgramData\\JarvisUnlock\\trust-phone.ps1) AND you gave it the control permission under Devices. Every tap is signed by the phone. Removing a phone in Jarvis does not remove its enrolment: run that script with -Remove too."
+    : "Off. No phone can tap or type on the lock screen.";
 }
 
 export default function SecureScreen({ client }: { client: JarvisClient }) {
@@ -52,6 +59,27 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
     }
   }
 
+  async function changeControl(on: boolean) {
+    // The value comes from the event before any await (React resets a controlled checkbox during one).
+    if (on && !await confirmAsk(
+      "Let an enrolled phone tap and type on this PC's lock screen and Windows permission (UAC) prompts, like AnyDesk? " +
+      "Every tap and key must be signed by the phone's own key, and only a phone an administrator enrolled here can do it, so " +
+      "a program running without administrator rights on this PC cannot fake one. It can type a password or PIN: you type it yourself on the phone, and Jarvis " +
+      "never saves or logs it. Anyone holding your unlocked, enrolled phone could unlock this PC or approve an administrator prompt.",
+      { title: "Control the lock screen from a phone", action: "Turn on" },
+    )) return;
+    setBusy(true);
+    try {
+      await client.setSecureScreenControl(on, on);
+      setMessage("");
+      await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   if (!status) return message ? <p className="settings-message">{message}</p> : null;
   return (
     <section className="card">
@@ -63,6 +91,13 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
           <span className="muted small"> View only, one picture a second, only while the PC is locked or Windows is asking for permission.</span></span>
       </label>
       <p className="muted small">{describe(status)}</p>
+      <label className="option toggle settings-switch">
+        <input type="checkbox" checked={status.control === true} disabled={busy || (!status.on && status.control !== true)}
+          onChange={(event) => { const on = event.target.checked; void changeControl(on); }} />
+        <span><strong>Let an enrolled phone tap and type there</strong>
+          <span className="muted small"> Every tap is signed by the phone itself; needs a one-time administrator enrolment.</span></span>
+      </label>
+      <p className="muted small">{describeControl(status)}</p>
       {message && <p className="settings-message">{message}</p>}
     </section>
   );

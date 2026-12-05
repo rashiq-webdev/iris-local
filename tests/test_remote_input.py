@@ -19,12 +19,16 @@ class FakeUser32:
     def __init__(self):
         self.cursor = [960, 540]
         self.buttons = []
+        self.moves = []  # absolute moves sent to make Windows show a hidden pointer
 
     def SetCursorPos(self, x, y):  # noqa: N802 - the Windows name
         self.cursor = [x, y]
 
     def mouse_event(self, flags, *args):
-        self.buttons.append(flags)
+        if flags & remote_screen.MOVE:
+            self.moves.append((flags, *args[:2]))
+        else:
+            self.buttons.append(flags)
 
 
 class RemoteInputTests(IsolatedState):
@@ -101,6 +105,17 @@ class RemoteInputTests(IsolatedState):
         self.assertEqual(self.user32.buttons, [LEFT_DOWN, LEFT_UP])
         with self.assertRaises(ValueError):
             remote_screen.do_input("move")                     # moving to a place needs the place
+
+    def test_ctrl_plus_a_letter_or_digit_is_pressed_and_nothing_wider(self):
+        with mock.patch("pywinauto.keyboard.send_keys") as send:
+            for key, keys in (("ctrl_a", "^a"), ("ctrl_z", "^z"), ("ctrl_5", "^5"), ("copy", "^c")):
+                remote_screen.do_input("key", key=key)
+                send.assert_called_with(keys)
+            send.reset_mock()
+            for bad in ("ctrl_", "ctrl_ab", "ctrl_A", "ctrl_{DELETE}", "ctrl_%", "ctrl_+", "ctrl_ ", "ctrl+c", "alt_f4", "", None):
+                with self.assertRaises(ValueError, msg=str(bad)):
+                    remote_screen.do_input("key", key=bad)
+            send.assert_not_called()
 
 
 class RouteTests(IsolatedState):

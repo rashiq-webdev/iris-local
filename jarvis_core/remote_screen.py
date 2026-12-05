@@ -9,6 +9,7 @@ import ctypes
 from ctypes import wintypes
 import hashlib
 import io
+import re
 import time
 
 from . import state
@@ -18,6 +19,7 @@ user32 = ctypes.windll.user32
 
 # Mouse and keyboard events (SendInput / mouse_event flags).
 LEFT_DOWN, LEFT_UP, RIGHT_DOWN, RIGHT_UP, WHEEL = 0x0002, 0x0004, 0x0008, 0x0010, 0x0800
+MOVE, ABSOLUTE, VIRTUALDESK = 0x0001, 0x8000, 0x4000
 # Keys the phone's key row may press (pywinauto send_keys syntax): nothing else is accepted.
 KEYS = {"enter": "{ENTER}", "backspace": "{BACKSPACE}", "escape": "{ESC}", "tab": "{TAB}", "delete": "{DELETE}",
         "up": "{UP}", "down": "{DOWN}", "left": "{LEFT}", "right": "{RIGHT}", "home": "{HOME}", "end": "{END}",
@@ -46,6 +48,17 @@ def virtual_screen():
     with _DpiAware():
         return (user32.GetSystemMetrics(76), user32.GetSystemMetrics(77),
                 user32.GetSystemMetrics(78), user32.GetSystemMetrics(79))
+
+
+def _show_pointer(px, py):
+    """Put the pointer at (px, py) AND make sure Windows shows it. After touch or pen input, or while typing, Windows keeps the
+    pointer hidden ("suppressed"), and SetCursorPos does not bring it back, so the phone's Trackpad mode moved a pointer nobody could
+    see, on the PC or in the video. A real absolute mouse move does bring it back; the exact position is then set again."""
+    left, top, width, height = virtual_screen()
+    nx = min(65535, max(0, (px - left) * 65535 // max(1, width - 1)))
+    ny = min(65535, max(0, (py - top) * 65535 // max(1, height - 1)))
+    user32.mouse_event(MOVE | ABSOLUTE | VIRTUALDESK, nx, ny, 0, 0)
+    user32.SetCursorPos(px, py)
 
 
 def _cursor():
@@ -299,11 +312,11 @@ def do_input(action, x=None, y=None, text="", key="", amount=0, dx=0.0, dy=0.0):
             px = int(min(max(cx + fx * width, left), left + width - 1))
             py = int(min(max(cy + fy * height, top), top + height - 1))
             with _DpiAware():
-                user32.SetCursorPos(px, py)
+                _show_pointer(px, py)
         elif x is not None and y is not None:
             px, py = _point(x, y)
             with _DpiAware():
-                user32.SetCursorPos(px, py)
+                _show_pointer(px, py)
             time.sleep(0.03)
         if holding() and action in ("click", "double"):
             _release_held("click during a drag")  # a click ends the drag first, so the held state stays true
@@ -341,9 +354,13 @@ def do_input(action, x=None, y=None, text="", key="", amount=0, dx=0.0, dy=0.0):
 
         unicode_type(text)
     elif action == "key":
-        if key not in KEYS:
+        combo = re.fullmatch(r"ctrl_([a-z0-9])", key) if isinstance(key, str) else None
+        if combo:  # Ctrl + one letter or digit (the keyboard's Ctrl button); never with Alt or Delete
+            send_keys("^" + combo.group(1))
+        elif key in KEYS:
+            send_keys(KEYS[key])
+        else:
             raise ValueError(f"Unknown key: {key}")
-        send_keys(KEYS[key])
     else:
         raise ValueError(f"Unknown action: {action}")
     return {"ok": True}

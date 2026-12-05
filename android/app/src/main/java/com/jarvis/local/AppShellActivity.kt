@@ -146,6 +146,7 @@ class AppShellActivity : ComponentActivity() {
                                 onPcTools = { openClassic("pc") },
                                 onRetry = ::refreshStatus,
                                 modifier = modifier,
+                                onLockScreen = { startActivity(Intent(this, LockControlActivity::class.java)) },
                             )
                             Tab.Activity -> ActivityScreen(
                                 state = activity,

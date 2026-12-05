@@ -872,7 +872,7 @@ def build_app(*, manage_displays=False):
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, mic, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, mic, camera, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
     from jarvis_server import extended_display
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
@@ -900,6 +900,8 @@ def build_app(*, manage_displays=False):
         WebSocketRoute("/api/v1/connect/mic", mic.pc_mic),  # PC microphone on the phone (preview, safeguarded)
         WebSocketRoute("/api/v1/connect/speak", speak.pc_speak),  # the phone's voice on the PC's speakers
         Route("/api/v1/connect/mic/settings", mic.mic_settings, methods=["GET", "POST"]),
+        WebSocketRoute("/api/v1/connect/camera", camera.pc_camera),  # PC camera on the phone (safeguarded like the microphone)
+        Route("/api/v1/connect/camera/settings", camera.cam_settings, methods=["GET", "POST"]),
         Route("/screen/input", screen.screen_input, methods=["POST"]), Route("/control", control.control, methods=["POST"]),
         Route("/hangup", pages.hangup, methods=["POST"]), Route("/stop", live.stop, methods=["POST"]),
         Route("/claude/send", agents.claude_send, methods=["POST"]),

@@ -32,6 +32,8 @@ DEFAULTS = {
     "speech_rate": 0,
     # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): nothing goes to a cloud AI or speech service. Off by default.
     "local_only_mode": False,
+    # Keep every chat exchange on this PC so it can be read and continued later (jarvis_core/chat_sessions.py).
+    "chat_history": True,
     "cloud_brain": False,  # optional Groq brain; off unless the user turns it on
     "cloud_model": "openai/gpt-oss-120b",
     "cloud_provider": "groq",  # groq | claude (Claude Haiku 5.5) | an OpenAI-compatible provider added by key (cloud_compat.py)
@@ -75,6 +77,7 @@ DEFAULTS = {
     "active_brain_profile": "auto",
     # Remote-desktop video worker (docs/performance/NATIVE_ARCHITECTURE.md): "python" (default), "rust" (the native
     # worker when its exe exists, else Python) or "auto" (native only after the owner accepted it below).
+    "secure_screen_control": False,  # tap and type on the lock screen from an enrolled phone (needs the view switch too)
     "secure_screen_view": False,  # see the lock screen / Windows prompts on a paired device (view only; owner's opt-in)
     "video_engine": "python",
     "video_engine_native_accepted": False,  # the owner's acceptance flag: "auto" stays on Python until it is true

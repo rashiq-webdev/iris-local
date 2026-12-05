@@ -21,6 +21,22 @@ from jarvis_server import web
 _enrolment = {}  # session -> {index: embedding}; kept in memory only until the user saves
 
 
+def _brain_name(brain):
+    brain = brain if isinstance(brain, dict) else {}
+    return str(brain.get("label") or brain.get("model") or ("Local" if brain.get("brain") == "local" else ""))
+
+
+def _keep(request, data, command, reply, tools, brain, seconds, spoken=False):
+    """Chat history (jarvis_core/chat_sessions.py): keep this exchange on the PC. Never lets a failure break the reply."""
+    try:
+        from jarvis_core import chat_sessions
+
+        chat_sessions.record(data.get("chat_id") if isinstance(data, dict) else None, web.caller(request).channel,
+                             command, reply, tools=tools or [], brain=_brain_name(brain), seconds=seconds, spoken=spoken)
+    except Exception as error:  # noqa: BLE001
+        state.audit("chat_history", "record_failed", {"error": str(error)[:120]})
+
+
 def _source(request):
     """Whose microphone this is, for the voice gate and the voice lock: the phone app, Jarvis Desktop (the PC's
     microphone, its own voiceprint when taught), or a web page (the call page)."""
@@ -127,6 +143,8 @@ async def turn(request):
                         "timing": srv.LIVE["timing"], "speaker_score": speaker["score"], "page_language": language,
                         "spoken_language": detected}
             reply, tools, audio, more = srv.run_turn(heard, reply_language, session, speak=True, spoken=True)
+            _keep(request, {"chat_id": request.query_params.get("chat_id")}, heard, reply, tools, srv.LIVE["last_brain"],
+                  round(time.monotonic() - started, 1), spoken=True)
             return {"heard": heard, "reply": reply, "tools": tools, "audio": audio, "more_audio": more,
                     "brain": srv.LIVE["last_brain"],
                     "seconds": round(time.monotonic() - started, 1), "timing": srv.LIVE.get("timing", {}),
@@ -255,9 +273,11 @@ async def text(request):
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
                                            speak=data.get("speak") is True, spoken=data.get("spoken") is True,
                                            **brain_options)
+            seconds = round(time.monotonic() - started, 1)
+            _keep(request, data, command, reply, tools, srv.LIVE["last_brain"], seconds, spoken=data.get("spoken") is True)
             return {"heard": command, "reply": reply, "tools": tools, "audio": audio, "more_audio": more,
                     "brain": srv.LIVE["last_brain"],
-                    "seconds": round(time.monotonic() - started, 1)}
+                    "seconds": seconds}
 
         result = await anyio.to_thread.run_sync(work)
         state.audit("voice_call", "text_turn", {"chars": len(command), "tools": result.get("tools")})
@@ -416,6 +436,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
                                                      speak=data.get("speak") is True, spoken=data.get("spoken") is True,
                                                      on_text=on_text, on_request=on_request, **brain_options)
             state.audit("voice_call", "text_turn", {"chars": len(command), "tools": tools, "streamed": True})
+            _keep(request, data, command, reply, tools, srv.LIVE["last_brain"], round(time.monotonic() - started, 1))
             send({"type": "done", "heard": command, "reply": reply, "tools": tools, "audio": audio,
                   "more_audio": more, "brain": srv.LIVE["last_brain"],
                   "seconds": round(time.monotonic() - started, 1)})

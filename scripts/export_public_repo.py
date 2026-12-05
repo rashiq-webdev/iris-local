@@ -32,6 +32,7 @@ PRIVATE = [
     "docs/v2/MORNING_REPORT_*.md",        # dated working notes about the owner's PC
     "scripts/secure_desktop_probe.py",    # experiment: SYSTEM capture of the lock screen / UAC (owner's PC only)
     "scripts/run-secure-desktop-probe.ps1",
+    "scripts/trust-phone.ps1",            # enrols a phone for lock-screen control in the SYSTEM helper's trust list (owner's PC only)
 ]
 
 

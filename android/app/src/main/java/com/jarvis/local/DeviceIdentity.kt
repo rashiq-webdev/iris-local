@@ -65,6 +65,9 @@ object DeviceIdentity {
     private fun sign(data: ByteArray, key: PrivateKey): ByteArray =
         Signature.getInstance("SHA256withECDSA").run { initSign(key); update(data); sign() }
 
+    /** A DER ECDSA SHA-256 signature by this phone's Keystore key over [data] (lock screen control signs its own message). */
+    fun signBytes(data: ByteArray): ByteArray = sign(data, keyPair().private)
+
     /** A fresh signature header for this request. */
     fun signRequest(method: String, path: String): String {
         val private = keyPair().private

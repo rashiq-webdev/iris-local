@@ -492,3 +492,15 @@
 :root[data-motion="reduced"] .chat-transcript {
   scroll-behavior: auto;
 }
+
+/* Chat history (kept on this PC) */
+.chat-header { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.chat-header-actions { display: flex; gap: 0.5rem; }
+.chat-history { display: flex; flex-direction: column; gap: 0.5rem; min-height: 0; }
+.chat-history input[type="search"] { width: 100%; min-width: 0; }
+.chat-history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; max-height: 18rem; overflow-y: auto; }
+.chat-history-list li { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
+.chat-history-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; text-align: left; gap: 0.1rem; }
+.chat-history-open strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-history-current .chat-history-open { outline: 1px solid var(--accent, currentColor); }
+.chat-history-note { margin: 0; font-size: 0.8rem; opacity: 0.8; }

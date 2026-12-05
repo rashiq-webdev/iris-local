@@ -139,8 +139,9 @@ def needs_device(capability, handler, gate_only=False):
     return guarded
 
 
-async def check(request, action, extra=None):
-    """The permission check for a direct action (jarvis_core/permissions.py): None to go ahead, or the refusal."""
+async def check(request, action, extra=None, *, quiet=False):
+    """The permission check for a direct action (jarvis_core/permissions.py): None to go ahead, or the refusal. `quiet`: do not
+    audit the "allowed" answer (for actions that repeat many times a second; a refusal is always audited)."""
     from jarvis_core import permissions
 
     data = {}
@@ -150,7 +151,7 @@ async def check(request, action, extra=None):
             data = body if isinstance(body, dict) else {}
         except ValueError:
             data = {}
-    reason = permissions.authorize(action, {**data, **(extra or {})}, caller(request))
+    reason = permissions.authorize(action, {**data, **(extra or {})}, caller(request), **({"quiet": True} if quiet else {}))
     return JSONResponse({"error": reason[0]}, status_code=reason[1]) if reason else None
 
 

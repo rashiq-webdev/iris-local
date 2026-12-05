@@ -34,15 +34,92 @@ def enabled():
     return bool(state.load_settings().get("secure_screen_view"))
 
 
+# Typing on the lock screen stays OFF until the text can be encrypted to the helper (a phone-side step, not built yet): a typed PIN
+# would otherwise wait as readable hex in a folder the owner's own account can read, and a program running as the owner could take it.
+# Taps work today, including on the lock screen's own PIN pad, and so do Enter, Tab, Esc, Backspace and the arrows.
+TEXT_ENABLED = False
+LOCK_WAIT = 3.0  # seconds a request waits for the one before it; more than that is answered "busy", not queued
+
+
+def requests_private(home=None):
+    """True only when nobody but SYSTEM, administrators, the owner of the folder and this server's own account can read the helper's
+    `requests` folder (an allowlist: any other Allow entry that includes reading, such as Users or another account, means no). Typed
+    text would be written there until the helper picks it up. Anything unclear counts as not private."""
+    folder = str((home or HOME) / "requests")
+    try:
+        import win32security
+
+        descriptor = win32security.GetNamedSecurityInfo(folder, win32security.SE_FILE_OBJECT, win32security.DACL_SECURITY_INFORMATION)
+        dacl = descriptor.GetSecurityDescriptorDacl()
+        if dacl is None:  # no DACL at all means everyone
+            return False
+        me = win32security.ConvertSidToStringSid(win32security.LookupAccountName(None, os.environ.get("USERNAME", ""))[0])
+        allowed = {"S-1-5-18", "S-1-5-32-544", "S-1-3-0", me}  # SYSTEM, Administrators, CREATOR OWNER, this account
+        for index in range(dacl.GetAceCount()):
+            (kind, _flags), mask, sid = dacl.GetAce(index)
+            if kind == 0 and win32security.ConvertSidToStringSid(sid) not in allowed and mask & (0x1 | 0x20 | 0x10000000 | 0x80000000):
+                return False  # an Allow entry for anyone else that includes read / list / execute (traverse) or a generic right
+        return True
+    except Exception:  # noqa: BLE001 - fail closed
+        return False
+
+
+def control_enabled():
+    return bool(state.load_settings().get("secure_screen_control"))
+
+
 def status():
-    """What the phone's page needs to decide whether to offer 'View lock screen' (no secrets: two booleans)."""
-    return {"on": enabled(), "installed": available()}
+    """What the phone needs to decide what to offer (no secrets: three booleans). `control` is only true while viewing is on too."""
+    on = enabled()
+    return {"on": on, "installed": available(), "control": on and control_enabled()}
 
 
 def available(home=None):
     """The helper is installed and has its frames folder (an older helper without it needs setup-unlock.ps1 -Update)."""
     home = home or HOME
     return (home / "key").exists() and (home / "requests").is_dir() and (home / "shots").is_dir()
+
+
+def request_input(control, timeout=25.0, home=None):
+    """Pass ONE phone-signed tap, key or text to the helper, unchanged, and return its answer {"ok", "detail"}. This side cannot
+    alter or invent input: the helper verifies the phone's signature against keys only an administrator can enrol, so what is
+    relayed here is worth nothing without it. The answer never contains what was typed."""
+    home = home or HOME
+    try:
+        key = (home / "key").read_bytes().strip()
+    except OSError:
+        return {"ok": False, "detail": "Lock screen control isn't set up on this PC (scripts\\setup-unlock.ps1)."}
+    if isinstance(control, dict) and control.get("action") == "text":
+        if not TEXT_ENABLED:
+            return {"ok": False, "reason": "text_off", "detail": "Typing isn't available yet: use the lock screen's own PIN pad (taps)."}
+        if not requests_private(home):
+            return {"ok": False, "reason": "unsafe_folder", "detail": "Typing is blocked: other accounts on this PC can read the helper's "
+                    "request folder. Run scripts\\setup-unlock.ps1 -Update once."}
+    if not _lock.acquire(timeout=LOCK_WAIT):
+        return {"ok": False, "reason": "busy", "detail": "The lock screen is busy with another request."}
+    try:
+        nonce, stamp = secrets.token_hex(16), time.time()
+        request = {"nonce": nonce, "time": stamp, "action": "input", "account": "", "tile": "", "control": control,
+                   "mac": sign(key, nonce, stamp, "input", "", "")}
+        temporary = home / "requests" / f"{nonce}.tmp"
+        temporary.write_text(json.dumps(request), encoding="utf-8")
+        temporary.rename(temporary.with_suffix(".json"))
+        result_file = home / "results" / f"{nonce}.json"
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            if result_file.exists():
+                try:
+                    result = json.loads(result_file.read_text(encoding="utf-8"))
+                except (OSError, ValueError):
+                    time.sleep(0.05)
+                    continue
+                return {"ok": bool(result.get("ok")), "detail": str(result.get("detail", ""))[:80],
+                        "reason": str(result.get("reason", ""))[:20]} if isinstance(result, dict) else {"ok": False, "detail": "no answer"}
+            time.sleep(0.05)
+        (home / "requests" / f"{nonce}.json").unlink(missing_ok=True)
+        return {"ok": False, "detail": "The unlock helper didn't answer in time."}
+    finally:
+        _lock.release()
 
 
 def request_shot(timeout=12.0, home=None):

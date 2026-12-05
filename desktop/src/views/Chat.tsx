@@ -5,7 +5,7 @@ import { LiveListener, playWav, Recorder } from "../audio";
 import { inline } from "../markdown";
 import { describeTool } from "../tools";
 import { pickVoice } from "../speechVoice";
-import type { Status, TurnResult } from "../types";
+import type { ChatSessionSummary, Status, TurnResult } from "../types";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 import { DeepBrainToggle } from "./DeepBrainToggle";
 
@@ -55,6 +55,17 @@ function ChatIcon({ name }: { name: keyof typeof iconPaths }) {
       <path d={iconPaths[name]} />
     </svg>
   );
+}
+
+function newChatId(): string {
+  const bytes = new Uint8Array(8);
+  window.crypto.getRandomValues(bytes);
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function when(iso: string): string {
+  const date = new Date(iso);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
 function JarvisCore() {
@@ -148,6 +159,83 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   const turnInFlight = useRef(false);
   const end = useRef<HTMLDivElement>(null);
   const counter = useRef(0);
+  // Chat history (kept on this PC): this chat's id travels with every request; an opened old chat is made the model's
+  // memory just before the next message is sent.
+  const chatId = useRef(newChatId());
+  const pendingResume = useRef<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [sessions, setSessions] = useState<ChatSessionSummary[]>([]);
+  const [historyOn, setHistoryOn] = useState(true);
+  const [historyNote, setHistoryNote] = useState("");
+  const [search, setSearch] = useState("");
+  const [confirming, setConfirming] = useState("");
+
+  async function loadHistory() {
+    try {
+      const list = await client.chatSessions();
+      setSessions(list.sessions);
+      setHistoryOn(list.enabled);
+      setHistoryNote("");
+    } catch (error) {
+      setHistoryNote(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function toggleHistory() {
+    const open = !historyOpen;
+    setHistoryOpen(open);
+    setConfirming("");
+    if (open) void loadHistory();
+  }
+
+  async function openSession(id: string) {
+    if (waiting || recording || inCall) return;
+    try {
+      const session = await client.chatSession(id);
+      counter.current = 0;
+      setMessages(session.messages.map((message) => ({
+        id: ++counter.current, from: message.from, text: message.text, spoken: message.spoken, tools: message.tools,
+        brain: message.brain, seconds: message.seconds,
+      })));
+      chatId.current = session.id;
+      pendingResume.current = session.id;
+      setHistoryNote("");
+    } catch (error) {
+      setHistoryNote(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  function newChat() {
+    if (waiting || recording || inCall) return;
+    chatId.current = newChatId();
+    pendingResume.current = null;
+    counter.current = 0;
+    setMessages([]);
+  }
+
+  async function removeSession(id: string) {
+    if (confirming !== id) return setConfirming(id);
+    setConfirming("");
+    try {
+      await client.deleteChat(id);
+      if (chatId.current === id) newChat();
+      await loadHistory();
+    } catch (error) {
+      setHistoryNote(error instanceof Error ? error.message : String(error));
+    }
+  }
+
+  async function removeAll() {
+    if (confirming !== "all") return setConfirming("all");
+    setConfirming("");
+    try {
+      await client.deleteAllChats();
+      newChat();
+      await loadHistory();
+    } catch (error) {
+      setHistoryNote(error instanceof Error ? error.message : String(error));
+    }
+  }
 
   useEffect(() => {
     // WebView2 can return a Promise. Keep the effect's return value empty.
@@ -318,7 +406,8 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       setCallState("Thinking…");
       setWaiting(true);
       try {
-        const result = await client.voice(pcm, lang);
+        if (pendingResume.current) await resumeFirst();
+        const result = await client.voice(pcm, lang, chatId.current);
         setWaiting(false);
         await show(result, true, true, listener);
       } catch (error) {
@@ -349,6 +438,17 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     }
   }
 
+  async function resumeFirst() {
+    const id = pendingResume.current;
+    if (!id) return;
+    pendingResume.current = null;
+    try {
+      await client.resumeChat(id);
+    } catch {
+      // The reply still works; Jarvis just won't remember the old chat.
+    }
+  }
+
   async function send(retryText?: string) {
     const command = retryText ?? text.trim();
     if (!command || waiting || stoppingReply || recording) return;
@@ -357,9 +457,11 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     setWaiting(true);
     setDraftReply("");
     try {
+      if (pendingResume.current) await resumeFirst();
       const result = await client.chatStream(command, {
         speak: speakReplies,
         lang,
+        chatId: chatId.current,
         ...(deep ? { brain: "deep" as const } : {}),
       }, (event) => {
         if (event.type === "text") setDraftReply((draft) => (draft ?? "") + event.text);
@@ -398,7 +500,8 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       }
       setWaiting(true);
       try {
-        show(await client.voice(pcm, lang), true);
+        if (pendingResume.current) await resumeFirst();
+        show(await client.voice(pcm, lang, chatId.current), true);
       } catch (error) {
         add({ from: "note", text: error instanceof Error ? error.message : String(error) });
       } finally {
@@ -426,6 +529,10 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     <div className="chat-view">
       <header className="chat-header">
         <h1>Chat</h1>
+        <div className="chat-header-actions">
+          <button type="button" className="chat-small-button" onClick={newChat} disabled={waiting || recording || inCall}>New chat</button>
+          <button type="button" className="chat-small-button" aria-expanded={historyOpen} onClick={toggleHistory}>History</button>
+        </div>
       </header>
 
       <div className="chat-layout">
@@ -558,6 +665,40 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
 
         <aside className="chat-context" aria-label="Context">
           <h2><ChatIcon name="context" />Context</h2>
+          {historyOpen && (
+            <div className="chat-context-section chat-history" aria-label="Chat history">
+              <h3>History</h3>
+              {!historyOn && <p className="chat-history-note">Chat history is switched off, so new chats are not kept.</p>}
+              {historyNote && <p className="chat-history-note" role="alert">{historyNote}</p>}
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search chats"
+                aria-label="Search chats"
+              />
+              <ul className="chat-history-list">
+                {sessions.filter((item) => item.title.toLowerCase().includes(search.trim().toLowerCase())).map((item) => (
+                  <li key={item.id} className={item.id === chatId.current ? "chat-history-current" : ""}>
+                    <button type="button" className="chat-history-open" onClick={() => void openSession(item.id)} title="Open and continue this chat">
+                      <strong>{item.title}</strong>
+                      <span className="meta">{when(item.updated)} · {item.count} messages</span>
+                    </button>
+                    <button type="button" className="chat-small-button" onClick={() => void removeSession(item.id)} aria-label={`Delete chat ${item.title}`}>
+                      {confirming === item.id ? "Really delete?" : "Delete"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {sessions.length === 0 && <p className="chat-history-note">No saved chats yet.</p>}
+              {sessions.length > 0 && (
+                <button type="button" className="chat-small-button" onClick={() => void removeAll()}>
+                  {confirming === "all" ? "Really delete ALL chats?" : "Delete all chats"}
+                </button>
+              )}
+              <p className="chat-history-note">Kept only on this PC. Open one, then send a message to carry on.</p>
+            </div>
+          )}
           <div className="chat-context-section">
             <h3>Brain</h3>
             <div className="chat-context-inset">

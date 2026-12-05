@@ -21,7 +21,7 @@ def _secure_screen_status():
 
         return secure_screen.status()
     except Exception:  # noqa: BLE001 - a status field must never break the snapshot
-        return {"on": False, "installed": False}
+        return {"on": False, "installed": False, "control": False}
 
 
 def snapshot():

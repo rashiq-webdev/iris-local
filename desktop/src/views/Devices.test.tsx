@@ -32,6 +32,8 @@ function renderDevices(
     }),
     pcAudioSettings,
     pcMicSettings: vi.fn<JarvisClient["pcMicSettings"]>().mockResolvedValue({ enabled: false }),
+    pcCamSettings: vi.fn<JarvisClient["pcCamSettings"]>().mockResolvedValue({ enabled: false }),
+    setPcCam: vi.fn<JarvisClient["setPcCam"]>().mockImplementation(async (enabled) => ({ enabled })),
     setPcMic: vi.fn<JarvisClient["setPcMic"]>().mockImplementation(async (enabled) => ({ enabled })),
     setPcAudio: vi.fn<JarvisClient["setPcAudio"]>().mockImplementation((enabled) => Promise.resolve({ enabled })),
     inputShareStatus: vi.fn<JarvisClient["inputShareStatus"]>().mockResolvedValue({ phase: "idle" }),
@@ -110,6 +112,19 @@ describe("Devices", () => {
     expect(screen.getByRole<HTMLInputElement>("checkbox", { name: "Hear this PC's microphone" }).checked).toBe(false);
     await act(async () => { fireEvent.click(toggle); });
     expect(client.setPcMic.mock.calls).toEqual([[true], [false]]);
+    expect(client.setPcAudio).not.toHaveBeenCalled();
+  });
+
+  it("switches the PC camera on and off, separately from sound and microphone", async () => {
+    const client = renderDevices([{ ...phone, grants: ["pc_audio"] }]);
+    const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC camera on phones (preview)" });
+    await waitFor(() => expect(toggle.disabled).toBe(false));
+    expect(toggle.checked).toBe(false);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(toggle.checked).toBe(true);
+    await act(async () => { fireEvent.click(toggle); });
+    expect(client.setPcCam.mock.calls).toEqual([[true], [false]]);
+    expect(client.setPcMic).not.toHaveBeenCalled();
     expect(client.setPcAudio).not.toHaveBeenCalled();
   });
 
