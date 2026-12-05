@@ -123,7 +123,7 @@ ACTIONS = {
     # Choosing which model each brain profile uses, and which profile is active: this PC only, never in safe mode.
     # (It never grants tools: that stays with models.trust.)
     "models.brains": Rule(this_pc_only=True, in_safe_mode=False),
-    "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "grant",
+    "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") in ("grant", "grant_read_only"),
                          in_safe_mode=False, while_paused=lambda data: data.get("action") == "revoke"),
     # Setting up or removing Jarvis Live (downloads the LiveKit server and Python packages): this PC only, confirmed,
     # never in safe mode. Cancelling is always allowed.

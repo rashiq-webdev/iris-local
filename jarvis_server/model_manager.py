@@ -409,7 +409,7 @@ def _community_trust(body):
     action = body.get("action")
     if action == "revoke":
         return {"revoked": model_trust.revoke(tag), "level": model_trust.CHAT_ONLY}
-    if action != "grant":
+    if action not in ("grant", "grant_read_only"):
         raise ValueError("Choose Grant or Revoke.")
     digest = _installed_community().get(tag)
     if not digest:
@@ -418,7 +418,11 @@ def _community_trust(body):
     if not isinstance(reviewed, str) or not reviewed or reviewed != digest:
         raise ValueError("The model changed since you looked at it; review it again.")
     try:
-        model_trust.grant(tag, digest, confirmed_by_user=body.get("confirmed") is True)
+        if action == "grant_read_only":
+            model_trust.grant_read_only(tag, digest, confirmed_by_user=body.get("confirmed") is True,
+                                        acknowledged_failures=body.get("acknowledged") is True)
+        else:
+            model_trust.grant(tag, digest, confirmed_by_user=body.get("confirmed") is True)
     except model_trust.TrustError as error:
         raise ValueError(str(error)) from error
     return {"level": model_trust.level(tag, digest)}

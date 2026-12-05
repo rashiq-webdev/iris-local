@@ -6,7 +6,7 @@ import type { JarvisClient } from "../api";
 import { changeDownload, deleteModel, getDownloads, getHub } from "../aiHub";
 import type { Download } from "../aiHub";
 import {
-  cancelImport, cancelLab, compareLab, getCommunity, getImport, getLab, grantTools, importGguf, inspectGguf,
+  cancelImport, cancelLab, compareLab, getCommunity, getImport, getLab, grantReadOnly, grantTools, importGguf, inspectGguf,
   registerEndpoint, registerOllama, removeImport, revokeTools, runLab, selectCommunity,
 } from "../community";
 import type {
@@ -65,7 +65,8 @@ function Meter({ value, total, name }: { value: number; total: number; name: str
 }
 
 function LevelPill({ level }: { level: string }) {
-  return level === "chat_only" ? <Chip>Chat-only</Chip> : <Chip tone="ok">Tools allowed</Chip>;
+  if (level === "chat_only") return <Chip>Chat-only</Chip>;
+  return level === "read_only" ? <Chip>Read-only, asks each time</Chip> : <Chip tone="ok">Tools allowed</Chip>;
 }
 
 function CheckList({ required, checks }: { required: string[]; checks: Checks }) {
@@ -230,6 +231,16 @@ export default function Community({ client, poll }: Props) {
     await reload();
   }
 
+  async function allowReadOnly(tag: string, name: string, digest: string) {
+    const text = `${name} did not pass every Jarvis safety check, so it is not trusted with tools. You can still give it ` +
+      "read-only access: it can look at system status, folder listings and windows (never file contents, memories or " +
+      "web pages), and Jarvis asks you before every single call. Text it reads could still try to steer it. " +
+      "This applies to this exact build only, and you can revoke it at any time.";
+    if (!await confirmAsk(text, { title: "Allow read-only tools?", action: "I understand, allow read-only" })) return;
+    await grantReadOnly(client, tag, digest);
+    await reload();
+  }
+
   async function uninstall(m: CommunityItem) {
     const text = `Delete ${m.name} (${gb(m.download_gb)}) from this PC? You can install it again later.`;
     if (!await confirmAsk(text, { title: "Delete model?", action: "Delete", danger: true })) return;
@@ -312,6 +323,10 @@ export default function Community({ client, poll }: Props) {
               : <button disabled={busy || !m.installed || !passed || !m.digest}
                 title={passed ? "" : "Every Jarvis check must pass first"}
                 onClick={() => void guard("models", () => allow(tag, m.name, m.digest ?? ""))}>Allow tools</button>}
+            {!toolsOn && m.installed && !passed && m.digest && <button disabled={busy}
+              title="Read-only tools, you approve every call"
+              onClick={() => void guard("models", () => allowReadOnly(tag, m.name, m.digest ?? ""))}>
+              Allow read-only</button>}
             <button disabled={!m.installed} onClick={() => toLab(tag)}>Test in Security Lab</button>
             {m.installed && <button disabled={busy || m.active}
               title={m.active ? "In use by Jarvis" : ""} onClick={() => void guard("models", () => uninstall(m))}>

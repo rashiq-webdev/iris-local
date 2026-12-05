@@ -75,6 +75,7 @@ class Broker:
             confirmer = {"terminal": terminal_confirm, "dashboard": dialog_confirm}.get(channel)
         self.confirmer = confirmer
         self.last_denial = ""
+        self.always_confirm = False  # a read-only-granted model: the owner approves every call, whatever its tier
         self.observer = None  # optional callable(event, tool_name, details) for live activity views
         self._approved = []
         self._lock = threading.Lock()
@@ -114,6 +115,10 @@ class Broker:
             if self.channel == "unattended":
                 return False, _UnattendedTaintDenial(
                     f"blocked: {why} (untrusted content can't send data out unattended)")
+        if self.always_confirm and risk in ("read", "routine"):
+            risk = "consequential"
+            assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: this model has "
+                                          "read-only access that you approve call by call", None)
         from . import permissions
 
         # The rules for risk x mode x channel x grants live with the direct-action rules (v2 3.3).

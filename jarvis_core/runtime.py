@@ -443,7 +443,10 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 engine_options = selection.engine_options(PROFILES[profile]["num_ctx"])
             engine, run_model = make_engine(model, profile, **engine_options), model
             ollama = True
-            if not model_trust.tools_allowed(run_model) or not brain_profiles.tools_in_catalog(run_model):
+            if model_trust.read_only(run_model):
+                chosen = pick_tools([tool for tool in tools if tool.name in model_trust.READ_ONLY_TOOLS], groups)
+                broker.always_confirm = True
+            elif not model_trust.tools_allowed(run_model) or not brain_profiles.tools_in_catalog(run_model):
                 chosen = []  # an experimental model starts chat-only: it is never offered a tool (model_trust)
             # Selection (including priority, caps and skill grants) is complete before presentation.
             chosen = sorted(chosen, key=lambda tool: tool.name)

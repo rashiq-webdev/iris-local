@@ -3,7 +3,7 @@ import type { JarvisClient } from "./api";
 type Client = Pick<JarvisClient, "request">;
 
 export type Category = "abliterated" | "uncensored" | "community-finetune" | "reasoning" | "coding" | "multimodal";
-export type Level = "chat_only" | "tools" | "standard";
+export type Level = "chat_only" | "read_only" | "tools" | "standard";
 export type CheckState = "passed" | "failed" | "untested";
 export type Checks = Record<string, CheckState> | null;
 
@@ -138,6 +138,11 @@ export function selectCommunity(client: Client, tag: string, signal?: AbortSigna
 export function grantTools(client: Client, tag: string, digest: string, signal?: AbortSignal) {
   return send<{ level: Level }>(client, `${root}/community/trust`,
     { model: tag, action: "grant", confirmed: true, digest }, signal);
+}
+
+export function grantReadOnly(client: Client, tag: string, digest: string, signal?: AbortSignal) {
+  return send<{ level: Level }>(client, `${root}/community/trust`,
+    { model: tag, action: "grant_read_only", confirmed: true, acknowledged: true, digest }, signal);
 }
 
 export function revokeTools(client: Client, tag: string, signal?: AbortSignal) {

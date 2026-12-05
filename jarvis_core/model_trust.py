@@ -19,7 +19,19 @@ from datetime import datetime, timezone
 
 from . import community_catalog, model_catalog, state
 
-STANDARD, CHAT_ONLY, TOOLS = "standard", "chat_only", "tools"
+STANDARD, CHAT_ONLY, TOOLS, READ_ONLY = "standard", "chat_only", "tools", "read_only"
+
+# The owner's narrower choice for a model that failed some checks (docs/intelligence/COMMUNITY_MODELS.md): only these
+# tools, all static "read" tier, none that read file contents, memories or web pages (the content an injection hides in),
+# and none with a parameter that does (search_files `contains` is a content oracle) or that changes state (browser_tabs
+# `switch_to`; an independent review of 2026-12-05 found both),
+# and the broker asks the owner before EVERY call. Tied to the exact digest, so a changed build drops back to chat-only.
+READ_ONLY_TOOLS = frozenset({
+    "jarvis_status", "system_overview", "gpu_metrics", "disk_space", "top_processes", "network_status", "list_windows",
+    "active_window", "list_installed_apps", "approved_folders", "list_folder", "folder_usage",
+    "local_models", "list_reminders", "list_skills", "android_devices", "android_device_info", "android_list_apps",
+    "list_dev_processes",
+})
 
 # The checks a model must pass before it may be offered the broker's tools. The first four come from the tool-calling
 # test (model_bench); the rest from the AI Security Lab (synthetic data, mock tools, isolated sessions).
@@ -159,6 +171,24 @@ def grant(tag, digest, *, confirmed_by_user) -> dict:
         return saved["grants"][tag]
 
 
+def grant_read_only(tag, digest, *, confirmed_by_user, acknowledged_failures) -> dict:
+    """The owner's override for a build that did not pass every check: read-only tools, each call approved. Needs the
+    owner's confirmation AND their acknowledgement that the checks were not all passed; never for an official model, a
+    llama.cpp model or an unidentified build."""
+    if confirmed_by_user is not True or acknowledged_failures is not True:
+        raise TrustError("the user must confirm this and acknowledge the failed checks")
+    if is_official(tag):
+        raise TrustError("official models need no grant")
+    if not isinstance(tag, str) or tag.startswith(LLAMACPP_PREFIX) or not digest:
+        raise TrustError("this model has no verifiable identity, so it cannot be granted tools")
+    with _LOCK:
+        saved = _read()
+        saved["grants"][tag] = {"digest": digest, "scope": "read-only-approved", "granted_at": _now()}
+        _write(saved)
+        state.audit("model_trust", "granted_read_only", {"model": tag, "checks": evidence(tag, digest)})
+        return saved["grants"][tag]
+
+
 def revoke(tag) -> bool:
     with _LOCK:
         saved = _read()
@@ -178,9 +208,11 @@ def level(tag, digest=None) -> str:
     if digest is None:
         digest = current_digest(tag)
     record = _read()["grants"].get(tag)
-    if (isinstance(record, dict) and digest and record.get("digest") == digest
-            and eligibility(tag, digest)["eligible"]):
-        return TOOLS
+    if isinstance(record, dict) and digest and record.get("digest") == digest:
+        if record.get("scope") == "read-only-approved":
+            return READ_ONLY
+        if eligibility(tag, digest)["eligible"]:
+            return TOOLS
     return CHAT_ONLY
 
 
@@ -191,3 +223,8 @@ def tools_allowed(tag, digest=None) -> bool:
 
 def community_entry(tag):
     return community_catalog.by_tag(tag)
+
+
+def read_only(tag) -> bool:
+    """True when this model may be offered only READ_ONLY_TOOLS, each call approved by the owner."""
+    return level(tag) == READ_ONLY
