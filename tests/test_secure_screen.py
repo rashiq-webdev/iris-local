@@ -393,3 +393,29 @@ class NeverPublic(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PhoneViewWiring(IsolatedState):
+    """The phone page's 'View lock screen' button: what the server tells it, and that the page asks only the one route."""
+
+    def test_status_is_two_booleans_and_follows_the_setting(self):
+        self.assertEqual(set(secure_screen.status()), {"on", "installed"})
+        self.assertFalse(secure_screen.status()["on"])
+        state.save_settings({"secure_screen_view": True})
+        self.assertTrue(secure_screen.status()["on"])
+
+    def test_the_live_snapshot_carries_it(self):
+        from jarvis_server import live
+
+        self.assertEqual(set(live.snapshot()["secure_screen"]), {"on", "installed"})
+        with mock.patch.object(secure_screen, "status", side_effect=RuntimeError("boom")):
+            self.assertEqual(live.snapshot()["secure_screen"], {"on": False, "installed": False})  # never breaks the snapshot
+
+    def test_the_page_wires_the_viewer_and_the_behaviour_is_tested_for_real(self):
+        """The loop's behaviour (double tap, Hide mid-request, 429, 403, 5xx, non-image, hidden page, hung request) is tested by
+        running the page's own code in desktop/src/lockView.test.ts. Here: only that the page offers it under the right conditions
+        and asks nothing but the one route."""
+        page = (Path(__file__).resolve().parents[1] / "voice_call.html").read_text(encoding="utf-8")
+        self.assertIn("lockViewOffered = Boolean(live.locked && signedIn && secure.on && secure.installed)", page)
+        self.assertEqual(page.count("api/v1/screen/secure"), 1)
+        self.assertTrue((Path(__file__).resolve().parents[1] / "desktop" / "src" / "lockView.test.ts").is_file())

@@ -9,6 +9,9 @@ import android.webkit.CookieManager
  * other loopback address), and removes the proxy's cookie when it stops.
  */
 object LanWeb {
+    /** Where the proxy's last port is kept (connect.json next to the home-network endpoint). */
+    private const val PORT_KEY = "web_port"
+
     @Volatile private var proxy: LanProxy? = null
     @Volatile private var disabledUntil = 0L
     private val lock = Any()
@@ -32,7 +35,11 @@ object LanWeb {
             stop()
             val fresh = LanProxy(endpoint, key, { method, path -> DeviceIdentity.signRequest(method, path) })
             fresh.onUnreachable = onUnreachable
-            fresh.start()
+            val preferred = try { LanClient.state(context).optInt(PORT_KEY, 0) } catch (_: Exception) { 0 }
+            fresh.start(preferred)
+            if (fresh.port != preferred) {  // first launch, or the old port is taken: keep this one for next time
+                try { LanClient.update(context) { it.put(PORT_KEY, fresh.port) } } catch (_: Exception) { }
+            }
             proxy = fresh
             return fresh.startUrl("/")
         }

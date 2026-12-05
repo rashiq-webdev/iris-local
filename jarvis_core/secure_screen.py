@@ -34,6 +34,11 @@ def enabled():
     return bool(state.load_settings().get("secure_screen_view"))
 
 
+def status():
+    """What the phone's page needs to decide whether to offer 'View lock screen' (no secrets: two booleans)."""
+    return {"on": enabled(), "installed": available()}
+
+
 def available(home=None):
     """The helper is installed and has its frames folder (an older helper without it needs setup-unlock.ps1 -Update)."""
     home = home or HOME

@@ -46,8 +46,10 @@ class LanProxy(
     /** The URL the window loads first: it sets the cookie and goes on to [to] (a path on the PC, "/" by default). */
     fun startUrl(to: String = "/"): String = "$origin/__start/$token" + if (to == "/") "" else "?to=" + java.net.URLEncoder.encode(to, "UTF-8")
 
-    fun start(): LanProxy {
-        val socket = ServerSocket(0, 50, InetAddress.getByName("127.0.0.1"))
+    /** [preferredPort]: the port this proxy used last time, so the page's origin (and what it saves for itself: the
+     *  Touch/Trackpad choice, the last tab) is the same on every launch. If something else holds it, a free port is used. */
+    fun start(preferredPort: Int = 0): LanProxy {
+        val socket = bind(preferredPort)
         server = socket
         Thread({
             while (!socket.isClosed) {
@@ -74,6 +76,14 @@ class LanProxy(
             }
         }, "lan-proxy-accept").apply { isDaemon = true }.start()
         return this
+    }
+
+    private fun bind(preferredPort: Int): ServerSocket {
+        val loopback = InetAddress.getByName("127.0.0.1")  // loopback only, always
+        if (preferredPort in 1024..65535) {
+            try { return ServerSocket(preferredPort, 50, loopback) } catch (_: java.io.IOException) { }  // taken: any free port
+        }
+        return ServerSocket(0, 50, loopback)
     }
 
     fun stop() {

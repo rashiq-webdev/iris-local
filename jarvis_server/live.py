@@ -15,6 +15,15 @@ import voice_call_server as srv
 from jarvis_server import web
 
 
+def _secure_screen_status():
+    try:
+        from jarvis_core import secure_screen
+
+        return secure_screen.status()
+    except Exception:  # noqa: BLE001 - a status field must never break the snapshot
+        return {"on": False, "installed": False}
+
+
 def snapshot():
     """Everything the HUD, the phone and the desktop app show (also streamed by /api/v1/events)."""
     # Everything here can block (claude agents --json up to 15 s, Win32 session calls, Credential Manager,
@@ -43,7 +52,7 @@ def snapshot():
     settings_now = state.load_settings()
     return {**snapshot, "paused": state.paused(), "mode": settings_now["mode"], "build": srv.page_build(),
                          "microphone_muted": state.microphone_muted(), "notifications": notices,
-                         "claude_code": claude_code, "claude_approvals": srv.claude_approvals(), "codex": srv.CODEX["rows"], "locked": srv.pc_locked(), "unlock_ready": srv._unlock_ready(), "auto_sign_in": srv.AUTO_SIGN_IN.exists(), "switch": srv._switch_info(), "screen_account": srv.screen_account(), "wake_word": bool(settings_now.get("wake_word")), "keep_awake": srv.keep_awake().status(),
+                         "claude_code": claude_code, "claude_approvals": srv.claude_approvals(), "codex": srv.CODEX["rows"], "locked": srv.pc_locked(), "unlock_ready": srv._unlock_ready(), "secure_screen": _secure_screen_status(), "auto_sign_in": srv.AUTO_SIGN_IN.exists(), "switch": srv._switch_info(), "screen_account": srv.screen_account(), "wake_word": bool(settings_now.get("wake_word")), "keep_awake": srv.keep_awake().status(),
                          "cloud": srv._cloud_status(settings_now), "local_only_mode": bool(settings_now.get("local_only_mode")),
                          "pc": srv._metrics["data"],
                          "pc_age_seconds": round(time.monotonic() - srv._metrics["time"]) if srv._metrics["time"] else None}

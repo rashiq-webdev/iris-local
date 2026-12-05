@@ -309,6 +309,57 @@ class LanProxyTest {
         }
     }
 
+    // ---------------------------------------------------------------- a stable port (the page keeps its origin between launches)
+    private fun freePort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+
+    private fun plainProxy() = LanProxy(endpoint, "K", { _, _ -> "S" }, { throw java.io.IOException("not used") })
+
+    @Test fun thePreferredPortIsReusedOnTheNextLaunchWhileTheSecretChanges() {
+        val port = freePort()
+        val first = plainProxy().start(port)
+        val firstToken = first.token
+        assertEquals(port, first.port)
+        first.stop()
+        val second = plainProxy().start(port)
+        try {
+            assertEquals(port, second.port)
+            assertEquals("http://127.0.0.1:$port", second.origin)
+            assertTrue(firstToken != second.token)  // a new secret every launch, on the same port
+        } finally { second.stop() }
+    }
+
+    @Test fun aPortThatIsTakenFallsBackToAFreeOneAndStillWorks() {
+        ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { squatter ->
+            val proxy = plainProxy().start(squatter.localPort)
+            try {
+                assertTrue(proxy.port > 0 && proxy.port != squatter.localPort)
+                val answer = request(proxy, "GET /x HTTP/1.1", "Host: 127.0.0.1:${proxy.port}")
+                assertTrue(answer, answer.startsWith("HTTP/1.1 403"))  // alive, and refusing without the secret
+            } finally { proxy.stop() }
+        }
+    }
+
+    @Test fun anUnusableSavedPortIsIgnored() {
+        for (bad in listOf(-5, 0, 1, 80, 1023, 65536, 99999)) {
+            val proxy = plainProxy().start(bad)
+            try {
+                assertTrue(bad.toString(), proxy.port in 1024..65535)
+            } finally { proxy.stop() }
+        }
+    }
+
+    @Test fun thePreferredPortStillBindsLoopbackOnly() {
+        val proxy = plainProxy().start(freePort())
+        try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", proxy.port), 2000)
+                assertTrue(socket.isConnected)
+            }
+            assertTrue(proxy.origin.startsWith("http://127.0.0.1:"))
+            assertTrue(proxy.startUrl().startsWith("http://127.0.0.1:${proxy.port}/__start/"))
+        } finally { proxy.stop() }
+    }
+
     // ---------------------------------------------------------------- fixes from the independent review
     @Test fun reviewHeaderInjectionIsRefusedAtTheParser() {
         for (value in listOf("x\n\nPOST /connect/pair HTTP/1.1\nHost: a", "x\rGET /", "x\u0000y", "a\u007fb", "a\u0001b")) {

@@ -290,6 +290,17 @@ export class JarvisClient {
     return this.request<{ ok: boolean }>("/api/v1/control", { method: "POST", body: JSON.stringify({ action, ...extra }) });
   }
 
+  secureScreen() {
+    return this.request<import("./views/SecureScreen").SecureScreenStatus>("/api/v1/settings/secure-screen");
+  }
+
+  setSecureScreen(on: boolean, confirmed = false) {
+    return this.request<{ ok: boolean; on: boolean }>("/api/v1/settings/secure-screen", {
+      method: "POST",
+      body: JSON.stringify({ on, confirmed }),
+    });
+  }
+
   videoEngine() {
     return this.request<import("./views/VideoEngine").VideoEngineStatus>("/api/v1/settings/video-engine");
   }

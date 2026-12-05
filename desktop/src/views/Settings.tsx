@@ -4,6 +4,7 @@ import { disable as autostartOff, enable as autostartOn, isEnabled as autostartE
 import type { JarvisClient } from "../api";
 import type { SecurityReport, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
+import SecureScreen from "./SecureScreen";
 import VideoEngine from "./VideoEngine";
 import Tabs, { useRememberedTab } from "../ui/Tabs";
 import About from "./About";
@@ -157,6 +158,7 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
               </label>
             </section>
             <VideoEngine client={client} />
+            <SecureScreen client={client} />
           </div>
           <div className="settings-column">
             <Keys client={client} />
