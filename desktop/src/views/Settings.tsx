@@ -4,6 +4,7 @@ import { disable as autostartOff, enable as autostartOn, isEnabled as autostartE
 import type { JarvisClient } from "../api";
 import type { SecurityReport, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
+import VideoEngine from "./VideoEngine";
 import Tabs, { useRememberedTab } from "../ui/Tabs";
 import About from "./About";
 import Appearance from "./Appearance";
@@ -155,6 +156,7 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
                 <span><strong>Strict local-only mode</strong><span className="muted small"> Nothing you say, type or show leaves this PC for a cloud AI or speech service: cloud brains, cloud voices and sending to Claude Code or Codex are all refused, and your phone follows. Jarvis says &ldquo;Local-only mode is on: this stays on your PC.&rdquo; Web searches you ask for still use the internet. Turning it off needs this PC.</span></span>
               </label>
             </section>
+            <VideoEngine client={client} />
           </div>
           <div className="settings-column">
             <Keys client={client} />

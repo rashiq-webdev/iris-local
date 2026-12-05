@@ -87,7 +87,7 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         self.start_video()
         async with asyncio.timeout(3):
             report = await self.full_window()
-            self.assertEqual(set(report), {"type", "window_seconds", "fps", "stages_ms", "ack_window"})
+            self.assertEqual(set(report), {"type", "window_seconds", "fps", "stages_ms", "ack_window", "backend"})
             self.assertEqual(report["type"], "stats")
             self.assertEqual(report["window_seconds"], video_stream.VideoTimings.WINDOW_SECONDS)
             self.assertGreater(report["fps"], 0)

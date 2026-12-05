@@ -73,6 +73,10 @@ DEFAULTS = {
     # Brain profiles (jarvis_core/brain_profiles.py): the user's changes per profile, and which one is active.
     "brain_profiles": {},
     "active_brain_profile": "auto",
+    # Remote-desktop video worker (docs/performance/NATIVE_ARCHITECTURE.md): "python" (default), "rust" (the native
+    # worker when its exe exists, else Python) or "auto" (native only after the owner accepted it below).
+    "video_engine": "python",
+    "video_engine_native_accepted": False,  # the owner's acceptance flag: "auto" stays on Python until it is true
 }
 _lock = threading.Lock()
 

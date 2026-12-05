@@ -1,0 +1,120 @@
+{
+ "worker": "rust-gpu-resident-dxgi-vp-mft",
+ "adapter": "Intel(R) UHD Graphics",
+ "encoder": {
+  "name": "Intel\u00c2\u00ae Quick Sync Video H.264 Encoder MFT",
+  "hardware": true,
+  "async_mft": true,
+  "rate_control": "cbr",
+  "codec_api": [
+   "RateControlMode=0: ok",
+   "MeanBitRate=12000000: ok",
+   "LowLatency=1: ok",
+   "BPictureCount=0: ok",
+   "RealTime=1: refused (The parameter is incorrect. (0x80070057))",
+   "AVLowLatencyMode=true: ok",
+   "QualityVsSpeed=0: ok",
+   "GOPSize=100000: ok"
+  ],
+  "rejected_candidates": [
+   "NVIDIA H.264 Encoder MFT: activate: Catastrophic failure (0x8000FFFF)"
+  ]
+ },
+ "source": [
+  1920,
+  1080
+ ],
+ "width": 1920,
+ "height": 1080,
+ "monitor": 0,
+ "target_fps": 60,
+ "target_bitrate": 12000000,
+ "sync_convert": false,
+ "timer_1ms": false,
+ "seconds": 8.01,
+ "frames": 480,
+ "fps": 59.92,
+ "timeouts": 0,
+ "skipped_for_pacing": 41,
+ "bytes_total": 10499263,
+ "bytes_per_frame": 21873,
+ "bitrate_bps": 10485490,
+ "frame_bytes": {
+  "n": 480,
+  "p50": 24998.0,
+  "p95": 25000.0,
+  "p99": 25000.0,
+  "mean": 21873.465,
+  "max": 25000.0
+ },
+ "keyframes": 1,
+ "self_contained_keyframes": 1,
+ "first_frame_is_self_contained_key": true,
+ "force_key_every": 0,
+ "forced_requested": 0,
+ "forced_honoured": 0,
+ "key_frame_indices": [
+  0
+ ],
+ "ms": {
+  "wait_for_new_frame": {
+   "n": 521,
+   "p50": 0.167,
+   "p95": 11.075,
+   "p99": 14.358,
+   "mean": 1.575,
+   "max": 19.729
+  },
+  "convert": {
+   "n": 480,
+   "p50": 0.563,
+   "p95": 0.962,
+   "p99": 2.419,
+   "mean": 0.612,
+   "max": 4.176
+  },
+  "encode_submit": {
+   "n": 480,
+   "p50": 0.668,
+   "p95": 1.093,
+   "p99": 1.439,
+   "mean": 0.697,
+   "max": 3.282
+  },
+  "encode_output": {
+   "n": 480,
+   "p50": 13.764,
+   "p95": 16.442,
+   "p99": 20.107,
+   "mean": 13.545,
+   "max": 21.263
+  },
+  "pipeline_work": {
+   "n": 480,
+   "p50": 15.111,
+   "p95": 18.136,
+   "p99": 21.542,
+   "mean": 14.855,
+   "max": 26.345
+  }
+ },
+ "process": {
+  "cpu_seconds": 1.031,
+  "cpu_percent_of_one_core": 12.9,
+  "working_set_mb": 150.2,
+  "peak_working_set_mb": 151.9
+ },
+ "external": {
+  "method": "psutil.Popen, cpu_times() polled every 0.25 s until exit; whole process lifetime including start-up",
+  "args": [
+   "--seconds",
+   "8",
+   "--out",
+   "C:/Users/RASHI_~1/AppData/Local/Temp/jv/a.h264"
+  ],
+  "wall_seconds": 8.52,
+  "cpu_seconds": 1.312,
+  "cpu_percent_of_one_core": 15.4,
+  "peak_working_set_mb": 151.9
+ }
+}

@@ -1,0 +1,95 @@
+{
+ "environment": {
+  "when": "2026-12-04T11:17:46+00:00",
+  "os": "Windows-10-10.0.26200-SP0",
+  "cpu_logical_cores": 32,
+  "ram_gb": 31.7,
+  "gpu": "NVIDIA GeForce RTX 4070 Laptop GPU, 616.56",
+  "pyav": "18.1.1",
+  "python": "3.11.9"
+ },
+ "worker": "python",
+ "mode": "synthetic",
+ "profile": "high",
+ "encoder": "libx264",
+ "capture": "synthetic",
+ "width": 640,
+ "height": 360,
+ "seconds": 10.0,
+ "frames_encoded": 8300,
+ "idle_polls": 0,
+ "fps_encoded": 829.99,
+ "bytes_per_frame": {
+  "n": 8300,
+  "p50": 148,
+  "p95": 965,
+  "p99": 1267,
+  "mean": 379.088,
+  "max": 1267
+ },
+ "bitrate_mbps": 2.517,
+ "ms": {
+  "frame_call": {
+   "n": 8300,
+   "p50": 1.151,
+   "p95": 1.587,
+   "p99": 2.584,
+   "mean": 1.18,
+   "max": 10.457
+  },
+  "capture": {
+   "n": 8300,
+   "p50": 0.088,
+   "p95": 0.285,
+   "p99": 0.33,
+   "mean": 0.156,
+   "max": 3.394
+  },
+  "convert_scale": {
+   "n": 8300,
+   "p50": 0.514,
+   "p95": 0.734,
+   "p99": 1.061,
+   "mean": 0.537,
+   "max": 9.713
+  },
+  "change_check": {
+   "n": 8300,
+   "p50": 0.062,
+   "p95": 0.172,
+   "p99": 0.202,
+   "mean": 0.078,
+   "max": 4.345
+  },
+  "encode": {
+   "n": 8300,
+   "p50": 0.31,
+   "p95": 0.453,
+   "p99": 0.581,
+   "mean": 0.33,
+   "max": 3.357
+  }
+ },
+ "process": {
+  "cpu_percent_of_one_core": 225.5,
+  "peak_rss_mb": 56.9
+ },
+ "gpu_whole_card": {
+  "utilisation_percent": {
+   "n": 10,
+   "p50": 4,
+   "p95": 8,
+   "p99": 8,
+   "mean": 4.2,
+   "max": 8
+  },
+  "memory_used_mb": {
+   "n": 10,
+   "p50": 7870,
+   "p95": 7870,
+   "p99": 7870,
+   "mean": 7870.0,
+   "max": 7870
+  }
+ }
+}

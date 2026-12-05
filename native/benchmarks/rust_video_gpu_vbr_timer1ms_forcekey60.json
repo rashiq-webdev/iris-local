@@ -1,0 +1,133 @@
+{
+ "worker": "rust-gpu-resident-dxgi-vp-mft",
+ "adapter": "Intel(R) UHD Graphics",
+ "encoder": {
+  "name": "Intel\u00c2\u00ae Quick Sync Video H.264 Encoder MFT",
+  "hardware": true,
+  "async_mft": true,
+  "rate_control": "capped-vbr",
+  "codec_api": [
+   "RateControlMode=2: ok",
+   "MeanBitRate=12000000: ok",
+   "MaxBitRate=12000000: ok",
+   "LowLatency=1: ok",
+   "BPictureCount=0: ok",
+   "RealTime=1: refused (The parameter is incorrect. (0x80070057))",
+   "AVLowLatencyMode=true: ok",
+   "QualityVsSpeed=0: ok",
+   "GOPSize=100000: ok"
+  ],
+  "rejected_candidates": [
+   "NVIDIA H.264 Encoder MFT: activate: Catastrophic failure (0x8000FFFF)"
+  ]
+ },
+ "source": [
+  1920,
+  1080
+ ],
+ "width": 1920,
+ "height": 1080,
+ "monitor": 0,
+ "target_fps": 60,
+ "target_bitrate": 12000000,
+ "sync_convert": false,
+ "timer_1ms": true,
+ "seconds": 8.0,
+ "frames": 480,
+ "fps": 59.98,
+ "timeouts": 0,
+ "skipped_for_pacing": 129,
+ "bytes_total": 1672548,
+ "bytes_per_frame": 3484,
+ "bitrate_bps": 1672048,
+ "frame_bytes": {
+  "n": 480,
+  "p50": 3607.0,
+  "p95": 5169.0,
+  "p99": 5826.0,
+  "mean": 3484.475,
+  "max": 6268.0
+ },
+ "keyframes": 8,
+ "self_contained_keyframes": 8,
+ "first_frame_is_self_contained_key": true,
+ "force_key_every": 60,
+ "forced_requested": 7,
+ "forced_honoured": 7,
+ "key_frame_indices": [
+  0,
+  60,
+  120,
+  180,
+  240,
+  300,
+  360,
+  420
+ ],
+ "ms": {
+  "wait_for_new_frame": {
+   "n": 619,
+   "p50": 7.334,
+   "p95": 15.996,
+   "p99": 20.497,
+   "mean": 7.143,
+   "max": 26.272
+  },
+  "convert": {
+   "n": 480,
+   "p50": 0.524,
+   "p95": 0.889,
+   "p99": 1.105,
+   "mean": 0.566,
+   "max": 3.357
+  },
+  "encode_submit": {
+   "n": 480,
+   "p50": 0.634,
+   "p95": 1.097,
+   "p99": 1.524,
+   "mean": 0.684,
+   "max": 2.682
+  },
+  "encode_output": {
+   "n": 480,
+   "p50": 6.146,
+   "p95": 7.961,
+   "p99": 9.201,
+   "mean": 6.132,
+   "max": 11.849
+  },
+  "pipeline_work": {
+   "n": 480,
+   "p50": 7.442,
+   "p95": 9.264,
+   "p99": 10.436,
+   "mean": 7.384,
+   "max": 13.337
+  }
+ },
+ "process": {
+  "cpu_seconds": 1.312,
+  "cpu_percent_of_one_core": 16.4,
+  "working_set_mb": 150.1,
+  "peak_working_set_mb": 151.8
+ },
+ "external": {
+  "method": "psutil.Popen, cpu_times() polled every 0.25 s until exit; whole process lifetime including start-up",
+  "args": [
+   "--seconds",
+   "8",
+   "--rc",
+   "vbr",
+   "--timer-1ms",
+   "--force-key-every",
+   "60",
+   "--out",
+   "C:/Users/RASHI_~1/AppData/Local/Temp/jv/d.h264"
+  ],
+  "wall_seconds": 8.52,
+  "cpu_seconds": 1.547,
+  "cpu_percent_of_one_core": 18.2,
+  "peak_working_set_mb": 151.8
+ }
+}

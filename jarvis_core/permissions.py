@@ -99,6 +99,9 @@ ACTIONS = {
     "settings.local_only": Rule(this_pc_only=lambda data: data.get("on") is not True,
                                 confirm=lambda data: data.get("on") is not True,
                                 while_paused=lambda data: data.get("on") is True, capability="assistant"),
+    # Which video worker streams this PC's screen: this PC only, and any engine other than the default needs a confirmation
+    # (choosing "auto" is the owner's acceptance of the native worker).
+    "settings.video_engine": Rule(this_pc_only=True, in_safe_mode=False, confirm=lambda data: data.get("engine") != "python"),
     "settings.roots": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     # The user's own API keys and Claude endpoint (public launch: nothing of the owner's ships). Only from this PC;
     # while paused, keys can only be removed.
@@ -228,7 +231,7 @@ ROUTES = {
     "/api/v1/tasks/{task_id}/cancel": "task.cancel", "/api/v1/tasks/{task_id}/answer": "task.answer",
     "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
     "/api/v1/settings/roots": "settings.roots",
-    "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/keys": "settings.keys",
+    "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/video-engine": "settings.video_engine", "/api/v1/settings/keys": "settings.keys",
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",
     "/api/v1/models/install": "models.install", "/api/v1/models/choice": "models.select",

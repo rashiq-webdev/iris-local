@@ -290,6 +290,17 @@ export class JarvisClient {
     return this.request<{ ok: boolean }>("/api/v1/control", { method: "POST", body: JSON.stringify({ action, ...extra }) });
   }
 
+  videoEngine() {
+    return this.request<import("./views/VideoEngine").VideoEngineStatus>("/api/v1/settings/video-engine");
+  }
+
+  setVideoEngine(engine: "python" | "auto" | "rust", confirmed = false) {
+    return this.request<import("./views/VideoEngine").VideoEngineStatus>("/api/v1/settings/video-engine", {
+      method: "POST",
+      body: JSON.stringify({ engine, confirmed }),
+    });
+  }
+
   setLocalOnly(on: boolean, confirmed = false) {
     return this.request<{ ok: boolean; local_only_mode: boolean }>("/api/v1/settings/local-only", {
       method: "POST",

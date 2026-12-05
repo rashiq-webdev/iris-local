@@ -269,6 +269,12 @@ async def _close_quietly(websocket, code, reason):
         pass
 
 
+def _backend(session):
+    """Which video worker serves a session ("python" or "rust"); anything else (a test double) reads as "python"."""
+    backend = getattr(session, "backend", "python")
+    return backend if backend in ("python", "rust") else "python"
+
+
 async def screen_video(websocket):
     """Remote desktop v2 (Jarvis Connect C3): the screen as H.264 video, decoded by the viewer with WebCodecs.
 
@@ -367,7 +373,8 @@ async def screen_video(websocket):
             try:
                 snapshot = await anyio.to_thread.run_sync(session.timings.snapshot)
                 with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
-                    await websocket.send_text(json.dumps({"type": "stats", **snapshot, "ack_window": ack_window}))
+                    await websocket.send_text(json.dumps({"type": "stats", **snapshot, "ack_window": ack_window,
+                                                                  "backend": _backend(session)}))
             except (OSError, RuntimeError, WebSocketDisconnect):
                 return
 
@@ -501,7 +508,8 @@ async def screen_video(websocket):
         try:  # how the session went (frame rate, link): slow feeds were invisible in the log (2026-12-01)
             snapshot = session.timings.snapshot()
             link = (snapshot.get("stages_ms") or {}).get("ack_wait") or {}
-            stats.update(fps=snapshot.get("fps"), ack_p50_ms=link.get("p50"), ack_p95_ms=link.get("p95"))
+            stats.update(fps=snapshot.get("fps"), ack_p50_ms=link.get("p50"), ack_p95_ms=link.get("p95"),
+                         backend=_backend(session))
         except Exception:  # noqa: BLE001 - the audit line must still be written
             pass
         state.audit("voice_call", "screen_video_end", stats)

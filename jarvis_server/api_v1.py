@@ -23,6 +23,7 @@ call the same code.
     GET  /api/v1/dev/processes  processes Jarvis started; /{name}/output (secrets scrubbed); POST /{name}/stop
     POST /api/v1/control        the HUD's controls (brain, cloud scope with consent, wake word, keep awake, pause/resume)
     POST /api/v1/settings/local-only {"on", "confirmed"?}  strict local-only mode; off needs this PC + confirmed
+    GET/POST /api/v1/settings/video-engine {"engine": python|auto|rust, "confirmed"?}  which video worker streams the screen; this PC only
     POST /api/v1/settings/mode  {"mode", "confirmed"?}  advanced needs confirmed; while paused only down to safe
     GET  /api/v1/devices        paired devices; POST /api/v1/devices/revoke {"id"}
     GET  /api/v1/models         installed and loaded local models, free video memory; POST /models/unload {"model"}
@@ -324,6 +325,41 @@ async def settings_local_only(request):
                 {"was": previous, "channel": web.caller(request).channel})
     srv.record_step("done", "strict local-only mode: " + ("on" if data["on"] else "off"))
     return JSONResponse({"ok": True, "local_only_mode": data["on"]})
+
+
+async def video_engine_status(request):
+    """GET /api/v1/settings/video-engine: the engine setting and what a new stream would use (assistant grant)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import video_stream
+
+    return JSONResponse(video_stream.engine_status())
+
+
+async def settings_video_engine(request):
+    """POST /api/v1/settings/video-engine {"engine": "python"|"auto"|"rust", "confirmed"?}: this PC only; auto or rust need
+    confirmed. Choosing "auto" records the owner's acceptance of the native worker; "python" is always the safe way back. The
+    worker still falls back to Python by itself if the native one fails before its first frame."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import video_stream
+
+    refused = await web.check(request, "settings.video_engine")
+    if refused:
+        return refused
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or data.get("engine") not in ("python", "auto", "rust"):
+        return _error('Send {"engine": "python"}, {"engine": "auto"} or {"engine": "rust"}.')
+    previous = state.load_settings().get("video_engine", "python")
+    changes = {"video_engine": data["engine"]}
+    if data["engine"] == "auto":
+        changes["video_engine_native_accepted"] = True
+    state.save_settings(changes)
+    state.audit("video_engine", "chosen", {"from": previous, "to": data["engine"], "channel": web.caller(request).channel})
+    return JSONResponse({"ok": True, **video_stream.engine_status()})
 
 
 async def models(request):
@@ -1364,6 +1400,8 @@ ROUTES = [
     Route("/api/v1/control", control, methods=["POST"]),
     Route("/api/v1/settings/mode", set_mode, methods=["POST"]),
     Route("/api/v1/settings/local-only", settings_local_only, methods=["POST"]),
+    Route("/api/v1/settings/video-engine", web.needs(A, video_engine_status), methods=["GET"]),
+    Route("/api/v1/settings/video-engine", settings_video_engine, methods=["POST"]),
     Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),
     Route("/api/v1/models", web.needs(A, models)), Route("/api/v1/models/unload", models_unload, methods=["POST"]),
     Route("/api/v1/models/deep", web.needs(A, models_deep)),

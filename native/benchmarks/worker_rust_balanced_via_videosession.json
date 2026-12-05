@@ -1,0 +1,65 @@
+{
+ "engine": "rust",
+ "backend": "rust",
+ "profile": "balanced",
+ "encoder": "mf-intel-qsv",
+ "seconds": 12.01,
+ "frames": 355,
+ "idle_replies": 0,
+ "keyframes": 0,
+ "fps_received_by_parent": 29.56,
+ "header_ms": {
+  "p50": 33.3,
+  "p95": 35.0,
+  "p99": 35.9,
+  "n": 355
+ },
+ "bytes_per_frame": 4381,
+ "stages_ms_last_10s": {
+  "capture": {
+   "samples": 295,
+   "p50": 0.13,
+   "p95": 0.23
+  },
+  "convert_scale": {
+   "samples": 295,
+   "p50": 0.47,
+   "p95": 0.72
+  },
+  "change_check": {
+   "samples": 295,
+   "p50": 0.0,
+   "p95": 0.0
+  },
+  "encode": {
+   "samples": 295,
+   "p50": 6.23,
+   "p95": 7.57
+  },
+  "pacing": {
+   "samples": 0,
+   "p50": null,
+   "p95": null
+  },
+  "send": {
+   "samples": 0,
+   "p50": null,
+   "p95": null
+  },
+  "ack_wait": {
+   "samples": 0,
+   "p50": null,
+   "p95": null
+  },
+  "ack_window_wait": {
+   "samples": 0,
+   "p50": null,
+   "p95": null
+  }
+ },
+ "cpu_percent_of_one_core": {
+  "worker_process": 5.5,
+  "parent_process_loop": 1.7
+ },
+ "method": "VideoSession.next() in a tight loop with immediate acknowledgement (no network, no WebSocket), motion_window.py full screen, psutil cpu_times deltas over the loop"
+}

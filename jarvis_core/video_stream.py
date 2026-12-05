@@ -18,6 +18,7 @@ from collections import deque
 from fractions import Fraction
 import json
 import math
+import os
 import struct
 import subprocess
 import sys
@@ -436,6 +437,91 @@ def console_python():
     return str(current)
 
 
+def native_worker_path():
+    """The native (Rust) worker exe, or None: <app>/bin/jarvis-video.exe in the installed layout, else the development
+    build at <project>/native/target/release/jarvis-video.exe."""
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[1]
+    for candidate in (root / "bin" / "jarvis-video.exe", root / "native" / "target" / "release" / "jarvis-video.exe"):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+_native_check = {}
+
+
+def _hash_matches(exe):
+    """An installed exe ships with bin/jarvis-video.exe.sha256; when that file exists the exe must match it (a swapped or
+    damaged exe is never run). A development build has no such file."""
+    import hashlib
+    from pathlib import Path
+
+    sidecar = Path(str(exe) + ".sha256")
+    if not sidecar.is_file():
+        return True
+    try:
+        return hashlib.sha256(Path(exe).read_bytes()).hexdigest() == sidecar.read_text(encoding="ascii").strip().lower()
+    except OSError:
+        return False
+
+
+def native_capable(exe):
+    """One-time capability check per exe: it starts, and its profile table is exactly PROFILES."""
+    if exe not in _native_check:
+        if not _hash_matches(exe):
+            _native_check[exe] = False
+            return False
+        try:
+            done = subprocess.run([exe, "profiles"], capture_output=True, timeout=10, text=True,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            table = json.loads(done.stdout) if done.returncode == 0 else None
+            _native_check[exe] = table == {name: list(values) for name, values in PROFILES.items()}
+        except (OSError, ValueError, subprocess.SubprocessError):
+            _native_check[exe] = False
+    return _native_check[exe]
+
+
+def choose_engine(synthetic=False, extra=()):
+    """(backend, exe, reason): which worker a new session starts. The Python worker unless the setting and the
+    checks say otherwise; `reason` says why when the native worker was wanted but not used."""
+    if synthetic or extra:
+        return "python", None, ""
+    try:
+        from . import state
+
+        settings = state.load_settings()
+        engine = settings.get("video_engine", "python")
+        accepted = bool(settings.get("video_engine_native_accepted", False))
+    except Exception:  # noqa: BLE001 - unreadable settings: the default engine
+        return "python", None, ""
+    if engine not in ("rust", "auto"):
+        return "python", None, ""
+    exe = native_worker_path()
+    if exe is None:
+        return "python", None, "the native video worker is not installed"
+    if engine == "auto" and not accepted:
+        return "python", None, "the native video worker is not yet accepted by the owner"
+    if not native_capable(exe):
+        return "python", None, "the native video worker failed its capability check"
+    return "rust", exe, ""
+
+
+def engine_status():
+    """What the owner's Settings shows: the chosen engine, whether the owner accepted `auto`, whether the exe is there
+    and passes its checks, and which worker a new session would really use (with the reason when it is Python)."""
+    from . import state
+
+    settings = state.load_settings()
+    exe = native_worker_path()
+    backend, _, why = choose_engine(False, ())
+    return {"engine": settings.get("video_engine", "python"),
+            "accepted": bool(settings.get("video_engine_native_accepted", False)),
+            "installed": exe is not None, "capable": bool(exe and native_capable(exe)),
+            "using": backend, "reason": why}
+
+
 MAX_VIEWERS = 2  # concurrent video viewers (each is a worker process and an encoder session)
 _viewers = threading.BoundedSemaphore(MAX_VIEWERS)
 
@@ -513,27 +599,86 @@ class VideoSession:
         if not _viewers.acquire(blocking=False):
             raise RuntimeError(f"{MAX_VIEWERS} people are already watching. Try again in a moment.")
         self._held = True
-        args = [console_python(), "-m", "jarvis_core.video_worker", str(int(monitor)), profile, *extra]
-        if synthetic:
-            args.append("--synthetic")
-        if identify:
-            args.append("--identify-output")
-        from pathlib import Path
-
+        self._monitor, self._profile, self._identify = int(monitor), profile, identify
+        self._synthetic, self._extra = synthetic, tuple(extra)
+        self._got_frame, self._fell_back = False, False
+        self.backend, exe, why = choose_engine(synthetic, extra)
+        self._exe = exe
         from . import state
 
         state.ROOT.mkdir(parents=True, exist_ok=True)
         self._log = open(state.ROOT / "video-worker.log", "ab")  # noqa: SIM115 - the worker's errors, for diagnosis
+        if why:
+            self._log.write(f"video engine: using the Python worker: {why}\n".encode())
+            self._log.flush()
         try:
-            self.process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self._log,
-                                            cwd=str(Path(__file__).resolve().parents[1]),
-                                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            self.process = self._spawn()
+        except Exception:
+            if self.backend == "rust":  # the exe would not even start: the Python worker, once
+                self._note_fallback("start", "the native worker did not start")
+                self.process = self._spawn_python_fallback()
+            else:
+                self._log.close()
+                self._held = False
+                _viewers.release()
+                raise
+        self._lock = threading.Lock()
+
+    def _command(self, backend):
+        """The worker's command line. The same identify and monitor rules for both workers."""
+        profile = self._profile if self._profile in PROFILES else "balanced"
+        if backend == "rust":
+            args = [self._exe, "worker", str(self._monitor), profile, "--parent-pid", str(os.getpid())]
+        else:
+            args = [console_python(), "-m", "jarvis_core.video_worker", str(self._monitor), profile, *self._extra]
+            if self._synthetic:
+                args.append("--synthetic")
+        if self._identify:
+            args.append("--identify-output")
+        return args
+
+    def _spawn(self):
+        from pathlib import Path
+
+        return subprocess.Popen(self._command(self.backend), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                stderr=self._log, cwd=str(Path(__file__).resolve().parents[1]),
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+    def _spawn_python_fallback(self):
+        self.backend, self._fell_back = "python", True
+        try:
+            return self._spawn()
         except Exception:
             self._log.close()
             self._held = False
             _viewers.release()
             raise
-        self._lock = threading.Lock()
+
+    def _note_fallback(self, kind, reason):
+        """Audit (kind and a short reason, never content) that the native worker was replaced by the Python one."""
+        try:
+            from . import state
+
+            state.audit("video_engine", "native_fallback", {"kind": kind, "reason": str(reason)[:160],
+                                                             "monitor": self._monitor, "identify": self._identify})
+        except Exception:  # noqa: BLE001 - the audit must never break the stream
+            pass
+
+    def _fall_back(self, kind, reason):
+        """Replace a native worker that failed before delivering any frame with the Python worker (once per session).
+        Nothing is weakened: the Python worker gets the same monitor, profile and identify flag."""
+        self._note_fallback(kind, reason)
+        self._kill_tree()
+        try:
+            self.process.wait(3)
+        except subprocess.TimeoutExpired:
+            pass
+        for pipe in (self.process.stdin, self.process.stdout):
+            try:
+                pipe.close()
+            except OSError:
+                pass
+        self.process = self._spawn_python_fallback()
 
     def _ask(self, request):
         self.process.stdin.write((json.dumps(request) + "\n").encode("utf-8"))
@@ -548,16 +693,39 @@ class VideoSession:
             data += chunk
         return data
 
+    def _can_fall_back(self):
+        return getattr(self, "backend", "python") == "rust" and not self._got_frame and not self._fell_back
+
+    def _timed(self, key, timeout):
+        watchdog = threading.Timer(timeout or self.TIMEOUT, self._kill_tree)
+        watchdog.daemon = True
+        watchdog.start()
+        try:
+            return self._next(key)
+        finally:
+            watchdog.cancel()
+
     def next(self, key=False, timeout=None):
-        """One frame. A worker that takes longer than `timeout` is killed (EOFError): a hang never parks the stream."""
+        """One frame. A worker that takes longer than `timeout` is killed (EOFError): a hang never parks the stream.
+        A native worker that answers with an error or dies before it delivered any frame (idle answers do not count) is
+        replaced once by the Python worker, which is asked for a keyframe; the audit records `native_fallback`."""
         with self._lock:
-            watchdog = threading.Timer(timeout or self.TIMEOUT, self._kill_tree)
-            watchdog.daemon = True
-            watchdog.start()
+            failure = None
             try:
-                return self._next(key)
-            finally:
-                watchdog.cancel()
+                result = self._timed(key, timeout)
+            except (EOFError, OSError, ValueError) as error:
+                if not self._can_fall_back():
+                    raise
+                failure = ("exit", error)
+            else:
+                if self._can_fall_back() and result[0].get("type") == "error":
+                    failure = ("error", result[0].get("message", ""))
+                else:
+                    if result[0].get("type") == "frame":
+                        self._got_frame = True
+                    return result
+            self._fall_back(*failure)
+            return self._timed(True, timeout)
 
     def _next(self, key):
         self._ask({"op": "next", "key": bool(key)})
@@ -577,6 +745,7 @@ class VideoSession:
     def set_profile(self, name):
         if name in PROFILES:
             with self._lock:
+                self._profile = name  # a fallback worker starts on the viewer's current profile
                 try:
                     self._ask({"op": "profile", "name": name})
                 except OSError as error:  # the worker is gone: the next frame request says so

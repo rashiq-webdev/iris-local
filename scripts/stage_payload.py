@@ -84,8 +84,32 @@ def stage(out, replace=False):
         target = out / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
+    stage_native(out)
     (out / MARKER).write_text("Staged by scripts/stage_payload.py; safe to delete.\n", encoding="utf-8")
     return files
+
+
+NATIVE_ENV = "JARVIS_STAGE_NATIVE"  # set only by scripts/build-release.ps1, which builds the exe with its paths remapped
+NATIVE_EXE = "native/target/release/jarvis-video.exe"
+
+
+def stage_native(out):
+    """With JARVIS_STAGE_NATIVE=1, ship the native video worker at bin/jarvis-video.exe with its SHA-256 beside it
+    (video_stream.native_capable refuses an exe that does not match). Without the variable nothing is added: a
+    development build of the exe carries the builder's folder names and must never reach an installer."""
+    if os.environ.get(NATIVE_ENV) != "1":
+        return None
+    import hashlib
+
+    exe = ROOT / NATIVE_EXE
+    if not exe.is_file() or exe.is_symlink():
+        raise SystemExit(f"{NATIVE_ENV}=1 but {NATIVE_EXE} is missing: build it first (scripts/build-release.ps1).")
+    target = Path(out) / "bin" / "jarvis-video.exe"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(exe, target)
+    digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    (target.parent / "jarvis-video.exe.sha256").write_text(digest + "\n", encoding="ascii")
+    return digest
 
 
 CHECK = r"""

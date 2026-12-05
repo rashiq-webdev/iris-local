@@ -21,11 +21,16 @@ if (-not $SkipDesktop) {
         $env:RUSTFLAGS = "--remap-path-prefix=$home_=~ --remap-path-prefix=$repo=jarvis"
         # Windows PowerShell 5.1 turns a native tool's stderr into errors under 'Stop': judge by the exit code instead.
         $ErrorActionPreference = 'Continue'
+        # The native video worker (Rust) is built with the same remapping and staged by stage_payload.py.
+        cargo build --release --manifest-path (Join-Path $repo 'native\Cargo.toml') -p jarvis-video 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { throw "cargo build of jarvis-video failed ($LASTEXITCODE)" }
+        $env:JARVIS_STAGE_NATIVE = '1'
         npx tauri build 2>&1 | ForEach-Object { "$_" }
         $ErrorActionPreference = 'Stop'
         if ($LASTEXITCODE -ne 0) { throw "tauri build failed ($LASTEXITCODE)" }
     } finally {
         Remove-Item Env:RUSTFLAGS -ErrorAction SilentlyContinue
+        Remove-Item Env:JARVIS_STAGE_NATIVE -ErrorAction SilentlyContinue
         Pop-Location
     }
     $outputs += Join-Path $repo 'desktop\src-tauri\target\release\jarvis-desktop.exe'

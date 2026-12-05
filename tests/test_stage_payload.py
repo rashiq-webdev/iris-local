@@ -69,3 +69,44 @@ class JarvisLivePayloadTests(unittest.TestCase):
         for path in ("jarvis_server/live_page_files/live.html", "jarvis_server/live_page_files/live.js",
                      "jarvis_live/agent.py", "jarvis_server/live_relay.py", "static/vendor/livekit-client.umd.js"):
             self.assertIn(path, chosen)
+
+
+class NativeWorkerStaging(unittest.TestCase):
+    def _fake_root(self, root):
+        exe = Path(root) / stage_payload.NATIVE_EXE
+        exe.parent.mkdir(parents=True)
+        exe.write_bytes(b"MZ fake exe")
+        return exe
+
+    def test_nothing_is_staged_without_the_release_variable(self):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as out:
+            self._fake_root(root)
+            with patch.object(stage_payload, "ROOT", Path(root)), patch.dict(os.environ, {}, clear=False):
+                os.environ.pop(stage_payload.NATIVE_ENV, None)
+                self.assertIsNone(stage_payload.stage_native(out))
+            self.assertFalse((Path(out) / "bin").exists())
+
+    def test_the_exe_ships_with_its_sha256_when_asked(self):
+        import hashlib
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as out:
+            self._fake_root(root)
+            with patch.object(stage_payload, "ROOT", Path(root)), patch.dict(os.environ, {stage_payload.NATIVE_ENV: "1"}):
+                digest = stage_payload.stage_native(out)
+            staged = Path(out) / "bin" / "jarvis-video.exe"
+            self.assertEqual(digest, hashlib.sha256(staged.read_bytes()).hexdigest())
+            self.assertEqual((staged.parent / "jarvis-video.exe.sha256").read_text().strip(), digest)
+
+    def test_asking_for_it_without_a_build_fails_loudly(self):
+        import os
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as out:
+            with patch.object(stage_payload, "ROOT", Path(root)), patch.dict(os.environ, {stage_payload.NATIVE_ENV: "1"}):
+                with self.assertRaises(SystemExit):
+                    stage_payload.stage_native(out)
