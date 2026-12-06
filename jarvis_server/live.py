@@ -82,7 +82,7 @@ async def approve(request):
     refused = await web.check(request, "approval.answer")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     with srv._live_lock:
         pending = srv.LIVE["pending"]
         # The first answer wins: an approval that was already answered (by a tap or by voice) isn't waiting any more.

@@ -26,7 +26,7 @@ async def app_register(request):
         return web.denied()
     from jarvis_core import app_devices
 
-    data = await request.json()
+    data = await web.json_body(request)
     try:
         name = str(data.get("name", "Android"))[:60]
         if data.get("public_key"):  # Connect C2: the app sends the public half of its Keystore key; pin it now
@@ -86,7 +86,7 @@ async def app_devices_revoke(request):
         return refused
     from jarvis_core import app_devices
 
-    device_id = str((await request.json()).get("id", ""))[:20]
+    device_id = str((await web.json_body(request)).get("id", ""))[:20]
     removed = app_devices.revoke(device_id)
     if removed:
         srv._sessions.drop_device(device_id)
@@ -106,7 +106,7 @@ async def app_status(request):
     phone = app_devices.device(request.headers.get("x-jarvis-device", ""))
     if not phone:
         return web.denied()
-    data = await request.json()
+    data = await web.json_body(request)
     status = app_devices.report(phone["id"], data if isinstance(data, dict) else {})
     from jarvis_core import connect_continuity
 
@@ -123,7 +123,7 @@ async def app_calls(request):
         return refused
     from jarvis_core import connect_calls
 
-    data = await request.json()
+    data = await web.json_body(request)
     who = web.caller(request)
     try:
         if "state" in data:
@@ -191,7 +191,7 @@ async def connect_pair(request):
     if allowed and web.transport(request) == "tailscale" and login.casefold() != allowed.casefold():
         return web.denied()
     try:
-        data = await request.json()
+        data = await web.json_body(request)
     except ValueError:
         data = None
     if not isinstance(data, dict):
@@ -219,7 +219,7 @@ async def app_identity(request):
     phone = app_devices.device(request.headers.get("x-jarvis-device", ""))
     if not phone:
         return web.denied()
-    data = await request.json()
+    data = await web.json_body(request)
     try:
         result = app_devices.offer_key(phone["id"], str((data or {}).get("public_key", ""))[:400])
     except (ValueError, LookupError) as error:
@@ -297,7 +297,7 @@ async def app_notifications(request):
 
     who = web.caller(request)
     try:
-        data = await request.json()
+        data = await web.json_body(request)
     except ValueError:
         data = None
     if not isinstance(data, dict):

@@ -189,6 +189,16 @@ internal fun SettingsScreen(
                 action = "Open guide",
                 onClick = onSetup,
             )
+            SettingsDivider()
+            val context = androidx.compose.ui.platform.LocalContext.current
+            SettingsActionRow(  // Jarvis Companion: optional floating orb, off until the user opts in
+                title = "Floating orb (Companion)",
+                detail = "An optional shortcut bubble over other apps. Off until you turn it on",
+                action = "Open",
+                onClick = {
+                    context.startActivity(android.content.Intent(context, com.jarvis.local.companion.ui.CompanionSetupActivity::class.java))
+                },
+            )
         }
 
         SettingsGroup(aboutSections.firstOrNull()?.title ?: "About") {

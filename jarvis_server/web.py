@@ -65,6 +65,9 @@ def session_token(request):
     return request.cookies.get("jarvis_call", "") or bearer(request)
 
 
+UNPAIRED_DEVICE = "!unpaired"  # never a real device id (those are hex), so no grant is ever found for it
+
+
 def caller(request):
     """Who sent this request, for the permission check (v2 3.3): Jarvis Desktop, the paired phone app, or a web page
     (the HUD on this PC, or the call page over Tailscale)."""
@@ -73,7 +76,12 @@ def caller(request):
     if bearer(request):
         return Caller("desktop", "", True)
     if request.headers.get("x-jarvis-device"):
-        return Caller("phone", request_device(request), False)
+        found = request_device(request)
+        # A device key that names no paired device is never "a phone with no device id" (that would skip every grant
+        # check): it is an unpaired caller. Its device id is a name no registry holds, so every `app_devices.allowed(...)`
+        # grant check on it is False wherever a route does its own, and permissions.authorize, capability_refused and
+        # needs_device refuse it outright (phase 6 review #4).
+        return Caller("phone", found or UNPAIRED_DEVICE, False, unpaired=not found)
     entry = session_entry(request)
     if entry and entry.get("device"):  # the phone app's own web view: a session it opened with its device key
         return Caller("phone", entry["device"], False)
@@ -86,8 +94,7 @@ def capability_refused(request, capability):
     from jarvis_core import app_devices
 
     who = caller(request)
-    key = request.headers.get("x-jarvis-device", "")
-    if key and not who.device and not app_devices.check(key):  # removed (or never paired) by the time of the check
+    if who.unpaired:  # a device key that resolves to no paired device (removed, or never paired): refuse, never fall through
         state.audit("direct_action", "refused", {"action": capability, "channel": who.channel, "why": "unknown device"})
         return JSONResponse({"error": "This device isn't paired with Jarvis any more."}, status_code=403)
     if who.device and not app_devices.allowed(who.device, capability):
@@ -126,7 +133,7 @@ def needs_device(capability, handler, gate_only=False):
         if not authorized(request):
             return denied()
         who = caller(request)
-        if not (who.device or who.this_pc):
+        if who.unpaired or not (who.device or who.this_pc):
             return JSONResponse({"error": DEVICE_ONLY}, status_code=403)
         if not gate_only:
             refused = capability_refused(request, capability)
@@ -139,7 +146,62 @@ def needs_device(capability, handler, gate_only=False):
     return guarded
 
 
-SMALL_BODY = 65536  # a body this small is looked at for the permission check whatever its Content-Type says
+SMALL_BODY = 65536  # the largest body a permission check reads: rules never see more, and a bigger one is refused (413)
+HANDLER_BODY = 1048576  # the largest JSON body a handler reads through json_body
+
+
+class BodyError(ValueError):
+    """A request body that cannot be used as a JSON object: `status` is the HTTP answer (413 too large, 415 not JSON,
+    400 malformed or not an object). A ValueError, so handlers that already catch ValueError around their body read still do."""
+
+    def __init__(self, message, status=400):
+        super().__init__(message)
+        self.status = status
+
+
+async def body_error_response(request, error):
+    """The answer for a BodyError nobody caught (registered as the app's exception handler)."""
+    return JSONResponse({"error": str(error)}, status_code=error.status)
+
+
+def _is_json_type(content_type):
+    mime = content_type.split(";")[0].strip().casefold()
+    return mime == "application/json" or mime.endswith("+json")
+
+
+async def json_body(request, limit=HANDLER_BODY):
+    """The request body as a JSON object: ONE bounded reader for the permission check and the handlers, so both see the
+    same data. Never "treated as empty" when it cannot be read:
+    - a body with a declared non-JSON Content-Type (no type at all is accepted): BodyError 415;
+    - larger than `limit` bytes, declared or streamed (chunked bodies too): BodyError 413;
+    - not valid JSON, or JSON that is not an object: BodyError 400.
+    Only a request with no body at all gives {}. The body is read once and cached on the request."""
+    cached = request.scope.get("jarvis_json_body")
+    if cached is not None:
+        size, data = cached
+        if size > limit:
+            raise BodyError(f"The request is larger than {limit} bytes.", 413)
+        return data
+    declared = request.headers.get("content-length", "")
+    if declared and not declared.isdigit():
+        raise BodyError("The request has a bad Content-Length.", 400)
+    try:
+        raw = await read_limited(request, limit)
+    except BodyTooLarge as error:
+        raise BodyError(str(error), 413) from None
+    if not raw.strip():
+        return {}
+    content_type = request.headers.get("content-type", "")
+    if content_type and not _is_json_type(content_type):
+        raise BodyError("Send the request as application/json.", 415)
+    try:
+        data = json.loads(raw)
+    except ValueError:  # includes UnicodeDecodeError
+        raise BodyError("The request body is not valid JSON.", 400) from None
+    if not isinstance(data, dict):
+        raise BodyError("The request body must be a JSON object.", 400)
+    request.scope["jarvis_json_body"] = (len(raw), data)
+    return data
 
 
 async def check(request, action, extra=None, *, quiet=False, raw=False):
@@ -147,21 +209,20 @@ async def check(request, action, extra=None, *, quiet=False, raw=False):
     audit the "allowed" answer (for actions that repeat many times a second; a refusal is always audited). `raw`: the body is
     file bytes, never a request (upload chunks), so it is not read here.
 
-    The handlers parse their body as JSON whatever the Content-Type, so the rules must see it too: a JSON body sent as
-    text/plain (or without a type) used to look empty here, and rules that read it ("turn it on" needs this PC and a
-    confirmation) were then judged on no data (phase 6 review). Bodies up to SMALL_BODY bytes are read for any type; a
-    larger non-JSON body (a zip of wake-word samples) is never read here."""
+    A rule that reads the request (confirmed, on, action...) is judged on the real body, read by json_body (the same reader the
+    handlers use) up to SMALL_BODY bytes. A body it cannot read for the rule (not JSON: 415, too large or chunked past the
+    limit: 413, malformed or not an object: 400) is refused here; it is never "no data", which used to pick the weaker branch
+    of a rule (phase 6 review #1, #5). A rule that reads nothing never touches the body (a zip of wake-word samples)."""
     from jarvis_core import permissions
 
     data = {}
-    declared = request.headers.get("content-length", "")
-    small = declared.isdigit() and 0 < int(declared) <= SMALL_BODY
-    if request.method == "POST" and not raw and ("json" in request.headers.get("content-type", "") or small):
+    if getattr(request, "method", "") in ("POST", "PUT", "PATCH", "DELETE") and not raw and permissions.ACTIONS[action].reads_data():
         try:
-            body = await request.json()
-            data = body if isinstance(body, dict) else {}
-        except ValueError:
-            data = {}
+            data = await json_body(request, SMALL_BODY)
+        except BodyError as error:
+            state.audit("direct_action", "refused", {"action": action, "channel": caller(request).channel,
+                                                      "why": f"unreadable body ({error.status})"})
+            return JSONResponse({"error": str(error)}, status_code=error.status)
     reason = permissions.authorize(action, {**data, **(extra or {})}, caller(request), **({"quiet": True} if quiet else {}))
     return JSONResponse({"error": reason[0]}, status_code=reason[1]) if reason else None
 

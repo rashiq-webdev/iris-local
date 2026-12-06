@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Event-driven: updatePeriodMillis 0, redrawn only when unread / favorites / opt-in change. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp" android:minHeight="110dp" android:targetCellWidth="3" android:targetCellHeight="2"
+    android:updatePeriodMillis="0" android:initialLayout="@layout/companion_widget_small"
+    android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen"
+    android:description="@string/companion_widget_small_description" />

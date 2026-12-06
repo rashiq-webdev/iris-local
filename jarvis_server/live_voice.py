@@ -395,7 +395,7 @@ _turns = {}  # room -> the agent's id for the room's current turn
 async def _turn_id(request):
     """The agent's turn id from the JSON body ("" when it sent none), or None for a body that isn't a JSON object."""
     try:
-        data = await request.json()
+        data = await web.json_body(request)
     except ValueError:
         return None
     if not isinstance(data, dict):
@@ -427,7 +427,7 @@ async def _spoken_answer(request, key):
     from . import voice
 
     try:
-        data = await request.json()
+        data = await web.json_body(request)
     except ValueError:
         return None
     text = data.get("text", "") if isinstance(data, dict) else ""

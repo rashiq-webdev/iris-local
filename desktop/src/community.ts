@@ -76,7 +76,12 @@ export interface CommunityView {
   import_job: ImportJob;
   selected: string;
   required_checks: string[];
+  /** Integrity of the stored grants / imports; when `verified` is false every model is chat-only (F3). */
+  trust_record?: RecordIntegrity;
+  imports_record?: RecordIntegrity;
 }
+
+export interface RecordIntegrity { verified: boolean; state: string; can_reconfirm?: boolean; message?: string }
 
 export interface GgufInspection {
   file_name: string;

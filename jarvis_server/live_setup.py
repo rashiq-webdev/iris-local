@@ -35,7 +35,9 @@ async def change(request):
         return web.denied()
     try:
         await web.read_limited(request, 1024)
-        body = await request.json()
+        body = await web.json_body(request)
+    except web.BodyError as error:  # not JSON (415), malformed or not an object (400): the shared reader's answer
+        return _error(str(error), error.status)
     except web.BodyTooLarge as error:
         return _error(str(error), 413)
     except ValueError:

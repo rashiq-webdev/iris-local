@@ -263,6 +263,9 @@ def _finish(outcome, began, *, error=None, weight=None):
                 "seconds": seconds,
                 "bytes": count,
             })
+    from . import companion_sources
+
+    companion_sources.model_event("download", record["tag"], outcome)  # the Companion feed (no-op while off)
 
 
 def _short_error(exc):

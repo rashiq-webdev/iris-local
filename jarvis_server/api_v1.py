@@ -59,7 +59,7 @@ from starlette.routing import Route, WebSocketRoute
 
 import voice_call_server as srv
 from jarvis_core import state
-from jarvis_server import agents, control as control_module, live, phone_app, voice, web
+from jarvis_server import agents, companion, companion_personal, control as control_module, live, phone_app, voice, web
 
 API_VERSION = 1
 # The desktop app's own origins (Tauri on Windows serves the UI from http://tauri.localhost; Vite dev on :1420).
@@ -91,7 +91,7 @@ async def session(request):
     if not web.helper_local(request):
         return JSONResponse({"error": "The desktop sign-in only works on the PC itself."}, status_code=403)
     try:
-        data = await request.json()
+        data = await web.json_body(request)
         expected = srv.LOCAL_TOKEN.read_text(encoding="utf-8").strip()
     except (OSError, ValueError):
         return JSONResponse({"error": "Jarvis isn't set up for desktop sign-in yet."}, status_code=403)
@@ -210,7 +210,7 @@ async def task_answer(request):
     refused = await web.check(request, "task.answer")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     task_id = request.path_params["task_id"]
     allowed = data.get("allow") is True
     answered = await anyio.to_thread.run_sync(
@@ -296,7 +296,7 @@ async def set_mode(request):
     refused = await web.check(request, "settings.mode")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     mode = data.get("mode")
     if mode not in state.MODES:
         return JSONResponse({"error": "Unknown mode."}, status_code=400)
@@ -312,10 +312,7 @@ async def settings_local_only(request):
     On: this PC or a paired phone with the assistant grant, also while paused. Off: this PC only, confirmed."""
     if not web.authorized(request):
         return web.denied()
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
+    data = await web.json_body(request)  # an unreadable body is refused (415 / 413 / 400) by the app's BodyError handler
     if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
         return _error('Send {"on": true} or {"on": false}.')
     refused = await web.check(request, "settings.local_only")
@@ -349,10 +346,7 @@ async def settings_video_engine(request):
     refused = await web.check(request, "settings.video_engine")
     if refused:
         return refused
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
+    data = await web.json_body(request)  # an unreadable body is refused (415 / 413 / 400) by the app's BodyError handler
     if not isinstance(data, dict) or data.get("engine") not in ("python", "auto", "rust"):
         return _error('Send {"engine": "python"}, {"engine": "auto"} or {"engine": "rust"}.')
     previous = state.load_settings().get("video_engine", "python")
@@ -384,10 +378,7 @@ async def settings_audio_engine(request):
     refused = await web.check(request, "settings.audio_engine")
     if refused:
         return refused
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
+    data = await web.json_body(request)  # an unreadable body is refused (415 / 413 / 400) by the app's BodyError handler
     if not isinstance(data, dict) or data.get("engine") not in ("python", "auto", "rust"):
         return _error('Send {"engine": "python"}, {"engine": "auto"} or {"engine": "rust"}.')
     previous = state.load_settings().get("audio_engine", "python")
@@ -416,10 +407,7 @@ async def settings_secure_screen(request):
     refused = await web.check(request, "settings.secure_screen")
     if refused:
         return refused
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
+    data = await web.json_body(request)  # an unreadable body is refused (415 / 413 / 400) by the app's BodyError handler
     if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
         return _error('Send {"on": true} or {"on": false}.')
     previous = bool(state.load_settings().get("secure_screen_view"))
@@ -443,10 +431,7 @@ async def settings_secure_screen_control(request):
     refused = await web.check(request, "settings.secure_screen_control")
     if refused:
         return refused
-    try:
-        data = await request.json()
-    except ValueError:
-        data = None
+    data = await web.json_body(request)  # an unreadable body is refused (415 / 413 / 400) by the app's BodyError handler
     if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
         return _error('Send {"on": true} or {"on": false}.')
     if data["on"] and not state.load_settings().get("secure_screen_view"):
@@ -599,7 +584,7 @@ async def models_deep_control(request):
         return refused
     from jarvis_core import colibri_engine
 
-    data = await request.json()
+    data = await web.json_body(request)
     action = data.get("action") if isinstance(data, dict) else None
     if action not in ("start", "stop"):
         return _error("Expected action to be start or stop.")
@@ -624,7 +609,7 @@ async def models_unload(request):
         return refused
     from jarvis_core import tools_misc
 
-    name = str((await request.json()).get("model", ""))
+    name = str((await web.json_body(request)).get("model", ""))
 
     def unload():
         loaded = {item["name"] for item in tools_misc.local_models()["loaded"]}
@@ -654,7 +639,7 @@ async def models_install(request):
         return refused
     from jarvis_core import tools_misc
 
-    data = await request.json()
+    data = await web.json_body(request)
     name = str(data.get("model", "")) if isinstance(data, dict) else ""
     try:
         result = await anyio.to_thread.run_sync(tools_misc.start_pull, name)
@@ -730,7 +715,7 @@ async def settings_keys_change(request):
         return refused
     from jarvis_core import runtime, secret_store
 
-    data = await request.json()
+    data = await web.json_body(request)
     if not isinstance(data, dict):
         return _error("Expected a JSON object.")
     action, name = data.get("action"), data.get("name")
@@ -803,7 +788,7 @@ async def memory_search(request):
         return web.denied()
     from jarvis_core import memory
 
-    query = str((await request.json()).get("query", ""))[:300]
+    query = str((await web.json_body(request)).get("query", ""))[:300]
     try:
         return JSONResponse({"results": await anyio.to_thread.run_sync(lambda: memory.search(query, 10))})
     except ValueError as error:
@@ -890,7 +875,7 @@ async def memory_forget(request):
         return refused
     from jarvis_core import memory
 
-    data = await request.json()
+    data = await web.json_body(request)
     try:
         note_id = int(data.get("id"))
     except (TypeError, ValueError):
@@ -907,7 +892,7 @@ async def memory_folders(request):
         return refused
     from jarvis_core import memory
 
-    data = await request.json()
+    data = await web.json_body(request)
     action, path = data.get("action"), str(data.get("path", "")).strip()
     try:
         if action == "add":
@@ -996,7 +981,7 @@ async def reminders_add(request):
         return refused
     import reminders
 
-    data = await request.json()
+    data = await web.json_body(request)
     when, message, repeat = str(data.get("when", "")).strip(), str(data.get("message", "")).strip(), data.get("repeat", "none")
     try:
         added = await anyio.to_thread.run_sync(lambda: reminders.add(state.ROOT, when, message, repeat=repeat))
@@ -1014,7 +999,7 @@ async def reminders_action(request):
         return refused
     import reminders
 
-    action = (await request.json()).get("action")
+    action = (await web.json_body(request)).get("action")
     try:
         entry = int(request.path_params["entry_id"])
     except ValueError:
@@ -1062,7 +1047,7 @@ async def preferences_set(request):
         return refused
     import personal_memory
 
-    data = await request.json()
+    data = await web.json_body(request)
     try:
         result = await anyio.to_thread.run_sync(
             lambda: personal_memory.run("set", str(data.get("name", "")), str(data.get("value", "")), root=state.ROOT))
@@ -1079,7 +1064,7 @@ async def preferences_forget(request):
         return refused
     import personal_memory
 
-    name = str((await request.json()).get("name", ""))
+    name = str((await web.json_body(request)).get("name", ""))
     try:
         return JSONResponse(await anyio.to_thread.run_sync(lambda: personal_memory.run("forget", name, root=state.ROOT)))
     except ValueError as error:
@@ -1094,7 +1079,7 @@ async def preferences_enabled(request):
         return refused
     import personal_memory
 
-    on = (await request.json()).get("on") is True
+    on = (await web.json_body(request)).get("on") is True
     await anyio.to_thread.run_sync(lambda: personal_memory.run("enable" if on else "disable", root=state.ROOT))
     state.audit("api", "preferences_enabled", {"on": on})
     return JSONResponse({"ok": True, "enabled": on})
@@ -1126,7 +1111,7 @@ async def settings_roots(request):
     refused = await web.check(request, "settings.roots")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     roots = list(state.load_settings()["approved_roots"])
     try:
         if data.get("action") == "add":
@@ -1147,7 +1132,7 @@ async def settings_roots(request):
 async def settings_grants(request):
     if not web.authorized(request):
         return web.denied()
-    grants = (await request.json()).get("grants")
+    grants = (await web.json_body(request)).get("grants")
     if not isinstance(grants, list) or any(grant not in state.GRANTABLE for grant in grants):
         return _error(f"Grants must be from: {', '.join(state.GRANTABLE)}")
     adds = bool(set(grants) - set(state.load_settings().get("grants", [])))
@@ -1176,7 +1161,7 @@ async def connect_device_update(request):
     from jarvis_core import app_devices
 
     device_id = request.path_params["device_id"]
-    data = await request.json()
+    data = await web.json_body(request)
     current = app_devices.info(device_id)
     grants = data.get("grants")
     adds = isinstance(grants, list) and bool(set(grants) - set((current or {}).get("grants", [])))
@@ -1214,7 +1199,7 @@ async def connect_lan_set(request):
     refused = await web.check(request, "connect.lan")  # first, before anything about the request is answered
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     if not isinstance(data, dict) or not isinstance(data.get("enabled"), bool):
         return _error("Send {\"enabled\": true or false}.")
     from jarvis_core import connect_lan
@@ -1250,7 +1235,7 @@ async def privacy_set(request):
     refused = await web.check(request, "privacy.set")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     if not isinstance(data, dict) or not isinstance(data.get("on"), bool):
         return _error("Send {\"on\": true or false}.")
     if data["on"] and srv.pc_locked():
@@ -1295,7 +1280,7 @@ async def notifications_change(request):
         return refused
     from jarvis_core import connect_notifications
 
-    data = await request.json()
+    data = await web.json_body(request)
     op = data.get("op")
     try:
         if op == "dismiss":
@@ -1358,7 +1343,7 @@ async def clipboard_pc_write(request):
         return refused
     from jarvis_core import connect_clipboard
 
-    data = await request.json()
+    data = await web.json_body(request)
     text = data.get("text") if isinstance(data, dict) else None
     if not isinstance(text, str) or not text:
         return _error("Send {\"text\": ...}.")
@@ -1420,7 +1405,7 @@ async def clipboard_settings_change(request):
         return refused
     from jarvis_core import app_devices, connect_clipboard
 
-    data = await request.json()
+    data = await web.json_body(request)
     if data.get("op") == "clear":
         connect_clipboard.clear()
         return JSONResponse({"ok": True})
@@ -1446,7 +1431,7 @@ async def continuity_send(request):
         return refused
     from jarvis_core import app_devices, connect_continuity, device_commands
 
-    data = await request.json()
+    data = await web.json_body(request)
     device, kind = str(data.get("device", "")), data.get("kind")
     if app_devices.info(device) is None:
         return _error("No such device.", 404)
@@ -1495,7 +1480,7 @@ async def continuity_pc(request):
         return refused
     from jarvis_core import connect_continuity
 
-    data = await request.json()
+    data = await web.json_body(request)
     who = web.caller(request)
     try:
         if data.get("kind") == "open_link":
@@ -1534,7 +1519,7 @@ async def calls_command(request):
         return refused
     from jarvis_core import app_devices, connect_calls, device_commands
 
-    data = await request.json()
+    data = await web.json_body(request)
     device, kind = str(data.get("device", "")), data.get("kind")
     if app_devices.info(device) is None:
         return _error("No such device.", 404)
@@ -1730,5 +1715,7 @@ ROUTES = [
     Route("/api/v1/preferences/enabled", preferences_enabled, methods=["POST"]),
     Route("/api/v1/settings/roots", settings_roots, methods=["POST"]),
     Route("/api/v1/settings/grants", settings_grants, methods=["POST"]),
+    *companion.ROUTES,
+    *companion_personal.ROUTES,
     WebSocketRoute("/api/v1/events", events),
 ]

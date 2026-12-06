@@ -47,23 +47,33 @@ class BodyTypeCannotHideTheRequest(Routes):
                 state.save_settings({"secure_screen_view": False, "secure_screen_control": False})
                 reply = self.raw("/api/v1/settings/secure-screen", json.dumps({"on": True, "confirmed": True}),
                                  content_type, PHONE)
-                self.assertEqual(reply.status_code, 403, reply.text)
+                # A declared non-JSON type is refused outright (415); no type at all is read as JSON and judged on its real
+                # content (403: a phone cannot turn it on). Either way the setting stays off.
+                self.assertEqual(reply.status_code, 403 if content_type is None else 415, reply.text)
                 self.assertFalse(state.load_settings().get("secure_screen_view"))
 
     def test_a_phone_cannot_turn_lock_screen_control_on_with_a_plain_text_body(self):
         state.save_settings({"secure_screen_view": True, "secure_screen_control": False})
         reply = self.raw("/api/v1/settings/secure-screen-control", json.dumps({"on": True, "confirmed": True}),
                          "text/plain", PHONE)
-        self.assertEqual(reply.status_code, 403, reply.text)
+        self.assertEqual(reply.status_code, 415, reply.text)
         self.assertFalse(state.load_settings().get("secure_screen_control"))
 
-    def test_a_phone_can_still_turn_them_off_with_either_body_type(self):
-        for content_type in ("application/json", "text/plain"):
+    def test_a_phone_can_still_turn_them_off_with_a_json_body(self):
+        for content_type in ("application/json", "application/json; charset=utf-8", None):
             state.save_settings({"secure_screen_view": True, "secure_screen_control": True})
             reply = self.raw("/api/v1/settings/secure-screen", json.dumps({"on": False}), content_type, PHONE)
             self.assertEqual(reply.status_code, 200, reply.text)
             self.assertFalse(state.load_settings().get("secure_screen_view"))
             self.assertFalse(state.load_settings().get("secure_screen_control"))
+
+    def test_a_non_json_off_request_is_refused_not_guessed(self):
+        # Before the shared reader a text/plain {"on": false} worked (the rule guessed "off" from no data). A body that
+        # cannot be read as JSON is now refused (415) and nothing changes: refusing is the cautious answer.
+        state.save_settings({"secure_screen_view": True})
+        reply = self.raw("/api/v1/settings/secure-screen", json.dumps({"on": False}), "text/plain", PHONE)
+        self.assertEqual(reply.status_code, 415, reply.text)
+        self.assertTrue(state.load_settings().get("secure_screen_view"))
 
     def test_the_pc_itself_can_still_turn_viewing_on_when_it_confirms(self):
         from jarvis_server import web

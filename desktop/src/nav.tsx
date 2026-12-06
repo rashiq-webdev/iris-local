@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { setTheme, THEMES } from "./theme";
 
 export type Section =
-  | "overview" | "chat" | "jarvis-live" | "ai-hub" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "tasks" | "developer"
+  | "overview" | "chat" | "jarvis-live" | "ai-hub" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "companion" | "tasks" | "developer"
   | "security" | "settings";
 
 export interface SectionInfo {
@@ -26,6 +26,7 @@ export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = 
     { id: "devices", label: "My devices", icon: "M12 16H3V5h15v3M8 16v3m-4 0h8m3-8h6v10h-6z", keywords: "phone pair privacy mode network tablet" },
     { id: "files", label: "Files", icon: "M3 6h7l2 2h9v11H3z", keywords: "share transfer upload download" },
     { id: "phone", label: "Phone screen", icon: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 15h2", keywords: "mirror control" },
+    { id: "companion", label: "Companion", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", keywords: "assistant orb overlay floating briefing monitoring phone personal" },
     { id: "notifications", label: "Notifications", icon: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4", keywords: "clipboard calls reply sms" },
   ] },
   { id: "productivity", label: "Productivity", sections: [

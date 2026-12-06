@@ -45,7 +45,17 @@ def cloud_ready(settings=None):
 
 PRIVATE_HINTS = re.compile(
     r"wi-?fi|ssid|network name|\bmy (?:location|address|ip)\b|where am i|password|passcode|\bpin\b|bank|"
-    r"\bcontacts?\b|\bmy (?:files?|documents?|photos?|messages?|emails?|calendar|notes?)\b", re.I)
+    r"\bcontacts?\b|\bmy (?:files?|documents?|photos?|messages?|emails?|calendar|notes?)\b|"
+    # Money, identity, health and secrets (phase 6 review F6): a plain question that mentions any of these stays local.
+    r"credit[ -]?card|debit[ -]?card|card number|\bcvv\b|\bcvc\b|\biban\b|\bifsc\b|\bupi\b|account number|"
+    r"api[ _-]?keys?|secret|\btokens?\b|private key|seed phrase|recovery (?:code|phrase)|\botp\b|"
+    r"one[ -]time (?:code|password)|credentials?|\bssn\b|social security|passport|aadhaar|aadhar|\bpan card\b|"
+    r"driving licen[cs]e|salary|salaries|payslip|pay slip|\bpayroll\b|\btax(?:es)? return|\bmedical|\bmedication|"
+    r"prescription|diagnos|health record|therapy|\bmy (?:screen|clipboard|passwords?|accounts?|history)\b|clipboard|"
+    # Tamil, plain substrings (word boundaries are unreliable next to Tamil vowel signs): password, secret, bank,
+    # salary, medical, credit card, card number, passport, Aadhaar, my files, my phone number, my address.
+    r"கடவுச்சொல்|ரகசிய|வங்கி|சம்பளம்|மருத்துவ|கடன் அட்டை|அட்டை எண்|கிரெடிட் கார்டு|பாஸ்போர்ட்|ஆதார்|"
+    r"என் கோப்பு|என் முகவரி|தொலைபேசி எண்|கைபேசி எண்", re.I)
 WEB_SEARCH = re.compile(r"^\s*(?:please\s+)?(?:search(?: the web)?(?: for)?|look up|google)\b", re.I)
 
 
@@ -85,6 +95,10 @@ def choose_brain(prompt, groups, matched, settings, last_brain=None):
     last_brain: the brain of the previous exchange in the current conversation. A conversational follow-up
     (no tool keywords) after a local exchange stays local, because only the local brain may see that history.
     """
+    from . import model_choice
+
+    if model_choice.local_choice_pinned(settings):
+        return "local", groups  # the owner's explicit local community/imported model keeps every request (F7)
     if cloud_for_all(settings):
         return "cloud", groups
     if not cloud_ready(settings) or PRIVATE_HINTS.search(prompt):
@@ -399,6 +413,14 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         # owner's normal brain choice and its privacy guard (2026-12-01: the local model couldn't finish screen tasks
         # like picking a Chrome profile; the owner turned the cloud brain on and asked Jarvis to do everything).
         brain = "local"
+    if brain == "cloud" and not deep:
+        from . import model_choice
+
+        if model_choice.local_choice_pinned(settings):
+            # The owner picked a community/imported local model on purpose: it keeps the request, even when the cloud
+            # brain is on (and even for cloud_scope "all": two explicit choices, the one that keeps data here wins).
+            # The way back to the cloud is clearing that choice in AI Hub > Community models.
+            brain = "local"
     if brain == "cloud" and strict_local.enabled(settings):
         strict_local.audit_block("cloud_brain", cloud_choice(settings)[0])
         brain = "local"  # strict local-only mode: the request stays on this PC's brain

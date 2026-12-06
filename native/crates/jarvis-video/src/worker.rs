@@ -21,11 +21,11 @@ use jarvis_common::write_message;
 
 use crate::encoder::{self, Encoder, EncoderConfig, RateControl};
 use crate::gpu::{Acquired, Gpu, Pipeline};
-use crate::logic::{codec_string, decide, json_string, parse_annexb, parse_request, profile, read_line_capped, Decision, Profile, Request, Schedule, MAX_LINE};
+use crate::logic::{codec_string, decide, json_string, parse_annexb, parse_request, profile, read_line_capped, Decision, Profile, Request, Schedule, MAX_ENCODED_BYTES, MAX_LINE};
 use crate::monitor::{self, MonitorInfo};
 
 /// The parent refuses payloads over 20 MB (`video_stream.VideoSession._next`).
-const PARENT_MAX_PAYLOAD: usize = 20_000_000;
+const PARENT_MAX_PAYLOAD: usize = MAX_ENCODED_BYTES;
 /// No request for this long: the parent is gone or stuck, exit.
 const IDLE_EXIT: Duration = Duration::from_secs(30);
 /// One request taking longer than this is a hang: exit (the parent kills it after 8 s anyway).

@@ -25,7 +25,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from . import community_catalog, model_catalog, models, state
+from . import community_catalog, model_catalog, models, record_seal, state
 
 KINDS = ("gguf", "ollama", "endpoint")
 MIN_BYTES = 1 << 20
@@ -63,11 +63,14 @@ def _path():
     return state.ROOT / _FILE
 
 
-def _read():
-    try:
-        saved = json.loads(_path().read_text(encoding="utf-8"))
-    except (FileNotFoundError, ValueError, UnicodeError):
-        return {}
+_SEAL = record_seal.Seal("model-imports-seal", "jarvis model-imports.json v1")
+
+
+def _load():
+    return _SEAL.load(_path())
+
+
+def _clean(saved):
     items = saved.get("models") if isinstance(saved, dict) else None
     if not isinstance(items, dict):
         return {}
@@ -76,8 +79,44 @@ def _read():
             and isinstance(value.get("tag"), str)}
 
 
+def _read():
+    """The registry. A file that fails its integrity check (record_seal) lists nothing: an imported model is only known
+    to Jarvis through a verified record."""
+    return _clean(_load().data)
+
+
 def _write(items):
-    state.atomic_write(_path(), json.dumps({"schema": 1, "models": items}, ensure_ascii=False, allow_nan=False, indent=1))
+    try:
+        _SEAL.write(_path(), {"schema": 1, "models": items}, _load())
+    except record_seal.SealError as error:
+        raise ModelImportError(str(error)) from error
+
+
+def integrity() -> dict:
+    loaded = _load()
+    out = {"verified": loaded.verified, "state": loaded.state, "can_reconfirm": loaded.can_adopt}
+    if not loaded.verified:
+        out["message"] = ("The list of imported models could not be verified, so none is shown or can be chosen. "
+                          "Import them again" + (" or re-confirm the earlier list." if loaded.can_adopt else "."))
+    return out
+
+
+def adopt_unsigned(*, confirmed) -> dict:
+    """The owner re-confirms an import list saved before sealing existed (a `legacy` read only). Returns what was kept."""
+    if confirmed is not True:
+        raise ModelImportError("Confirm before re-confirming the earlier list.")
+    with _STORE_LOCK:
+        loaded = _load()
+        if not loaded.can_adopt:
+            raise ModelImportError("There is no earlier list of imported models to re-confirm.")
+        items = _clean(loaded.legacy_view())
+        try:
+            _SEAL.adopt(_path(), {"schema": 1, "models": items})
+        except record_seal.SealError as error:
+            raise ModelImportError(str(error)) from error
+        tags = sorted(value["tag"] for value in items.values())
+        state.audit("model_import", "reconfirmed_unsigned", {"models": tags})
+        return {"models": tags}
 
 
 def records() -> list[dict]:

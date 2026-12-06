@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/cw_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/companion_widget_bg" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+        <TextView android:id="@+id/cw_unread" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FF38BDF8" android:textSize="28sp" android:textStyle="bold" android:paddingEnd="10dp" />
+        <TextView android:id="@+id/cw_caption" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FFDCE2F6" android:textSize="14sp" android:maxLines="2" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/cw_b1" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="6dp"
+            android:background="@drawable/companion_widget_btn" android:gravity="center" android:textColor="#FF8ED5FF"
+            android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:paddingHorizontal="8dp" />
+        <TextView android:id="@+id/cw_b2" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="6dp"
+            android:background="@drawable/companion_widget_btn" android:gravity="center" android:textColor="#FF8ED5FF"
+            android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:paddingHorizontal="8dp" />
+        <TextView android:id="@+id/cw_b3" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1" android:layout_marginEnd="6dp"
+            android:background="@drawable/companion_widget_btn" android:gravity="center" android:textColor="#FF8ED5FF"
+            android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:paddingHorizontal="8dp" />
+        <TextView android:id="@+id/cw_b4" android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+            android:background="@drawable/companion_widget_btn" android:gravity="center" android:textColor="#FF8ED5FF"
+            android:textSize="13sp" android:maxLines="1" android:ellipsize="end" android:paddingHorizontal="8dp" />
+    </LinearLayout>
+</LinearLayout>

@@ -57,6 +57,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="jarvis-connect" android:host="pair" />
             </intent-filter>
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/companion_shortcuts" />
         </activity>
 
         <activity
@@ -82,6 +83,13 @@
             android:name=".SetupActivity"
             android:exported="false"
             android:label="Set up this phone" />
+
+        <!-- Jarvis Companion: opt-in and customization for the optional floating orb (explanation, then Android's
+             "Display over other apps" screen). Opened only from Settings or the orb. -->
+        <activity
+            android:name=".companion.ui.CompanionSetupActivity"
+            android:exported="false"
+            android:label="Floating orb" />
 
         <!-- Jarvis Connect C9: Copy / Stop on notifications from the PC; in the listener process, where ringing runs. -->
         <receiver
@@ -141,6 +149,11 @@
             android:name=".ActionReceiver"
             android:exported="false" />
 
+        <!-- Jarvis Companion: Mark read / Snooze buttons on its notifications (explicit, not exported). -->
+        <receiver
+            android:name=".companion.CompanionActionReceiver"
+            android:exported="false" />
+
         <!-- Phone control for the phone brain (PhoneControl.kt): the user turns it on in Settings → Accessibility.
              In the listener's process, where the brain runs. -->
         <service
@@ -156,5 +169,58 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/phone_control" />
         </service>
+
+        <!-- Jarvis Companion, outside-the-app access (companion/access). Share target, tile and widgets are DISABLED
+             until the user turns the companion on (CompanionAccess.sync); each also checks the opt-in itself. -->
+        <activity
+            android:name=".companion.access.AccessLaunchActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <activity
+            android:name=".companion.access.ShareAskActivity"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/companion_share_label"
+            android:theme="@android:style/Theme.DeviceDefault.Dialog.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name=".companion.access.JarvisTileService"
+            android:enabled="false"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_jarvis"
+            android:label="@string/companion_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="true" />
+        </service>
+        <receiver
+            android:name=".companion.access.JarvisWidgetSmall"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Jarvis (small)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/companion_widget_small_info" />
+        </receiver>
+        <receiver
+            android:name=".companion.access.JarvisWidgetWide"
+            android:enabled="false"
+            android:exported="false"
+            android:label="Jarvis (wide)">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/companion_widget_wide_info" />
+        </receiver>
     </application>
 </manifest>

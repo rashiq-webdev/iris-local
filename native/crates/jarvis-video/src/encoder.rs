@@ -3,6 +3,8 @@
 
 use std::mem::ManuallyDrop;
 
+use crate::logic::encoder_output_span;
+
 use windows::core::{Interface, GUID};
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11Texture2D};
 use windows::Win32::Media::MediaFoundation::*;
@@ -346,8 +348,15 @@ impl Encoder {
             let mut pointer = std::ptr::null_mut();
             let mut length = 0u32;
             buffer.Lock(&mut pointer, None, Some(&mut length)).map_err(|e| format!("output lock: {e}"))?;
-            out.extend_from_slice(std::slice::from_raw_parts(pointer, length as usize));
+            // Null and size are checked before anything is copied; every exit after a successful Lock unlocks first.
+            let span = encoder_output_span(pointer.is_null(), length, out.len());
+            if let Ok(count) = span {
+                if count > 0 {
+                    out.extend_from_slice(std::slice::from_raw_parts(pointer, count));
+                }
+            }
             buffer.Unlock().map_err(|e| format!("output unlock: {e}"))?;
+            span?;
             if self.output_sample.is_some() {
                 let _ = buffer.SetCurrentLength(0);
             }

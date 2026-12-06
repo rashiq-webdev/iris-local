@@ -406,6 +406,9 @@ def record(kind, share_id, rel, size, device, outcome):
         items = (items if isinstance(items, list) else [])[-199:] + [entry]
         HISTORY.parent.mkdir(parents=True, exist_ok=True)
         state.atomic_write(HISTORY, json.dumps(items))
+    from . import companion_sources
+
+    companion_sources.transfer(kind, size, device, outcome)  # the Companion feed (no-op while it is off)
 
 
 def history():
@@ -476,10 +479,10 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
         raise ValueError("That file is too big.")
     if digest and not re.fullmatch(r"[0-9a-fA-F]{64}", str(digest)):
         raise ValueError("The SHA-256 must be 64 hexadecimal characters.")
-    if shutil.disk_usage(folder).free < size + 200 * 1024 * 1024:
-        raise OSError("There isn't enough free space on that drive.")
     UPLOADS.mkdir(parents=True, exist_ok=True)
     mine = 0
+    drive = os.path.splitdrive(str(canon(folder)))[0].casefold()
+    promised = 0  # bytes the unfinished uploads (any device) still have to write on this drive (phase 6 review #8)
     wanted = {"share": share_id, "dir": "/".join(_clean_rel(rel_dir)), "name": name, "size": size,
               "sha256": (digest or "").lower()}
     for meta_file in UPLOADS.glob("*.json"):
@@ -487,6 +490,13 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        try:
+            part_path = Path(meta["part"])
+            if os.path.splitdrive(str(part_path))[0].casefold() == drive:
+                done = part_path.stat().st_size if part_path.exists() else 0
+                promised += max(0, int(meta.get("size", 0)) - done)
+        except (KeyError, TypeError, ValueError, OSError):
+            pass
         if meta.get("device") != device:
             continue
         if all(meta.get(key) == value for key, value in wanted.items()) and Path(meta["part"]).exists():
@@ -494,6 +504,10 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
         mine += 1
     if mine >= UNFINISHED_PER_DEVICE:
         raise OSError(f"{UNFINISHED_PER_DEVICE} uploads are already unfinished. Finish or cancel one first.")
+    # The free space must cover this upload AND what the other unfinished ones still owe, not just this one on its own: three
+    # 20 GiB uploads started one after another each passed a per-upload check against the same free space.
+    if shutil.disk_usage(folder).free < size + promised + 200 * 1024 * 1024:
+        raise OSError("There isn't enough free space on that drive (counting the uploads already in progress).")
     upload_id = secrets.token_hex(12)
     # Staged where finishing is a rename on the same drive, and outside OneDrive when possible (a growing file in a
     # synced folder would upload again and again): Jarvis's own folder if it is on that drive, else beside the target.

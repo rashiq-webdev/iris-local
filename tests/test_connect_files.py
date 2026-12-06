@@ -182,6 +182,22 @@ class UploadTests(Base):
         other = connect_files.start_upload(self.sid, "docs", "big.bin", 6, "", "dev2")   # not someone else's
         self.assertNotEqual(other["id"], first["id"])
 
+    def test_unfinished_uploads_count_against_free_space_across_devices(self):
+        """Phase 6 review #8: each upload was checked alone against the same free space, so several started one after another
+        could promise more than the drive has."""
+        gib = 1024 ** 3
+        usage = mock.Mock(free=10 * gib + 300 * 1024 * 1024)  # room for one 10 GiB upload plus the 200 MiB reserve, not two
+        with mock.patch.object(connect_files.shutil, "disk_usage", return_value=usage):
+            first = connect_files.start_upload(self.sid, "docs", "one.bin", 10 * gib, "", "dev1")
+            with self.assertRaises(OSError) as refused:  # another device, same drive: the first one's bytes are promised
+                connect_files.start_upload(self.sid, "docs", "two.bin", 10 * gib, "", "dev2")
+            self.assertIn("free space", str(refused.exception))
+            small = connect_files.start_upload(self.sid, "docs", "small.bin", 50 * 1024 * 1024, "", "dev2")  # still fits
+            connect_files.cancel_upload(first["id"], "dev1")
+            connect_files.cancel_upload(small["id"], "dev2")
+            again = connect_files.start_upload(self.sid, "docs", "two.bin", 10 * gib, "", "dev2")  # promised bytes released
+            self.assertTrue(again["id"])
+
     def test_staging_stays_out_of_synced_folders(self):
         started = connect_files.start_upload(self.sid, "docs", "s.bin", 3, "", "dev1")
         meta = connect_files._load_meta(started["id"])  # noqa: SLF001

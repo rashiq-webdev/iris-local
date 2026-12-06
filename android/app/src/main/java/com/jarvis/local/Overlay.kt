@@ -73,6 +73,7 @@ class Overlay(
      */
     fun show(you: String? = null, status: String? = null, reply: String? = null, working: Boolean = true,
              hideAfterMs: Long = 0, fresh: Boolean = false) {
+        com.jarvis.local.companion.ui.CompanionSignalHub.shared.onShow(you, status, reply, working)  // the optional orb mirrors the card's state
         main.post {
             if (fresh) dismissed = false
             if (dismissed) return@post
@@ -93,6 +94,10 @@ class Overlay(
      * Deny buttons; `onAnswer` gets the tap. summary = null removes the question (answered or expired elsewhere).
      */
     fun approval(summary: String?, onAnswer: (Boolean) -> Unit = {}) {
+        // One shared, answer-once wrapper: the card's buttons and the optional orb answer the same question at most once.
+        val answer = com.jarvis.local.companion.ui.CompanionSignalHub.shared.onApproval(summary, onAnswer) {
+            main.post { approvalAnswer = null; if (root != null) approvalBox.visibility = View.GONE }
+        }
         main.post {
             if (summary == null) {
                 approvalAnswer = null
@@ -101,7 +106,7 @@ class Overlay(
             }
             dismissed = false  // a question always shows, even after ✕
             if (!allowed() || (root == null && !create())) return@post
-            approvalAnswer = onAnswer
+            approvalAnswer = answer
             approvalText.text = summary
             if (approvalBox.visibility != View.VISIBLE) {
                 approvalBox.visibility = View.VISIBLE
@@ -121,11 +126,13 @@ class Overlay(
 
     /** Jarvis is speaking: the bars move with the voice and Stop is shown. */
     fun speaking(on: Boolean) {
+        com.jarvis.local.companion.ui.CompanionSignalHub.shared.onSpeaking(on)
         main.post { speaking = on; if (root != null) refreshState() }
     }
 
     /** Microphone loudness (0..1) while the user talks: the bars follow it. */
     fun level(value: Float) {
+        com.jarvis.local.companion.ui.CompanionSignalHub.shared.onLevel(value)
         main.post { if (root != null) bars.input = value }
     }
 
@@ -294,6 +301,7 @@ class Overlay(
     }
 
     private fun removeNow() {
+        com.jarvis.local.companion.ui.CompanionSignalHub.shared.onHide()
         main.removeCallbacks(hideTask)
         val view = root ?: return
         root = null

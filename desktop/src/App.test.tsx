@@ -70,7 +70,7 @@ describe("the app shell", () => {
   it("opens every section", async () => {
     await start();
     for (const label of ["Overview", "Chat", "AI Hub", "Tasks", "Developer", "Memory", "My devices", "Files",
-      "Notifications", "Phone screen", "Security", "Settings"]) {
+      "Notifications", "Companion", "Phone screen", "Security", "Settings"]) {
       go(label);
       await act(async () => undefined);
       expect(screen.getByRole("button", { name: label }).getAttribute("aria-current")).toBe("page");

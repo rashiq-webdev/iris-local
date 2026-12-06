@@ -28,7 +28,7 @@ async def control(request):
         return web.denied()
     from jarvis_core import tools_system
 
-    data = await request.json()
+    data = await web.json_body(request)
     action = data.get("action")
     # Emergency stop wins (v2 M1/M8), cloud scope "all" needs consent: jarvis_core/permissions.py (v2 3.3).
     refused = await web.check(request, "control")

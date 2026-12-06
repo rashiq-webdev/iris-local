@@ -32,12 +32,12 @@ by grep, the existing doc says 72).
 | 1 | Low | A frame captured while the emergency stop was pressed was still sent to the phone (`screen.py`) | Fixed, tested |
 | 2 | Low | A worker header of valid JSON but the wrong shape (array, `size` null/list/text) raised `AttributeError`/`TypeError` out of `VideoSession._next`, past the `EOFError` handling that drives the native-to-Python fallback | Fixed, tested |
 | 3 | Info (doc) | `SECURITY_REVIEW.md:92-94` says the Python server ends streams on Privacy Mode; the code does not, by design | Fixed in SECURITY_REVIEW.md |
-| 4 | Low (by design) | Screen viewing has no PC-side consent indicator; the microphone and camera do | Open, residual |
+| 4 | Low (by design) | Screen viewing has no PC-side consent indicator; the microphone and camera do | OPEN: owner decision pending (not built, by instruction) |
 | 5 | Info | Without `--identify-output` both workers fall back to monitor 0 for a missing index | Open, scoped by design |
-| 6 | Low | Native exe integrity check: skipped when no `.sha256` sidecar, checked once per process, sidecar sits beside the exe | Open, residual |
-| 7 | Info | Unsafe-code notes (null check, unbounded copy before cap, probe tool helpers) | Open, no change |
-| 8 | Info | Unbounded `video-worker.log` append | Open |
-| 9 | Info | Privacy Mode heartbeat is not sent by the extended-display branch | Open, not shown to be reachable |
+| 6 | Low | Native exe integrity check: skipped when no `.sha256` sidecar, checked once per process, sidecar sits beside the exe | CLOSED for the video worker (branch sec-models-native); residual below |
+| 7 | Info | Unsafe-code notes (null check, unbounded copy before cap, probe tool helpers) | Null check, cap-before-copy and probe checked arithmetic FIXED and tested; the rest stays as noted |
+| 8 | Info | Unbounded `video-worker.log` append | FIXED (rotation), tested |
+| 9 | Info | Privacy Mode heartbeat is not sent by the extended-display branch | DOCUMENTED, not changed (see below) |
 
 No Critical, High or Medium finding. Nothing found that lets a hostile stdin line, a hostile worker header or a hostile
 pointer shape corrupt memory or capture another monitor than the one authorised.
@@ -147,6 +147,37 @@ loss and fallback line is appended for the life of the install. Content is devic
 `screen_video` calls `privacy_mode.heartbeat` only when the session is not extended (`screen.py:416-421`). If a viewer
 streams an extended session while Privacy Mode is on, the watchdog would end Privacy Mode after 30 s (the safe direction).
 Whether the two modes can run together was not verified.
+
+## Closure of the open items (branch sec-models-native, 2026-12-06)
+
+- Item 6 (exe integrity), `jarvis_core/video_stream.py`: in the installed layout (the exe sits in a folder named `bin`)
+  a missing `.sha256` sidecar now refuses the native engine; `choose_engine` falls back to Python and the visible reason
+  reads "the native video worker has no checksum file next to it, so it is not trusted" (a mismatch says "does not match
+  its checksum"). The development build (`native/target/release`) still works with no sidecar and is checked only by its
+  capability probe. The verdict is cached per exe together with the size and modified time of the exe and its sidecar, so
+  a file replaced between sessions is hashed and probed again at the next session start instead of once per process.
+  `scripts/stage_payload.py` already writes the sidecar when `JARVIS_STAGE_NATIVE=1`, so a correctly built installer is not
+  affected; an installer built by hand without the sidecar now runs the Python worker. Residual: the sidecar still sits
+  beside the exe (anyone who can replace the exe can replace the sidecar, so this catches damage and a swapped exe, not an
+  attacker with write access to `bin`), and a swap that keeps size and modified time identical is not seen until restart.
+  The audio worker (`audio_stream.py`) has the same older rule and was NOT changed (outside this review's video scope).
+  Tests: `NativeExeIntegrity` in `tests/test_phase6_close_findings.py`.
+- Item 7: (b) `encoder.rs` checks the pointer for null after `Lock` and (c) applies the 20 MB cap
+  (`logic::MAX_ENCODED_BYTES`, the same value as the worker's `PARENT_MAX_PAYLOAD`) with a checked running total BEFORE the
+  copy, unlocking the buffer on every path (`logic::encoder_output_span`, unit test
+  `encoder_output_is_bounded_before_it_is_copied`). (f) `jarvis-gpu-probe` `read_back`/`upload` call `copy_fits`
+  (checked multiplication, buffer length and row pitch) before any pointer arithmetic and unmap on refusal (test
+  `copies_are_checked_before_any_pointer_arithmetic`). The Lock/Map paths themselves need a real MFT or GPU and are not
+  driven by a test; the pure size check is.
+- Item 8: `video-worker.log` is rotated before a session opens it once it passes 1 MiB, keeping `.1`-`.3` (oldest dropped).
+  A rename that fails (another live session holds the file open) is swallowed and the log just grows until the next try.
+  Test: `WorkerLogRotation`.
+- Item 9: not changed. A heartbeat from the extended branch would extend Privacy Mode's life while a viewer watches a
+  different screen, and whether the two modes can coexist was never verified, so adding it could keep Privacy Mode on longer
+  than intended. The current behaviour errs toward ending Privacy Mode (30 s watchdog), the safe direction.
+- Item 4 stays an owner decision; no indicator was built.
+- Tests run: `cargo test --offline -p jarvis-video -p jarvis-gpu-probe -p jarvis-common -p jarvis-capture` all pass (the
+  `jarvis-audio` crate does not build on this PC because `cmake` is missing for libopus; it was not touched).
 
 ## Positive checks (verified in code and tests)
 

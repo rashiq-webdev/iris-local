@@ -9,6 +9,11 @@ Two kinds of request reach Jarvis:
    before doing anything. ROUTES lists every POST route of the server; a test fails if a route is missing from it,
    or if an action route doesn't go through `authorize`, so a new route can't skip the check.
 
+A rule that reads the request body fails CLOSED: a missing or unreadable key never selects the weaker branch (no
+confirmation, not this PC only, allowed while paused). "Allowed while paused" and "no confirmation needed" are decided by an
+explicit value (`is False`, `== "cancel"`), never by "anything but the risky value". web.check refuses a body it cannot read
+as a JSON object (415 / 413 / 400) before any rule runs. tests/test_body_authorization.py enforces this for every rule.
+
 Rules for a direct action (all enforced here, audited with the caller):
 - paused: during an emergency stop only actions that stop Jarvis or take permissions away go ahead;
 - safe mode: actions that drive the PC or coding agents are refused;
@@ -33,6 +38,12 @@ class Rule:
     this_pc_only: bool | Callable[[dict], bool] = False
     capability: str | Callable[[dict], str | None] | None = None  # the device grant this action uses
 
+    def reads_data(self):
+        """Whether the rule looks at the request (a function of it, or a confirmation, which is read from it)."""
+        return any(callable(value) or (name == "confirm" and value) for name, value in
+                   (("confirm", self.confirm), ("while_paused", self.while_paused), ("this_pc_only", self.this_pc_only),
+                    ("capability", self.capability)))
+
     def needs_capability(self, data):
         return self.capability(data) if callable(self.capability) else self.capability
 
@@ -51,6 +62,7 @@ class Caller:
     channel: str = "web"          # "desktop" (Jarvis Desktop), "phone" (paired app), "web" (HUD / call page)
     device: str = ""              # the paired device id, when there is one
     this_pc: bool = False         # the request comes from this PC itself (not Tailscale, not another machine)
+    unpaired: bool = False        # sent a device key that names no paired device: every action is refused
 
 
 def _control_capability(data):
@@ -88,11 +100,11 @@ ACTIONS = {
     "control": Rule(confirm=lambda data: data.get("action") == "scope_set" and data.get("scope") == "all",
                     while_paused=_control_paused, capability=_control_capability),
     "task.cancel": Rule(while_paused=True),
-    "task.answer": Rule(while_paused=lambda data: data.get("allow") is not True, capability="assistant"),
+    "task.answer": Rule(while_paused=lambda data: data.get("allow") is False, capability="assistant"),
     # Settings: only from this PC; widening access waits for Resume
     "settings.mode": Rule(confirm=lambda data: data.get("mode") == "advanced", this_pc_only=True,
                           while_paused=lambda data: data.get("mode") == "safe"),
-    "settings.grants": Rule(this_pc_only=True, while_paused=lambda data: not data.get("adds")),
+    "settings.grants": Rule(this_pc_only=True, while_paused=lambda data: data.get("adds") is False),
     # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): turning it ON only reduces what Jarvis can do, so this PC
     # or a paired phone with the assistant grant may, even while paused. Turning it OFF: this PC only, confirmed,
     # and not while paused.
@@ -142,7 +154,7 @@ ACTIONS = {
     # Choosing which model each brain profile uses, and which profile is active: this PC only, never in safe mode.
     # (It never grants tools: that stays with models.trust.)
     "models.brains": Rule(this_pc_only=True, in_safe_mode=False),
-    "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") in ("grant", "grant_read_only"),
+    "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") in ("grant", "grant_read_only", "reconfirm_unsigned"),
                          in_safe_mode=False, while_paused=lambda data: data.get("action") == "revoke"),
     # Setting up or removing Jarvis Live (downloads the LiveKit server and Python packages): this PC only, confirmed,
     # never in safe mode. Cancelling is always allowed.
@@ -159,10 +171,10 @@ ACTIONS = {
     "connect.mic.listen": Rule(in_safe_mode=False, capability="pc_mic"),
     # The PC's camera on a phone: its own grant (off by default) and a PC-side switch; never in safe mode.
     "connect.cam.listen": Rule(in_safe_mode=False, capability="pc_cam"),
-    "connect.cam.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is not True),
+    "connect.cam.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     # Talk through this PC: the phone's voice on the PC's speakers; its own grant, off by default.
     "connect.speak": Rule(in_safe_mode=False, capability="pc_speak"),
-    "connect.mic.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is not True),
+    "connect.mic.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     # Talking to Jarvis uses the same device grant as /turn and /api/v1/chat/stream.
     "live.session": Rule(capability="assistant"),
     "connect.audio.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
@@ -182,18 +194,30 @@ ACTIONS = {
     "voice.lock": Rule(while_paused=lambda data: data.get("action") == "on", capability="assistant"),
     # The owner's settings for a paired device (Jarvis Connect C1): only from this PC; while paused, grants can only
     # be taken away.
-    "connect.device": Rule(this_pc_only=True, while_paused=lambda data: not data.get("adds")),
+    "connect.device": Rule(this_pc_only=True, while_paused=lambda data: data.get("adds") is False),
     # Memory, preferences, reminders
     "memory.forget": Rule(confirm=True, while_paused=True),
     # Chat history (jarvis_core/chat_sessions.py): carrying on an old chat needs the assistant grant; deleting is this PC only
     # (deleting everything also confirmed), also while paused.
     "chat.resume": Rule(capability="assistant"),
     "chat.delete": Rule(this_pc_only=True, confirm=lambda data: data.get("all") is True, while_paused=True),
+    # Jarvis Companion personalization (jarvis_server/companion_personal.py, docs/companion/PERSONALIZATION.md). A phone acts only on
+    # its OWN data (the route enforces whose it is); this PC may manage any device. The on/off switch is this PC only; turning it
+    # off is also allowed during an emergency stop. Deleting memory works while paused; the delete of everything is confirmed.
+    "companion.feature": Rule(this_pc_only=True, while_paused=lambda data: data.get("on") is False),
+    "companion.prefs": Rule(capability="assistant"),
+    "companion.memory": Rule(capability="assistant"),
+    "companion.memory.delete": Rule(capability="assistant", while_paused=True,
+                                    confirm=lambda data: data.get("all") is True or data.get("everything") is True),
+    "companion.rules": Rule(capability="assistant", while_paused=lambda data: data.get("action") == "remove"),
+    "companion.briefing": Rule(capability="assistant"),
+    "companion.history.clear": Rule(this_pc_only=True, while_paused=True),
     "memory.folders": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     "preferences.set": Rule(),
     "preferences.forget": Rule(while_paused=True),
-    "preferences.enabled": Rule(while_paused=lambda data: data.get("on") is not True),
+    "preferences.enabled": Rule(while_paused=lambda data: data.get("on") is False),
     "reminders.add": Rule(),
+    "companion.clear": Rule(this_pc_only=True, while_paused=True),  # the Windows dashboard empties the Companion feed
     "reminders.change": Rule(while_paused=lambda data: data.get("action") in ("delete", "pause")),
     "watches.delete": Rule(while_paused=True),
     "phone.wake_samples": Rule(capability="assistant"),
@@ -207,7 +231,7 @@ ACTIONS = {
     "connect.lan": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     # Privacy Mode (C4): the device's "privacy" grant; turning it on is confirmed on the screen; while paused only off
     "privacy.set": Rule(confirm=lambda data: data.get("on") is True, capability="privacy",
-                        while_paused=lambda data: data.get("on") is not True),
+                        while_paused=lambda data: data.get("on") is False),
     # Shared folders (C5): only the owner at the PC shares; a device writes with its files.write grant; deleting and
     # replacing are confirmed; while paused nothing is written and folders can only be unshared
     "files.share": Rule(this_pc_only=True, while_paused=lambda data: data.get("op") == "remove"),
@@ -225,7 +249,7 @@ ACTIONS = {
     "connect.calls": Rule(this_pc_only=True, confirm=lambda data: data.get("kind") == "dial",
                           while_paused=lambda data: data.get("kind") in ("decline", "hangup")),
     "device.calls": Rule(capability="calls", while_paused=True),  # the phone reporting its call state
-    "connect.clipboard": Rule(this_pc_only=True, while_paused=lambda data: data.get("on") is not True),
+    "connect.clipboard": Rule(this_pc_only=True, while_paused=lambda data: data.get("on") is False),
     "files.write": Rule(capability="files.write",
                         confirm=lambda data: data.get("op") == "delete" or data.get("conflict") == "replace"),
 }
@@ -245,6 +269,10 @@ ROUTES = {
     "/api/v1/chat/stream": "assistant",
     "/api/v1/chat/sessions/{session_id}/resume": "chat.resume", "/api/v1/chat/sessions/{session_id}/delete": "chat.delete",
     "/api/v1/chat/sessions/delete-all": "chat.delete",
+    "/api/v1/companion/personal/feature": "companion.feature", "/api/v1/companion/prefs": "companion.prefs",
+    "/api/v1/companion/memory/edit": "companion.memory", "/api/v1/companion/memory/delete": "companion.memory.delete",
+    "/api/v1/companion/rules": "companion.rules", "/api/v1/companion/briefing/preview": "companion.briefing",
+    "/api/v1/companion/personal/history/clear": "companion.history.clear",
     "/hangup": "read",  # ends the phone audio only; changes nothing on the server
     "/api/v1/control": "control", "/control": "control",
     "/api/v1/agents/answer": "agent.answer", "/claude/approve": "agent.answer",
@@ -301,6 +329,8 @@ ROUTES = {
     "/api/v1/connect/clipboard/pc": "clipboard.write", "/api/v1/connect/clipboard": "connect.clipboard",
     "/api/v1/connect/continuity/send": "connect.continuity", "/api/v1/connect/continuity/pc": "continuity.pc",
     "/api/v1/connect/calls": "connect.calls", "/app/calls": "device.calls",
+    "/api/v1/companion/events/read": "assistant", "/api/v1/companion/events/snooze": "assistant",
+    "/api/v1/companion/events/dismiss": "assistant", "/api/v1/companion/events/clear": "companion.clear",
 }
 
 CODE_ACTIONS_LABEL = "Safe mode is on: Jarvis doesn't control the PC or message coding agents. Change the mode at the PC."
@@ -315,7 +345,9 @@ def authorize(action, data=None, caller=None, *, quiet=False):
     caller = caller or Caller()
     reason = None
     capability = rule.needs_capability(data)
-    if rule.needs_this_pc(data) and not caller.this_pc:
+    if caller.unpaired:  # a device key that resolves to no paired device (removed, never paired): never an empty device id
+        reason = ("This device isn't paired with Jarvis any more.", 403)
+    elif rule.needs_this_pc(data) and not caller.this_pc:
         reason = ("This setting can only be changed on the PC itself (Jarvis Desktop or the HUD there).", 403)
     elif capability and caller.device and not _granted(caller.device, capability):
         reason = (f"This device isn't allowed to: {_label(capability)}. Change it in Jarvis Desktop > Devices.", 403)

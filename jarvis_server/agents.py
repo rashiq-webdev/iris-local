@@ -22,7 +22,7 @@ async def codex_send(request):
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     from jarvis_core import codex_status, sessions
 
-    data = await request.json()
+    data = await web.json_body(request)
     refused = await web.check(request, "codex.send")
     if refused:
         return refused
@@ -58,7 +58,7 @@ async def claude_approve(request):
     refused = await web.check(request, "agent.answer")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     request_id = str(data.get("id", ""))
     if not re.fullmatch(r"[0-9a-f]{32}", request_id):
         return JSONResponse({"error": "Bad request."}, status_code=400)
@@ -113,7 +113,7 @@ async def claude_send(request):
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     from jarvis_core import tools_misc
 
-    data = await request.json()
+    data = await web.json_body(request)
     refused = await web.check(request, "claude.send")
     if refused:
         return refused
@@ -146,7 +146,7 @@ async def claude_start(request):
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
     from jarvis_core import tools_misc
 
-    data = await request.json()
+    data = await web.json_body(request)
     refused = await web.check(request, "claude.start")
     if refused:
         return refused

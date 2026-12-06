@@ -22,7 +22,7 @@ async def push_subscribe(request):
         return web.denied()
     import jarvis_push
 
-    data = await request.json()
+    data = await web.json_body(request)
     try:
         return JSONResponse(jarvis_push.subscribe(data.get("subscription") or {}, str(data.get("label", ""))))
     except ValueError as error:
@@ -34,7 +34,7 @@ async def push_unsubscribe(request):
         return web.denied()
     import jarvis_push
 
-    data = await request.json()
+    data = await web.json_body(request)
     return JSONResponse(jarvis_push.unsubscribe(str(data.get("endpoint", ""))))
 
 
@@ -43,7 +43,7 @@ async def push_settings(request):
         return web.denied()
     import jarvis_push
 
-    data = await request.json()
+    data = await web.json_body(request)
     return JSONResponse({"triggers": jarvis_push.set_triggers(data.get("triggers") or {})})
 
 

@@ -59,6 +59,34 @@ def real_data_paths(real_root):
     return found
 
 
+class FakeSealKeys:
+    """In-memory stand-in for the Credential Manager entries that protect the trust records (record_seal). A test must
+    never create or read the owner's real "-seal" credentials; every other secret name still reads through."""
+
+    def __init__(self):
+        from jarvis_core import secret_store
+
+        self.values = {}
+        self._real_get = secret_store.get_secret
+
+    def get(self, name):
+        return self.values.get(name) if name.endswith("-seal") else self._real_get(name)
+
+    def set(self, name, value):
+        if not name.endswith("-seal"):
+            raise AssertionError("a test tried to write a real secret: " + name)
+        self.values[name] = value
+
+    def delete(self, name):
+        return self.values.pop(name, None) is not None
+
+    def patches(self):
+        from jarvis_core import secret_store
+
+        return [mock.patch.object(secret_store, "get_secret", self.get), mock.patch.object(secret_store, "set_secret", self.set),
+                mock.patch.object(secret_store, "delete_secret", self.delete)]
+
+
 class IsolatedState(unittest.TestCase):
     REAL_ROOT = state.ROOT
 
@@ -77,6 +105,8 @@ class IsolatedState(unittest.TestCase):
                    # Brain profiles never probe the real PC or the real Ollama from a test (they have their own tests).
                    mock.patch("jarvis_core.brain_profiles.pc_fits_balanced", return_value=True),
                    mock.patch("jarvis_core.brain_profiles._installed_or_none", return_value=None)]
+        self.seal_keys = FakeSealKeys()
+        patches.extend(self.seal_keys.patches())
         real = Path(self.REAL_ROOT)
         for module, attr, value in real_data_paths(real):  # the rest of the real data folder, moved too
             if not (module is state and attr in ("ROOT", "SETTINGS", "AUDIT")):
@@ -543,7 +573,7 @@ class HardeningTests(IsolatedState):
         from jarvis_core import app_devices
 
         flag = self.root / "auto-sign-in"
-        with mock.patch.object(server, "AUTO_SIGN_IN", flag), mock.patch.object(app_devices, "check", return_value=True):
+        with mock.patch.object(server, "AUTO_SIGN_IN", flag), mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True):
             client = TestClient(server.build_app())
             self.assertFalse(client.get("/live", headers={"X-Jarvis-Device": "p"}).json()["auto_sign_in"])
             flag.write_text("alex", encoding="utf-8")
@@ -574,7 +604,7 @@ class HardeningTests(IsolatedState):
                 fast_took = time.monotonic() - started
                 return (await slow).status_code, fast.status_code, fast_took
 
-        with mock.patch.object(app_devices, "check", return_value=True), \
+        with mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True), \
                 mock.patch.object(tools_misc, "claude_code_sessions", side_effect=slow_sessions):
             live_code, status_code, took = asyncio.run(both())
         self.assertEqual((live_code, status_code), (200, 200))
@@ -1637,7 +1667,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
                   {"decision": "deny", "message": "not now"},
                   lambda decision: decision["choice"] == "deny" and decision["message"] == "not now")]
         with mock.patch.object(server, "APPROVALS", approvals), \
-                mock.patch.object(app_devices, "check", return_value=True), \
+                mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True), \
                 mock.patch.object(agent_prompts, "answer_on_screen",
                                   side_effect=lambda record, decision: calls.append((record, decision)) or {"ok": True}):
             client = TestClient(server.build_app())
@@ -1675,7 +1705,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
         self.assertEqual(tools_terminal._running, set())
         self.assertTrue(state.paused())
 
-        with mock.patch.object(app_devices, "check", return_value=True), \
+        with mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True), \
                 mock.patch.object(unlock, "accounts", return_value=["sam"]), \
                 mock.patch.object(unlock, "request_unlock", side_effect=AssertionError("unlock ran while paused")), \
                 mock.patch.object(unlock, "request_switch", side_effect=AssertionError("switch ran while paused")):
@@ -1754,7 +1784,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
 
         self.assertEqual(remote_screen.pack({"a": 1}, b"xy")[:4], (7).to_bytes(4, "big"))
         shots = iter([picture, changed] + [changed] * 1000)
-        with mock.patch.object(app_devices, "check", return_value=True), \
+        with mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True), \
                 mock.patch.object(server, "pc_locked", return_value=False), \
                 mock.patch.object(remote_screen, "shot", side_effect=lambda: next(shots)):
             client = TestClient(server.build_app())
@@ -1778,7 +1808,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
 
         body = {"model": "claude-haiku-5-5", "max_tokens": 10, "messages": [{"role": "user", "content": "hi"}]}
         self.assertEqual(TestClient(server.build_app()).post("/brain/v1/messages", json=body).status_code, 401)
-        with mock.patch.object(app_devices, "check", return_value=True):
+        with mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True):
             client = TestClient(server.build_app())
             for bad in ({**body, "model": "claude-fable-5-2"}, {**body, "stream": True}):
                 reply = client.post("/brain/v1/messages", json=bad, headers={"X-Jarvis-Device": "phone"})
@@ -1795,7 +1825,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
             with mock.patch.object(app_devices, "check", return_value=False):
                 reply = TestClient(server.build_app()).post("/app/google-key", headers={"X-Jarvis-Device": "stolen"})
                 self.assertEqual(reply.status_code, 401)  # an unknown device key
-            with mock.patch.object(app_devices, "check", return_value=True):
+            with mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True):
                 reply = TestClient(server.build_app()).post("/app/google-key", headers={"X-Jarvis-Device": "phone"})
                 self.assertEqual((reply.status_code, reply.json()), (200, {"key": "test-google-key"}))
 
@@ -2105,7 +2135,7 @@ class CloudBrainGuardTests(IsolatedState):
         from jarvis_core import app_devices, conversation, runtime
 
         conversation.add("my bank pin is 4321", "Noted.", [], "local", "phone")
-        with mock.patch.object(app_devices, "check", return_value=True), \
+        with mock.patch.object(app_devices, "check", return_value=True), mock.patch.object(app_devices, "device", return_value={"id": "dev1", "name": "Pixel"}), mock.patch.object(app_devices, "allowed", return_value=True), \
                 mock.patch("jarvis_core.secret_store.has_secret", lambda name: True):
             state.save_settings({"cloud_brain": True, "cloud_provider": "claude"})
             client = TestClient(server.build_app())

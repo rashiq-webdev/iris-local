@@ -27,11 +27,12 @@ async def audio_settings(request):
     if "json" not in request.headers.get("content-type", ""):
         return JSONResponse({"error": "Send JSON."}, status_code=415)
     try:
-        data = json.loads(await web.read_limited(request, 512))
+        await web.read_limited(request, 512)
+        data = await web.json_body(request, 512)
     except web.BodyTooLarge:
         return JSONResponse({"error": "Request too large."}, status_code=413)
-    except ValueError:
-        data = None
+    except web.BodyError as error:
+        return JSONResponse({"error": str(error)}, status_code=error.status)
     if not isinstance(data, dict) or type(data.get("enabled")) is not bool:
         return JSONResponse({"error": "Send enabled as true or false."}, status_code=400)
     await asyncio.to_thread(state.save_settings, {"connect_pc_audio": data["enabled"]})

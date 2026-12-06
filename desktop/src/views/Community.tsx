@@ -259,6 +259,8 @@ export default function Community({ client, poll }: Props) {
   return <div className="community">
     <Banner />
     {loadError && <div className="hub-card hub-error" role="alert">{loadError}</div>}
+    {[data.trust_record, data.imports_record].map((record, index) => record && !record.verified && record.message
+      ? <p key={index} className="hub-error community-alert" role="alert">{record.message}</p> : null)}
     {downloading && download && <section className="hub-card" aria-label="Community download">
       <div className="hub-between"><strong>{dlItem?.name ?? download.name ?? download.model}</strong>
         <code>{number.format(download.percent ?? 0)}%</code></div>

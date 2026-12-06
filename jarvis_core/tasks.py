@@ -211,6 +211,9 @@ class Engine:
         self.handlers[kind] = handler
 
     def _notify(self, task_id, kind, data):
+        from . import companion_sources
+
+        companion_sources.task_event(task_id, kind)  # the Companion feed (no-op while it is off)
         for listener in list(self.listeners):
             try:
                 listener(task_id, kind, data)

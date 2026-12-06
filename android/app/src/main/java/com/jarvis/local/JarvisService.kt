@@ -154,6 +154,72 @@ class JarvisService : Service() {
 
     /** The phone's calls to the PC (PcClient). */
     private val pc by lazy { PcClient({ Jarvis.deviceKey(this) }) }
+
+    // ------------------------------------------------------------------ Jarvis Companion orb (optional, off by default)
+    @Volatile private var companionOrb: com.jarvis.local.companion.ui.CompanionOverlayController? = null
+
+    /** The orb's controller: it only reads this service's state and calls the same paths the card and voice use. */
+    private fun companion(): com.jarvis.local.companion.ui.CompanionOverlayController =
+        companionOrb ?: synchronized(this) {
+            companionOrb ?: com.jarvis.local.companion.ui.CompanionOverlayController(
+                this, com.jarvis.local.companion.ui.CompanionSignalHub.shared,
+                com.jarvis.local.companion.ui.ServiceBridge(
+                    startVoice = { companionTalk() },
+                    sendText = { text -> askPhone(text) },
+                    stopAll = { cancelRequest() },
+                    pausePc = { pcPause() },
+                    destination = { text ->
+                        com.jarvis.local.companion.ui.DestinationRouter.route(
+                            PcRouting.isPcCommand(text), LocalOnly.isOn(this), LocalModel.downloaded(this))
+                    },
+                    openApp = { feature -> companionOpenApp(feature) },
+                    paired = { pc.paired },
+                    setMuted = { on -> muted = on; companionSilent(); updateStatus() },
+                    answerAgent = { id, decision, question, answer ->
+                        // Exactly what the notification buttons send: ActionReceiver (app process) calls /claude/approve.
+                        sendBroadcast(Intent(ActionReceiver.ANSWER).setClass(this, ActionReceiver::class.java)
+                            .putExtra("id", id).apply {
+                                if (decision != null) putExtra("decision", decision)
+                                else { putExtra("question", question); putExtra("answer", answer) }
+                            })
+                    },
+                ),
+                { config -> com.jarvis.local.companion.ui.CoreAdapters.shortcutSource(this, config) },
+                com.jarvis.local.companion.ui.CoreAdapters.updateSource(this),
+                com.jarvis.local.companion.ui.CompanionOverlayController.configFile(this),
+            ).also { companionOrb = it }
+        }
+
+    /** One conversation on the existing microphone loop (the same queue as the Talk action); the reason it can't, or null. */
+    private fun companionTalk(): String? = synchronized(talkRequested) {
+        val reason = talkBlockedReason()
+        if (reason != null) { logIgnoredTalk(reason); reason }
+        else if (!talkRequested.compareAndSet(false, true)) { logIgnoredTalk("already queued"); "already listening" }
+        else null
+    }
+
+    /** The PC's emergency stop (`/control pause`); the PC's own permission check decides. Never resumes. */
+    private fun pcPause(): Boolean {
+        val key = Jarvis.deviceKey(this) ?: return false
+        return try {
+            Jarvis.call("/control", "POST", JSONObject().put("action", "pause").toString().toByteArray(),
+                deviceKey = key, timeoutMs = 6_000).status in 200..299
+        } catch (_: Exception) { false }
+    }
+
+    /** Opens the Jarvis app (only from a tap on the orb; the overlay window exempts it from background-start limits). */
+    private fun companionOpenApp(feature: String?) {
+        try {
+            val intent = if (feature == "companion_settings") Intent(this, com.jarvis.local.companion.ui.CompanionSetupActivity::class.java)
+            else packageManager.getLaunchIntentForPackage(packageName)?.apply { feature?.let { putExtra("companion_feature", it) } }
+            intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { startActivity(it) }
+        } catch (error: Exception) { android.util.Log.w("JarvisCompanion", "open app failed", error) }
+    }
+
+    /** Muted / Battery Saver: the orb shows "Not listening". (The screen being off needs no orb.) */
+    private fun companionSilent() {
+        com.jarvis.local.companion.ui.CompanionSignalHub.shared.setSilent(ListenPolicy.pauseReason(muted, batterySaver, false))
+    }
     @Volatile private var replyCancelled = false
     @Volatile private var currentPlayer: MediaPlayer? = null
     @Volatile private var currentDone: Object? = null
@@ -591,8 +657,8 @@ class JarvisService : Service() {
                     overlay.speaking(false)
                 }
             }
-            MUTE -> muted = true
-            UNMUTE -> muted = false
+            MUTE -> { muted = true; companionSilent() }
+            UNMUTE -> { muted = false; companionSilent() }
             APP_OPEN -> appOpen = true
             APP_CLOSED -> { appOpen = false; pageMic = false }
             PAGE_MIC_ON -> pageMic = true
@@ -632,6 +698,8 @@ class JarvisService : Service() {
             powerSaveReceiverRegistered = true
             refreshBatterySaver()
             applyAwake()
+            companion().start()  // the optional orb: listens for its own settings; draws nothing unless enabled and allowed
+            companionSilent()
             work("jarvis-events") { eventsLoop() }
             // The on-phone model, when downloaded: loaded now (a few seconds) so the first command is quick.
             if (LocalModel.downloaded(this)) work("jarvis-model-load") { LocalModel.get(this).load() }
@@ -679,6 +747,7 @@ class JarvisService : Service() {
             micBlocked = false
             listenJob = work("jarvis-listen") { listenSafely() }
         }
+        if (running) companion().sync()  // re-check the overlay permission and the saved choice on every start command
         updateStatus()
         return START_STICKY
     }
@@ -687,6 +756,7 @@ class JarvisService : Service() {
         val enabled = getSystemService(PowerManager::class.java).isPowerSaveMode
         if (batterySaver != enabled) {
             batterySaver = enabled
+            companionSilent()
             updateStatus()
         }
     }
@@ -744,6 +814,7 @@ class JarvisService : Service() {
 
     private fun stopEverything() {
         overlay.hide()
+        companionOrb?.release(); companionOrb = null
         running = false
         unregisterPowerSaveReceiver()
         inputShare.stop()
@@ -753,6 +824,7 @@ class JarvisService : Service() {
     }
 
     override fun onDestroy() {
+        companionOrb?.release(); companionOrb = null
         running = false  // the loops check this between reads; then every job in the scope is cancelled
         unregisterPowerSaveReceiver()
         inputShare.stop()
@@ -1320,11 +1392,11 @@ class JarvisService : Service() {
         var since = -1L
         var backoff = 2_000L
         while (running) {
-            if (!pc.paired) { endFeedInput(); Thread.sleep(5_000); continue }
+            if (!pc.paired) { com.jarvis.local.companion.ui.CompanionSignalHub.shared.setPaired(false); endFeedInput(); Thread.sleep(5_000); continue }
             try {
                 val feed = pc.events(since) ?: throw IllegalStateException("no feed")
                 val received = SystemClock.elapsedRealtime()
-                if (feed.revoked) { endFeedInput(); Thread.sleep(30_000); continue }
+                if (feed.revoked) { com.jarvis.local.companion.ui.CompanionSignalHub.shared.setPaired(false); endFeedInput(); Thread.sleep(30_000); continue }
                 for (command in feed.commands) {
                     if (command.optString("type") == "input") {
                         try {
@@ -1350,13 +1422,20 @@ class JarvisService : Service() {
                 }
                 val waiting = feed.approvals.map { it.optString("id") }.toSet()
                 feed.approvals.filter { shownApprovals.add(it.optString("id")) }.forEach { approvalAlert(it) }
+                com.jarvis.local.companion.ui.CompanionSignalHub.shared.onAgentApprovals(com.jarvis.local.companion.ui.AgentApproval.parseAll(feed.approvals))
                 // Answered elsewhere (PC or the HUD): remove those notifications.
                 (shownApprovals - waiting).forEach { gone ->
                     getSystemService(NotificationManager::class.java).cancel(gone.hashCode()); shownApprovals.remove(gone)
                 }
+                // Jarvis Companion (optional, off by default): a change on the existing connection refreshes its events.
+                if (feed.latest != since || feed.alerts.isNotEmpty() || feed.approvals.isNotEmpty()) {
+                    try { com.jarvis.local.companion.CompanionHooks.onPcPing(this) } catch (_: Exception) { }
+                }
                 since = feed.latest
                 backoff = 2_000L
+                com.jarvis.local.companion.ui.CompanionSignalHub.shared.run { setPaired(true); setPcUnreachable(false) }
             } catch (_: Exception) {
+                com.jarvis.local.companion.ui.CompanionSignalHub.shared.setPcUnreachable(true)
                 endFeedInput()
                 Thread.sleep(backoff)
                 backoff = minOf(backoff * 2, 60_000L)

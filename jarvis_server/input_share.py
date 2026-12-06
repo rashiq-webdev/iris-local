@@ -295,7 +295,9 @@ async def start(request):
         return refused
     try:
         await web.read_limited(request, 1024)
-        data = await request.json()
+        data = await web.json_body(request)
+    except web.BodyError as error:  # not JSON (415), malformed or not an object (400): the shared reader's answer
+        return _error(str(error), error.status)
     except web.BodyTooLarge:
         return _error("Input-sharing request is too large.", 413)
     except ValueError:
@@ -350,7 +352,9 @@ async def ready(request):
         return _error("Use the paired Jarvis app.", 403)
     try:
         await web.read_limited(request, 1024)
-        data = await request.json()
+        data = await web.json_body(request)
+    except web.BodyError as error:  # not JSON (415), malformed or not an object (400): the shared reader's answer
+        return _error(str(error), error.status)
     except web.BodyTooLarge:
         return _error("Ready report is too large.", 413)
     except (ValueError, RecursionError):

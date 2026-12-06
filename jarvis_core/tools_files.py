@@ -42,11 +42,23 @@ EXECUTABLE_EXTENSIONS = {
 PROTECTED_DIRS = [Path(__file__).resolve().parents[1]]
 
 
+# Consent and trust records in the data folder (named files, not the folder: tools legitimately write the workspace
+# and backups next to them). A model grant, an import record, a paired phone's grants or a consent setting is only ever
+# written by Jarvis's own owner-confirmed code paths, never by a file tool (security review phase 6, F3).
+PROTECTED_STATE_FILES = (
+    "model-trust.json", "model-imports.json", "security_lab.json", "app-devices.json", "settings.json",
+    "emergency-hotkey.json", "local-hud-token",
+)
+
+
 def protected_dirs():
     documents = known_folder("documents")
     return [*PROTECTED_DIRS, documents / "WindowsPowerShell", documents / "PowerShell", state.ROOT / "venv",
             # What Jarvis runs or trusts on approval (v2 7.1/7.2): only the user's command line changes these.
-            state.ROOT / "mcp", state.ROOT / "skills"]
+            state.ROOT / "mcp", state.ROOT / "skills",
+            *(state.ROOT / name for name in PROTECTED_STATE_FILES),
+            # An unverified record kept beside its file (record_seal) is protected like the file.
+            state.ROOT / "model-trust.json.unverified.bak", state.ROOT / "model-imports.json.unverified.bak"]
 
 
 def check_writable(path):

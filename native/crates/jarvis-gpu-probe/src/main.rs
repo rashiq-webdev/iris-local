@@ -179,6 +179,22 @@ fn frame_bytes(format: DXGI_FORMAT, w: u32, h: u32) -> usize {
     }
 }
 
+/// Whether `rows` rows of `row_bytes` fit a buffer of `buffer_len` bytes (the caller's side) and a mapped surface whose
+/// rows are `pitch` bytes apart and `rows` rows tall (the GPU side: a row of pixels must not be wider than the pitch).
+/// All arithmetic is checked, so no size can wrap around and pass.
+fn copy_fits(rows: u32, row_bytes: usize, buffer_len: usize, pitch: usize) -> Result<(), String> {
+    let rows = rows as usize;
+    let total = rows.checked_mul(row_bytes).ok_or("rows * row_bytes overflows")?;
+    if total > buffer_len {
+        return Err(format!("{rows} rows of {row_bytes} bytes do not fit a {buffer_len} byte buffer"));
+    }
+    if row_bytes > pitch {
+        return Err(format!("a row of {row_bytes} bytes is wider than the surface pitch {pitch}"));
+    }
+    pitch.checked_mul(rows).ok_or("pitch * rows overflows")?;
+    Ok(())
+}
+
 /// GPU -> CPU: copy the default texture into a staging texture, map it, and copy the pixels out (what handing a frame to
 /// an encoder on another adapter has to do first).
 fn read_back(dev: &Dev, src: &ID3D11Texture2D, staging: &ID3D11Texture2D, rows: u32, row_bytes: usize, out: &mut [u8]) -> Result<f64, String> {
@@ -190,6 +206,10 @@ fn read_back(dev: &Dev, src: &ID3D11Texture2D, staging: &ID3D11Texture2D, rows: 
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         dev.context.Map(staging, 0, D3D11_MAP_READ, 0, Some(&mut mapped)).map_err(|e| format!("Map read: {e}"))?;
         let pitch = mapped.RowPitch as usize;
+        if let Err(e) = copy_fits(rows, row_bytes, out.len(), pitch) {
+            dev.context.Unmap(staging, 0);
+            return Err(e);
+        }
         let base = mapped.pData as *const u8;
         for row in 0..rows as usize {
             std::ptr::copy_nonoverlapping(base.add(row * pitch), out.as_mut_ptr().add(row * row_bytes), row_bytes);
@@ -207,6 +227,10 @@ fn upload(dev: &Dev, dst: &ID3D11Texture2D, staging: &ID3D11Texture2D, rows: u32
         let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
         dev.context.Map(staging, 0, D3D11_MAP_WRITE, 0, Some(&mut mapped)).map_err(|e| format!("Map write: {e}"))?;
         let pitch = mapped.RowPitch as usize;
+        if let Err(e) = copy_fits(rows, row_bytes, data.len(), pitch) {
+            dev.context.Unmap(staging, 0);
+            return Err(e);
+        }
         let base = mapped.pData as *mut u8;
         for row in 0..rows as usize {
             std::ptr::copy_nonoverlapping(data.as_ptr().add(row * row_bytes), base.add(row * pitch), row_bytes);
@@ -307,6 +331,15 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn copies_are_checked_before_any_pointer_arithmetic() {
+        assert!(copy_fits(1080, 1920, 1080 * 1920, 2048).is_ok());
+        assert!(copy_fits(1080, 1920, 1080 * 1920 - 1, 2048).is_err(), "buffer one byte short");
+        assert!(copy_fits(10, 2049, 100_000, 2048).is_err(), "row wider than the pitch");
+        assert!(copy_fits(u32::MAX, usize::MAX, usize::MAX, usize::MAX).is_err(), "multiplication overflow");
+        assert!(copy_fits(0, 10, 0, 10).is_ok());
+    }
 
     #[test]
     fn json_strings_are_escaped() {

@@ -12,6 +12,7 @@ import Memory from "./views/Memory";
 import Devices from "./views/Devices";
 import Files from "./views/Files";
 import Notifications from "./views/Notifications";
+import Companion from "./views/Companion";
 import PhoneScreen from "./views/PhoneScreen";
 import Security from "./views/Security";
 import Settings from "./views/Settings";
@@ -231,6 +232,7 @@ export default function App() {
         {section === "devices" && <Devices client={client} />}
         {section === "files" && <Files client={client} />}
         {section === "notifications" && <Notifications client={client} />}
+        {section === "companion" && <Companion client={client} />}
         {section === "phone" && <PhoneScreen client={client} />}
         {section === "security" && <Security client={client} />}
         {section === "settings" && <Settings client={client} status={status} />}

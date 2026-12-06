@@ -83,7 +83,8 @@ class ChatRouteTests(IsolatedState):
             patcher = mock.patch.object(voice.web, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
-        app = Starlette(routes=[Route("/api/v1/chat", voice.text, methods=["POST"])])
+        app = Starlette(routes=[Route("/api/v1/chat", voice.text, methods=["POST"])],
+                       exception_handlers={voice.web.BodyError: voice.web.body_error_response})  # as build_app registers
         self.client = TestClient(app)
         self.addCleanup(self.client.close)
 

@@ -192,6 +192,27 @@ pub fn color_space_bits(ycbcr_bt709: bool, nominal_range: u32) -> u32 {
 /// Longest request line the worker accepts, in bytes (real requests are about 30).
 pub const MAX_LINE: usize = 4096;
 
+/// The most encoded bytes one reply may carry. The parent refuses payloads over 20 MB (`video_stream.VideoSession._next`).
+pub const MAX_ENCODED_BYTES: usize = 20_000_000;
+
+/// How many bytes of the encoder's output buffer may be copied: `length` bytes at a pointer the vendor's `Lock` returned,
+/// added to the `already` collected for this frame. Refuses a null pointer with data announced, and a total that would
+/// pass MAX_ENCODED_BYTES (or overflow) BEFORE anything is copied, so a faulty or hostile MFT cannot make the worker
+/// allocate without bound. A zero length copies nothing and never looks at the pointer.
+pub fn encoder_output_span(pointer_is_null: bool, length: u32, already: usize) -> Result<usize, String> {
+    let length = length as usize;
+    if length == 0 {
+        return Ok(0);
+    }
+    if pointer_is_null {
+        return Err("encoder output buffer has no data".to_string());
+    }
+    match already.checked_add(length) {
+        Some(total) if total <= MAX_ENCODED_BYTES => Ok(length),
+        _ => Err("encoder output is larger than the 20 MB limit".to_string()),
+    }
+}
+
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
 pub enum Request {
     Next { key: bool },
@@ -407,6 +428,18 @@ pub fn json_string(s: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn encoder_output_is_bounded_before_it_is_copied() {
+        use super::{encoder_output_span, MAX_ENCODED_BYTES};
+        assert_eq!(encoder_output_span(false, 100, 0), Ok(100));
+        assert_eq!(encoder_output_span(true, 0, 5), Ok(0), "no data, so the pointer is never read");
+        assert!(encoder_output_span(true, 1, 0).is_err(), "null pointer with data announced");
+        assert_eq!(encoder_output_span(false, 10, MAX_ENCODED_BYTES - 10), Ok(10));
+        assert!(encoder_output_span(false, 11, MAX_ENCODED_BYTES - 10).is_err());
+        assert!(encoder_output_span(false, u32::MAX, 0).is_err());
+        assert!(encoder_output_span(false, 1, usize::MAX).is_err(), "the running total cannot overflow");
+    }
+
     use super::*;
 
     #[test]

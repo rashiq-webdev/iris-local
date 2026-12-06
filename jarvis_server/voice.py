@@ -245,7 +245,7 @@ async def text(request):
         return refused
     if state.paused():
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
-    data = await request.json()
+    data = await web.json_body(request)
     if not isinstance(data, dict):
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
     command = str(data.get("text", "")).strip()
@@ -380,7 +380,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
     turn in live_voice). Both run the turn exactly the same way."""
     if state.paused():
         return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
-    data = await request.json()
+    data = await web.json_body(request)
     if not isinstance(data, dict):
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
     command = str(data.get("text", "")).strip()
@@ -548,7 +548,7 @@ async def voice_lock(request):
         return refused
     from jarvis_core import voiceprint
 
-    data = await request.json()
+    data = await web.json_body(request)
     action = data.get("action")
     if action == "reset":
         voiceprint.reset()

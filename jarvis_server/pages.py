@@ -61,7 +61,7 @@ async def local_login(request):
         expected = srv.LOCAL_TOKEN.read_text(encoding="utf-8").strip()
     except OSError:
         expected = ""
-    if not expected or not hmac.compare_digest(request.query_params.get("token", ""), expected):
+    if not expected or not web.same_id(request.query_params.get("token", ""), expected):
         return JSONResponse({"error": "Invalid local token."}, status_code=403)
     token = secrets.token_urlsafe(32)
     srv._sessions[token] = time.time() + srv.SESSION_SECONDS
@@ -76,12 +76,12 @@ async def login(request):
     srv._failures[:] = [moment for moment in srv._failures if now - moment < 300]
     if len(srv._failures) >= 5:
         return JSONResponse({"error": "Too many attempts. Wait five minutes."}, status_code=429)
-    data = await request.json()
+    data = await web.json_body(request)
     allowed_login = srv.settings().get("call_tailscale_login", "")
     if allowed_login and request.headers.get("tailscale-user-login", "").casefold() != allowed_login.casefold():
         state.audit("voice_call", "login_denied", {"reason": "tailscale login mismatch"})
         return JSONResponse({"error": "This Tailscale account is not allowed."}, status_code=403)
-    if not hmac.compare_digest(str(data.get("pin", "")), srv.settings()["call_pin"]):
+    if not web.same_id(data.get("pin", ""), srv.settings()["call_pin"]):  # same_id never raises on a non-ASCII PIN
         srv._failures.append(now)
         state.audit("voice_call", "login_denied", {"reason": "wrong PIN"})
         return JSONResponse({"error": "Wrong PIN."}, status_code=403)

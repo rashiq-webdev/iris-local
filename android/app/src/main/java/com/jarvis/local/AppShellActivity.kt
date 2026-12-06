@@ -82,6 +82,11 @@ class AppShellActivity : ComponentActivity() {
     private val statusPoll = Poll("/api/v1/status", 3_000, ::applyStatus)
     private val tasksPoll = Poll("/api/v1/tasks", 10_000, ::applyTasks)
 
+    private fun startTab(): Tab {
+        val wanted = intent?.getStringExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_TAB)?.lowercase()
+        return Tab.values().firstOrNull { it.name.lowercase() == wanted } ?: Tab.Home
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Jarvis.appContext = applicationContext
@@ -99,7 +104,8 @@ class AppShellActivity : ComponentActivity() {
         overview = mutableStateOf(readOverview())
         devices = readDevices()
         setContent {
-            var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+            // The Companion's notification and shortcut intents name a tab (this activity is not exported, so only this app sends it).
+            var tab by rememberSaveable { mutableStateOf(startTab()) }
             val savedTabs = rememberSaveableStateHolder()
             JarvisTheme {
                 Scaffold(modifier = Modifier.fillMaxSize(), containerColor = JColors.Ground, bottomBar = {

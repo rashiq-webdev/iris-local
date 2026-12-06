@@ -184,7 +184,7 @@ async def upload_start(request):
     refused = await web.check(request, "files.write")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     if not isinstance(data, dict):
         return _error("Send JSON.")
     try:
@@ -241,7 +241,7 @@ async def upload_finish(request):
     refused = await web.check(request, "files.write")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     conflict = str((data or {}).get("conflict", "rename"))
     if conflict not in ("rename", "replace", "skip"):
         return _error("conflict must be rename, replace or skip.")
@@ -267,7 +267,7 @@ async def files_change(request):
     refused = await web.check(request, "files.write")
     if refused:
         return refused
-    data = await request.json()
+    data = await web.json_body(request)
     op, share_id, rel = data.get("op"), str(data.get("share", "")), str(data.get("path", ""))
     if op == "mkdir":
         result, refused = await _run(connect_files.make_folder, share_id, rel, str(data.get("name", "")))
@@ -303,7 +303,7 @@ async def shares_change(request):
         return refused
     from jarvis_core import connect_files
 
-    data = await request.json()
+    data = await web.json_body(request)
     op = data.get("op")
     if op == "add":
         result, refused = await _run(lambda: connect_files.add_share(data.get("path", ""), data.get("name", ""),

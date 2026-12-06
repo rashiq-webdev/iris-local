@@ -236,6 +236,12 @@ def gpu_loop():
             mcp_client.sweep()  # v2 7.2: idle, removed or re-approved MCP servers are stopped
         except Exception as error:  # noqa: BLE001
             state.audit("mcp", "sweep_error", {"error": str(error)[:200]})
+        try:
+            from jarvis_server import companion_personal
+
+            companion_personal.tick()  # the Companion's scheduled briefings and monitoring rules (a no-op while it is off)
+        except Exception as error:  # noqa: BLE001
+            state.audit("companion", "tick_error", {"error": str(error)[:200]})
         ticks += 1
         if ticks % 20 == 0:  # every 10 minutes: indexed folders follow file changes (v2 7.3)
             try:
@@ -301,6 +307,10 @@ def codex_loop():
         order = {"needs_you": 0, "working": 1, "quiet": 2, "idle": 3}
         rows.sort(key=lambda row: (order.get(row.get("state"), 4), row.get("seconds_ago", 1e9)))
         CODEX.update(rows=rows[:6], at=time.time())
+        from jarvis_core import companion_sources  # the Companion feed (no-op while it is off)
+
+        companion_sources.codex_rows(rows)
+        companion_sources.agent_approvals(claude_approvals)
         time.sleep(10)
 
 
@@ -468,6 +478,9 @@ def phone_confirm(summary):
 
     jarvis_push.send("jarvis_tasks", "Jarvis needs your approval", summary.splitlines()[0][:200], tag="approval",
                      speak="Jarvis needs your approval. Open Jarvis to approve or deny.")
+    from jarvis_core import companion_sources
+
+    companion_sources.jarvis_approval(request["id"], True)
     try:
         deadline = time.monotonic() + APPROVAL_SECONDS
         while time.monotonic() < deadline and not state.paused() and not state.turn_cancelled():
@@ -480,6 +493,7 @@ def phone_confirm(summary):
         with _live_lock:
             if LIVE["pending"] is request:
                 LIVE["pending"] = None
+        companion_sources.jarvis_approval(request["id"], False)
 
 
 def metrics_loop():
@@ -851,6 +865,9 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
 
             jarvis_push.send("jarvis_tasks", "Jarvis finished your task", f"{text[:80]} — {reply[:150]}",
                              tag="task-done", speak=f"Task finished. {reply[:300]}")
+            from jarvis_core import companion_sources
+
+            companion_sources.long_task_done()
         speaking = time.monotonic()
         audio, more = speak_reply(reply, reply_language) if reply and speak else ("", "")
         LIVE.setdefault("timing", {})["speak"] = round(time.monotonic() - speaking, 1)
@@ -878,7 +895,7 @@ def build_app(*, manage_displays=False):
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
-    return Starlette(middleware=[cors], lifespan=extended_display.lifespan if manage_displays else None, routes=[
+    return Starlette(middleware=[cors], exception_handlers={web.BodyError: web.body_error_response}, lifespan=extended_display.lifespan if manage_displays else None, routes=[
         *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
         *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),

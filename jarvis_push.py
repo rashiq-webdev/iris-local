@@ -11,7 +11,7 @@ import threading
 import time
 from urllib.parse import urlsplit
 
-from jarvis_core import state
+from jarvis_core import companion_sources, state
 
 KEY_FILE = state.ROOT / "push-vapid.pem"
 SUBSCRIPTIONS = state.ROOT / "push-subscriptions.json"
@@ -43,7 +43,7 @@ def vapid():
         else:
             key = Vapid02()
             key.generate_keys()
-            state.ROOT.mkdir(parents=True, exist_ok=True)
+            KEY_FILE.parent.mkdir(parents=True, exist_ok=True)  # where the key goes (state.ROOT can differ from the folder this module was imported under)
             key.save_key(str(KEY_FILE))
     public = key.public_key.public_bytes(serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint)
     return key, _b64url(public)
@@ -184,13 +184,16 @@ class Watcher:
                                                     or before["needs"] != row["needs"]):
                     send("claude_needs_you", f"Claude Code needs you · {project}",
                          row["needs"] or "Waiting for your approval or answer", tag=f"cc-{key}")
+                    companion_sources.claude_transition("claude_needs_you", key, project)
                 elif row["state"] == "idle" and before and before["state"] in ("working", "needs_you") \
                         and not row["needs"]:
                     task = row["prompt"][:120] or "its task"
                     send("claude_finished", f"Claude Code finished · {project}", f"Done with: {task}",
                          tag=f"cc-{key}")
+                    companion_sources.claude_transition("claude_finished", key, project)
         self.claude = sessions
         self._history()
+        companion_sources.tick()  # the Companion's PC health / link checks ride this existing 2 s tick
 
     def _history(self):
         import sqlite3
@@ -213,4 +216,5 @@ class Watcher:
                     title = {"reminder": "Jarvis reminder", "watch": "Jarvis alert",
                              "claude": "Claude status changed"}.get(source, "Jarvis")
                     send("reminders", title, message, tag=f"h-{entry_id}")
+                    companion_sources.history_entry(source, message, entry_id)
         self.history_id = newest

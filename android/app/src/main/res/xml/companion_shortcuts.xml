@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Static shortcuts: every one goes through AccessLaunchActivity, which checks the opt-in and an allowlist. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="static_ask" android:enabled="true" android:icon="@drawable/ic_stat_jarvis"
+        android:shortcutShortLabel="@string/companion_sc_ask_short" android:shortcutLongLabel="@string/companion_sc_ask_long">
+        <intent android:action="com.jarvis.local.companion.access.OPEN" android:targetPackage="com.jarvis.local" android:targetClass="com.jarvis.local.companion.access.AccessLaunchActivity">
+            <extra android:name="target" android:value="ask" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="static_voice" android:enabled="true" android:icon="@drawable/ic_stat_jarvis"
+        android:shortcutShortLabel="@string/companion_sc_voice_short" android:shortcutLongLabel="@string/companion_sc_voice_long">
+        <intent android:action="com.jarvis.local.companion.access.OPEN" android:targetPackage="com.jarvis.local" android:targetClass="com.jarvis.local.companion.access.AccessLaunchActivity">
+            <extra android:name="target" android:value="voice" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="static_remote" android:enabled="true" android:icon="@drawable/ic_stat_jarvis"
+        android:shortcutShortLabel="@string/companion_sc_remote_short" android:shortcutLongLabel="@string/companion_sc_remote_long">
+        <intent android:action="com.jarvis.local.companion.access.OPEN" android:targetPackage="com.jarvis.local" android:targetClass="com.jarvis.local.companion.access.AccessLaunchActivity">
+            <extra android:name="target" android:value="remote" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="static_approvals" android:enabled="true" android:icon="@drawable/ic_stat_jarvis"
+        android:shortcutShortLabel="@string/companion_sc_approvals_short" android:shortcutLongLabel="@string/companion_sc_approvals_long">
+        <intent android:action="com.jarvis.local.companion.access.OPEN" android:targetPackage="com.jarvis.local" android:targetClass="com.jarvis.local.companion.access.AccessLaunchActivity">
+            <extra android:name="target" android:value="approvals" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="static_pause" android:enabled="true" android:icon="@drawable/ic_stat_jarvis"
+        android:shortcutShortLabel="@string/companion_sc_pause_short" android:shortcutLongLabel="@string/companion_sc_pause_long">
+        <intent android:action="com.jarvis.local.companion.access.OPEN" android:targetPackage="com.jarvis.local" android:targetClass="com.jarvis.local.companion.access.AccessLaunchActivity">
+            <extra android:name="target" android:value="pause" />
+        </intent>
+    </shortcut>
+</shortcuts>

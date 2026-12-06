@@ -34,6 +34,11 @@ DEFAULTS = {
     "local_only_mode": False,
     # Keep every chat exchange on this PC so it can be read and continued later (jarvis_core/chat_sessions.py).
     "chat_history": True,
+    # The optional Jarvis Companion (floating assistant on the phone; docs/companion/EVENT_SYSTEM.md). Off: nothing is
+    # recorded and the event routes answer enabled:false. Private events (reminder text) keep their text off the feed
+    # unless the owner turns companion_private_bodies on.
+    "companion_enabled": False,
+    "companion_private_bodies": False,
     "cloud_brain": False,  # optional Groq brain; off unless the user turns it on
     "cloud_model": "openai/gpt-oss-120b",
     "cloud_provider": "groq",  # groq | claude (Claude Haiku 5.5) | an OpenAI-compatible provider added by key (cloud_compat.py)
@@ -85,6 +90,8 @@ DEFAULTS = {
     # PC always use the Python workers.
     "audio_engine": "python",
     "audio_engine_native_accepted": False,
+    # Jarvis Companion (the optional floating assistant on a paired phone): off until the owner turns it on at this PC.
+    "companion_enabled": False,
 }
 _lock = threading.Lock()
 
@@ -265,6 +272,12 @@ def audit(kind, outcome, details=None):
             AUDIT.replace(AUDIT.with_suffix(".1.jsonl"))
         with AUDIT.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(entry, ensure_ascii=True) + "\n")
+    try:  # the Companion's security / pairing / link events come from these entries (no-op while it is off)
+        from . import companion_sources
+
+        companion_sources.on_audit(kind, outcome, details)
+    except Exception:  # noqa: BLE001 - never break the audit
+        pass
 
 
 def recent_audit(limit=50):

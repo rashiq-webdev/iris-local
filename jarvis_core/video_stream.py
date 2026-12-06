@@ -464,18 +464,64 @@ def native_worker_path():
     return None
 
 
-_native_check = {}
+LOG_LIMIT_BYTES = 1 << 20  # video-worker.log is rotated before a session opens it once it passes this size
+LOG_BACKUPS = 3
+
+
+def _rotate_log(path, limit=LOG_LIMIT_BYTES, backups=LOG_BACKUPS):
+    """video-worker.log -> .1 -> .2 -> .3 (the oldest is dropped) once it is over `limit`. Never raises: another live
+    session may hold the file open (Windows refuses the rename), and then the log just grows until the next try."""
+    from pathlib import Path
+
+    path = Path(path)
+    try:
+        if not path.is_file() or path.stat().st_size <= limit:
+            return
+        for index in range(backups, 0, -1):
+            older = path.with_name(f"{path.name}.{index}")
+            newer = path if index == 1 else path.with_name(f"{path.name}.{index - 1}")
+            if newer.exists():
+                newer.replace(older)
+    except OSError:
+        pass
+
+
+_native_check = {}   # exe -> (stamp, verdict): re-checked when the file's size or modified time changes
+_native_why = {}     # exe -> why the last check refused it (shown to the owner as the fallback reason)
+
+
+def _installed_layout(exe):
+    """True for an exe in a `bin` folder (<app>/bin/jarvis-video.exe, what the installer lays down). The development
+    build (native/target/release) is the only other place native_worker_path looks."""
+    from pathlib import Path
+
+    return Path(exe).parent.name.casefold() == "bin"
+
+
+def _stamp(exe):
+    """(size, mtime_ns) of the exe and its sidecar: a change in either means the earlier verdict no longer applies."""
+    import os
+
+    def one(path):
+        try:
+            info = os.stat(path)
+            return (info.st_size, info.st_mtime_ns)
+        except OSError:
+            return None
+
+    return (one(exe), one(str(exe) + ".sha256"))
 
 
 def _hash_matches(exe):
-    """An installed exe ships with bin/jarvis-video.exe.sha256; when that file exists the exe must match it (a swapped or
-    damaged exe is never run). A development build has no such file."""
+    """An installed exe ships with bin/jarvis-video.exe.sha256 and must match it (a swapped or damaged exe is never
+    run). An installed exe WITHOUT that file is refused: nothing says what it should be. A development build
+    (native/target/release) has no sidecar and is checked only by running its capability probe."""
     import hashlib
     from pathlib import Path
 
     sidecar = Path(str(exe) + ".sha256")
     if not sidecar.is_file():
-        return True
+        return not _installed_layout(exe)
     try:
         return hashlib.sha256(Path(exe).read_bytes()).hexdigest() == sidecar.read_text(encoding="ascii").strip().lower()
     except OSError:
@@ -483,19 +529,31 @@ def _hash_matches(exe):
 
 
 def native_capable(exe):
-    """One-time capability check per exe: it starts, and its profile table is exactly PROFILES."""
-    if exe not in _native_check:
-        if not _hash_matches(exe):
-            _native_check[exe] = False
-            return False
+    """Capability check per exe: its hash (installed layout needs the sidecar), it starts, and its profile table is
+    exactly PROFILES. The verdict is remembered only while the exe's size and modified time are unchanged, so a file
+    replaced between sessions is hashed and probed again."""
+    stamp = _stamp(exe)
+    cached = _native_check.get(exe)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    verdict, why = False, "the native video worker failed its capability check"
+    if not _hash_matches(exe):
+        from pathlib import Path
+
+        why = ("the native video worker has no checksum file next to it, so it is not trusted"
+               if _installed_layout(exe) and not Path(str(exe) + ".sha256").is_file()
+               else "the native video worker does not match its checksum")
+    else:
         try:
             done = subprocess.run([exe, "profiles"], capture_output=True, timeout=10, text=True,
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             table = json.loads(done.stdout) if done.returncode == 0 else None
-            _native_check[exe] = table == {name: list(values) for name, values in PROFILES.items()}
+            verdict = table == {name: list(values) for name, values in PROFILES.items()}
         except (OSError, ValueError, subprocess.SubprocessError):
-            _native_check[exe] = False
-    return _native_check[exe]
+            verdict = False
+    _native_check[exe] = (stamp, verdict)
+    _native_why[exe] = "" if verdict else why
+    return verdict
 
 
 def choose_engine(synthetic=False, extra=()):
@@ -519,7 +577,7 @@ def choose_engine(synthetic=False, extra=()):
     if engine == "auto" and not accepted:
         return "python", None, "the native video worker is not yet accepted by the owner"
     if not native_capable(exe):
-        return "python", None, "the native video worker failed its capability check"
+        return "python", None, _native_why.get(exe) or "the native video worker failed its capability check"
     if _native_tripped():
         return "python", None, (f"the native video worker failed {NATIVE_FAILURE_LIMIT} times in "
                                 f"{NATIVE_FAILURE_WINDOW // 60} minutes; using the Python worker for a while")
@@ -638,6 +696,7 @@ class VideoSession:
         from . import state
 
         state.ROOT.mkdir(parents=True, exist_ok=True)
+        _rotate_log(state.ROOT / "video-worker.log")
         self._log = open(state.ROOT / "video-worker.log", "ab")  # noqa: SIM115 - the worker's errors, for diagnosis
         if why:
             self._log.write(f"video engine: using the Python worker: {why}\n".encode())

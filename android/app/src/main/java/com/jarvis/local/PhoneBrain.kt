@@ -26,6 +26,8 @@ class PhoneBrain(
     private val confirm: (String) -> Boolean,
     private val progress: (String) -> Unit = {},
     private val stopped: () -> Boolean = { false },  // Stop / X on the card: no further steps
+    /** Companion share sheet: untrusted shared content gets no phone-control tools and no shared history. */
+    private val isolated: Boolean = false,
 ) {
     companion object {
         // The user's voice model on the PC (settings voice_claude_model): fast for spoken replies.
@@ -145,7 +147,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             if (System.currentTimeMillis() - lastTurn > FORGET_AFTER_MS) history.clear()
             lastTurn = System.currentTimeMillis()
         }
-        val messages = synchronized(history) { history.toMutableList() }
+        val messages = if (isolated) mutableListOf() else synchronized(history) { history.toMutableList() }
         messages += MessageParam.ofUser(request)
         try {
             repeat(MAX_STEPS) {
@@ -156,14 +158,14 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
                     .system(system())
                     .outputConfig(OutputConfig.builder().effort(OutputConfig.Effort.LOW).build())
                     .messages(messages)
-                    .apply { specs.forEach { addTool(claudeTool(it)) } }
+                    .apply { if (!isolated) specs.forEach { addTool(claudeTool(it)) } }
                     .build()
                 val response: Message = client.messages().create(params)
                 messages += response.toParam()  // as returned (thinking blocks included), for the next request
                 if (response.stopReason().orElse(null) != StopReason.TOOL_USE) {
                     val text = response.content().mapNotNull { block -> block.text().orElse(null)?.text() }
                         .joinToString(" ").trim().ifBlank { "Done." }
-                    synchronized(history) { history.clear(); history.addAll(recentTurns(messages)) }
+                    if (!isolated) synchronized(history) { history.clear(); history.addAll(recentTurns(messages)) }
                     return text
                 }
                 val results = response.content().mapNotNull { block -> block.toolUse().orElse(null) }.map { use ->
@@ -250,7 +252,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             if (System.currentTimeMillis() - lastGeminiTurn > FORGET_AFTER_MS) geminiHistory.clear()
             lastGeminiTurn = System.currentTimeMillis()
         }
-        val contents = org.json.JSONArray(synchronized(geminiHistory) { geminiHistory.toList() })
+        val contents = org.json.JSONArray(if (isolated) emptyList() else synchronized(geminiHistory) { geminiHistory.toList() })
         contents.put(JSONObject().put("role", "user").put("parts", org.json.JSONArray().put(JSONObject().put("text", request))))
         val tools = geminiTools()
         try {
@@ -258,7 +260,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
                 if (stopped()) return "Stopped."
                 val reply = gemini(key, JSONObject()
                     .put("systemInstruction", JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", system()))))
-                    .put("contents", contents).put("tools", tools))
+                    .put("contents", contents).apply { if (!isolated) put("tools", tools) })
                 val content = reply.optJSONArray("candidates")?.optJSONObject(0)?.optJSONObject("content")
                     ?: return "Gemini gave no answer."
                 contents.put(content)  // as returned (with its thought signatures), for the next request
@@ -267,7 +269,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
                 if (calls.isEmpty()) {
                     val text = (0 until parts.length()).mapNotNull { parts.optJSONObject(it)?.optString("text")?.takeIf { s -> s.isNotBlank() } }
                         .joinToString(" ").trim().ifBlank { "Done." }
-                    synchronized(geminiHistory) {
+                    if (!isolated) synchronized(geminiHistory) {
                         geminiHistory.clear()
                         val from = (maxOf(0, contents.length() - 20) until contents.length()).firstOrNull {
                             val turn = contents.getJSONObject(it)  // start at something the user said, not a tool answer

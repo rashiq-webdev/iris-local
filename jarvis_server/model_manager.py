@@ -109,7 +109,9 @@ async def change_model(request):
         return refused
     try:
         await web.read_limited(request, 1024)
-        body = await request.json()
+        body = await web.json_body(request)
+    except web.BodyError as error:  # not JSON (415), malformed or not an object (400): the shared reader's answer
+        return _error(str(error), error.status)
     except web.BodyTooLarge as error:
         return _error(str(error), 413)
     except ValueError:
@@ -274,7 +276,9 @@ async def _mutation(request, permission, operation):
         return refused
     try:
         await web.read_limited(request, 1024)
-        body = await request.json()
+        body = await web.json_body(request)
+    except web.BodyError as error:  # not JSON (415), malformed or not an object (400): the shared reader's answer
+        return _error(str(error), error.status)
     except web.BodyTooLarge as error:
         return _error(str(error), 413)
     except ValueError:
@@ -298,7 +302,15 @@ def _benchmark(body):
     model = _model(body)
     if state.paused():
         raise RuntimeError("Jarvis is paused. Tap Resume first.")
-    return model_bench.benchmark(model)
+    from jarvis_core import companion_sources  # the Companion feed (no-op while it is off)
+
+    try:
+        result = model_bench.benchmark(model)
+    except Exception:
+        companion_sources.model_event("bench", model, "failed")
+        raise
+    companion_sources.model_event("bench", model, "done")
+    return result
 
 
 async def benchmark(request):
@@ -369,7 +381,10 @@ def _community_view(full=True):
             checks=model_trust.evidence(tag, digest) if digest else None,
             may_download_automatically=False))
     view = {"models": items, "imports": imports, "selected": selected,
-            "required_checks": list(model_trust.REQUIRED_CHECKS)}
+            "required_checks": list(model_trust.REQUIRED_CHECKS),
+            # Whether the stored grants and imports passed their integrity check; when not, every level above is
+            # chat-only and `message` says what the owner can do (model_trust.integrity).
+            "trust_record": model_trust.integrity(), "imports_record": model_import.integrity()}
     if full:
         view["import_job"] = model_import.status()
     return view
@@ -402,7 +417,30 @@ def _community_select(body):
     return {"selected": tag, "experimental": True, "level": model_trust.level(tag)}
 
 
+def _reconfirm_unsigned(body):
+    """The owner re-confirms the trust and import records saved before they were protected (only while no protection
+    key exists yet, never after a failed check). Confirmed on this PC only; the exact records are returned."""
+    if body.get("confirmed") is not True:
+        raise ValueError("Confirm that you recognise these earlier records.")
+    done = {}
+    if model_trust.integrity()["can_reconfirm"]:
+        try:
+            done["trust"] = model_trust.adopt_unsigned(confirmed_by_user=True)
+        except model_trust.TrustError as error:
+            raise ValueError(str(error)) from error
+    if model_import.integrity()["can_reconfirm"]:
+        try:
+            done["imports"] = model_import.adopt_unsigned(confirmed=True)
+        except model_import.ModelImportError as error:
+            raise ValueError(str(error)) from error
+    if not done:
+        raise ValueError("There are no earlier records to re-confirm.")
+    return {"reconfirmed": done, "trust_record": model_trust.integrity(), "imports_record": model_import.integrity()}
+
+
 def _community_trust(body):
+    if body.get("action") == "reconfirm_unsigned":
+        return _reconfirm_unsigned(body)
     tag = _model(body)
     if not _experimental_known(tag):
         raise ValueError("Choose a model from the community catalog or one you imported.")
@@ -492,7 +530,8 @@ async def lab_status(request):
                               for name, suite in (record.get("suites") or {}).items()}}
              for tag, record in security_lab.results().items() if isinstance(record, dict)}
     return JSONResponse({"job": security_lab.status(), "results": brief, "suites": list(security_lab.SUITES),
-                         "gating": list(security_lab.GATING)})
+                         "gating": list(security_lab.GATING),
+                         "platform_checks": list(security_lab.PLATFORM_SUITES)})
 
 
 async def community_select(request):

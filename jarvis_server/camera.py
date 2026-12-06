@@ -37,15 +37,16 @@ async def cam_settings(request):
     body = {}
     if not reading:
         try:
-            raw = await web.read_limited(request, 512)
+            await web.read_limited(request, 512)
+            body = await web.json_body(request, 512)  # the shared reader: an unreadable body is refused, never "no data"
         except web.BodyTooLarge:
             return JSONResponse({"error": "Request too large."}, status_code=413)
-        try:
-            body = json.loads(raw)
-        except ValueError:
-            body = {}
+        except web.BodyError as error:
+            return JSONResponse({"error": str(error)}, status_code=error.status)
     who = web.caller(request)
-    refused = permissions.authorize("connect.cam.settings", body if isinstance(body, dict) else {}, who)
+    # Reading the setting changes nothing, so it works while paused as it always did ({"enabled": False} is the rule's "no
+    # change of ability" input); a change is judged on the body it really sent.
+    refused = permissions.authorize("connect.cam.settings", {"enabled": False} if reading else body, who)
     if refused:
         return JSONResponse({"error": refused[0]}, status_code=refused[1])
     if who.channel != "desktop" or not who.this_pc or who.device:
