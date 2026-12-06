@@ -87,18 +87,32 @@ class _Segmented:
         return self.model.transcribe(audio, **options)
 
 
+_drop = threading.local()  # why the last _recognize() on this thread returned nothing, when the cause was how quiet the clip was
+
+
+def _note_drop(reason, loudness, needed):
+    _drop.value = {"reason": reason, "loudness": round(float(loudness), 3), "needed": round(float(needed), 3)}
+
+
 def _recognize(pcm, lang, source):
     from jarvis_core import voiceprint
+
+    _drop.value = None
 
     # The room already supplies mono 16 kHz PCM. Share one normalized array with both models.
     audio = numpy.frombuffer(pcm, dtype="<i2").astype("float32")
     audio *= 1.0 / 32768.0
     gate = voiceprint.gate(audio, source)
-    if not gate["ok"] or not voiceprint.verify(audio, gate["speech"], source)["ok"]:
+    if not gate["ok"]:
+        # Only how loud the clip was is reported back (never the voice lock's verdict, which would tell another voice why it was refused).
+        _note_drop("no_speech" if gate.get("reason") == "no speech" else "too_quiet", gate.get("loudness", 0.0), gate.get("minimum", 0.0))
+        return "", "en"
+    if not voiceprint.verify(audio, gate["speech"], source)["ok"]:
         return "", "en"
     rms = float(numpy.sqrt(numpy.mean(audio ** 2)))
     if rms < speech.VERY_QUIET_RMS:
         # This threshold rejects every transcript, regardless of its language or length.
+        _note_drop("too_quiet", rms, speech.VERY_QUIET_RMS)
         return "", "en"
     with speech._hear_lock:
         general = _Segmented(speech.recognizer())
@@ -151,19 +165,23 @@ async def stt(request):
     def recognize():
         worker_start = time.monotonic()
         result = _recognize(pcm, lang, source)
-        return result, worker_start, time.monotonic()
+        return result, worker_start, time.monotonic(), getattr(_drop, "value", None)
 
     started = time.monotonic()
     try:
-        (text, language), worker_start, worker_end = await anyio.to_thread.run_sync(recognize)
+        (text, language), worker_start, worker_end, dropped = await anyio.to_thread.run_sync(recognize)
     except Exception:
         return _error("Speech recognition is unavailable.", 503)
-    state.audit("live_voice", "stt", {"bytes": len(pcm), "chars": len(text),
-                                     "worker_wait_ms": round((worker_start - started) * 1000),
-                                     "recognition_ms": round((worker_end - worker_start) * 1000),
-                                     "ms": round((time.monotonic() - started) * 1000)})
-    return JSONResponse({"text": text, "language": language, "seconds": len(pcm) / 32000},
-                        headers={"Cache-Control": "no-store"})
+    detail = {"bytes": len(pcm), "chars": len(text),
+              "worker_wait_ms": round((worker_start - started) * 1000),
+              "recognition_ms": round((worker_end - worker_start) * 1000),
+              "ms": round((time.monotonic() - started) * 1000)}
+    body = {"text": text, "language": language, "seconds": len(pcm) / 32000}
+    if dropped and not text:  # numbers only: the loudness measured and the least that is accepted, no audio and no words
+        detail["dropped"] = dropped
+        body["dropped"] = dropped
+    state.audit("live_voice", "stt", detail)
+    return JSONResponse(body, headers={"Cache-Control": "no-store"})
 
 
 async def _json(request, limit):

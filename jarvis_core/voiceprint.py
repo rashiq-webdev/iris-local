@@ -170,7 +170,7 @@ def gate(audio, source="web"):
     else:
         reason = ""
     return {"ok": not reason, "reason": reason, "speech_seconds": round(seconds, 1), "loudness": round(loudness, 3),
-            "speech": speech}
+            "minimum": minimum, "speech": speech}
 
 
 # The phone app has its own voiceprint, built from the user's own phone requests (the call-style microphone sounds

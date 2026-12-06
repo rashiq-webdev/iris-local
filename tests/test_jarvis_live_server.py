@@ -202,6 +202,44 @@ class Routes(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("private speech", str(self.audit.call_args_list))
         self.assertNotIn("வணக்கம்", str(self.audit.call_args_list))
 
+    async def test_stt_says_when_a_clip_was_dropped_for_being_quiet(self):
+        quiet = (numpy.full(16000, 0.018) * 32768).astype("<i2").tobytes()
+        # the voice gate refuses a quiet clip: the reply says so, with numbers only
+        with patch.object(voiceprint, "gate", return_value={"ok": False, "reason": "background voice or noise", "loudness": 0.0184,
+                                                           "minimum": 0.035, "speech": []}), \
+                patch.object(voiceprint, "verify") as verify:
+            body = json.loads((await live.stt(request(quiet))).body)
+        self.assertEqual(body["text"], "")
+        self.assertEqual(body["dropped"], {"reason": "too_quiet", "loudness": 0.018, "needed": 0.035})
+        verify.assert_not_called()
+        self.assertEqual(self.audit.call_args.args[2]["dropped"]["reason"], "too_quiet")
+        # no speech at all is reported as that, not as quiet
+        with patch.object(voiceprint, "gate", return_value={"ok": False, "reason": "no speech", "loudness": 0.0, "minimum": 0.035,
+                                                           "speech": []}):
+            self.assertEqual(json.loads((await live.stt(request(quiet))).body)["dropped"]["reason"], "no_speech")
+        # the whole-clip floor after the gate passed
+        with patch.object(voiceprint, "gate", return_value={"ok": True, "speech": []}), \
+                patch.object(voiceprint, "verify", return_value={"ok": True}):
+            body = json.loads((await live.stt(request(quiet))).body)
+        self.assertEqual(body["dropped"]["reason"], "too_quiet")
+        self.assertEqual(body["dropped"]["needed"], round(speech.VERY_QUIET_RMS, 3))
+        # the voice lock's refusal is never reported (it would tell another voice why it was turned away)
+        loud = numpy.full(16000, 8192, dtype="<i2").tobytes()
+        with patch.object(voiceprint, "gate", return_value={"ok": True, "speech": []}), \
+                patch.object(voiceprint, "verify", return_value={"ok": False}):
+            self.assertNotIn("dropped", json.loads((await live.stt(request(loud))).body))
+        # a clip that is recognised carries no "dropped" field and the drop does not leak into the next request
+        english = Mock()
+        english.transcribe.side_effect = lambda *a, **kw: (iter([SimpleNamespace(text="hello there", avg_logprob=-0.3,
+                                                                                   compression_ratio=1, no_speech_prob=0)]), None)
+        with patch.object(voiceprint, "gate", return_value={"ok": True, "speech": []}), \
+                patch.object(voiceprint, "verify", return_value={"ok": True}), \
+                patch.object(speech, "recognizer", return_value=english):
+            heard = json.loads((await live.stt(request(loud))).body)
+        self.assertEqual(heard["text"], "hello there")
+        self.assertNotIn("dropped", heard)
+        self.assertNotIn("hello there", str(self.audit.call_args_list))
+
     async def test_pcm_resampling(self):
         wav = speech._wav_bytes(numpy.ones(160, dtype="float32") / 2, 16000)
         with patch.object(speech, "tamil_wav", return_value=wav) as tamil, patch.object(live.gpu, "touch") as touch:
