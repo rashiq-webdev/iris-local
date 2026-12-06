@@ -165,3 +165,24 @@ Phone (a real Android device with no previous Jarvis build, and one with a debug
 4. `release_privacy_scan.py` on the APK and AAB (archives are read one level deep).
 
 Record dates, device, build and results in a new copy of `TEST_REPORT_TEMPLATE.md`; do not fill rows that were not run.
+
+## 8. Dry run of scripts/build-release.ps1 (2026-12-07, unsigned)
+
+Run on a branch checkout (not a clean tag), without any signing key: `.\scripts\build-release.ps1 -Unsigned -OutDir <temp folder>` with
+`JARVIS_ANDROID_BUILD_DIR` pointing at a temp folder. Nothing was signed, uploaded or published.
+
+- It runs end to end: Rust video worker, Tauri NSIS installer, Android `assembleRelease bundleRelease` (empty `jarvisUrl`),
+  `check_release_privacy.py` (0 findings, 4 files), `release_privacy_scan.py`, `make_checksums.py create` and `verify`.
+- Script fixes found by the run: (1) it looked for the APK only in the default build folder and ignored `JARVIS_ANDROID_BUILD_DIR`;
+  (2) new `-Unsigned` switch, which never looks up the release key (a dry run must not touch the owner's key); (3) the scan reported
+  6 `tailscale-hostname` findings in the APK and AAB dex: the two placeholder names in the app's address help text
+  (example-style names with a made-up tailnet). Not a leak; an allowlist entry for archive members with a narrow match was added
+  (`tests/test_release_privacy_scan.py` checks that a real tailnet name in the same place is still reported). Final scan: 0 findings.
+- Outputs (installer 3,574,099 bytes, APK unsigned 54,872,083, AAB unsigned 47,884,009) with `SHA256SUMS.txt` verified;
+  `make_release_manifest.py` wrote its manifest (3 files, sums verified); `make_sbom.py` wrote a 770,018-byte CycloneDX file.
+  `apksigner verify` on the APK reports it does not verify (unsigned), as intended.
+- This machine's `npm`/`npx` shims were broken (they point into another profile); a wrapper that runs `node npm-cli.js` /
+  `npx-cli.js` with `--preserve-symlinks` was put first on PATH for the run. Not a script bug.
+- Still for the owner: signing (APK and AAB with the release key, then `apksigner verify --print-certs`), Authenticode for the
+  installer (decision), a build from a clean checkout of the tag, and the clean-install test of section 7. The installer's contents
+  (no `unlock_agent.py`, `backup/`, tests or `.env`) were not inspected in this run.

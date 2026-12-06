@@ -30,6 +30,10 @@ object ConnectSync {
         if (reply.status != 200) return
         val info = JSONObject(reply.body)
         LocalOnly.learnFrom(context, reply.body)  // strict local-only mode: only an explicit true/false changes it
+        // This phone's own PC permissions, for greying out what the PC would refuse (the PC still decides; see DeviceGrants).
+        com.jarvis.local.companion.DeviceGrants.parse(reply.body)?.let {
+            try { com.jarvis.local.companion.DeviceGrants.save(com.jarvis.local.companion.DeviceGrants.file(context), it) } catch (_: Exception) { }
+        }
         val lan = info.optJSONObject("lan")
         val vpn = info.optJSONObject("vpn")?.let { PcAddress.vpnBase(it.optString("domain"), it.optInt("port")) }
         val base = Jarvis.base

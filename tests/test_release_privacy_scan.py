@@ -183,6 +183,26 @@ reason = "wrong file, must not apply"
         self.assertEqual([f["rule"] for f in allowed], ["email"])
         self.assertIn("never used", rps.report(findings, allowed, [], allowlist))
 
+    def test_shipped_allowlist_covers_placeholder_hostnames_inside_built_apk_and_aab(self):
+        # The phone app's help text names "pc.example.ts.net" and "your-pc.your-tailnet.ts.net"; a built release
+        # archive holds them in a dex file (path "app.apk!classes6.dex"), where the source-path entries cannot match.
+        # A real tailnet name in the same dex must still be reported.
+        entries = rps.load_allowlist(rps.DEFAULT_ALLOWLIST)
+        placeholders = b"https://pc.example.ts.net https://your-pc.your-tailnet.ts.net"
+        dex = b"dex 035" + bytes(1) + placeholders
+        for name, member in (("app.apk", "classes6.dex"), ("app.aab", "base/dex/classes6.dex")):
+            buffer = io.BytesIO()
+            with zipfile.ZipFile(buffer, "w") as archive:
+                archive.writestr(member, dex)
+            self.put(name, buffer.getvalue())
+        self.assertEqual(self.scan(allowlist=entries)[0], [])
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as archive:
+            archive.writestr("classes.dex", dex + b" laptop-7f3.tailnet-9a1b.ts.net")
+        self.put("real.apk", buffer.getvalue())
+        findings, _a, _n = self.scan(allowlist=rps.load_allowlist(rps.DEFAULT_ALLOWLIST))
+        self.assertEqual({(f["rule"], f["path"]) for f in findings}, {("tailscale-hostname", "real.apk!classes.dex")})
+
     def test_shipped_allowlist_loads_and_every_entry_has_a_reason(self):
         entries = rps.load_allowlist(rps.DEFAULT_ALLOWLIST)
         self.assertTrue(entries)

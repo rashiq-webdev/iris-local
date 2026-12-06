@@ -224,8 +224,22 @@ class RouteTests(IsolatedState):
     def test_connect_info_tells_the_app_its_key_state_and_no_lan_while_off(self):
         key = app_devices.register("Phone")
         info = self.phone.get("/app/connect-info", headers={"X-Jarvis-Device": key})
-        self.assertEqual(info.json(), {"identity": "none", "local_only_mode": False, "lan": None})
+        self.assertEqual(info.json(), {"identity": "none", "local_only_mode": False, "lan": None,
+                                       "grants": sorted(app_devices.DEFAULT_GRANTS)})
         self.assertEqual(self.phone.get("/app/connect-info").status_code, 401)
+
+    def test_connect_info_tells_the_app_its_own_grants_and_follows_changes(self):
+        # The orb greys a tile (Send file to PC needs files.read and files.write) only if the phone knows its grants.
+        key = app_devices.register("Phone")
+        device_id = app_devices.devices()[0]["id"]
+        headers = {"X-Jarvis-Device": key}
+        self.assertEqual(self.desk.post(f"/api/v1/connect/devices/{device_id}", headers=self.auth,
+                                        json={"grants": ["files.write", "assistant"]}).status_code, 200)
+        self.assertEqual(self.phone.get("/app/connect-info", headers=headers).json()["grants"],
+                         ["assistant", "files.write"])
+        self.assertEqual(self.desk.post(f"/api/v1/connect/devices/{device_id}", headers=self.auth,
+                                        json={"grants": []}).status_code, 200)
+        self.assertEqual(self.phone.get("/app/connect-info", headers=headers).json()["grants"], [])
 
     def test_offer_and_accept_a_key(self):
         key = app_devices.register("Phone")

@@ -242,9 +242,12 @@ async def app_connect_info(request):
     from jarvis_core import strict_local
 
     # The phone keeps the last explicit true/false it hears here (LocalOnly.kt) and fails closed when it cannot ask.
+    # "grants": this device's own PC permissions, so the app can grey out what the PC would refuse (the PC still
+    # decides on every call; the list only informs the phone's own screen and grants nothing).
     reply = {"identity": app_devices.identity(phone)["state"], "local_only_mode": strict_local.enabled(),
              "lan": {"fingerprint": lan["fingerprint"], "port": lan["port"],
-                     "addresses": lan["addresses"]} if usable else None}
+                     "addresses": lan["addresses"]} if usable else None,
+             "grants": sorted(app_devices.grants_of(phone))}
     vpn = await anyio.to_thread.run_sync(connect_vpn.status)
     if vpn["running"] and vpn["domain"]:
         # Told to the paired phone over its authenticated connection, so it can keep its pairing when the owner

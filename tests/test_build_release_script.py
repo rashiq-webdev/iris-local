@@ -29,6 +29,17 @@ class BuildReleaseScriptTest(unittest.TestCase):
         self.assertIn(SCAN + ") @outputs", self.text)
         self.assertIn(PRIVACY + ") @outputs", self.text)
 
+    def test_outputs_are_read_from_the_folder_gradle_builds_into(self):
+        # android/build.gradle.kts honours JARVIS_ANDROID_BUILD_DIR; the script must look for the APK there too.
+        self.assertIn("JARVIS_ANDROID_BUILD_DIR", self.text)
+        self.assertLess(self.text.index("JARVIS_ANDROID_BUILD_DIR"), self.text.index(r"'app\outputs'"))
+
+    def test_unsigned_switch_skips_the_key_lookup(self):
+        # A dry run must never read the owner's key: the lookup sits inside "if (-not $Unsigned)".
+        self.assertIn("[switch]$Unsigned", self.text)
+        lookup = self.text.index("android_signing.py')")
+        self.assertIn("if (-not $Unsigned) {", self.text[lookup - 200:lookup])
+
     def test_no_signing_or_publishing_step_was_added(self):
         for word in ("signtool", "Set-AuthenticodeSignature", "gh release", "git push"):
             self.assertNotIn(word, self.text)

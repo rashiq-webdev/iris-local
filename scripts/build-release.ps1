@@ -1,7 +1,7 @@
 # Build the public release files: the Jarvis Desktop installer and the Android APK, without any of the build
 # machine's personal values, then check them with scripts/check_release_privacy.py (public launch).
 #
-#   .\scripts\build-release.ps1 [-SkipDesktop] [-SkipAndroid]
+#   .\scripts\build-release.ps1 [-SkipDesktop] [-SkipAndroid] [-Unsigned] [-OutDir <folder>]
 #
 # - Rust and C/C++ paths under your home folder are written as "~" (they would otherwise name your Windows account).
 # - The APK is built WITHOUT android/local.properties' jarvis.url: each user enters their own PC's address in setup.
@@ -9,8 +9,9 @@
 # - After the personal-values check, scripts/release_privacy_scan.py scans the same files for generic secrets and personal data
 #   (exit 1 = findings: look at them; nothing is hidden), then the installer, APK and AAB are copied into a new folder
 #   <OutDir>\<timestamp> and scripts/make_checksums.py writes SHA256SUMS.txt there and verifies it.
+# -Unsigned never looks for the release key (a dry run on any machine: the APK stays unsigned).
 # Nothing is signed or published here: signing and publishing need the owner's approval.
-param([switch]$SkipDesktop, [switch]$SkipAndroid, [string]$OutDir = (Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\release-candidate'))
+param([switch]$SkipDesktop, [switch]$SkipAndroid, [switch]$Unsigned, [string]$OutDir = (Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\release-candidate'))
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\venv\Scripts\python.exe'
@@ -56,9 +57,11 @@ if (-not $SkipAndroid) {
         $signed = $false
         $envFile = Join-Path $env:TEMP "jarvis-signing-$PID.txt"
         $env:JARVIS_SIGNING_ENV_FILE = $envFile
-        $ErrorActionPreference = 'Continue'
-        & $python (Join-Path $repo 'scripts\android_signing.py') env 2>$null | Out-Null
-        $ErrorActionPreference = 'Stop'
+        if (-not $Unsigned) {
+            $ErrorActionPreference = 'Continue'
+            & $python (Join-Path $repo 'scripts\android_signing.py') env 2>$null | Out-Null
+            $ErrorActionPreference = 'Stop'
+        }
         Remove-Item Env:JARVIS_SIGNING_ENV_FILE
         if (Test-Path -LiteralPath $envFile) {
             $keystore, $alias, $password = Get-Content -LiteralPath $envFile
@@ -79,7 +82,9 @@ if (-not $SkipAndroid) {
             Remove-Item Env:JARVIS_KEYSTORE, Env:JARVIS_KEY_ALIAS, Env:JARVIS_KEYSTORE_PASSWORD -ErrorAction SilentlyContinue
         }
     } finally { Pop-Location }
-    $build = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\android-build\app\outputs'
+    # Same folder rule as android/build.gradle.kts: JARVIS_ANDROID_BUILD_DIR overrides the default build folder.
+    $buildRoot = if ($env:JARVIS_ANDROID_BUILD_DIR) { $env:JARVIS_ANDROID_BUILD_DIR } else { Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\android-build' }
+    $build = Join-Path $buildRoot 'app\outputs'
     $apks = Get-ChildItem (Join-Path $build 'apk\release\*.apk') | ForEach-Object FullName
     $outputs += $apks
     $outputs += Get-ChildItem (Join-Path $build 'bundle\release\*.aab') -ErrorAction SilentlyContinue | ForEach-Object FullName

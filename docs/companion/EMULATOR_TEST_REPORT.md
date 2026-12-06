@@ -87,3 +87,35 @@ Real microphone/wake word and voice calls, GPU video decode and real performance
 - F-3: panel windows (panel, chat, updates, customize) are focusable while open so Back reaches them; the collapsed/minimized orb and an approval stay non-focusable. Cost: an app underneath loses key focus while a panel is open.
 - F-4: "File transfer" (Send file to PC) now needs files.read (lists shares) and files.write (upload). The PC upload routes alone need only files.write, but the share list route needs files.read. The "Pictures" inbox choice is unchanged.
 - Open: tile result text overlapping the grid on short panels (not reproduced without the emulator).
+
+## Verification of the follow-up fixes (2026-12-07, emulator, debug build of the branch emu-verify)
+Same emulator image (software-rendered, wiped and reinstalled, paired again by a 6-digit code). Not phone numbers.
+Rig notes: the default adb server showed the emulator as offline/unauthorized, so a private adb server was used and the
+emulator was reached through its adb TCP port; the PC name did not resolve inside the emulator until a tiny local
+name-resolver stub answered it (the emulator was started with that resolver as its DNS server). Both were removed afterwards.
+
+| Fix | Case | Result | Evidence |
+|---|---|---|---|
+| F-2 | Companion on, orb enabled, app force-stopped, launcher open | PASS | orb window present again (overlay 147x147) with the service running |
+| F-2 | Orb setup screen "Turn on" with overlay allowed | PASS | orb appears at once, no restart needed |
+| F-2 | Companion off, force-stop, launcher open | PASS (no orb) | no overlay window. The listener service does start on a launcher open (the pre-existing launcher rule: microphone allowed and paired), so "no service" holds only for non-launcher opens, which are covered by ServiceStartPolicyTest, not driven here |
+| F-3 | Back with the orb panel open | PASS | companion windows 9 -> 4 (panel gone, collapsed orb stays) |
+| F-3 | Back with the Updates panel open (it is FLAG_SECURE, shows black) | PASS | same, orb stays |
+| F-3 | Collapsed orb lets taps through | PASS | flags NOT_FOCUSABLE NOT_TOUCH_MODAL; tapping a launcher icon beside the orb opened that app |
+| F-4 | Device with files.write only, tile state | FAIL, then fixed | the tile stayed usable and the picker opened: the app never knew its own grants (the snapshot always passed none), so the F-4 gate in the feature registry was dormant. The PC refused only after the file was picked |
+| F-4 | After the fix: files.write only / files.read only | PASS | Send file to PC greyed (also the other tiles whose grants are missing) |
+| F-4 | After the fix: files.read and files.write | PASS | tile enabled |
+
+Fix for F-4 (commit on emu-verify): `/app/connect-info` now also returns the calling device's own grants; ConnectSync stores
+them (DeviceGrants) and the orb reads them. An older PC or a missing file means "unknown", so tiles stay usable and the PC
+still decides on every call; nothing here grants anything. Tests: tests/test_connect_pairing (server), DeviceGrantsTest
+(parse, unknown vs none, file round trip, the Send-file gate from saved grants). On the emulator the phone half was driven by
+placing the saved grants file, because the running PC build predates the new field; the server half is covered by the test.
+
+Cosmetic: the tile result text on a short panel. Reproduced with "What this phone may do" (seven lines): the text now takes
+most of the panel and pushes the tile grid down to about one and a half rows, which stay scrollable, but nothing overlaps or is
+hidden in this build. No layout change was made (a cap on the result height would have to hide or scroll data).
+
+Restore: the test device was revoked on the PC (only the owner's phone remains), the pairing window was cancelled, the emulator
+was stopped, the private adb server and the resolver stub were stopped, no port forwards were left, no reminders, files or PC
+settings were created or changed, and the live checkout stayed clean.

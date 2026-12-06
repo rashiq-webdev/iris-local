@@ -193,6 +193,9 @@ object CompanionState {
         val switches = HashSet<String>()
         if (JarvisNotifications.enabled(context)) switches.add("notifications-to-pc")
         if (com.jarvis.local.Continuity.ringAndMediaAllowed(context)) switches.add("ring_media")
-        return DeviceSnapshot(Jarvis.deviceKey(context) != null, pcReachable, grants, granted, access, switches)
+        val paired = Jarvis.deviceKey(context) != null
+        // Grants the PC told this phone in its last sync (null = unknown: tiles stay usable and the PC decides).
+        val known = grants ?: if (paired) DeviceGrants.load(DeviceGrants.file(context)) else null
+        return DeviceSnapshot(paired, pcReachable, known, granted, access, switches)
     }
 }
