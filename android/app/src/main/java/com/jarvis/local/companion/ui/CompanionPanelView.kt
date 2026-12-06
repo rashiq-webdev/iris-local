@@ -55,6 +55,7 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
 
     private val title = text("Jarvis", 15f, TEXT, R.font.inter_semibold)
     private val stateLine = text("", 12f, CYAN_SOFT, R.font.inter_medium)
+    private val resultLines = text("", 13f, TEXT_MUTED, R.font.inter_regular).apply { visibility = GONE; setPadding(0, dp(4f), 0, dp(4f)); accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     private val statusLine = text("", 12f, AMBER, R.font.inter_medium).apply { visibility = GONE; accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     private val body = FrameLayout(context)
     private val footer = LinearLayout(context)
@@ -99,6 +100,7 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
         header.addView(iconButton("✕", "Close") { cb.onClose() })
         addView(header)
         addView(statusLine)
+        addView(resultLines)
         addView(body, LayoutParams(LayoutParams.MATCH_PARENT, 0, 1f))
 
         // grid
@@ -178,7 +180,14 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
         stateLine.contentDescription = "Status: ${stateLine.text}"
     }
 
+    /** A finished one-tap action: one sentence, then a few plain-text lines (data from the PC, never acted on). */
+    fun setResult(message: String, lines: List<String>) {
+        setStatusMessage(message)
+        resultLines.text = lines.joinToString("\n"); resultLines.visibility = if (lines.isEmpty()) GONE else VISIBLE
+    }
+
     fun setStatusMessage(message: String?) {
+        resultLines.visibility = GONE
         statusLine.text = message.orEmpty(); statusLine.visibility = if (message.isNullOrEmpty()) GONE else VISIBLE
     }
 

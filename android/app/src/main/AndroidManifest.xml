@@ -91,6 +91,23 @@
             android:exported="false"
             android:label="Floating orb" />
 
+        <!-- Companion quick actions that need this app in front for a moment (reading the phone's clipboard). No screen. -->
+        <activity
+            android:name=".companion.ui.CompanionActionActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
+        <!-- Companion "Send file to PC": opens Android's file picker and sends the one chosen file. No screen. -->
+        <activity
+            android:name=".companion.ui.ConnectPickerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+
         <!-- Jarvis Connect C9: Copy / Stop on notifications from the PC; in the listener process, where ringing runs. -->
         <receiver
             android:name=".ContinuityReceiver"

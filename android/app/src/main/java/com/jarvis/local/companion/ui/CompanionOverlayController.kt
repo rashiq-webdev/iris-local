@@ -95,6 +95,7 @@ class CompanionOverlayController(
             if (registered || released) return@post
             registered = true
             ContextCompat.registerReceiver(service, configReceiver, IntentFilter(ACTION_CONFIG_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(service, quickReceiver, IntentFilter(QuickActionResult.ACTION), ContextCompat.RECEIVER_NOT_EXPORTED)
             service.registerComponentCallbacks(componentCallbacks)
             try {
                 val ops = service.getSystemService(AppOpsManager::class.java)
@@ -116,6 +117,7 @@ class CompanionOverlayController(
             if (registered) {
                 registered = false
                 try { service.unregisterReceiver(configReceiver) } catch (_: Exception) { }
+                try { service.unregisterReceiver(quickReceiver) } catch (_: Exception) { }
                 try { service.unregisterComponentCallbacks(componentCallbacks) } catch (_: Exception) { }
             }
             if (opsWatching) {
@@ -375,7 +377,7 @@ class CompanionOverlayController(
             "customize" -> apply(UiEvent.Open(OrbAction.CUSTOMIZE))
             "open_app" -> { apply(UiEvent.Collapse); bridge.openApp(null) }
             "hide" -> hideOrb()
-            else -> CoreAdapters.featureId(shortcut.id)?.let { id ->
+            else -> if (QuickActionCatalog.byId(shortcut.id) != null) runQuick(QuickActionCatalog.byId(shortcut.id)!!) else CoreAdapters.featureId(shortcut.id)?.let { id ->
                 when (CoreAdapters.localAction(id)) {
                     com.jarvis.local.companion.LocalActions.TALK -> { apply(UiEvent.Collapse); perform(OrbAction.VOICE) }
                     com.jarvis.local.companion.LocalActions.STOP_REQUEST -> onStop()
@@ -385,6 +387,31 @@ class CompanionOverlayController(
                     else -> panelView?.setStatusMessage("${shortcut.label} isn't available from the orb")
                 }
             }
+        }
+    }
+
+    private val quickConfirm = QuickConfirm()
+
+    /** A one-tap action done from the panel itself (no app opened). Consequential ones ask first (tap again to confirm). */
+    private fun runQuick(spec: QuickActionSpec) {
+        if (!quickConfirm.tap(spec)) { panelView?.setStatusMessage("${spec.confirm} Tap ${spec.label} again to confirm."); return }
+        panelView?.setStatusMessage("${spec.label}…")
+        if (spec.foreground) {
+            try { service.startActivity(CompanionActionActivity.intent(service, spec)) }
+            catch (_: Exception) { panelView?.setStatusMessage("${spec.label}: Android didn't let this run from here. Open the app and try again.") }
+            return
+        }
+        Thread({
+            val result = try { spec.run(service) } catch (e: Exception) { QuickResult("Couldn't do that: ${e.message ?: "unknown error"}") }.bounded()
+            main.post { panelView?.setResult(result.message, result.lines) }
+        }, "jarvis-quick-action").start()
+    }
+
+    private val quickReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val message = intent.getStringExtra(QuickActionResult.EXTRA_MESSAGE) ?: return
+            val lines = intent.getStringArrayExtra(QuickActionResult.EXTRA_LINES)?.toList().orEmpty()
+            main.post { panelView?.setResult(message, lines) }
         }
     }
 

@@ -33,7 +33,13 @@ object CoreAdapters {
             val reason = status?.takeIf { s -> !s.usable }?.reason?.ifBlank { "Not available right now" }
             Shortcut(FEATURE_PREFIX + f.id, f.title, glyph(f), f.summary.ifBlank { f.title }, unavailableReason = reason)
         }
-        builtIn + features
+        // One-tap actions the panel does itself; each is gated by the real availability of the feature it belongs to.
+        val quick = QuickActionCatalog.all.map { q ->
+            val status = q.feature?.let { FeatureRegistry.get(it) }?.let { f -> snapshot?.let { FeatureRegistry.availability(f, it) } }
+            val reason = status?.takeIf { s -> !s.usable }?.reason?.ifBlank { "Not available right now" }
+            Shortcut(q.id, q.label, q.glyph, q.description, needsConfirm = q.confirm != null, unavailableReason = reason)
+        }
+        builtIn + quick + features
     }
 
     /** Decides what a tapped feature tile does: a local action, or "open the app at this feature". */
