@@ -219,3 +219,23 @@ fn two_workers_can_duplicate_the_same_output_at_once() {
     }
     assert!(fa.flag("key") && fb.flag("key"));
 }
+
+/// Opening and releasing the hardware encoder over and over (what every profile change does) must not leave kernel
+/// handles behind: ActivateObject did (three per call, 2026-12-06), creating the MFT from its CLSID does not. The first
+/// cycles load the driver (a one-time rise); the count between cycle 40 and cycle 100 must stay flat.
+#[test]
+fn reopening_the_encoder_does_not_leak_handles() {
+    let out = Command::new(env!("CARGO_BIN_EXE_jarvis-video")).args(["open-soak", "100", "encoder"]).output().expect("run open-soak");
+    let text = String::from_utf8_lossy(&out.stdout);
+    if !out.status.success() {
+        println!("SKIPPED: no usable Direct3D device / hardware encoder here: {}", String::from_utf8_lossy(&out.stderr));
+        return;
+    }
+    let at = |cycle: u32| -> i64 {
+        let key = format!("cycle {cycle} handles +");
+        let from = text.find(&key).unwrap_or_else(|| panic!("no '{key}' in {text}")) + key.len();
+        text[from..].lines().next().unwrap().trim().parse().unwrap()
+    };
+    let growth = at(100) - at(40);
+    assert!(growth <= 4, "{growth} handles leaked over 60 encoder reopenings: {text}");
+}

@@ -42,6 +42,17 @@ _encoder_choice = {"name": None}
 _choice_lock = threading.Lock()
 
 
+def _monitor_dpi(handle):
+    """Effective DPI of one monitor (96 = 100 %), 96 when Windows does not say."""
+    x, y = ctypes.c_uint(), ctypes.c_uint()
+    try:
+        if ctypes.windll.shcore.GetDpiForMonitor(ctypes.c_void_p(handle), 0, ctypes.byref(x), ctypes.byref(y)) == 0 and x.value:
+            return int(x.value)
+    except (AttributeError, OSError):
+        pass
+    return 96
+
+
 def monitors(*, devices=False):
     """The PC's monitors: [{"index", "x", "y", "w", "h", "primary"}], primary first (Windows display coordinates,
     physical pixels)."""
@@ -66,6 +77,7 @@ def monitors(*, devices=False):
                           "primary": bool(info.dwFlags & 1)})
             if devices:
                 found[-1]["device"] = info.szDevice
+                found[-1]["dpi"] = _monitor_dpi(handle)
         return True
 
     proc = ctypes.WINFUNCTYPE(ctypes.c_int, ctypes.wintypes.HMONITOR, ctypes.wintypes.HDC,
@@ -207,6 +219,9 @@ class Capture:
         screens = monitors(devices=True) if identify else monitors()
         if not screens:
             raise RuntimeError("No monitor found.")
+        if identify and not 0 <= index < len(screens):
+            # never substitute another screen for the one that was authorised (the Rust worker refuses the same way)
+            raise RuntimeError(f"monitor {index} does not exist ({len(screens)} found)")
         self.monitor = screens[index] if 0 <= index < len(screens) else screens[0]
         self.fps, self.pix_fmt = fps, pix_fmt
         self.width, self.height = scaled_size(self.monitor["w"], self.monitor["h"], longest)
@@ -505,7 +520,22 @@ def choose_engine(synthetic=False, extra=()):
         return "python", None, "the native video worker is not yet accepted by the owner"
     if not native_capable(exe):
         return "python", None, "the native video worker failed its capability check"
+    if _native_tripped():
+        return "python", None, (f"the native video worker failed {NATIVE_FAILURE_LIMIT} times in "
+                                f"{NATIVE_FAILURE_WINDOW // 60} minutes; using the Python worker for a while")
     return "rust", exe, ""
+
+
+# Circuit breaker: a native worker that keeps failing is not started again for a while (every failed session already
+# fell back to Python once, so the viewer was served; this only stops the cycle of start, fail, restart).
+NATIVE_FAILURE_LIMIT = 3
+NATIVE_FAILURE_WINDOW = 600  # seconds
+_native_failures = deque(maxlen=NATIVE_FAILURE_LIMIT)
+
+
+def _native_tripped(now=None):
+    now = time.monotonic() if now is None else now
+    return len(_native_failures) >= NATIVE_FAILURE_LIMIT and now - _native_failures[0] < NATIVE_FAILURE_WINDOW
 
 
 def engine_status():
@@ -602,6 +632,7 @@ class VideoSession:
         self._monitor, self._profile, self._identify = int(monitor), profile, identify
         self._synthetic, self._extra = synthetic, tuple(extra)
         self._got_frame, self._fell_back = False, False
+        self.fallback_reason = ""
         self.backend, exe, why = choose_engine(synthetic, extra)
         self._exe = exe
         from . import state
@@ -656,6 +687,8 @@ class VideoSession:
 
     def _note_fallback(self, kind, reason):
         """Audit (kind and a short reason, never content) that the native worker was replaced by the Python one."""
+        self.fallback_reason = f"{kind}: {str(reason)[:120]}"  # shown to the viewer in the stats message
+        _native_failures.append(time.monotonic())
         try:
             from . import state
 
@@ -696,6 +729,12 @@ class VideoSession:
     def _can_fall_back(self):
         return getattr(self, "backend", "python") == "rust" and not self._got_frame and not self._fell_back
 
+    def _can_recover(self):
+        """A native worker that dies, hangs or sends garbage is replaced by the Python worker once per session, even after
+        frames were delivered (the viewer gets a keyframe from the new worker). An `error` answer after a frame is still
+        passed on as an error, not hidden."""
+        return getattr(self, "backend", "python") == "rust" and not self._fell_back
+
     def _timed(self, key, timeout):
         watchdog = threading.Timer(timeout or self.TIMEOUT, self._kill_tree)
         watchdog.daemon = True
@@ -714,9 +753,9 @@ class VideoSession:
             try:
                 result = self._timed(key, timeout)
             except (EOFError, OSError, ValueError) as error:
-                if not self._can_fall_back():
+                if not self._can_recover():
                     raise
-                failure = ("exit", error)
+                failure = ("exit" if not self._got_frame else "exit_midstream", error)
             else:
                 if self._can_fall_back() and result[0].get("type") == "error":
                     failure = ("error", result[0].get("message", ""))
@@ -733,12 +772,14 @@ class VideoSession:
         if length > 1_000_000:
             raise EOFError("bad message from the video worker")
         header = json.loads(self._read(length))
-        size = int(header.get("size", 0))
-        if not 0 <= size <= 20_000_000:
+        if not isinstance(header, dict):  # valid JSON of the wrong shape is a broken worker, not an AttributeError
+            raise EOFError("bad message from the video worker")
+        size = header.get("size", 0)
+        if type(size) is not int or not 0 <= size <= 20_000_000:
             raise EOFError("bad frame from the video worker")
         payload = self._read(size) if size else b""
         timing = header.pop("timing_ms", None)
-        if timing:
+        if isinstance(timing, dict) and timing:  # a measurement must never break the stream
             self.timings.record(**timing)
         return header, payload
 

@@ -1,0 +1,45 @@
+# Allowlist for scripts/release_privacy_scan.py. Every entry needs a reason; a match must be narrow (rule + path + regex
+# on the matched text). Never add an entry just to make a scan pass: the scan report says which findings are real.
+# Last triaged against a fresh public export: see docs/release/RELEASE_CANDIDATE_CHECKLIST.md.
+
+[[allow]]
+rule = "anthropic-key"
+path = "tests/*"
+match = '^sk.ant.api03.abcdefghijklmnop1234$'
+reason = "Obviously fake key used to test that secrets are redacted from logs (alphabet run, not random)."
+
+[[allow]]
+rule = "user-profile-path"
+path = "tests/*"
+match = '(?i)[\\/]Users[\\/]+(?:alex|bob)$'
+reason = "Fictional users 'alex' and 'bob' in redaction and permission-screen fixtures."
+
+[[allow]]
+rule = "tailscale-ip"
+path = "*"
+match = '^100\.64\.0\.0$'
+reason = "100.64.0.0 is the base of the Tailscale/CGNAT range 100.64.0.0/10, used as a range constant or in documentation (jarvis_core/client_stats.py, cloud_compat.py, connect_continuity.py, livekit_server.py, tools_misc.py, jarvis_server/live_page.py, docs). It names a network, not a device."
+
+[[allow]]
+rule = "tailscale-ip"
+path = ["tests/*", "android/app/src/test/*"]
+match = '^100\.(?:64\.0\.[1259]|64\.1\.2|100\.1\.1|101\.1\.2|101\.102\.103|127\.255\.255|83\.2\.7)$'
+reason = "Made-up Tailscale-range addresses in unit tests (read where used: allow/deny lists in test_connect_lan.py:77, test_connect_vpn.py:115, test_settings_keys.py:153, a fake snapshot address in test_live_page.py:24; sequential-digit and low host numbers, not devices)."
+
+[[allow]]
+rule = "tailscale-hostname"
+path = ["tests/*", "desktop/src/*", "android/app/src/*"]
+match = '(?i)^(?:[a-z0-9-]*\.)?(?:example[a-z0-9-]*|your-tailnet|tailnet-0000|tail1234)\.ts\.net$|^another\.ts\.net$'
+reason = "Placeholder tailnet names (example, your-tailnet, tailnet-0000, tail1234) in tests, UI fixtures and the phone app's help text."
+
+[[allow]]
+rule = "lan-10-77"
+path = "*"
+match = '^10\.77\.0\.[0-9]$'
+reason = "10.77.0.0/24 is the shipped default subnet of Jarvis Connect's built-in WireGuard, hardcoded in jarvis_core/connect_vpn.py:33 (DEFAULT_BIND 10.77.0.2) and :35 (DEFAULT_PEERS 10.77.0.3), echoed in settings.py:87,105,302,307 and treated as a network in jarvis_core/client_stats.py:44; the rest are docs and tests of those defaults. A product default shared by every install, not the owner's address. OWNER MAY VETO: delete this entry to have every 10.77.x mention reported."
+
+[[allow]]
+rule = "email"
+path = "android/app/src/test/*"
+match = '(?i)@(?:evil\.example|evil\.com|my-pc\.duckdns\.org)$'
+reason = "Fake addresses in URL-parsing unit tests (userinfo '@' tricks); no real mailbox."

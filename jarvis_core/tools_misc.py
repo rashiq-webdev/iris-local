@@ -159,8 +159,24 @@ def _claude_command():
     raise FileNotFoundError("The Claude Code command (claude) was not found")
 
 
+_HOME_CACHE = {}  # session_id -> (found, expires). A transcript's first cwd never changes, so a hit is kept; a miss only briefly.
+_HOME_HIT_TTL, _HOME_MISS_TTL, _HOME_MAX = 3600.0, 15.0, 256
+
+
 def session_home(session_id, fallback=""):
     """The folder a Claude Code session started in (where `--resume` must run), from its transcript."""
+    now = time.monotonic()
+    cached = _HOME_CACHE.get(session_id)
+    if cached and cached[1] > now:
+        return cached[0] or fallback
+    found = _read_session_home(session_id)
+    if len(_HOME_CACHE) >= _HOME_MAX:
+        _HOME_CACHE.clear()
+    _HOME_CACHE[session_id] = (found, now + (_HOME_HIT_TTL if found else _HOME_MISS_TTL))
+    return found or fallback
+
+
+def _read_session_home(session_id):
     import glob
 
     for path in glob.glob(str(Path.home() / ".claude" / "projects" / "*" / f"{session_id}.jsonl"))[:1]:
@@ -175,17 +191,35 @@ def session_home(session_id, fallback=""):
                         return cwd
         except OSError:
             break
-    return fallback
+    return ""
+
+
+_TRUST_CACHE = {"stamp": None, "accepted": frozenset()}
+
+
+def _trusted_folders():
+    """The folders Claude Code trusts, re-read only when ~/.claude.json changes (size + mtime), so a revoked trust shows at once."""
+    path = Path.home() / ".claude.json"
+    try:
+        info = path.stat()
+        stamp = (info.st_mtime_ns, info.st_size)
+        if _TRUST_CACHE["stamp"] == stamp:
+            return _TRUST_CACHE["accepted"]
+        projects = json.loads(path.read_text(encoding="utf-8")).get("projects", {})
+    except (OSError, ValueError):
+        _TRUST_CACHE["stamp"] = None
+        return None
+    accepted = frozenset(Path(key).resolve() for key, value in projects.items()
+                         if isinstance(value, dict) and value.get("hasTrustDialogAccepted"))
+    _TRUST_CACHE.update(stamp=stamp, accepted=accepted)
+    return accepted
 
 
 def folder_trusted(folder):
     """Whether Claude Code's workspace-trust prompt was accepted for this folder or a parent (read-only)."""
-    try:
-        projects = json.loads((Path.home() / ".claude.json").read_text(encoding="utf-8")).get("projects", {})
-    except (OSError, ValueError):
+    accepted = _trusted_folders()
+    if accepted is None:
         return False
-    accepted = {Path(key).resolve() for key, value in projects.items()
-                if isinstance(value, dict) and value.get("hasTrustDialogAccepted")}
     target = Path(folder).resolve()
     return any(item == target or item in target.parents for item in accepted)
 

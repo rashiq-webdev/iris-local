@@ -198,6 +198,12 @@ struct Engine {
     need_key: bool,
     payload: Vec<u8>,
     runtime_ready: bool,
+    /// The CCD target path first proven for this worker's monitor (identify mode). Every reopen must prove the same one,
+    /// so a monitor that is swapped, unplugged or re-pointed while the session lives ends it instead of showing a
+    /// different screen than the one the parent authorised.
+    pinned: Option<String>,
+    /// The monitor list when the capture last opened, to say why a later loss happened.
+    topology: Option<monitor::Snapshot>,
 }
 
 fn ms(since: Instant) -> f64 {
@@ -227,7 +233,7 @@ fn encoder_config(profile: Profile, size: (u32, u32)) -> EncoderConfig {
 impl Engine {
     fn new(args: WorkerArgs) -> Engine {
         let profile = args.profile;
-        Engine { args, profile, rebuild: false, open: None, failures: 0, need_key: true, payload: Vec::new(), runtime_ready: false }
+        Engine { args, profile, rebuild: false, open: None, failures: 0, need_key: true, payload: Vec::new(), runtime_ready: false, pinned: None, topology: None }
     }
 
     fn set_profile(&mut self, requested: Profile) {
@@ -267,7 +273,11 @@ impl Engine {
             if monitor::generation() != before {
                 return Err(Retry("the display configuration changed while the monitor was being identified".into()));
             }
-            Some(target.ok_or_else(|| Fatal(format!("cannot establish the identity of monitor {} ({}): no single matching display path", monitor.index, monitor.device)))?)
+            let target = target.ok_or_else(|| Fatal(format!("cannot establish the identity of monitor {} ({}): no single matching display path", monitor.index, monitor.device)))?;
+            if let Err(why) = monitor::check_pin(self.pinned.as_deref(), &target) {
+                return Err(Fatal(why));
+            }
+            Some(target)
         } else {
             None
         };
@@ -278,6 +288,10 @@ impl Engine {
             return Err(Retry("the display configuration changed while the capture was opening".into()));
         }
         let tag = encoder_tag(&encoder.name);
+        if identify {
+            self.pinned = capture_target.clone();
+        }
+        self.topology = monitor::snapshot().ok();
         eprintln!("opened monitor {} ({}) on {}, {}x{} -> {}x{}, encoder {} ({})", monitor.index, monitor.device, gpu.adapter_name, gpu.source.0, gpu.source.1, pipe.target.0, pipe.target.1, encoder.name, tag);
         Ok(Open { encoder: Some(encoder), pipe, gpu, tag, capture_target, generation: before, started: Instant::now(), schedule: Schedule::new(self.profile.fps) })
     }
@@ -303,7 +317,16 @@ impl Engine {
     fn lost(&mut self, why: &str) -> Result<Reply, String> {
         self.failures += 1;
         self.open = None;
-        eprintln!("capture lost ({}): {why}", self.failures);
+        let change = match (&self.topology, monitor::snapshot()) {
+            (Some(before), Ok(after)) => match monitor::classify(before, &after, self.args.monitor) {
+                monitor::Change::None => "display layout unchanged".to_string(),
+                monitor::Change::Reconfigured => "monitor reconfigured (resolution, position or scale)".to_string(),
+                monitor::Change::Count { before, after } => format!("monitor count changed {before} -> {after}"),
+                monitor::Change::Replaced => "a different display now has this monitor number".to_string(),
+            },
+            _ => "display layout unknown".to_string(),
+        };
+        eprintln!("capture lost ({}): {why} [{change}]", self.failures);
         if self.failures > MAX_FAILURES {
             return Err(format!("The screen can't be captured: {why}"));
         }
@@ -471,6 +494,64 @@ impl Engine {
         ));
         Ok(Reply { body, payload: true })
     }
+}
+
+/// Diagnostic for the robustness soak: `jarvis-video open-soak <cycles> <pipeline|encoder|both> [profile]` opens (and releases) the
+/// scaler pipeline and/or the hardware encoder over and over on monitor 0 and prints this process's handle count every 20
+/// cycles, to say which of the two a leak belongs to. Not used by the worker.
+pub fn open_soak(args: &[String]) -> i32 {
+    use windows::Win32::System::Threading::{GetCurrentProcess, GetProcessHandleCount};
+    let cycles: u32 = args.first().and_then(|v| v.parse().ok()).filter(|v| (1..=100_000).contains(v)).unwrap_or(100);
+    let what = args.get(1).map(String::as_str).unwrap_or("both");
+    let profile = profile(args.get(2).map(String::as_str).unwrap_or("balanced")).unwrap_or_else(|| profile("balanced").expect("balanced exists"));
+    if let Err(e) = encoder::startup() {
+        eprintln!("{e}");
+        return 1;
+    }
+    let (gpu, mut pipe) = match Gpu::open(0, profile.longest, profile.fps) {
+        Ok(opened) => opened,
+        Err(e) => {
+            eprintln!("{e}");
+            return 1;
+        }
+    };
+    let handles = || {
+        let mut count = 0u32;
+        // SAFETY: GetProcessHandleCount writes one u32 for the current process.
+        unsafe {
+            let _ = GetProcessHandleCount(GetCurrentProcess(), &mut count);
+        }
+        count
+    };
+    let start = handles();
+    println!("start handles={start}");
+    for cycle in 1..=cycles {
+        if what != "encoder" {
+            match gpu.pipeline(profile.longest, profile.fps) {
+                Ok(next) => pipe = next,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return 1;
+                }
+            }
+            gpu.flush();
+        }
+        if what != "pipeline" {
+            let mut rejected = Vec::new();
+            match Encoder::open(&gpu.device, &encoder_config(profile, pipe.target), &mut rejected) {
+                Ok(encoder) => drop(encoder),
+                Err(e) => {
+                    eprintln!("{e}");
+                    return 1;
+                }
+            }
+            gpu.flush();
+        }
+        if cycle % 20 == 0 {
+            println!("cycle {cycle} handles +{}", handles() as i64 - start as i64);
+        }
+    }
+    0
 }
 
 /// Run the worker until it is told to stop or something ends it. Returns the exit code.

@@ -139,13 +139,24 @@ def needs_device(capability, handler, gate_only=False):
     return guarded
 
 
-async def check(request, action, extra=None, *, quiet=False):
+SMALL_BODY = 65536  # a body this small is looked at for the permission check whatever its Content-Type says
+
+
+async def check(request, action, extra=None, *, quiet=False, raw=False):
     """The permission check for a direct action (jarvis_core/permissions.py): None to go ahead, or the refusal. `quiet`: do not
-    audit the "allowed" answer (for actions that repeat many times a second; a refusal is always audited)."""
+    audit the "allowed" answer (for actions that repeat many times a second; a refusal is always audited). `raw`: the body is
+    file bytes, never a request (upload chunks), so it is not read here.
+
+    The handlers parse their body as JSON whatever the Content-Type, so the rules must see it too: a JSON body sent as
+    text/plain (or without a type) used to look empty here, and rules that read it ("turn it on" needs this PC and a
+    confirmation) were then judged on no data (phase 6 review). Bodies up to SMALL_BODY bytes are read for any type; a
+    larger non-JSON body (a zip of wake-word samples) is never read here."""
     from jarvis_core import permissions
 
     data = {}
-    if request.method == "POST" and "json" in request.headers.get("content-type", ""):
+    declared = request.headers.get("content-length", "")
+    small = declared.isdigit() and 0 < int(declared) <= SMALL_BODY
+    if request.method == "POST" and not raw and ("json" in request.headers.get("content-type", "") or small):
         try:
             body = await request.json()
             data = body if isinstance(body, dict) else {}

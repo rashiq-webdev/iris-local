@@ -1,0 +1,20 @@
+{
+  "engine": "python",
+  "seconds": 60.0,
+  "early": {
+    "handles": 462,
+    "threads": 36,
+    "working_set_mb": 58.6
+  },
+  "late": {
+    "handles": 461,
+    "threads": 32,
+    "working_set_mb": 58.6
+  },
+  "grew": {
+    "handles": -1,
+    "threads": -4,
+    "working_set_mb": 0.0
+  },
+  "packets": 3001
+}

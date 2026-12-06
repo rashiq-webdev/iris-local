@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
-members = ["crates/jarvis-common", "crates/jarvis-capture", "crates/jarvis-video"]
+members = ["crates/jarvis-common", "crates/jarvis-capture", "crates/jarvis-video", "crates/jarvis-gpu-probe", "crates/jarvis-audio"]
+# jarvis-audio needs CMake to build libopus (scripts/build-native-audio.ps1); a plain `cargo build` / `cargo test` must keep working without it.
+default-members = ["crates/jarvis-common", "crates/jarvis-capture", "crates/jarvis-video", "crates/jarvis-gpu-probe"]
 
 [workspace.package]
 edition = "2021"

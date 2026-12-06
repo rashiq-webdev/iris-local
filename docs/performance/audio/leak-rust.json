@@ -1,0 +1,20 @@
+{
+  "engine": "rust",
+  "seconds": 60.0,
+  "early": {
+    "handles": 258,
+    "threads": 10,
+    "working_set_mb": 18.0
+  },
+  "late": {
+    "handles": 258,
+    "threads": 8,
+    "working_set_mb": 18.0
+  },
+  "grew": {
+    "handles": 0,
+    "threads": -2,
+    "working_set_mb": 0.0
+  },
+  "packets": 3001
+}

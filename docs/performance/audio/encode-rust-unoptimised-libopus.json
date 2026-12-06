@@ -1,0 +1,17 @@
+{
+  "engine": "rust",
+  "time": "2026-12-06 09:05:23",
+  "audio_seconds": 10,
+  "packets": 500,
+  "mean_packet_bytes": 236.9,
+  "convert_encode_ms": {
+    "n": 500,
+    "p50": 1.305,
+    "p95": 1.625,
+    "p99": 1.921,
+    "mean": 1.34,
+    "max": 2.353
+  },
+  "realtime_cpu_percent_of_one_core": 6.7,
+  "wall_seconds": 0.678
+}

@@ -1,0 +1,277 @@
+{
+  "free_mb_before": 6696,
+  "devices": {
+    "cuda": {
+      "load_seconds": 5.03,
+      "vram_mb_used_by_model": 934,
+      "first_transcribe_seconds": 0.781,
+      "warm_median_seconds": 0.406,
+      "warm_max_seconds": 0.469,
+      "mean_cer": 0.216,
+      "rows": [
+        {
+          "clip": "time",
+          "run": 0,
+          "seconds": 0.781,
+          "cer": 0.0,
+          "audio_seconds": 2.28
+        },
+        {
+          "clip": "day",
+          "run": 0,
+          "seconds": 0.36,
+          "cer": 0.111,
+          "audio_seconds": 2.01
+        },
+        {
+          "clip": "volume_up",
+          "run": 0,
+          "seconds": 0.328,
+          "cer": 0.333,
+          "audio_seconds": 1.72
+        },
+        {
+          "clip": "volume_down",
+          "run": 0,
+          "seconds": 0.328,
+          "cer": 0.6,
+          "audio_seconds": 1.45
+        },
+        {
+          "clip": "open_chrome",
+          "run": 0,
+          "seconds": 0.359,
+          "cer": 0.25,
+          "audio_seconds": 2.06
+        },
+        {
+          "clip": "weather",
+          "run": 0,
+          "seconds": 0.547,
+          "cer": 0.0,
+          "audio_seconds": 3.15
+        },
+        {
+          "clip": "time",
+          "run": 1,
+          "seconds": 0.344,
+          "cer": 0.0,
+          "audio_seconds": 2.28
+        },
+        {
+          "clip": "day",
+          "run": 1,
+          "seconds": 0.406,
+          "cer": 0.111,
+          "audio_seconds": 2.01
+        },
+        {
+          "clip": "volume_up",
+          "run": 1,
+          "seconds": 0.422,
+          "cer": 0.333,
+          "audio_seconds": 1.72
+        },
+        {
+          "clip": "volume_down",
+          "run": 1,
+          "seconds": 0.312,
+          "cer": 0.6,
+          "audio_seconds": 1.45
+        },
+        {
+          "clip": "open_chrome",
+          "run": 1,
+          "seconds": 0.422,
+          "cer": 0.25,
+          "audio_seconds": 2.06
+        },
+        {
+          "clip": "weather",
+          "run": 1,
+          "seconds": 0.469,
+          "cer": 0.0,
+          "audio_seconds": 3.15
+        },
+        {
+          "clip": "time",
+          "run": 2,
+          "seconds": 0.406,
+          "cer": 0.0,
+          "audio_seconds": 2.28
+        },
+        {
+          "clip": "day",
+          "run": 2,
+          "seconds": 0.359,
+          "cer": 0.111,
+          "audio_seconds": 2.01
+        },
+        {
+          "clip": "volume_up",
+          "run": 2,
+          "seconds": 0.328,
+          "cer": 0.333,
+          "audio_seconds": 1.72
+        },
+        {
+          "clip": "volume_down",
+          "run": 2,
+          "seconds": 0.313,
+          "cer": 0.6,
+          "audio_seconds": 1.45
+        },
+        {
+          "clip": "open_chrome",
+          "run": 2,
+          "seconds": 0.312,
+          "cer": 0.25,
+          "audio_seconds": 2.06
+        },
+        {
+          "clip": "weather",
+          "run": 2,
+          "seconds": 0.454,
+          "cer": 0.0,
+          "audio_seconds": 3.15
+        }
+      ]
+    },
+    "cpu": {
+      "load_seconds": 4.41,
+      "vram_mb_used_by_model": 0,
+      "first_transcribe_seconds": 5.016,
+      "warm_median_seconds": 5.063,
+      "warm_max_seconds": 5.25,
+      "mean_cer": 0.216,
+      "rows": [
+        {
+          "clip": "time",
+          "run": 0,
+          "seconds": 5.016,
+          "cer": 0.0,
+          "audio_seconds": 2.28
+        },
+        {
+          "clip": "day",
+          "run": 0,
+          "seconds": 4.781,
+          "cer": 0.111,
+          "audio_seconds": 2.01
+        },
+        {
+          "clip": "volume_up",
+          "run": 0,
+          "seconds": 5.078,
+          "cer": 0.333,
+          "audio_seconds": 1.72
+        },
+        {
+          "clip": "volume_down",
+          "run": 0,
+          "seconds": 5.188,
+          "cer": 0.6,
+          "audio_seconds": 1.45
+        },
+        {
+          "clip": "open_chrome",
+          "run": 0,
+          "seconds": 4.672,
+          "cer": 0.25,
+          "audio_seconds": 2.06
+        },
+        {
+          "clip": "weather",
+          "run": 0,
+          "seconds": 4.969,
+          "cer": 0.0,
+          "audio_seconds": 3.15
+        },
+        {
+          "clip": "time",
+          "run": 1,
+          "seconds": 4.89,
+          "cer": 0.0,
+          "audio_seconds": 2.28
+        },
+        {
+          "clip": "day",
+          "run": 1,
+          "seconds": 5.11,
+          "cer": 0.111,
+          "audio_seconds": 2.01
+        },
+        {
+          "clip": "volume_up",
+          "run": 1,
+          "seconds": 5.156,
+          "cer": 0.333,
+          "audio_seconds": 1.72
+        },
+        {
+          "clip": "volume_down",
+          "run": 1,
+          "seconds": 5.0,
+          "cer": 0.6,
+          "audio_seconds": 1.45
+        },
+        {
+          "clip": "open_chrome",
+          "run": 1,
+          "seconds": 4.89,
+          "cer": 0.25,
+          "audio_seconds": 2.06
+        },
+        {
+          "clip": "weather",
+          "run": 1,
+          "seconds": 5.25,
+          "cer": 0.0,
+          "audio_seconds": 3.15
+        },
+        {
+          "clip": "time",
+          "run": 2,
+          "seconds": 5.063,
+          "cer": 0.0,
+          "audio_seconds": 2.28
+        },
+        {
+          "clip": "day",
+          "run": 2,
+          "seconds": 5.094,
+          "cer": 0.111,
+          "audio_seconds": 2.01
+        },
+        {
+          "clip": "volume_up",
+          "run": 2,
+          "seconds": 5.015,
+          "cer": 0.333,
+          "audio_seconds": 1.72
+        },
+        {
+          "clip": "volume_down",
+          "run": 2,
+          "seconds": 4.828,
+          "cer": 0.6,
+          "audio_seconds": 1.45
+        },
+        {
+          "clip": "open_chrome",
+          "run": 2,
+          "seconds": 5.032,
+          "cer": 0.25,
+          "audio_seconds": 2.06
+        },
+        {
+          "clip": "weather",
+          "run": 2,
+          "seconds": 5.234,
+          "cer": 0.0,
+          "audio_seconds": 3.15
+        }
+      ]
+    }
+  }
+}

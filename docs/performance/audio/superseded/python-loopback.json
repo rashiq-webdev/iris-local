@@ -1,0 +1,62 @@
+{
+  "kind": "loopback",
+  "engine": "python",
+  "seconds": 15.0,
+  "time": "2026-12-06 08:57:07",
+  "hello": {
+    "codec": "opus",
+    "sampleRate": 48000,
+    "numberOfChannels": 2,
+    "samples": 960
+  },
+  "idle_packets_per_second": 0.0,
+  "idle_empty_records": 28,
+  "onset_latency_ms": {
+    "trials": [
+      731.3,
+      366.9,
+      378.6,
+      374.4,
+      368.4,
+      356.9
+    ],
+    "median": 371.4
+  },
+  "steady": {
+    "packets": 708,
+    "empty_records": 1,
+    "packets_per_second": 47.2,
+    "worker_discarded_packets": 42,
+    "packet_bytes": {
+      "mean": 143.5,
+      "max": 232
+    },
+    "response_ms": {
+      "p50": 15.79,
+      "p95": 32.04,
+      "max": 86.99
+    },
+    "interval_ms": {
+      "p50": 15.79,
+      "p95": 32.04,
+      "max": 87.0
+    }
+  },
+  "quality": {
+    "peak_hz": 439.7,
+    "rms_dbfs": -39.5,
+    "snr_db": 24.8,
+    "dropout_blocks_20ms": 0,
+    "blocks": 693
+  },
+  "cpu_percent_of_one_core": {
+    "mean": 1.58,
+    "p95": 7.95,
+    "max": 16.43,
+    "samples": 58
+  },
+  "working_set_mb_peak": 58.7,
+  "private_mb_peak": 812.3,
+  "threads": 33,
+  "handles": 463
+}

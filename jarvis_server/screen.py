@@ -269,6 +269,12 @@ async def _close_quietly(websocket, code, reason):
         pass
 
 
+def _fallback(session):
+    """Why a native worker was replaced by the Python one (empty when it was not); always a short string."""
+    reason = getattr(session, "fallback_reason", "")
+    return reason[:160] if isinstance(reason, str) else ""
+
+
 def _backend(session):
     """Which video worker serves a session ("python" or "rust"); anything else (a test double) reads as "python"."""
     backend = getattr(session, "backend", "python")
@@ -349,11 +355,25 @@ async def screen_video(websocket):
             session.timings.record(ack_window_wait=(now - window_since) * 1000)
             window_since = None
 
+    measure = websocket.query_params.get("stats") == "1"  # opt-in: the viewer's own numbers (jarvis_core/client_stats.py)
+    peer = getattr(getattr(websocket, "client", None), "host", "") or ""
+
     async def receive():
         try:
             while True:
                 message = await websocket.receive_text()
-                if message == "ack" and inflight:
+                if measure and message.startswith("cstats "):
+                    from jarvis_core import client_stats
+
+                    client_stats.add(id(websocket), message[7:], peer, engine=_backend(session), profile=ladder[level["index"]])
+                elif measure and message.startswith("cping "):  # round-trip probe: the number back, nothing else
+                    from jarvis_core import client_stats
+
+                    reply = client_stats.pong(message[6:])
+                    if reply:
+                        with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
+                            await websocket.send_text(reply)
+                elif message == "ack" and inflight:
                     now = time.monotonic()
                     elapsed = now - inflight.popleft()
                     finish_window_wait(now)
@@ -364,6 +384,10 @@ async def screen_video(websocket):
         except (WebSocketDisconnect, RuntimeError):
             pass
         finally:
+            if measure:
+                from jarvis_core import client_stats
+
+                client_stats.forget(id(websocket))
             closed.set()
 
     async def publish_stats():
@@ -374,7 +398,8 @@ async def screen_video(websocket):
                 snapshot = await anyio.to_thread.run_sync(session.timings.snapshot)
                 with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
                     await websocket.send_text(json.dumps({"type": "stats", **snapshot, "ack_window": ack_window,
-                                                                  "backend": _backend(session)}))
+                                                                  "backend": _backend(session),
+                                                                  "fallback": _fallback(session)}))
             except (OSError, RuntimeError, WebSocketDisconnect):
                 return
 
@@ -400,7 +425,10 @@ async def screen_video(websocket):
                         stats["why"] = "extended display ended"
                         return "Extended display ended.", 4000
                 else:
-                    await anyio.to_thread.run_sync(privacy_mode.heartbeat)
+                    try:
+                        await anyio.to_thread.run_sync(privacy_mode.heartbeat)
+                    except OSError:  # a locked or full disk must not end the stream; Privacy Mode ends itself when the beat lapses
+                        stats["heartbeat_errors"] = stats.get("heartbeat_errors", 0) + 1
                 if who.device and not app_devices.allowed(who.device, "screen.view"):
                     reason = "This device isn't allowed to see the PC screen any more."
                     stats["why"] = "grant removed"
@@ -432,6 +460,9 @@ async def screen_video(websocket):
                 header, payload = await anyio.to_thread.run_sync(session.next, key)
             except Exception as error:  # noqa: BLE001 - the worker died or hung (killed): the viewer uses tiles
                 reason, code, stats["why"] = "tiles", TILES, f"worker stopped: {error}"[:160]
+                break
+            if state.paused():  # an emergency stop during the capture: the frame just read is dropped, never sent
+                reason, stats["why"] = "Jarvis is paused.", "paused"
                 break
             if header.get("type") == "error":
                 reason, code, stats["why"] = "tiles", TILES, header.get("message", "worker error")[:160]
@@ -509,7 +540,7 @@ async def screen_video(websocket):
             snapshot = session.timings.snapshot()
             link = (snapshot.get("stages_ms") or {}).get("ack_wait") or {}
             stats.update(fps=snapshot.get("fps"), ack_p50_ms=link.get("p50"), ack_p95_ms=link.get("p95"),
-                         backend=_backend(session))
+                         backend=_backend(session), fallback=_fallback(session))
         except Exception:  # noqa: BLE001 - the audit line must still be written
             pass
         state.audit("voice_call", "screen_video_end", stats)

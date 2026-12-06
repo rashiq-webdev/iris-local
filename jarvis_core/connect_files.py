@@ -43,7 +43,14 @@ LIST_LIMIT = 2000
 SEARCH_LIMIT = 200
 PREVIEW_TEXT = 32_000
 IMAGE_TYPES = {".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp"}
-RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)), *(f"lpt{i}" for i in range(10))}
+RESERVED = {"con", "prn", "aux", "nul", "conin$", "conout$", "clock$", *(f"com{i}" for i in range(10)),
+            *(f"lpt{i}" for i in range(10)), *(f"{kind}{digit}" for kind in ("com", "lpt") for digit in "¹²³")}
+
+
+def _reserved(name):
+    """A Windows device name, however it is spelled: Windows drops trailing spaces and dots and ignores the extension, so
+    "NUL ", "nul.txt" and "NUL .txt" all open the NUL device (phase 6 review)."""
+    return str(name).casefold().split(".")[0].rstrip(" ") in RESERVED
 _lock = threading.Lock()
 _hash_cache = {}
 
@@ -236,8 +243,8 @@ def _clean_rel(rel):
         return []
     parts = raw.split("/")
     for part in parts:
-        if part in ("", ".", "..") or ":" in part or part.casefold().split(".")[0] in RESERVED:
-            raise ValueError("That path isn't allowed.")
+        if part in ("", ".", "..") or ":" in part or _reserved(part) or part.endswith((".", " ")):
+            raise ValueError("That path isn't allowed.")  # a name ending in a dot or space is spelled differently by Windows
     if PureWindowsPath(raw).drive or raw.startswith("//"):
         raise ValueError("That path isn't allowed.")
     return parts
@@ -275,7 +282,7 @@ def check_name(name):
         raise ValueError("That name isn't allowed.")
     if name.startswith("."):
         raise ValueError("Names starting with a dot aren't allowed.")
-    if name.casefold().split(".")[0] in RESERVED:
+    if _reserved(name):
         raise ValueError("That name is reserved by Windows.")
     return name
 

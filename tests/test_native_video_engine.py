@@ -40,7 +40,35 @@ for line in sys.stdin:
         send({"type": "idle", "reopen": True} if served == 1 else {"type": "error", "message": "late"})
     elif mode == "frame-then-error":
         send({"type": "frame", "key": True, "codec": "avc1.640028", "w": 2, "h": 2, "encoder": "fake", "capture": "dxgi"}, b"x") if served == 1 else send({"type": "error", "message": "after a frame"})
+    elif mode.startswith("frame-then-") and served == 1:
+        send({"type": "frame", "key": True, "codec": "avc1.640028", "w": 2, "h": 2, "encoder": "fake", "capture": "dxgi"}, b"x")
+    elif mode == "frame-then-die":
+        sys.exit(5)
+    elif mode == "frame-then-huge":                      # a length no worker would send
+        sys.stdout.buffer.write(b"\xff\xff\xff\xff"); sys.stdout.buffer.flush()
+    elif mode == "frame-then-notjson":
+        sys.stdout.buffer.write(struct.pack(">I", 3) + b"xyz"); sys.stdout.buffer.flush()
+    elif mode == "frame-then-badsize":
+        data = json.dumps({"type": "frame", "size": 99999999999}).encode()
+        sys.stdout.buffer.write(struct.pack(">I", len(data)) + data); sys.stdout.buffer.flush()
+    elif mode == "frame-then-truncated":                 # the header promises 100 bytes, 3 arrive, then the pipe ends
+        data = json.dumps({"type": "frame", "size": 100}).encode()
+        sys.stdout.buffer.write(struct.pack(">I", len(data)) + data + b"abc"); sys.stdout.buffer.flush()
+        sys.exit(0)
+    elif mode == "frame-then-hang":
+        import time
+        time.sleep(120)
 '''
+
+
+class NativeIsolated(IsolatedState):
+    """IsolatedState plus a clean native-failure circuit breaker (it is module state: fallbacks in one test must never
+    trip the breaker for the next)."""
+
+    def setUp(self):
+        super().setUp()
+        video_stream._native_failures.clear()  # noqa: SLF001
+        self.addCleanup(video_stream._native_failures.clear)  # noqa: SLF001
 
 
 def audit_entries(kind):
@@ -54,7 +82,7 @@ def audit_entries(kind):
     return [row for row in rows if row["kind"] == kind]
 
 
-class EngineSelection(IsolatedState):
+class EngineSelection(NativeIsolated):
     def choose(self, engine, exe, accepted, capable=True, **kwargs):
         settings = {"video_engine": engine, "video_engine_native_accepted": accepted}
         with mock.patch.object(state, "load_settings", return_value=settings), \
@@ -117,7 +145,7 @@ class EngineSelection(IsolatedState):
                 self.assertIsNone(video_stream.native_worker_path())
 
 
-class Fallback(IsolatedState):
+class FakeNativeBase(NativeIsolated):
     """VideoSession with a fake "native" worker (a Python script) and the synthetic Python worker as the fallback."""
 
     def setUp(self):
@@ -148,6 +176,8 @@ class Fallback(IsolatedState):
         self.addCleanup(session.close)
         return session
 
+
+class Fallback(FakeNativeBase):
     def test_an_error_on_the_first_frame_restarts_with_the_python_worker_keeping_identify(self):
         session = self.session("error", identify=True)
         self.assertEqual(session.backend, "rust")
@@ -217,7 +247,85 @@ class Fallback(IsolatedState):
         self.assertEqual(session.next()[0]["type"], "frame")
 
 
-class NoExecutable(IsolatedState):
+class MidStreamRecovery(FakeNativeBase):
+    """The native worker dies, hangs or sends garbage AFTER frames were delivered: one visible, audited fallback to the
+    Python worker (a keyframe follows), no zombie, and the circuit breaker stops a start-fail-start cycle."""
+
+    def recovered(self, mode, **next_options):
+        session = self.session(mode)
+        self.assertEqual(session.next(key=True)[0]["type"], "frame")
+        self.assertEqual((session.backend, session.fallback_reason), ("rust", ""))
+        old = session.process
+        header, payload = session.next(**next_options)
+        self.assertEqual((header["type"], header["key"], session.backend), ("frame", True, "python"))
+        self.assertTrue(payload)
+        self.assertIsNotNone(old.poll())                           # the failed worker is gone: no zombie
+        entries = audit_entries("video_engine")
+        self.assertEqual([e["outcome"] for e in entries], ["native_fallback"])
+        self.assertEqual(entries[0]["details"]["kind"], "exit_midstream")
+        self.assertTrue(session.fallback_reason.startswith("exit_midstream: "))   # what the viewer's stats show
+        self.assertFalse(session._can_recover())                   # once per session: bounded
+        return session
+
+    def test_a_worker_that_dies_after_a_frame_is_replaced(self):
+        self.recovered("frame-then-die")
+
+    def test_garbage_from_the_worker_is_replaced_not_trusted(self):
+        for mode in ("frame-then-huge", "frame-then-notjson", "frame-then-badsize", "frame-then-truncated"):
+            with self.subTest(mode=mode):
+                self.setUp_clean()
+                self.recovered(mode).close()
+
+    def test_a_hung_worker_is_killed_and_replaced_within_the_timeout(self):
+        started = time.monotonic()
+        session = self.recovered("frame-then-hang", timeout=1.0)
+        self.assertLess(time.monotonic() - started, 20)
+        self.assertEqual(session.next()[0]["type"], "frame")      # and the stream goes on
+
+    def test_the_second_failure_in_a_session_is_not_hidden(self):
+        session = self.recovered("frame-then-die")
+        session.process.kill()
+        session.process.wait(5)
+        with self.assertRaises((EOFError, OSError)):
+            session.next()
+        self.assertEqual(len(audit_entries("video_engine")), 1)   # no second restart: the viewer falls back to tiles
+
+    def test_the_viewer_slot_is_released_after_the_recovered_session_closes(self):
+        session = self.recovered("frame-then-die")
+        session.close()
+        again = video_stream.VideoSession(0, "low", synthetic=True)
+        again.close()
+
+    def test_the_breaker_trips_after_three_failures_and_recovers_after_the_window(self):
+        settings = {"video_engine": "rust", "video_engine_native_accepted": True}
+        self.assertEqual(self.pick(settings)[0], "rust")
+        now = time.monotonic()
+        video_stream._native_failures.extend([now - 5, now - 4, now - 3])  # noqa: SLF001
+        backend, exe, reason = self.pick(settings)
+        self.assertEqual((backend, exe), ("python", None))
+        self.assertIn("3 times", reason)                           # the reason is visible in Settings and the log
+        video_stream._native_failures.clear()                      # noqa: SLF001
+        video_stream._native_failures.extend([now - 700, now - 650, now - 640])  # noqa: SLF001
+        self.assertEqual(self.pick(settings)[0], "rust")
+
+    def pick(self, settings):
+        real = self.real_choose
+        with mock.patch.object(state, "load_settings", return_value=settings), \
+                mock.patch.object(video_stream, "native_worker_path", return_value="x.exe"), \
+                mock.patch.object(video_stream, "native_capable", return_value=True):
+            return real(False, ())
+
+    def setUp(self):
+        self.real_choose = video_stream.choose_engine               # before Fallback.setUp replaces it
+        super().setUp()
+
+    def setUp_clean(self):
+        video_stream._native_failures.clear()                       # noqa: SLF001
+        with open(state.AUDIT, "w", encoding="utf-8"):
+            pass
+
+
+class NoExecutable(NativeIsolated):
     def test_no_exe_means_python_and_the_reason_is_logged(self):
         settings = {"video_engine": "rust", "video_engine_native_accepted": True}
         original = video_stream.VideoSession._command
@@ -242,7 +350,7 @@ EXE = video_stream.native_worker_path()
 
 
 @unittest.skipUnless(EXE, "the native worker is not built (cargo build --release in native/)")
-class RealExecutable(IsolatedState):
+class RealExecutable(NativeIsolated):
     def test_the_profile_table_and_sizes_match_python(self):
         table = json.loads(subprocess.run([EXE, "profiles"], capture_output=True, text=True, check=True).stdout)
         self.assertEqual(table, {name: list(values) for name, values in video_stream.PROFILES.items()})
@@ -272,8 +380,8 @@ class RealExecutable(IsolatedState):
 
         rust = json.loads(subprocess.run([EXE, "display-info"], capture_output=True, text=True, check=True).stdout)
         python = video_stream.monitors(devices=True)
-        self.assertEqual([(m["index"], m["x"], m["y"], m["w"], m["h"], m["primary"], m["device"]) for m in rust["monitors"]],
-                         [(m["index"], m["x"], m["y"], m["w"], m["h"], m["primary"], m["device"]) for m in python])
+        self.assertEqual([(m["index"], m["x"], m["y"], m["w"], m["h"], m["primary"], m["device"], m["dpi"]) for m in rust["monitors"]],
+                         [(m["index"], m["x"], m["y"], m["w"], m["h"], m["primary"], m["device"], m["dpi"]) for m in python])
         generation = video_stream._display_generation()  # noqa: SLF001
         if generation is not None:
             self.assertIn(rust["generation"], (generation, video_stream._display_generation()))  # noqa: SLF001
@@ -439,7 +547,7 @@ if __name__ == "__main__":
     unittest.main()
 
 
-class ExeIntegrity(IsolatedState):
+class ExeIntegrity(NativeIsolated):
     def test_an_exe_that_does_not_match_its_sha256_is_never_run(self):
         import tempfile
         from pathlib import Path

@@ -508,7 +508,8 @@ def _run(target, summary, name, key):
 
 def register_ollama(tag) -> dict:
     """Adopt a model already installed in Ollama (not one Jarvis lists). It starts chat-only like every import."""
-    if not isinstance(tag, str) or not _TAG.fullmatch(tag) or tag.endswith("-cloud") or ":cloud" in tag:
+    if (not isinstance(tag, str) or not _TAG.fullmatch(tag) or tag.endswith("-cloud") or ":cloud" in tag
+            or any(part == "cloud" or part.endswith("-cloud") for part in re.split(r"[:/]", tag))):
         raise ModelImportError("That is not a valid local Ollama model name.")
     if model_catalog.by_tag(tag) is not None or community_catalog.by_tag(tag) is not None:
         raise ModelImportError("Jarvis already lists this model; use it from the catalog.")

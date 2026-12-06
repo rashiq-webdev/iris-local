@@ -50,18 +50,32 @@ def loaded_models():
         return None
 
 
+def speech_model(settings=None):
+    """The local model a spoken turn runs on: the Voice profile's model (qwen3.5:4b by default), else the everyday one.
+    Speech models (Tamil Whisper) only exist to serve voice, so this is the model to keep room for next to them."""
+    from . import brain_profiles, runtime
+
+    try:
+        return brain_profiles.get("voice", settings)["model"] or runtime.MODELS[0]
+    except Exception:  # noqa: BLE001 - an unreadable profile: the larger, safer answer
+        return runtime.MODELS[0]
+
+
 def llm_reserve(settings=None):
-    """GPU memory to keep free for the local model: none when it's loaded already or the cloud handles everything."""
+    """GPU memory to keep free for the local model: none when a local model is in memory already (the free memory we read
+    already accounts for it, whichever of the Voice or everyday models it is) or the cloud handles everything; otherwise
+    what the model a spoken turn will load needs. Before 2026-12-05 this always reserved the everyday 9B model (6000 MB):
+    with the 4B Voice model loaded (or about to load) that sent Tamil Whisper to the CPU for no reason (25.7 s per turn
+    in the 2026-12-01 Tamil call, against about 0.3 s on the GPU)."""
     from . import runtime
 
     settings = settings or state.load_settings()
     if runtime.cloud_for_all(settings):
         return 0
     loaded = loaded_models()
-    model = runtime.MODELS[0]
-    if loaded is not None and model in loaded:
+    if loaded:  # any local model in memory: its share is already out of the free memory
         return 0
-    return LLM_MB.get(model, 6000)
+    return LLM_MB.get(speech_model(settings), 6000)
 
 
 def place(name, need_mb):

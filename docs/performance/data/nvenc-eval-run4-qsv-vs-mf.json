@@ -1,0 +1,162 @@
+{
+ "pyav": "18.1.1",
+ "python": "3.11.9",
+ "results": [
+  {
+   "encoder": "h264_qsv",
+   "size": "1280x720",
+   "fps": 30,
+   "target_bitrate": 4000000,
+   "achieved_bitrate": 3999469,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 4.641,
+    "p95": 5.495,
+    "p99": 5.935,
+    "mean": 4.62,
+    "max": 8.084
+   },
+   "process_cpu_percent_of_one_core": 5.4,
+   "gpu_engines": {
+    "3D@0x00000000_0x00012DCC": {
+     "mean": 3.99,
+     "max": 4.59,
+     "samples": 13
+    },
+    "VideoDecode@0x00000000_0x00012DCC": {
+     "mean": 5.07,
+     "max": 6.01,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 30.93,
+    "min": 26.48
+   },
+   "ssim": {
+    "mean": 0.9822,
+    "min": 0.9651
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_mf",
+   "size": "1280x720",
+   "fps": 30,
+   "target_bitrate": 4000000,
+   "achieved_bitrate": 3950432,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 1.178,
+    "p95": 1.478,
+    "p99": 1.894,
+    "mean": 1.203,
+    "max": 1.942
+   },
+   "process_cpu_percent_of_one_core": 4.2,
+   "gpu_engines": {
+    "3D@0x00000000_0x00012DCC": {
+     "mean": 1.83,
+     "max": 2.09,
+     "samples": 13
+    },
+    "VideoDecode@0x00000000_0x00012DCC": {
+     "mean": 4.81,
+     "max": 5.51,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 35.05,
+    "min": 31.34
+   },
+   "ssim": {
+    "mean": 0.9974,
+    "min": 0.9962
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_qsv",
+   "size": "1920x1080",
+   "fps": 30,
+   "target_bitrate": 8000000,
+   "achieved_bitrate": 7999433,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 8.378,
+    "p95": 10.501,
+    "p99": 11.599,
+    "mean": 8.324,
+    "max": 12.575
+   },
+   "process_cpu_percent_of_one_core": 6.0,
+   "gpu_engines": {
+    "3D@0x00000000_0x00012DCC": {
+     "mean": 5.61,
+     "max": 6.53,
+     "samples": 13
+    },
+    "VideoDecode@0x00000000_0x00012DCC": {
+     "mean": 11.56,
+     "max": 13.65,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 31.25,
+    "min": 28.27
+   },
+   "ssim": {
+    "mean": 0.9874,
+    "min": 0.978
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_mf",
+   "size": "1920x1080",
+   "fps": 30,
+   "target_bitrate": 8000000,
+   "achieved_bitrate": 7837991,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 1.856,
+    "p95": 3.432,
+    "p99": 3.788,
+    "mean": 2.097,
+    "max": 5.133
+   },
+   "process_cpu_percent_of_one_core": 6.9,
+   "gpu_engines": {
+    "3D@0x00000000_0x00012DCC": {
+     "mean": 2.87,
+     "max": 3.43,
+     "samples": 13
+    },
+    "VideoDecode@0x00000000_0x00012DCC": {
+     "mean": 9.31,
+     "max": 10.86,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 35.41,
+    "min": 31.43
+   },
+   "ssim": {
+    "mean": 0.998,
+    "min": 0.9967
+   },
+   "keyframes_expected": 6
+  }
+ ]
+}

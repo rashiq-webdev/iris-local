@@ -1,0 +1,228 @@
+{
+ "pyav": "18.1.1",
+ "python": "3.11.9",
+ "results": [
+  {
+   "encoder": "h264_qsv",
+   "size": "1280x720",
+   "fps": 30,
+   "target_bitrate": 4000000,
+   "achieved_bitrate": 3999469,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 4.889,
+    "p95": 5.563,
+    "p99": 5.896,
+    "mean": 4.845,
+    "max": 6.923
+   },
+   "process_cpu_percent_of_one_core": 3.8,
+   "gpu_engines": {
+    "3D@0x00000000_0x00012DCC": {
+     "mean": 4.22,
+     "max": 4.94,
+     "samples": 13
+    },
+    "VideoDecode@0x00000000_0x00012DCC": {
+     "mean": 5.18,
+     "max": 6.14,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 30.93,
+    "min": 26.48
+   },
+   "ssim": {
+    "mean": 0.9822,
+    "min": 0.9651
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_nvenc",
+   "size": "1280x720",
+   "fps": 30,
+   "target_bitrate": 4000000,
+   "achieved_bitrate": 4000004,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 7.429,
+    "p95": 9.084,
+    "p99": 13.02,
+    "mean": 5.38,
+    "max": 14.813
+   },
+   "process_cpu_percent_of_one_core": 0.7,
+   "gpu_engines": {
+    "3D@0x00000000_0x000131CC": {
+     "mean": 41.48,
+     "max": 104.64,
+     "samples": 13
+    },
+    "VideoEncode@0x00000000_0x000131CC": {
+     "mean": 4.96,
+     "max": 8.19,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 34.95,
+    "min": 31.2
+   },
+   "ssim": {
+    "mean": 0.9972,
+    "min": 0.9949
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "libx264",
+   "size": "1280x720",
+   "fps": 30,
+   "target_bitrate": 4000000,
+   "achieved_bitrate": 3997783,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 1.29,
+    "p95": 1.838,
+    "p99": 2.066,
+    "mean": 1.344,
+    "max": 2.705
+   },
+   "process_cpu_percent_of_one_core": 17.4,
+   "gpu_engines": {},
+   "psnr_db": {
+    "mean": 34.28,
+    "min": 29.88
+   },
+   "ssim": {
+    "mean": 0.9959,
+    "min": 0.9828
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_mf",
+   "size": "1280x720",
+   "error": "ArgumentError: Invalid argument: 'avcodec_open2(\"h264_mf\", {\\'g\\': \\'60\\', \\'bf\\': \\'0\\', \\'b\\': \\'4000000\\', \\'maxrate\\': \\'4000000\\', \\'bufsize\\': \\'266666\\', \\'profile\\': \\'high\\', \\'hw_encoding\\': \\'1\\', \\'rate_control\\': \\'cbr\\', \\'scenario\\': \\'display_remoting\\'})' returned 22"
+  },
+  {
+   "encoder": "h264_qsv",
+   "size": "1920x1080",
+   "fps": 30,
+   "target_bitrate": 8000000,
+   "achieved_bitrate": 7999433,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 8.292,
+    "p95": 9.34,
+    "p99": 10.929,
+    "mean": 8.074,
+    "max": 12.068
+   },
+   "process_cpu_percent_of_one_core": 4.7,
+   "gpu_engines": {
+    "3D@0x00000000_0x00012DCC": {
+     "mean": 5.68,
+     "max": 6.53,
+     "samples": 13
+    },
+    "VideoDecode@0x00000000_0x00012DCC": {
+     "mean": 11.31,
+     "max": 13.08,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 31.25,
+    "min": 28.27
+   },
+   "ssim": {
+    "mean": 0.9874,
+    "min": 0.978
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_nvenc",
+   "size": "1920x1080",
+   "fps": 30,
+   "target_bitrate": 8000000,
+   "achieved_bitrate": 8000004,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 10.764,
+    "p95": 16.929,
+    "p99": 18.514,
+    "mean": 9.034,
+    "max": 19.771
+   },
+   "process_cpu_percent_of_one_core": 2.7,
+   "gpu_engines": {
+    "3D@0x00000000_0x000131CC": {
+     "mean": 38.6,
+     "max": 94.96,
+     "samples": 13
+    },
+    "VideoEncode@0x00000000_0x000131CC": {
+     "mean": 8.98,
+     "max": 14.05,
+     "samples": 13
+    }
+   },
+   "psnr_db": {
+    "mean": 35.21,
+    "min": 31.26
+   },
+   "ssim": {
+    "mean": 0.9978,
+    "min": 0.9949
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "libx264",
+   "size": "1920x1080",
+   "fps": 30,
+   "target_bitrate": 8000000,
+   "achieved_bitrate": 7995559,
+   "frames_in": 360,
+   "packets_out": 360,
+   "frames_decoded": 360,
+   "encode_ms": {
+    "p50": 2.152,
+    "p95": 3.372,
+    "p99": 4.924,
+    "mean": 2.286,
+    "max": 8.462
+   },
+   "process_cpu_percent_of_one_core": 38.1,
+   "gpu_engines": {},
+   "psnr_db": {
+    "mean": 33.51,
+    "min": 16.78
+   },
+   "ssim": {
+    "mean": 0.994,
+    "min": 0.936
+   },
+   "keyframes_expected": 6
+  },
+  {
+   "encoder": "h264_mf",
+   "size": "1920x1080",
+   "error": "ArgumentError: Invalid argument: 'avcodec_open2(\"h264_mf\", {\\'g\\': \\'60\\', \\'bf\\': \\'0\\', \\'b\\': \\'8000000\\', \\'maxrate\\': \\'8000000\\', \\'bufsize\\': \\'533332\\', \\'profile\\': \\'high\\', \\'hw_encoding\\': \\'1\\', \\'rate_control\\': \\'cbr\\', \\'scenario\\': \\'display_remoting\\'})' returned 22"
+  }
+ ]
+}

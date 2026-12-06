@@ -211,8 +211,8 @@ def level(tag, digest=None) -> str:
     if isinstance(record, dict) and digest and record.get("digest") == digest:
         if record.get("scope") == "read-only-approved":
             return READ_ONLY
-        if eligibility(tag, digest)["eligible"]:
-            return TOOLS
+        if record.get("scope") == "broker-tools" and eligibility(tag, digest)["eligible"]:
+            return TOOLS  # any other scope value is unknown: fail closed to chat-only
     return CHAT_ONLY
 
 

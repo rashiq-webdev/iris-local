@@ -210,7 +210,7 @@ async def upload_chunk(request):
     """POST raw bytes at ?offset=N (N must be where the upload is: a 409 says where, to resume)."""
     from jarvis_core import connect_files
 
-    refused = await web.check(request, "files.write")
+    refused = await web.check(request, "files.write", raw=True)  # the body is file bytes, not a request
     if refused:
         return refused
     try:

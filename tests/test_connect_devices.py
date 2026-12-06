@@ -210,6 +210,7 @@ class EnforcementTests(IsolatedState):
             "/app/login", "/app/devices", "/app/download",   # pairing, the device's own settings, the APK
             "/app/connect-info",                             # the device's own connection details and key state
             "/api/v1/diag/threads",                          # this PC only (checked inside): thread names and CPU time
+            "/api/v1/diag/client-stats",                     # this PC only (checked inside): the phone live view's own timing numbers
             "/api/v1/connect/files/shares",                  # this PC only (checked inside): folder paths and history
             "/api/v1/connect/notifications",                 # this PC only (checked inside): the phones' notifications
             "/api/v1/connect/clipboard",                     # this PC only (checked inside): clipboard history

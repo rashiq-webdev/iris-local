@@ -6,7 +6,7 @@ use std::mem::ManuallyDrop;
 use windows::core::{Interface, GUID};
 use windows::Win32::Graphics::Direct3D11::{ID3D11Device, ID3D11Texture2D};
 use windows::Win32::Media::MediaFoundation::*;
-use windows::Win32::System::Com::{CoInitializeEx, CoTaskMemFree, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED};
 use windows::Win32::System::Variant::VARIANT;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -28,6 +28,8 @@ pub struct EncoderConfig {
 
 pub struct Encoder {
     transform: IMFTransform,
+    /// Set only when `transform` came from IMFActivate::ActivateObject: its ShutdownObject releases what the activation holds.
+    activate: Option<IMFActivate>,
     events: Option<IMFMediaEventGenerator>,
     codec: Option<ICodecAPI>,
     /// Kept alive for as long as the transform uses it.
@@ -134,7 +136,21 @@ impl Encoder {
 
     fn try_candidate(activate: &IMFActivate, manager: &IMFDXGIDeviceManager, config: &EncoderConfig, name: String) -> Result<Encoder, String> {
         // SAFETY: activation creates the MFT; every later call is a COM method on live objects owned here.
-        let transform: IMFTransform = unsafe { activate.ActivateObject() }.map_err(|e| format!("activate: {e}"))?;
+        // Create the MFT from its CLSID, not with ActivateObject: on this machine every ActivateObject left three kernel handles
+        // (an event, a registry key and a wait registration) and memory behind for the life of the process, however it was shut
+        // down, so each profile change grew the worker. CoCreateInstance of the same MFT leaves nothing behind (measured:
+        // docs/performance/ROBUSTNESS.md). ActivateObject stays as the fallback for an MFT that has no creatable CLSID.
+        // SAFETY: GetGUID reads one attribute; CoCreateInstance makes an in-process MFT that we own and release.
+        let direct: Option<IMFTransform> = unsafe {
+            activate
+                .GetGUID(&MFT_TRANSFORM_CLSID_Attribute)
+                .ok()
+                .and_then(|clsid| CoCreateInstance::<_, IMFTransform>(&clsid, None, CLSCTX_INPROC_SERVER).ok())
+        };
+        let (transform, activated): (IMFTransform, Option<IMFActivate>) = match direct {
+            Some(transform) => (transform, None),
+            None => (unsafe { activate.ActivateObject() }.map_err(|e| format!("activate: {e}"))?, Some(activate.clone())),
+        };
         let mut settings = Vec::new();
         // SAFETY: attribute reads/writes on the transform's own attribute store.
         let asynchronous = unsafe {
@@ -216,6 +232,7 @@ impl Encoder {
         // Hardware yes/no is the MFT_ENUM_FLAG_HARDWARE filter used in `open`: an MFT that got here was enumerated as hardware.
         Ok(Encoder {
             transform,
+            activate: activated,
             events,
             codec,
             _manager: manager.clone(),
@@ -350,6 +367,11 @@ impl Drop for Encoder {
             let _ = self.transform.ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, 0); // let go of the device manager
             if let Ok(shutdown) = self.transform.cast::<IMFShutdown>() {
                 let _ = shutdown.Shutdown(); // media sources and some MFTs free their sessions only on Shutdown
+            }
+            // The activation object owns the MFT it created: without ShutdownObject the MFT (and what a hardware encoder
+            // keeps per instance) stays alive after every profile change.
+            if let Some(activate) = &self.activate {
+                let _ = activate.ShutdownObject();
             }
         }
     }

@@ -37,6 +37,8 @@ CLOSED = ("/login", "/local-login", "/app/login", "/app/register", "/api/v1/sess
 OPEN = {("POST", "/connect/pair"), ("GET", "/api/v1/health")}  # no device key needed
 REFUSED_HEADERS = (b"authorization", b"cookie", b"x-forwarded-for", b"forwarded", b"tailscale-user-login",
                    b"tailscale-user-name", b"x-real-ip")
+# Headers the guard and the app must read the same way (the same list as connect_vpn).
+SINGLE_HEADERS = (b"x-jarvis-device", b"x-jarvis-sig", b"cookie", b"host")
 _PRIVATE_IPV4 = tuple(ipaddress.IPv4Network(block) for block in
                       ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 _PRIVATE_IPV6 = ipaddress.IPv6Network("fc00::/7")
@@ -279,9 +281,13 @@ class LanGuard:
         local = (scope.get("server") or ("", 0))[0]
         if not private_address(local) or local not in home_addresses():
             return 403, "This network isn't a Private network in Windows."
-        headers = dict(scope.get("headers") or [])
+        raw = list(scope.get("headers") or [])
+        headers = dict(raw)
         if any(name in headers for name in REFUSED_HEADERS):
             return 403, "Not on the local network connection."
+        names = [name.lower() for name, _ in raw]
+        if any(names.count(name) > 1 for name in SINGLE_HEADERS):
+            return 400, "Repeated header."  # the guard reads the last copy, the app the first: one value for both
         path = scope.get("path", "")
         if any(path == closed or (closed.endswith("/") and path.startswith(closed)) for closed in CLOSED):
             return 403, "Not on the local network connection."

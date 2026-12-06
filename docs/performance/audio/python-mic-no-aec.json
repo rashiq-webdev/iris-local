@@ -1,0 +1,44 @@
+{
+  "kind": "mic",
+  "engine": "python",
+  "seconds": 10.0,
+  "time": "2026-12-06 09:36:49",
+  "hello": {
+    "codec": "opus",
+    "sampleRate": 48000,
+    "numberOfChannels": 2,
+    "samples": 960
+  },
+  "steady": {
+    "packets": 490,
+    "empty_records": 2,
+    "packets_per_second": 49.0,
+    "worker_discarded_packets": 0,
+    "packet_bytes": {
+      "mean": 65.6,
+      "max": 93
+    },
+    "response_ms": {
+      "p50": 15.98,
+      "p95": 31.73,
+      "max": 48.67
+    },
+    "interval_ms": {
+      "p50": 15.98,
+      "p95": 31.69,
+      "max": 34.13
+    }
+  },
+  "room_rms_dbfs_median": -112.0,
+  "cpu_percent_of_one_core": {
+    "mean": 8.16,
+    "p95": 36.6,
+    "max": 36.6,
+    "samples": 18,
+    "window_seconds": 9.2
+  },
+  "working_set_mb_peak": 72.5,
+  "private_mb_peak": 818.3,
+  "threads": 42,
+  "handles": 541
+}

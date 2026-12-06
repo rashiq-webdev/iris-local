@@ -2,9 +2,15 @@
 
 Keys never go into settings.json, logs, the audit trail or tool results.
 """
+import time
+
 import win32cred
 
 PREFIX = "local-jarvis/"
+
+# has_secret() runs on every status poll; Credential Manager reads are ~ms. Answers are kept 10 s and dropped on any write here.
+_PRESENT = {}
+_PRESENT_TTL = 10.0
 
 
 def set_secret(name, value):
@@ -14,6 +20,7 @@ def set_secret(name, value):
     win32cred.CredWrite({"Type": win32cred.CRED_TYPE_GENERIC, "TargetName": PREFIX + name,
                          "UserName": name, "CredentialBlob": value,
                          "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE}, 0)
+    _PRESENT.pop(name, None)
 
 
 def get_secret(name):
@@ -26,6 +33,7 @@ def get_secret(name):
 
 
 def delete_secret(name):
+    _PRESENT.pop(name, None)
     try:
         win32cred.CredDelete(PREFIX + name, win32cred.CRED_TYPE_GENERIC)
         return True
@@ -34,4 +42,10 @@ def delete_secret(name):
 
 
 def has_secret(name):
-    return bool(get_secret(name))
+    now = time.monotonic()
+    cached = _PRESENT.get(name)
+    if cached and cached[1] > now:
+        return cached[0]
+    present = bool(get_secret(name))
+    _PRESENT[name] = (present, now + _PRESENT_TTL)
+    return present

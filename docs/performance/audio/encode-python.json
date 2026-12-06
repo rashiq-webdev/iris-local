@@ -1,0 +1,18 @@
+{
+  "engine": "python",
+  "time": "2026-12-06 09:05:20",
+  "audio_seconds": 10.0,
+  "packets": 500,
+  "mean_packet_bytes": 237.0,
+  "convert_encode_ms": {
+    "n": 500,
+    "p50": 0.405,
+    "p95": 0.6,
+    "p99": 0.67,
+    "mean": 0.428,
+    "max": 1.278
+  },
+  "realtime_cpu_percent_of_one_core": 2.138,
+  "process_cpu_seconds": 0.219,
+  "wall_seconds": 0.214
+}

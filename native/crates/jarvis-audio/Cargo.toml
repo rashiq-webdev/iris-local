@@ -1,0 +1,31 @@
+[package]
+name = "jarvis-audio"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Proof-of-concept native audio worker for Jarvis: WASAPI loopback / microphone capture and Opus, same pull protocol as the Python workers."
+
+[features]
+# The microphone mode is NOT part of the default build: a release exe that can open the microphone for any caller that
+# names a running process is a tool the owner's notice does not protect. Build with `--features mic` to measure it.
+default = []
+mic = []
+
+[dependencies]
+jarvis-common = { version = "0.1.0", path = "../jarvis-common" }
+# opus2 (MIT/Apache-2.0) wraps libopus (BSD-3-Clause), bundled as source by libopus_sys. Build with scripts/build-native-audio.ps1: a plain
+# `cargo build` compiles libopus without optimisation (the cmake crate clobbers CMake's Release flags on MSVC), 3x slower.
+opus = { package = "opus2", version = "0.4" }
+windows = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_Security",
+    "Win32_System_Performance",
+    "Win32_System_Variant",
+    "Win32_System_Threading",
+    "Win32_UI_Shell_PropertiesSystem",
+] }

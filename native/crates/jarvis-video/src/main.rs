@@ -67,6 +67,7 @@ usage: jarvis-video worker <monitor> <profile> [--identify-output] [--parent-pid
             }
             std::process::exit(0);
         }
+        Some("open-soak") => std::process::exit(worker::open_soak(&args[1..])),
         Some("profiles") => {
             let rows: Vec<String> = logic::PROFILES.iter().map(|p| format!("\"{}\":[{},{},{}]", p.name, p.longest, p.fps, p.bitrate)).collect();
             println!("{{{}}}", rows.join(","));

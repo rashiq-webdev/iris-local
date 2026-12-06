@@ -23,6 +23,7 @@ call the same code.
     GET  /api/v1/dev/processes  processes Jarvis started; /{name}/output (secrets scrubbed); POST /{name}/stop
     POST /api/v1/control        the HUD's controls (brain, cloud scope with consent, wake word, keep awake, pause/resume)
     POST /api/v1/settings/local-only {"on", "confirmed"?}  strict local-only mode; off needs this PC + confirmed
+    GET  /api/v1/diag/client-stats  the phone live view's own measurements (opt-in ?stats=1; this PC only): scripts/read_client_stats.py
     GET  /api/v1/diag/threads   per-thread CPU time by name (this PC only), for finding idle CPU: scripts/thread_cpu_watch.py
     GET/POST /api/v1/settings/video-engine {"engine": python|auto|rust, "confirmed"?}  which video worker streams the screen; this PC only
     POST /api/v1/settings/mode  {"mode", "confirmed"?}  advanced needs confirmed; while paused only down to safe
@@ -361,6 +362,41 @@ async def settings_video_engine(request):
     state.save_settings(changes)
     state.audit("video_engine", "chosen", {"from": previous, "to": data["engine"], "channel": web.caller(request).channel})
     return JSONResponse({"ok": True, **video_stream.engine_status()})
+
+
+async def audio_engine_status(request):
+    """GET /api/v1/settings/audio-engine: the PC-sound engine setting and what a new session would use (assistant grant)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import audio_stream
+
+    return JSONResponse(audio_stream.engine_status())
+
+
+async def settings_audio_engine(request):
+    """POST /api/v1/settings/audio-engine {"engine": "python"|"auto"|"rust"}: this PC only; auto or rust need confirmed. "auto"
+    records the owner's acceptance of the native worker; "python" is always the safe way back. The microphone and Talk through
+    PC never use the native worker, whatever this says."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import audio_stream
+
+    refused = await web.check(request, "settings.audio_engine")
+    if refused:
+        return refused
+    try:
+        data = await request.json()
+    except ValueError:
+        data = None
+    if not isinstance(data, dict) or data.get("engine") not in ("python", "auto", "rust"):
+        return _error('Send {"engine": "python"}, {"engine": "auto"} or {"engine": "rust"}.')
+    previous = state.load_settings().get("audio_engine", "python")
+    changes = {"audio_engine": data["engine"]}
+    if data["engine"] == "auto":
+        changes["audio_engine_native_accepted"] = True
+    state.save_settings(changes)
+    state.audit("audio_engine", "chosen", {"from": previous, "to": data["engine"], "channel": web.caller(request).channel})
+    return JSONResponse({"ok": True, **audio_stream.engine_status()})
 
 
 async def secure_screen_status(request):
@@ -1346,6 +1382,18 @@ async def clipboard_settings(request):
     return JSONResponse({"auto": connect_clipboard.auto_devices(), "history": connect_clipboard.history()})
 
 
+async def diag_client_stats(request):
+    """GET /api/v1/diag/client-stats: what the phone's live view measured about itself (fps it drew, decode time, round trip, route),
+    from pages opened with ?stats=1 (jarvis_core/client_stats.py). This PC only; numbers only, newest last, in memory."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error("Only Jarvis on this PC shows the phone's measurements.", 403)
+    from jarvis_core import client_stats
+
+    return JSONResponse({"reports": client_stats.snapshot()}, headers={"Cache-Control": "no-store"})
+
+
 async def diag_threads(request):
     """GET /api/v1/diag/threads: every thread's cumulative CPU time by name (jarvis_core.diagnostics.thread_cpu), to find what
     burns idle CPU: read it twice a few seconds apart (scripts/thread_cpu_watch.py) and subtract. This PC only; names and
@@ -1630,6 +1678,8 @@ ROUTES = [
     Route("/api/v1/settings/local-only", settings_local_only, methods=["POST"]),
     Route("/api/v1/settings/video-engine", web.needs(A, video_engine_status), methods=["GET"]),
     Route("/api/v1/settings/video-engine", settings_video_engine, methods=["POST"]),
+    Route("/api/v1/settings/audio-engine", web.needs(A, audio_engine_status), methods=["GET"]),
+    Route("/api/v1/settings/audio-engine", settings_audio_engine, methods=["POST"]),
     Route("/api/v1/settings/secure-screen", web.needs(A, secure_screen_status), methods=["GET"]),
     Route("/api/v1/settings/secure-screen", settings_secure_screen, methods=["POST"]),
     Route("/api/v1/settings/secure-screen-control", settings_secure_screen_control, methods=["POST"]),
@@ -1657,6 +1707,7 @@ ROUTES = [
     Route("/api/v1/connect/clipboard/pc", web.needs_device("clipboard", clipboard_pc_write, gate_only=True),
           methods=["POST"]),
     Route("/api/v1/diag/threads", diag_threads),
+    Route("/api/v1/diag/client-stats", diag_client_stats),
     Route("/api/v1/connect/clipboard", clipboard_settings),
     Route("/api/v1/connect/continuity/send", continuity_send, methods=["POST"]),
     Route("/api/v1/connect/calls", calls_overview),

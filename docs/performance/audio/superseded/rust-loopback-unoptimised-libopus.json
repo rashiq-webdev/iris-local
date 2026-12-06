@@ -1,0 +1,62 @@
+{
+  "kind": "loopback",
+  "engine": "rust",
+  "seconds": 15.0,
+  "time": "2026-12-06 09:03:44",
+  "hello": {
+    "codec": "opus",
+    "sampleRate": 48000,
+    "numberOfChannels": 2,
+    "samples": 960
+  },
+  "idle_packets_per_second": 0.0,
+  "idle_empty_records": 28,
+  "onset_latency_ms": {
+    "trials": [
+      676.4,
+      329.4,
+      363.4,
+      360.0,
+      370.4,
+      371.1
+    ],
+    "median": 366.9
+  },
+  "steady": {
+    "packets": 727,
+    "empty_records": 1,
+    "packets_per_second": 48.47,
+    "worker_discarded_packets": 22,
+    "packet_bytes": {
+      "mean": 138.8,
+      "max": 227
+    },
+    "response_ms": {
+      "p50": 20.0,
+      "p95": 26.08,
+      "max": 63.68
+    },
+    "interval_ms": {
+      "p50": 20.0,
+      "p95": 26.08,
+      "max": 63.68
+    }
+  },
+  "quality": {
+    "peak_hz": 439.8,
+    "rms_dbfs": -39.5,
+    "snr_db": 28.2,
+    "dropout_blocks_20ms": 0,
+    "blocks": 712
+  },
+  "cpu_percent_of_one_core": {
+    "mean": 4.6,
+    "p95": 8.68,
+    "max": 11.12,
+    "samples": 59
+  },
+  "working_set_mb_peak": 18.1,
+  "private_mb_peak": 3.2,
+  "threads": 8,
+  "handles": 258
+}

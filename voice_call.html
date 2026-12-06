@@ -1933,8 +1933,58 @@ function stopDecoder() {
   liveDecoder = null; videoCodec = ""; videoWaitKey = true;
 }
 function videoSupported() { return !!(window.VideoDecoder && window.EncodedVideoChunk && window.WebSocket); }
+// Opt-in measurements for the PC's owner (docs/performance/ANDROID_MEASUREMENTS.md). Nothing here runs unless the page was opened with
+// ?stats=1: then, once a second, the numbers below go to the PC over this same signed-in video socket (cstats), plus a round-trip
+// probe (cping). With &probe=1 it also nudges the PC pointer by a few pixels every 1.5 s and times how long until a decoded frame
+// shows the pixel under it change (the PC-side scripts/latency_probe_window.py flips its colour on every pointer move; with no probe
+// window up nothing changes and the probe just reports "lost"). No pixels, text or names ever leave the phone.
+const measure = (() => {
+  const query = new URLSearchParams(location.search);
+  const on = query.get("stats") === "1", probeOn = on && query.get("probe") === "1";
+  const decodes = [], rtts = [], probes = [];
+  let submitted = 0, decoded = 0, pingsSent = 0, pingsGot = 0, probeLost = 0, probe = null, flip = 0, lastProbe = 0, timer = 0;
+  const pct = (list, q) => { if (!list.length) return undefined; const a = [...list].sort((x, y) => x - y); return Math.round(a[Math.min(a.length - 1, Math.floor(a.length * q))] * 10) / 10; };
+  const luminance = (ctx, x, y) => { const d = ctx.getImageData(x, y, 1, 1).data; return d[0] + d[1] + d[2]; };
+  function end() { if (timer) clearInterval(timer); timer = 0; probe = null; }
+  function begin(socket) {
+    end(); decodes.length = rtts.length = probes.length = 0; submitted = decoded = pingsSent = pingsGot = probeLost = 0; probe = null;
+    if (!on) return;
+    timer = setInterval(() => {
+      if (liveSocket !== socket || socket.readyState !== 1) { end(); return; }
+      const now = performance.now(), canvas = $("screenImg");
+      socket.send("cping " + now); pingsSent++;
+      const seconds = Math.min(3000, Math.max(1, now - videoStartedAt)) / 1000;
+      const report = {
+        fps: liveFrames.filter((t) => now - t < 3000).length / seconds, decode_p50: pct(decodes, 0.5), decode_p95: pct(decodes, 0.95),
+        submitted, decoded, queue: liveDecoder ? liveDecoder.decodeQueueSize : 0, width: canvas.width, height: canvas.height,
+        rtt_p50: pct(rtts, 0.5), rtt_p95: pct(rtts, 0.95), rtt_sent: pingsSent, rtt_lost: Math.max(0, pingsSent - pingsGot - 1),
+        kbps: liveBytes.reduce((sum, [t, n]) => sum + (now - t < 3000 ? n : 0), 0) / seconds / 128,
+        probe: probes.splice(0, 20), probe_lost: probeLost,
+      };
+      for (const key of Object.keys(report)) if (report[key] === undefined) delete report[key];
+      socket.send("cstats " + JSON.stringify(report));
+      if (decodes.length > 300) decodes.splice(0, decodes.length - 300);
+      if (rtts.length > 300) rtts.splice(0, rtts.length - 300);
+      if (probeOn && !probe && now - lastProbe > 1500 && liveFrames.length) {
+        const ctx = canvas.getContext("2d"), px = Math.floor(canvas.width / 2), py = Math.floor(canvas.height / 2);
+        lastProbe = now; flip ^= 1;
+        probe = { t0: now, x: px, y: py, base: luminance(ctx, px, py), deadline: now + 2000 };
+        remote({ action: "move", x: 0.5 + (flip ? 24 : -24) / Math.max(1, canvas.width), y: 0.5 });  // a few pixels either side of the middle
+      } else if (probe && now > probe.deadline) { probe = null; probeLost++; }
+    }, 1000);
+  }
+  return {
+    on, begin, end,
+    pong(t) { if (typeof t === "number") { rtts.push(performance.now() - t); pingsGot++; } },
+    submit() { submitted++; },
+    output(decodeMs, ctx) {
+      decoded++; if (decodeMs !== null && Number.isFinite(decodeMs)) decodes.push(decodeMs);
+      if (probe && Math.abs(luminance(ctx, probe.x, probe.y) - probe.base) > 300) { probes.push(performance.now() - probe.t0); probe = null; }
+    },
+  };
+})();
 function newDecoder(socket) {
-  const canvas = $("screenImg"), ctx = canvas.getContext("2d");
+  const canvas = $("screenImg"), ctx = canvas.getContext("2d", measure.on ? { willReadFrequently: true } : undefined);
   return new VideoDecoder({
     output: (frame) => {
       const outputAt = performance.now();
@@ -1947,6 +1997,7 @@ function newDecoder(socket) {
       }
       ctx.drawImage(frame, 0, 0); frame.close();
       const now = performance.now(); liveFrames.push(now); liveFrames = liveFrames.filter((t) => now - t < 3000);
+      if (measure.on) measure.output(videoDecodeMs, ctx);
     },
     error: () => {  // skip to the next keyframe
       videoWaitKey = true; videoCodec = "";
@@ -1959,8 +2010,10 @@ function startVideo(quality) {
   const url = new URL(`screen/video?q=${quality || "balanced"}&m=${monitor}`, location.href);
   const ackWindow = new URLSearchParams(location.search).get("ackwin");
   if (ackWindow !== null) url.searchParams.set("ack_window", ackWindow);
+  if (measure.on) url.searchParams.set("stats", "1");
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; liveSocket = socket;
+  measure.begin(socket);
   videoStartedAt = performance.now();
   videoPcMs = null;
   videoInfo = "";
@@ -1973,6 +2026,7 @@ function startVideo(quality) {
     if (typeof data === "string") {
       let report;
       try { report = JSON.parse(data); } catch (_) { return; }
+      if (report?.type === "pong") { measure.pong(report.t); return; }
       if (report?.type === "stats") {
         window.jarvisVideoStats = report;
         showVideoInfo();
@@ -2014,6 +2068,7 @@ function startVideo(quality) {
         if (videoSubmits.size >= 128) videoSubmits.delete(videoSubmits.keys().next().value);
         videoSubmits.set(chunk.timestamp, performance.now());
         liveDecoder.decode(chunk);
+        if (measure.on) measure.submit();
         // Ack on submit; if the decoder queue is building up, give it up to 120 ms to take one first. Never wait
         // longer: a hardware decoder can hold frames until more arrive, and one that failed never says "dequeue";
         // an unbounded wait stopped all acks (the PC stalled, the feed crawled at <1 fps, 2026-12-01).

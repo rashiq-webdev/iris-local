@@ -1,5 +1,6 @@
 """Bounded IPC for one PC-sound listener. The worker returns only the next live packet."""
 import json
+import os
 from pathlib import Path
 import struct
 import subprocess
@@ -40,19 +41,136 @@ def read_record(pipe):
     return exact(size)
 
 
+NATIVE_PROTOCOL = 1  # jarvis-audio `info` must report this protocol and the "loopback" mode
+NATIVE_LIMIT_SECONDS = 15 * 60 + 30  # the native worker's own backstop: the server ends PC sound after 15 minutes
+
+
+def native_worker_path():
+    """The native (Rust) audio worker exe, or None: <app>/bin/jarvis-audio.exe in the installed layout, else the development
+    build at <project>/native/target/release/jarvis-audio.exe."""
+    root = Path(__file__).resolve().parents[1]
+    for candidate in (root / "bin" / "jarvis-audio.exe", root / "native" / "target" / "release" / "jarvis-audio.exe"):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+_native_check = {}
+
+
+def _hash_matches(exe):
+    """An installed exe ships with a .sha256 sidecar; when that file exists the exe must match it (a swapped or damaged exe
+    is never run). A development build has no such file."""
+    import hashlib
+
+    sidecar = Path(str(exe) + ".sha256")
+    if not sidecar.is_file():
+        return True
+    try:
+        return hashlib.sha256(Path(exe).read_bytes()).hexdigest() == sidecar.read_text(encoding="ascii").strip().lower()
+    except OSError:
+        return False
+
+
+def native_capable(exe):
+    """One-time capability check per exe: integrity, it starts, and `info` reports this protocol, Opus and the loopback mode."""
+    if exe not in _native_check:
+        if not _hash_matches(exe):
+            _native_check[exe] = False
+            return False
+        try:
+            done = subprocess.run([exe, "info"], capture_output=True, timeout=10, text=True,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            info = json.loads(done.stdout) if done.returncode == 0 else None
+            _native_check[exe] = bool(isinstance(info, dict) and info.get("protocol") == NATIVE_PROTOCOL
+                                      and info.get("codec") == "opus" and "loopback" in info.get("modes", [])
+                                      and (info.get("sampleRate"), info.get("channels"), info.get("samples")) == (RATE, 2, 960))
+        except (OSError, ValueError, subprocess.SubprocessError):
+            _native_check[exe] = False
+    return _native_check[exe]
+
+
+def choose_engine():
+    """(backend, exe, reason) for a new PC-sound session. Python unless the owner chose the native worker and its checks
+    pass. `auto` also needs the owner's acceptance flag. Only PC sound can use it: the microphone and Talk through PC
+    stay on the Python workers (notice, echo cancellation)."""
+    try:
+        from . import state
+
+        settings = state.load_settings()
+        engine = settings.get("audio_engine", "python")
+        accepted = bool(settings.get("audio_engine_native_accepted", False))
+    except Exception:  # noqa: BLE001 - unreadable settings: the default engine
+        return "python", None, ""
+    if engine not in ("rust", "auto"):
+        return "python", None, ""
+    exe = native_worker_path()
+    if exe is None:
+        return "python", None, "the native audio worker is not installed"
+    if engine == "auto" and not accepted:
+        return "python", None, "the native audio worker is not yet accepted by the owner"
+    if not native_capable(exe):
+        return "python", None, "the native audio worker failed its capability check"
+    return "rust", exe, ""
+
+
+def engine_status():
+    """What Settings shows: the chosen engine, the acceptance flag, whether the exe is there and passes its checks, and
+    which worker a new PC-sound session would really use."""
+    from . import state
+
+    settings = state.load_settings()
+    exe = native_worker_path()
+    backend, _, why = choose_engine()
+    return {"engine": settings.get("audio_engine", "python"),
+            "accepted": bool(settings.get("audio_engine_native_accepted", False)),
+            "installed": exe is not None, "capable": bool(exe and native_capable(exe)),
+            "using": backend, "reason": why}
+
+
 class AudioSession:
     def __init__(self, *, microphone=None):
-        worker = (["jarvis_core.audio_worker"] if microphone is None
-                  else ["jarvis_core.mic_worker", microphone])
-        self.process = subprocess.Popen(
-            [console_python(), "-m", *worker],
-            cwd=Path(__file__).resolve().parents[1], stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW,
-        )
+        self.microphone = microphone
+        self.fell_back = False
+        # Whoever creates a session has already authorised it (grant, visible notice, session limit are the caller's job);
+        # the engine only decides which process captures and encodes. The microphone is always the Python worker.
+        self.backend, exe, self.reason = ("python", None, "") if microphone is not None else choose_engine()
+        self.process = self._start(self.backend, exe)
+
+    def _start(self, backend, exe):
+        cwd = Path(__file__).resolve().parents[1]
+        if backend == "rust":
+            argv = [exe, "worker", "loopback", "--parent-pid", str(os.getpid()), "--limit-seconds", str(NATIVE_LIMIT_SECONDS)]
+        else:
+            worker = (["jarvis_core.audio_worker"] if self.microphone is None else ["jarvis_core.mic_worker", self.microphone])
+            argv = [console_python(), "-m", *worker]
+        return subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                creationflags=subprocess.CREATE_NO_WINDOW)
+
+    def _fall_back(self, kind, reason):
+        """Replace a native worker that failed before delivering its hello with the Python worker (once per session). Nothing
+        is weakened: the caller's authorisation and limits are unchanged, and the audit records why (never content)."""
+        try:
+            from . import state
+
+            state.audit("audio_engine", "native_fallback", {"kind": kind, "reason": str(reason)[:160]})
+        except Exception:  # noqa: BLE001 - the audit must never break the stream
+            pass
+        self.close()
+        self.fell_back, self.backend = True, "python"
+        self.process = self._start("python", None)
 
     def hello(self):
-        return json.loads(read_record(self.process.stdout))
+        if self.backend != "rust":
+            return json.loads(read_record(self.process.stdout))
+        try:
+            hello = json.loads(read_record(self.process.stdout))
+            if not isinstance(hello, dict) or "error" in hello or hello.get("codec") != "opus":
+                raise ValueError(hello.get("error", "unexpected hello") if isinstance(hello, dict) else "unexpected hello")
+        except (EOFError, ValueError, OSError) as error:
+            self._fall_back("start", error)
+            return json.loads(read_record(self.process.stdout))
+        return hello
 
     def next(self):
         self.process.stdin.write(b"N")

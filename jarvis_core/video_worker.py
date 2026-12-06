@@ -56,6 +56,10 @@ class Synthetic:
         pass
 
 
+class IdentityChanged(RuntimeError):
+    """The monitor now proven is not the one first authorised: end the session, never reopen on it."""
+
+
 class Worker:
     def __init__(self, monitor, profile, synthetic=False, *, identify=False):
         from . import video_stream
@@ -67,6 +71,7 @@ class Worker:
         self.previous = None
         self.failures = 0
         self.need_key = True
+        self.pinned = None  # the first capture_target proven (identify mode)
 
     def open(self):
         """(Re)open capture and encoder for the current profile, stepping down the encoder ladder if one won't open."""
@@ -84,7 +89,17 @@ class Worker:
                 else:
                     capture = self.vs.Capture(self.monitor, fps, longest, pix_fmt,
                                               force_gdi=self.failures >= 3, identify=self.identify)
+                target = getattr(capture, "capture_target", None)
+                if self.identify and target:
+                    if self.pinned and target != self.pinned:
+                        raise IdentityChanged("the selected monitor is now a different display than the one "
+                                              "authorised; the session was ended")
+                    self.pinned = target
                 encoder = self.vs.Encoder(name, capture.width, capture.height, fps, bitrate)
+            except IdentityChanged:
+                if capture is not None:
+                    capture.close()
+                raise
             except Exception as error:  # noqa: BLE001 - try the next encoder
                 last = error
                 if capture is not None:
@@ -119,6 +134,9 @@ class Worker:
             if self.capture is None:
                 self.open()
             picture = self.capture.read()
+        except IdentityChanged as error:
+            self.close()
+            return {"type": "error", "message": str(error)}, b""
         except Exception as error:  # noqa: BLE001 - the screen went away (lock, mode change): reopen with backoff
             self.failures += 1
             self.close()

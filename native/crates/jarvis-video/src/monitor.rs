@@ -20,7 +20,7 @@ use windows::Win32::Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS, LPARA
 use windows::Win32::Graphics::Dxgi::*;
 use windows::Win32::Graphics::Gdi::{EnumDisplayMonitors, GetMonitorInfoW, HDC, HMONITOR, MONITORINFOEXW};
 use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
-use windows::Win32::UI::HiDpi::{SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2};
+use windows::Win32::UI::HiDpi::{GetDpiForMonitor, SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, MDT_EFFECTIVE_DPI};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MonitorInfo {
@@ -32,6 +32,8 @@ pub struct MonitorInfo {
     pub primary: bool,
     /// The GDI device name, e.g. `\\.\DISPLAY1`.
     pub device: String,
+    /// Effective DPI of this monitor (96 = 100 % scaling); 96 when Windows does not say.
+    pub dpi: u32,
 }
 
 /// Make this process per-monitor DPI aware (physical pixels), before any monitor query. Failing is tolerated only when
@@ -41,6 +43,57 @@ pub fn set_dpi_aware() {
     unsafe {
         let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     }
+}
+
+fn monitor_dpi(handle: HMONITOR) -> u32 {
+    let (mut x, mut y) = (0u32, 0u32);
+    // SAFETY: out-pointers are locals; the handle came from EnumDisplayMonitors a moment ago.
+    match unsafe { GetDpiForMonitor(handle, MDT_EFFECTIVE_DPI, &mut x, &mut y) } {
+        Ok(()) if x > 0 => x,
+        _ => 96,
+    }
+}
+
+/// Identity pin: the first target proven for a worker must be the target proven by every later open.
+pub fn check_pin(pinned: Option<&str>, now: &str) -> Result<(), String> {
+    match pinned {
+        Some(first) if first != now => Err("the selected monitor is now a different display than the one authorised; the session was ended".into()),
+        _ => Ok(()),
+    }
+}
+
+/// What changed between two topology snapshots, as a short stable reason for logs and the parent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Snapshot {
+    pub monitors: Vec<(String, i32, i32, i32, i32, bool, u32)>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum Change {
+    None,
+    /// Same displays, different resolution, position, scale or primary: reopen is safe (the identity pin still applies).
+    Reconfigured,
+    /// A display appeared or disappeared.
+    Count { before: usize, after: usize },
+    /// The device behind the monitor index is a different one.
+    Replaced,
+}
+
+pub fn classify(before: &Snapshot, after: &Snapshot, index: usize) -> Change {
+    if before == after {
+        return Change::None;
+    }
+    if before.monitors.len() != after.monitors.len() {
+        return Change::Count { before: before.monitors.len(), after: after.monitors.len() };
+    }
+    match (before.monitors.get(index), after.monitors.get(index)) {
+        (Some(a), Some(b)) if a.0.to_lowercase() == b.0.to_lowercase() => Change::Reconfigured,
+        _ => Change::Replaced,
+    }
+}
+
+pub fn snapshot() -> Result<Snapshot, String> {
+    Ok(Snapshot { monitors: list_monitors()?.into_iter().map(|m| (m.device, m.x, m.y, m.w, m.h, m.primary, m.dpi)).collect() })
 }
 
 fn utf16_name(buf: &[u16]) -> String {
@@ -66,7 +119,7 @@ unsafe extern "system" fn collect(handle: HMONITOR, _dc: HDC, _rect: *mut RECT, 
     // SAFETY: `info.cbSize` holds the struct's size as the API requires; the pointer is to a local.
     if unsafe { GetMonitorInfoW(handle, &mut info as *mut MONITORINFOEXW as *mut _) }.as_bool() {
         let r = info.monitorInfo.rcMonitor;
-        found.push(MonitorInfo { index: 0, x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top, primary: info.monitorInfo.dwFlags & 1 != 0, device: utf16_name(&info.szDevice) });
+        found.push(MonitorInfo { index: 0, x: r.left, y: r.top, w: r.right - r.left, h: r.bottom - r.top, primary: info.monitorInfo.dwFlags & 1 != 0, device: utf16_name(&info.szDevice), dpi: monitor_dpi(handle) });
     }
     true.into()
 }
@@ -219,7 +272,7 @@ pub fn describe() -> Result<String, String> {
     let q = |s: &str| crate::logic::json_string(s);
     let monitors: Vec<String> = list_monitors()?
         .iter()
-        .map(|m| format!("{{\"index\":{},\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"primary\":{},\"device\":{}}}", m.index, m.x, m.y, m.w, m.h, m.primary, q(&m.device)))
+        .map(|m| format!("{{\"index\":{},\"x\":{},\"y\":{},\"w\":{},\"h\":{},\"primary\":{},\"device\":{},\"dpi\":{}}}", m.index, m.x, m.y, m.w, m.h, m.primary, q(&m.device), m.dpi))
         .collect();
     let (paths, modes) = query_active()?;
     let mut rows = Vec::new();
@@ -232,10 +285,11 @@ pub fn describe() -> Result<String, String> {
             format!("[{},{},{},{}]", s.position.x, s.position.y, s.width, s.height)
         });
         rows.push(format!(
-            "{{\"source\":{},\"rect\":{},\"target\":{}}}",
+            "{{\"source\":{},\"rect\":{},\"target\":{},\"rotation\":{}}}",
             q(&source_name(path).unwrap_or_default()),
             rect.unwrap_or_else(|| "null".into()),
-            q(&target_path(path).unwrap_or_default().to_lowercase())
+            q(&target_path(path).unwrap_or_default().to_lowercase()),
+            path.targetInfo.rotation.0
         ));
     }
     let generation = generation().map(|g| g.to_string()).unwrap_or_else(|| "null".into());
@@ -247,7 +301,7 @@ mod tests {
     use super::*;
 
     fn m(x: i32, y: i32, primary: bool, device: &str) -> MonitorInfo {
-        MonitorInfo { index: 99, x, y, w: 1920, h: 1080, primary, device: device.into() }
+        MonitorInfo { index: 99, x, y, w: 1920, h: 1080, primary, device: device.into(), dpi: 96 }
     }
 
     #[test]
@@ -259,6 +313,29 @@ mod tests {
         // equal positions keep their enumeration order (Python's sort is stable)
         let tied = order_monitors(vec![m(0, 0, false, "X"), m(0, 0, false, "Y")]);
         assert_eq!(tied[0].device, "X");
+    }
+
+    fn snap(rows: &[(&str, i32, i32, i32, i32, bool, u32)]) -> Snapshot {
+        Snapshot { monitors: rows.iter().map(|r| (r.0.to_string(), r.1, r.2, r.3, r.4, r.5, r.6)).collect() }
+    }
+
+    #[test]
+    fn topology_changes_are_classified() {
+        let a = snap(&[("A", 0, 0, 1920, 1080, true, 96), ("B", 1920, 0, 1920, 1080, false, 96)]);
+        assert_eq!(classify(&a, &a, 1), Change::None);
+        let scaled = snap(&[("A", 0, 0, 1920, 1080, true, 96), ("b", 1920, 0, 2560, 1440, false, 144)]);
+        assert_eq!(classify(&a, &scaled, 1), Change::Reconfigured);
+        let one = snap(&[("A", 0, 0, 1920, 1080, true, 96)]);
+        assert_eq!(classify(&a, &one, 1), Change::Count { before: 2, after: 1 });
+        let swapped = snap(&[("A", 0, 0, 1920, 1080, true, 96), ("C", 1920, 0, 1920, 1080, false, 96)]);
+        assert_eq!(classify(&a, &swapped, 1), Change::Replaced);
+    }
+
+    #[test]
+    fn pin_refuses_a_different_target() {
+        assert!(check_pin(None, "x").is_ok());
+        assert!(check_pin(Some("x"), "x").is_ok());
+        assert!(check_pin(Some("x"), "y").is_err());
     }
 
     #[test]

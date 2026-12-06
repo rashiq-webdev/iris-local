@@ -92,3 +92,9 @@ decides who may watch which screen, starts the worker, and replaces it with the 
   trust boundary as before). The mouse pointer is drawn from Desktop Duplication's own pointer data (no extra capture path). Privacy Mode and
   lock interplay is unchanged because the Python server still ends streams on pause, lock and Privacy Mode; the worker
   adds no path around them, but that was not tested with a live Privacy Mode session.
+
+## `jarvis-audio worker loopback` (PC sound, behind `audio_engine`)
+
+Self-review only, see docs/performance/AUDIO_ENGINE.md ("Security review" and "Consent, authorisation, limits"): the supervisor's
+authorisation, grants, opt-in, pause/lock guard and 15-minute limit run before and around any engine; the microphone mode is not
+compiled into the default build; the microphone and Talk through PC never use the native worker. Not independently reviewed.

@@ -102,16 +102,20 @@ ACTIONS = {
     # Which video worker streams this PC's screen: this PC only, and any engine other than the default needs a confirmation
     # (choosing "auto" is the owner's acceptance of the native worker).
     "settings.video_engine": Rule(this_pc_only=True, in_safe_mode=False, confirm=lambda data: data.get("engine") != "python"),
+    # Same for the PC-sound worker (jarvis-audio): this PC only, anything but "python" needs a confirmation.
+    "settings.audio_engine": Rule(this_pc_only=True, in_safe_mode=False, confirm=lambda data: data.get("engine") != "python"),
     # Seeing the lock screen and Windows prompts on a paired device (view only): ON needs this PC and a confirmation, OFF
     # (which only removes ability) may come from a paired phone with the assistant grant, also while paused.
-    "settings.secure_screen": Rule(this_pc_only=lambda data: data.get("on") is True,
-                                   confirm=lambda data: data.get("on") is True,
-                                   while_paused=lambda data: data.get("on") is not True, capability="assistant"),
+    # (Fail closed: only an explicit {"on": false} is treated as "off", so a request whose body the rule could not read is
+    # judged as "on".)
+    "settings.secure_screen": Rule(this_pc_only=lambda data: data.get("on") is not False,
+                                   confirm=lambda data: data.get("on") is not False,
+                                   while_paused=lambda data: data.get("on") is False, capability="assistant"),
     # Tapping and typing on the lock screen from an enrolled phone: ON needs this PC and a confirmation, OFF (which only removes
     # ability) may come from a paired phone, also while paused.
-    "settings.secure_screen_control": Rule(this_pc_only=lambda data: data.get("on") is True,
-                                           confirm=lambda data: data.get("on") is True,
-                                           while_paused=lambda data: data.get("on") is not True, capability="assistant"),
+    "settings.secure_screen_control": Rule(this_pc_only=lambda data: data.get("on") is not False,
+                                           confirm=lambda data: data.get("on") is not False,
+                                           while_paused=lambda data: data.get("on") is False, capability="assistant"),
     # One signed tap or key from a paired phone (jarvis_core/secure_screen.request_input): never in safe mode, never while paused.
     "screen.secure.input": Rule(in_safe_mode=False, capability="screen.secure.control"),
     "settings.roots": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
@@ -253,6 +257,7 @@ ROUTES = {
     "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
     "/api/v1/settings/roots": "settings.roots",
     "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/video-engine": "settings.video_engine",
+    "/api/v1/settings/audio-engine": "settings.audio_engine",
     "/api/v1/settings/secure-screen": "settings.secure_screen",
     "/api/v1/settings/secure-screen-control": "settings.secure_screen_control", "/api/v1/screen/secure/input": "screen.secure.input", "/api/v1/settings/keys": "settings.keys",
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",

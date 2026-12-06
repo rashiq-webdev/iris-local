@@ -81,6 +81,10 @@ DEFAULTS = {
     "secure_screen_view": False,  # see the lock screen / Windows prompts on a paired device (view only; owner's opt-in)
     "video_engine": "python",
     "video_engine_native_accepted": False,  # the owner's acceptance flag: "auto" stays on Python until it is true
+    # PC-sound worker (docs/performance/AUDIO_ENGINE.md): same values and rules as video_engine; the microphone and Talk through
+    # PC always use the Python workers.
+    "audio_engine": "python",
+    "audio_engine_native_accepted": False,
 }
 _lock = threading.Lock()
 

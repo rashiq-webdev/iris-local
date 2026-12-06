@@ -26,9 +26,13 @@ class BudgetTests(unittest.TestCase):
     def test_speech_goes_on_the_gpu_only_if_the_local_model_still_fits(self):
         with mock.patch.object(runtime, "cloud_for_all", return_value=False), \
                 mock.patch.object(gpu, "loaded_models", return_value=[]):
-            # 2026-11-27 with English Whisper and Kokoro loaded: ~5.3 GB free. Tamil (850) + the model (6000) don't fit.
-            with mock.patch.object(gpu, "free_mb", return_value=5300):
+            # Nothing loaded: room is kept for the Voice model (qwen3.5:4b, 3600 MB), which is what a spoken turn loads.
+            self.assertEqual(gpu.llm_reserve(), gpu.LLM_MB["qwen3.5:4b"])
+            with mock.patch.object(gpu, "free_mb", return_value=4300):  # Tamil (850) + 4B (3600) + headroom don't fit
                 self.assertEqual(gpu.place("tamil_whisper", 850), "cpu")
+            # 5300 MB free (the 2026-11-27 case) used to send Tamil to the CPU because the 9B was reserved: now it fits.
+            with mock.patch.object(gpu, "free_mb", return_value=5300):
+                self.assertEqual(gpu.place("tamil_whisper", 850), "cuda")
             with mock.patch.object(gpu, "free_mb", return_value=7300):
                 self.assertEqual(gpu.place("tamil_whisper", 850), "cuda")
         # The model is already in memory (free memory already accounts for it): only the speech model must fit.
@@ -46,7 +50,23 @@ class BudgetTests(unittest.TestCase):
         import json
 
         placed = [json.loads(json.loads(line)["details"]) for line in state.AUDIT.read_text(encoding="utf-8").splitlines()]
-        self.assertEqual([entry["device"] for entry in placed], ["cpu", "cuda", "cuda", "cuda"])  # every decision logged
+        self.assertEqual([entry["device"] for entry in placed], ["cpu", "cuda", "cuda", "cuda", "cuda"])  # all logged
+
+    def test_any_loaded_local_model_means_no_reservation(self):
+        with mock.patch.object(runtime, "cloud_for_all", return_value=False):
+            for loaded in (["qwen3.5:4b"], ["qwen3.5:9b"], ["qwen3.5:4b", "qwen3.5:9b"]):
+                with mock.patch.object(gpu, "loaded_models", return_value=loaded):
+                    self.assertEqual(gpu.llm_reserve(), 0, loaded)
+            # Ollama unreachable (None) and nothing known: keep the Voice model's room, not nothing.
+            with mock.patch.object(gpu, "loaded_models", return_value=None):
+                self.assertEqual(gpu.llm_reserve(), gpu.LLM_MB["qwen3.5:4b"])
+
+    def test_speech_model_follows_the_voice_profile_and_falls_back_safely(self):
+        from jarvis_core import brain_profiles
+
+        self.assertEqual(gpu.speech_model(), brain_profiles.VOICE_DEFAULT_MODEL)
+        with mock.patch.object(brain_profiles, "get", side_effect=RuntimeError("unreadable")):
+            self.assertEqual(gpu.speech_model(), runtime.MODELS[0])
 
     def test_idle_optional_models_are_released(self):
         released = []
