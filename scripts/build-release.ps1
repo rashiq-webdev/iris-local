@@ -6,8 +6,11 @@
 # - Rust and C/C++ paths under your home folder are written as "~" (they would otherwise name your Windows account).
 # - The APK is built WITHOUT android/local.properties' jarvis.url: each user enters their own PC's address in setup.
 # - The check needs your private list (%LOCALAPPDATA%\OpenJarvisLocal\release-private.txt, one value per line).
+# - After the personal-values check, scripts/release_privacy_scan.py scans the same files for generic secrets and personal data
+#   (exit 1 = findings: look at them; nothing is hidden), then the installer, APK and AAB are copied into a new folder
+#   <OutDir>\<timestamp> and scripts/make_checksums.py writes SHA256SUMS.txt there and verifies it.
 # Nothing is signed or published here: signing and publishing need the owner's approval.
-param([switch]$SkipDesktop, [switch]$SkipAndroid)
+param([switch]$SkipDesktop, [switch]$SkipAndroid, [string]$OutDir = (Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\release-candidate'))
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path -Parent $PSScriptRoot
 $python = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\venv\Scripts\python.exe'
@@ -96,4 +99,20 @@ if (-not $SkipAndroid) {
 
 & $python (Join-Path $repo 'scripts\check_release_privacy.py') @outputs
 if ($LASTEXITCODE -ne 0) { throw 'Personal values found in the release files (see above). Nothing is ready to publish.' }
-Write-Output 'Release files built and checked: no personal values found. Not published.'
+
+# Generic secret and personal-data scan of the same files (archives are read one level deep). Exit 1 = findings, 2 = error.
+& $python (Join-Path $repo 'scripts\release_privacy_scan.py') @outputs
+if ($LASTEXITCODE -ne 0) { throw "release_privacy_scan.py reported findings or failed ($LASTEXITCODE; see above). Nothing is ready to publish." }
+
+# Distribution files only (installer, APK, AAB; not the bare exe) in a fresh folder, then SHA256SUMS.txt and a verify.
+$dist = @($outputs | Where-Object { $_ -notlike '*\jarvis-desktop.exe' })
+if ($dist.Count -eq 0) { throw 'No installer, APK or AAB was produced; nothing to checksum.' }
+$stage = Join-Path $OutDir (Get-Date -Format 'yyyyMMdd-HHmmss')
+New-Item -ItemType Directory -Force $stage | Out-Null
+foreach ($file in $dist) { Copy-Item -LiteralPath $file -Destination $stage }
+& $python (Join-Path $repo 'scripts\make_checksums.py') create $stage
+if ($LASTEXITCODE -ne 0) { throw "make_checksums.py create failed ($LASTEXITCODE)" }
+& $python (Join-Path $repo 'scripts\make_checksums.py') verify $stage
+if ($LASTEXITCODE -ne 0) { throw "make_checksums.py verify failed ($LASTEXITCODE)" }
+Write-Output "Release files built and checked: no personal values found, privacy scan clean. SHA256SUMS.txt is in $stage. Not published."
+Write-Output 'The Windows installer is unsigned (this script has no Authenticode step); the APK is signed only if the apksigner line above appeared.'

@@ -6,6 +6,7 @@ Jarvis's own code is licensed under Apache-2.0. The source is in the
 You need Python 3.11, Node 22, Rust, the Android SDK and JDK 17.
 From the repository root, run `.\scripts\build-release.ps1` to build the Windows installer and Android APK.
 The script needs a private list of personal values to check both artifacts for those values.
+It also scans both for secrets and writes `SHA256SUMS.txt`. The Windows installer stays unsigned, and the APK is signed only when a release key exists.
 Public release signing uses the maintainer's key.
 
 ## Checks before a change

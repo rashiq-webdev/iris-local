@@ -214,7 +214,7 @@ cd android; .\gradlew.bat testDebugUnitTest
 
 ### Build from source
 
-Install Python 3.11, Node 22, Rust, the Android SDK and JDK 17. Run `.\scripts\build-release.ps1` to build the Windows installer and Android APK. The script needs a private list of personal values to check the builds.
+Install Python 3.11, Node 22, Rust, the Android SDK and JDK 17. Run `.\scripts\build-release.ps1` to build the Windows installer and Android APK. The script needs a private list of personal values to check the builds. It also scans the files for secrets, then writes `SHA256SUMS.txt` for the installer and APK. The Windows installer stays unsigned, and the APK is signed only when you have created a release key.
 
 ### Troubleshooting
 

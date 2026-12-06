@@ -4,8 +4,12 @@ Status of the supply-chain half of release-candidate preparation. It sits beside
 publishing steps, which this file does not replace). Nothing here was committed, pushed, uploaded, signed or published.
 "Verified" means a command was run and its result is quoted; "not done" means exactly that.
 
-> **Before this file is exported or published:** section 3 points at three unfixed privacy findings. Fix them first, or delete
-> section 3. The export would otherwise carry the pointers.
+> **Status 2026-12-06 (update):** privacy findings 1 and 2 of section 3 (Tailscale address, personal path) were fixed in 2b15e02
+> and the old values no longer appear in tracked files (`git grep`); the scanner was not re-run on a fresh export after that
+> fix, so "0 findings" is not claimed. Finding 3 (public contact e-mail) still needs the owner's confirmation. Section 3 keeps
+> the original wording as a record; delete it before exporting if you do not want the pointers in the public repo.
+> `scripts/build-release.ps1` now runs the privacy scan and writes the checksums (section 5); that wiring was only
+> parse-checked and read, never run (no build, no signing).
 
 ## 1. Tools added
 
@@ -62,6 +66,9 @@ python scripts\release_privacy_scan.py <export dir or release files>   # exit 1 
 
 ## 3. Findings the scan left open (owner decides; nothing was fixed or hidden)
 
+Update: rows 1 and 2 are **fixed** (2b15e02: documentation address and stripped paths). Row 3 is **open** (owner decision).
+The table below is the original record.
+
 | Rule | Where | What it is |
 |---|---|---|
 | tailscale-ip | `docs/connect/NETWORK_ROUTES.md` (lines 13, 34), `scripts/measure_routes.py:3`, `tests/test_client_stats.py` (25, 49, 50, 52) | One Tailscale address (100.67.x.x) that looks like a real device, used as an example and as a test value. A tailnet address is not routable from outside but identifies a device. Replace it with a documentation address |
@@ -117,8 +124,13 @@ LiveKit Model License item in `LICENSES_AND_NOTICES.md`.
 - **Windows installer:** `tauri.conf.json` and `build-release.ps1` contain no Authenticode or signtool step, so the NSIS installer is
   **unsigned** (SmartScreen will warn). This is the owner's open decision in `RELEASE_CHECKLIST.md`; `scripts/check-signature.ps1`
   only checks vendor downloads. No Tauri updater signing key is configured either (no updater section in `tauri.conf.json`).
-- **Not wired in yet (suggested, not done):** `build-release.ps1` ends with `check_release_privacy.py` only. Add
-  `release_privacy_scan.py` on the outputs and `make_checksums.py create` for the final folder; then `make_release_manifest.py`.
+- **Wired in (2026-12-06, not run):** after `check_release_privacy.py`, `build-release.ps1` runs `release_privacy_scan.py` on the
+  same outputs (exit 1 or 2 stops the script), copies the installer, APK and AAB (not the bare `jarvis-desktop.exe`) into a new
+  `%LOCALAPPDATA%\OpenJarvisLocal\release-candidate\<timestamp>` folder (`-OutDir` overrides), then `make_checksums.py create` and
+  `verify` on it. Checks: PowerShell parser reports 0 errors; `tests/test_build_release_script.py` (4) reads the script (order,
+  exit-code checks, no signing or publishing step). Not verified: a real run; whether the scanner passes on a real installer,
+  APK or AAB (the scan was only run on source exports, so binary findings are unknown and may need allowlist entries or fixes).
+  Still manual: `make_release_manifest.py` on that folder, and signing.
 
 ## 6. Not done
 
@@ -126,7 +138,8 @@ LiveKit Model License item in `LICENSES_AND_NOTICES.md`.
 - Clean-install test (plan below) on a VM and a real phone; the NOT TESTED rows in `TEST_REPORT_2.0.0-beta.1.md`.
 - No vulnerability (CVE) scan of the SBOM components.
 - Legal review of any licence; licence compatibility analysis; model licences were copied from the catalogs, not re-read from model cards.
-- Fixing the three findings in section 3.
+- Section 3: findings 1 and 2 fixed; finding 3 (public contact e-mail) awaits the owner.
+- A real run of the wired-in `build-release.ps1` steps; `make_release_manifest.py` is not part of the script.
 
 ## 7. Clean-install test plan
 

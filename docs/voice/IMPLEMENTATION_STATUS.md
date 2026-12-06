@@ -95,3 +95,13 @@ on hardware.
 | Fix | The Tamil model now loads in the background at call start (warm hook) and when an unsure English turn finds it missing; its load no longer holds the recognition lock. With it warm: 0 empty in 150 Tamil runs, English controls unchanged (0 empty, CER 0, 0.2-0.6 s). `tests/test_tamil_warm.py` |
 | Harness | `scripts/jarvis_live_call_test.py`: filtered resampling instead of sample repetition / every-3rd-sample; optional real-speech WAV as third argument |
 | Not verified | Tamil with a REAL human voice, through the phone: nobody has tested it. The evaluation uses Jarvis's own synthetic voice, so accuracy for a person is unknown. Page `en` with the model warm still sometimes accepts Latin-letter transliteration of Tamil (CER 0.29-0.47 on slow/noisy audio vs 0.12-0.14 on a Tamil page): not changed, needs real-voice data. The Tamil model runs on the CPU while the GPU is shared (about 5 s per phrase). The first turn within ~10-20 s of connecting can still miss Tamil. Manual checklist: [TAMIL_MANUAL_TEST.md](TAMIL_MANUAL_TEST.md) |
+
+## 2026-12-06: Live optimization (phase 5) merged on main
+
+| Area | State |
+|---|---|
+| GPU reserve for Tamil speech | Fixed in `jarvis_core/gpu.py` (reserve follows the Voice profile's model, 0 when any local model is loaded). Unit tests: `tests/test_gpu.py` (7). Details and the before/after table: [LIVE_OPTIMIZATION.md](LIVE_OPTIMIZATION.md) |
+| Measured | Tamil Whisper on this PC with synthetic Tamil speech, 6 phrases x 3 repeats: warm median 0.41 s on CUDA against 5.06 s on CPU, same CER (0.216). `scripts/tamil_device_bench.py`, raw data `docs/voice/data/tamil_device_bench.json` |
+| Per-turn timing | `scripts/live_stage_report.py` prints per-stage timing of recent Jarvis Live turns from the agent log (merged 7d992a6) |
+| Not measured | End-to-end call latency after the fix (needs the owner's running server, which had not been restarted), cold start, barge-in re-measurement, voice plus remote-desktop contention, real-speaker Tamil WER, Bluetooth headsets (design notes only) |
+| Not verified on a phone | A real Tamil or English call after this change |

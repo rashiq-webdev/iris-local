@@ -69,3 +69,20 @@ Milestone definitions: [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md). B
 - **Power-on sign-in.** Not yet observed on a real boot.
 - **GPU memory under full voice load.** Whether qwen3.5:9b stays 100% on the GPU is not measured.
 - **H2 reverse direction.** The server-restart port race is an assumption. It has not been tried.
+
+## 2026-12-06 milestone: release-candidate preparation merged on main
+
+State of what is merged (commit 6f2886f, then 7d992a6); each item points at its evidence. Nothing here is signed, published or pushed.
+
+| Area | State | Evidence |
+|---|---|---|
+| Native (Rust) video worker and robustness | Merged, opt-in (`video_engine` default `python`); handle leak fixed, mid-stream fallback, circuit breaker | `docs/performance/IMPLEMENTATION_STATUS.md`, `ROBUSTNESS.md` (15-minute soak, not 2 h) |
+| Audio engine (PC sound) | Proof of concept behind `audio_engine` (default `python`); gain within run-to-run spread | `docs/performance/AUDIO_ENGINE.md` |
+| NVENC | Evaluated, not built | `docs/performance/NVENC_EVALUATION.md` |
+| System performance (Python) | Status-poll caches | `docs/performance/SYSTEM_PERFORMANCE.md`, `tests/test_perf_caches.py` |
+| Display topology and identity | Implemented, fake-topology tests only | `docs/performance/DISPLAY_TOPOLOGY.md` |
+| Phase 6 security reviews | Findings fixed with tests where listed; others open | `docs/performance/SECURITY_REVIEW_PHASE6_NATIVE.md`, `docs/performance/SECURITY_REVIEW.md` |
+| Live optimization (Tamil GPU reserve) | Merged | `docs/voice/LIVE_OPTIMIZATION.md` |
+| Supply chain tooling (licence audit, SBOM, checksums, privacy scan) | Merged; release privacy findings for the Tailscale address and a personal path fixed (2b15e02) | `docs/release/RELEASE_CANDIDATE_CHECKLIST.md`, `docs/release/LICENSE_AUDIT.md` |
+
+Still open: no real-phone measurement, no signed APK/AAB, the Windows installer is unsigned, no clean-install test on a VM.

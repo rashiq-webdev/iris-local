@@ -31,7 +31,7 @@ by grep, the existing doc says 72).
 |---|----------|---------|--------|
 | 1 | Low | A frame captured while the emergency stop was pressed was still sent to the phone (`screen.py`) | Fixed, tested |
 | 2 | Low | A worker header of valid JSON but the wrong shape (array, `size` null/list/text) raised `AttributeError`/`TypeError` out of `VideoSession._next`, past the `EOFError` handling that drives the native-to-Python fallback | Fixed, tested |
-| 3 | Info (doc) | `SECURITY_REVIEW.md:92-94` says the Python server ends streams on Privacy Mode; the code does not, by design | Doc inaccurate, not edited |
+| 3 | Info (doc) | `SECURITY_REVIEW.md:92-94` says the Python server ends streams on Privacy Mode; the code does not, by design | Fixed in SECURITY_REVIEW.md |
 | 4 | Low (by design) | Screen viewing has no PC-side consent indicator; the microphone and camera do | Open, residual |
 | 5 | Info | Without `--identify-output` both workers fall back to monitor 0 for a missing index | Open, scoped by design |
 | 6 | Low | Native exe integrity check: skipped when no `.sha256` sidecar, checked once per process, sidecar sits beside the exe | Open, residual |

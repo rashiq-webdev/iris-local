@@ -89,9 +89,12 @@ decides who may watch which screen, starts the worker, and replaces it with the 
   with the same monitor, profile and identify flag, audited as `video_engine / native_fallback` (kind, reason, monitor,
   identify; no content). The `reason` key is deliberate: `message` is a redacted content key in the audit.
 - **Not covered.** The hardware encoder MFT is vendor driver code running inside the worker process (the same
-  trust boundary as before). The mouse pointer is drawn from Desktop Duplication's own pointer data (no extra capture path). Privacy Mode and
-  lock interplay is unchanged because the Python server still ends streams on pause, lock and Privacy Mode; the worker
-  adds no path around them, but that was not tested with a live Privacy Mode session.
+  trust boundary as before). The mouse pointer is drawn from Desktop Duplication's own pointer data (no extra capture path). Pause and lock
+  interplay is unchanged because the Python server still ends streams on pause, lock, grant removal and the 15-minute
+  limit (`jarvis_server/screen.py`); the worker adds no path around them. Privacy Mode does not end a stream: it exists so
+  the phone keeps watching the virtual monitor while the PC's screens are detached, and the live view is its heartbeat.
+  What refuses while Privacy Mode is on is the PC microphone and camera (`jarvis_server/mic.py` `_environment`, also used
+  by `camera.py`). None of this was tested with a live Privacy Mode session.
 
 ## `jarvis-audio worker loopback` (PC sound, behind `audio_engine`)
 
