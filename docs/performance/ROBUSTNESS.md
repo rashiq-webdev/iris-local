@@ -86,7 +86,7 @@ audit content limited to kind, reason, monitor and identify.
 15 minutes, Rust worker, 2056 profile changes (`--minutes 15 --pause 0.3`), 0 errors, every change answered with a keyframe:
 worker private bytes 184 -> 217 MB (one-time +38 MB step in the first minute, then 217-234 MB with no trend; slope +5.4 MB per
 1000 changes over the whole run), handles 519 -> 520 (range 513-522), threads 17 -> 12, GDI 0, USER 4 -> 5; server side private
-bytes 12.3 -> 13.2 MB, handles 189 -> 188. The handle count is flat and the memory plateaus; the 2-hour run is still the test
+bytes 12.3 -> 13.2 MB, handles 189 -> 188. The handle count is flat and the memory plateaus; the 2-hour run (below) is the test
 for slow growth.
 
 2 hours:
@@ -94,7 +94,15 @@ for slow growth.
     python scripts/soak_profiles.py --engine rust --minutes 120 --sample 30 --json soak-rust-2h.json
 
 (the owner's PC must be idle; the script takes the benchmark lock and writes nothing outside a temporary folder and the JSON).
-The 2-hour run was **not** done here.
+
+**2-hour result (2026-12-06, Rust worker on Intel Quick Sync, no viewer attached, 11:40 to 13:40 wall clock):** 37,647 profile changes in
+7200 s, 37,647 frames, 0 errors, 240 samples (raw: `data/soak-rust-2h.json`). Worker: handles 517 -> 520 (slope -0.01 per 1000
+changes), threads 17 -> 13, GDI 0 -> 0, USER 4 -> 5. Server: private 13.0 -> 13.1 MB, handles 192 -> 191, GDI 0, USER 1. Worker private
+bytes 181.7 -> 259.7 MB: a step of about 70 MB in the first ten minutes (the 15-minute run saw +32 to +38 MB; the larger step is not
+explained), then a band of roughly 256-282 MB for the rest of the run with no visible upward trend (fitted slope +0.31 MB per 1000
+changes, driven by that early step; the step and any slow growth were not separated statistically). No handle, thread, GDI or USER
+growth over 2 hours. Not covered: the Python worker was not soaked for comparison, no real phone or viewer was attached, Privacy Mode
+was not exercised, only the Intel Quick Sync path ran.
 
 ## Limitations
 

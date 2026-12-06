@@ -1,0 +1,4381 @@
+{
+ "engine": "rust",
+ "cycles": 37647,
+ "frames": 37647,
+ "errors": 0,
+ "seconds": 7200.4,
+ "first": {
+  "t": 0.0,
+  "cycles": 0,
+  "worker": {
+   "private_mb": 181.66796875,
+   "handles": 517.0,
+   "threads": 17.0,
+   "gdi": 0.0,
+   "user": 4.0
+  },
+  "server": {
+   "private_mb": 12.984375,
+   "handles": 192.0,
+   "threads": 4.0,
+   "gdi": 0.0,
+   "user": 1.0
+  }
+ },
+ "last": {
+  "t": 7192.4,
+  "cycles": 37605,
+  "worker": {
+   "private_mb": 259.70703125,
+   "handles": 520.0,
+   "threads": 13.0,
+   "gdi": 0.0,
+   "user": 5.0
+  },
+  "server": {
+   "private_mb": 13.109375,
+   "handles": 191.0,
+   "threads": 1.0,
+   "gdi": 0.0,
+   "user": 1.0
+  }
+ },
+ "slope_per_1000_changes": {
+  "worker": {
+   "private_mb": 0.312,
+   "handles": -0.007,
+   "threads": -0.019,
+   "gdi": 0.0,
+   "user": 0.015
+  },
+  "server": {
+   "private_mb": 0.022,
+   "handles": -0.005,
+   "threads": -0.018,
+   "gdi": 0.0,
+   "user": 0.0
+  }
+ },
+ "samples": [
+  {
+   "t": 0.0,
+   "cycles": 0,
+   "worker": {
+    "private_mb": 181.66796875,
+    "handles": 517.0,
+    "threads": 17.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.984375,
+    "handles": 192.0,
+    "threads": 4.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 30.1,
+   "cycles": 160,
+   "worker": {
+    "private_mb": 219.74609375,
+    "handles": 520.0,
+    "threads": 16.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 13.046875,
+    "handles": 193.0,
+    "threads": 6.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 60.2,
+   "cycles": 320,
+   "worker": {
+    "private_mb": 224.33984375,
+    "handles": 518.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.94140625,
+    "handles": 193.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 90.3,
+   "cycles": 481,
+   "worker": {
+    "private_mb": 254.0390625,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.94140625,
+    "handles": 193.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 120.4,
+   "cycles": 638,
+   "worker": {
+    "private_mb": 256.49609375,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.94140625,
+    "handles": 193.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 150.5,
+   "cycles": 797,
+   "worker": {
+    "private_mb": 256.37890625,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.87890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 180.8,
+   "cycles": 886,
+   "worker": {
+    "private_mb": 257.828125,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.87890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 211.0,
+   "cycles": 970,
+   "worker": {
+    "private_mb": 241.265625,
+    "handles": 516.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.87890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 241.2,
+   "cycles": 1054,
+   "worker": {
+    "private_mb": 245.484375,
+    "handles": 516.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.91015625,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 271.3,
+   "cycles": 1131,
+   "worker": {
+    "private_mb": 263.8359375,
+    "handles": 518.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.91015625,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 301.5,
+   "cycles": 1209,
+   "worker": {
+    "private_mb": 245.9453125,
+    "handles": 518.0,
+    "threads": 15.0,
+    "gdi": 0.0,
+    "user": 4.0
+   },
+   "server": {
+    "private_mb": 12.10546875,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 331.6,
+   "cycles": 1299,
+   "worker": {
+    "private_mb": 248.44140625,
+    "handles": 522.0,
+    "threads": 15.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9453125,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 361.7,
+   "cycles": 1463,
+   "worker": {
+    "private_mb": 266.05859375,
+    "handles": 522.0,
+    "threads": 16.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.23828125,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 391.9,
+   "cycles": 1627,
+   "worker": {
+    "private_mb": 276.33203125,
+    "handles": 522.0,
+    "threads": 16.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9453125,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 422.0,
+   "cycles": 1789,
+   "worker": {
+    "private_mb": 268.2890625,
+    "handles": 522.0,
+    "threads": 15.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.87890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 452.0,
+   "cycles": 1955,
+   "worker": {
+    "private_mb": 253.62109375,
+    "handles": 522.0,
+    "threads": 15.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.0625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 482.1,
+   "cycles": 2119,
+   "worker": {
+    "private_mb": 252.53125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 512.4,
+   "cycles": 2210,
+   "worker": {
+    "private_mb": 257.71875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 542.7,
+   "cycles": 2294,
+   "worker": {
+    "private_mb": 250.84765625,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 573.0,
+   "cycles": 2377,
+   "worker": {
+    "private_mb": 254.33984375,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 603.2,
+   "cycles": 2460,
+   "worker": {
+    "private_mb": 251.2265625,
+    "handles": 524.0,
+    "threads": 16.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1640625,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 633.4,
+   "cycles": 2542,
+   "worker": {
+    "private_mb": 255.17578125,
+    "handles": 524.0,
+    "threads": 16.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.96875,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 663.4,
+   "cycles": 2624,
+   "worker": {
+    "private_mb": 248.40625,
+    "handles": 524.0,
+    "threads": 16.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.96484375,
+    "handles": 191.0,
+    "threads": 3.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 693.7,
+   "cycles": 2702,
+   "worker": {
+    "private_mb": 253.22265625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 723.8,
+   "cycles": 2785,
+   "worker": {
+    "private_mb": 251.41015625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.09765625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 754.1,
+   "cycles": 2869,
+   "worker": {
+    "private_mb": 251.24609375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 784.2,
+   "cycles": 2953,
+   "worker": {
+    "private_mb": 264.35546875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 814.2,
+   "cycles": 3034,
+   "worker": {
+    "private_mb": 250.3046875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 844.2,
+   "cycles": 3116,
+   "worker": {
+    "private_mb": 260.8046875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.15625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 874.3,
+   "cycles": 3200,
+   "worker": {
+    "private_mb": 249.9375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 904.6,
+   "cycles": 3284,
+   "worker": {
+    "private_mb": 249.09375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.90625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 934.7,
+   "cycles": 3366,
+   "worker": {
+    "private_mb": 259.30078125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 964.9,
+   "cycles": 3454,
+   "worker": {
+    "private_mb": 248.4921875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 995.1,
+   "cycles": 3540,
+   "worker": {
+    "private_mb": 256.0703125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1025.3,
+   "cycles": 3654,
+   "worker": {
+    "private_mb": 252.09375,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1055.5,
+   "cycles": 3745,
+   "worker": {
+    "private_mb": 254.5625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.10546875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1085.6,
+   "cycles": 3892,
+   "worker": {
+    "private_mb": 265.4140625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1115.8,
+   "cycles": 4059,
+   "worker": {
+    "private_mb": 256.2578125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1146.0,
+   "cycles": 4218,
+   "worker": {
+    "private_mb": 262.4609375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1176.1,
+   "cycles": 4364,
+   "worker": {
+    "private_mb": 255.4609375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1206.2,
+   "cycles": 4531,
+   "worker": {
+    "private_mb": 265.3984375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19140625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1236.3,
+   "cycles": 4698,
+   "worker": {
+    "private_mb": 260.59375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1266.4,
+   "cycles": 4865,
+   "worker": {
+    "private_mb": 255.10546875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1296.4,
+   "cycles": 5034,
+   "worker": {
+    "private_mb": 253.80859375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1326.5,
+   "cycles": 5202,
+   "worker": {
+    "private_mb": 259.140625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1356.5,
+   "cycles": 5369,
+   "worker": {
+    "private_mb": 254.640625,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1386.6,
+   "cycles": 5536,
+   "worker": {
+    "private_mb": 264.98828125,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1416.7,
+   "cycles": 5703,
+   "worker": {
+    "private_mb": 260.4609375,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1446.7,
+   "cycles": 5870,
+   "worker": {
+    "private_mb": 254.1015625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1476.7,
+   "cycles": 6035,
+   "worker": {
+    "private_mb": 254.09765625,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1506.9,
+   "cycles": 6203,
+   "worker": {
+    "private_mb": 260.25390625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1537.0,
+   "cycles": 6371,
+   "worker": {
+    "private_mb": 264.4921875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1567.0,
+   "cycles": 6538,
+   "worker": {
+    "private_mb": 259.93359375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1597.1,
+   "cycles": 6706,
+   "worker": {
+    "private_mb": 265.1171875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1627.3,
+   "cycles": 6873,
+   "worker": {
+    "private_mb": 256.78515625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1657.4,
+   "cycles": 7040,
+   "worker": {
+    "private_mb": 254.3984375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1687.5,
+   "cycles": 7207,
+   "worker": {
+    "private_mb": 257.59765625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1717.6,
+   "cycles": 7373,
+   "worker": {
+    "private_mb": 259.58203125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1747.6,
+   "cycles": 7539,
+   "worker": {
+    "private_mb": 253.96875,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1777.7,
+   "cycles": 7705,
+   "worker": {
+    "private_mb": 252.984375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1807.8,
+   "cycles": 7872,
+   "worker": {
+    "private_mb": 257.140625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1838.0,
+   "cycles": 8038,
+   "worker": {
+    "private_mb": 260.16015625,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1868.0,
+   "cycles": 8203,
+   "worker": {
+    "private_mb": 260.58203125,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1898.1,
+   "cycles": 8371,
+   "worker": {
+    "private_mb": 267.29296875,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1928.3,
+   "cycles": 8537,
+   "worker": {
+    "private_mb": 267.140625,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1958.3,
+   "cycles": 8702,
+   "worker": {
+    "private_mb": 259.38671875,
+    "handles": 519.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 1988.3,
+   "cycles": 8868,
+   "worker": {
+    "private_mb": 261.328125,
+    "handles": 515.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.20703125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2018.4,
+   "cycles": 9034,
+   "worker": {
+    "private_mb": 255.01171875,
+    "handles": 513.0,
+    "threads": 10.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2048.5,
+   "cycles": 9199,
+   "worker": {
+    "private_mb": 261.5234375,
+    "handles": 516.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2078.5,
+   "cycles": 9365,
+   "worker": {
+    "private_mb": 261.59375,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2108.5,
+   "cycles": 9531,
+   "worker": {
+    "private_mb": 273.234375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2138.5,
+   "cycles": 9698,
+   "worker": {
+    "private_mb": 259.44140625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2168.6,
+   "cycles": 9864,
+   "worker": {
+    "private_mb": 248.51171875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2198.7,
+   "cycles": 10029,
+   "worker": {
+    "private_mb": 267.7265625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2228.9,
+   "cycles": 10195,
+   "worker": {
+    "private_mb": 254.73828125,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2258.9,
+   "cycles": 10359,
+   "worker": {
+    "private_mb": 254.6171875,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2288.9,
+   "cycles": 10520,
+   "worker": {
+    "private_mb": 261.71875,
+    "handles": 519.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2319.0,
+   "cycles": 10683,
+   "worker": {
+    "private_mb": 261.37890625,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2349.1,
+   "cycles": 10847,
+   "worker": {
+    "private_mb": 252.76953125,
+    "handles": 513.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2379.1,
+   "cycles": 11009,
+   "worker": {
+    "private_mb": 256.55078125,
+    "handles": 516.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2409.1,
+   "cycles": 11174,
+   "worker": {
+    "private_mb": 256.3984375,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2439.3,
+   "cycles": 11340,
+   "worker": {
+    "private_mb": 256.26171875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2469.5,
+   "cycles": 11506,
+   "worker": {
+    "private_mb": 266.828125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2499.6,
+   "cycles": 11671,
+   "worker": {
+    "private_mb": 266.76171875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2529.7,
+   "cycles": 11837,
+   "worker": {
+    "private_mb": 260.26171875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2559.8,
+   "cycles": 11999,
+   "worker": {
+    "private_mb": 255.7265625,
+    "handles": 518.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2589.9,
+   "cycles": 12166,
+   "worker": {
+    "private_mb": 267.3203125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2620.0,
+   "cycles": 12332,
+   "worker": {
+    "private_mb": 260.921875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2650.0,
+   "cycles": 12496,
+   "worker": {
+    "private_mb": 270.98828125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2680.1,
+   "cycles": 12661,
+   "worker": {
+    "private_mb": 259.015625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2710.1,
+   "cycles": 12827,
+   "worker": {
+    "private_mb": 265.4140625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2740.2,
+   "cycles": 12993,
+   "worker": {
+    "private_mb": 262.5703125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2770.2,
+   "cycles": 13159,
+   "worker": {
+    "private_mb": 258.41015625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2800.2,
+   "cycles": 13324,
+   "worker": {
+    "private_mb": 258.234375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2830.4,
+   "cycles": 13491,
+   "worker": {
+    "private_mb": 269.7265625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2860.5,
+   "cycles": 13658,
+   "worker": {
+    "private_mb": 277.64453125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.20703125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2890.6,
+   "cycles": 13824,
+   "worker": {
+    "private_mb": 265.984375,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2920.6,
+   "cycles": 13990,
+   "worker": {
+    "private_mb": 258.046875,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2950.7,
+   "cycles": 14157,
+   "worker": {
+    "private_mb": 262.19921875,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 2980.8,
+   "cycles": 14324,
+   "worker": {
+    "private_mb": 263.88671875,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3010.9,
+   "cycles": 14491,
+   "worker": {
+    "private_mb": 281.60546875,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3041.0,
+   "cycles": 14656,
+   "worker": {
+    "private_mb": 267.734375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3071.0,
+   "cycles": 14822,
+   "worker": {
+    "private_mb": 261.3203125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3101.2,
+   "cycles": 14989,
+   "worker": {
+    "private_mb": 258.5546875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3131.3,
+   "cycles": 15154,
+   "worker": {
+    "private_mb": 258.3984375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3161.4,
+   "cycles": 15319,
+   "worker": {
+    "private_mb": 256.7734375,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3191.4,
+   "cycles": 15484,
+   "worker": {
+    "private_mb": 258.67578125,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3221.5,
+   "cycles": 15648,
+   "worker": {
+    "private_mb": 264.875,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.20703125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3251.7,
+   "cycles": 15814,
+   "worker": {
+    "private_mb": 258.4296875,
+    "handles": 517.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3281.7,
+   "cycles": 15979,
+   "worker": {
+    "private_mb": 258.46484375,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3311.8,
+   "cycles": 16146,
+   "worker": {
+    "private_mb": 268.9140625,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3341.9,
+   "cycles": 16312,
+   "worker": {
+    "private_mb": 262.53515625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3371.9,
+   "cycles": 16477,
+   "worker": {
+    "private_mb": 262.4921875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3402.0,
+   "cycles": 16643,
+   "worker": {
+    "private_mb": 264.40625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3432.1,
+   "cycles": 16809,
+   "worker": {
+    "private_mb": 257.96484375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3462.2,
+   "cycles": 16974,
+   "worker": {
+    "private_mb": 258.01171875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3492.3,
+   "cycles": 17140,
+   "worker": {
+    "private_mb": 257.96875,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3522.4,
+   "cycles": 17305,
+   "worker": {
+    "private_mb": 257.9453125,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3552.5,
+   "cycles": 17469,
+   "worker": {
+    "private_mb": 257.9453125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3582.7,
+   "cycles": 17635,
+   "worker": {
+    "private_mb": 257.9765625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3612.8,
+   "cycles": 17801,
+   "worker": {
+    "private_mb": 268.62109375,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3642.8,
+   "cycles": 17967,
+   "worker": {
+    "private_mb": 262.19921875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3672.9,
+   "cycles": 18133,
+   "worker": {
+    "private_mb": 264.06640625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3703.1,
+   "cycles": 18300,
+   "worker": {
+    "private_mb": 257.04296875,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3733.2,
+   "cycles": 18466,
+   "worker": {
+    "private_mb": 268.265625,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3763.2,
+   "cycles": 18632,
+   "worker": {
+    "private_mb": 262.69140625,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3793.3,
+   "cycles": 18799,
+   "worker": {
+    "private_mb": 259.51171875,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3823.4,
+   "cycles": 18966,
+   "worker": {
+    "private_mb": 265.3203125,
+    "handles": 517.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3853.6,
+   "cycles": 19131,
+   "worker": {
+    "private_mb": 276.9921875,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3883.7,
+   "cycles": 19296,
+   "worker": {
+    "private_mb": 274.94140625,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3913.8,
+   "cycles": 19461,
+   "worker": {
+    "private_mb": 266.62890625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3943.9,
+   "cycles": 19627,
+   "worker": {
+    "private_mb": 261.98046875,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.9375,
+    "handles": 191.0,
+    "threads": 2.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 3974.0,
+   "cycles": 19793,
+   "worker": {
+    "private_mb": 255.6875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4004.0,
+   "cycles": 19957,
+   "worker": {
+    "private_mb": 268.49609375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4034.1,
+   "cycles": 20123,
+   "worker": {
+    "private_mb": 264.765625,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4064.2,
+   "cycles": 20289,
+   "worker": {
+    "private_mb": 258.19140625,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4094.4,
+   "cycles": 20455,
+   "worker": {
+    "private_mb": 258.171875,
+    "handles": 519.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4124.4,
+   "cycles": 20618,
+   "worker": {
+    "private_mb": 263.5625,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4154.5,
+   "cycles": 20781,
+   "worker": {
+    "private_mb": 268.27734375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4184.6,
+   "cycles": 20944,
+   "worker": {
+    "private_mb": 257.97265625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4214.6,
+   "cycles": 21109,
+   "worker": {
+    "private_mb": 257.421875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.1171875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4244.6,
+   "cycles": 21271,
+   "worker": {
+    "private_mb": 264.4296875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4274.8,
+   "cycles": 21436,
+   "worker": {
+    "private_mb": 274.1171875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4305.0,
+   "cycles": 21602,
+   "worker": {
+    "private_mb": 260.18359375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4335.1,
+   "cycles": 21767,
+   "worker": {
+    "private_mb": 259.5390625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4365.1,
+   "cycles": 21932,
+   "worker": {
+    "private_mb": 261.4453125,
+    "handles": 518.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4395.2,
+   "cycles": 22098,
+   "worker": {
+    "private_mb": 263.3359375,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4425.2,
+   "cycles": 22257,
+   "worker": {
+    "private_mb": 261.59765625,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4455.3,
+   "cycles": 22421,
+   "worker": {
+    "private_mb": 268.375,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4485.3,
+   "cycles": 22586,
+   "worker": {
+    "private_mb": 269.84765625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4515.4,
+   "cycles": 22752,
+   "worker": {
+    "private_mb": 262.828125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4545.4,
+   "cycles": 22918,
+   "worker": {
+    "private_mb": 265.48828125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4575.6,
+   "cycles": 23084,
+   "worker": {
+    "private_mb": 258.21484375,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4605.7,
+   "cycles": 23251,
+   "worker": {
+    "private_mb": 265.59765625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4635.8,
+   "cycles": 23417,
+   "worker": {
+    "private_mb": 261.859375,
+    "handles": 518.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4665.8,
+   "cycles": 23582,
+   "worker": {
+    "private_mb": 260.42578125,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4695.8,
+   "cycles": 23750,
+   "worker": {
+    "private_mb": 257.7109375,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4726.0,
+   "cycles": 23917,
+   "worker": {
+    "private_mb": 262.25390625,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4756.1,
+   "cycles": 24085,
+   "worker": {
+    "private_mb": 257.2421875,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4786.1,
+   "cycles": 24251,
+   "worker": {
+    "private_mb": 274.8359375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4816.1,
+   "cycles": 24418,
+   "worker": {
+    "private_mb": 258.22265625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4846.2,
+   "cycles": 24584,
+   "worker": {
+    "private_mb": 257.83984375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4876.3,
+   "cycles": 24751,
+   "worker": {
+    "private_mb": 269.234375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4906.4,
+   "cycles": 24918,
+   "worker": {
+    "private_mb": 257.578125,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4936.4,
+   "cycles": 25083,
+   "worker": {
+    "private_mb": 270.83984375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4966.4,
+   "cycles": 25249,
+   "worker": {
+    "private_mb": 262.9375,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 4996.5,
+   "cycles": 25416,
+   "worker": {
+    "private_mb": 262.19921875,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5026.6,
+   "cycles": 25582,
+   "worker": {
+    "private_mb": 263.9609375,
+    "handles": 517.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5056.7,
+   "cycles": 25749,
+   "worker": {
+    "private_mb": 251.59765625,
+    "handles": 513.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5086.9,
+   "cycles": 25915,
+   "worker": {
+    "private_mb": 251.3671875,
+    "handles": 516.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5116.9,
+   "cycles": 26080,
+   "worker": {
+    "private_mb": 257.75,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5147.0,
+   "cycles": 26245,
+   "worker": {
+    "private_mb": 256.14453125,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.10546875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5177.1,
+   "cycles": 26409,
+   "worker": {
+    "private_mb": 261.24609375,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 12.90625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5207.2,
+   "cycles": 26574,
+   "worker": {
+    "private_mb": 260.78515625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.90625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5237.2,
+   "cycles": 26738,
+   "worker": {
+    "private_mb": 261.0390625,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5267.3,
+   "cycles": 26902,
+   "worker": {
+    "private_mb": 265.6875,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5297.3,
+   "cycles": 27068,
+   "worker": {
+    "private_mb": 260.80859375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5327.4,
+   "cycles": 27235,
+   "worker": {
+    "private_mb": 261.2734375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 12.8984375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5357.5,
+   "cycles": 27402,
+   "worker": {
+    "private_mb": 258.7578125,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5387.6,
+   "cycles": 27569,
+   "worker": {
+    "private_mb": 268.5546875,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5417.7,
+   "cycles": 27737,
+   "worker": {
+    "private_mb": 279.57421875,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5447.8,
+   "cycles": 27904,
+   "worker": {
+    "private_mb": 268.2578125,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5478.0,
+   "cycles": 28071,
+   "worker": {
+    "private_mb": 279.01171875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5508.1,
+   "cycles": 28239,
+   "worker": {
+    "private_mb": 263.47265625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5538.2,
+   "cycles": 28405,
+   "worker": {
+    "private_mb": 260.86328125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5568.3,
+   "cycles": 28571,
+   "worker": {
+    "private_mb": 266.15625,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5598.3,
+   "cycles": 28738,
+   "worker": {
+    "private_mb": 273.9609375,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5628.4,
+   "cycles": 28904,
+   "worker": {
+    "private_mb": 262.2265625,
+    "handles": 519.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5658.6,
+   "cycles": 29070,
+   "worker": {
+    "private_mb": 256.140625,
+    "handles": 520.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5688.8,
+   "cycles": 29237,
+   "worker": {
+    "private_mb": 266.59765625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5718.9,
+   "cycles": 29403,
+   "worker": {
+    "private_mb": 268.28125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5749.0,
+   "cycles": 29570,
+   "worker": {
+    "private_mb": 267.48828125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5779.1,
+   "cycles": 29737,
+   "worker": {
+    "private_mb": 259.890625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5809.2,
+   "cycles": 29905,
+   "worker": {
+    "private_mb": 261.71875,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5839.2,
+   "cycles": 30073,
+   "worker": {
+    "private_mb": 260.7265625,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5869.4,
+   "cycles": 30241,
+   "worker": {
+    "private_mb": 272.5234375,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5899.5,
+   "cycles": 30409,
+   "worker": {
+    "private_mb": 262.80078125,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5929.5,
+   "cycles": 30578,
+   "worker": {
+    "private_mb": 274.5625,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5959.6,
+   "cycles": 30745,
+   "worker": {
+    "private_mb": 267.8203125,
+    "handles": 522.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 5989.7,
+   "cycles": 30914,
+   "worker": {
+    "private_mb": 255.01953125,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6019.8,
+   "cycles": 31081,
+   "worker": {
+    "private_mb": 271.9140625,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6049.8,
+   "cycles": 31246,
+   "worker": {
+    "private_mb": 279.3046875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6079.8,
+   "cycles": 31412,
+   "worker": {
+    "private_mb": 259.1953125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6109.9,
+   "cycles": 31579,
+   "worker": {
+    "private_mb": 254.6796875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6140.0,
+   "cycles": 31746,
+   "worker": {
+    "private_mb": 271.6328125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6170.0,
+   "cycles": 31913,
+   "worker": {
+    "private_mb": 260.8515625,
+    "handles": 520.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6200.2,
+   "cycles": 32082,
+   "worker": {
+    "private_mb": 265.6953125,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6230.3,
+   "cycles": 32250,
+   "worker": {
+    "private_mb": 274.1484375,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6260.3,
+   "cycles": 32418,
+   "worker": {
+    "private_mb": 259.51171875,
+    "handles": 521.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6290.3,
+   "cycles": 32587,
+   "worker": {
+    "private_mb": 272.03515625,
+    "handles": 517.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6320.5,
+   "cycles": 32756,
+   "worker": {
+    "private_mb": 267.76171875,
+    "handles": 515.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6350.5,
+   "cycles": 32925,
+   "worker": {
+    "private_mb": 254.203125,
+    "handles": 515.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6380.6,
+   "cycles": 33092,
+   "worker": {
+    "private_mb": 264.71484375,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6410.7,
+   "cycles": 33260,
+   "worker": {
+    "private_mb": 260.703125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6440.8,
+   "cycles": 33427,
+   "worker": {
+    "private_mb": 258.52734375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6470.9,
+   "cycles": 33594,
+   "worker": {
+    "private_mb": 254.30859375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6501.0,
+   "cycles": 33760,
+   "worker": {
+    "private_mb": 262.28125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6531.0,
+   "cycles": 33927,
+   "worker": {
+    "private_mb": 264.94921875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6561.0,
+   "cycles": 34094,
+   "worker": {
+    "private_mb": 262.13671875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6591.1,
+   "cycles": 34261,
+   "worker": {
+    "private_mb": 269.38671875,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6621.2,
+   "cycles": 34427,
+   "worker": {
+    "private_mb": 265.36328125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6651.3,
+   "cycles": 34595,
+   "worker": {
+    "private_mb": 253.828125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.90234375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6681.3,
+   "cycles": 34763,
+   "worker": {
+    "private_mb": 266.53125,
+    "handles": 522.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 6.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6711.5,
+   "cycles": 34930,
+   "worker": {
+    "private_mb": 253.38671875,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6741.6,
+   "cycles": 35098,
+   "worker": {
+    "private_mb": 266.20703125,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6771.6,
+   "cycles": 35267,
+   "worker": {
+    "private_mb": 267.234375,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6801.7,
+   "cycles": 35434,
+   "worker": {
+    "private_mb": 253.82421875,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6831.7,
+   "cycles": 35602,
+   "worker": {
+    "private_mb": 271.93359375,
+    "handles": 519.0,
+    "threads": 14.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6861.8,
+   "cycles": 35769,
+   "worker": {
+    "private_mb": 253.1171875,
+    "handles": 513.0,
+    "threads": 11.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6891.8,
+   "cycles": 35936,
+   "worker": {
+    "private_mb": 265.8359375,
+    "handles": 516.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6921.9,
+   "cycles": 36103,
+   "worker": {
+    "private_mb": 261.1484375,
+    "handles": 518.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6951.9,
+   "cycles": 36270,
+   "worker": {
+    "private_mb": 253.76953125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 6982.0,
+   "cycles": 36437,
+   "worker": {
+    "private_mb": 261.19140625,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7012.0,
+   "cycles": 36602,
+   "worker": {
+    "private_mb": 257.5859375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.1328125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7042.2,
+   "cycles": 36769,
+   "worker": {
+    "private_mb": 261.23828125,
+    "handles": 518.0,
+    "threads": 12.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.91015625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7072.2,
+   "cycles": 36936,
+   "worker": {
+    "private_mb": 272.28125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.19921875,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7102.2,
+   "cycles": 37103,
+   "worker": {
+    "private_mb": 272.2578125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7132.3,
+   "cycles": 37269,
+   "worker": {
+    "private_mb": 259.90234375,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.12890625,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7162.3,
+   "cycles": 37436,
+   "worker": {
+    "private_mb": 267.0078125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.203125,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  },
+  {
+   "t": 7192.4,
+   "cycles": 37605,
+   "worker": {
+    "private_mb": 259.70703125,
+    "handles": 520.0,
+    "threads": 13.0,
+    "gdi": 0.0,
+    "user": 5.0
+   },
+   "server": {
+    "private_mb": 13.109375,
+    "handles": 191.0,
+    "threads": 1.0,
+    "gdi": 0.0,
+    "user": 1.0
+   }
+  }
+ ]
+}
