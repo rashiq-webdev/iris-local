@@ -47,7 +47,7 @@ object RemotePcCall {
 
 /** Remote PC group: status, Privacy Mode and lock. Remote desktop, camera, mic, sound, files, keyboard and trackpad need a full screen. */
 object RemotePcActionLogic {
-    const val STATUS_PATH = "/api/v1/live"          // GET: the HUD snapshot (needs the "assistant" grant)
+    const val STATUS_PATH = "/api/v1/status"        // GET: the HUD snapshot (needs the "assistant" grant)
     const val PRIVACY_PATH = "/api/v1/connect/privacy"  // POST {"on", "confirmed"}: "privacy" grant
     const val CONTROL_PATH = "/api/v1/control"      // POST {"action":"lock"}
 

@@ -13,11 +13,15 @@ class OrbUiMachineTest {
         assertFalse(t.focusable); assertFalse(t.watchOutside); assertFalse(t.panel); assertTrue(t.visible)
     }
 
-    @Test fun onlyChatWithActiveInputIsFocusable() {
+    @Test fun onlyWindowsBackDismissesAreFocusable() {
+        // Back can only reach a window that has key focus (found on the emulator, F-3); the collapsed/minimized orb and an
+        // approval (answered, not dismissed) must never take focus from the app underneath.
+        val dismissable = setOf(UiMode.PANEL, UiMode.CHAT, UiMode.UPDATES, UiMode.CUSTOMIZE)
         for (m in UiMode.values()) {
             for (input in listOf(false, true)) {
-                val f = OrbUiMachine.traits(UiState(m, input)).focusable
-                assertEquals("$m $input", m == UiMode.CHAT && input, f)
+                assertEquals("$m $input", m in dismissable, OrbUiMachine.traits(UiState(m, input)).focusable)
+                val back = OrbUiMachine.reduce(UiState(m, false), UiEvent.Back).mode
+                if (m in dismissable) assertEquals(m.name, UiMode.COLLAPSED, back)
             }
         }
     }

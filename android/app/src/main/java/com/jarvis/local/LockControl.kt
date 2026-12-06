@@ -97,7 +97,7 @@ object LockControl {
 
     // ------------------------------------------------------------------ what the PC answers
 
-    /** What the PC says about lock-screen viewing and control (the `secure_screen` part of GET /api/v1/live). */
+    /** What the PC says about lock-screen viewing and control (the `secure_screen` part of GET /api/v1/status). */
     data class Availability(val viewOn: Boolean, val installed: Boolean, val controlOn: Boolean) {
         companion object {
             /** Null when the PC's answer has no such part (an older PC): treated as "can't tell", never as on. */

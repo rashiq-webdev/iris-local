@@ -184,11 +184,18 @@ class AppShellActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (intent.action == Intent.ACTION_MAIN) startPairedListener()
+        // The orb and live updates live in JarvisService: start it when the app opens and the Companion is on, from any intent.
+        if (com.jarvis.local.companion.ui.ServiceStartPolicy.shouldStart(intent.action == Intent.ACTION_MAIN, companionOrbOn(), companionUpdatesOn())) startPairedListener()
         overview.value = readOverview()
         statusPoll.run()
         tasksPoll.run()
     }
+
+    private fun companionOrbOn() = try {
+        com.jarvis.local.companion.ui.OrbConfig.read(com.jarvis.local.companion.ui.CompanionOverlayController.configFile(this)).enabled
+    } catch (_: Exception) { false }
+
+    private fun companionUpdatesOn() = try { com.jarvis.local.companion.CompanionRuntime.get(this).prefs.current.enabled } catch (_: Exception) { false }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)

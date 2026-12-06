@@ -125,7 +125,8 @@ object FeatureRegistry {
         // Jarvis Connect
         f("paired_devices", "Paired devices", C, PC, true, FeatureTarget.Tab("devices"), "Devices connected to Jarvis", "devices", "pair"),
         f("phone_mirroring", "Phone mirroring", C, pc("mirror"), true, FeatureTarget.Tab("devices"), "Show this phone's screen on the PC", "mirror", "cast", "screen share"),
-        f("file_transfer", "File transfer", C, pc("continuity"), true, FeatureTarget.Tab("devices"), "Send files between phone and PC", "send file", "share", "transfer"),
+        // Sending a file lists the shared folders first (GET /api/v1/connect/files needs files.read), then uploads (files.write).
+        f("file_transfer", "File transfer", C, pc("files.read", "files.write"), true, FeatureTarget.Tab("devices"), "Send files between phone and PC", "send file", "share", "transfer"),
         f("clipboard_sharing", "Clipboard sharing", C, pc("clipboard"), true, FeatureTarget.Tab("devices"), "Copy on one device, paste on the other", "clipboard", "copy", "paste"),
         f("keyboard_mouse_sharing", "Keyboard and mouse sharing", C, pc("input_share"), true, FeatureTarget.Tab("devices"), "Use one keyboard and mouse across devices", "keyboard", "mouse", "share"),
         f("notification_sync", "Notification sync", C,

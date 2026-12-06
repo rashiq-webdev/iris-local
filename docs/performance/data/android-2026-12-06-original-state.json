@@ -1,0 +1,15 @@
+﻿{
+    "recorded":  "2026-12-06T22:44:58.7826748+05:30",
+    "live_native_target_release_exists":  false,
+    "live_bin_exists":  false,
+    "live_bin_jarvis_video_exists":  false,
+    "adb_devices_at_start":  "none (phone absent)",
+    "settings":  {
+                     "video_engine":  "auto",
+                     "video_engine_native_accepted":  true
+                 },
+    "note":  "installed APK version not readable: phone not visible to adb",
+    "git_status_short":  [
+                             "?? scripts/wake-probe.ps1"
+                         ]
+}

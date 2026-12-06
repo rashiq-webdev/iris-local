@@ -11,7 +11,7 @@ class RemotePcActionsTest {
       "claude_code":[{"state":"working"},{"state":"closed"}],"codex":[{"state":"needs_you"}]}"""
 
     @Test fun requestsAreBuiltExactly() {
-        assertEquals("/api/v1/live", RemotePcActionLogic.statusRequest().path)
+        assertEquals("/api/v1/status", RemotePcActionLogic.statusRequest().path)
         val b = org.json.JSONObject(RemotePcActionLogic.privacyRequest(true).body!!)
         assertTrue(b.getBoolean("on") && b.getBoolean("confirmed") && b.length() == 2)
         assertEquals("/api/v1/connect/privacy", RemotePcActionLogic.privacyRequest(false).path)

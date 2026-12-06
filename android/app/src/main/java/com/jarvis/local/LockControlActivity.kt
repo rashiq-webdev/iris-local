@@ -104,7 +104,7 @@ class LockControlActivity : ComponentActivity() {
     private fun loadAvailability() {
         val at = generation
         background({
-            val reply = call("/api/v1/live", timeoutMs = 8_000)
+            val reply = call("/api/v1/status", timeoutMs = 8_000)
             reply?.takeIf { it.status == 200 }?.let {
                 try { LockControl.Availability.parse(JSONObject(it.body)) } catch (_: JSONException) { null }
             }

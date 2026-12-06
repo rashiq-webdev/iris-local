@@ -54,6 +54,13 @@ class FeatureRegistryTest {
         assertEquals(Availability.AVAILABLE, FeatureRegistry.availability("pc_files", paired.copy(grants = null)).availability)
     }
 
+    @Test fun sendingAFileNeedsBothFileGrants() {
+        // The PC lists shared folders with files.read and takes the upload with files.write; a device with only one is refused.
+        assertEquals(Availability.NEEDS_GRANT, FeatureRegistry.availability("file_transfer", paired.copy(grants = setOf("files.write"))).availability)
+        assertEquals(Availability.NEEDS_GRANT, FeatureRegistry.availability("file_transfer", paired.copy(grants = setOf("files.read"))).availability)
+        assertEquals(Availability.AVAILABLE, FeatureRegistry.availability("file_transfer", paired.copy(grants = setOf("files.read", "files.write"))).availability)
+    }
+
     @Test fun microphoneAndAccessNeeded() {
         val noMic = paired.copy(permissions = emptySet())
         assertEquals(Availability.NEEDS_PERMISSION, FeatureRegistry.availability("voice_assistant", noMic).availability)

@@ -344,6 +344,19 @@ class RouteTests(Base):
         self.assertEqual(done.json()["name"], "photo.jpg")
         self.assertEqual((self.shared / "photo.jpg").read_bytes(), data)
 
+    def test_what_sending_a_file_from_the_phone_needs(self):
+        """The phone's "Send file to PC" lists shares (files.read) then uploads (files.write): a device with only
+        files.write can upload when it knows a share id but cannot list shares, so the app gates the action on both."""
+        self.grant("files.write")
+        self.assertEqual(self.phone.get("/api/v1/connect/files", headers=self.headers).status_code, 403)
+        started = self.phone.post("/api/v1/connect/files/upload", headers=self.headers, json={
+            "share": self.sid, "dir": "", "name": "w.txt", "size": 1, "sha256": ""})
+        self.assertEqual(started.status_code, 200, started.text)
+        self.grant("files.read")
+        self.assertEqual(self.phone.get("/api/v1/connect/files", headers=self.headers).status_code, 200)
+        self.assertEqual(self.phone.post("/api/v1/connect/files/upload", headers=self.headers, json={
+            "share": self.sid, "dir": "", "name": "r.txt", "size": 1, "sha256": ""}).status_code, 403)
+
     def test_only_the_pc_shares_folders(self):
         self.grant("files.read", "files.write")
         refused = self.phone.post("/api/v1/connect/files/shares", json={"op": "add", "path": str(self.home)},

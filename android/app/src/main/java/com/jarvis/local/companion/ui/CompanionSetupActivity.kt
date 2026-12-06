@@ -38,7 +38,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.jarvis.local.JColors
 import com.jarvis.local.JType
+import com.jarvis.local.Jarvis
 import com.jarvis.local.JarvisTheme
+import com.jarvis.local.startPairedListener
 import com.jarvis.local.companion.CompanionRuntime
 import com.jarvis.local.companion.CompanionScheduler
 import com.jarvis.local.companion.FeatureRegistry
@@ -58,6 +60,8 @@ class CompanionSetupActivity : ComponentActivity() {
     private var opacityDraft by mutableStateOf<Float?>(null)
     private var updatesOn by mutableStateOf(false)
 
+    private companion object { const val MIC_REQUEST = 41 }
+
     private val file get() = CompanionOverlayController.configFile(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -74,9 +78,25 @@ class CompanionSetupActivity : ComponentActivity() {
         // Back from Android's permission screen after the user chose "Turn on": finish enabling only if granted.
         if (waitingForPermission) {
             waitingForPermission = false
-            if (permitted) update { it.copy(enabled = true, paused = false) }
+            if (permitted) { update { it.copy(enabled = true, paused = false) }; startCompanionService() }
         }
         // Permission revoked while the orb was on: say so (the service has already removed the windows).
+    }
+
+    /**
+     * The orb and live updates run inside JarvisService, which a cold start of the native app does not start by itself
+     * (found on the emulator, F-2). Called only when the user turns the orb or the update sync ON. The service is a
+     * microphone foreground service, so Android needs the microphone permission first: ask for it, then start.
+     */
+    private fun startCompanionService() {
+        if (!Jarvis.hasAddress || Jarvis.deviceKey(this) == null) return
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) startPairedListener()
+        else requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == MIC_REQUEST && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) startPairedListener()
     }
 
     private fun update(change: (OrbConfig) -> OrbConfig) {
@@ -89,7 +109,7 @@ class CompanionSetupActivity : ComponentActivity() {
     }
 
     private fun turnOn() {
-        if (Settings.canDrawOverlays(this)) { update { it.copy(enabled = true, paused = false) }; return }
+        if (Settings.canDrawOverlays(this)) { update { it.copy(enabled = true, paused = false) }; startCompanionService(); return }
         waitingForPermission = true
         startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
     }
@@ -214,7 +234,7 @@ class CompanionSetupActivity : ComponentActivity() {
         try {
             val runtime = CompanionRuntime.get(this)
             runtime.prefs.update { it.copy(enabled = on) }
-            if (on) CompanionScheduler.apply(this, true) else CompanionScheduler.cancel(this)
+            if (on) { CompanionScheduler.apply(this, true); startCompanionService() } else CompanionScheduler.cancel(this)
             updatesOn = runtime.prefs.current.enabled
         } catch (_: Exception) { updatesOn = false }
     }

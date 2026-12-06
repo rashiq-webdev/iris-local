@@ -72,3 +72,37 @@ Rust stays non-default until these pass on the real device (owner's rule).
 - The probe sends `screen/input` `move` only, so it needs the phone's existing `screen.input` grant; it cannot click or type.
 - Remaining: the page-side flag is URL-controlled (anyone able to open the page can turn on reporting of their own numbers; no
   other party's data is involved).
+
+## Update 2026-12-06 (evening): phone run attempted, phone not reachable; 1080p Balanced Rust re-run
+
+**Phone-side measurements: NOT MEASURED.** At the start of the session `adb devices` (server on 127.0.0.1:5038) listed no device, the
+Windows PnP list showed the Realme GT 6T entries as not present (USB unplugged or USB debugging off), 192.168.1.6 did not answer
+ping (the PC was on a different network), a single ping to the WireGuard address 10.77.0.3 answered early on but not later, and
+Tailscale listed the phone as offline (last seen 3 days). Without ADB the debug build could not be installed and the WebView could
+not be driven, so every phone-side item below is NOT MEASURED: fps drawn, decode, round trip, input-to-pixel latency, kbit/s per
+route (LAN / WireGuard / Tailscale), phone CPU / temperature / dropped frames, the 5-minute stability runs, and the worker-kill
+recovery test. Nothing on the phone or in the live install was changed.
+
+**PC-only re-runs** (60 s each, `scripts/measure_native_worker.py`, shared benchmark lock held, nothing else heavy running,
+release build from main b876d42; raw files `docs/performance/data/android-2026-12-06-pc_*.json`):
+
+| Profile | Engine | Run | fps at parent | Pacing p50/p95 ms | Worker CPU (one core) |
+|---|---|---|---|---|---|
+| balanced 1920/30 | Rust | 1 / 2 / 3 | 29.55 / 29.53 / 29.56 | 33.3 / 36.4 | 6.7% / 6.7% / 6.4% |
+| balanced 1920/30 | Python | 1 / 2 | 30.09 / 30.08 | 31 / 47 | 44.8% / 43.9% |
+| high 1920/60 | Rust | 1 | 58.05 | 16.7 / 19.2 | 12.6% |
+| low 1280/30 | Rust | 1 | 29.52 | 33.3 / 36.6 | 6.6% |
+
+**Investigation of the earlier 23 fps (Rust, 1080p/30):** it does NOT reproduce. Three runs gave 29.5 fps (about 1.5% under target, the
+same shortfall as Rust 720p/30 at 29.5). The earlier run was taken just before another benchmark took the shared lock, so
+contention is the most likely explanation, but that is inferred, not shown. Reading `native/crates/jarvis-video/src/logic.rs`
+(`Schedule::delay`) and `worker.rs`: the next frame is scheduled from `acquired_at` of the previous frame, then the worker waits for a
+new desktop frame, so the period is slightly longer than the interval; this accounts for the steady 29.5 (not for 23). Proposal
+only, no code changed: schedule from the due time (previous due + interval) instead of the acquire time to reach 30.0.
+The worker CPU is not comparable across engines (NVENC vs Quick Sync; GPU load not recorded).
+
+**Not tested:** multi-monitor, DPI scaling, Privacy Mode (not toggled, per instructions). Fallback to Python with the exe absent
+is the state of the live install (no `bin\jarvis-video.exe`); it was not exercised with a phone viewer.
+
+Note: the owner's settings were `video_engine=auto` and `video_engine_native_accepted=true` at the start (not `python`); they were
+not changed. With no exe installed the Python worker serves every session.

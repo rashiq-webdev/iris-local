@@ -26,7 +26,8 @@ sealed interface UiEvent {
 
 /** Window flags as plain facts; the Android layer maps them to WindowManager flags. */
 data class WindowTraits(
-    /** The window can take key focus (needed for the keyboard). False everywhere else: never steals focus. */
+    /** The window can take key focus: needed for the keyboard and so the Back key reaches an open panel. False for the
+     *  collapsed/minimized orb and for an approval (Back does not dismiss a question): those never steal focus. */
     val focusable: Boolean,
     /** Tapping outside closes the surface (FLAG_WATCH_OUTSIDE_TOUCH). */
     val watchOutside: Boolean,
@@ -74,8 +75,8 @@ object OrbUiMachine {
     fun traits(s: UiState): WindowTraits = when (s.mode) {
         UiMode.HIDDEN -> WindowTraits(focusable = false, watchOutside = false, panel = false, visible = false)
         UiMode.COLLAPSED, UiMode.MINIMIZED -> WindowTraits(false, false, panel = false, visible = true)
-        UiMode.CHAT -> WindowTraits(focusable = s.inputActive, watchOutside = true, panel = true, visible = true)
-        UiMode.PANEL, UiMode.UPDATES, UiMode.CUSTOMIZE -> WindowTraits(false, true, panel = true, visible = true)
+        UiMode.CHAT -> WindowTraits(focusable = true, watchOutside = true, panel = true, visible = true)
+        UiMode.PANEL, UiMode.UPDATES, UiMode.CUSTOMIZE -> WindowTraits(true, true, panel = true, visible = true)  // focusable: Back closes it (F-3)
         UiMode.APPROVAL -> WindowTraits(false, false, panel = true, visible = true)   // outside tap must not dismiss a question
     }
 }
