@@ -1,10 +1,11 @@
 """Chat history kept on this PC: every typed or spoken exchange, grouped into sessions, so a conversation can be read again
 and continued later.
 
-One JSON file per session in `<data folder>\\chat_sessions\\<id>.json`: {id, title, created, updated, channel, messages}. Nothing
+One JSON file per session in `<data folder>\\chat_sessions\\<id>.json`: {id, title, created, updated, channel, owner, messages}. Nothing
 leaves the PC and no audio is stored. Messages are the visible text only (what you said or typed, Jarvis's reply, the tools
-it used by name). A session is the `chat_id` the app sends, or, when none is sent, the same channel's chat within the last
-30 minutes. At most 200 sessions (the oldest are deleted) and 1000 messages each. Switch it off with the setting
+it used by name). A session is the `chat_id` the app sends, or, when none is sent, the same owner's chat within the last
+30 minutes. Each chat has an owner: this PC sees all of them, a paired phone (or a call page opened from another machine) only
+the chats it started itself. At most 200 sessions (the oldest are deleted) and 1000 messages each. Switch it off with the setting
 `chat_history` (false). Delete one session or all of them from Chat > History (Jarvis Desktop, this PC only).
 """
 import json
@@ -84,10 +85,34 @@ def _message(who, text, **extra):
     return item
 
 
-def _latest_for(channel):
-    """The channel's most recent session that still counts as "the same chat" (no chat_id sent, 30 minutes)."""
+# Who may see a chat. Every session carries an "owner": "pc" for this PC itself (Jarvis Desktop and the HUD on this PC),
+# "phone:<device id>" for one paired phone, "web" for a call page opened from another machine. This PC sees every chat (it holds
+# them all); a phone or a remote page sees only the chats it started itself. A chat from before owners existed counts as the PC's.
+PC = "pc"
+
+
+def owner_of(caller):
+    """The owner key for a request's Caller (jarvis_core.permissions.Caller): also the viewer key for reading chats."""
+    channel = getattr(caller, "channel", "")
+    if getattr(caller, "this_pc", False) or channel == "desktop":
+        return PC
+    if channel == "phone":
+        return "phone:" + (getattr(caller, "device", "") or "unknown")
+    return "web"
+
+
+def _owner(session):
+    return session.get("owner") or PC
+
+
+def _visible(session, viewer):
+    return session is not None and (viewer == PC or (bool(viewer) and _owner(session) == viewer))
+
+
+def _latest_for(owner):
+    """The owner's most recent session that still counts as "the same chat" (no chat_id sent, 30 minutes)."""
     for item in _all():
-        if item.get("channel") != channel or not item.get("auto"):
+        if _owner(item) != owner or not item.get("auto"):
             continue
         try:
             quiet = (_now() - datetime.fromisoformat(item["updated"])).total_seconds()
@@ -97,18 +122,22 @@ def _latest_for(channel):
     return None
 
 
-def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, spoken=False, note=""):
-    """Add one exchange. Returns the session id, or None when history is off or there was nothing to keep."""
+def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, spoken=False, note="", owner=PC):
+    """Add one exchange. Returns the session id, or None when history is off or there was nothing to keep. A chat_id that
+    names another owner's chat is not appended to: the exchange starts a new chat of this owner's own."""
     if not enabled() or not (user or reply):
         return None
     channel = str(channel or "web")[:20]
     with _lock:
         folder().mkdir(parents=True, exist_ok=True)
-        session = _read(_path(chat_id)) if valid_id(chat_id) else _latest_for(channel)
+        session = _read(_path(chat_id)) if valid_id(chat_id) else _latest_for(owner)
+        if session is not None and not _visible(session, owner):
+            session, chat_id = None, None  # somebody else's chat: never append to it, never reveal that it exists
         if session is None:
             stamp = _now().isoformat(timespec="seconds")
             session = {"id": chat_id if valid_id(chat_id) else secrets.token_hex(8), "title": _title(user or reply),
-                       "created": stamp, "updated": stamp, "channel": channel, "auto": not valid_id(chat_id), "messages": []}
+                       "created": stamp, "updated": stamp, "channel": channel, "owner": owner, "auto": not valid_id(chat_id),
+                       "messages": []}
         if user:
             session["messages"].append(_message("you", user, spoken=True if spoken else None))
         if reply:
@@ -122,18 +151,21 @@ def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, s
         return session["id"]
 
 
-def listing():
+def listing(viewer=PC):
+    """The chats this viewer may see (viewer: owner_of(caller); the default is this PC, for code that runs on the PC itself)."""
     with _lock:
         return [{"id": item["id"], "title": item.get("title", "Chat"), "updated": item.get("updated", ""),
                  "created": item.get("created", ""), "count": len(item["messages"]), "channel": item.get("channel", "")}
-                for item in _all()]
+                for item in _all() if _visible(item, viewer)]
 
 
-def get(session_id):
+def get(session_id, viewer=PC):
+    """One chat, or None when it doesn't exist or isn't this viewer's (the two look the same on purpose)."""
     if not valid_id(session_id):
         return None
     with _lock:
-        return _read(_path(session_id))
+        session = _read(_path(session_id))
+        return session if _visible(session, viewer) else None
 
 
 def delete(session_id):
@@ -155,10 +187,10 @@ def delete_all():
         return count
 
 
-def resume(session_id):
+def resume(session_id, viewer=PC):
     """Give the model this session's last exchanges as its short-term memory, so the next message carries on from them.
     Seeded as local exchanges, so none of it is ever sent to a cloud brain as history. Returns how many were seeded, or None."""
-    session = get(session_id)
+    session = get(session_id, viewer)
     if session is None:
         return None
     from . import conversation, storage

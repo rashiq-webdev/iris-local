@@ -816,7 +816,8 @@ async def chat_sessions_list(request):
         return web.denied()
     from jarvis_core import chat_sessions
 
-    return JSONResponse({"enabled": chat_sessions.enabled(), "sessions": await anyio.to_thread.run_sync(chat_sessions.listing)},
+    viewer = chat_sessions.owner_of(web.caller(request))  # this PC sees every chat; a phone or remote page only its own
+    return JSONResponse({"enabled": chat_sessions.enabled(), "sessions": await anyio.to_thread.run_sync(chat_sessions.listing, viewer)},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -826,7 +827,8 @@ async def chat_session_get(request):
         return web.denied()
     from jarvis_core import chat_sessions
 
-    session = await anyio.to_thread.run_sync(chat_sessions.get, request.path_params["session_id"])
+    session = await anyio.to_thread.run_sync(chat_sessions.get, request.path_params["session_id"],
+                                             chat_sessions.owner_of(web.caller(request)))
     if session is None:
         return _error("That chat isn't kept on this PC.", 404)
     return JSONResponse(session, headers={"Cache-Control": "no-store"})
@@ -844,7 +846,8 @@ async def chat_session_resume(request):
 
     if srv._turn_lock.locked():
         return _error("Jarvis is working on a request. Try again when it is done.", 409)
-    seeded = await anyio.to_thread.run_sync(chat_sessions.resume, request.path_params["session_id"])
+    seeded = await anyio.to_thread.run_sync(chat_sessions.resume, request.path_params["session_id"],
+                                            chat_sessions.owner_of(web.caller(request)))
     if seeded is None:
         return _error("That chat isn't kept on this PC.", 404)
     state.audit("chat_history", "resume", {"exchanges": seeded, "channel": web.caller(request).channel})

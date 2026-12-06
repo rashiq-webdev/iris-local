@@ -31,8 +31,10 @@ def _keep(request, data, command, reply, tools, brain, seconds, spoken=False):
     try:
         from jarvis_core import chat_sessions
 
-        chat_sessions.record(data.get("chat_id") if isinstance(data, dict) else None, web.caller(request).channel,
-                             command, reply, tools=tools or [], brain=_brain_name(brain), seconds=seconds, spoken=spoken)
+        who = web.caller(request)
+        chat_sessions.record(data.get("chat_id") if isinstance(data, dict) else None, who.channel,
+                             command, reply, tools=tools or [], brain=_brain_name(brain), seconds=seconds, spoken=spoken,
+                             owner=chat_sessions.owner_of(who))
     except Exception as error:  # noqa: BLE001
         state.audit("chat_history", "record_failed", {"error": str(error)[:120]})
 

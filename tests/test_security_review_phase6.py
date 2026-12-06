@@ -109,8 +109,8 @@ class ChatSessionsHostile(IsolatedState):
 
     def test_the_30_minute_continuation_stays_inside_one_channel(self):
         state.save_settings({"chat_history": True})
-        first = chat_sessions.record(None, "phone", "phone question", "phone answer")
-        other = chat_sessions.record(None, "web", "web question", "web answer")
+        first = chat_sessions.record(None, "phone", "phone question", "phone answer", owner="phone:p1")
+        other = chat_sessions.record(None, "web", "web question", "web answer", owner="web")
         self.assertNotEqual(first, other)
         self.assertEqual([m["text"] for m in chat_sessions.get(first)["messages"]], ["phone question", "phone answer"])
 
