@@ -211,7 +211,9 @@ class JarvisService : Service() {
     private fun companionOpenApp(feature: String?) {
         try {
             val intent = if (feature == "companion_settings") Intent(this, com.jarvis.local.companion.ui.CompanionSetupActivity::class.java)
-            else packageManager.getLaunchIntentForPackage(packageName)?.apply { feature?.let { putExtra("companion_feature", it) } }
+            else (feature?.let { com.jarvis.local.companion.FeatureRegistry.get(it) }
+                ?.let { com.jarvis.local.companion.FeatureIntents.intentFor(this, it.target) })  // the feature's own tab or screen
+                ?: packageManager.getLaunchIntentForPackage(packageName)
             intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { startActivity(it) }
         } catch (error: Exception) { android.util.Log.w("JarvisCompanion", "open app failed", error) }
     }

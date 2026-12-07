@@ -55,17 +55,35 @@ def native_worker_path():
     return None
 
 
-_native_check = {}
+_native_check = {}  # exe -> (stamp, verdict): re-checked when the file's size or modified time changes
+
+
+def _installed_layout(exe):
+    """True for an exe in a `bin` folder (what the installer lays down); the development build is native/target/release."""
+    return Path(exe).parent.name.casefold() == "bin"
+
+
+def _stamp(exe):
+    """(size, mtime_ns) of the exe and its sidecar: a change in either means the earlier verdict no longer applies."""
+    def one(path):
+        try:
+            info = os.stat(path)
+            return (info.st_size, info.st_mtime_ns)
+        except OSError:
+            return None
+
+    return (one(exe), one(str(exe) + ".sha256"))
 
 
 def _hash_matches(exe):
-    """An installed exe ships with a .sha256 sidecar; when that file exists the exe must match it (a swapped or damaged exe
-    is never run). A development build has no such file."""
+    """An installed exe ships with a .sha256 sidecar and must match it (a swapped or damaged exe is never run). An installed
+    exe WITHOUT that file is refused: nothing says what it should be. A development build has no such file and is checked
+    only by its capability probe (same rule as the video worker)."""
     import hashlib
 
     sidecar = Path(str(exe) + ".sha256")
     if not sidecar.is_file():
-        return True
+        return not _installed_layout(exe)
     try:
         return hashlib.sha256(Path(exe).read_bytes()).hexdigest() == sidecar.read_text(encoding="ascii").strip().lower()
     except OSError:
@@ -73,21 +91,25 @@ def _hash_matches(exe):
 
 
 def native_capable(exe):
-    """One-time capability check per exe: integrity, it starts, and `info` reports this protocol, Opus and the loopback mode."""
-    if exe not in _native_check:
-        if not _hash_matches(exe):
-            _native_check[exe] = False
-            return False
+    """Capability check per exe: integrity, it starts, and `info` reports this protocol, Opus and the loopback mode. The
+    verdict is kept only while the exe's size and modified time are unchanged, so a file replaced later is checked again."""
+    stamp = _stamp(exe)
+    cached = _native_check.get(exe)
+    if cached is not None and cached[0] == stamp:
+        return cached[1]
+    verdict = False
+    if _hash_matches(exe):
         try:
             done = subprocess.run([exe, "info"], capture_output=True, timeout=10, text=True,
                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             info = json.loads(done.stdout) if done.returncode == 0 else None
-            _native_check[exe] = bool(isinstance(info, dict) and info.get("protocol") == NATIVE_PROTOCOL
-                                      and info.get("codec") == "opus" and "loopback" in info.get("modes", [])
-                                      and (info.get("sampleRate"), info.get("channels"), info.get("samples")) == (RATE, 2, 960))
-        except (OSError, ValueError, subprocess.SubprocessError):
-            _native_check[exe] = False
-    return _native_check[exe]
+            verdict = bool(isinstance(info, dict) and info.get("protocol") == NATIVE_PROTOCOL
+                           and info.get("codec") == "opus" and "loopback" in info.get("modes", [])
+                           and (info.get("sampleRate"), info.get("channels"), info.get("samples")) == (RATE, 2, 960))
+        except (OSError, ValueError, TypeError, subprocess.SubprocessError):
+            verdict = False
+    _native_check[exe] = (stamp, verdict)
+    return verdict
 
 
 def choose_engine():

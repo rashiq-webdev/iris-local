@@ -201,7 +201,9 @@ def link_presence(devices):
         _link[ident] = online
         if before is None or before == online:
             continue
-        events.publish("link_up" if online else "link_down", name=item.get("name") or "A device",
+        # The event is for every device, so it must not carry this device's name (the owner chose it, e.g. a family
+        # member's phone): another paired phone would read it (phase 6 closure). The Devices screen has the names.
+        events.publish("link_up" if online else "link_down", name="A device",
                        dedupe_key=f"link:{ident}", window=24 * 3600)
 
 

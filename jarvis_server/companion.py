@@ -32,17 +32,12 @@ def _viewer(request):
 
 
 async def _json(request):
-    """The JSON object in the body, or a refusal response (too large, not JSON, not an object)."""
+    """The JSON object in the body, or a refusal response: the shared bounded reader (415 not JSON, 413 too large,
+    400 malformed or not an object)."""
     try:
-        await web.read_limited(request, MAX_BODY)
-        data = await request.json()
-    except web.BodyTooLarge as error:
-        return None, _error(str(error), 413)
-    except ValueError:
-        return None, _error("Send a JSON body.")
-    if not isinstance(data, dict):
-        return None, _error("Send a JSON object.")
-    return data, None
+        return await web.json_body(request, MAX_BODY), None
+    except web.BodyError as error:
+        return None, _error(str(error), error.status)
 
 
 async def list_events(request):

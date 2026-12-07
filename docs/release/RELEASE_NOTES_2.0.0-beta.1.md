@@ -94,8 +94,9 @@ over a private network. It asks before it does anything consequential. Your data
    `claude --bg`, Codex or Chrome.
 9. A community model that fails Jarvis's trust checks stays chat-only; passing is not a safety guarantee.
 10. GitHub Actions has never run for the project (an account billing lock), so no CI result backs this candidate.
-11. Open security items: stored broker approvals (deferred review finding); "Open on PC" has a small DNS rebinding
-    window (docs/connect/SECURITY_REVIEW.md).
+11. Security: stored broker approvals were reviewed and tested (two gaps fixed, see docs/security/PHASE6_CLOSURE.md section 7f);
+    "Open on PC" has a small DNS rebinding window (docs/connect/SECURITY_REVIEW.md); the main port has no Host check
+    (owner-accepted, SECURITY.md Known limits).
 12. Open licence items for the owner (see `LICENSES_AND_NOTICES.md`): the LiveKit Model License, FFmpeg's x264/x265,
     the icons' artwork, and no lawyer review.
 

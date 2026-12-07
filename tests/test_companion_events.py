@@ -578,9 +578,17 @@ class SourceTests(On):
         sources.link_presence([{"id": "d1", "name": "Pixel", "online": True}])
         self.assertEqual(self.kinds(), [])  # first sight is only a baseline
         sources.link_presence([{"id": "d1", "name": "Pixel", "online": False}])
-        self.assertEqual(self.kinds(), [("pc_link", "Pixel disconnected")])
+        self.assertEqual(self.kinds(), [("pc_link", "A device disconnected")])
         sources.link_presence([{"id": "d1", "name": "Pixel", "online": True}])
-        self.assertEqual(self.kinds(), [("pc_link", "Pixel connected")])
+        self.assertEqual(self.kinds(), [("pc_link", "A device connected")])
+
+    def test_link_events_never_carry_a_device_name_to_other_devices(self):
+        sources.link_presence([{"id": "d1", "name": "Priya's Pixel", "online": True}])
+        sources.link_presence([{"id": "d1", "name": "Priya's Pixel", "online": False}])
+        for viewer in ("", "d1", "d2"):
+            text = json.dumps(events.feed(viewer)["events"])
+            self.assertIn("A device disconnected", text, viewer)
+            self.assertNotIn("Priya", text, viewer)
 
     def test_audit_sites(self):
         state.audit("voice_call", "login_denied", {"ip": "1.2.3.4", "pin": "123456"})
@@ -774,18 +782,19 @@ class RouteTests(On):
             self.assertEqual(self.net.post(url, content=b"\xff\xfe\x00", headers={**self.p1, "Content-Type": "application/json"}).status_code, 400)
             self.assertEqual(self.net.post(url, json=[1, 2], headers=self.p1).status_code, 400, path)
             self.assertEqual(self.net.post(url, json="text", headers=self.p1).status_code, 400, path)
-            self.assertEqual(self.net.post(url, content=b"", headers=self.p1).status_code, 400, path)
+            self.assertEqual(self.net.post(url, content=b"", headers=self.p1).status_code, 200, path)  # no body = {}: changes nothing
             self.assertEqual(self.net.post(url, content=b'{"ids": "' + b"x" * 20000 + b'"}', headers=self.p1).status_code, 413, path)
             self.assertEqual(self.net.post(url, json={"ids": {"a": 1}, "id": 5, "until": {}}, headers=self.p1).status_code, 200, path)
         self.assertEqual(len(self.net.get(self.BASE + "/events", headers=self.p1).json()["events"]), 1)
         self.assertEqual(self.net.get(self.BASE + "/events", headers=self.p1).json()["events"][0]["id"], made["id"])
 
-    def test_a_json_body_with_the_wrong_content_type_is_still_checked(self):
+    def test_a_json_body_with_the_wrong_content_type_is_refused_415_and_changes_nothing(self):
         made = events.publish("custom", "t", "b", dedupe_key="a")
-        sent = self.net.post(self.BASE + "/events/dismiss", content=json.dumps({"ids": [made["id"]]}),
-                             headers={**self.p1, "Content-Type": "text/plain"})
-        self.assertEqual(sent.status_code, 200)
-        self.assertEqual(self.net.get(self.BASE + "/events", headers=self.p1).json()["events"], [])
+        for path in ("read", "snooze", "dismiss"):
+            sent = self.net.post(f"{self.BASE}/events/{path}", content=json.dumps({"ids": [made["id"]]}),
+                                 headers={**self.p1, "Content-Type": "text/plain"})
+            self.assertEqual(sent.status_code, 415, path)
+        self.assertEqual([e["id"] for e in self.net.get(self.BASE + "/events", headers=self.p1).json()["events"]], [made["id"]])
 
     def test_clear_is_this_pc_only(self):
         events.publish("custom", "t", "b", dedupe_key="a")

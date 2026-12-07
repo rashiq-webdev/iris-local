@@ -86,7 +86,7 @@ Nothing in this table was verified to exist in the lab; "emulator or Pixel" mean
 | T58 | Channels | clean install then enable | list channels | only the agreed ids exist; none created when the feature is off; user can mute one; policy respects it | `dumpsys notification` | DEV |
 | T59 | No new wake lock | release build | `dumpsys power` and `dumpsys batterystats` with companion on vs off | no new wake lock tag from the companion | dumps | DEV |
 | T60 | Windows dashboard Companion section | PC | open dashboard | section shows orb state, event feed status, pending approvals, a kill switch; actions go through the broker; no secrets shown | screenshot + PY API test | PY + DEV |
-| T61 | Emergency stop | a long PC task and phone speech in progress | press stop on orb; repeat offline | speech stops, request dropped, PC receives `cancel`; offline: phone side stops and cancel is queued | recording, PC log | DEV |
+| T61 | Emergency stop | a long PC task and phone speech in progress | press stop on orb; repeat offline | speech stops, request dropped, PC receives `cancel`; offline: phone side stops and cancel is queued | recording, PC log | DEV (phone-side steps also JVM: `EmergencyStopTest`; offline queueing is not implemented, the pause is not retried) |
 | T62 | Release-build budget | M8, release build | run the BATTERY_BENCHMARKS.md method | all rows filled with real numbers and no regression vs baseline | results table | DEV |
 
 ## Automation summary

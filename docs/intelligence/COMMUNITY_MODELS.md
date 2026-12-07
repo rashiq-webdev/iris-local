@@ -100,6 +100,6 @@ GGUF binding and limits, F12 endpoints and worker exit, F13 sanitising, F15 regi
 
 - **F5, writable state as authority** (beyond the removal check): the stores live in the Windows user's profile like
   every Jarvis setting, and no tool, skill or phone action can write them (an existing AST test enforces it).
-- **F9, stored broker approvals**: pre-existing core broker behaviour that needs its own design.
+- **F9, stored broker approvals**: pre-existing core broker behaviour. Reviewed and tested in the phase 6 closure (two gaps fixed; `docs/security/PHASE6_CLOSURE.md` section 7f).
 - **F3, revoking an active agent's tools**: agents are built per request, so a revoke applies from the next request.
-- **F2, binding official status to digests**: official tags stay trusted by name (see Known exceptions).
+- **F2, binding official status to digests**: official tags stay trusted by name (see Known exceptions); evaluated again in the phase 6 closure and not needed for the beta (section 7c).

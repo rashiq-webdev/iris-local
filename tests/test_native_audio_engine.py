@@ -20,7 +20,7 @@ from jarvis_server import audio  # noqa: E402
 from tests.test_audio_stream import FakeSession, Socket  # noqa: E402
 from tests.test_core import IsolatedState  # noqa: E402
 
-EXE = r"C:\app\bin\jarvis-audio.exe"
+EXE = r"C:\project\native\target\release\jarvis-audio.exe"  # the development layout: no checksum file
 HELLO = json.dumps({"type": "config", "codec": "opus", "sampleRate": 48000, "numberOfChannels": 2, "samples": 960,
                     "description": ""}).encode()
 INFO = {"name": "jarvis-audio", "protocol": 1, "modes": ["loopback", "mic"], "codec": "opus", "sampleRate": 48000,
@@ -163,6 +163,92 @@ class CapabilityAndIntegrity(unittest.TestCase):
             with mock.patch.object(wire.subprocess, "run", return_value=done) as run:
                 self.assertFalse(wire.native_capable(str(exe)))
                 run.assert_not_called()  # the hash check comes first: a swapped exe is not even started
+
+
+class InstalledExeNeedsItsChecksum(unittest.TestCase):
+    """Phase 6 closure (AUD-1): the audio worker follows the video worker's rule. An exe in an installed bin folder without
+    its .sha256 is refused, and a verdict is never reused for a file that changed."""
+
+    def setUp(self):
+        wire._native_check.clear()
+        self.addCleanup(wire._native_check.clear)
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+
+    def exe(self, name):
+        path = Path(self.folder.name, name, "jarvis-audio.exe")
+        path.parent.mkdir()
+        path.write_bytes(b"MZ original")
+        return path
+
+    GOOD = mock.Mock(returncode=0, stdout=json.dumps(INFO))
+
+    def test_an_installed_exe_without_a_checksum_file_is_refused_and_never_started(self):
+        exe = self.exe("bin")
+        with mock.patch.object(wire.subprocess, "run", return_value=self.GOOD) as run:
+            self.assertFalse(wire.native_capable(str(exe)))
+            run.assert_not_called()
+
+    def test_a_development_build_without_a_checksum_file_is_probed(self):
+        exe = self.exe("release")
+        with mock.patch.object(wire.subprocess, "run", return_value=self.GOOD):
+            self.assertTrue(wire.native_capable(str(exe)))
+
+    def test_a_file_replaced_after_a_good_verdict_is_checked_again(self):
+        exe = self.exe("release")
+        with mock.patch.object(wire.subprocess, "run", return_value=self.GOOD):
+            self.assertTrue(wire.native_capable(str(exe)))
+        exe.write_bytes(b"MZ something else entirely")
+        bad = mock.Mock(returncode=0, stdout=json.dumps({**INFO, "protocol": 9}))
+        with mock.patch.object(wire.subprocess, "run", return_value=bad):
+            self.assertFalse(wire.native_capable(str(exe)))
+
+    def test_an_exe_swapped_after_a_good_verdict_fails_its_checksum(self):
+        exe = self.exe("bin")
+        Path(str(exe) + ".sha256").write_text(hashlib.sha256(b"MZ original").hexdigest(), encoding="ascii")
+        with mock.patch.object(wire.subprocess, "run", return_value=self.GOOD):
+            self.assertTrue(wire.native_capable(str(exe)))
+            exe.write_bytes(b"MZ tampered, a different size")
+            self.assertFalse(wire.native_capable(str(exe)))
+
+
+class AWorkerErrorReachesThePhoneBoundedAndPlain(unittest.IsolatedAsyncioTestCase):
+    """AUD-2: a worker's hello error becomes the WebSocket close reason (123 bytes at most, text only)."""
+
+    class Closing(Socket):
+        async def close(self, code, reason=""):
+            self.code, self.reason = code, reason
+
+    async def run_stream(self, hello):
+        ws = self.Closing()
+        session = mock.Mock()
+        session.hello.return_value = hello
+        who = Caller("phone", "paired")
+        with mock.patch.object(audio.web, "authorized", return_value=True),                 mock.patch.object(audio, "_blocked", return_value=""):
+            return await audio._stream(ws, session, who)
+
+    async def test_a_long_error_is_cut_to_a_valid_close_reason(self):
+        code, reason = await self.run_stream({"error": "x" * 5000})
+        self.assertEqual(code, 1011)
+        self.assertIsInstance(reason, str)
+        self.assertLessEqual(len(reason.encode("utf-8")), 123)
+
+    async def test_a_long_multibyte_error_still_fits_in_bytes(self):
+        code, reason = await self.run_stream({"error": "漢" * 500})
+        self.assertLessEqual(len(reason.encode("utf-8")), 123)
+
+    async def test_an_error_that_is_not_text_is_replaced(self):
+        for bad in ({"nested": 1}, 7, None, ["a"]):
+            with self.subTest(error=bad):
+                code, reason = await self.run_stream({"error": bad})
+                self.assertEqual(code, 1011)
+                self.assertIsInstance(reason, str)
+                self.assertTrue(reason)
+
+    async def test_a_hello_that_is_not_an_object_is_refused(self):
+        code, reason = await self.run_stream(["not", "a", "dict"])
+        self.assertEqual(code, 1011)
+        self.assertIsInstance(reason, str)
 
 
 class SessionFallback(IsolatedState):

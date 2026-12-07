@@ -119,4 +119,10 @@ class OrbGeometryTest {
         assertEquals(Orientation.LANDSCAPE, Orientation.of(2400, 1080))
         assertEquals(Orientation.PORTRAIT, Orientation.of(1000, 1000))
     }
+
+    @Test fun gridPanelHeightGrowsOnTallScreensWithinBounds() {
+        assertEquals(380, OrbGeometry.gridPanelHeightDp(500))   // short: the old height
+        assertEquals(476, OrbGeometry.gridPanelHeightDp(794))   // a 794 dp phone: 60%
+        assertEquals(520, OrbGeometry.gridPanelHeightDp(1200))  // capped
+    }
 }

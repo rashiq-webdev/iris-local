@@ -135,3 +135,28 @@ class ServiceBridge(
     /** Answer a Claude Code / Codex prompt through the existing ActionReceiver path (id + decision, or question + answer). */
     val answerAgent: (id: String, decision: String?, question: String?, answer: String?) -> Unit,
 )
+
+/**
+ * The orb's Emergency stop, as plain steps so a unit test can prove them (TEST_PLAN T61). Everything on this phone happens
+ * first and never waits for the network: the microphone loop is muted, then what this phone started is cancelled, then the PC
+ * is asked to pause (the PC's own permission check decides). Each step is guarded, so a failure in one never skips the next,
+ * and an unreachable PC leaves the phone stopped. Nothing here ever resumes anything.
+ */
+object EmergencyStop {
+    enum class Outcome { PC_PAUSED, PHONE_ONLY }
+
+    /** Mute and cancel on the calling thread; returns without touching the network. */
+    fun stopPhone(stopAll: () -> Unit, setMuted: (Boolean) -> Unit) {
+        try { setMuted(true) } catch (_: Exception) { }
+        try { stopAll() } catch (_: Exception) { }
+    }
+
+    /** Ask the PC to pause (call off the main thread). */
+    fun pausePc(pausePc: () -> Boolean): Outcome =
+        if (try { pausePc() } catch (_: Exception) { false }) Outcome.PC_PAUSED else Outcome.PHONE_ONLY
+
+    fun message(outcome: Outcome): String = when (outcome) {
+        Outcome.PC_PAUSED -> "Everything stopped and listening is muted. Resume the PC on the PC."
+        Outcome.PHONE_ONLY -> "Stopped on this phone. The PC didn't confirm a pause."
+    }
+}

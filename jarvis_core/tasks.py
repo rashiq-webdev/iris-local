@@ -270,6 +270,8 @@ class Engine:
             current = json.loads(row["approval"]) if row and row["approval"] else {}
             if not row or row["state"] != "waiting_approval" or current.get("id") != approval_id:
                 return False
+            if current.get("answer") is not None:  # the first answer stands: the waiting step may not have read it yet
+                return False
             current["answer"] = allowed is True
             connection.execute("UPDATE tasks SET approval = ?, updated = ? WHERE id = ?",
                                (json.dumps(current), _now(), task_id))

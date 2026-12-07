@@ -160,7 +160,7 @@ class CameraTests(unittest.IsolatedAsyncioTestCase):
         self.spawn.assert_not_called()
 
     # ------------------------------------------------------------------ a running view
-    async def watching(self):
+    async def watching(self, frames=3):
         task = asyncio.create_task(camera.pc_camera(self.phone))
 
         async def cleanup():
@@ -168,9 +168,10 @@ class CameraTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.gather(task, return_exceptions=True)
 
         self.addAsyncCleanup(cleanup)
-        for _ in range(3):
+        for _ in range(frames):
             await asyncio.wait_for(self.phone.frames.get(), 5)
-        self.spawn.assert_called_once_with("Kitchen phone", "Integrated Camera")
+        if frames:
+            self.spawn.assert_called_once_with("Kitchen phone", "Integrated Camera")
         return task
 
     async def test_frames_are_relayed_and_one_viewer_at_a_time_and_revocation_ends_it(self):
@@ -240,8 +241,10 @@ class CameraTests(unittest.IsolatedAsyncioTestCase):
     async def test_thirty_minute_cap(self):
         self.assertEqual(cam_stream.CAM_LIMIT_SECONDS, 30 * 60)
         with patch.object(cam_stream, "CAM_LIMIT_SECONDS", 1.5):
-            task = await self.watching()
-            await asyncio.wait_for(task, 5)
+            # Do not wait for frames first: the limit starts when the camera starts, and on a loaded PC the first frames
+            # can arrive later than 1.5 s, which ended the stream before this test had seen one (a flaky TimeoutError).
+            task = await self.watching(frames=0)
+            await asyncio.wait_for(task, 15)
         self.assertEqual(self.phone.reason, camera.LIMIT)
         self.assertTrue(self.worker.closed)
 

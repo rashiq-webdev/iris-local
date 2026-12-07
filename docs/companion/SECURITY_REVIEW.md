@@ -69,4 +69,4 @@ Boundaries: (1) other apps and shared content to the phone core; (2) phone to PC
 
 ## 5. Findings
 
-None yet. Reviewer: add rows as `F-nn | severity | description | evidence | fix commit | status`.
+Closed in the phase 6 closure pass (2026-12-07): see `docs/security/PHASE6_CLOSURE.md`, section 2.5, for each abuse case S01-S17 with the automated test that proves it, and the findings CL-3 (task approval answered twice), CL-4 (device names in link events), CL-7 (approvals can be answered by any device with the assistant grant, accepted). The "Verified" column above is superseded by that table; device-only rows (lock screen, tapjacking, Doze, emergency stop offline) were not run.

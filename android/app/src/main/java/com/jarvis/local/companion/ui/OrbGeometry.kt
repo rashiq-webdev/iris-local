@@ -81,6 +81,12 @@ object OrbGeometry {
      * Rectangle for a panel opened from the orb. Width is capped (tablets), it sits beside the orb on the orb's side,
      * vertically centred on the orb but kept inside [area] above the keyboard ([imeHeight] px, 0 when hidden).
      */
+    /**
+     * The shortcut panel's height in dp: 380 on short screens, up to 60% of the usable height on tall ones (max 520), so the
+     * tile grid keeps about two and a half rows next to a result text (real phone, 2026-12-07: 380 left one and a half).
+     */
+    fun gridPanelHeightDp(areaHeightDp: Int): Int = (areaHeightDp * 0.6f).toInt().coerceIn(380, 520)
+
     fun panelRect(orb: IntRect, panelW: Int, panelH: Int, area: IntRect, imeHeight: Int = 0, maxW: Int = Int.MAX_VALUE): IntRect {
         val bottomLimit = max(area.top, area.bottom - max(0, imeHeight))
         val w = min(min(panelW, maxW), area.width)

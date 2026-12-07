@@ -626,6 +626,8 @@ async def models_unload(request):
 
 
 async def models_install_status(request):
+    if not web.authorized(request):  # web.needs() checks a paired device's grant only; sign-in is the handler's job
+        return web.denied()
     from jarvis_core import tools_misc
 
     return JSONResponse(tools_misc.pull_status())

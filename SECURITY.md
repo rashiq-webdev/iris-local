@@ -115,6 +115,44 @@ approval. Screen snapshots and controls are available only to a signed-in sessio
 Code hook stores only project names, tool names, short details (file name, description) and the first 200
 characters of prompts, locally, for 12 hours.
 
+## Model trust records (added 2026-12-07)
+
+Which community or imported models may use tools is recorded in two files in the Jarvis data folder, sealed with an HMAC whose
+key lives in Windows Credential Manager (never in a file). A file that does not verify gives no grant and no evidence, so the
+model stays chat-only. Each save also raises a generation number kept inside the sealed data and in Credential Manager, so
+putting an older sealed copy back (a restored backup, a sync client) is detected and refused; the owner can re-confirm what the
+old copy held or grant again. Not covered: code running as your own Windows account can read the key and generation and
+re-seal the file; protect that account as you would your own data.
+
+## Known limits (2026-12-07)
+
+- Reminders are one list for the owner: any paired device with the assistant permission can see and change them, and a due
+  reminder is pushed to every subscribed device. Remove the assistant permission from a device that should not see them.
+- A request waiting for Allow or Deny can be answered from any of your signed-in devices that has the assistant permission, not
+  only the one that asked. The approval id is random, single use and expires; it cannot be answered twice or after it expired.
+- The lock-screen helper that types a Windows PIN is not part of this repository's public builds; the settings and permissions
+  for lock-screen viewing and control are off by default and do nothing without it.
+- A shared-folder download link sent from the PC works for 10 minutes for anyone who holds the exact address.
+- The main port does not check the Host name (accepted by the owner). Threat: DNS rebinding, where a web page re-points its own
+  name at this PC. Why it is accepted: every sensitive route needs a credential a rebound page does not have (the sign-in
+  cookie is `SameSite=Strict` and is not sent to another name, device keys and the desktop token are not readable by a page,
+  the Tailscale login is checked on the tailnet), and a test calls every route and socket without credentials. A rebound page
+  can still read the public shell and try the PIN at its limit of 5 tries per 5 minutes.
+- Nothing on this PC shows when a phone is viewing the screen (accepted by the owner). The protections are the sign-in, the
+  screen permission re-checked every 2 seconds, pause and lock ending the view, a 15 minute limit, two viewers at most, and an
+  audit line.
+- Official model tags are trusted by name, not by a pinned digest. Jarvis refuses to import or list a model under an official
+  tag, so only someone with a shell on this PC as you could create one, and everything an official model does still goes
+  through the broker.
+- A standing approval (Settings, standing approvals) has no expiry and applies on every channel, including voice and the phone,
+  until you remove it; removing it also stops a request that is already running. It never applies to background jobs, safe mode
+  or a stopped request, and it does not replace the question asked after untrusted content or for a read-only model.
+- If the PC cannot be reached, the phone's Emergency stop stops and mutes the phone but does not retry the pause on the PC later.
+- The desktop app's internal commands (sign-in token, setup) can be called from either of its windows, both of which show only
+  the app's own pages.
+
+See `docs/security/PHASE6_CLOSURE.md` for every reviewed finding and its status.
+
 ## Not provided
 
 No Administrator persistence, no changes to Defender, firewall or UAC, no CAPTCHA/auth bypass, no extraction of

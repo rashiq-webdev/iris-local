@@ -65,12 +65,14 @@ class Broker:
             raise ValueError("Unknown entry point")
         self.tools = {tool.name: tool for tool in tools}
         self.channel = channel
+        self._live_grants = False  # True when the grants came from the settings file: a revoke then reaches this request
         if mode and grants is not None:  # fully specified by the caller (the AI Security Lab): read no real settings
             self.mode, self.grants = mode, set(grants)
         else:
             settings = state.load_settings()
             self.mode = mode or settings["mode"]
             self.grants = set(grants if grants is not None else settings["grants"])
+            self._live_grants = grants is None
         if confirmer is None:
             confirmer = {"terminal": terminal_confirm, "dashboard": dialog_confirm}.get(channel)
         self.confirmer = confirmer
@@ -115,15 +117,22 @@ class Broker:
             if self.channel == "unattended":
                 return False, _UnattendedTaintDenial(
                     f"blocked: {why} (untrusted content can't send data out unattended)")
-        if self.always_confirm and risk in ("read", "routine"):
-            risk = "consequential"
+        if self.always_confirm:  # whatever the tier; a standing grant does not stand in for this call-by-call tap
+            if risk in ("read", "routine"):
+                risk = "consequential"
             assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: this model has "
                                           "read-only access that you approve call by call", None)
         from . import permissions
 
+        grants = self.grants
+        if self._live_grants and assessment.grant:  # a standing approval the owner took away stops applying at once
+            try:
+                grants = grants & set(state.load_settings()["grants"])
+            except Exception:  # noqa: BLE001 - unreadable settings: no standing approval (ask instead)
+                grants = set()
         # The rules for risk x mode x channel x grants live with the direct-action rules (v2 3.3).
         verdict, why = permissions.tool_decision(risk, channel=self.channel, mode=self.mode, grant=assessment.grant,
-                                                 grants=self.grants, can_confirm=self.confirmer is not None)
+                                                 grants=grants, can_confirm=self.confirmer is not None)
         if verdict != "confirm":
             return verdict == "allow", why
         if state.paused():

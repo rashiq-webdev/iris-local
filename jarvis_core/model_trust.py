@@ -118,7 +118,8 @@ def integrity() -> dict:
             clean = _clean(loaded.legacy_view())
             out["unverified_records"] = [{"model": tag, "scope": record.get("scope"), "digest": record.get("digest")}
                                          for tag, record in sorted(clean["grants"].items())]
-            out["reconfirm"] = "You can re-confirm the records saved before protection existed if you recognise them."
+            out["reconfirm"] = ("You can re-confirm the older copy of the records if you recognise them." if loaded.state == "rolledback"
+                                else "You can re-confirm the records saved before protection existed if you recognise them.")
     return out
 
 

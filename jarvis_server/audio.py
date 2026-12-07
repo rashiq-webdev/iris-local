@@ -78,8 +78,12 @@ async def _stream(ws, session, who):
     async def send():
         nonlocal configured
         hello = await asyncio.wait_for(asyncio.to_thread(session.hello), 8)
-        if "error" in hello:
-            return 1011, hello["error"]
+        if not isinstance(hello, dict):
+            return 1011, "PC sound worker sent an invalid start."
+        if "error" in hello:  # a close reason is short plain text; the worker's words are never passed on unchecked
+            text = hello["error"] if isinstance(hello["error"], str) else ""
+            plain = "".join(c for c in text if c.isprintable()).encode("utf-8")[:100].decode("utf-8", "ignore")
+            return 1011, plain or "PC sound worker could not start."
         configured = True
         await asyncio.wait_for(ws.send_json(hello), 2)
         await asyncio.wait_for(ready.wait(), 8)

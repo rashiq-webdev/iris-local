@@ -397,6 +397,9 @@ class CompanionOverlayController(
         if (!quickConfirm.tap(spec)) { panelView?.setStatusMessage("${spec.confirm} Tap ${spec.label} again to confirm."); return }
         panelView?.setStatusMessage("${spec.label}…")
         if (spec.foreground) {
+            // The panel is focusable (so Back reaches it): while it has focus the helper activity never gets window focus and
+            // the action (clipboard read, file picker) waits forever. Real phone 2026-12-07. Give focus up for this action.
+            releasePanelFocus()
             try { service.startActivity(CompanionActionActivity.intent(service, spec)) }
             catch (_: Exception) { panelView?.setStatusMessage("${spec.label}: Android didn't let this run from here. Open the app and try again.") }
             return
@@ -411,7 +414,7 @@ class CompanionOverlayController(
         override fun onReceive(context: Context, intent: Intent) {
             val message = intent.getStringExtra(QuickActionResult.EXTRA_MESSAGE) ?: return
             val lines = intent.getStringArrayExtra(QuickActionResult.EXTRA_LINES)?.toList().orEmpty()
-            main.post { panelView?.setResult(message, lines) }
+            main.post { panelView?.setResult(message, lines); if (panelView != null) positionPanel(OrbUiMachine.traits(ui)) }
         }
     }
 
@@ -421,13 +424,12 @@ class CompanionOverlayController(
     override fun onApproval(allow: Boolean) { if (!hub.answerApproval(allow)) panelView?.setStatusMessage("That question was already answered.") }
     override fun onStop() { bridge.stopAll(); panelView?.setStatusMessage("Stopped.") }
     override fun onEmergencyStop() {
-        // Cancel what this phone started, mute the phone's microphone loop (existing MUTE), ask the PC to pause. The PC's own permission
-        // check decides the pause (the orb has no extra rights); resuming the PC is done on the PC.
-        bridge.stopAll()
-        bridge.setMuted(true)   // the service's own mute flag: no service restart, so the microphone is never re-requested
+        // Mute the microphone loop and cancel what this phone started (guarded steps, no network), then ask the PC to pause. The
+        // PC's own permission check decides the pause (the orb has no extra rights); resuming the PC is done on the PC.
+        EmergencyStop.stopPhone(bridge.stopAll, bridge.setMuted)
         Thread {
-            val ok = try { bridge.pausePc() } catch (_: Exception) { false }
-            main.post { panelView?.setStatusMessage(if (ok) "Everything stopped and listening is muted. Resume the PC on the PC." else "Stopped on this phone. The PC didn't confirm a pause.") }
+            val outcome = EmergencyStop.pausePc(bridge.pausePc)
+            main.post { panelView?.setStatusMessage(EmergencyStop.message(outcome)) }
         }.start()
     }
     override fun onResumeListening() { bridge.setMuted(false); panelView?.setStatusMessage(null) }
@@ -516,6 +518,12 @@ class CompanionOverlayController(
         try { windows.updateViewLayout(v, p) } catch (_: Exception) { handleWindowFailure() }
     }
 
+    private fun releasePanelFocus() {
+        val v = panelView ?: return; val p = panelParams ?: return
+        p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        try { windows.updateViewLayout(v, p) } catch (_: Exception) { handleWindowFailure() }
+    }
+
     private fun positionPanel(traits: WindowTraits) {
         val v = panelView ?: return; val p = panelParams ?: return; val orbP = orbParams ?: return
         val (area, _) = areaAndScreen()
@@ -524,7 +532,7 @@ class CompanionOverlayController(
         val gap = (6 * density).toInt()
         val panelArea = if (onRight) area.copy(right = maxOf(area.left, minOf(area.right, orbRect.left - gap)))
         else area.copy(left = minOf(area.right, maxOf(area.left, orbRect.right + gap)))
-        val heightDp = when (ui.mode) { UiMode.CHAT -> 400; UiMode.UPDATES -> 420; UiMode.APPROVAL -> 340; UiMode.CUSTOMIZE -> 480; else -> 380 }
+        val heightDp = when (ui.mode) { UiMode.CHAT -> 400; UiMode.UPDATES -> 420; UiMode.APPROVAL -> 340; UiMode.CUSTOMIZE -> 480; else -> OrbGeometry.gridPanelHeightDp((area.height / density).toInt()) }
         val maxW = (340 * density).toInt()
         val usable = if (panelArea.width >= (220 * density).toInt()) panelArea else area   // a very narrow window: cover the orb
         val rect = if (ui.mode == UiMode.CHAT && ui.inputActive)

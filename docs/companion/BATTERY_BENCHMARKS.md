@@ -75,3 +75,34 @@ Each metric runs in these states, recorded in the results table: (a) companion o
 - Android may defer or restrict work by standby bucket and Doze, so test the bucket the real user will be in; record `am get-standby-bucket` with every run [bucket behaviour: ANDROID_PERMISSIONS.md 3.9].
 - Because the orb window raises process importance (ANDROID_PERMISSIONS.md 3.4), expect memory to stay resident; that is a trade-off to report, not hide.
 - If the companion fails a pass condition, the feature stays off (PRODUCT_REQUIREMENTS.md section 8).
+
+## 7. Results so far and the owner's 24 h unplugged run (2026-12-07)
+
+Phase 1 real-phone A/B (2026-12-07, branch fast build 0a8f365, Android 15, phone on USB power, screen mostly awake, one
+15 minute run per condition, sampled about every minute from /proc ticks, dumpsys meminfo, dumpsys power and dumpsys audio).
+These are single runs, not a statistical result, and a phone on USB cannot show real drain.
+
+| Metric | Companion ON | Companion OFF | Note |
+|---|---|---|---|
+| Listener process CPU, screen awake | 30.3% of one core | about 27-28% | difference is within run-to-run noise; the listener is the pre-existing wake-word and microphone process |
+| Listener CPU, screen off (ON only) | 26.7% | not run | |
+| Main app process CPU | 0.12% | 0.35% | no companion cost visible |
+| Main PSS | about 58 MB | about 58 MB | |
+| Listener PSS | 1.39 to 1.61 GB | similar | pre-existing native heap |
+| Microphone recording clients | 1 | 1 | no second listener: the orb reuses `JarvisService` |
+| Jarvis partial wake locks | only the pre-existing listening lock | same | no new wake lock |
+| Orb cold start | about 0.74 s | n/a | |
+| Janky frames while dragging | 1 rendered frame over 6 drags (gfxinfo) | n/a | drag is mostly idle between frames |
+
+Not measured: real battery drain (USB), notification latency per standby bucket, network bytes per hour, APK size delta, 24 h
+reliability. All remain NOT MEASURED in section 5 until the owner's run below.
+
+Verified from the code (not measured): the listener is reused (`JarvisService` hosts the orb; no second AudioRecord is created
+by the companion), the orb is event-driven (a FileObserver on the events file, no polling timer), there is no boot receiver,
+and no new wake lock is taken by the companion code.
+
+Owner's run, wireless adb: pair and connect the phone over Wi-Fi debugging, unplug, run
+`scripts/companion_battery_run.ps1 -Label companion-on -Hours 24` (a read-only sampler writing a CSV of battery percent,
+charging flag, CPU of the main and listener processes, PSS, wake-lock lines, job count and standby bucket every 30 minutes), then repeat
+with `-Label companion-off` another day with the Companion switched off, same Wi-Fi, same apps, similar usage. Compare the
+battery_pct slope between the two CSV files; ignore rows with charging=1. Keep the end-of-run batterystats and exit-info files next to the CSV.
