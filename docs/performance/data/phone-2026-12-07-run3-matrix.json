@@ -1,0 +1,462 @@
+{
+ "run3": {
+  "m_high_py": {
+   "fps_phone_med": 32.0,
+   "fps_p5": 29.0,
+   "dec50": 17.8,
+   "dec95": 32.1,
+   "rtt50": 39.0,
+   "rtt95": 70.5,
+   "kbps_rep": 638.5,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 18.1,
+    "python.exe": 25.7
+   },
+   "n_reports": 65,
+   "profile": [
+    "high"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_high_rs": {
+   "fps_phone_med": 54.0,
+   "fps_p5": 50.7,
+   "dec50": 19.4,
+   "dec95": 32.9,
+   "rtt50": 24.8,
+   "rtt95": 41.4,
+   "kbps_rep": 2084.5,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 27.6,
+    "python.exe": 0.7,
+    "jarvis-video.exe": 23.7
+   },
+   "n_reports": 66,
+   "profile": [
+    "high"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_bal_py": {
+   "fps_phone_med": 29.3,
+   "fps_p5": 28.0,
+   "dec50": 17.8,
+   "dec95": 29.9,
+   "rtt50": 50.1,
+   "rtt95": 88.0,
+   "kbps_rep": 590.6,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 15.7,
+    "python.exe": 25.1
+   },
+   "n_reports": 65,
+   "profile": [
+    "balanced"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_bal_rs": {
+   "fps_phone_med": 29.0,
+   "fps_p5": 28.7,
+   "dec50": 17.7,
+   "dec95": 29.4,
+   "rtt50": 37.3,
+   "rtt95": 105.9,
+   "kbps_rep": 1045.4,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 18.1,
+    "python.exe": 1.0,
+    "jarvis-video.exe": 14.2
+   },
+   "n_reports": 64,
+   "profile": [
+    "balanced"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_smooth_py": {
+   "fps_phone_med": 42.7,
+   "fps_p5": 36.3,
+   "dec50": 16.1,
+   "dec95": 31.0,
+   "rtt50": 41.8,
+   "rtt95": 66.2,
+   "kbps_rep": 700.4,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 20.2,
+    "python.exe": 19.0
+   },
+   "n_reports": 65,
+   "profile": [
+    "smooth"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_smooth_rs": {
+   "fps_phone_med": 54.7,
+   "fps_p5": 52.0,
+   "dec50": 16.9,
+   "dec95": 36.6,
+   "rtt50": 30.5,
+   "rtt95": 75.5,
+   "kbps_rep": 1379.6,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 27.2,
+    "python.exe": 0.9,
+    "jarvis-video.exe": 28.8
+   },
+   "n_reports": 65,
+   "profile": [
+    "smooth"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_low_py": {
+   "fps_phone_med": 30.0,
+   "fps_p5": 29.0,
+   "dec50": 16.0,
+   "dec95": 33.3,
+   "rtt50": 51.9,
+   "rtt95": 103.2,
+   "kbps_rep": 525.2,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 17.7,
+    "python.exe": 13.8
+   },
+   "n_reports": 66,
+   "profile": [
+    "low"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_low_rs": {
+   "fps_phone_med": 28.7,
+   "fps_p5": 25.7,
+   "dec50": 16.0,
+   "dec95": 36.2,
+   "rtt50": 41.1,
+   "rtt95": 127.0,
+   "kbps_rep": 735.2,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 15.3,
+    "python.exe": 0.9,
+    "jarvis-video.exe": 16.7
+   },
+   "n_reports": 65,
+   "profile": [
+    "low"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  }
+ },
+ "run1_recomputed_same_script": {
+  "m_high_py": {
+   "fps_phone_med": 31.7,
+   "fps_p5": 29.3,
+   "dec50": 17.6,
+   "dec95": 28.7,
+   "rtt50": 42.6,
+   "rtt95": 69.4,
+   "kbps_rep": 636.0,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 13.1,
+    "python.exe": 26.6
+   },
+   "n_reports": 63,
+   "profile": [
+    "high"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_high_rs": {
+   "fps_phone_med": 55.3,
+   "fps_p5": 49.3,
+   "dec50": 19.7,
+   "dec95": 33.0,
+   "rtt50": 26.3,
+   "rtt95": 79.4,
+   "kbps_rep": 2096.5,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 25.8,
+    "python.exe": 0.6,
+    "jarvis-video.exe": 24.6
+   },
+   "n_reports": 64,
+   "profile": [
+    "high"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_bal_py": {
+   "fps_phone_med": 29.3,
+   "fps_p5": 28.3,
+   "dec50": 17.5,
+   "dec95": 29.7,
+   "rtt50": 44.9,
+   "rtt95": 66.6,
+   "kbps_rep": 591.0,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 13.2,
+    "python.exe": 25.3
+   },
+   "n_reports": 64,
+   "profile": [
+    "balanced"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_bal_rs": {
+   "fps_phone_med": 29.0,
+   "fps_p5": 23.7,
+   "dec50": 17.7,
+   "dec95": 32.8,
+   "rtt50": 27.9,
+   "rtt95": 69.9,
+   "kbps_rep": 1013.3,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 15.0,
+    "python.exe": 0.7,
+    "jarvis-video.exe": 13.0
+   },
+   "n_reports": 65,
+   "profile": [
+    "balanced"
+   ],
+   "res": [
+    "1920x1080"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_smooth_py": {
+   "fps_phone_med": 44.0,
+   "fps_p5": 40.0,
+   "dec50": 15.8,
+   "dec95": 30.4,
+   "rtt50": 33.9,
+   "rtt95": 63.1,
+   "kbps_rep": 722.0,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 17.0,
+    "python.exe": 18.0
+   },
+   "n_reports": 64,
+   "profile": [
+    "smooth"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_smooth_rs": {
+   "fps_phone_med": 54.7,
+   "fps_p5": 52.0,
+   "dec50": 17.0,
+   "dec95": 31.9,
+   "rtt50": 28.1,
+   "rtt95": 46.1,
+   "kbps_rep": 1376.5,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 19.7,
+    "python.exe": 0.9,
+    "jarvis-video.exe": 27.4
+   },
+   "n_reports": 65,
+   "profile": [
+    "smooth"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_low_py": {
+   "fps_phone_med": 30.0,
+   "fps_p5": 29.7,
+   "dec50": 15.6,
+   "dec95": 30.3,
+   "rtt50": 43.7,
+   "rtt95": 78.3,
+   "kbps_rep": 529.7,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 15.3,
+    "python.exe": 13.6
+   },
+   "n_reports": 64,
+   "profile": [
+    "low"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "python"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  },
+  "m_low_rs": {
+   "fps_phone_med": 28.7,
+   "fps_p5": 27.7,
+   "dec50": 15.5,
+   "dec95": 30.0,
+   "rtt50": 36.4,
+   "rtt95": 134.4,
+   "kbps_rep": 742.7,
+   "queue_max": 0,
+   "pc_cpu": {
+    "pythonw.exe": 14.8,
+    "python.exe": 0.8,
+    "jarvis-video.exe": 16.2
+   },
+   "n_reports": 65,
+   "profile": [
+    "low"
+   ],
+   "res": [
+    "1280x720"
+   ],
+   "backend": [
+    "rust"
+   ],
+   "route": [
+    "lan"
+   ],
+   "valid": true
+  }
+ }
+}

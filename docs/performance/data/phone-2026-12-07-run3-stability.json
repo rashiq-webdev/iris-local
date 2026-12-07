@@ -1,0 +1,92 @@
+{
+ "python_10min": {
+  "fps_phone_med": 29.7,
+  "fps_p5": 27.7,
+  "dec50": 17.7,
+  "dec95": 32.5,
+  "rtt50": 44.4,
+  "rtt95": 80.9,
+  "kbps_rep": 582.0,
+  "queue_max": 0,
+  "pc_cpu": {
+   "pythonw.exe": 15.9,
+   "python.exe": 26.2
+  },
+  "n_reports": 603,
+  "profile": [
+   "balanced",
+   "low"
+  ],
+  "res": [
+   "1280x720",
+   "1920x1080"
+  ],
+  "backend": [
+   "python"
+  ],
+  "route": [
+   "lan"
+  ],
+  "valid": true
+ },
+ "rust_10min": {
+  "fps_phone_med": 29.0,
+  "fps_p5": 28.0,
+  "dec50": 17.8,
+  "dec95": 30.8,
+  "rtt50": 37.7,
+  "rtt95": 78.4,
+  "kbps_rep": 1019.6,
+  "queue_max": 0,
+  "pc_cpu": {
+   "pythonw.exe": 17.1,
+   "python.exe": 0.8,
+   "jarvis-video.exe": 14.3
+  },
+  "n_reports": 599,
+  "profile": [
+   "balanced"
+  ],
+  "res": [
+   "1920x1080"
+  ],
+  "backend": [
+   "rust"
+  ],
+  "route": [
+   "lan"
+  ],
+  "valid": true
+ },
+ "run1_rust_10min": {
+  "fps_phone_med": 29.0,
+  "fps_p5": 28.0,
+  "dec50": 17.5,
+  "dec95": 31.9,
+  "rtt50": 27.7,
+  "rtt95": 71.0,
+  "kbps_rep": 1023.4,
+  "queue_max": 3.0,
+  "pc_cpu": {
+   "pythonw.exe": 14.3,
+   "python.exe": 0.9,
+   "jarvis-video.exe": 15.0
+  },
+  "n_reports": 603,
+  "profile": [
+   "balanced",
+   "low"
+  ],
+  "res": [
+   "1280x720",
+   "1920x1080"
+  ],
+  "backend": [
+   "rust"
+  ],
+  "route": [
+   "lan"
+  ],
+  "valid": true
+ }
+}

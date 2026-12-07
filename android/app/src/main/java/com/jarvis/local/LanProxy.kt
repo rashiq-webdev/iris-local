@@ -136,8 +136,11 @@ class LanProxy(
                 upstream.soTimeout = 0
                 client.keepAlive = true
                 upstream.keepAlive = true  // a vanished peer must not hold a slot forever
-                val back = Thread({ pipe(upstream.getInputStream(), client.getOutputStream()); closeBoth(client, upstream) },
-                    "lan-proxy-up").apply { isDaemon = true }
+                val back = Thread({
+                    // The window or stop() may have closed either socket already: asking a closed socket for its stream
+                    // throws, and on this thread nothing else would catch it (it ended the whole app on 2026-12-05).
+                    try { pipe(upstream.getInputStream(), client.getOutputStream()) } catch (_: Exception) { } finally { closeBoth(client, upstream) }
+                }, "lan-proxy-up").apply { isDaemon = true }
                 back.start()
                 pipe(input, out)  // the page's frames to the PC, until either side closes
                 closeBoth(client, upstream)

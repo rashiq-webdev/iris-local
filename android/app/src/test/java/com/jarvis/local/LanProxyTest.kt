@@ -486,4 +486,39 @@ class LanProxyTest {
             }
         }
     }
+
+    /** An upstream whose second read side (the one the proxy's return thread asks for) stops the proxy first, as a window
+     *  closing or a route change does between the upgrade and the return pipe starting. */
+    private class StoppingUpstream(private val onReturnPipe: () -> Unit) : Socket() {
+        private val asked = java.util.concurrent.atomic.AtomicInteger(0)
+        override fun getInputStream(): java.io.InputStream {
+            if (asked.incrementAndGet() == 2) onReturnPipe()
+            return super.getInputStream()
+        }
+    }
+
+    @Test fun stoppingTheProxyJustAfterAnUpgradeNeverKillsTheApp() {
+        val failures = java.util.concurrent.CopyOnWriteArrayList<Throwable>()
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, error -> failures.add(error) }
+        try {
+            FakePc("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n".toByteArray()).use { pc ->
+                val holder = AtomicReference<LanProxy>()
+                val proxy = LanProxy(endpoint, "DEVICEKEY", { method, path -> "sig-for-$method-$path" }, {
+                    StoppingUpstream { holder.get().stop() }.apply { connect(InetSocketAddress("127.0.0.1", pc.server.localPort), 2000) }
+                })
+                holder.set(proxy)
+                proxy.start()
+                Socket("127.0.0.1", proxy.port).use { socket ->
+                    socket.soTimeout = 5000
+                    val text = head("GET /screen/video HTTP/1.1", "Host: 127.0.0.1:${proxy.port}", "Connection: Upgrade",
+                        "Upgrade: websocket", "Sec-WebSocket-Key: abc==", "Sec-WebSocket-Version: 13", "Cookie: jlp=${proxy.token}")
+                    socket.getOutputStream().apply { write(text.toByteArray()); flush() }
+                    try { socket.getInputStream().readBytes() } catch (_: java.io.IOException) { }
+                }
+                Thread.sleep(500)
+            }
+        } finally { Thread.setDefaultUncaughtExceptionHandler(previous) }
+        assertTrue("an uncaught exception ended a proxy thread: $failures", failures.isEmpty())
+    }
 }

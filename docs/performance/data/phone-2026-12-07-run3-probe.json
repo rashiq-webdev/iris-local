@@ -1,0 +1,46 @@
+{
+ "run3": {
+  "python": {
+   "n": 27,
+   "p50": 302.3,
+   "p95": 345.3,
+   "backend": [
+    "python"
+   ],
+   "valid": true,
+   "aborted": null
+  },
+  "rust": {
+   "n": 28,
+   "p50": 293.0,
+   "p95": 391.3,
+   "backend": [
+    "rust"
+   ],
+   "valid": true,
+   "aborted": null
+  }
+ },
+ "run1": {
+  "python": {
+   "n": 27,
+   "p50": 277.3,
+   "p95": 347.4,
+   "backend": [
+    "python"
+   ],
+   "valid": true,
+   "aborted": null
+  },
+  "rust": {
+   "n": 28,
+   "p50": 271.3,
+   "p95": 320.9,
+   "backend": [
+    "rust"
+   ],
+   "valid": true,
+   "aborted": null
+  }
+ }
+}
