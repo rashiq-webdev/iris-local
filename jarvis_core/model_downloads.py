@@ -15,6 +15,7 @@ from pathlib import Path
 import httpx
 
 from . import community_catalog, model_catalog, models, state
+from .branding import ASSISTANT_NAME
 
 TAG_RE = r"^[a-z0-9][a-z0-9._\-]{0,63}(:[a-z0-9][a-z0-9._\-]{0,63})?$"
 _GB = 1_000_000_000
@@ -164,7 +165,7 @@ def _recover_interrupted():
         _job.update(_new_job())
         _job.update(id=saved["id"], model=saved.get("model") if isinstance(saved.get("model"), str) else None,
                     name=str(saved.get("name") or saved["id"])[:120], state="failed", status="failed",
-                    error="This download was interrupted (Jarvis restarted while it was running). "
+                    error=f"This download was interrupted ({ASSISTANT_NAME} restarted while it was running). "
                           "Press Retry to continue where it left off.")
     _journal_clear()
     state.audit("models", "download_interrupted", {"model": saved["id"]})
@@ -291,7 +292,7 @@ def start(model, *, confirmed) -> dict:
         engine = entry["engines"].get("ollama", {}) if entry else {}
         tag = engine.get("tag")
         if not _valid_tag(tag):
-            raise ValueError("Jarvis downloads only models from its catalog.")
+            raise ValueError(f"{ASSISTANT_NAME} downloads only models from its catalog.")
         name, size, entry_id = entry["name"], engine["download_gb"], entry["id"]
     if confirmed is not True:
         raise PermissionError(
@@ -419,7 +420,7 @@ def _run_pull(tag, began, expected=None):
                 installed_digest = str(weight.get("digest") or "").removeprefix("sha256:")
                 if listed and not installed_digest.startswith(listed):
                     with _lock:  # not a failure: Ollama verified each layer; the listing may simply be older
-                        _job["note"] = "The installed build differs from the listing Jarvis checked."
+                        _job["note"] = f"The installed build differs from the listing {ASSISTANT_NAME} checked."
     except Exception as exc:
         error = _short_error(exc)
     _finish("failed" if error else "done", began, error=error, weight=weight)
@@ -462,7 +463,7 @@ def delete(model, *, confirmed, protected=()) -> dict:
     if not isinstance(tag, str) or not tag:
         raise ValueError("Expected a valid Ollama tag.")
     if tag in protected:
-        raise RuntimeError(f"{tag} is in use by Jarvis: choose another model first.")
+        raise RuntimeError(f"{tag} is in use by {ASSISTANT_NAME}: choose another model first.")
     with _lock:
         if _job["running"] and _job["model"] == tag:
             raise RuntimeError(f"Already downloading {_job['name']}.")

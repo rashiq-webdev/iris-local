@@ -8,7 +8,7 @@ import hmac
 import secrets
 import time
 from jarvis_core import state
-from jarvis_core.branding import ASSISTANT_NAME, PRODUCT_NAME
+from jarvis_core.branding import ASSISTANT_NAME, ASSISTANT_NAME_TAMIL, PRODUCT_NAME
 from starlette.responses import JSONResponse
 from starlette.responses import HTMLResponse
 from starlette.responses import Response
@@ -19,10 +19,18 @@ from jarvis_server import web
 SCRIPT_OPEN, SCRIPT_CLOSE = '<script type="module">', "</script>"
 
 
+def render_brand(text):
+    """voice_call.html carries @@ASSISTANT@@ (@@ASSISTANT_UPPER@@ in capitals, @@ASSISTANT_TA@@ for Tamil sample phrases) where it shows the assistant's
+    name, so the name has one source (jarvis_core/branding.py). The wake phrase "Hey Jarvis" is written out: it is what
+    the wake word models hear, not the name."""
+    return (text.replace("@@ASSISTANT_TA@@", ASSISTANT_NAME_TAMIL).replace("@@ASSISTANT_UPPER@@", ASSISTANT_NAME.upper())
+            .replace("@@ASSISTANT@@", ASSISTANT_NAME))
+
+
 def _split_page():
     """voice_call.html stays one file to edit; it is served as the page and, separately, its module script
     (/hud.js), so the Content-Security-Policy needs no 'unsafe-inline' for scripts (security audit L3)."""
-    html = srv.PAGE.read_text(encoding="utf-8")
+    html = render_brand(srv.PAGE.read_text(encoding="utf-8"))
     start = html.index(SCRIPT_OPEN)
     end = html.index(SCRIPT_CLOSE, start)
     script = html[start + len(SCRIPT_OPEN):end]
@@ -48,10 +56,11 @@ async def service_worker(request):
 async def manifest(request):
     return JSONResponse({
         "name": PRODUCT_NAME, "short_name": ASSISTANT_NAME, "start_url": "/", "scope": "/", "display": "standalone",
-        "background_color": "#02060d", "theme_color": "#02060d", "orientation": "any",
-        "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
-                  {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png",
-                   "purpose": "any maskable"}]}, media_type="application/manifest+json")
+        "background_color": "#080f1d", "theme_color": "#080f1d", "orientation": "any",
+        "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+                  {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                  {"src": "/static/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png",
+                   "purpose": "maskable"}]}, media_type="application/manifest+json")
 
 
 async def local_login(request):

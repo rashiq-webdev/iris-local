@@ -60,6 +60,7 @@ from starlette.routing import Route, WebSocketRoute
 import voice_call_server as srv
 from jarvis_core import state
 from jarvis_server import agents, companion, companion_personal, control as control_module, live, phone_app, voice, web
+from jarvis_core.branding import ASSISTANT_NAME
 
 API_VERSION = 1
 # The desktop app's own origins (Tauri on Windows serves the UI from http://tauri.localhost; Vite dev on :1420).
@@ -75,7 +76,7 @@ async def check_updates(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc or not web.bearer(request):
-        return _error("Updates can only be checked from Jarvis Desktop on this PC.", 403)
+        return _error(f"Updates can only be checked from {ASSISTANT_NAME} Desktop on this PC.", 403)
     if request.method != "GET":
         return JSONResponse({"error": "Use GET to check for updates."}, status_code=405, headers={"Allow": "GET"})
     from jarvis_core import updates
@@ -94,7 +95,7 @@ async def session(request):
         data = await web.json_body(request)
         expected = srv.LOCAL_TOKEN.read_text(encoding="utf-8").strip()
     except (OSError, ValueError):
-        return JSONResponse({"error": "Jarvis isn't set up for desktop sign-in yet."}, status_code=403)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} isn't set up for desktop sign-in yet."}, status_code=403)
     if not expected or not hmac.compare_digest(str(data.get("token", "")), expected):
         state.audit("api", "desktop_login_denied", {})
         return JSONResponse({"error": "Invalid local token."}, status_code=403)
@@ -473,7 +474,7 @@ async def secure_screen_input(request):
 
     settings_now = state.load_settings()
     if not (settings_now.get("secure_screen_view") and settings_now.get("secure_screen_control")):
-        return JSONResponse({"error": "Controlling the lock screen is off. Turn it on in Jarvis Desktop > Settings.",
+        return JSONResponse({"error": f"Controlling the lock screen is off. Turn it on in {ASSISTANT_NAME} Desktop > Settings.",
                              "reason": "off"}, status_code=403)
     if not secure.available():
         return JSONResponse({"error": "Lock screen control isn't set up on this PC.", "reason": "not_installed"}, status_code=503)
@@ -497,16 +498,16 @@ async def secure_screen(request):
         return web.denied()
     who = web.caller(request)
     if not (who.device or who.this_pc):  # a PIN-signed browser session has no per-device grants to check
-        return _error("The lock screen can only be viewed from a paired device or Jarvis on this PC.", 403)
+        return _error(f"The lock screen can only be viewed from a paired device or {ASSISTANT_NAME} on this PC.", 403)
     refused = web.capability_refused(request, "screen.view")
     if refused:
         return refused
     if state.paused():
-        return _error("Jarvis is paused.", 409)
+        return _error(f"{ASSISTANT_NAME} is paused.", 409)
     from jarvis_core import secure_screen as secure
 
     if not secure.enabled():
-        return JSONResponse({"error": "Viewing the lock screen is off. Turn it on in Jarvis Desktop > Settings.",
+        return JSONResponse({"error": f"Viewing the lock screen is off. Turn it on in {ASSISTANT_NAME} Desktop > Settings.",
                              "reason": "off"}, status_code=403)
     if not secure.available():
         return JSONResponse({"error": "Lock screen viewing isn't set up on this PC (scripts\\setup-unlock.ps1 -Update).",
@@ -561,7 +562,7 @@ async def models_deep(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis Desktop on this PC manages the deep brain.", 403)
+        return _error(f"Only {ASSISTANT_NAME} Desktop on this PC manages the deep brain.", 403)
     from jarvis_core import colibri_engine, models as model_registry
 
     def gather():
@@ -592,7 +593,7 @@ async def models_deep_control(request):
         if action == "start":
             settings = await anyio.to_thread.run_sync(state.load_settings)
             if not _deep_configured(settings):
-                return _error("Colibri is not set up. Run: jarvis-settings deep-brain colibri --model-dir <folder>", 409)
+                return _error("Colibri is not set up. Run: iris-settings deep-brain colibri --model-dir <folder>", 409)
             await anyio.to_thread.run_sync(colibri_engine.start, settings)
         else:
             await anyio.to_thread.run_sync(colibri_engine.stop)
@@ -691,10 +692,126 @@ async def connect_remote(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only on the PC itself (Jarvis Desktop).", 403)
+        return _error(f"Only on the PC itself ({ASSISTANT_NAME} Desktop).", 403)
     from jarvis_core import remote_access
 
     return JSONResponse(await anyio.to_thread.run_sync(remote_access.status))
+
+
+async def connect_alt_status(request):
+    """GET /api/v1/connect/alt: the guided "other ways to connect" setup (WireGuard + DuckDNS) next to Tailscale: the
+    state of each step. This PC only. Never any key, token or phone config."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error(f"Only on the PC itself ({ASSISTANT_NAME} Desktop).", 403)
+    from jarvis_core import remote_alt
+
+    return JSONResponse(await anyio.to_thread.run_sync(remote_alt.status), headers={"Cache-Control": "no-store"})
+
+
+async def _alt_post(request, action, work):
+    """The shared shape of the guided-setup POST routes: signed in, permission (this PC only), bounded JSON body,
+    then `work(data)` off the event loop. A fixed-sentence AltError is a 400; nothing else is echoed."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, action)
+    if refused:
+        return refused
+    data = await web.json_body(request)
+    from jarvis_core import remote_alt
+
+    try:
+        result = await anyio.to_thread.run_sync(lambda: work(remote_alt, data))
+    except remote_alt.AltError as error:
+        return _error(str(error))
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+def _alt_duckdns(remote_alt, data):
+    if "subdomain" not in data and "token" not in data and "updater" not in data and not data.get("update_now"):
+        raise remote_alt.AltError("Send a name, a token, updater, or update_now.")
+    result = remote_alt.set_duckdns(data.get("subdomain"), data.get("token"), data.get("updater"))
+    if data.get("update_now") is True:
+        result["update"] = remote_alt.update_now()
+    return {"ok": True, **result}
+
+
+async def connect_alt_duckdns(request):
+    """POST /api/v1/connect/alt/duckdns {subdomain?, token?, updater?, update_now?}: the DuckDNS name (a file), the
+    token (Windows Credential Manager only, never echoed), the 5-minute updater on or off, or one update now."""
+    return await _alt_post(request, "connect.alt.duckdns", _alt_duckdns)
+
+
+async def connect_alt_forget(request):
+    """POST /api/v1/connect/alt/forget: remove the DuckDNS token from Credential Manager and stop the updater."""
+    return await _alt_post(request, "connect.alt.forget", lambda remote_alt, data: remote_alt.forget_duckdns())
+
+
+async def connect_alt_wireguard(request):
+    """POST /api/v1/connect/alt/wireguard {port?}: make the WireGuard key pair for this PC and the phone. The phone's
+    config comes back ONCE (text; the screen draws the QR); the PC's config is written under the data folder."""
+    def work(remote_alt, data):
+        result = remote_alt.generate(data.get("port"))
+        result["qr_svg"] = qr_svg(result["phone_config"])
+        return result
+
+    return await _alt_post(request, "connect.alt.wireguard", work)
+
+
+async def connect_alt_check(request):
+    """POST /api/v1/connect/alt/check: run the diagnostics (DNS at DuckDNS and a public resolver, the public address, the
+    WireGuard service). Reads only; says what it cannot verify."""
+    return await _alt_post(request, "connect.alt.check", lambda remote_alt, data: remote_alt.diagnose())
+
+
+async def connect_addresses(request):
+    """GET /api/v1/connect/addresses: every address this PC can be reached at, which one the phone app can be given, with
+    a QR for each usable one. This PC only. No network probes here (the check is a separate call)."""
+    if not web.authorized(request):
+        return web.denied()
+    if not web.caller(request).this_pc:
+        return _error(f"Only on the PC itself ({ASSISTANT_NAME} Desktop).", 403)
+    from jarvis_core import phone_addresses
+
+    return JSONResponse(await anyio.to_thread.run_sync(lambda: phone_addresses.view(qr_svg)),
+                        headers={"Cache-Control": "no-store"})
+
+
+async def _addresses_post(request, action, work):
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, action)
+    if refused:
+        return refused
+    data = await web.json_body(request)
+    from jarvis_core import phone_addresses
+
+    try:
+        result = await anyio.to_thread.run_sync(lambda: work(phone_addresses, data))
+    except phone_addresses.AddressError as error:
+        return _error(str(error))
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
+async def connect_addresses_check(request):
+    """POST /api/v1/connect/addresses/check {id}: does this address answer as the PC, asked live from this PC."""
+    return await _addresses_post(request, "connect.addresses.check",
+                                 lambda module, data: module.check(str(data.get("id", ""))[:200]))
+
+
+async def connect_addresses_custom(request):
+    """POST /api/v1/connect/addresses/custom {action: "add" | "remove", address}: the owner's own list (https host names or
+    IPv4 only; the same rule as the phone app). While paused only removing works."""
+    def work(module, data):
+        action = data.get("action")
+        if action == "add":
+            return {"ok": True, "address": module.add_custom(data.get("address"))}
+        if action == "remove":
+            return {"ok": True, "address": module.remove_custom(data.get("address"))}
+        raise module.AddressError('Send {"action": "add" or "remove", "address": "..."}.')
+
+    return await _addresses_post(request, "connect.addresses.custom", work)
 
 
 async def settings_keys(request):
@@ -703,13 +820,13 @@ async def settings_keys(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Keys can only be managed on the PC itself (Jarvis Desktop).", 403)
+        return _error(f"Keys can only be managed on the PC itself ({ASSISTANT_NAME} Desktop).", 403)
     return JSONResponse(await anyio.to_thread.run_sync(_keys_view))
 
 
 async def settings_keys_change(request):
     """POST /api/v1/settings/keys {"action": "set", "name", "value"} | {"action": "remove", "name"} |
-    {"action": "endpoint", "url"} ("" = Anthropic directly). The same storage and side effects as jarvis-settings."""
+    {"action": "endpoint", "url"} ("" = Anthropic directly). The same storage and side effects as iris-settings."""
     if not web.authorized(request):
         return web.denied()
     refused = await web.check(request, "settings.keys")
@@ -832,7 +949,7 @@ async def chat_session_resume(request):
     from jarvis_core import chat_sessions
 
     if srv._turn_lock.locked():
-        return _error("Jarvis is working on a request. Try again when it is done.", 409)
+        return _error(f"{ASSISTANT_NAME} is working on a request. Try again when it is done.", 409)
     seeded = await anyio.to_thread.run_sync(chat_sessions.resume, request.path_params["session_id"],
                                             chat_sessions.owner_of(web.caller(request)))
     if seeded is None:
@@ -886,7 +1003,7 @@ async def memory_forget(request):
 
 
 async def memory_folders(request):
-    """Add or remove an indexed folder (the user's own choice in the app, like `jarvis-settings memory`)."""
+    """Add or remove an indexed folder (the user's own choice in the app, like `iris-settings memory`)."""
     if not web.authorized(request):
         return web.denied()
     refused = await web.check(request, "memory.folders")
@@ -1103,7 +1220,7 @@ def check_root(path):
     blocked = [Path(os.environ.get("SystemRoot", r"C:\Windows")), Path(os.environ.get("ProgramFiles", r"C:\Program Files")),
                Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")), state.ROOT]
     if folder == Path(folder.anchor) or any(folder == b.resolve() or b.resolve() in folder.parents for b in blocked):
-        raise PermissionError("Drive roots, Windows, Program Files and Jarvis's own data can't be approved.")
+        raise PermissionError(f"Drive roots, Windows, Program Files and {ASSISTANT_NAME}'s own data can't be approved.")
     return str(folder)
 
 
@@ -1213,7 +1330,7 @@ async def connect_lan_set(request):
         except (TypeError, ValueError):
             return _error("The port must be a number.")
         if not 1024 <= port <= 65535 or port == srv.PORT:
-            return _error("Choose a port from 1024 to 65535 (not Jarvis's own).")
+            return _error(f"Choose a port from 1024 to 65535 (not {ASSISTANT_NAME}'s own).")
         change["connect_lan_port"] = port
     state.save_settings(change)
     state.audit("connect_lan", "turned_on" if data["enabled"] else "turned_off", {})
@@ -1262,7 +1379,7 @@ async def notifications_list(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis Desktop on this PC shows phone notifications.", 403)
+        return _error(f"Only {ASSISTANT_NAME} Desktop on this PC shows phone notifications.", 403)
     from jarvis_core import app_devices, connect_notifications
 
     names = {d["id"]: d["name"] for d in app_devices.devices()}
@@ -1307,7 +1424,7 @@ def _clipboard_refused():
     from jarvis_core import sessions
 
     if state.paused():
-        return _error("Jarvis is paused.", 409)
+        return _error(f"{ASSISTANT_NAME} is paused.", 409)
     if srv.pc_locked():
         return _error("The PC is locked.", 423)
     if sessions.delegate(sessions.SCREEN):
@@ -1366,7 +1483,7 @@ async def clipboard_settings(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis Desktop on this PC shows the clipboard history.", 403)
+        return _error(f"Only {ASSISTANT_NAME} Desktop on this PC shows the clipboard history.", 403)
     from jarvis_core import connect_clipboard
 
     return JSONResponse({"auto": connect_clipboard.auto_devices(), "history": connect_clipboard.history()})
@@ -1378,7 +1495,7 @@ async def diag_client_stats(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis on this PC shows the phone's measurements.", 403)
+        return _error(f"Only {ASSISTANT_NAME} on this PC shows the phone's measurements.", 403)
     from jarvis_core import client_stats
 
     return JSONResponse({"reports": client_stats.snapshot()}, headers={"Cache-Control": "no-store"})
@@ -1391,7 +1508,7 @@ async def diag_threads(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis on this PC shows its thread diagnostics.", 403)
+        return _error(f"Only {ASSISTANT_NAME} on this PC shows its thread diagnostics.", 403)
     from jarvis_core import diagnostics
 
     return JSONResponse(await anyio.to_thread.run_sync(diagnostics.thread_cpu))
@@ -1505,7 +1622,7 @@ async def calls_overview(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis Desktop on this PC shows calls.", 403)
+        return _error(f"Only {ASSISTANT_NAME} Desktop on this PC shows calls.", 403)
     from jarvis_core import connect_calls
 
     return JSONResponse({"devices": connect_calls.overview()})
@@ -1691,6 +1808,8 @@ ROUTES = [
     Route("/api/v1/connect/pair/start", connect_pair_start, methods=["POST"]),
     Route("/api/v1/connect/lan", web.needs(A, connect_lan_status)),
     Route("/api/v1/connect/remote", web.needs(A, connect_remote)),
+    Route("/api/v1/connect/alt", web.needs(A, connect_alt_status)),
+    Route("/api/v1/connect/addresses", web.needs(A, connect_addresses)),
     Route("/api/v1/connect/privacy", web.needs_device("privacy", privacy_status)),
     Route("/api/v1/connect/notifications", notifications_list),
     Route("/api/v1/connect/clipboard/pc", web.needs_device("clipboard", clipboard_pc_read)),
@@ -1708,6 +1827,12 @@ ROUTES = [
     Route("/api/v1/connect/notifications", notifications_change, methods=["POST"]),
     Route("/api/v1/connect/privacy", web.needs_device("privacy", privacy_set, gate_only=True), methods=["POST"]),
     Route("/api/v1/connect/lan", connect_lan_set, methods=["POST"]),
+    Route("/api/v1/connect/alt/duckdns", connect_alt_duckdns, methods=["POST"]),
+    Route("/api/v1/connect/alt/forget", connect_alt_forget, methods=["POST"]),
+    Route("/api/v1/connect/alt/wireguard", connect_alt_wireguard, methods=["POST"]),
+    Route("/api/v1/connect/alt/check", connect_alt_check, methods=["POST"]),
+    Route("/api/v1/connect/addresses/check", connect_addresses_check, methods=["POST"]),
+    Route("/api/v1/connect/addresses/custom", connect_addresses_custom, methods=["POST"]),
     Route("/api/v1/connect/pair/cancel", connect_pair_cancel, methods=["POST"]),
     Route("/api/v1/reminders", web.needs(A, reminders_overview)), Route("/api/v1/reminders/add", reminders_add, methods=["POST"]),
     Route("/api/v1/reminders/{entry_id}/action", reminders_action, methods=["POST"]),

@@ -1,4 +1,4 @@
-# Jarvis — your private AI agent for work, development and everyday life.
+# Iris — your private AI agent for work, development and everyday life.
 # Direct dependencies with the ranges the code is tested against. The exact, reproducible set is requirements.lock
 # (install it with --no-deps: see its header and AGENTS.md about onnxruntime-gpu).
 [project]
@@ -24,7 +24,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-# Cloud brain (Claude). Optional: Jarvis works without it.
+# Cloud brain (Claude). Optional: Iris works without it.
 cloud = ["anthropic>=2.12,<3"]
 # Local speech on the GPU: Whisper, Kokoro, wake word, voice lock. Install onnxruntime-gpu==1.23.2 yourself
 # (never plain onnxruntime) and the CUDA 12 wheels below.
@@ -41,7 +41,7 @@ speech = [
     "scikit-learn>=1.9,<2",            # personal wake-word training
     "scipy>=1.17,<2",
 ]
-# Desktop HUD window and Jarvis's own browser.
+# Desktop HUD window and Iris's own browser.
 desktop = ["pywebview>=6.2,<7", "playwright>=1.65,<2"]
 
 [tool.jarvis]

@@ -53,7 +53,7 @@ class PhoneBrain(
         }
     }
 
-    private val baseSystem = """You are Jarvis, the user's personal assistant, running on their Android phone.
+    private val baseSystem = """You are ${Branding.ASSISTANT}, the user's personal assistant, running on their Android phone.
 Your answers are spoken aloud: reply in one to three short sentences, no lists, no markdown.
 You can act on the phone with your tools. To do something in an app: open_app, then read_screen, then tap or type by
 the element numbers from the latest read_screen, reading again after each step that changes the screen. Prefer

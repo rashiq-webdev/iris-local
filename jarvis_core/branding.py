@@ -9,7 +9,8 @@ Two names, deliberately separate: ASSISTANT_NAME ("Iris") is what people see and
 headers, notifications, onboarding, help); PRODUCT_NAME ("IRIS Local") is the formal name, for About, installer text,
 store, repository and website titles only.
 
-Prompts and spoken text are not routed through here yet (P2a). The wake phrase stays "Hey Jarvis": no "Hey Iris"
+Prompts, spoken lines and server messages take the name from here (P2a; the HUD page through @@ASSISTANT@@ placeholders
+filled in by jarvis_server/pages.py; scripts that run outside the project folder carry the literal). The wake phrase stays "Hey Jarvis": no "Hey Iris"
 model exists, and the product name does not change what the wake word model hears.
 
 `COMPAT` is the explicit "never rename" block: internal identifiers that installed copies, paired phones, signed
@@ -20,6 +21,11 @@ no code reads it, so editing it changes nothing at runtime (the guard test compa
 PRODUCT_NAME = "IRIS Local"
 ASSISTANT_NAME = "Iris"
 LEGACY_NAME = "Jarvis"
+# The name in Tamil script, for Tamil replies and sample phrases. UNREVIEWED by a native speaker (docs/branding/TAMIL_NAME_REVIEW.md).
+# The Tamil voice (MMS) cannot read Latin letters, so the Tamil spelling is what gets pronounced; speech.TAMIL_LOANWORDS maps
+# the English word to it. LEGACY is kept because the wake phrase and the Tamil wake regexes still hear it.
+ASSISTANT_NAME_TAMIL = "ஐரிஸ்"
+LEGACY_NAME_TAMIL = "ஜார்விஸ்"
 TAGLINE = "Your devices. Your intelligence. Your control."
 TAGLINE_ALT = "Personal intelligence, beautifully connected."
 WAKE_PHRASE = "Hey Jarvis"          # the phrase the wake word models were trained on; not the product name
@@ -32,10 +38,11 @@ HELP_NAME = f"{ASSISTANT_NAME} Help"
 COMPAT = {
     "android_application_id": "com.jarvis.local",
     "android_namespace": "com.jarvis.local",
-    "tauri_product_name": "Jarvis",
+    "tauri_product_name": "Iris",
     "tauri_identifier": "local.jarvis.desktop",
     "data_dir_name": "OpenJarvisLocal",
-    "credential_prefix": "local-jarvis/",
+    "credential_prefix": "iris/",
+    "legacy_credential_prefix": "local-jarvis/",
     "python_distribution": "local-jarvis",
     "scheduled_task": "Jarvis-Server",
     "deep_link_scheme": "jarvis-connect",

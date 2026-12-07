@@ -9,6 +9,7 @@ off. decide() is the whole policy, kept pure so it is tested directly.
 import subprocess
 import sys
 import time
+from .branding import ASSISTANT_NAME
 
 
 def decide(on, heartbeat_age, server_alive, physical_active, limit, paused=False):
@@ -18,9 +19,9 @@ def decide(on, heartbeat_age, server_alive, physical_active, limit, paused=False
     if physical_active:
         return "a PC screen came back (Win+P, a monitor, or Windows)"
     if paused:  # any emergency stop (Jarvis Desktop's Ctrl+Alt+Shift+J, the tray, the phone) is a local way out
-        return "Jarvis was paused (emergency stop)"
+        return f"{ASSISTANT_NAME} was paused (emergency stop)"
     if not server_alive:
-        return "the Jarvis server stopped"
+        return f"the {ASSISTANT_NAME} server stopped"
     if heartbeat_age > limit:
         return "the phone stopped watching"
     return None
@@ -59,7 +60,7 @@ def main(argv):
         if journal.get("ending"):
             action = journal.get("end_reason") or "Privacy Mode is ending"
         elif not _alive(server):
-            action = "the Jarvis server stopped"
+            action = f"the {ASSISTANT_NAME} server stopped"
         elif journal.get("starting"):
             deadline = journal.get("start_deadline", start_limit)
             if not isinstance(deadline, (float, int)):

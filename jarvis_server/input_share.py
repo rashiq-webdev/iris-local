@@ -13,12 +13,13 @@ from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import app_devices, connect_input, device_commands, permissions, state
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 _guard = threading.RLock()
 _active = None
 _emergency_probe = None
-HOTKEY_REQUIRED = "Open Jarvis Desktop: its emergency hotkey must be active"
+HOTKEY_REQUIRED = f"Open {ASSISTANT_NAME} Desktop: its emergency hotkey must be active"
 
 
 def bind_emergency_hotkey(probe):
@@ -103,7 +104,7 @@ def _refresh():
         _finish(session, "capture timeout")
     elif session.sender is None:
         if time.monotonic() >= session.handshake_deadline:
-            _finish(session, "the phone did not answer: turn on Jarvis in Accessibility (PC can control this phone) and unlock the phone")
+            _finish(session, f"the phone did not answer: turn on {ASSISTANT_NAME} in Accessibility (PC can control this phone) and unlock the phone")
     else:
         session.deliver(session.sender.poll(_millis()))
 
@@ -276,7 +277,7 @@ def _desktop(request):
         return web.denied()
     if (not web.bearer(request) or request.headers.get("x-jarvis-device")
             or web.transport(request) != "local"):
-        return _error("Open Jarvis Desktop on this PC.", 403)
+        return _error(f"Open {ASSISTANT_NAME} Desktop on this PC.", 403)
     return None
 
 
@@ -349,7 +350,7 @@ async def ready(request):
     if refused:
         return refused
     if web.bearer(request) or not request.headers.get("x-jarvis-device"):
-        return _error("Use the paired Jarvis app.", 403)
+        return _error(f"Use the paired {ASSISTANT_NAME} app.", 403)
     try:
         await web.read_limited(request, 1024)
         data = await web.json_body(request)
@@ -361,7 +362,7 @@ async def ready(request):
         return _error("Invalid ready report.", 400)
     device = web.request_device(request)
     if not device:
-        return _error("Use the paired Jarvis app.", 403)
+        return _error(f"Use the paired {ASSISTANT_NAME} app.", 403)
     if not isinstance(data, dict) or set(data) != {"session", "version", "width", "height"}:
         return _error("Invalid ready report.", 400)
     session, version = data["session"], data["version"]

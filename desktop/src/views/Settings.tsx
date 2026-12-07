@@ -6,7 +6,7 @@ import type { SecurityReport, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
 import SecureScreen from "./SecureScreen";
 import VideoEngine from "./VideoEngine";
-import Tabs, { useRememberedTab } from "../ui/Tabs";
+import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
 import About from "./About";
 import Appearance from "./Appearance";
 import Keys from "./Keys";
@@ -22,7 +22,7 @@ const SETTINGS_TABS = [
   { id: "about", label: "About" },
 ];
 
-const MODE_TEXT: Record<string, string> = {
+export const MODE_TEXT: Record<string, string> = {
   safe: "Look but don't touch: read-only tools only.",
   assistant: "Everyday help. Anything consequential asks you first.",
   advanced: "Adds shell commands and deeper PC control. Each risky action still asks.",
@@ -50,12 +50,15 @@ function SectionTitle({ icon, children }: { icon: keyof typeof ICON_PATHS; child
   );
 }
 
-export default function Settings({ client, status }: { client: JarvisClient; status: Status | null }) {
+export default function Settings({ client, status, requestedTab }: { client: JarvisClient; status: Status | null; requestedTab?: TabRequest | null }) {
   const [report, setReport] = useState<SecurityReport | null>(null);
   const [message, setMessage] = useState("");
   const [atSignIn, setAtSignIn] = useState<boolean | null>(null);
   const [rememberedTab, selectTab] = useRememberedTab("settings", SETTINGS_TABS);
   const activeTab = rememberedTab ?? "general";
+  useEffect(() => { // Help asked for a tab (a fixed registry id): same effect as clicking it
+    if (requestedTab && SETTINGS_TABS.some((tab) => tab.id === requestedTab.tab)) selectTab(requestedTab.tab);
+  }, [requestedTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     autostartEnabled().then(setAtSignIn, () => setAtSignIn(null));

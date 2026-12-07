@@ -1,6 +1,6 @@
 """What this PC can run, and the matching setup (Jarvis 2.0 milestone 5.1).
 
-    jarvis-settings hardware          # shows the hardware, the tier and what it recommends
+    iris-settings hardware          # shows the hardware, the tier and what it recommends
 
 Tiers (graphics memory decides most; RAM and CPU decide without an NVIDIA GPU):
   lite         no usable GPU, < 16 GB RAM      qwen3.5:4b on the CPU, eco profile, speech on the CPU
@@ -8,7 +8,7 @@ Tiers (graphics memory decides most; RAM and CPU decide without an NVIDIA GPU):
   performance  8-11 GB VRAM (this RTX 4070)    qwen3.5:9b, balanced profile (4k context: the model stays 100% on the
                                                GPU next to Whisper + Kokoro, measured 2026-11-27), speech on the GPU
   pro          12 GB+ VRAM                     qwen3.5:9b, performance profile (8k context), everything on the GPU
-It only recommends: settings change when the user applies them (`jarvis-settings profile ...`).
+It only recommends: settings change when the user applies them (`iris-settings profile ...`).
 
 inventory() reports Windows hardware, DXGI adapters, storage, power and local engine
 state independently of the tier calculation. Memory quantities are reported in GiB.

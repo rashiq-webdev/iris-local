@@ -1,13 +1,13 @@
 # Privacy
 
-Jarvis is built to keep your data on your own devices. There is no Jarvis account, no Jarvis server and no telemetry:
+Iris is built to keep your data on your own devices. There is no Iris account, no Iris server and no telemetry:
 the project does not collect anything from you.
 
 ## Where your data lives
 
 On your PC, in `%LOCALAPPDATA%\OpenJarvisLocal` (settings, conversation history, memory, the audit log of actions,
 paired devices, downloaded models). API keys you add are kept in Windows Credential Manager, never in files or logs.
-On the phone, in the Jarvis app's private storage (its device key is protected by the Android Keystore).
+On the phone, in the Iris app's private storage (its device key is protected by the Android Keystore).
 
 Optional, off by default: **voice debug** keeps your last few voice requests (audio and text) on the PC to tune
 recognition (the newest 30, each deleted after 7 days); **Voice lock** keeps a voiceprint (numbers, not audio) on the PC.
@@ -22,13 +22,14 @@ Only these, and only when you use or turn on the feature:
 | Web search, reading a web page | Public search engines (keyless, via the `ddgs` package) and the page's site | When you ask for it |
 | Gemini voice (optional) | Google | Only if you choose Gemini for spoken replies |
 | Claude status card | status.claude.com | When the Claude Code card is shown |
-| Phone notifications ("Jarvis calls you") | Your browser's push service | Only if you enable them |
+| Phone notifications ("Iris calls you") | Your browser's push service | Only if you enable them |
 | Remote access between your devices | Your own Tailscale network (end-to-end encrypted) or your home Wi-Fi | When you pair and connect devices |
-| Check for updates | GitHub Releases (release metadata request with a generic `Jarvis-Desktop` User-Agent) | When you press Check for updates in Jarvis Desktop |
+| Other ways to connect (optional, advanced) | DuckDNS (your public IP address and your own name and token, every 5 minutes while the updater is on), plain DNS questions to DuckDNS, 1.1.1.1, 8.8.8.8 and OpenDNS (to find your public address), and a connection test to an address you add | Only after you set up the guided WireGuard + DuckDNS option and turn the updater on, or press Check. The token stays in Windows Credential Manager. |
+| Check for updates | GitHub Releases (release metadata request with a generic `Jarvis-Desktop` User-Agent) | When you press Check for updates in Iris Desktop |
 | Downloads | Model and engine sites (Hugging Face, Ollama, GitHub) | When you install a model or engine |
 | YouTube, apps, sites you ask to open | That site | When you ask |
 
-Between your own devices (PC ↔ phone), Jarvis Connect only sends what each paired device is allowed in My devices;
+Between your own devices (PC ↔ phone), Iris Connect only sends what each paired device is allowed in My devices;
 notification text is redacted for one-time codes and bank alerts by default and kept in memory only.
 
 ## Your control
@@ -38,4 +39,4 @@ notification text is redacted for one-time codes and bank alerts by default and 
 - Delete your data with `scripts\uninstall.ps1 -Apply -RemoveData` (it backs the folder up to Documents first unless
   you add `-NoBackup`), or remove `%LOCALAPPDATA%\OpenJarvisLocal` yourself.
 
-Third-party services above have their own privacy policies; Jarvis sends them only what the feature needs.
+Third-party services above have their own privacy policies; Iris sends them only what the feature needs.

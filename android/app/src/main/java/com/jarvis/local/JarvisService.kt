@@ -60,7 +60,7 @@ class JarvisService : Service() {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            android.util.Log.e("Jarvis", "$name failed", error)
+            android.util.Log.e("Iris", "$name failed", error)
         }
     }
 
@@ -78,7 +78,7 @@ class JarvisService : Service() {
         const val APP_OPEN = "app_open"
         const val APP_CLOSED = "app_closed"
         const val PAGE_MIC_ON = "page_mic_on"
-        const val CLOSED_ID = 7  // "Jarvis stopped listening" after Android restarted it
+        const val CLOSED_ID = 7  // "stopped listening" after Android restarted it
         const val CARD_TEST = "card_test"  // MainActivity with extra card_test=1: shows a sample card (testing)
         // On-phone wake scores (openWakeWord hey_jarvis on the user's phone audio, 2026-11-24/25): their real
         // "Hey Jarvis" 0.037-0.98; other speech, TV and talk in the room 0.000-0.016.
@@ -727,7 +727,7 @@ class JarvisService : Service() {
                     if (now - lastSync > 30 * 60_000L) {
                         lastSync = now
                         try { ConnectSync.refresh(this) } catch (error: Exception) {
-                            android.util.Log.w("Jarvis", "connect sync failed", error)
+                            android.util.Log.w("Iris", "connect sync failed", error)
                             lastSync = now - 25 * 60_000L
                         }
                     }
@@ -991,7 +991,7 @@ class JarvisService : Service() {
                     micBlocked = true; break
                 }
                 if (talkRequested.get() && runPhoneWake(quiet = false, manual = true)) continue
-                if (speaking) {  // paused while Jarvis is talking
+                if (speaking) {  // paused while the assistant is talking
                     clear(); preroll.clear(); paused = true
                     continue
                 }
@@ -1164,7 +1164,7 @@ class JarvisService : Service() {
                     android.util.Log.i("JarvisWake", "pc check: wake=" + result.optBoolean("wake") + " voice=" +
                         result.optBoolean("voice", true) + " " + result.optString("voice_score") + " " + result.optString("text"))
                     if (!result.optBoolean("voice", true) || (confirming && !sure && !result.optBoolean("wake"))) {
-                        pcWake.set(-1)  // not the user's voice, or no "Jarvis" in the words: close the card
+                        pcWake.set(-1)  // not the user's voice, or the wake name is not in the words: close the card
                     } else if (result.optBoolean("wake")) {
                         val words = result.optString("text")
                         pcWake.set(if (words.isBlank()) 1 else 2)

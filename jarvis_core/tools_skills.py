@@ -1,4 +1,4 @@
-"""Tools behind Jarvis's skills: coding assistant, prompt library, research & writing, teachable skills."""
+"""Tools behind Iris's skills: coding assistant, prompt library, research & writing, teachable skills."""
 from datetime import datetime
 import json
 import os
@@ -8,6 +8,7 @@ from urllib.parse import quote
 
 from . import state
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 PROJECT_MARKERS = (".git", "package.json", "pyproject.toml", "requirements.txt", "go.mod", "Cargo.toml", "pom.xml",
                    "build.gradle", "composer.json", "Gemfile", "app.json", "pubspec.yaml")
@@ -180,8 +181,8 @@ def delete_prompt(name):
 def save_report(title, content, format="md"):
     from .tools_files import create_document, known_folder
 
-    safe = re.sub(r"[^A-Za-z0-9 _.-]+", "", title).strip()[:80] or "Jarvis report"
-    folder = known_folder("documents") / "Jarvis Reports"
+    safe = re.sub(r"[^A-Za-z0-9 _.-]+", "", title).strip()[:80] or "Iris report"
+    folder = known_folder("documents") / "Iris Reports"
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(state.IST).strftime("%Y-%m-%d %H%M")
     if format == "docx":
@@ -205,7 +206,7 @@ def draft_email(to, subject, body):
 
 
 # ---------------------------------------------------------------- teachable skills
-SKILL_TASK = """Create a new Jarvis skill: {description}
+SKILL_TASK = """Create a new """ + ASSISTANT_NAME + """ skill: {description}
 
 Write it as jarvis_skills/{name}/SKILL.md following the format in jarvis_core/skills.py and the existing skills in
 jarvis_skills/ (front matter: name, description, triggers as comma-separated regular expressions, tools as existing
@@ -226,9 +227,9 @@ def learn_skill(name, description):
 def assess_learn(args):
     from .tools_misc import PROJECT, folder_trusted
 
-    trust = "" if folder_trusted(PROJECT) else "\n(The Jarvis folder isn't trusted in Claude Code yet, so it won't start.)"
-    return Assessment("consequential", f"Ask Claude Code to create the Jarvis skill '{args['name']}' in the Jarvis "
-                      f"project (it edits Jarvis's files and runs the tests):\n{args['description']}{trust}")
+    trust = "" if folder_trusted(PROJECT) else f"\n(The {ASSISTANT_NAME} folder isn't trusted in Claude Code yet, so it won't start.)"
+    return Assessment("consequential", f"Ask Claude Code to create the {ASSISTANT_NAME} skill '{args['name']}' in the {ASSISTANT_NAME} "
+                      f"project (it edits {ASSISTANT_NAME}'s files and runs the tests):\n{args['description']}{trust}")
 
 
 def list_skills():
@@ -258,15 +259,15 @@ TOOLS = [
             ("name",), groups=("prompt",)),
     ToolDef("delete_prompt", "Delete a saved prompt.", delete_prompt, {"name": {"type": "string", "maxLength": 80}},
             ("name",), "routine", ("prompt",)),
-    ToolDef("save_report", "Save a report or document you wrote to Documents/Jarvis Reports (md or docx).", save_report,
+    ToolDef("save_report", "Save a report or document you wrote to Documents/Iris Reports (md or docx).", save_report,
             {"title": {"type": "string", "maxLength": 120}, "content": {"type": "string", "maxLength": 60000},
              "format": {"type": "string", "enum": ["md", "docx"]}}, ("title", "content"), "routine",
             ("research", "writing")),
     ToolDef("draft_email", "Open an email draft in the user's mail app (never sends).", draft_email,
             {"to": {"type": "string", "maxLength": 200}, "subject": {"type": "string", "maxLength": 200},
              "body": {"type": "string", "maxLength": 1500}}, ("subject", "body"), "routine", ("writing", "comms")),
-    ToolDef("list_skills", "List Jarvis's skills.", list_skills, groups=("skills",)),
-    ToolDef("learn_skill", "Teach Jarvis a new skill: Claude Code writes and tests it (needs approval).", learn_skill,
+    ToolDef("list_skills", f"List {ASSISTANT_NAME}'s skills.", list_skills, groups=("skills",)),
+    ToolDef("learn_skill", f"Teach {ASSISTANT_NAME} a new skill: Claude Code writes and tests it (needs approval).", learn_skill,
             {"name": {"type": "string", "maxLength": 40}, "description": {"type": "string", "maxLength": 1500}},
             ("name", "description"), assess_learn, ("skills",), timeout=120),
 ]

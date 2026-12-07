@@ -5,6 +5,7 @@ import shutil
 import subprocess
 
 import workspace_files
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 def requested_check(prompt):
@@ -13,7 +14,7 @@ def requested_check(prompt):
 
 def inspect_repository(action, name):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", name):
-        raise ValueError("Choose a repository directly inside the Jarvis workspace.")
+        raise ValueError(f"Choose a repository directly inside the {ASSISTANT_NAME} workspace.")
     root = workspace_files.ROOT
     repository = root / name
     for directory in (root, repository, repository / ".git"):

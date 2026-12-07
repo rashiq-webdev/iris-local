@@ -2,7 +2,7 @@
  "schema": 1,
  "version": "2026.12.04",
  "updated": "2026-12-04",
- "notes": "EXPERIMENTAL community models, kept apart from the official catalog. Nothing here is downloaded, recommended or selected automatically; a model is used only when the user picks it, and it starts chat-only. Facts (publisher, upstream model, tag, quantization, size, listing digest, license text) were read from live Ollama pages on the date shown; fields the page did not show are null. license.commercial is set only where the license is Apache-2.0, MIT or stated on the page; Llama, Gemma and BigCode licenses are null until read in full. Tool-calling badges are the listing's claim: Jarvis verifies with its own test. Hugging Face cards for huihui-ai repos were not readable (HTTP 401), so hf_repo is null for them.",
+ "notes": "EXPERIMENTAL community models, kept apart from the official catalog. Nothing here is downloaded, recommended or selected automatically; a model is used only when the user picks it, and it starts chat-only. Facts (publisher, upstream model, tag, quantization, size, listing digest, license text) were read from live Ollama pages on the date shown; fields the page did not show are null. license.commercial is set only where the license is Apache-2.0, MIT or stated on the page; Llama, Gemma and BigCode licenses are null until read in full. Tool-calling badges are the listing's claim: Iris verifies with its own test. Hugging Face cards for huihui-ai repos were not readable (HTTP 401), so hf_repo is null for them.",
  "models": [
   {
    "id": "qwen3-8b-abliterated.q4km",

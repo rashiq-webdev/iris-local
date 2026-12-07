@@ -28,7 +28,7 @@ INCLUDE = [
     "static/*", "static/**/*", "config/config.example.toml", "VERSION", "requirements/*.txt", "requirements/*.json", "requirements.lock",
     "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "SECURITY.md", "README.md",
     # The scripts a user runs after installing
-    "scripts/install.ps1", "scripts/jarvis-settings.ps1", "scripts/jarvis.ps1", "scripts/remote-call.ps1",
+    "scripts/install.ps1", "scripts/iris-settings.ps1", "scripts/iris.ps1", "scripts/jarvis-settings.ps1", "scripts/jarvis.ps1", "scripts/remote-call.ps1",
     "scripts/serve-local-ollama.ps1", "scripts/uninstall.ps1", "scripts/voice.ps1", "scripts/model.ps1",
     "scripts/check_install.py", "scripts/check-signature.ps1",
 ]

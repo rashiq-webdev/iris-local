@@ -1,6 +1,6 @@
 """A diagnostics bundle: one zip with what's needed to understand a problem, and nothing private (Jarvis 2.0 8.4).
 
-    jarvis-settings diagnostics        # writes %LOCALAPPDATA%\\OpenJarvisLocal\\diagnostics\\jarvis-diag-<time>.zip
+    iris-settings diagnostics        # writes %LOCALAPPDATA%\\OpenJarvisLocal\\diagnostics\\jarvis-diag-<time>.zip
 
 Contains: versions (Jarvis commit, Python, packages vs requirements.lock), hardware and GPU memory, settings with
 secrets removed, health checks (server, Ollama, unlock helper, session helpers, scheduled tasks), recent tasks, and
@@ -20,6 +20,7 @@ import sys
 import zipfile
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 LOG_LINES = 200
 LOGS = ("voice-call.log", "dashboard.log", "dashboard.stderr.log", "claude-monitor.log", "model-pull.log")
@@ -85,7 +86,7 @@ def health():
         "paused": state.paused(),
         "database_schema": None, "unlock_helper": None,
         "scheduled_tasks": _run(["powershell", "-NoProfile", "-Command",
-                                 "Get-ScheduledTask | Where-Object TaskName -like '*Jarvis*' | "
+                                 "Get-ScheduledTask | Where-Object { $_.TaskName -match 'Jarvis|Iris' } | "
                                  "ForEach-Object { $_.TaskName + ': ' + $_.State }"], timeout=20),
         "hardware": hardware.recommendation(),
     }
@@ -195,7 +196,7 @@ def build(folder=None):
             text = tail(state.ROOT / log)
             if text is not None:
                 bundle.writestr(f"logs/{log}", _scrub(state.mask(text)))
-        bundle.writestr("README.txt", "Jarvis diagnostics bundle. Secrets, PINs, keys, e-mail addresses and the user "
+        bundle.writestr("README.txt", f"{ASSISTANT_NAME} diagnostics bundle. Secrets, PINs, keys, e-mail addresses and the user "
                                       "name are removed. Not included: conversations, recordings, screenshots, keys.\n"
                         + (f"\nParts that failed: {json.dumps(problems)}\n" if problems else ""))
     target.write_bytes(buffer.getvalue())

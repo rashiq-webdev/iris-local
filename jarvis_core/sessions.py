@@ -21,6 +21,7 @@ import time
 import uuid
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 SHARED = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "JarvisShared"
 APP = SHARED / "app"
@@ -222,8 +223,8 @@ def call(kind, payload, timeout=CALL_TIMEOUT, session=None):
     with _cond:
         agent = _agent(session)
         if agent is None:
-            raise RuntimeError("Jarvis's helper isn't running in the Windows account that's on screen. In that "
-                               "account, open 'Jarvis (shared)' from the desktop once (it also starts at sign-in).")
+            raise RuntimeError(f"{ASSISTANT_NAME}'s helper isn't running in the Windows account that's on screen. In that "
+                               "account, open 'Iris (shared)' from the desktop once (it also starts at sign-in).")
         agent["queue"].append(command)
         _issued[command["id"]] = session
         _cond.notify_all()

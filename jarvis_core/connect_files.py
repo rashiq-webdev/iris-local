@@ -31,6 +31,7 @@ import threading
 import time
 
 from . import state, tools_files
+from .branding import ASSISTANT_NAME
 
 SETTING = "connect_shared_folders"
 UPLOADS = state.ROOT / "connect" / "uploads"
@@ -158,7 +159,7 @@ def check_share_root(path):
     folder = canon(folder)
     for guarded in _guarded():
         if _inside(folder, guarded):
-            raise PermissionError("That folder is inside Jarvis's own files, so it can't be shared.")
+            raise PermissionError(f"That folder is inside {ASSISTANT_NAME}'s own files, so it can't be shared.")
     for system in _system():
         if _inside(folder, system):
             raise PermissionError("Windows and program folders can't be shared.")
@@ -268,7 +269,7 @@ def resolve(share_id, rel="", must_exist=True):
         raise PermissionError("That path is outside the shared folder.")
     for guarded in _guarded():
         if _inside(resolved, guarded):
-            raise PermissionError("That holds Jarvis's own files.")
+            raise PermissionError(f"That holds {ASSISTANT_NAME}'s own files.")
     if _private(resolved):
         raise PermissionError("That's private on this PC (app data, keys or system files).")
     if must_exist and not resolved.exists():

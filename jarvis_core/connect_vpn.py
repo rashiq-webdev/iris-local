@@ -3,7 +3,7 @@
 The owner's phone and this PC are peers of a private WireGuard network (the PC and the phone each have an address
 there; a shared hub forwards only between peers). This listener answers on the PC's VPN address only, with a real
 certificate for the owner's VPN domain, so the phone reaches Jarvis without Tailscale. OFF by default
-(setting connect_vpn_enabled); turn it on with `jarvis-settings vpn on`. Tailscale keeps working unchanged.
+(setting connect_vpn_enabled); turn it on with `iris-settings vpn on`. Tailscale keeps working unchanged.
 
 The hub is treated as untrusted: a source address is NOT proof of identity (a hub can forge one). So, default-deny:
 - Only the configured peer addresses, only on the configured VPN address and domain (Host header).
@@ -29,6 +29,7 @@ import time
 from pathlib import Path
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 DEFAULT_BIND = "10.77.0.2"
 DEFAULT_PORT = 443
@@ -101,7 +102,7 @@ def settings():
     except (TypeError, ValueError):
         port = 0
     if not 1 <= port <= 65535 or port == MAIN_PORT:
-        problems.append("connect_vpn_port must be 1-65535 and not Jarvis's own port")
+        problems.append(f"connect_vpn_port must be 1-65535 and not {ASSISTANT_NAME}'s own port")
         port = DEFAULT_PORT
     domain = clean_domain(data.get("connect_vpn_domain"))
     if not domain:
@@ -148,7 +149,7 @@ def check_cert(config):
     if config["domain"] not in [name.lower() for name in names]:
         return f"The certificate isn't for {config['domain']}.", ""
     if ends <= datetime.datetime.now(datetime.timezone.utc):
-        return "The certificate has expired: renew it, then restart Jarvis.", ends.date().isoformat()
+        return f"The certificate has expired: renew it, then restart {ASSISTANT_NAME}.", ends.date().isoformat()
     return "", ends.date().isoformat()
 
 
@@ -358,9 +359,18 @@ async def stop():
             state.audit("connect_vpn", "stopped", {})
 
 
+def cert_stamp(config):
+    """Size and modification time of the certificate and key files: a renewed certificate (jarvis_core/cert_renew.py runs
+    in another process) changes it, and `apply` then restarts the listener so it serves the new one. None if unreadable."""
+    try:
+        return tuple((item.st_mtime_ns, item.st_size) for item in (path.stat() for path in cert_paths(config)))
+    except OSError:
+        return None
+
+
 def _same(config, running):
     return running is not None and all(running.get(name) == config[name] for name in
-                                       ("bind", "port", "domain", "peers", "cert_dir"))
+                                       ("bind", "port", "domain", "peers", "cert_dir"))         and running.get("cert_stamp") == cert_stamp(config)
 
 
 async def apply(app_factory):
@@ -399,6 +409,7 @@ async def _apply(app_factory):
     import uvicorn
 
     crt, key = cert_paths(wanted)
+    stamp = cert_stamp(wanted)  # taken before the files are read, so a renewal during the start restarts it again
     config = uvicorn.Config(VpnGuard(app_factory(), wanted), host=wanted["bind"], port=wanted["port"],
                             log_level="warning", ssl_certfile=str(crt), ssl_keyfile=str(key), proxy_headers=False,
                             server_header=False, log_config=None, timeout_graceful_shutdown=3, lifespan="off")
@@ -415,7 +426,8 @@ async def _apply(app_factory):
             _state["error"] = message
 
     _state.update(server=server, task=asyncio.create_task(run()), port=wanted["port"], bind=wanted["bind"],
-                  config={name: wanted[name] for name in ("bind", "port", "domain", "peers", "cert_dir")}, error="")
+                  config={**{name: wanted[name] for name in ("bind", "port", "domain", "peers", "cert_dir")},
+                          "cert_stamp": stamp}, error="")
     for _ in range(50):  # wait until it listens (or failed)
         if server.started or _state["task"].done():
             break
@@ -438,7 +450,7 @@ def _set_error(message):
 
 async def supervise(server, app_factory):
     """Run `apply` now and every RETRY_SECONDS until the main `server` exits: the listener starts once the VPN
-    address exists (the tunnel may come up after Jarvis), follows `jarvis-settings vpn on|off` without a restart,
+    address exists (the tunnel may come up after Jarvis), follows `iris-settings vpn on|off` without a restart,
     and is stopped with the main server."""
     try:
         while not server.started:

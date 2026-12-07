@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Iris Setup (Android onboarding). Names come from Branding.kt through format arguments, never typed here:
+     %1$s = assistant name, %2$s = wake phrase, %3$s = desktop app name. Tamil: values-ta/setup_strings.xml (unreviewed).
+     SetupStringsTest keeps the two files on the same keys and the same placeholders. -->
+<resources>
+    <!-- Shared -->
+    <string name="setup_title">%1$s Setup</string>
+    <string name="setup_step_of">Step %1$d of %2$d</string>
+    <string name="setup_continue">Continue</string>
+    <string name="setup_skip">Skip</string>
+    <string name="setup_not_now">Not now</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_close">Close setup</string>
+    <string name="setup_allow">Allow</string>
+    <string name="setup_open_settings">Open Android settings</string>
+    <string name="setup_already_allowed">Already allowed</string>
+    <string name="setup_not_allowed_yet">Not allowed yet</string>
+    <string name="setup_skip_all">Skip setup for now</string>
+
+    <!-- 1 Welcome -->
+    <string name="setup_welcome_title">Welcome to %1$s</string>
+    <string name="setup_welcome_body">%1$s works with your computer and this phone. This takes a few minutes. You choose what to turn on, nothing is switched on without asking, and you can change everything later in Android settings.</string>
+    <string name="setup_level_title">How much do you want to see?</string>
+    <string name="setup_level_easy">Easy</string>
+    <string name="setup_level_easy_hint">Fewer questions, plain words</string>
+    <string name="setup_level_standard">Standard</string>
+    <string name="setup_level_standard_hint">The usual setup</string>
+    <string name="setup_level_advanced">Advanced</string>
+    <string name="setup_level_advanced_hint">Every option, nothing hidden</string>
+    <string name="setup_get_started">Get started</string>
+
+    <!-- 2 Language -->
+    <string name="setup_language_title">Choose your language</string>
+    <string name="setup_language_body">This is the language of the setup screens. You can change it later in the setup status.</string>
+    <string name="setup_language_system">Use my phone\'s language</string>
+    <string name="setup_language_en">English</string>
+    <string name="setup_language_ta">தமிழ் (Tamil)</string>
+    <string name="setup_language_note">Tamil covers the setup screens for now. The rest of the app is still in English.</string>
+
+    <!-- 3 Goals -->
+    <string name="setup_goals_title">What would you like %1$s to help with?</string>
+    <string name="setup_goals_body">Pick any. Setup then only asks for what those need.</string>
+    <string name="setup_goal_ask">Answer my questions</string>
+    <string name="setup_goal_ask_hint">Type a question or a task</string>
+    <string name="setup_goal_talk">Talk to me</string>
+    <string name="setup_goal_talk_hint">Say \"%2$s\" or tap to talk</string>
+    <string name="setup_goal_pc_remote">Work with my computer</string>
+    <string name="setup_goal_pc_remote_hint">See its screen, files and status</string>
+    <string name="setup_goal_phone_alerts">Show my phone\'s notifications on my computer</string>
+    <string name="setup_goal_phone_alerts_hint">One-time codes and bank alerts stay hidden</string>
+    <string name="setup_goal_phone_control">Do things on this phone for me</string>
+    <string name="setup_goal_phone_control_hint">Open apps, tap and type when you ask</string>
+    <string name="setup_goal_companion">A floating shortcut bubble</string>
+    <string name="setup_goal_companion_hint">A small optional orb over other apps</string>
+    <string name="setup_goal_needs_pc">Needs your computer</string>
+    <string name="setup_goals_pc_note">Some of your choices need your computer. You can connect it next, or later.</string>
+
+    <!-- 4 Connect -->
+    <string name="setup_connect_title">Connect to your computer</string>
+    <string name="setup_connect_body">Do you have %1$s on your Windows computer? Connecting lets this phone and your computer work together.</string>
+    <string name="setup_connect_none_btn">Not yet, continue without it</string>
+    <string name="setup_connect_address_label">Computer address</string>
+    <string name="setup_connect_address_hint">Find it in %3$s under Devices. It looks like your-pc.your-network.ts.net</string>
+    <string name="setup_connect_address_error">That isn\'t an https address %1$s can use.</string>
+    <string name="setup_connect_address_save">Save address</string>
+    <string name="setup_connect_address_saved">Address saved: %1$s</string>
+    <string name="setup_connect_qr_title">Scan the QR code</string>
+    <string name="setup_connect_qr_body">On your computer open %3$s, go to My devices, then Pair a new device. Point this phone\'s camera app at the QR code and tap the link. %1$s asks you to confirm before pairing.</string>
+    <string name="setup_connect_code_title">Or type the 6-digit code</string>
+    <string name="setup_connect_code_body">The same screen on your computer shows a 6-digit code. It works for 5 minutes.</string>
+    <string name="setup_connect_code_label">6-digit code</string>
+    <string name="setup_connect_pair">Pair</string>
+    <string name="setup_pair_working">Pairing…</string>
+    <string name="setup_pair_paired">Paired with your computer.</string>
+    <string name="setup_pair_wrong">That code didn\'t work. Check the code on your computer and try again.</string>
+    <string name="setup_pair_changed">The address changed while pairing. Save the address and try again.</string>
+    <string name="setup_pair_unreachable">Couldn\'t reach your computer. Check that it is on and that Tailscale or your home Wi-Fi is connected.</string>
+    <string name="setup_pair_refused">Your computer didn\'t accept the pairing. Try a new code.</string>
+
+    <!-- 5 Connection -->
+    <string name="setup_connection_title_paired">Your computer is connected</string>
+    <string name="setup_connection_body_paired">This phone has its own key for %1$s on your computer. You can remove it any time in %3$s under My devices.</string>
+    <string name="setup_connection_checking">Checking your computer…</string>
+    <string name="setup_connection_answers">Your computer answered just now.</string>
+    <string name="setup_connection_silent">Your computer didn\'t answer. It may be asleep or off the network. Setup can carry on.</string>
+    <string name="setup_connection_title_none">Using %1$s without a computer</string>
+    <string name="setup_connection_body_none">That is fine. You can connect a computer later from the setup status in Settings. Nothing here stops working because you waited.</string>
+    <string name="setup_connection_works">Works on this phone now</string>
+    <string name="setup_connection_waits">Waits for your computer</string>
+    <string name="setup_connection_works_note">Answers beyond these depend on an AI key or the on-phone model you set up separately.</string>
+    <string name="setup_connection_get_app">Get %3$s for Windows</string>
+
+    <!-- 6 Permissions: one at a time, the reason first -->
+    <string name="setup_perm_microphone_title">Microphone</string>
+    <string name="setup_perm_microphone_why">%1$s needs the microphone to hear \"%2$s\" and to let you talk to it. Audio is processed on this phone and your computer.</string>
+    <string name="setup_perm_microphone_refused">If you say no, you can still type to %1$s. Voice shows \"needs microphone\" until you allow it.</string>
+    <string name="setup_perm_phone_control_title">Do things on this phone</string>
+    <string name="setup_perm_phone_control_why">Android calls this accessibility access. It lets %1$s read the screen, tap, type and scroll, only when you ask. It asks first before sending, paying, deleting or calling.</string>
+    <string name="setup_perm_phone_control_refused">If you skip it, everything else keeps working. This one is turned on in Android settings.</string>
+    <string name="setup_perm_pc_notifications_title">Phone notifications on your computer</string>
+    <string name="setup_perm_pc_notifications_why">This access lets %3$s show this phone\'s notifications. One-time codes and bank alerts are hidden by default, and %1$s stores none of your notifications. It is turned on in Android settings.</string>
+    <string name="setup_perm_pc_notifications_refused">If you skip it, your notifications stay on this phone.</string>
+    <string name="setup_perm_background_title">Keep running in the background</string>
+    <string name="setup_perm_background_why">Some phones stop background apps to save battery. Allowing %1$s to keep running keeps the wake phrase and the connection to your computer working.</string>
+    <string name="setup_perm_background_refused">If you skip it, %1$s may stop listening when the phone is idle.</string>
+
+    <!-- 7 Companion -->
+    <string name="setup_companion_title">Floating companion</string>
+    <string name="setup_companion_why">A small orb floats over other apps. Tap it for shortcuts or double tap to talk to %1$s. It needs Android\'s \"Display over other apps\" access, which the next screen asks for. It never reads other apps.</string>
+    <string name="setup_companion_open">Set up the companion</string>
+    <string name="setup_companion_on">The companion is on.</string>
+    <string name="setup_companion_off">The companion is off.</string>
+
+    <!-- 8 Notifications -->
+    <string name="setup_notifications_title">Show notifications</string>
+    <string name="setup_notifications_why">Notifications let %1$s show its listening card, calls from your computer and reminders.</string>
+    <string name="setup_notifications_refused">If you say no, alerts appear only inside the app.</string>
+
+    <!-- 9 First action -->
+    <string name="setup_action_title">Try it once</string>
+    <string name="setup_action_body_pc">Ask %1$s one question. The answer comes from your computer, so you know it works.</string>
+    <string name="setup_action_body_phone">Ask this phone a simple question. It answers on the phone, with no computer.</string>
+    <string name="setup_action_ask">Ask %1$s a question</string>
+    <string name="setup_action_time">Ask the time</string>
+    <string name="setup_action_battery">Ask the battery level</string>
+    <string name="setup_action_result">%1$s says: %2$s</string>
+    <string name="setup_action_failed">That didn\'t work on this phone. You can still carry on.</string>
+
+    <!-- 10 Tour -->
+    <string name="setup_tour_title">A quick look around</string>
+    <string name="setup_tour_next">Next</string>
+    <string name="setup_tour_of">%1$d of %2$d</string>
+    <string name="setup_tour_home_title">Home</string>
+    <string name="setup_tour_home_body">What %1$s is doing now, and the shortcut to talk.</string>
+    <string name="setup_tour_ask_title">AI</string>
+    <string name="setup_tour_ask_body">Type a question or a task, and see your earlier chats.</string>
+    <string name="setup_tour_devices_title">Devices</string>
+    <string name="setup_tour_devices_body">Your computer and this phone: status, files and screen.</string>
+    <string name="setup_tour_activity_title">Activity</string>
+    <string name="setup_tour_activity_body">What happened and what is running.</string>
+    <string name="setup_tour_settings_title">Settings</string>
+    <string name="setup_tour_settings_body">Setup status and permissions live here. You can run this setup again or replay this tour any time.</string>
+
+    <!-- 11 Ready -->
+    <string name="setup_ready_title">You\'re ready</string>
+    <string name="setup_ready_body">%1$s is set up. Anything you skipped stays in the setup status in Settings, with a button to finish it when you want.</string>
+    <string name="setup_ready_open">Open %1$s</string>
+
+    <!-- Setup status and recovery (Settings) -->
+    <string name="setup_status_title">%1$s Setup status</string>
+    <string name="setup_status_intro">This is the real state of this phone right now.</string>
+    <string name="setup_status_attention">A few things you chose still need you.</string>
+    <string name="setup_status_ok">Everything you chose is set up.</string>
+    <string name="setup_status_resume">Continue setup</string>
+    <string name="setup_status_run_again">Run setup again</string>
+    <string name="setup_status_replay_tour">Replay the tour</string>
+    <string name="setup_status_language">Language</string>
+    <string name="setup_status_fix">Set up</string>
+    <string name="setup_status_connect">Computer connection</string>
+    <string name="setup_health_done">On</string>
+    <string name="setup_health_todo">Needs you</string>
+    <string name="setup_health_skipped">Skipped</string>
+    <string name="setup_health_needs_pc">Needs your computer</string>
+    <string name="setup_health_off">Not chosen</string>
+    <string name="setup_status_connect_none">Not connected yet</string>
+    <string name="setup_status_connect_paired">Connected</string>
+    <string name="setup_status_connect_todo">Not connected</string>
+    <string name="setup_status_open_android">Android settings</string>
+</resources>

@@ -37,6 +37,7 @@ import threading
 from pathlib import Path
 
 from . import secret_store
+from .branding import ASSISTANT_NAME
 
 SEAL_VERSION = 1
 VERIFIED_STATES = ("verified", "empty")
@@ -95,9 +96,9 @@ class Seal:
         try:
             secret_store.set_secret(self.secret_name, value)
         except Exception as error:  # noqa: BLE001 - no key, no sealed write
-            raise SealError("Jarvis could not store the key that protects its trust records in Credential Manager") from error
+            raise SealError(f"{ASSISTANT_NAME} could not store the key that protects its trust records in Credential Manager") from error
         if secret_store.get_secret(self.secret_name) != value:
-            raise SealError("Jarvis could not read back the key that protects its trust records")
+            raise SealError(f"{ASSISTANT_NAME} could not read back the key that protects its trust records")
 
     def _key(self, create=False):
         key, generation = self._credential()
@@ -156,7 +157,7 @@ class Seal:
             self._migrate(path, saved, key)
             return Loaded("verified", saved, generation=1)
         if gen is None or gen < cred_gen:
-            return Loaded("rolledback", message="this is an older copy of the record file than the last one Jarvis saved",
+            return Loaded("rolledback", message=f"this is an older copy of the record file than the last one {ASSISTANT_NAME} saved",
                           legacy=saved, generation=gen or 0)
         if gen > cred_gen:  # a crash between the two stores: the file is the newest, the credential catches up
             try:

@@ -125,7 +125,7 @@ def execute(args):
     if not re.fullmatch(r"[A-Za-z0-9.:\[\]_-]+", serial):
         raise ValueError("Unsupported device serial")
     if (ROOT / "paused").exists():
-        raise ValueError("Jarvis is paused")
+        raise ValueError("Iris is paused")
     action = "DIAL" if args.dial_only else "CALL"
     if not sys.stdin.isatty() or not sys.stderr.isatty():
         raise ValueError("Dispatch requires an interactive terminal")
@@ -133,7 +133,7 @@ def execute(args):
     if input() != number:
         raise ValueError("Confirmation denied")
     if (ROOT / "paused").exists():
-        raise ValueError("Jarvis is paused")
+        raise ValueError("Iris is paused")
     args_for_adb = [adb, "-s", serial, "shell", "am", "start", "-a", f"android.intent.action.{action}", "-d", f"tel:{number}"]
     try:
         result = run(args_for_adb)

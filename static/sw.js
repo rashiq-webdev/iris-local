@@ -6,8 +6,8 @@ self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim(
 
 self.addEventListener("push", (event) => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { title: "Jarvis", body: event.data && event.data.text() }; }
-  const title = data.title || "Jarvis";
+  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { title: "Iris", body: event.data && event.data.text() }; }
+  const title = data.title || "Iris";
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     // If Jarvis is open and visible, let the page announce it instead of a system notification.

@@ -1,6 +1,6 @@
 /**
  * A line-for-line port of jarvis_core/recommend.py (and estimate_gb from jarvis_core/model_catalog.py) so the website
- * advisor uses the same rules as Jarvis Desktop. Pure functions, no imports: scripts/check_website_recommend.mjs runs
+ * advisor uses the same rules as Iris Desktop. Pure functions, no imports: scripts/check_website_recommend.mjs runs
  * this file in Node against a fixture written by scripts/website_catalog.py from the Python code.
  *
  * Keep it in step with recommend.py; do not "improve" it here.
@@ -64,7 +64,7 @@ export interface Fit {
   warnings: string[];
 }
 
-// Windows and Jarvis keep more RAM on machines with at least 32 GB.
+// Windows and Iris keep more RAM on machines with at least 32 GB.
 export const RAM_RESERVE_GB = 4.0;
 export const LARGE_RAM_THRESHOLD_GB = 32.0;
 export const LARGE_RAM_RESERVE_GB = 6.0;
@@ -149,7 +149,7 @@ export function classify(entry: CatalogEntry, hw: Hardware, options: { workload?
 
   if (!ollama) {
     kind = "incompatible";
-    reason = "Jarvis can't run this model with Ollama (0 supported engines).";
+    reason = "Iris can't run this model with Ollama (0 supported engines).";
   } else if (!options.installed && free != null && ollama.download_gb + 2 > free) {
     kind = "insufficient_storage";
     reason = `The ${g(ollama.download_gb)} GB download needs 2 GB of extra disk space and only ${g(free)} GB is free.`;
@@ -175,7 +175,7 @@ export function classify(entry: CatalogEntry, hw: Hardware, options: { workload?
     if (placement === "gpu" && gpu !== null) {
       const name = gpu.name || gpu.vendor || "dedicated GPU";
       const short = tokens < REDUCED_CONTEXT * 2 ? ` (${Math.floor(tokens / 1024)}k context)` : "";
-      reason = `Fits on the ${name}${short}: needs ${amount} of the ${fixed1(gpuBudget)} GB available for AI next to Jarvis's voices.`;
+      reason = `Fits on the ${name}${short}: needs ${amount} of the ${fixed1(gpuBudget)} GB available for AI next to Iris's voices.`;
     } else if (need > ramBudget + gpuBudget) {
       kind = "insufficient_memory";
       reason = `Needs ${amount}, exceeding the ${fixed1(ramBudget + gpuBudget)} GB combined memory budget.`;
@@ -245,13 +245,13 @@ export function recommend(
     const present = installed.has(entry.id);
     const result = classify(entry, hw, { workload: options.workload, installed: present });
     if (!options.allowNoncommercial && !entry.license.commercial) continue;
-    // Voice and Lite run Jarvis's commands, so they need tool calling (Gemma 3 has none).
+    // Voice and Lite run Iris's commands, so they need tool calling (Gemma 3 has none).
     if ((purpose === "voice" || purpose === "lite") && entry.capabilities?.tools !== true) continue;
     const kind = result.class;
     if (!USABLE.has(kind) && kind !== "slow") continue;
     const quality = purpose === "lite" || purpose === "voice" ? active(entry) : -entry.params_b;
     const tested = entry.status !== "supported";
-    // Voice: a model proven in Jarvis Live calls ("good") stays first until another one proves better.
+    // Voice: a model proven in Iris Live calls ("good") stays first until another one proves better.
     const vc = entry.capabilities?.voice_conversation;
     const voice = vc === "good" ? 0 : vc === "untested" ? 1 : 2;
     const rank: Rank = [
@@ -282,7 +282,7 @@ export function reflexOnly(entries: CatalogEntry[], hw: Hardware, workload?: Wor
   return !entries.some((entry) => entry.capabilities?.tools === true && USABLE.has(classify(entry, hw, { workload }).class));
 }
 
-// ---- Website inputs -> the hardware report Jarvis Desktop would build ----
+// ---- Website inputs -> the hardware report Iris Desktop would build ----
 
 export type GpuChoice = "none" | "integrated" | "nvidia" | "amd" | "intel";
 

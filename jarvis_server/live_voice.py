@@ -17,6 +17,7 @@ from starlette.routing import Route
 
 from jarvis_core import gpu, livekit_server, permissions, speech, state
 from . import web
+from jarvis_core.branding import ASSISTANT_NAME, ASSISTANT_NAME_TAMIL
 
 
 ROOT = "/api/v1/live"
@@ -67,9 +68,9 @@ _HOST = re.compile(r"[A-Za-z0-9.-]{1,253}(?::[0-9]{1,5})?")
 
 def _unavailable():
     if not livekit_server.enabled():
-        return _error("Jarvis Live is off.", 409)
+        return _error(f"{ASSISTANT_NAME} Live is off.", 409)
     if state.paused():
-        return _error("Jarvis is paused.", 409)
+        return _error(f"{ASSISTANT_NAME} is paused.", 409)
     return None
 
 
@@ -228,7 +229,7 @@ def _split(spoken):
 # the greeting's first sentence took 7.0 s to synthesize while Ollama reloaded the brain; the next took 0.7 s
 # (2026-12-01). Keep in step with jarvis_live/agent.py greeting() (tests/test_live_phrase_audio.py checks).
 GREETING_PARTS = ("Good morning", "Good afternoon", "Good evening", "Hi")
-TAMIL_GREETING = "வணக்கம், நான் ஜார்விஸ். என்ன செய்யட்டும்?"
+TAMIL_GREETING = f"வணக்கம், நான் {ASSISTANT_NAME_TAMIL}. என்ன செய்யட்டும்?"
 _phrase_audio = {}  # (sentence, lang) -> 24 kHz s16le PCM
 _phrase_keys = []
 
@@ -237,7 +238,7 @@ def _fixed_phrases():
     if not _phrase_keys:
         from jarvis_core import live_progress, runtime
 
-        texts = [(f"{part}, Jarvis here. How can I help?", "en") for part in GREETING_PARTS]
+        texts = [(f"{part}, {ASSISTANT_NAME} here. How can I help?", "en") for part in GREETING_PARTS]
         texts += [(TAMIL_GREETING, "ta")] + [(text, lang) for lang, text in runtime.LIVE_ACK.items()]
         texts += [(text, "en") for text in live_progress.phrases()]
         _phrase_keys.append(frozenset((sentence, lang) for text, lang in texts
@@ -525,13 +526,13 @@ async def session(request):
     phone = who.channel == "phone" and bool(who.device)
     desktop = who.channel == "desktop" and bool(web.bearer(request)) and web.transport(request) == "local"
     if not (phone or desktop) or (desktop and request.headers.get("x-jarvis-device")):
-        return _error("Use Jarvis Desktop or a paired device.", 403)
+        return _error(f"Use {ASSISTANT_NAME} Desktop or a paired device.", 403)
     _, error = await _json(request, 512)
     if error is not None:
         return error
     config = livekit_server.supervisor.snapshot()
     if not livekit_server.enabled() or config is None:
-        return _error("Jarvis Live is unavailable.", 503)
+        return _error(f"{ASSISTANT_NAME} Live is unavailable.", 503)
     if phone and config.address == "127.0.0.1":
         return _error("Tailscale is unavailable.", 503)
     vpn_origin = ""
@@ -542,7 +543,7 @@ async def session(request):
 
         vpn_origin = connect_vpn.public_origin()
         if not vpn_origin or not livekit_server.live_address():
-            return _error("Jarvis Live over the VPN isn't set up on the PC (live_address).", 503)
+            return _error(f"{ASSISTANT_NAME} Live over the VPN isn't set up on the PC (live_address).", 503)
     identity = "phone:" + who.device if phone else "desktop:" + secrets.token_hex(12)
     try:
         result = await anyio.to_thread.run_sync(livekit_server.create_session, config, identity, bool(phone))

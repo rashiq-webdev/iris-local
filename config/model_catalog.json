@@ -2,7 +2,7 @@
  "schema": 1,
  "version": "2026.12.02",
  "updated": "2026-12-02",
- "notes": "Verified against the Ollama library on the date shown. Memory figures are ESTIMATES (weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Jarvis measures real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash on the library page (it can differ from the installed digest for tags that ship two builds); Ollama verifies each layer's sha256 when it downloads.",
+ "notes": "Verified against the Ollama library on the date shown. Memory figures are ESTIMATES (weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Iris measures real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash on the library page (it can differ from the installed digest for tags that ship two builds); Ollama verifies each layer's sha256 when it downloads.",
  "models": [
   {
    "id": "qwen3.5-0.8b",
@@ -197,7 +197,7 @@
     "date": "2026-12-02",
     "source": "ollama.com library and tags pages"
    },
-   "notes": "Jarvis's approved small everyday model."
+   "notes": "Iris's approved small everyday model."
   },
   {
    "id": "qwen3.5-9b",
@@ -262,7 +262,7 @@
     "date": "2026-12-02",
     "source": "ollama.com library and tags pages"
    },
-   "notes": "Jarvis's default everyday and Jarvis Live model (tested with tools on an 8 GB RTX 4070)."
+   "notes": "Iris's default everyday and Iris Live model (tested with tools on an 8 GB RTX 4070)."
   },
   {
    "id": "qwen3.5-27b",
@@ -774,7 +774,7 @@
     "date": "2026-12-02",
     "source": "ollama.com library and tags pages"
    },
-   "notes": "About 2.3B effective parameters; audio input per the model card (not used by Jarvis)."
+   "notes": "About 2.3B effective parameters; audio input per the model card (not used by Iris)."
   },
   {
    "id": "gemma4-e4b",

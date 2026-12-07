@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { BRAND, COMPAT } from "./branding";
 import appSource from "./App.tsx?raw";
 import navSource from "./nav.tsx?raw";
+import onboardingSource from "./onboardingApi.ts?raw";
 import themeSource from "./theme.ts?raw";
 import indexHtml from "../index.html?raw";
 import tauriConfig from "../src-tauri/tauri.conf.json?raw";
@@ -23,11 +24,13 @@ it("keeps the two names distinct and the wake phrase unchanged", () => {
 
 it("leaves the internal identifiers alone", () => {
   expect(config.productName).toBe(COMPAT.tauriProductName);
-  expect(config.productName).toBe("Jarvis"); // the installer's upgrade identity
+  expect(config.productName).toBe("Iris"); // the installer identity (the 2026-12 rename; the installer removes the old "Jarvis" install)
+  expect(config.mainBinaryName).toBe("iris-desktop");
+  expect(config.bundle.publisher).toBe("Iris");
   expect(config.identifier).toBe(COMPAT.tauriIdentifier);
   expect(config.identifier).toBe("local.jarvis.desktop"); // the WebView data folder holds the onboarding flags
   expect(COMPAT.storagePrefix).toBe("jarvis.");
-  const storage = themeSource + appSource + navSource;
+  const storage = themeSource + appSource + navSource + onboardingSource;
   for (const key of ["jarvis.reducedMotion", "jarvis.favourites", "jarvis.onboarding"]) expect(storage).toContain(key);
 });
 

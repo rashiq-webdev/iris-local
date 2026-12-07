@@ -14,6 +14,7 @@ from datetime import datetime
 
 from . import companion_prefs as prefs
 from . import state
+from .branding import ASSISTANT_NAME
 
 MAX_ENTRIES = 100
 MAX_VALUE = 200
@@ -62,7 +63,7 @@ def check_entry(kind, key, value, source):
     if not value or len(value) > MAX_VALUE:
         raise Refused(f"value must be 1 to {MAX_VALUE} characters.")
     if SENSITIVE.search(key.replace("_", " ").replace("-", " ").replace(".", " ")) or SENSITIVE.search(value) or _CODE_LIKE.search(value):
-        raise Refused("Jarvis doesn't keep sensitive personal details (health, beliefs, politics, finances, identity, "
+        raise Refused(f"{ASSISTANT_NAME} doesn't keep sensitive personal details (health, beliefs, politics, finances, identity, "
                       "secrets). Nothing was saved.")
     return kind, key, value, source
 

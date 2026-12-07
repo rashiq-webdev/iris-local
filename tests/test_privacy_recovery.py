@@ -22,7 +22,7 @@ class RecoveryTests(Fake):
         self.assertEqual(self.calls, ["lock", "restore"])
         self.assertEqual(display_topology.summary()["physical"], [PANEL])
         self.assertFalse(privacy_mode.status()["on"])
-        self.assertEqual(privacy_mode.status()["end_reason"], "the Jarvis server stopped")
+        self.assertEqual(privacy_mode.status()["end_reason"], "the Iris server stopped")
         self.assertFalse(privacy_mode.recover())
 
     def test_watchdog_takes_over_when_the_server_dies_while_ending(self):

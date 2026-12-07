@@ -14,6 +14,7 @@ import time
 
 from . import state
 from . import screen_lock
+from .branding import ASSISTANT_NAME
 
 user32 = ctypes.windll.user32
 
@@ -297,7 +298,7 @@ def do_input(action, x=None, y=None, text="", key="", amount=0, dx=0.0, dy=0.0):
     from pywinauto.keyboard import send_keys
 
     if state.paused() and action != "up":
-        raise ValueError("Jarvis is paused.")
+        raise ValueError(f"{ASSISTANT_NAME} is paused.")
     pointer = ("click", "double", "right", "move", "move_by", "scroll", "down", "up")
     if action in pointer:
         if action == "move" and (x is None or y is None):

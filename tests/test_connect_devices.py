@@ -227,6 +227,8 @@ class EnforcementTests(IsolatedState):
             "/api/v1/help/article/{article_id}",  # help: public product text, sign-in checked inside, no user data
             "/api/v1/help/faq",  # help: public product text, sign-in checked inside, no user data
             "/api/v1/help/flows",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/help/tours", "/api/v1/help/tour/{tour_id}",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/setup/status",                          # this PC only (checked inside): setup progress
         }
         missed = []
         for route in self.server.build_app().routes:

@@ -21,6 +21,7 @@ from ollama_runtime import request_keep_alive
 
 from . import cloud_compat, state, strict_local
 from .strict_local import CloudNotAllowed
+from .branding import ASSISTANT_NAME
 
 ENDPOINT = "http://127.0.0.1:11436"
 MODELS = ("qwen3.5:9b", "qwen3.5:4b")
@@ -101,7 +102,7 @@ def make_claude_engine(model):
 
     key = get_secret("anthropic")
     if not key:
-        raise RuntimeError("No Claude API key is stored. Run: .\\scripts\\jarvis-settings.ps1 claude-key")
+        raise RuntimeError("No Claude API key is stored. Run: .\\scripts\\iris-settings.ps1 claude-key")
     base_url = claude_base_url(state.load_settings())
 
     class ClaudeEngine:
@@ -168,7 +169,7 @@ def make_claude_engine(model):
         def generate(self, messages, *, model, max_tokens=2048, tools=None, **_ignored):
             strict_local.guard("cloud_brain", "claude")
             if state.paused():
-                raise RuntimeError("Jarvis is paused.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if model not in MESSAGES_MODELS or (MESSAGES_MODELS[model].get("proxy_only") and not base_url):
                 raise RuntimeError("Cloud model is outside the allowlist.")
             system, converted = self._convert(messages)
@@ -187,7 +188,7 @@ def make_claude_engine(model):
                 response = self._create(params)
             except anthropic.AuthenticationError as error:
                 raise RuntimeError("The Claude API key was rejected. Store a valid key with "
-                                   "jarvis-settings.ps1 claude-key." + note) from error
+                                   "iris-settings.ps1 claude-key." + note) from error
             except anthropic.RateLimitError as error:
                 raise RuntimeError("The Claude API rate limit was reached; wait a minute." + note) from error
             except anthropic.APIStatusError as error:
@@ -240,7 +241,7 @@ def make_cloud_engine(model, provider=None):
         def generate(self, messages, *, model, **kwargs):
             strict_local.guard("cloud_brain", "groq")
             if state.paused():
-                raise RuntimeError("Jarvis is paused.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if model not in GROQ_MODELS:
                 raise RuntimeError("Cloud model is outside the allowlist.")
             kwargs.pop("think", None)
@@ -258,7 +259,7 @@ def make_cloud_engine(model, provider=None):
 
     key = get_secret("groq")
     if not key:
-        raise RuntimeError("No Groq API key is stored. Run: .\\scripts\\jarvis-settings.ps1 cloud-key")
+        raise RuntimeError("No Groq API key is stored. Run: .\\scripts\\iris-settings.ps1 cloud-key")
     return GroqEngine(host=GROQ_HOST, api_key=key, timeout=60)
 
 
@@ -423,7 +424,7 @@ def _local_engine(profile, num_ctx=None, think=None, keep_alive=None):
 
         def generate(self, messages, *, model, **kwargs):
             if state.paused():
-                raise RuntimeError("Jarvis is paused.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if not local_model_allowed(model):
                 raise RuntimeError("Model is outside the local allowlist.")
             response = self._client.get("/api/tags")
@@ -634,7 +635,7 @@ def engine_for(model, profile="balanced", settings=None):
 
 # ---------------------------------------------------------------- optional llama.cpp provider (v2 5.3)
 # A llama.cpp server the user runs on this PC (`llama-server --jinja -m <model.gguf> --port 8080`), used as the local
-# brain instead of Ollama when they choose it (`jarvis-settings local-brain llamacpp --url ... --model ...`). It is a
+# brain instead of Ollama when they choose it (`iris-settings local-brain llamacpp --url ... --model ...`). It is a
 # local brain: nothing leaves the PC, so the privacy guard treats it like Ollama. Off unless chosen.
 
 def llamacpp_url(settings):
@@ -679,7 +680,7 @@ def make_llamacpp_engine(settings, profile="balanced"):
     url = llamacpp_url(settings)
     allowed = str(settings.get("llamacpp_model") or "")
     if not url or not allowed:
-        raise RuntimeError("llama.cpp isn't set up. Run: jarvis-settings local-brain llamacpp --url ... --model ...")
+        raise RuntimeError("llama.cpp isn't set up. Run: iris-settings local-brain llamacpp --url ... --model ...")
     limit = PROFILES.get(profile, PROFILES["balanced"])["max_tokens"]
 
     class LlamaCppEngine(_OpenAICompatibleEngine):
@@ -697,7 +698,7 @@ def make_llamacpp_engine(settings, profile="balanced"):
 
         def generate(self, messages, *, model, **kwargs):
             if state.paused():
-                raise RuntimeError("Jarvis is paused.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if model != allowed:
                 raise RuntimeError("Model is outside the local allowlist.")
             kwargs.pop("think", None)
@@ -707,7 +708,7 @@ def make_llamacpp_engine(settings, profile="balanced"):
                 return super().generate(messages, model=model, **kwargs)
             except Exception as error:  # noqa: BLE001 - say what to do; never fall back silently
                 raise RuntimeError(f"The llama.cpp server at {url} isn't answering ({str(error)[:160]}). Start it, or "
-                                   "switch back: jarvis-settings local-brain ollama. Nothing was sent anywhere "
+                                   "switch back: iris-settings local-brain ollama. Nothing was sent anywhere "
                                    "else.") from error
 
     return LlamaCppEngine()
@@ -778,12 +779,12 @@ def make_colibri_engine(settings, max_tokens=None):
     from openjarvis.engine._openai_compat import _OpenAICompatibleEngine
 
     if not deep_brain_ready(settings):
-        raise RuntimeError("The Colibri deep brain isn't set up. Run: jarvis-settings deep-brain colibri --model ...")
+        raise RuntimeError("The Colibri deep brain isn't set up. Run: iris-settings deep-brain colibri --model ...")
     url = colibri_url(settings)
     allowed = str(settings["colibri_model"])
     key = colibri_key()
     if not key:
-        raise RuntimeError("The Colibri deep brain has no key yet. Run: jarvis-settings deep-brain colibri --model ...")
+        raise RuntimeError("The Colibri deep brain has no key yet. Run: iris-settings deep-brain colibri --model ...")
     limit = int(max_tokens or COLIBRI_MAX_TOKENS)
 
     class ColibriEngine(_OpenAICompatibleEngine):
@@ -802,7 +803,7 @@ def make_colibri_engine(settings, max_tokens=None):
 
         def generate(self, messages, *, model, **kwargs):
             if state.paused():
-                raise RuntimeError("Jarvis is paused.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if model != allowed:
                 raise RuntimeError("Model is outside the deep brain's allowlist.")
             kwargs.pop("think", None)

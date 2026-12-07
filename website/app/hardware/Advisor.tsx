@@ -35,8 +35,8 @@ function CommunitySection({ inputs }: { inputs: AdvisorInputs }) {
       <div className="mt-3 grid gap-3 text-sm text-muted">
         <p>
           Community-modified models (abliterated, uncensored or fine-tuned by people outside the original lab) can be unreliable or
-          unsafe. Jarvis never downloads or selects them for you, never recommends one, and starts each in chat-only mode: it cannot
-          use Jarvis tools until Jarvis&apos;s own tests pass and you allow it on your PC. The permission checks stay in Jarvis, outside
+          unsafe. Iris never downloads or selects them for you, never recommends one, and starts each in chat-only mode: it cannot
+          use Iris tools until Iris&apos;s own tests pass and you allow it on your PC. The permission checks stay in Iris, outside
           the model.
         </p>
         <p>
@@ -63,7 +63,7 @@ function CommunitySection({ inputs }: { inputs: AdvisorInputs }) {
                 {FIT_WORDS[fit.fit_class ?? ""] ?? "Fit unknown"} (rough, ~{gb(fit.need_gb)}; not measured).
               </p>
               <p className="text-xs">
-                Tool calling: the listing says {model.tools_claimed === true ? "yes" : model.tools_claimed === false ? "no" : "nothing"}; not verified by Jarvis.
+                Tool calling: the listing says {model.tools_claimed === true ? "yes" : model.tools_claimed === false ? "no" : "nothing"}; not verified by Iris.
                 {" "}<a className="underline" href={model.source_url} rel="noreferrer" target="_blank">Source</a> · checked {model.verified}
               </p>
             </li>
@@ -75,7 +75,7 @@ function CommunitySection({ inputs }: { inputs: AdvisorInputs }) {
 }
 
 
-// The same versioned catalog Jarvis ships (config/model_catalog.json), copied by scripts/website_catalog.py.
+// The same versioned catalog Iris ships (config/model_catalog.json), copied by scripts/website_catalog.py.
 const catalog = catalogData as unknown as { version: string; updated: string; models: CatalogEntry[] };
 const entries = catalog.models;
 const byId = new Map(entries.map((entry) => [entry.id, entry]));
@@ -106,10 +106,10 @@ function plainReason(fit: Fit): string {
   const kind = fit.fit_class;
   const need = gb(fit.need_gb);
   if (fit.placement === "gpu" && kind === "compatible_reduced_context") {
-    return `Fits in the graphics card's memory only with a shorter conversation memory (2,000 tokens instead of 4,000): about ${need} of the ${gb(fit.gpu_budget_gb)} left after Jarvis's voices.`;
+    return `Fits in the graphics card's memory only with a shorter conversation memory (2,000 tokens instead of 4,000): about ${need} of the ${gb(fit.gpu_budget_gb)} left after Iris's voices.`;
   }
   if (fit.placement === "gpu") {
-    return `Fits entirely in the graphics card's memory: about ${need} of the ${gb(fit.gpu_budget_gb)} left after Jarvis's voices. This is the fastest placement.`;
+    return `Fits entirely in the graphics card's memory: about ${need} of the ${gb(fit.gpu_budget_gb)} left after Iris's voices. This is the fastest placement.`;
   }
   if (fit.placement === "hybrid") {
     return kind === "slow"
@@ -201,10 +201,10 @@ export default function Advisor() {
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
           <li>Only one PC has been tested for real: a laptop with an 8 GB NVIDIA RTX 4070 and 32 GB of RAM. AMD and Intel graphics and every other size are calculated, not tested.</li>
           <li>A website cannot read your RAM, graphics memory or free disk space exactly, so enter them yourself (Windows: Settings › System › About, and Task Manager › Performance).</li>
-          <li>After you install it, Jarvis reads your real hardware, measures how much memory each model actually uses, and adjusts its suggestions.</li>
-          <li>Model download sizes are separate from the Jarvis installer itself, which is listed on the Download page.</li>
+          <li>After you install it, Iris reads your real hardware, measures how much memory each model actually uses, and adjusts its suggestions.</li>
+          <li>Model download sizes are separate from the Iris installer itself, which is listed on the Download page.</li>
         </ul>
-        <p className="mt-2 text-xs text-muted">Model catalog {catalog.version} (checked {catalog.updated}), the same catalog and rules Jarvis Desktop uses.</p>
+        <p className="mt-2 text-xs text-muted">Model catalog {catalog.version} (checked {catalog.updated}), the same catalog and rules Iris Desktop uses.</p>
       </aside>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
@@ -283,8 +283,8 @@ export default function Advisor() {
             <section className="rounded-xl border border-warn/60 bg-panel p-5">
               <h3 className="text-lg font-semibold text-warn">Reflex mode only</h3>
               <p className="mt-2 text-muted">
-                No local AI model that can run Jarvis&apos;s commands fits in this PC&apos;s memory after Windows and Jarvis&apos;s voices take their share.
-                Jarvis still works: fixed voice commands (Reflex mode), connecting your phone, remote desktop, files and notifications.
+                No local AI model that can run Iris&apos;s commands fits in this PC&apos;s memory after Windows and Iris&apos;s voices take their share.
+                Iris still works: fixed voice commands (Reflex mode), connecting your phone, remote desktop, files and notifications.
                 More RAM, a graphics card, or an optional cloud brain would add a conversational AI.
               </p>
             </section>
@@ -293,7 +293,7 @@ export default function Advisor() {
               <h3 className="text-lg font-semibold text-warn">Free up disk space first</h3>
               <p className="mt-2 text-muted">
                 A model would fit in memory, but not on the disk. The smallest suitable model download is {gb(smallestDownload ?? 0)},
-                and Jarvis keeps 2 GB spare on top of a download. Until then, Jarvis runs in Reflex mode (fixed commands only).
+                and Iris keeps 2 GB spare on top of a download. Until then, Iris runs in Reflex mode (fixed commands only).
               </p>
             </section>
           ) : (
@@ -366,8 +366,8 @@ export default function Advisor() {
             <section className="card">
               <h3 className="text-sm uppercase tracking-wider text-muted">Without a dedicated graphics card</h3>
               <p className="mt-2 text-muted">
-                {gpu === "integrated" ? "Integrated graphics share the PC's RAM, so Jarvis doesn't count them as graphics memory. " : ""}
-                The AI runs on the processor from RAM. Windows and Jarvis keep {ram >= 32 ? 6 : 4} GB, and Jarvis&apos;s voices (speech recognition
+                {gpu === "integrated" ? "Integrated graphics share the PC's RAM, so Iris doesn't count them as graphics memory. " : ""}
+                The AI runs on the processor from RAM. Windows and Iris keep {ram >= 32 ? 6 : 4} GB, and Iris&apos;s voices (speech recognition
                 and speech) use about 1.8 GB more, leaving {gb(advice.ramBudget)} for a model. Small models (up to about 4.5 billion active
                 parameters) answer at a usable speed; larger ones work but are slow. It is much slower than a graphics card either way.
               </p>

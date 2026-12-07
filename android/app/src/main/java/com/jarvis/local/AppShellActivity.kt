@@ -92,8 +92,8 @@ class AppShellActivity : ComponentActivity() {
         Jarvis.appContext = applicationContext
         if (intent.action == Intent.ACTION_MAIN) {
             prepareJarvisLaunch()
-            if (!Jarvis.hasAddress && savedInstanceState == null) {
-                startActivity(Intent(this, SetupActivity::class.java))
+            if (savedInstanceState == null && SetupGuide.needsAddressSetup(SetupStore.load(this), Jarvis.hasAddress)) {
+                SetupActivity.launch(this)
             }
         }
         // The app is dark: light status and navigation bar icons (they were dark on the navy canvas, 2026-12-01).
@@ -106,9 +106,12 @@ class AppShellActivity : ComponentActivity() {
         setContent {
             // The Companion's notification and shortcut intents name a tab (this activity is not exported, so only this app sends it).
             var tab by rememberSaveable { mutableStateOf(startTab()) }
+            var helpOpen by rememberSaveable { mutableStateOf(false) }   // the in-app Help sheet (no overlay permission)
             val savedTabs = rememberSaveableStateHolder()
             JarvisTheme {
-                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = JColors.Ground, bottomBar = {
+                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = JColors.Ground,
+                    floatingActionButton = { com.jarvis.local.help.HelpFloatingButton(onClick = { helpOpen = true }) },
+                    bottomBar = {
                     // The Stitch bottom bar: the canvas colour under a hairline, cyan for the open tab (2026-12-01).
                     Column {
                         HorizontalDivider(color = JColors.Line)
@@ -178,6 +181,14 @@ class AppShellActivity : ComponentActivity() {
                         }
                     }
                 }
+                if (helpOpen) com.jarvis.local.help.HelpSheet(tab = tab.name.lowercase(), onDismiss = { helpOpen = false }, onNavigate = { target ->
+                    helpOpen = false
+                    // Only a target the Help registry resolved (a tab, screen or classic tab). A tab opens in place.
+                    val wanted = (target as? com.jarvis.local.companion.FeatureTarget.Tab)?.tab
+                    val inPlace = Tab.entries.firstOrNull { it.name.lowercase() == wanted }
+                    if (inPlace != null) tab = inPlace
+                    else com.jarvis.local.companion.FeatureIntents.intentFor(this@AppShellActivity, target)?.let { startActivity(it) }
+                })
             }
         }
     }
@@ -497,15 +508,8 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun fetchUpdate(): AndroidUpdates.Result {
-        val endpoint = URL("https://api.github.com/repos/rashiq-webdev/jarvis/releases/latest")
-        val connection = endpoint.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        val connection = AndroidUpdates.openLatest("Jarvis-Android")
         try {
-            connection.requestMethod = "GET"
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.connectTimeout = 5_000
-            connection.readTimeout = 5_000
-            connection.setRequestProperty("User-Agent", "Jarvis-Android")
             val status = connection.responseCode
             val release = if (status == HttpURLConnection.HTTP_OK) {
                 val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

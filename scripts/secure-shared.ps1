@@ -1,23 +1,23 @@
 #Requires -RunAsAdministrator
 <#
-Locks down C:\ProgramData\JarvisShared (Jarvis 2.0 security milestones 2.1 + 2.2; findings H1, H2, H3).
+Locks down C:\ProgramData\JarvisShared (Iris 2.0 security milestones 2.1 + 2.2; findings H1, H2, H3).
 
 Before: every local account could create files in JarvisShared (BUILTIN\Users had write/append). A planted module in
 app\ or python\ would run in every account's helper, in the Codex hook, and as SYSTEM (setup-unlock copies python\).
 Any account could also write approval decisions, and the single helper token was readable by all.
 
 After:
-  JarvisShared, app\, python\, downloads\  SYSTEM + Administrators + the Jarvis account: full; other accounts: read/run
-  approvals\<account>\, logs\<account>\    that account: modify; the Jarvis account: full; nobody else
-  tokens\<account>.token                   that account: read; the Jarvis account: full; a new random secret each
+  JarvisShared, app\, python\, downloads\  SYSTEM + Administrators + the Iris account: full; other accounts: read/run
+  approvals\<account>\, logs\<account>\    that account: modify; the Iris account: full; nobody else
+  tokens\<account>.token                   that account: read; the Iris account: full; a new random secret each
   agent.token (the old shared token)       deleted
 
 Run once at the PC, elevated:  powershell -ExecutionPolicy Bypass -File scripts\secure-shared.ps1
-Re-running is safe. -Accounts defaults to every enabled local account; -Owner to the account that runs Jarvis.
+Re-running is safe. -Accounts defaults to every enabled local account; -Owner to the account that runs Iris.
 #>
 param(
     [string]$Owner = $env:USERNAME,
-    # People's accounts only: Codex's sandbox accounts never run a Jarvis helper or hook.
+    # People's accounts only: Codex's sandbox accounts never run an Iris helper or hook.
     [string[]]$Accounts = @(Get-LocalUser | Where-Object { $_.Enabled -and $_.Name -notlike 'CodexSandbox*' } |
         ForEach-Object Name)
 )
@@ -38,7 +38,7 @@ New-Item -ItemType Directory -Force $shared | Out-Null
     '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "${Owner}:(OI)(CI)F" '*S-1-5-32-545:(OI)(CI)RX' /Q | Out-Null
 & icacls.exe $shared /setowner $Owner /T /C /Q | Out-Null
 
-# Per-account folders: only that account (and the Jarvis account) can write there.
+# Per-account folders: only that account (and the Iris account) can write there.
 foreach ($sub in 'approvals', 'logs', 'tokens') { New-Item -ItemType Directory -Force (Join-Path $shared $sub) | Out-Null }
 $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
 foreach ($account in $Accounts) {

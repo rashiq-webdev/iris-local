@@ -9,7 +9,7 @@ export default function Hardware() {
       <p className="eyebrow">Hardware advisor</p>
       <h1 className="mt-4 text-4xl font-bold">What your PC needs</h1>
       <p className="mt-3 max-w-2xl text-muted">
-        Jarvis is tested on Windows 11, x64 (Windows 10 22H2 should work but hasn't been tested yet). The AI part depends on your hardware; everything else —
+        Iris is tested on Windows 11, x64 (Windows 10 22H2 should work but hasn't been tested yet). The AI part depends on your hardware; everything else —
         remote desktop, files, notifications, Privacy Mode — works without a dedicated graphics card.
       </p>
       <div className="mt-8"><Advisor /></div>
@@ -21,7 +21,7 @@ export default function Hardware() {
           <li>The local AI works on the processor, slowly. You can also choose an optional cloud brain.</li>
         </ul>
         <h2>Android</h2>
-        <p>Tested on Android 16 (realme). Other phones are being tested. Some phone makers stop background apps to save battery; allowing Jarvis to run in the background keeps the wake word and connection working.</p>
+        <p>Tested on Android 16 (realme). Other phones are being tested. Some phone makers stop background apps to save battery; allowing Iris to run in the background keeps the wake word and connection working.</p>
       </section>
     </>
   );

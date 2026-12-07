@@ -14,6 +14,7 @@ import urllib.request
 
 from . import state
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 PROCESSES = state.ROOT / "processes.json"
 LOGS = state.ROOT / "process-logs"
@@ -130,7 +131,7 @@ def _prepare(program, args, cwd):
 
 _running = set()  # ProcessTree of every command running now (run_dev_command / run_shell)
 _running_lock = threading.Lock()
-STOPPED = {"ok": False, "stopped": True, "error": "Stopped: you stopped this request or paused Jarvis."}
+STOPPED = {"ok": False, "stopped": True, "error": f"Stopped: you stopped this request or paused {ASSISTANT_NAME}."}
 
 
 def run_stoppable(argv, cwd, timeout_seconds, env=None):
@@ -350,11 +351,11 @@ TOOLS = [
     ToolDef("start_dev_process", "Start a long-running dev server or watcher (for example npm run dev).",
             start_process, {"program": PROGRAM, "args": ARGS, "cwd": CWD, "name": {"type": "string", "maxLength": 40}},
             ("program",), assess_run, ("dev",)),
-    ToolDef("list_dev_processes", "List processes Jarvis started.", list_processes, groups=("dev",)),
+    ToolDef("list_dev_processes", f"List processes {ASSISTANT_NAME} started.", list_processes, groups=("dev",)),
     ToolDef("dev_process_output", "Show recent output of a managed process.", process_output,
             {"name": {"type": "string", "maxLength": 40}, "lines": {"type": "integer", "minimum": 5, "maximum": 300}},
             ("name",), groups=("dev",)),
-    ToolDef("stop_dev_process", "Stop a process Jarvis started.", stop_process,
+    ToolDef("stop_dev_process", f"Stop a process {ASSISTANT_NAME} started.", stop_process,
             {"name": {"type": "string", "maxLength": 40}}, ("name",), "routine", ("dev",)),
     ToolDef("check_local_url", "HTTP health check of a localhost URL.", check_local_url,
             {"url": {"type": "string", "maxLength": 300}}, ("url",), groups=("dev",)),

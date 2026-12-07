@@ -1,11 +1,11 @@
-# Contributing to Jarvis
+# Contributing to Iris
 
-Thank you for helping. Jarvis is a local-first assistant for **Windows and Android**; other platforms are out of scope
+Thank you for helping. Iris is a local-first assistant for **Windows and Android**; other platforms are out of scope
 for now (see ROADMAP.md).
 
 ## Ground rules
 
-- **Safety first.** Jarvis acts on people's PCs and phones. Anything consequential goes through the permission broker
+- **Safety first.** Iris acts on people's PCs and phones. Anything consequential goes through the permission broker
   (`jarvis_core/broker.py`, `jarvis_core/permissions.py`): never bypass it, never let a model decide its own
   permissions, never weaken an approval.
 - **No operating-system bypasses.** No UAC or secure-desktop workarounds, no unsigned drivers, no stored Windows
@@ -17,7 +17,7 @@ for now (see ROADMAP.md).
 
 ## Setting up
 
-Windows 10/11 with Python 3.11, Node.js, Rust (for Jarvis Desktop), JDK 17 and the Android SDK (for the app).
+Windows 10/11 with Python 3.11, Node.js, Rust (for Iris Desktop), JDK 17 and the Android SDK (for the app).
 See README.md for the step-by-step setup.
 
 ## Before you open a pull request
@@ -26,7 +26,7 @@ See README.md for the step-by-step setup.
 python -m unittest discover -s tests          # Python tests
 python scripts/security_check.py              # secret scan, code rules, security tests
 python scripts/check_site_claims.py           # the website claims no more than docs/product/IMPLEMENTATION_STATUS.md
-cd desktop; npx tsc --noEmit; npx vitest run  # Jarvis Desktop
+cd desktop; npx tsc --noEmit; npx vitest run  # Iris Desktop
 cd android; .\gradlew.bat testDebugUnitTest   # Android
 python scripts/third_party_notices.py --check # when you add or change a dependency
 ```

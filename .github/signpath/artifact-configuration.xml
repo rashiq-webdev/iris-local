@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for the IRIS Local Windows installer (NSIS, built by Tauri).
+  Upload this file in SignPath: Project > Artifact configurations > "initial" (or set the slug in the workflow).
+  The CI uploads the installer with actions/upload-artifact (default: a ZIP), so the root element is <zip-file>.
+  Format: https://docs.signpath.io/artifact-configuration (namespace below taken from the SignPath docs).
+
+  Metadata restrictions (SignPath Foundation terms: product name must match the project name, product version
+  identical across builds) are enforced through the two parameters, which the workflow passes from
+  desktop/src-tauri/tauri.conf.json (productName) and the VERSION file. If the installer's product name is not the
+  SignPath project name, SignPath rejects the request: that is intended.
+
+  NOT verified against a live SignPath account: the wildcard in path="" (SignPath documents * and ** in paths) and
+  whether the NSIS installer carries ProductName/ProductVersion in its version resource exactly as tauri.conf.json.
+  Only the installer is signed here; the iris-desktop.exe inside it stays unsigned (see docs/release/SIGNING_RUNBOOK.md).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="product-name" />
+    <parameter name="product-version" />
+  </parameters>
+  <zip-file>
+    <pe-file path="*-setup.exe" product-name="${product-name}" product-version="${product-version}">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

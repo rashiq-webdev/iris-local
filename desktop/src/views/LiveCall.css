@@ -54,7 +54,7 @@
 .lc-heading .lc-icon,
 .lc-transcript-title .lc-icon,
 .lc-section-label .lc-icon {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .lc-heading .lc-icon {
@@ -449,7 +449,7 @@
 }
 
 .lc-primary:hover:not(:disabled) {
-  background: var(--accent-soft);
+  background: var(--accent-hover);
 }
 
 .lc-end {
@@ -457,7 +457,7 @@
   border-color: var(--danger-fill);
   background: var(--danger-fill);
   background: light-dark(var(--danger-fill), color-mix(in srgb, var(--danger-fill) 85%, var(--bg)));
-  color: light-dark(var(--accent-ink), var(--text));
+  color: light-dark(#ffffff, var(--text));
   font-weight: 600;
 }
 

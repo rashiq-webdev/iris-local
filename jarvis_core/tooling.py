@@ -13,6 +13,7 @@ import json
 from typing import Any, Callable
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 RISKS = ("read", "routine", "consequential", "advanced")
 _TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool, "array": list}
@@ -124,7 +125,7 @@ def to_openjarvis(tool, broker):
             # Re-check pause and approval here so an emergency stop between
             # approval and execution still prevents the action.
             if state.paused():
-                return ToolResult(tool_name=tool.name, content="Jarvis is paused.", success=False)
+                return ToolResult(tool_name=tool.name, content=f"{ASSISTANT_NAME} is paused.", success=False)
             token = getattr(broker, "cancel", None)
             state.bind_request(token if isinstance(token, state.CancelToken) else None)
             if state.turn_cancelled():

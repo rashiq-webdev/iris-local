@@ -3,6 +3,7 @@
 from math import isfinite
 
 from .model_catalog import estimate_gb
+from .branding import ASSISTANT_NAME
 
 # Windows and Jarvis keep more RAM on machines with at least 32 GB.
 RAM_RESERVE_GB = 4.0
@@ -82,7 +83,7 @@ def classify(entry, hw, *, workload=None, purpose=None, context_tokens=None,
 
     if ollama is None:
         kind = "incompatible"
-        reason = "Jarvis can't run this model with Ollama (0 supported engines)."
+        reason = f"{ASSISTANT_NAME} can't run this model with Ollama (0 supported engines)."
     elif not installed and free is not None and ollama["download_gb"] + 2 > free:
         kind = "insufficient_storage"
         reason = (
@@ -107,7 +108,7 @@ def classify(entry, hw, *, workload=None, purpose=None, context_tokens=None,
             short = f" ({tokens // 1024}k context)" if tokens < REDUCED_CONTEXT * 2 else ""
             reason = (
                 f"Fits on the {name}{short}: needs {amount} of the {gpu_budget:.1f} GB available for AI "
-                "next to Jarvis's voices."
+                f"next to {ASSISTANT_NAME}'s voices."
             )
         elif need > ram_budget + gpu_budget:
             kind = "insufficient_memory"

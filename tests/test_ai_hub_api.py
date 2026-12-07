@@ -148,7 +148,7 @@ class HubTests(SignedIn):
             with self.subTest(action=action):
                 response = self.post(DOWNLOADS, action=action, model=self.tag, confirmed=True)
                 self.assertEqual(response.status_code, 409)
-                self.assertEqual(response.json()["error"], "Jarvis is paused. Tap Resume first.")
+                self.assertEqual(response.json()["error"], "Iris is paused. Tap Resume first.")
                 self.download_functions[action].assert_not_called()
 
     def test_download_errors(self):

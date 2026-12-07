@@ -1,5 +1,5 @@
 param([switch]$DownloadModel, [switch]$DownloadSpeechModel, [switch]$TamilVoice, [switch]$EnableMonitor, [switch]$InstallScrcpy)
-# Idempotent setup for local Jarvis. Safe to re-run. Runs as your normal user; nothing needs Administrator.
+# Idempotent setup for local Iris. Safe to re-run. Runs as your normal user; nothing needs Administrator.
 $ErrorActionPreference = 'Stop'
 $root = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal'
 $venv = Join-Path $root 'venv'
@@ -23,7 +23,7 @@ if (Test-Path -LiteralPath $settings) {
 if ($TamilVoice) {
     # Meta's MMS Tamil voice (facebook/mms-tts-tam) is licensed CC BY-NC 4.0: non-commercial use only.
     Write-Host 'The Tamil voice (facebook/mms-tts-tam) is licensed CC BY-NC 4.0: personal, non-commercial use only.'
-    Write-Host 'Without it, Jarvis still speaks Tamil replies with the fallback voice.'
+    Write-Host 'Without it, Iris still speaks Tamil replies with the fallback voice.'
     & $python -c "import sys; from huggingface_hub import snapshot_download as d; d('facebook/mms-tts-tam', local_dir=sys.argv[1])" (Join-Path $root 'tts\mms-tam')
     if ($LASTEXITCODE -ne 0) { throw 'Tamil voice download failed.' }
 }
@@ -56,8 +56,8 @@ if ($InstallScrcpy) {
 if ($LASTEXITCODE -ne 0) { throw 'Local tests failed.' }
 if ($EnableMonitor) { & (Join-Path $PSScriptRoot 'monitor.ps1') Start }
 Write-Output ''
-Write-Output 'Setup complete. Start Jarvis with:'
+Write-Output 'Setup complete. Start Iris with:'
 Write-Output '  .\scripts\dashboard.ps1                 dashboard, tray, voice and approvals'
 Write-Output '  .\scripts\jarvis.ps1                    interactive terminal'
 Write-Output '  .\scripts\monitor.ps1 Start             background reminders, watches and Claude alerts'
-Write-Output '  .\scripts\remote-call.ps1 Enable        talk to Jarvis from your phone over Tailscale'
+Write-Output '  .\scripts\remote-call.ps1 Enable        talk to Iris from your phone over Tailscale'

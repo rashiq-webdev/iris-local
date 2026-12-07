@@ -173,15 +173,8 @@ private sealed interface UpdateCheckState {
 }
 
 private fun fetchAndroidUpdate(): AndroidUpdates.Result {
-    val endpoint = URL("https://api.github.com/repos/rashiq-webdev/jarvis/releases/latest")
-    val connection = endpoint.openConnection(Proxy.NO_PROXY) as HttpURLConnection
+    val connection = AndroidUpdates.openLatest("Jarvis-Android")
     try {
-        connection.requestMethod = "GET"
-        connection.instanceFollowRedirects = false
-        connection.useCaches = false
-        connection.connectTimeout = 5_000
-        connection.readTimeout = 5_000
-        connection.setRequestProperty("User-Agent", "Jarvis-Android")
         val status = connection.responseCode
         val release = if (status == HttpURLConnection.HTTP_OK) {
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

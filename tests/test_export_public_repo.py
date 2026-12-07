@@ -74,3 +74,14 @@ class UpdatePublicRepoTests(unittest.TestCase):
         self.git("checkout", "-q", "-b", "other")
         with self.assertRaisesRegex(SystemExit, "branch main"):
             self.update()
+
+
+class PublicExportIncludesWorkflowsTests(unittest.TestCase):
+    """The public repository must carry .github/ (workflows and the SignPath artifact configuration): SignPath
+    checks the public source, and the release workflow has to exist there to run."""
+
+    def test_github_folder_is_in_the_public_export(self):
+        files = set(export_public_repo.public_files())
+        for path in (".github/workflows/release-windows.yml", ".github/signpath/artifact-configuration.xml",
+                     ".github/workflows/tests.yml"):
+            self.assertIn(path, files)

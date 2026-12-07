@@ -1,7 +1,7 @@
 package com.jarvis.local
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +31,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -117,16 +118,16 @@ private val JarvisTypography = Typography(
 fun JarvisTheme(content: @Composable () -> Unit) =
     MaterialTheme(colorScheme = JarvisColorScheme, typography = JarvisTypography, content = content)
 
-/** The Jarvis core: a cyan ring around a dot. The logo, and the state of the voice (brighter when [active]). */
+/** The Iris mark (the logo), and the state of the voice: full colour when [active], muted grey when not. */
 @Composable
 fun JarvisCore(size: Dp = 28.dp, active: Boolean = true, modifier: Modifier = Modifier) {
-    val ring = if (active) JColors.Cyan else JColors.TextFaint
-    Canvas(modifier.size(size)) {
-        val r = this.size.minDimension / 2
-        drawCircle(JColors.CyanTint, radius = r)
-        drawCircle(ring, radius = r * 0.78f, style = Stroke(width = r * 0.14f))
-        drawCircle(ring, radius = r * 0.30f, center = Offset(this.size.width / 2, this.size.height / 2))
-    }
+    // The simplified drawing up to 48 dp, the full one (aperture blades) above.
+    val mark = painterResource(if (size <= 48.dp) R.drawable.ic_iris_mark_small else R.drawable.ic_iris_mark)
+    val tone = if (active) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
+    Image(
+        painter = mark, contentDescription = null, modifier = modifier.size(size), alpha = if (active) 1f else 0.5f,
+        colorFilter = tone,
+    )
 }
 
 enum class Tone { Ok, Warn, Danger, Info, Neutral }

@@ -364,6 +364,44 @@ export interface RemoteAccess {
   error?: string;
 }
 
+export type CheckState = "ok" | "warn" | "fail" | "unknown";
+
+/** Other ways to connect: the guided WireGuard + DuckDNS setup (GET /api/v1/connect/alt). No keys or token are ever in it. */
+export interface AltStatus {
+  methods: { id: "tailscale" | "wireguard"; label: string; recommended: boolean; summary: string; ready: boolean }[];
+  duckdns: { subdomain: string; endpoint: string; token_stored: boolean; updater: boolean;
+    last_update: { at: string; ok: boolean; error: string } | null };
+  wireguard: { installed: boolean; generated: boolean; tunnel: string; conf_path: string; service: "running" | "stopped" | "missing";
+    port: number; generated_at: string };
+  router: { lan_ip: string; port: number; protocol: string; text: string };
+  iris_app: { vpn_listener_running: boolean; vpn_domain: string };
+  certificate?: CertificateStatus | null;
+}
+
+export interface CertificateStatus {
+  domain: string; present: boolean; expires: string; days_left: number | null; due: boolean; problem: string;
+  renew_days: number; token_stored: boolean; lego_found: boolean;
+  last: { at: string; ok: boolean; code: string; message: string } | null;
+}
+
+export interface AltCheckRow { id: string; label: string; state: CheckState; detail: string; fix: string }
+export interface AltCheck { checked_at: string; name: string; public_ip: string; rows: AltCheckRow[]; verified: string[]; not_verified: string[] }
+export interface AltGenerated { ok: boolean; phone_config: string; qr_svg: string; server_conf_path: string; tunnel: string; port: number; note: string }
+
+export interface PhoneAddress {
+  id: string;
+  kind: string;
+  label: string;
+  address: string;
+  available: boolean;
+  phone_entry: "yes" | "after_pairing" | "no";
+  why: string;
+  qr_svg: string;
+  custom?: boolean;
+}
+export interface PhoneAddresses { addresses: PhoneAddress[]; notes: string[] }
+export interface AddressCheck { id: string; state: CheckState; detail: string }
+
 export interface LanStatus {
   enabled: boolean;
   running: boolean;

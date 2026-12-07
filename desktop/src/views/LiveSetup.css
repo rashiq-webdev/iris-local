@@ -5,7 +5,7 @@
 .live-parts li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .4rem; }
 .live-progress { margin: 1rem 0; }
 .live-progress ol { margin: .7rem 0 0 1.1rem; padding: 0; }
-.live-progress li[data-state="running"] { color: var(--accent); }
+.live-progress li[data-state="running"] { color: var(--accent-text); }
 .live-progress li[data-state="done"] { color: var(--ok); }
 .live-progress li[data-state="failed"] { color: var(--danger); }
 .live-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }

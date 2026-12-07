@@ -33,7 +33,7 @@ class HelpRoutes(SignedIn):
     def test_categories_search_and_article(self):
         cats = self.get("/categories").json()
         self.assertEqual(len(cats["categories"]), 10)
-        self.assertEqual(cats["counts"]["articles"], 64)
+        self.assertEqual(cats["counts"]["articles"], 68)
         hits = self.get("/search", q="my phone cannot connect", lang="en").json()["results"]
         self.assertEqual(hits[0]["id"], "con.phone-cannot-connect")
         everything = self.get("/search", q="").json()["results"]

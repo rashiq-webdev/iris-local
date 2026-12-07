@@ -16,6 +16,7 @@ from urllib.parse import quote as url_quote
 
 from . import state
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/android-adb-caller/scripts"))
 import make_call  # noqa: E402
@@ -69,7 +70,7 @@ def pick(serial=""):
 
 def shell(serial, *parts, timeout=15):
     if state.paused():
-        raise RuntimeError("Jarvis is paused")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused")
     result = make_call.run([adb(), "-s", serial, "shell", " ".join(_quote(part) for part in parts)])
     if result.returncode:
         raise RuntimeError((result.stderr or result.stdout).strip()[:500] or "adb shell failed")
@@ -247,7 +248,7 @@ def mirror(serial=""):
     if not scrcpy:
         raise FileNotFoundError("scrcpy is not installed. Run setup.ps1 -InstallScrcpy.")
     env = {**os.environ, "ADB": adb(), "ANDROID_ADB_SERVER_PORT": make_call.ADB_PORT}
-    subprocess.Popen([str(scrcpy), "-s", serial, "--window-title", "Jarvis phone mirror"], env=env,
+    subprocess.Popen([str(scrcpy), "-s", serial, "--window-title", f"{ASSISTANT_NAME} phone mirror"], env=env,
                      creationflags=subprocess.CREATE_NO_WINDOW)
     return {"ok": True, "mirroring": serial}
 
@@ -322,7 +323,7 @@ TOOLS = [
             {"text": {"type": "string", "maxLength": 300}, **SERIAL}, ("text",),
             lambda args: Assessment("consequential", f"Type on the phone:\n{args['text']}", grant="android_input"),
             ("android",)),
-    ToolDef("android_screenshot", "Save a phone screenshot to the Jarvis workspace.", screenshot, {**SERIAL},
+    ToolDef("android_screenshot", f"Save a phone screenshot to the {ASSISTANT_NAME} workspace.", screenshot, {**SERIAL},
             risk=lambda args: Assessment("consequential", "Capture the phone screen and save it on this PC",
                                          grant="screen_capture"), groups=("android", "vision"), timeout=30),
     ToolDef("android_sms_draft", "Open an SMS draft to a contact on the phone (does not send).", sms_draft,

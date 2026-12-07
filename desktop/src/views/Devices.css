@@ -130,7 +130,7 @@
 }
 
 .dev-tile .dev-icon { width: 1.4rem; height: 1.4rem; }
-.dev-accent, .dev-summary[aria-pressed="true"] .dev-tile { color: var(--accent); background: var(--accent-tint); }
+.dev-accent, .dev-summary[aria-pressed="true"] .dev-tile { color: var(--accent-text); background: var(--accent-tint); }
 
 .dev-status {
   display: inline-flex;
@@ -280,7 +280,7 @@
   background: var(--accent-ink);
 }
 
-.dev-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.dev-switch:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
 .dev-switch:disabled { opacity: .5; cursor: default; }
 .dev-privacy-track { width: 2.9rem; height: 1.6rem; }
 .dev-privacy-track::after { width: 1.2rem; height: 1.2rem; }

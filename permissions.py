@@ -1,5 +1,6 @@
 """Authorize sensitive actions from a trusted user interface."""
 import sys
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 SCREEN_REQUESTS = {"what is on my screen", "describe my screen", "analyze my screen"}
@@ -11,7 +12,7 @@ def screen_requested(prompt):
 
 def require_action(action, *, read_only, paused):
     if paused:
-        raise RuntimeError("Jarvis is paused.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
     if read_only:
         raise RuntimeError(f"{action} requires a typed request in assistant mode.")
 

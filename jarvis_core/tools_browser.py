@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 
 from . import state
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 PROFILE = state.ROOT / "browser-profile"
 STATE = state.ROOT / "browser-state.json"
@@ -105,7 +106,7 @@ class _BrowserThread:
         box, done = {}, threading.Event()
         self._jobs.put((work, box, done))
         if not done.wait(timeout):
-            raise TimeoutError("Jarvis's browser didn't answer in time")
+            raise TimeoutError(f"{ASSISTANT_NAME}'s browser didn't answer in time")
         if "error" in box:
             raise box["error"]
         return box.get("value")
@@ -173,7 +174,7 @@ class Session:
 
     def __enter__(self):
         if state.paused():
-            raise RuntimeError("Jarvis is paused")
+            raise RuntimeError(f"{ASSISTANT_NAME} is paused")
         if not _running():
             ensure_browser()
         self.context = _browser["context"]
@@ -219,7 +220,7 @@ def _check_url(url):
         url = "https://" + url.lstrip("/")
     parts = urlsplit(url)
     if parts.scheme not in ("http", "https") or not parts.hostname or parts.username or parts.password:
-        raise ValueError("Jarvis's browser opens http(s) web addresses only")
+        raise ValueError(f"{ASSISTANT_NAME}'s browser opens http(s) web addresses only")
     return url
 
 
@@ -287,7 +288,7 @@ def browser_type(ref, text, submit=False):
         element = _element(page, ref)
         info = element.evaluate(INFO_JS)
         if info["type"] == "password" or info["autocomplete"].startswith(("cc-", "current-password", "new-password")):
-            raise PermissionError("Jarvis never types passwords or card details; enter those yourself")
+            raise PermissionError(f"{ASSISTANT_NAME} never types passwords or card details; enter those yourself")
         element.fill(text, timeout=8000)
         if submit:
             element.press("Enter")
@@ -345,7 +346,7 @@ def browser_screenshot():
 # ---------------------------------------------------------------- risk checks on the real element
 def _inspect(ref):
     if not _running():
-        raise LookupError("Jarvis's browser isn't open; use browser_open first")
+        raise LookupError(f"{ASSISTANT_NAME}'s browser isn't open; use browser_open first")
     try:
         with Session() as session:
             page = session.page()
@@ -377,7 +378,7 @@ def assess_type(args):
     except (LookupError, RuntimeError, OSError) as error:
         raise LookupError(str(error)) from error
     if info["type"] == "password" or info["autocomplete"].startswith(("cc-", "current-password", "new-password")):
-        raise PermissionError("Jarvis never types passwords or card details; enter those yourself")
+        raise PermissionError(f"{ASSISTANT_NAME} never types passwords or card details; enter those yourself")
     host = urlsplit(url).hostname or url
     summary = f"Type into '{info['label'] or info['tag']}' on {host}" + (" and press Enter" if args.get("submit") else "") \
         + f":\n{args['text'][:300]}"
@@ -388,8 +389,8 @@ def assess_type(args):
 
 def assess_press(args):
     if args["key"] == "Enter":
-        return Assessment("consequential", "Press Enter in Jarvis's browser (may submit a form)", grant="desktop_input")
-    return Assessment("routine", f"Press {args['key']} in Jarvis's browser")
+        return Assessment("consequential", f"Press Enter in {ASSISTANT_NAME}'s browser (may submit a form)", grant="desktop_input")
+    return Assessment("routine", f"Press {args['key']} in {ASSISTANT_NAME}'s browser")
 
 
 REF = {"ref": {"type": "integer", "minimum": 1, "maximum": 500, "description": "element number from browser_read"}}
@@ -487,7 +488,7 @@ def youtube_control(action):
     with Session() as session:
         page = next((item for item in reversed(session.pages()) if "youtube.com/watch" in item.url), None)
         if page is None:
-            return {"ok": False, "error": "No YouTube video is open in Jarvis's browser. Use play_on_youtube first."}
+            return {"ok": False, "error": f"No YouTube video is open in {ASSISTANT_NAME}'s browser. Use play_on_youtube first."}
         page.bring_to_front()
         if action == "pause":
             page.evaluate("() => { const v = document.querySelector('video'); v && v.pause(); }")
@@ -512,36 +513,36 @@ for _name in ("browser_open", "browser_read", "browser_click", "browser_type", "
     globals()[_name] = _on_browser_thread(globals()[_name])
 
 TOOLS = [
-    ToolDef("play_on_youtube", "Play music or a video on YouTube in Jarvis's browser: searches, opens the top result "
+    ToolDef("play_on_youtube", f"Play music or a video on YouTube in {ASSISTANT_NAME}'s browser: searches, opens the top result "
             "(skipping ads and Shorts) and confirms it is actually playing. Use this for any 'play <song> on "
             "YouTube' request; don't stop at search results.", play_on_youtube,
             {"query": {"type": "string", "maxLength": 200}}, ("query",), "routine", ("web", "browser", "media"),
             timeout=90),
-    ToolDef("youtube_control", "Control the YouTube video in Jarvis's browser: play, pause, next, mute, unmute, or "
+    ToolDef("youtube_control", f"Control the YouTube video in {ASSISTANT_NAME}'s browser: play, pause, next, mute, unmute, or "
             "status (what's playing).", youtube_control,
             {"action": {"type": "string", "enum": ["play", "pause", "next", "mute", "unmute", "status"]}}, ("action",),
             "routine", ("web", "browser", "media"), timeout=40),
-    ToolDef("browser_open", "Open a page in Jarvis's own Chrome window, which Jarvis can then read and click. "
+    ToolDef("browser_open", f"Open a page in {ASSISTANT_NAME}'s own Chrome window, which {ASSISTANT_NAME} can then read and click. "
             "Use this (not open_website) when you need to interact with the page.", browser_open,
             {"url": {"type": "string", "maxLength": 2048}, "new_tab": {"type": "boolean"}}, ("url",),
             _assess_open, ("browser",), timeout=60),
-    ToolDef("browser_read", "Read the current page in Jarvis's browser: title, text, and numbered clickable/typable "
+    ToolDef("browser_read", f"Read the current page in {ASSISTANT_NAME}'s browser: title, text, and numbered clickable/typable "
             "elements.", browser_read, {"max_elements": {"type": "integer", "minimum": 5, "maximum": 80}},
             groups=("browser",), timeout=40),
-    ToolDef("browser_click", "Click an element (by its number from browser_read) in Jarvis's browser.", browser_click,
+    ToolDef("browser_click", f"Click an element (by its number from browser_read) in {ASSISTANT_NAME}'s browser.", browser_click,
             {**REF}, ("ref",), assess_click, ("browser",), timeout=40),
     ToolDef("browser_type", "Type text into an input (by number from browser_read); submit=true presses Enter "
             "(e.g. for a search box).", browser_type,
             {**REF, "text": {"type": "string", "maxLength": 2000}, "submit": {"type": "boolean"}}, ("ref", "text"),
             assess_type, ("browser",), timeout=40),
-    ToolDef("browser_press", "Press a key in Jarvis's browser.", browser_press,
+    ToolDef("browser_press", f"Press a key in {ASSISTANT_NAME}'s browser.", browser_press,
             {"key": {"type": "string", "enum": ["Enter", "Escape", "Tab", "PageDown", "PageUp", "Space", "ArrowDown",
                                                 "ArrowUp", "k", "f", "m"]}}, ("key",), assess_press, ("browser",)),
-    ToolDef("browser_navigate", "Go back, forward or reload in Jarvis's browser.", browser_navigate,
+    ToolDef("browser_navigate", f"Go back, forward or reload in {ASSISTANT_NAME}'s browser.", browser_navigate,
             {"action": {"type": "string", "enum": ["back", "forward", "reload"]}}, ("action",), "routine",
             ("browser",), timeout=40),
-    ToolDef("browser_tabs", "List Jarvis's browser tabs, or switch with switch_to (tab number).", browser_tabs,
+    ToolDef("browser_tabs", f"List {ASSISTANT_NAME}'s browser tabs, or switch with switch_to (tab number).", browser_tabs,
             {"switch_to": {"type": "integer", "minimum": 0, "maximum": 50}}, groups=("browser",)),
-    ToolDef("browser_screenshot", "Save a screenshot of the current page in Jarvis's browser.", browser_screenshot,
+    ToolDef("browser_screenshot", f"Save a screenshot of the current page in {ASSISTANT_NAME}'s browser.", browser_screenshot,
             risk="routine", groups=("browser",), timeout=40),
 ]

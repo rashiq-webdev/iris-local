@@ -11,6 +11,7 @@ from starlette.websockets import WebSocketDisconnect
 from jarvis_core import app_devices, audio_stream, permissions, sessions, state
 from jarvis_server import web
 import voice_call_server as srv
+from jarvis_core.branding import ASSISTANT_NAME
 
 _listeners = threading.BoundedSemaphore(2)
 
@@ -41,7 +42,7 @@ async def audio_settings(request):
 
 def _blocked(device):
     if state.paused():
-        return "Jarvis is paused."
+        return f"{ASSISTANT_NAME} is paused."
     if state.load_settings().get("connect_pc_audio") is not True:
         return "Allow PC sound on this PC first."
     if not app_devices.allowed(device, "pc_audio"):

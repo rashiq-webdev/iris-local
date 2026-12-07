@@ -17,6 +17,7 @@ import threading
 import time
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 CODE_SECONDS = 300
 MAX_TRIES = 5
@@ -93,7 +94,7 @@ def redeem(*, code="", secret="", name="", kind="phone", public_key="", now=None
             raise PairingError("Too many wrong pairing codes. Wait 10 minutes, then start a new pairing at the PC.", 429)
         if not _current or _current["until"] <= now:
             _current.clear()
-            raise PairingError("No pairing is open. Start one in Jarvis Desktop > My devices.", 410)
+            raise PairingError(f"No pairing is open. Start one in {ASSISTANT_NAME} Desktop > My devices.", 410)
         given = _hash(secret) if secret else _hash(code) if code else ""
         expected = _current["secret"] if secret else _current["code"]
         if not given or not hmac.compare_digest(given, expected):

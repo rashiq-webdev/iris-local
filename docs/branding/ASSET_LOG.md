@@ -4,6 +4,13 @@ Written by `scripts/build_brand_assets.py` on 2026-12-07. Lane A of the IRIS reb
 Nothing here is wired into the desktop app, the Android app or the website yet, and no existing icon was replaced.
 (`ASSET_PROVENANCE.md` is a separate file written elsewhere.)
 
+> **Superseded 2026-12-07 for the mark itself.** The ring-and-fibres symbol drawn by this script's geometry is replaced
+> by the owner-approved eye mark in `brand/iris/iris-mark.svg`, `iris-mark-mono.svg` and `iris-mark-small.svg`
+> (generated design from Google Stitch, project 13663376062958508468; see `ASSET_PROVENANCE.md`). Every derived icon,
+> favicon, launcher, notification and in-app logo is now built by `scripts/build_iris_logo_assets.py` from those three
+> SVGs. The files listed below stay in the repository as the earlier asset set (wordmark, orbs, installer art, social
+> images) and are no longer wired into any product surface.
+
 ## Provenance, applies to every file below
 
 - Created: 2026-12-07. Original work created for this project by Claude (Claude Sonnet 5.5) at the owner's direction.

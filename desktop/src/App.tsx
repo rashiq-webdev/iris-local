@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
@@ -18,7 +18,13 @@ import Security from "./views/Security";
 import Settings from "./views/Settings";
 import AiHub from "./views/AiHub";
 import HelpPanel from "./ui/HelpPanel";
+import { TourHost } from "./ui/Tour";
+import type { TabRequest } from "./ui/Tabs";
 import { toggleHelpPanel } from "./help";
+import {
+  legacyModelStepDone, loadSetup, LIVE_STEP_DONE, MODEL_STEP_DONE, onSetupRequest, writeLegacyLiveStep, getSetupStatus,
+  type SetupStatus,
+} from "./onboardingApi";
 const Help = lazy(() => import("./views/Help"));
 import JarvisCore from "./ui/JarvisCore";
 import { CommandPalette, Icon, openSearch, Sidebar, type Section } from "./nav";
@@ -26,27 +32,8 @@ import { BRAND } from "./branding";
 
 const LiveCall = lazy(() => import("./views/LiveCall"));
 
-/** Set once the first-run "Choose your AI model" step was finished or skipped. */
-export const MODEL_STEP_DONE = "jarvis.onboarding.model-step";
-
-/** Set once the optional first-run "Jarvis Live" step was finished or skipped. */
-export const LIVE_STEP_DONE = "jarvis.onboarding.live-step";
-
-function liveStepDone() {
-  try {
-    return window.localStorage.getItem(LIVE_STEP_DONE) === "done";
-  } catch {
-    return false;
-  }
-}
-
-function modelStepDone() {
-  try {
-    return window.localStorage.getItem(MODEL_STEP_DONE) === "done";
-  } catch {
-    return false;
-  }
-}
+// The first-run flags moved to onboardingApi.ts (and the server keeps the real state); these names stay exported.
+export { LIVE_STEP_DONE, MODEL_STEP_DONE };
 
 export default function App() {
   const client = useMemo(() => new JarvisClient(), []);
@@ -59,30 +46,32 @@ export default function App() {
   const [liveCallGeneration, setLiveCallGeneration] = useState(0);
   const [version, setVersion] = useState("");
   const [helpArticle, setHelpArticle] = useState<string | null>(null);
-  const [chooseModel, setChooseModel] = useState(() => !modelStepDone());
+  // Help can ask for an inner tab (AI Hub, Settings, My devices); the view only accepts ids it really has.
+  const [tabRequest, setTabRequest] = useState<TabRequest | null>(null);
+  const tabNonce = useRef(0);
+  const openSection = useCallback((next: Section, tab?: string) => {
+    setSection(next);
+    setTabRequest(tab ? { tab, nonce: ++tabNonce.current } : null);
+  }, []);
+  // First-run setup (Iris Setup). Someone whose old WebView flag says "done" goes straight to the app and the server's
+  // answer follows; anyone else waits (briefly) for the saved setup state. An older server without it falls back to
+  // the flags alone.
+  const [gate, setGate] = useState<"checking" | "setup" | "done">(() => legacyModelStepDone() ? "done" : "checking");
+  const [setupStatus, setSetupStatus] = useState<SetupStatus | null>(null);
+  const [setupRun, setSetupRun] = useState(0);
 
-  // The optional Jarvis Live step: part of the first run only (an existing user finds it in Settings), or opened by
-  // the installer's --setup-live flag.
-  const [showLive, setShowLive] = useState(() => !modelStepDone() && !liveStepDone());
+  // The optional Live voice step, opened by the installer's --setup-live flag (the first run has it inside Voice).
+  const [showLive, setShowLive] = useState(false);
   const [pendingLive, setPendingLive] = useState(false);
 
   function finishLiveStep() {
-    try {
-      window.localStorage.setItem(LIVE_STEP_DONE, "done");
-    } catch {
-      // Without storage the step simply shows again next time; it never blocks.
-    }
+    writeLegacyLiveStep();
     setShowLive(false);
   }
 
-  function finishModelStep(next?: "ai-hub") {
-    try {
-      window.localStorage.setItem(MODEL_STEP_DONE, "done");
-    } catch {
-      // Without storage the step simply shows again next time; it never blocks.
-    }
-    setChooseModel(false);
-    if (next) setSection(next);
+  function finishSetup(open?: Section) {
+    setGate("done");
+    if (open) setSection(open);
   }
 
   async function start() {
@@ -99,7 +88,7 @@ export default function App() {
         label: `${BRAND.assistant} is running on this PC`,
         ok: false,
         detail: found?.installed
-          ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It starts when you sign in to Windows; or start it now with: Start-ScheduledTask Jarvis-Server`
+          ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It starts when you sign in to Windows. Close ${BRAND.desktopApp} and open it again, or sign out of Windows and back in, then try again.`
           : `${BRAND.assistant} isn't answering on 127.0.0.1:8765. Start the ${BRAND.assistant} server on this PC, then try again.`,
       });
       return show();
@@ -142,6 +131,27 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    if (!ready) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("timed out")), 8000); });
+    Promise.race([loadSetup(client), timeout]).then(
+      (found) => { if (alive) { setSetupStatus(found); setGate(found.needs_setup ? "setup" : "done"); } },
+      () => { if (alive) { setSetupStatus(null); setGate(legacyModelStepDone() ? "done" : "setup"); } },
+    ).finally(() => clearTimeout(timer));
+    return () => { alive = false; clearTimeout(timer); };
+  }, [ready, client]);
+
+  // Settings > About: "Resume setup" / "Run setup again".
+  useEffect(() => onSetupRequest(() => {
+    void getSetupStatus(client).then((found) => {
+      setSetupStatus(found);
+      setSetupRun((value) => value + 1);
+      setGate("setup");
+    }, () => undefined);
+  }), [client]);
+
+  useEffect(() => {
     if (ready && pendingLive) {
       setShowLive(true);
       setPendingLive(false);
@@ -172,7 +182,8 @@ export default function App() {
   }, [client]);
 
   if (!ready) return <Onboarding checks={checks} onRetry={() => void start()} setup={setup} onSetup={(onLine, options) => runSetup(onLine, options)} />;
-  if (chooseModel) return <Onboarding checks={checks} onRetry={() => void start()} chooseModel={{ client, onDone: finishModelStep }} />;
+  if (gate === "checking") return <Onboarding checks={checks} onRetry={() => void start()} checking />;
+  if (gate === "setup") return <Onboarding key={setupRun} checks={checks} onRetry={() => void start()} wizard={{ client, initial: setupStatus, onFinish: finishSetup }} />;
   if (showLive) return <Onboarding checks={checks} onRetry={() => void start()} liveSetup={{ client, onDone: finishLiveStep }} />;
 
   return (
@@ -189,7 +200,7 @@ export default function App() {
           <kbd>Ctrl+K</kbd>
         </button>
         <div className="app-nav-scroll">
-          <Sidebar section={section} onOpen={setSection}>
+          <Sidebar section={section} onOpen={openSection}>
             {status?.pending && section !== "overview" && (
               <button className="nav pending" onClick={() => setSection("overview")}>
                 Approval waiting
@@ -211,7 +222,7 @@ export default function App() {
         </div>
         <button type="button" className="small-button help-ask" aria-label="Ask Iris for help (Ctrl+/)" title="Ask Iris (Ctrl+/)" onClick={toggleHelpPanel}>Ask Iris</button>
       </header>
-      <CommandPalette onOpen={setSection} />
+      <CommandPalette onOpen={openSection} />
       <main className="content">
         {!connected && (
           <div className="offline-banner" role="alert">
@@ -219,7 +230,7 @@ export default function App() {
             go through until it is back.
           </div>
         )}
-        {section === "overview" && <Overview client={client} status={status} onOpen={setSection} />}
+        {section === "overview" && <Overview client={client} status={status} onOpen={openSection} />}
         {/* Chat stays mounted so a conversation survives switching sections. */}
         <div hidden={section !== "chat"} className="fill-height">
           <Chat client={client} status={status} />
@@ -227,7 +238,7 @@ export default function App() {
         {section === "tasks" && <Tasks client={client} visible={section === "tasks"} />}
         {section === "developer" && <Developer client={client} status={status} visible={section === "developer"} />}
         {/* "models" = the old Models page, now the AI Hub's Brains tab (a saved section still opens the Hub). */}
-        {(section === "ai-hub" || section === "models") && <AiHub client={client} />}
+        {(section === "ai-hub" || section === "models") && <AiHub client={client} requestedTab={section === "ai-hub" || section === "models" ? tabRequest : null} />}
         {section === "jarvis-live" && (
           status?.paused ? <p role="status">{BRAND.assistant} is paused. Resume {BRAND.assistant} to call.</p> :
           <Suspense fallback={<p role="status">Opening {BRAND.live}…</p>}>
@@ -235,20 +246,21 @@ export default function App() {
           </Suspense>
         )}
         {section === "memory" && <Memory client={client} />}
-        {section === "devices" && <Devices client={client} />}
+        {section === "devices" && <Devices client={client} requestedTab={tabRequest} />}
         {section === "files" && <Files client={client} />}
         {section === "notifications" && <Notifications client={client} />}
         {section === "companion" && <Companion client={client} />}
         {section === "phone" && <PhoneScreen client={client} />}
         {section === "security" && <Security client={client} />}
-        {section === "settings" && <Settings client={client} status={status} />}
+        {section === "settings" && <Settings client={client} status={status} requestedTab={tabRequest} />}
         {section === "help" && (
           <Suspense fallback={<p role="status">Opening Help…</p>}>
-            <Help client={client} onNavigate={setSection} openArticle={helpArticle} onArticleOpened={() => setHelpArticle(null)} />
+            <Help client={client} onNavigate={openSection} openArticle={helpArticle} onArticleOpened={() => setHelpArticle(null)} />
           </Suspense>
         )}
       </main>
-      <HelpPanel client={client} section={section} onNavigate={setSection}
+      <TourHost client={client} onNavigate={openSection} />
+      <HelpPanel client={client} section={section} onNavigate={openSection}
                  onOpenArticle={(id) => { setHelpArticle(id); setSection("help"); }} onOpenCenter={() => setSection("help")} />
     </div>
   );

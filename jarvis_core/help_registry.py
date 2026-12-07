@@ -27,6 +27,17 @@ DESKTOP_SECTION_LABELS = {
 AI_HUB_TABS = ("overview", "explore", "installed", "downloads", "brains", "community")
 SETTINGS_TABS = ("general", "brain", "voice", "startup", "about")
 DEVICES_TABS = ("devices", "pair", "privacy")
+TABS_BY_SCREEN = {"ai-hub": AI_HUB_TABS, "settings": SETTINGS_TABS, "devices": DEVICES_TABS}
+
+# Guided-tour anchors: the ONLY elements a tour may point at. Each is a `data-tour="<id>"` attribute on a real element of
+# the desktop app; the value is the screen it lives on (None = visible on every screen, the sidebar). A drift test
+# (tests/test_help_tours.py) checks this table against desktop/src/tourAnchors.ts and the data-tour attributes in the sources.
+TOUR_ANCHORS = {
+    "nav-overview": None, "nav-chat": None, "nav-devices": None, "nav-help": None,
+    "overview-ask": "overview", "overview-quick": "overview", "overview-stop": "overview",
+    "chat-input": "chat", "chat-mic": "chat", "chat-send": "chat",
+    "devices-pair": "devices", "devices-privacy": "devices", "devices-privacy-toggle": "devices",
+}
 
 # --- Android ------------------------------------------------------------------------------------------------------
 ANDROID_TABS = ("home", "ai", "devices", "activity", "settings")

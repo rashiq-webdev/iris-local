@@ -138,7 +138,7 @@ TEMPLATES = {
                                     body="A paired device was removed.", expires_s=48 * 3600,
                                     actions=[("open", "Devices", "devices")], group="security"),
     "security_refused": dict(category="security", priority=1, title="Action refused",
-                             body="Jarvis refused an action that was not allowed.", expires_s=24 * 3600,
+                             body=f"{ASSISTANT_NAME} refused an action that was not allowed.", expires_s=24 * 3600,
                              actions=[("open", "Security", "security")], group="security"),
     "briefing": dict(category="briefing", priority=1, title="{title}", body="{text}", expires_s=24 * 3600,
                      actions=[("open", "Open", "briefing")], group="briefing"),
@@ -351,7 +351,7 @@ def _fold(data, category, group, priority, now, device=""):
     worst = max(priority, row["priority"] if row else 0)
     values = dict(category=category, priority=min(worst, 2) if category not in URGENT_CATEGORIES else worst,
                   title=clean(f"{count} more {label} updates", MAX_TITLE),
-                  body="Several updates arrived quickly. Open Jarvis to see them.", group=group or "",
+                  body=f"Several updates arrived quickly. Open {ASSISTANT_NAME} to see them.", group=group or "",
                   actions=_actions([("open", "Open", "pc_status")]), private=False, _hits=count)
     return key, row, values
 

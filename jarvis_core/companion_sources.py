@@ -10,6 +10,7 @@ import threading
 import time
 
 from . import companion_events as events
+from .branding import ASSISTANT_NAME
 
 _lock = threading.Lock()
 _codex = {}          # codex session -> last state (to see needs-you / finished transitions)
@@ -258,7 +259,7 @@ def on_audit(kind, outcome, details):
             return
     fields, extra = {}, {}
     if name == "link_problem":
-        fields["text"] = "The remote link failed or stopped. Check Jarvis Desktop > My devices."
+        fields["text"] = f"The remote link failed or stopped. Check {ASSISTANT_NAME} Desktop > My devices."
     elif name == "pairing_done":
         fields["type"] = str(details.get("type") or "A device").capitalize()
         extra["dedupe_key"] = f"pairing:{str(details.get('id', ''))[:30]}"

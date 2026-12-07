@@ -315,3 +315,17 @@ it("explains failures and an installed digest change without granting verificati
   expect(panel.getByText("volume")).toBeTruthy();
   expect(panel.getByText(/level should be 30/)).toBeTruthy();
 });
+
+it("opens the inner tab Help asked for and follows a later request", async () => {
+  const request = vi.fn(async (path: string, init: RequestInit = {}) => {
+    if (path === root && init.method === "GET") return structuredClone(HUB);
+    return { download: structuredClone(HUB.download), history: [] };
+  });
+  const client = { request } as unknown as JarvisClient;
+  const view = render(<AiHub client={client} requestedTab={{ tab: "installed", nonce: 1 }} />);
+  await waitFor(() => expect(screen.getByRole("tab", { name: /^Installed/ }).getAttribute("aria-selected")).toBe("true"));
+  view.rerender(<AiHub client={client} requestedTab={{ tab: "made-up", nonce: 2 }} />);
+  expect(screen.getByRole("tab", { name: /^Installed/ }).getAttribute("aria-selected")).toBe("true");
+  view.rerender(<AiHub client={client} requestedTab={{ tab: "downloads", nonce: 3 }} />);
+  await waitFor(() => expect(screen.getByRole("tab", { name: /^Downloads/ }).getAttribute("aria-selected")).toBe("true"));
+});

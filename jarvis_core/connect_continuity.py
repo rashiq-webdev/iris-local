@@ -21,6 +21,7 @@ import time
 from urllib.parse import urlsplit, urlunsplit
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 URL_MAX = 2000
 OPEN_PER_MINUTE = 10
@@ -74,14 +75,14 @@ def check_url(raw):
     """
     text = str(raw or "").strip()
     if not text or len(text) > URL_MAX or any(ord(ch) < 32 or ord(ch) == 127 for ch in text):
-        raise ValueError("That isn't a link Jarvis opens.")
+        raise ValueError(f"That isn't a link {ASSISTANT_NAME} opens.")
     parts = urlsplit(text)
     if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
         raise ValueError("Only web links (http or https) open on the PC.")
     if parts.username or parts.password or "@" in parts.netloc:
         raise ValueError("Links with a name or password in them don't open on the PC.")
     if "\\" in text or "%" in parts.netloc or any(ch.isspace() for ch in parts.netloc):
-        raise ValueError("That isn't a link Jarvis opens.")
+        raise ValueError(f"That isn't a link {ASSISTANT_NAME} opens.")
     scheme = parts.scheme.lower()
     port = parts.port
     if port is not None and port != {"http": 80, "https": 443}[scheme]:
@@ -111,9 +112,9 @@ def check_url(raw):
                 found = {ipaddress.ip_address(info[4][0].split("%", 1)[0])
                          for info in socket.getaddrinfo(host, None)}
             except OSError as error:
-                raise ValueError("Jarvis couldn't resolve that web hostname.") from error
+                raise ValueError(f"{ASSISTANT_NAME} couldn't resolve that web hostname.") from error
             if not found:
-                raise ValueError("Jarvis couldn't resolve that web hostname.")
+                raise ValueError(f"{ASSISTANT_NAME} couldn't resolve that web hostname.")
             for resolved in found:
                 _refuse_address(resolved)
             versions.append({resolved.version for resolved in found})
@@ -174,7 +175,7 @@ def outbox_add(device_id, path, now=None):
         raise FileNotFoundError("That file doesn't exist.")
     for guarded in connect_files._guarded():  # noqa: SLF001
         if connect_files._inside(target, guarded):  # noqa: SLF001
-            raise PermissionError("Jarvis's own files can't be sent.")
+            raise PermissionError(f"{ASSISTANT_NAME}'s own files can't be sent.")
     token = secrets.token_urlsafe(24)
     with _lock:
         for old in [t for t, item in _outbox.items() if item["expires"] < now]:

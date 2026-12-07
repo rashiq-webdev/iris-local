@@ -1,4 +1,4 @@
-# Build the public release files: the Jarvis Desktop installer and the Android APK, without any of the build
+# Build the public release files: the Iris Desktop installer and the Android APK, without any of the build
 # machine's personal values, then check them with scripts/check_release_privacy.py (public launch).
 #
 #   .\scripts\build-release.ps1 [-SkipDesktop] [-SkipAndroid] [-Unsigned] [-OutDir <folder>]
@@ -37,7 +37,7 @@ if (-not $SkipDesktop) {
         Remove-Item Env:JARVIS_STAGE_NATIVE -ErrorAction SilentlyContinue
         Pop-Location
     }
-    $outputs += Join-Path $repo 'desktop\src-tauri\target\release\jarvis-desktop.exe'
+    $outputs += Join-Path $repo 'desktop\src-tauri\target\release\iris-desktop.exe'
     $outputs += Get-ChildItem (Join-Path $repo 'desktop\src-tauri\target\release\bundle\nsis\*.exe') | ForEach-Object FullName
 }
 
@@ -110,7 +110,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Personal values found in the release files (se
 if ($LASTEXITCODE -ne 0) { throw "release_privacy_scan.py reported findings or failed ($LASTEXITCODE; see above). Nothing is ready to publish." }
 
 # Distribution files only (installer, APK, AAB; not the bare exe) in a fresh folder, then SHA256SUMS.txt and a verify.
-$dist = @($outputs | Where-Object { $_ -notlike '*\jarvis-desktop.exe' })
+$dist = @($outputs | Where-Object { $_ -notlike '*\iris-desktop.exe' })
 if ($dist.Count -eq 0) { throw 'No installer, APK or AAB was produced; nothing to checksum.' }
 $stage = Join-Path $OutDir (Get-Date -Format 'yyyyMMdd-HHmmss')
 New-Item -ItemType Directory -Force $stage | Out-Null

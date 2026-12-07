@@ -72,5 +72,5 @@ class ScreenVideoRobustTests(unittest.IsolatedAsyncioTestCase):
         self.socket.send_text.side_effect = stall_first_report
         await asyncio.wait_for(screen.screen_video(self.socket), 3)
         self.assertGreaterEqual(self.socket.send_text.await_count, 2)
-        self.socket.close.assert_awaited_once_with(code=4000, reason="Jarvis is paused.")
+        self.socket.close.assert_awaited_once_with(code=4000, reason="Iris is paused.")
         self.session.close.assert_called_once_with()

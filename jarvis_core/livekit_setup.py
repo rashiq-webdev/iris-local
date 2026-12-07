@@ -22,6 +22,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import livekit_server, state
+from .branding import ASSISTANT_NAME
 
 VERSION = "1.13.11"
 ZIP_URL = f"https://github.com/livekit/livekit/releases/download/v{VERSION}/livekit_{VERSION}_windows_amd64.zip"
@@ -56,7 +57,7 @@ LICENCES = (
     "LiveKit Python packages (livekit, livekit-api, livekit-protocol, livekit-agents, livekit-plugins-silero, "
     "livekit-blingfire): Apache-2.0",
     "livekit-local-inference: Apache-2.0 code plus the LiveKit Model License (its models may be used only with "
-    "LiveKit Agents; Jarvis does not use its models)",
+    f"LiveKit Agents; {ASSISTANT_NAME} does not use its models)",
     "numpy: BSD-3-Clause; onnxruntime: MIT; aiohttp: Apache-2.0",
 )
 _ENV_DROP = ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "PYTHONSTARTUP")
@@ -208,10 +209,10 @@ def plan():
                    "packages": str(venv_folder())},
         "licences": list(LICENCES),
         "notes": [
-            "The server program is not code-signed by LiveKit (Windows may say so); Jarvis checks its SHA-256 "
+            f"The server program is not code-signed by LiveKit (Windows may say so); {ASSISTANT_NAME} checks its SHA-256 "
             "fingerprint instead.",
-            "Nothing is bundled with Jarvis: it is all downloaded now, because you asked.",
-            "The main Jarvis Python environment is never changed.",
+            f"Nothing is bundled with {ASSISTANT_NAME}: it is all downloaded now, because you asked.",
+            f"The main {ASSISTANT_NAME} Python environment is never changed.",
             "Windows may ask to allow network access while the test server runs. You can remove everything again.",
         ],
     }
@@ -256,7 +257,7 @@ def start(root=None):
     global _thread
     with _lock:
         if _thread is not None and _thread.is_alive():
-            raise RuntimeError("Jarvis Live setup is already running.")
+            raise RuntimeError(f"{ASSISTANT_NAME} Live setup is already running.")
         _cancel.clear()
         _job.update(phase="running", kind="setup", step="", label="", percent=0, detail="", error="",
                     steps=[{"id": step, "label": label, "state": "waiting"} for step, label in STEPS],
@@ -297,7 +298,7 @@ def _thread_main(root):
     except Exception:  # noqa: BLE001 - every exit path ends in a terminal status
         _fail("Setup stopped unexpectedly. Nothing was lost; you can try again.")
     else:
-        _set(phase="done", percent=100, detail="Jarvis Live is set up and tested.", finished=time.time())
+        _set(phase="done", percent=100, detail=f"{ASSISTANT_NAME} Live is set up and tested.", finished=time.time())
         _audit("setup", "done")
 
 
@@ -334,7 +335,7 @@ def download_zip(destination, progress, cancel_event, *, url=ZIP_URL):
     current = url
     for _hop in range(6):
         if urlsplit(current).scheme != "https":
-            raise SetupError("The download address is not HTTPS, so Jarvis refused it.")
+            raise SetupError(f"The download address is not HTTPS, so {ASSISTANT_NAME} refused it.")
         with _stream(current) as (code, location, length, chunks):
             if code in (301, 302, 303, 307, 308):
                 if not location:
@@ -345,7 +346,7 @@ def download_zip(destination, progress, cancel_event, *, url=ZIP_URL):
             if code != 200:
                 raise SetupError(f"The download server answered {code}. Try again later.")
             if length and length.isdigit() and int(length) > DOWNLOAD_CAP:
-                raise SetupError("The download is larger than expected, so Jarvis refused it.")
+                raise SetupError(f"The download is larger than expected, so {ASSISTANT_NAME} refused it.")
             digest = hashlib.sha256()
             total = 0
             with open(destination, "wb") as out:
@@ -355,7 +356,7 @@ def download_zip(destination, progress, cancel_event, *, url=ZIP_URL):
                         raise SetupError("The download took too long and was stopped. Try again.")
                     total += len(chunk)
                     if total > DOWNLOAD_CAP:
-                        raise SetupError("The download is larger than expected, so Jarvis refused it.")
+                        raise SetupError(f"The download is larger than expected, so {ASSISTANT_NAME} refused it.")
                     digest.update(chunk)
                     out.write(chunk)
                     progress("download", min(15, int(15 * total / ZIP_SIZE)), f"{total // 1_000_000} MB")
@@ -365,7 +366,7 @@ def download_zip(destination, progress, cancel_event, *, url=ZIP_URL):
 
 def verify_zip(total, digest):
     if total != ZIP_SIZE or digest != ZIP_SHA256:
-        raise SetupError("The downloaded file does not match the fingerprint Jarvis expects, so it was thrown away "
+        raise SetupError(f"The downloaded file does not match the fingerprint {ASSISTANT_NAME} expects, so it was thrown away "
                          "and nothing was installed.")
 
 
@@ -379,7 +380,7 @@ def extract_exe(zip_path, destination):
                 raise SetupError("The download did not contain the LiveKit server.")
             member = matches[0]
             if member.file_size > EXE_CAP:
-                raise SetupError("The unpacked server is larger than expected, so Jarvis refused it.")
+                raise SetupError(f"The unpacked server is larger than expected, so {ASSISTANT_NAME} refused it.")
             fd, temporary = tempfile.mkstemp(dir=destination.parent, prefix=".livekit-")
             digest = hashlib.sha256()
             written = 0
@@ -388,7 +389,7 @@ def extract_exe(zip_path, destination):
                     for chunk in iter(lambda: source.read(1 << 20), b""):
                         written += len(chunk)
                         if written > EXE_CAP:
-                            raise SetupError("The unpacked server is larger than expected, so Jarvis refused it.")
+                            raise SetupError(f"The unpacked server is larger than expected, so {ASSISTANT_NAME} refused it.")
                         digest.update(chunk)
                         out.write(chunk)
                 os.replace(temporary, destination)
@@ -541,7 +542,7 @@ def run(progress, cancel_event, root=None):
         progress("extract", 20, "The server is already installed and verified.")
     else:
         if server["state"] == "mismatch" and server["origin"] != "setup":
-            raise SetupError("A livekit-server.exe is already there but is not the expected version. Jarvis left it "
+            raise SetupError(f"A livekit-server.exe is already there but is not the expected version. {ASSISTANT_NAME} left it "
                              "alone. Move it away, then set up again.")
         with tempfile.TemporaryDirectory(prefix="jarvis-live-dl-") as scratch:
             archive = Path(scratch) / "livekit.zip"
@@ -606,7 +607,7 @@ def run(progress, cancel_event, root=None):
     try:
         livekit_server.prepare(config_dir)
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
-        raise SetupError("Could not write the Jarvis Live configuration: " + _tail(str(error))) from error
+        raise SetupError(f"Could not write the {ASSISTANT_NAME} Live configuration: " + _tail(str(error))) from error
     manifest = _read_json(_manifest_path(base))
     if not config_existed:
         manifest["config_created"] = True
@@ -642,9 +643,9 @@ def remove(root=None):
     base = _root(root)
     with _lock:
         if _thread is not None and _thread.is_alive():
-            raise RuntimeError("Jarvis Live setup is running. Cancel it first.")
+            raise RuntimeError(f"{ASSISTANT_NAME} Live setup is running. Cancel it first.")
     if livekit_server.enabled():
-        raise RuntimeError("Jarvis Live is switched on. Turn it off first, then remove it.")
+        raise RuntimeError(f"{ASSISTANT_NAME} Live is switched on. Turn it off first, then remove it.")
     manifest = _read_json(_manifest_path(base))
     removed, kept = [], []
     exe_manifest = _read_json(_exe_manifest(base))

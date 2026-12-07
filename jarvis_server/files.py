@@ -15,6 +15,7 @@ from starlette.responses import JSONResponse, Response, StreamingResponse
 
 from jarvis_core import state
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 def _error(message, status=400):
@@ -123,7 +124,7 @@ async def files_download(request):
 
     share_id, rel = request.query_params.get("share", ""), request.query_params.get("path", "")
     if state.paused():
-        return _error("Jarvis is paused.", 409)
+        return _error(f"{ASSISTANT_NAME} is paused.", 409)
     found, refused = await _run(connect_files.resolve, share_id, rel)
     if refused:
         return refused
@@ -287,7 +288,7 @@ async def shares_owner(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return _error("Only Jarvis Desktop on this PC manages shared folders.", 403)
+        return _error(f"Only {ASSISTANT_NAME} Desktop on this PC manages shared folders.", 403)
     from jarvis_core import connect_files
 
     return JSONResponse({"shares": connect_files.owner_shares(), "history": connect_files.history()[:100]})

@@ -24,6 +24,7 @@ from ctypes import wintypes
 from uuid import UUID, uuid4
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 FOLDER = state.ROOT / "connect"
 JOURNAL = FOLDER / "privacy.json"
@@ -380,7 +381,7 @@ def recover():
         if data.get("on"):
             if not data.get("session"):
                 data = {**data, "session": uuid4().hex}
-            if _turn_off(data, "Jarvis restarted while Privacy Mode was on", lock=True)["on"]:
+            if _turn_off(data, f"{ASSISTANT_NAME} restarted while Privacy Mode was on", lock=True)["on"]:
                 start_watchdog(os.getpid())
             return True
         if data.get("audio"):

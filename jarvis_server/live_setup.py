@@ -6,6 +6,7 @@ from starlette.routing import Route
 from jarvis_core import livekit_setup
 
 from . import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 def _error(message, status):
@@ -54,7 +55,7 @@ async def change(request):
     except RuntimeError as error:
         return _error(str(error), 409)
     except OSError:
-        return _error("Jarvis Live could not change its files. Close anything using them and try again.", 500)
+        return _error(f"{ASSISTANT_NAME} Live could not change its files. Close anything using them and try again.", 500)
 
 
 ROUTES = [

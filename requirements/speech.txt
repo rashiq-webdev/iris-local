@@ -1,4 +1,4 @@
-# Jarvis voice: speech recognition (faster-whisper), the English voice (Kokoro) and the voice lock (sherpa-onnx).
+# Iris voice: speech recognition (faster-whisper), the English voice (Kokoro) and the voice lock (sherpa-onnx).
 # On top of core.txt; the subset of requirements.lock these need (resolved 2026-11-29). Install WITHOUT resolution:
 #   python -m pip install --no-deps -r requirements/speech.txt
 # onnxruntime-gpu, never onnxruntime: both install the same folder, and the GPU build also runs on the CPU

@@ -199,7 +199,8 @@ class LockControlTest {
         assertEquals(LockControl.Problem.TooFast, problem(502, """{"error":"x","reason":"too_fast"}"""))
         assertEquals(LockControl.Problem.NotEnrolled, problem(403, """{"error":"not authorised","reason":"failed"}"""))
         assertEquals(LockControl.Problem.NotInstalled, problem(503, """{"error":"not set up"}"""))
-        assertEquals(LockControl.Problem.Paused, problem(409, """{"error":"Jarvis is paused."}"""))
+        assertEquals(LockControl.Problem.Paused, problem(409, """{"error":"Iris is paused."}"""))
+        assertEquals(LockControl.Problem.Paused, problem(409, """{"error":"Jarvis is paused."}"""))   // a PC not updated yet
         assertEquals(LockControl.Problem.TextOff, problem(503, """{"error":"Typing isn't available yet","reason":"text_off"}"""))
         assertEquals(LockControl.Problem.Busy, problem(429, """{"error":"busy","reason":"busy"}"""))
         assertEquals(LockControl.Problem.Unreachable, problem(0, ""))

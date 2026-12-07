@@ -18,6 +18,7 @@ import re
 import time
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 FOLDER = state.ROOT / "claude-retry"
 RETRY_DELAY = 15
@@ -29,7 +30,7 @@ QUICK_FAIL = 120         # a new error this soon after a retry: that retry didn'
 MAX_QUICK_FAILS = 3
 HOURLY_CAP = 15
 GIVE_UP_AFTER = 6 * 3600  # an old failure (the PC was off, the session closed) is dropped, not retried
-MESSAGE = ("continue — your last response was cut off by an API error (Jarvis sent this automatically). "
+MESSAGE = (f"continue — your last response was cut off by an API error ({ASSISTANT_NAME} sent this automatically). "
            "Pick up where you stopped.")
 RETRYABLE = {"server_error", "unknown"}
 RESET = re.compile(r"reset after\s*(?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?", re.I)

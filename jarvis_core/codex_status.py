@@ -10,6 +10,7 @@ import json
 import os
 from pathlib import Path
 import time
+from .branding import ASSISTANT_NAME
 
 RECENT_HOURS = 7 * 24  # show the latest sessions from the past week (newest first)
 ACTIVE_SECONDS = 120  # a session that wrote nothing for this long while "working" is shown as quiet
@@ -168,7 +169,7 @@ def install_approval_hook(home=None):
     if any(handler.get("command") == HOOK_COMMAND for group in groups for handler in group.get("hooks", [])):
         return {"path": str(path), "added": False}
     groups.append({"matcher": "*", "hooks": [{"type": "command", "command": HOOK_COMMAND, "timeout": 130,
-                                              "statusMessage": "Waiting for approval from your phone (Jarvis)"}]})
+                                              "statusMessage": f"Waiting for approval from your phone ({ASSISTANT_NAME})"}]})
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.exists():
         backup = path.with_name("hooks.json.bak-jarvis")

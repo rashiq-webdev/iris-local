@@ -8,6 +8,7 @@ const DOCS = [
   { href: "/docs/android/", title: "Install on Android and pair", text: "Get the app, pair it with your PC, and choose what it may do." },
   { href: "/docs/ai-hub/", title: "AI Hub", text: "Choose, install and test local models; community models and the AI Security Lab." },
   { href: "/docs/privacy-mode/", title: "Privacy Mode", text: "Hide your PC's screens while you work on it from your phone." },
+  { href: "/docs/upgrade/", title: "Upgrade from Iris", text: "What the rename changes and what it keeps." },
   { href: "/docs/building/", title: "Build from source and contribute", text: "Tests, checks and how to send a change." },
 ];
 

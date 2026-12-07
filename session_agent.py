@@ -23,6 +23,7 @@ import urllib.request
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from jarvis_core import sessions  # noqa: E402
+from jarvis_core.branding import ASSISTANT_NAME  # noqa: E402
 
 SERVER = "http://127.0.0.1:8765"
 HUD_URL = SERVER + "/"
@@ -127,7 +128,7 @@ def post(path, body, token, timeout):
 
     expected = sessions.reply_signature(token, headers["X-Jarvis-Helper-Nonce"], reply)
     if not hmac.compare_digest(signature, expected):
-        raise NotTheServer("reply not signed by the Jarvis server")
+        raise NotTheServer(f"reply not signed by the {ASSISTANT_NAME} server")
     return json.loads(reply)
 
 
@@ -147,11 +148,12 @@ def install_startup():
     import win32com.client
 
     folder = Path(os.environ["APPDATA"]) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup"
-    link = win32com.client.Dispatch("WScript.Shell").CreateShortcut(str(folder / "Jarvis helper.lnk"))
+    (folder / "Jarvis helper.lnk").unlink(missing_ok=True)   # the name before the 2026-12 rename
+    link = win32com.client.Dispatch("WScript.Shell").CreateShortcut(str(folder / "Iris helper.lnk"))
     link.TargetPath = str(Path(sys.executable).with_name("pythonw.exe"))
     link.Arguments = f'"{Path(__file__).resolve()}"'
     link.WorkingDirectory = str(Path(__file__).resolve().parent)
-    link.Description = "Lets Jarvis see and control this account's screen when it is in front"
+    link.Description = f"Lets {ASSISTANT_NAME} see and control this account's screen when it is in front"
     link.Save()
     log(f"startup entry created in {folder}")
 
@@ -184,7 +186,7 @@ def restart(reason):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--open-hud", action="store_true", help="Also open the Jarvis HUD in an app window.")
+    parser.add_argument("--open-hud", action="store_true", help=f"Also open the {ASSISTANT_NAME} HUD in an app window.")
     parser.add_argument("--install", action="store_true", help="Also start this helper at every sign-in.")
     args = parser.parse_args()
     log(f"start {sys.argv[1:]} as {getpass.getuser()} in session {sessions.own_session()}")
@@ -203,7 +205,7 @@ def main():
     loaded = code_version()
     while True:
         if code_version() != loaded:  # Jarvis copied new code here: restart so the new code is used
-            restart("new Jarvis code")
+            restart(f"new {ASSISTANT_NAME} code")
         try:
             token = token or sessions.account_token(user)
             if not token:
@@ -215,7 +217,7 @@ def main():
                 continue
             if command.get("kind") == "restart":
                 post("/helper/result", {"id": command["id"], "ok": True, "value": "restarting"}, token, timeout=30)
-                restart("asked by the Jarvis server")
+                restart(f"asked by the {ASSISTANT_NAME} server")
             try:
                 tools = tools or Tools()
                 value = tools.handle(command["kind"], command.get("payload") or {})
@@ -232,7 +234,7 @@ def main():
             backoff = min(backoff * 2, 30)
         except (OSError, ValueError) as error:  # server not running yet, restarting, or token missing
             if backoff >= 30:
-                log(f"waiting for the Jarvis server: {error}")
+                log(f"waiting for the {ASSISTANT_NAME} server: {error}")
             time.sleep(backoff)
             backoff = min(backoff * 2, 30)
         except Exception:  # noqa: BLE001 - never die: log it and keep trying

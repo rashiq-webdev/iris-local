@@ -1,5 +1,5 @@
-# Jarvis tests on every push and pull request (Jarvis 2.0 milestone 8.1).
-# Windows, because Jarvis is Windows-only (ctypes.windll, pywinauto, PowerShell). No GPU here: the CUDA wheels,
+# Iris tests on every push and pull request (Iris 2.0 milestone 8.1).
+# Windows, because Iris is Windows-only (ctypes.windll, pywinauto, PowerShell). No GPU here: the CUDA wheels,
 # onnxruntime-gpu and torch are left out and the plain onnxruntime is used instead (on the owner's PC never install
 # plain onnxruntime: see AGENTS.md). Nothing here talks to the owner's PC, phone or accounts; tests mock those.
 name: tests
@@ -40,7 +40,7 @@ jobs:
         run: python scripts/security_check.py
 
   desktop:
-    # Jarvis Desktop's web layer: type check and component/unit tests (jsdom). Platform-independent, so Linux.
+    # Iris Desktop's web layer: type check and component/unit tests (jsdom). Platform-independent, so Linux.
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:

@@ -1,5 +1,5 @@
-"""The local-network connection for Jarvis Connect (C2): HTTPS on the home Wi-Fi, so a paired phone at home doesn't
-need Tailscale and gets more speed. OFF by default (setting connect_lan_enabled); the owner turns it on in Jarvis
+"""The local-network connection for Iris Connect (C2): HTTPS on the home Wi-Fi, so a paired phone at home doesn't
+need Tailscale and gets more speed. OFF by default (setting connect_lan_enabled); the owner turns it on in Iris
 Desktop > My devices.
 
 - TLS with a self-signed certificate made once for this install (EC P-256, in %LOCALAPPDATA%\\OpenJarvisLocal\\connect,
@@ -78,7 +78,7 @@ def ensure_cert():
         from cryptography.x509.oid import NameOID
 
         key = ec.generate_private_key(ec.SECP256R1())
-        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"Jarvis Connect {install_id()}")])
+        name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"Iris Connect {install_id()}")])
         now = datetime.datetime.now(datetime.timezone.utc)
         cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
                 .serial_number(x509.random_serial_number()).not_valid_before(now - datetime.timedelta(days=1))

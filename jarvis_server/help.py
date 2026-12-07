@@ -92,6 +92,42 @@ async def diagnostics_preview(request):
     return JSONResponse(await anyio.to_thread.run_sync(help_service.diagnostics_preview))
 
 
+async def tours(request):
+    return JSONResponse({"tours": await anyio.to_thread.run_sync(help_service.tours, _param(request, "lang", 5))})
+
+
+async def tour(request):
+    found = await anyio.to_thread.run_sync(help_service.tour, request.path_params["tour_id"][:40], _param(request, "lang", 5))
+    if found is None:
+        return _error("No such tour.", 404)
+    return JSONResponse(found)
+
+
+async def quick_check(request):
+    # Pure computation on the snapshot the user previewed (re-normalised); reads nothing new.
+    body = await web.json_body(request, SMALL)
+    return JSONResponse(await anyio.to_thread.run_sync(help_service.quick_check, body.get("snapshot")))
+
+
+async def support_report(request):
+    # Confirmed, from this PC (permission action help.support_report). "preview" builds the text for the user to read;
+    # "save" writes the previewed report to a local file. Nothing is ever sent anywhere.
+    refused = await web.check(request, "help.support_report")
+    if refused is not None:
+        return refused
+    body = await web.json_body(request, SMALL)
+    if body.get("action") == "save":
+        try:
+            return JSONResponse(await anyio.to_thread.run_sync(help_service.save_support_report, body.get("digest")))
+        except help_service.ReportChanged as error:
+            return _error(str(error), 409)
+        except OSError:
+            return _error("The report could not be saved on this PC.", 500)
+    if body.get("action") != "preview":
+        return _error("Choose preview or save.", 400)
+    return JSONResponse(await anyio.to_thread.run_sync(help_service.support_report))
+
+
 async def feedback(request):
     refused = await web.check(request, "help.feedback")
     if refused is not None:
@@ -124,6 +160,10 @@ ROUTES = [
     Route("/api/v1/help/flows", _reads(flows), methods=["GET"]),
     Route("/api/v1/help/troubleshoot/run", _reads(run_flow), methods=["POST"]),
     Route("/api/v1/help/diagnostics/preview", _reads(diagnostics_preview), methods=["POST"]),
+    Route("/api/v1/help/tours", _reads(tours), methods=["GET"]),
+    Route("/api/v1/help/tour/{tour_id}", _reads(tour), methods=["GET"]),
+    Route("/api/v1/help/troubleshoot/quick", _reads(quick_check), methods=["POST"]),
+    Route("/api/v1/help/support-report", _reads(support_report), methods=["POST"]),
     Route("/api/v1/help/feedback", _reads(feedback), methods=["POST"]),
     Route("/api/v1/help/ask", _reads(ask), methods=["POST"]),
 ]

@@ -4,7 +4,9 @@ Everything here is offline and read-only except the local feedback file. The Hel
 rephrases; sources, articles and navigation actions are built here from the retrieved articles and the registry BEFORE
 and independently of any model call.
 """
+import hashlib
 import json
+import re
 import threading
 import time
 
@@ -187,6 +189,123 @@ def diagnostics_preview(sources=None, extra=None):
         rows.append({"field": key, "value": json.dumps(value, ensure_ascii=False) if isinstance(value, (dict, list)) else str(value)})
     return {"snapshot": snapshot, "rows": rows, "sources_failed": snapshot.get("sources_failed", []),
             "note": "Nothing leaves this PC. These values are only used to run the checks you choose."}
+
+
+def tours(lang="en"):
+    kb, _ = _ready()
+    return [{"id": t.id, "title": r["title"], "summary": r["summary"], "steps": len(t.steps), "language_shown": r["language_shown"],
+             "tamil_fallback": r["tamil_fallback"], "tamil_reviewed": r["tamil_reviewed"], "notice": r.get("notice")}
+            for t, r in ((t, t.render(_lang(lang))) for t in kb.tours.values())]
+
+
+def tour(tour_id, lang="en"):
+    kb, _ = _ready()
+    found = kb.tours.get(tour_id) if isinstance(tour_id, str) else None
+    return found.render(_lang(lang)) if found else None
+
+
+def quick_check(snapshot=None):
+    """Run every troubleshooting flow on the (re-normalised) snapshot the user previewed and report only the problems found.
+    Pure: no new reads, nothing stored."""
+    snap = help_diagnostics.normalize_snapshot(snapshot or {})
+    findings, inconclusive = [], 0
+    for flow_id in help_troubleshoot.FLOWS:
+        result = help_troubleshoot.run_flow(flow_id, snap)
+        if result["outcome"] == "inconclusive":
+            inconclusive += 1
+        if result["outcome"] != "problem_found":
+            continue
+        step = next((s for s in result["steps"] if s["id"] == result["primary"]), result["steps"][0])
+        findings.append({"flow_id": flow_id, "title": result["title"], "question": step["question"],
+                         "explanation": step["explanation"], "article_id": result["article_id"],
+                         "next_actions": result["next_actions"]})
+    return {"findings": findings, "checked": len(help_troubleshoot.FLOWS), "inconclusive": inconclusive}
+
+
+# --- support report ----------------------------------------------------------------------------------------------------
+REPORT_VERSION = 1
+MAX_ERROR_CODES = 10
+MAX_REPORT_FILES = 20
+_previews = {}  # digest -> previewed report text (the last few, in memory only)
+MAX_PREVIEWS = 4
+_CODE = re.compile(r"^[A-Z0-9_]{2,40}$")
+_DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+NOT_INCLUDED = ("conversations, memory, API keys, tokens, PINs, file names and contents, folder paths, user names, "
+                "IP addresses, Wi-Fi names, device names")
+
+
+def _default_errors():
+    """Recent error codes from existing local records: failed model downloads (code and day only, never the message)."""
+    from . import model_downloads
+
+    out = []
+    for record in model_downloads.history(MAX_ERROR_CODES * 3):
+        if record.get("outcome") == "failed":
+            out.append({"code": "MODEL_DOWNLOAD_FAILED", "when": str(record.get("time", ""))[:10]})
+    return out
+
+
+def _clean_errors(found):
+    out = []
+    for item in found if isinstance(found, list) else []:
+        code, when = (item.get("code"), item.get("when")) if isinstance(item, dict) else (None, None)
+        if isinstance(code, str) and _CODE.match(code):
+            out.append({"code": code, "when": when if isinstance(when, str) and _DAY.match(when) else "unknown"})
+    return out[-MAX_ERROR_CODES:]
+
+
+def support_report(sources=None, extra=None, errors=None):
+    """The support report as plain text for the user to read first. Only allow-listed diagnostic fields (the same snapshot
+    as the read-only check) and sanitised error CODES (shape-checked, no messages). `digest` identifies the content so a save
+    can only write what was previewed. Nothing is stored or sent here."""
+    kb, _ = _ready()
+    preview = diagnostics_preview(sources, extra)
+    rows = [r for r in preview["rows"] if r["field"] != "last_error"]
+    try:
+        codes = _clean_errors((errors or _default_errors)())
+    except Exception:  # noqa: BLE001 - a broken record must not break the report
+        codes = []
+    lines = [f"{help_brand.FORMAL_NAME} support report (version {REPORT_VERSION})", f"Knowledge base: {kb.version}", "",
+             "== PC status (allow-listed fields) =="]
+    lines += [f"{r['field']}: {r['value']}" for r in rows] or ["(nothing could be read)"]
+    lines += ["", "== Recent error codes =="]
+    lines += [f"{c['when']}  {c['code']}" for c in codes] or ["(none)"]
+    lines += ["", "== Not included ==", NOT_INCLUDED + ".", "",
+              "This file was made on your PC. Nothing was sent anywhere. You choose whether to attach it to a support request."]
+    body = "\n".join(lines) + "\n"
+    digest = hashlib.sha256(body.encode("utf-8")).hexdigest()[:16]
+    with _lock:  # remembered so a save writes exactly what the user read, even if a live value (free memory) moved since
+        _previews[digest] = body
+        while len(_previews) > MAX_PREVIEWS:
+            _previews.pop(next(iter(_previews)))
+    return {"text": body, "digest": digest, "rows": rows, "error_codes": codes, "sources_failed": preview["sources_failed"]}
+
+
+def _report_dir():
+    return state.ROOT / "support_reports"
+
+
+class ReportChanged(RuntimeError):
+    """The PC status changed since the preview; the user must review the new report."""
+
+
+def save_support_report(digest):
+    """Write the report the user previewed (the exact text, found by its digest) to a local file. Refused when there is no
+    such preview, so nothing the user has not seen can be saved."""
+    with _lock:
+        text = _previews.get(digest) if isinstance(digest, str) else None
+    if text is None:
+        raise ReportChanged("The report changed since you looked at it. Review it again before saving.")
+    folder = _report_dir()
+    name = time.strftime("iris-support-report-%Y%m%d-%H%M%S.txt", time.localtime())
+    header = f"Generated: {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n"
+    with _lock:
+        folder.mkdir(parents=True, exist_ok=True)
+        state.atomic_write(folder / name, header + text)
+        old = sorted(folder.glob("iris-support-report-*.txt"))[:-MAX_REPORT_FILES]
+        for path in old:
+            path.unlink(missing_ok=True)
+    return {"file": name, "folder": str(folder), "digest": digest}
 
 
 def _feedback_path():

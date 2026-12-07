@@ -13,6 +13,7 @@ from pathlib import Path
 from starlette.responses import JSONResponse
 import voice_call_server as srv
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 def _secure_screen_status():
@@ -114,7 +115,7 @@ async def approve_voice(request):
         return refused
     who = web.caller(request)
     if not who.this_pc or who.channel != "desktop":
-        return JSONResponse({"error": "Spoken approvals are only for Jarvis Desktop on this PC."}, status_code=403)
+        return JSONResponse({"error": f"Spoken approvals are only for {ASSISTANT_NAME} Desktop on this PC."}, status_code=403)
     approval_id = str(request.query_params.get("id", ""))
     language = request.query_params.get("lang", "en")
     if language not in {"en", "ta", "auto"}:

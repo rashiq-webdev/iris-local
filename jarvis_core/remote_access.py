@@ -8,14 +8,15 @@ import json
 import os
 import shutil
 import subprocess
+from .branding import ASSISTANT_NAME
 
 SERVER = "http://127.0.0.1:8765"
 STEPS = {
     "install": "Install Tailscale on this PC: .\\scripts\\remote-call.ps1 Install",
     "sign_in": "Sign in to Tailscale on this PC (run: tailscale up), with the same account you use on your phone.",
     "certificates": "Turn on HTTPS certificates for your tailnet in the Tailscale admin console (DNS > HTTPS Certificates).",
-    "serve": "Let your phone reach Jarvis (your tailnet only, never the internet): .\\scripts\\remote-call.ps1 Enable",
-    "phone": "On the phone: install Tailscale with the same account, then enter this address in Jarvis's setup.",
+    "serve": f"Let your phone reach {ASSISTANT_NAME} (your tailnet only, never the internet): .\\scripts\\remote-call.ps1 Enable",
+    "phone": f"On the phone: install Tailscale with the same account, then enter this address in {ASSISTANT_NAME}'s setup.",
 }
 
 

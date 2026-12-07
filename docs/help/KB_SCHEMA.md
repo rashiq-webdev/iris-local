@@ -176,3 +176,33 @@ that no migration tool exists and nothing needs to be moved.
 - Release notes mention approving by a spoken yes in a Live call; the call server and the security policy say spoken words never
   approve (a tap on Approve does). The articles follow the code.
 - Not re-checked in the UI: that the Settings screen can re-run setup (articles do not claim it).
+
+
+## Guided tours (`help/kb/tours.json`)
+
+Not an article file: the loader reads it separately (`jarvis_core/help_tours.py`) and attaches the tours to the knowledge base
+(`kb.tours`). Served by `GET /api/v1/help/tours` and `/tour/{id}`. A tour is `id`, `title`, `summary`, optional `article_id`
+(must exist), `tamil_reviewed` (bool, currently false everywhere) and 1 to 10 `steps`:
+
+```json
+{"anchor": "devices-pair", "screen": "devices", "tab": "pair", "title": {"en": "...", "ta": "..."}, "body": {"en": "...", "ta": "..."}}
+```
+
+| Field | Rule |
+|---|---|
+| `screen` | a desktop section id; the app shows it first |
+| `tab` | optional; must be a tab of that screen (`TABS_BY_SCREEN`: ai-hub, settings, devices) |
+| `anchor` | optional; one of `help_registry.TOUR_ANCHORS`, and on that screen (or in the sidebar). The app finds it by `data-tour="<id>"`. No selectors, URLs or scripts exist in the data model |
+| text | same rules as article text (plain text, no URLs, known placeholders); Tamil optional per string pair |
+
+Adding an anchor means adding the `data-tour` attribute in the app, the id in `desktop/src/tourAnchors.ts` and the id in
+`help_registry.TOUR_ANCHORS`; `tests/test_help_tours.py` fails if the three drift apart.
+
+## Support report and quick check
+
+`POST /api/v1/help/support-report` (`action: "preview"` or `"save"`, permission `help.support_report`: confirmed, this PC only)
+builds a plain-text report from the allow-listed diagnostic snapshot (the same fields as the read-only check, minus free
+text) and recent error CODES (shape-checked `[A-Z0-9_]{2,40}` and a date, never messages). `save` writes it to
+`<data>/support_reports/iris-support-report-<time>.txt` only if the digest matches the previewed text, keeps the newest 20,
+and nothing is ever sent. `POST /api/v1/help/troubleshoot/quick` runs all guides on a snapshot the user already previewed and
+returns only the problems found (pure computation, no new reads).

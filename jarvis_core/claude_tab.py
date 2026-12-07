@@ -23,6 +23,7 @@ import re
 import time
 
 from .screen_lock import LOCK
+from .branding import ASSISTANT_NAME
 
 
 class StopAnswering(RuntimeError):
@@ -246,7 +247,7 @@ def open_tab(names, lock_wait=30.0):
     if not names:
         raise StopAnswering("Couldn't tell which tab that Claude session is in: do it at the PC")
     if not LOCK.acquire(timeout=lock_wait):
-        raise StopAnswering("Jarvis is already typing on the PC; try again in a moment")
+        raise StopAnswering(f"{ASSISTANT_NAME} is already typing on the PC; try again in a moment")
     try:
         host, element = find(names)
         previous = host.selected()

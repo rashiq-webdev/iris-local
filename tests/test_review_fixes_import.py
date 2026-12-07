@@ -243,7 +243,7 @@ class Sanitised(Files):
     def test_the_template_warning_is_accurate(self):
         info = model_import.inspect_gguf(self.put())
         self.assertEqual(info["warnings"], ["The file carries its own chat template, which Ollama may use. "
-                                            "Jarvis cannot see or change it."])
+                                            "Iris cannot see or change it."])
 
     def test_the_default_tag_comes_from_the_sanitised_name(self):
         ollama = FakeOllama()

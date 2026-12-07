@@ -79,7 +79,7 @@ function NavItem({ item, active, pinned, onOpen, onPin }: {
   return (
     <div className={active ? "nav-row active" : "nav-row"}>
       <button className={active ? "nav active" : "nav"} aria-current={active ? "page" : undefined}
-              title={item.label} onClick={onOpen}>
+              title={item.label} onClick={onOpen} data-tour={`nav-${item.id}`}>
         <Icon path={item.icon} />
         <span>{item.label}</span>
       </button>

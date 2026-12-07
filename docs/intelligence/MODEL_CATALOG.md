@@ -2,7 +2,7 @@
 
 Catalog version **2026.12.02**, verified 2026-12-02. Generated from `config/model_catalog.json` by `scripts/model_catalog_docs.py`; edit the catalog, not this page.
 
-Verified against the Ollama library on the date shown. Memory figures are ESTIMATES (weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Jarvis measures real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash on the library page (it can differ from the installed digest for tags that ship two builds); Ollama verifies each layer's sha256 when it downloads.
+Verified against the Ollama library on the date shown. Memory figures are ESTIMATES (weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Iris measures real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash on the library page (it can differ from the installed digest for tags that ship two builds); Ollama verifies each layer's sha256 when it downloads.
 
 Memory is an **estimate** at Jarvis's default 4,096-token context (weights + context cache + overhead). Jarvis measures the real figure the first time a model runs fully on the GPU and uses that from then on.
 

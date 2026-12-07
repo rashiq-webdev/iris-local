@@ -98,7 +98,7 @@ class MirrorService : Service() {
         try {
             begin(result, data)
         } catch (error: Exception) {
-            android.util.Log.w("Jarvis", "mirroring failed to start", error)
+            android.util.Log.w("Iris", "mirroring failed to start", error)
             stop()
         }
         return START_NOT_STICKY
@@ -161,12 +161,12 @@ class MirrorService : Service() {
 
                 override fun onMessage(webSocket: WebSocket, text: String) = command(JSONObject(text))
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    android.util.Log.w("Jarvis", "mirror socket closed by the PC: $code $reason")
+                    android.util.Log.w("Iris", "mirror socket closed by the PC: $code $reason")
                     stop()
                 }
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    android.util.Log.w("Jarvis", "mirror socket failed: http=${response?.code} ${response?.message}", t)
+                    android.util.Log.w("Iris", "mirror socket failed: http=${response?.code} ${response?.message}", t)
                     stop()
                 }
             })
@@ -249,7 +249,7 @@ class MirrorService : Service() {
     }
 
     private fun stop() {
-        if (!stopping) android.util.Log.i("Jarvis", "mirroring stops", Throwable("who stopped it"))
+        if (!stopping) android.util.Log.i("Iris", "mirroring stops", Throwable("who stopped it"))
         if (stopping) return
         stopping = true
         running = false

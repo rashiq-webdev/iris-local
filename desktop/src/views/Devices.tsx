@@ -5,8 +5,9 @@ import type { InputShareEdge, InputShareStatus, JarvisClient, PrivacyStatus } fr
 import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, RemoteAccess } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
-import Tabs, { useRememberedTab } from "../ui/Tabs";
+import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
 import { BRAND } from "../branding";
+import { OtherWaysPanel, PhoneAddressesPanel } from "./ConnectAlt";
 
 const DEVICE_TABS = [
   { id: "devices", label: "Devices" },
@@ -513,7 +514,7 @@ function SendPanel({ device, client, onNote }: { device: ConnectDevice; client: 
   );
 }
 
-function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired: () => void; count: number }) {
+export function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired: () => void; count: number }) {
   const [pairing, setPairing] = useState<PairingStart | null>(null);
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState("");
@@ -565,7 +566,7 @@ function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired
       <div className="dev-spread">
         <h2>Pair a device</h2>
         {pairing ? <button onClick={() => void cancel()}>Cancel</button>
-          : <button className="primary dev-action" onClick={() => void start()}><Icon name="plus" />Pair a new device</button>}
+          : <button className="primary dev-action" data-tour="devices-pair" onClick={() => void start()}><Icon name="plus" />Pair a new device</button>}
       </div>
       {pairing ? (
         <div className="pair-panel">
@@ -688,7 +689,7 @@ function usePrivacy(client: JarvisClient) {
 
 function PrivacyPanel({ privacy, note, busy, change }: ReturnType<typeof usePrivacy>) {
   return (
-    <section className="dev-panel dev-privacy">
+    <section className="dev-panel dev-privacy" data-tour="devices-privacy">
       <span className="dev-tile dev-accent"><Icon name="privacy" /></span>
       <div className="dev-privacy-copy">
         <h2>Privacy Mode</h2>
@@ -707,7 +708,7 @@ function PrivacyPanel({ privacy, note, busy, change }: ReturnType<typeof usePriv
         {note && <p className="error">{note}</p>}
       </div>
       {privacy?.supported && (
-        <button className="dev-privacy-button" aria-pressed={privacy.on} disabled={busy}
+        <button className="dev-privacy-button" data-tour="devices-privacy-toggle" aria-pressed={privacy.on} disabled={busy}
           onClick={() => void change(!privacy.on)}>
           <span className="dev-switch dev-privacy-track" aria-hidden="true" />
           {privacy.on ? "Turn off (locks Windows)" : "Turn on"}
@@ -768,12 +769,15 @@ function LanPanel({ client }: { client: JarvisClient }) {
   );
 }
 
-export default function Devices({ client }: { client: JarvisClient }) {
+export default function Devices({ client, requestedTab }: { client: JarvisClient; requestedTab?: TabRequest | null }) {
   const [data, setData] = useState<ConnectDevices | null>(null);
   const [note, setNote] = useState("");
   const [initialTab, setInitialTab] = useState<string>();
   const [rememberedTab, selectTab] = useRememberedTab("devices", DEVICE_TABS);
   const activeTab = rememberedTab ?? initialTab ?? "devices";
+  useEffect(() => { // Help asked for a tab (a fixed registry id): same effect as clicking it
+    if (requestedTab && DEVICE_TABS.some((tab) => tab.id === requestedTab.tab)) selectTab(requestedTab.tab);
+  }, [requestedTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pcReload, setPcReload] = useState(0);
   const [selectedId, setSelectedId] = useState<ConnectDevice["id"]>();
   const selected = data?.devices.find((device) => device.id === selectedId) ?? data?.devices[0];
@@ -938,6 +942,8 @@ export default function Devices({ client }: { client: JarvisClient }) {
         </div>
         <div className="tab-content" hidden={activeTab !== "pair"}>
           <PhoneAccessPanel client={client} />
+          <OtherWaysPanel client={client} />
+          <PhoneAddressesPanel client={client} />
           <PairPanel client={client} onPaired={() => void refresh()} count={data?.devices.length ?? 0} />
         </div>
         <div className="tab-content" hidden={activeTab !== "privacy"}>

@@ -26,14 +26,14 @@ class HotkeyTests(unittest.TestCase):
             process.assert_not_called()
             path.write_text('{"ok":true,"pid":123,"at":999}', encoding="utf-8")
             desktop = process.return_value
-            desktop.name.return_value = "JARVIS-DESKTOP.EXE"
+            desktop.name.return_value = "IRIS-DESKTOP.EXE"
             desktop.create_time.return_value = 998
             desktop.is_running.return_value = True
             self.assertIs(server.emergency_hotkey_probe(), server.assistant.emergency_stop)
             process.assert_called_once_with(123)
             desktop.name.return_value = "another.exe"
             self.assertIsNone(server.emergency_hotkey_probe())
-            desktop.name.return_value = "jarvis-desktop.exe"
+            desktop.name.return_value = "jarvis-desktop.exe"  # the pre-rename name still counts
             desktop.create_time.return_value = 999.5
             self.assertIsNone(server.emergency_hotkey_probe())
             process.side_effect = psutil.NoSuchProcess(123)

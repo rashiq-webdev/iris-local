@@ -9,6 +9,7 @@ from starlette.routing import Route
 
 from jarvis_core import extended_display as mode, permissions
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 LOG = logging.getLogger(__name__)
 
@@ -64,7 +65,7 @@ async def start(request):
     if await anyio.to_thread.run_sync(srv.pc_locked):
         return _reply({"error": "Sign in on the PC first."}, 423)
     if await anyio.to_thread.run_sync(sessions.delegate, sessions.SCREEN):
-        return _reply({"error": "Switch back to the Jarvis Windows session first."}, 409)
+        return _reply({"error": f"Switch back to the {ASSISTANT_NAME} Windows session first."}, 409)
     return await _call(mode.turn_on, device)
 
 

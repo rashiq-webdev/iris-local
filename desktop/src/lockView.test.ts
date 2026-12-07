@@ -4,8 +4,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BRAND } from "./branding";
 
-const html = readFileSync(resolve(process.cwd(), "..", "voice_call.html"), "utf8");
+// The server fills the name placeholders in when it serves the page (jarvis_server/pages.py render_brand); do the same here.
+const html = readFileSync(resolve(process.cwd(), "..", "voice_call.html"), "utf8")
+  .replaceAll("@@ASSISTANT_TA@@", BRAND.assistantTamil).replaceAll("@@ASSISTANT@@", BRAND.assistant);
 
 const START = "// ---- view the PC's lock screen or a Windows permission prompt (UAC)";
 const END = '$("lockViewHide").addEventListener("click", () => setLockView(false, ""));';
@@ -138,7 +141,7 @@ describe("the phone's lock screen viewer", () => {
 
   it("'not locked' and 'off' give their own plain messages and stop", async () => {
     for (const [reason, text, status] of [["not_locked", "The PC isn't locked now.", 409],
-      ["off", "Viewing the lock screen is off. Turn it on in Jarvis Desktop > Settings.", 403]] as const) {
+      ["off", `Viewing the lock screen is off. Turn it on in ${BRAND.assistant} Desktop > Settings.`, 403]] as const) {
       const t = setup();
       t.answer(async () => reply(status, { body: { reason, error: "x" } }));
       t.api.setLockView(true);

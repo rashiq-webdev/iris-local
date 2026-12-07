@@ -26,6 +26,7 @@ from urllib.parse import urlparse
 import httpx
 
 from . import community_catalog, model_catalog, models, record_seal, state
+from .branding import ASSISTANT_NAME
 
 KINDS = ("gguf", "ollama", "endpoint")
 MIN_BYTES = 1 << 20
@@ -148,9 +149,9 @@ def remove(model, *, confirmed, delete_weights=False) -> dict:
     with _STORE_LOCK:
         item = next((rec for rec in records() if model in (rec["id"], rec["tag"])), None)
     if item is None:
-        raise ModelImportError("That model was not imported through Jarvis.")
+        raise ModelImportError(f"That model was not imported through {ASSISTANT_NAME}.")
     if delete_weights and not (item["kind"] == "gguf" and item["tag"].startswith(NAMESPACE + "/")):
-        raise ModelImportError("Jarvis deletes only the weights it imported itself. Remove this model in Ollama if "
+        raise ModelImportError(f"{ASSISTANT_NAME} deletes only the weights it imported itself. Remove this model in Ollama if "
                                "you want its files gone.")
     model_trust.revoke(item["tag"])
     deleted = False
@@ -252,7 +253,7 @@ def _value(reader, kind, keep, depth=0):
             for _ in range(count):
                 _value(reader, inner, False, depth + 1)
         return None
-    raise ModelImportError("This file uses a header field type Jarvis does not know.")
+    raise ModelImportError(f"This file uses a header field type {ASSISTANT_NAME} does not know.")
 
 
 def _plain_path(path):
@@ -293,7 +294,7 @@ def _inspect(path):
         if size < MIN_BYTES:
             raise ModelImportError("This file is too small to be a model.")
         if size > MAX_BYTES:
-            raise ModelImportError("This file is larger than Jarvis will import.")
+            raise ModelImportError(f"This file is larger than {ASSISTANT_NAME} will import.")
         meta, arch_keys = {}, {}
         with target.open("rb") as handle:
             if _stat_key(os.fstat(handle.fileno())) != _stat_key(before):
@@ -352,7 +353,7 @@ def _inspect(path):
         warnings = []
         if template_chars:
             warnings.append("The file carries its own chat template, which Ollama may use. "
-                            "Jarvis cannot see or change it.")
+                            f"{ASSISTANT_NAME} cannot see or change it.")
         name = clean_text(meta.get("general.name") or "", _NAME_LIMIT) or clean_text(target.stem, _NAME_LIMIT) or "model"
         licence = clean_text(meta["general.license"], _LICENSE_LIMIT) if meta.get("general.license") else ""
         summary = {
@@ -493,7 +494,7 @@ def _model_rows(parsed):
     """The list of model records in an Ollama /api/tags answer, or a refusal if it has another shape."""
     rows = parsed.get("models") if isinstance(parsed, dict) else None
     if not isinstance(rows, list):
-        raise ModelImportError("Ollama sent a list Jarvis does not understand.")
+        raise ModelImportError(f"Ollama sent a list {ASSISTANT_NAME} does not understand.")
     return [row for row in rows if isinstance(row, dict)]
 
 
@@ -551,7 +552,7 @@ def register_ollama(tag) -> dict:
             or any(part == "cloud" or part.endswith("-cloud") for part in re.split(r"[:/]", tag))):
         raise ModelImportError("That is not a valid local Ollama model name.")
     if model_catalog.by_tag(tag) is not None or community_catalog.by_tag(tag) is not None:
-        raise ModelImportError("Jarvis already lists this model; use it from the catalog.")
+        raise ModelImportError(f"{ASSISTANT_NAME} already lists this model; use it from the catalog.")
     with _client() as client:
         code, parsed = _bounded_json(client, "GET", "/api/tags")
         if code != 200:

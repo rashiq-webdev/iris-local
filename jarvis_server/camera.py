@@ -14,6 +14,7 @@ from starlette.websockets import WebSocketDisconnect
 from jarvis_core import app_devices, cam_stream, permissions, state
 from jarvis_server import web
 from jarvis_server.mic import _environment  # paused, safe mode, locked / other session, Privacy Mode: the same checks
+from jarvis_core.branding import ASSISTANT_NAME
 
 _viewer = threading.Lock()
 GRANT = "This phone doesn't have the PC camera permission."
@@ -50,7 +51,7 @@ async def cam_settings(request):
     if refused:
         return JSONResponse({"error": refused[0]}, status_code=refused[1])
     if who.channel != "desktop" or not who.this_pc or who.device:
-        return JSONResponse({"error": "Use Jarvis Desktop on this PC."}, status_code=403)
+        return JSONResponse({"error": f"Use {ASSISTANT_NAME} Desktop on this PC."}, status_code=403)
     if reading:
         settings = await asyncio.to_thread(state.load_settings)
         return JSONResponse({"enabled": settings.get("connect_pc_cam") is True}, headers={"Cache-Control": "no-store"})

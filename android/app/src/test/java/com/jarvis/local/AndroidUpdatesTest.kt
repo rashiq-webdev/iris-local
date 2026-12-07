@@ -5,7 +5,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AndroidUpdatesTest {
-    private val releases = "https://github.com/rashiq-webdev/jarvis/releases"
+    private val releases = "https://github.com/rashiq-webdev/iris-local/releases"
+    private val legacyReleases = "https://github.com/rashiq-webdev/jarvis/releases"
     private val hex = "AB".repeat(32)
 
     @Test
@@ -40,6 +41,24 @@ class AndroidUpdatesTest {
             Result.Available("2.10.0", "$releases/tag/v2.10.0", null),
             AndroidUpdates.evaluate("2.9.0", 200, metadata),
         )
+    }
+
+    @Test
+    fun apkUrlFromTheLegacyRepositoryNameIsStillTrusted() {
+        val metadata = release("v2.10.0", "$legacyReleases/download/v2.10.0/jarvis.apk")
+        assertEquals(
+            Result.Available("2.10.0", "$releases/tag/v2.10.0", AndroidUpdates.Apk(5_000_000_000L, hex.lowercase())),
+            AndroidUpdates.evaluate("2.9.0", 200, metadata),
+        )
+    }
+
+    @Test
+    fun onlyApiGithubRedirectsAreFollowed() {
+        assertEquals(true, AndroidUpdates.isTrustedRedirect("https://api.github.com/repositories/1/releases/latest"))
+        assertEquals(false, AndroidUpdates.isTrustedRedirect("http://api.github.com/repositories/1"))
+        assertEquals(false, AndroidUpdates.isTrustedRedirect("https://example.org/releases/latest"))
+        assertEquals(false, AndroidUpdates.isTrustedRedirect("https://api.github.com.evil.example/x"))
+        assertEquals(false, AndroidUpdates.isTrustedRedirect(null))
     }
 
     @Test

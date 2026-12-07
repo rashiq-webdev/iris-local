@@ -13,7 +13,7 @@ export default function AiHub() {
         Local model discovery, hardware-aware sizing, and your own tests.
       </h1>
       <p className="mt-4 max-w-2xl text-lg text-muted">
-        Jarvis helps you choose a local model that fits your PC, downloads it only after you confirm, and then measures it on your own machine.
+        Iris helps you choose a local model that fits your PC, downloads it only after you confirm, and then measures it on your own machine.
       </p>
 
       <ol aria-label="How the AI Hub works" className="mt-8 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-line bg-panel px-4 py-3 sm:inline-flex">
@@ -31,7 +31,7 @@ export default function AiHub() {
           <p className="font-mono text-sm text-accent">01</p>
           <h2 id="recommend" className="mt-1 text-xl font-semibold">Recommend</h2>
           <p className="mt-2 text-muted">
-            Jarvis reads your PC&apos;s graphics card, memory and free disk space, then estimates which models in its catalog fit,
+            Iris reads your PC&apos;s graphics card, memory and free disk space, then estimates which models in its catalog fit,
             and where each would run: on the graphics card, split with RAM, or on the processor.
           </p>
           <p className="mt-2 text-muted">These are estimates, not measurements. They are worked out from model sizes and rules, before anything is installed.</p>
@@ -40,14 +40,14 @@ export default function AiHub() {
           <p className="font-mono text-sm text-accent">02</p>
           <h2 id="download" className="mt-1 text-xl font-semibold">Download</h2>
           <p className="mt-2 text-muted">
-            A model downloads only after you confirm, from the Ollama library. Each model keeps its own licence, and Jarvis never ships model weights.
+            A model downloads only after you confirm, from the Ollama library. Each model keeps its own licence, and Iris never ships model weights.
           </p>
         </section>
         <section className="card" aria-labelledby="measure">
           <p className="font-mono text-sm text-accent">03</p>
           <h2 id="measure" className="mt-1 text-xl font-semibold">Measure and test</h2>
           <p className="mt-2 text-muted">
-            Jarvis measures speed and memory on your PC and runs a tool-call test. Tools are marked verified only for the exact installed build that passed.
+            Iris measures speed and memory on your PC and runs a tool-call test. Tools are marked verified only for the exact installed build that passed.
           </p>
         </section>
       </div>
@@ -58,10 +58,10 @@ export default function AiHub() {
         <div className="mt-3 grid max-w-3xl gap-3 text-muted">
           <p>
             Community models are modified by people outside the original lab (for example abliterated or uncensored fine-tunes). You can also import your own.
-            They are optional and off by default. Jarvis never downloads or switches one on automatically, and never recommends or ranks them.
+            They are optional and off by default. Iris never downloads or switches one on automatically, and never recommends or ranks them.
           </p>
           <p>
-            Each one starts chat-only. It gets Jarvis&apos;s tools only after Jarvis&apos;s own tests pass and you allow it on your PC. The permission checks stay in Jarvis, outside the model.
+            Each one starts chat-only. It gets Iris&apos;s tools only after Iris&apos;s own tests pass and you allow it on your PC. The permission checks stay in Iris, outside the model.
           </p>
           <p>
             The AI Security Lab tries a model against attack prompts using synthetic data and mock tools, so nothing real is touched. The lab results are kept on your PC.

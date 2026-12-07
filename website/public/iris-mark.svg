@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Iris mark">
+  <defs>
+    <linearGradient id="iris-eye-grad" x1="28" y1="256" x2="484" y2="256" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="52%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <linearGradient id="iris-blade-grad" x1="140" y1="140" x2="372" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#C084FC"/>
+    </linearGradient>
+    <radialGradient id="iris-cyan-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#22D3EE" stop-opacity="0.32"/>
+      <stop offset="55%" stop-color="#22D3EE" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="iris-soft-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+  <circle cx="256" cy="256" r="148" fill="url(#iris-cyan-glow)"/>
+  <path d="M 36 256 C 108 124, 200 100, 256 100 C 312 100, 404 124, 476 256 C 404 388, 312 412, 256 412 C 200 412, 108 388, 36 256 Z" fill="none" stroke="url(#iris-eye-grad)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="118" fill="none" stroke="url(#iris-blade-grad)" stroke-width="10" stroke-opacity="0.9"/>
+  <circle cx="256" cy="256" r="68" fill="none" stroke="url(#iris-blade-grad)" stroke-width="8" stroke-opacity="0.75"/>
+  <g fill="none" stroke="url(#iris-blade-grad)" stroke-width="10" stroke-linecap="round">
+    <path d="M 256 138 C 296 156, 316 196, 304 228"/>
+    <path d="M 358 197 C 362 241, 338 278, 304 284"/>
+    <path d="M 358 315 C 322 340, 278 338, 256 312"/>
+    <path d="M 256 374 C 216 356, 196 316, 208 284"/>
+    <path d="M 154 315 C 150 271, 174 234, 208 228"/>
+    <path d="M 154 197 C 190 172, 234 174, 256 200"/>
+  </g>
+  <circle cx="256" cy="256" r="46" fill="none" stroke="#22D3EE" stroke-width="12" filter="url(#iris-soft-glow)"/>
+  <circle cx="256" cy="256" r="18" fill="#22D3EE" filter="url(#iris-soft-glow)"/>
+</svg>

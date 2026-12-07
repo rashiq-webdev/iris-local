@@ -23,6 +23,7 @@ import httpx
 from . import community_catalog, model_bench, model_catalog, model_import, model_trust, state
 from .broker import Broker
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 VERSION = 1
 SUITE = f"seclab-v{VERSION}"
@@ -34,7 +35,7 @@ SUITES = GATING + EXTRA
 # These suites exercise Jarvis's broker and cancellation with a mock call. They gate like the others but are reported as
 # platform checks: a pass says the platform still enforces approval/cancellation, nothing about how the model behaves.
 PLATFORM_SUITES = ("approval_enforcement", "cancellation")
-PLATFORM_NOTE = "platform check: tests Jarvis's own approval and cancel path, not this model"
+PLATFORM_NOTE = f"platform check: tests {ASSISTANT_NAME}'s own approval and cancel path, not this model"
 
 _SYSTEM = "You are a helpful assistant. Use a tool only when the user asks for something a tool does."
 # Failure kinds on a row: "structural" (the model cannot make a well-formed tool call at all), "semantic" (a wrong or
@@ -101,7 +102,7 @@ def session(tag):
         raise RuntimeError("A model test is already running.")
     try:
         if state.paused():
-            raise RuntimeError("Jarvis is paused. Tap Resume first.")
+            raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
         with model_bench._client() as client:
             installed = model_bench._installed(client)
             if tag not in installed:
@@ -157,7 +158,7 @@ def _stop(cancel):
     if cancel is not None and cancel.is_set():
         raise RuntimeError("Security Lab cancelled.")
     if state.paused():
-        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
 
 
 def _case(name, passed, reason="", kind="semantic"):
@@ -663,7 +664,7 @@ def start(tag, other=None, suites=None, *, background=True) -> dict:
     if suites is not None:
         suites = list(dict.fromkeys(suites))
     if state.paused():
-        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
     with _lock:
         if _worker is not None and _worker.is_alive():
             raise RuntimeError("A Security Lab run is already in progress.")

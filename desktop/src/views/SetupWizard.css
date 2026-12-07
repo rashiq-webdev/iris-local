@@ -1,0 +1,30 @@
+.sw { display: grid; gap: .9rem; min-width: 0; }
+.sw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; }
+.sw-steps { list-style: none; display: flex; gap: .3rem; padding: 0; margin: 0; }
+.sw-steps li { flex: 1; height: .3rem; border-radius: 99px; background: var(--line-strong); }
+.sw-steps li[data-state="done"] { background: var(--ok); }
+.sw-steps li[data-state="skipped"] { background: var(--faint); }
+.sw-steps li[data-state="current"] { background: var(--accent); }
+.sw-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sw-stage { outline: none; min-width: 0; }
+.sw-body { display: grid; gap: .9rem; min-width: 0; }
+.sw-body h2 { margin: 0; font-size: 1.25rem; letter-spacing: -.015em; }
+.sw-body p { margin: 0; line-height: 1.5; }
+.sw-list { margin: 0; padding-left: 1.2rem; display: grid; gap: .4rem; line-height: 1.5; }
+.sw-levels, .sw-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: .75rem; }
+.sw-level { display: flex; gap: .6rem; align-items: flex-start; cursor: pointer; }
+.sw-level[data-checked="true"] { border-color: var(--accent); background: var(--panel-2); }
+.sw-level:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.sw-level input { accent-color: var(--accent); margin-top: .25rem; flex: none; }
+.sw-level span { display: grid; gap: .2rem; }
+.sw-level small { color: var(--muted); }
+.sw-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.sw-progress, .sw-problem, .sw-ok, .sw-tour, .sw-topic { display: grid; gap: .5rem; }
+.sw-problem { border-color: var(--warn); }
+.sw-ok { border-color: var(--ok); }
+.sw-meter { height: .7rem; border-radius: 99px; background: var(--panel-3); overflow: hidden; }
+.sw-meter span { display: block; height: 100%; background: var(--accent); transition: width 100ms linear; }
+@media (prefers-reduced-motion: reduce) { .sw-meter span { transition: none; } }
+.sw-field { display: grid; gap: .3rem; }
+.sw-nav { display: flex; }
+@media (max-width: 520px) { .sw-actions button { flex: 1 1 100%; } }

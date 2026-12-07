@@ -75,7 +75,7 @@ DEFAULTS = {
     "wake_word": False,  # call page: answer only sentences that start with "Hey Jarvis" (the Android app always does)
     "voice_claude_model": "",
     # Keep recent accepted voice turns (audio + transcript) on this PC to tune recognition. Off by default (v2 M12):
-    # it records speech; turn on with `jarvis-settings voice-debug on`.
+    # it records speech; turn on with `iris-settings voice-debug on`.
     "voice_debug": False,
     # Brain profiles (jarvis_core/brain_profiles.py): the user's changes per profile, and which one is active.
     "brain_profiles": {},

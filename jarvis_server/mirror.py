@@ -22,6 +22,7 @@ from starlette.websockets import WebSocketDisconnect
 import voice_call_server as srv
 from jarvis_core import state
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 ACK_EVERY = 5
 
@@ -48,7 +49,7 @@ async def phone_mirror(websocket):
         return
     await websocket.accept()
     if state.paused():
-        await websocket.close(code=4000, reason="Jarvis is paused.")
+        await websocket.close(code=4000, reason=f"{ASSISTANT_NAME} is paused.")
         return
     device = web.caller(websocket).device
     first_frame = None
@@ -119,7 +120,7 @@ async def phone_mirror(websocket):
         while not done.is_set():
             await anyio.sleep(2)
             if state.paused():
-                reason = "Jarvis is paused."
+                reason = f"{ASSISTANT_NAME} is paused."
                 break
             if not app_devices.allowed(device, "mirror"):
                 reason = "This phone isn't allowed to show its screen on the PC any more."
@@ -196,7 +197,7 @@ async def mirror_view(websocket):
                     continue
                 why = ""
                 if state.paused():
-                    why = "Jarvis is paused."
+                    why = f"{ASSISTANT_NAME} is paused."
                 elif not app_devices.allowed(device, "mirror"):
                     why = "This phone isn't allowed to show its screen on the PC any more."
                 elif not app_devices.allowed(device, "phone.control"):
@@ -234,7 +235,7 @@ async def mirror_status(request):
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
-        return JSONResponse({"error": "Only Jarvis Desktop on this PC watches phones."}, status_code=403)
+        return JSONResponse({"error": f"Only {ASSISTANT_NAME} Desktop on this PC watches phones."}, status_code=403)
     from jarvis_core import app_devices, connect_mirror
 
     names = {d["id"]: d["name"] for d in app_devices.devices()}

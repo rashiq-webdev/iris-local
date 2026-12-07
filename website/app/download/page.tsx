@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BRAND } from "../brand";
 import data from "../../data/releases.json";
 
 export const metadata: Metadata = { title: "Download" };
@@ -29,7 +30,7 @@ function size(bytes: number) {
 }
 
 const INFO = {
-  windows: { role: "PC", requirement: "Windows 11 x64", blurb: "The PC side: Jarvis Desktop, your local AI and the connection to your phone." },
+  windows: { role: "PC", requirement: "Windows 11 x64", blurb: "The PC side: Iris Desktop, your local AI and the connection to your phone." },
   android: { role: "Phone", requirement: "Android 16 tested", blurb: "The phone companion: pairs with your PC and shows only what you allow." },
 };
 
@@ -48,7 +49,7 @@ function Platform({ id, title, release }: { id: "windows" | "android"; title: st
         <>
           <p className="mt-5 rounded-lg border border-line bg-bg px-4 py-3 text-center">No verified build published yet</p>
           <p className="mt-3 text-sm text-muted">
-            Jarvis is being prepared for its first public beta; this page will list the real files,
+            Iris is being prepared for its first public beta; this page will list the real files,
             with their size and SHA-256 checksum, as soon as they are published.
           </p>
           <button type="button" disabled aria-disabled="true" className="btn btn-disabled mt-4 w-full">Download for {title}</button>
@@ -76,9 +77,9 @@ export default function Download() {
   const latest = releases[0];
   return (
     <>
-      <h1 className="text-4xl font-bold">Download Jarvis</h1>
+      <h1 className="text-4xl font-bold">Download {BRAND.product}</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted">
-        There has been no public release yet. This page lists only real, verified builds. Jarvis is free; see{" "}
+        There has been no public release yet. This page lists only real, verified builds. Iris is free; see{" "}
         <Link href="/hardware/">Hardware</Link> for what your PC needs.
       </p>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
@@ -88,13 +89,25 @@ export default function Download() {
       <section aria-labelledby="verify" className="card mt-6 p-6">
         <h2 id="verify" className="border-b border-line pb-4 text-xl font-semibold">How verification works</h2>
         <p className="mt-4 max-w-3xl text-muted">
-          Once a release exists, each file will be listed here with its size and a SHA-256 checksum, and builds will carry signatures.
-          Check the checksum before installing. In PowerShell:
+          Once a release exists, each file will be listed here with its size and a SHA-256 checksum, so you can check them. The Windows installer is not code-signed, and Windows may warn about an unknown publisher; an APK is signed with the project's own key, not a store key. There is no Microsoft Store or Google Play listing. Check the checksum before installing. In PowerShell:
         </p>
         <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-4 font-mono text-sm">
           <code>Get-FileHash .\file.exe -Algorithm SHA256</code>
         </pre>
         <p className="mt-3 text-sm text-muted">Compare the result with the checksum listed for that file.</p>
+      </section>
+      <section aria-labelledby="smartscreen" className="card mt-6 p-6">
+        <h2 id="smartscreen" className="border-b border-line pb-4 text-xl font-semibold">If Windows shows "Windows protected your PC"</h2>
+        <p className="mt-4 max-w-3xl text-muted">
+          The beta installer is not code-signed yet, so Windows SmartScreen may warn that the publisher is unknown. That warning is expected for an unsigned app; it does not mean Windows found a problem. Only continue if the SHA-256 above matches the file you downloaded.
+        </p>
+        <ol className="mt-4 max-w-3xl list-decimal space-y-2 pl-6 text-muted">
+          <li>Check the file's SHA-256 with the command above.</li>
+          <li>Open the installer. When the blue "Windows protected your PC" window appears, click <strong>More info</strong>.</li>
+          <li>Click <strong>Run anyway</strong>.</li>
+          <li>If there is no "Run anyway" button, close the window, right-click the installer, choose <strong>Properties</strong>, tick <strong>Unblock</strong> at the bottom of the General tab, click <strong>OK</strong>, and open it again.</li>
+        </ol>
+        <p className="mt-3 text-sm text-muted">If you are unsure, do not run it. Signing is planned once the project qualifies for a signing certificate.</p>
       </section>
     </>
   );

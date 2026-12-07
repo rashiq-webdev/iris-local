@@ -12,6 +12,7 @@ import secrets
 
 from . import companion_prefs as prefs
 from . import state
+from .branding import ASSISTANT_NAME
 
 MAX_RULES = 10
 ID = re.compile(r"^[0-9a-f]{8}$")
@@ -21,7 +22,7 @@ METRICS = {
     "pc_battery_percent": ("PC battery", "%", ("below", "above"), 1, 99, True),
     "pc_disk_free_gb": ("Free space on the PC's system drive", "GB", ("below",), 1, 5000, False),
     "pending_approvals": ("Requests waiting for your approval", "", ("above",), 0, 50, True),
-    "failed_tasks_1h": ("Jarvis tasks that failed in the last hour", "", ("above",), 0, 50, True),
+    "failed_tasks_1h": (f"{ASSISTANT_NAME} tasks that failed in the last hour", "", ("above",), 0, 50, True),
     "claude_needs_you": ("Claude Code sessions waiting for you", "", ("above",), 0, 20, True),
     "codex_needs_you": ("Codex sessions waiting for you", "", ("above",), 0, 20, True),
 }

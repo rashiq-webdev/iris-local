@@ -274,7 +274,7 @@ class RouteTests(Base):
         for path in ("/api/v1/connect/files", "/api/v1/connect/privacy"):
             reply = browser.get(path)
             self.assertEqual(reply.status_code, 403, path)
-            self.assertIn("paired Jarvis app", reply.json()["error"])
+            self.assertIn("paired Iris app", reply.json()["error"])
         self.assertEqual(browser.post("/api/v1/connect/privacy", json={"on": True, "confirmed": True}).status_code, 403)
 
     def test_reading_follows_the_grant(self):

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Iris mark, notification">
+  <path d="M 36 256 C 108 124, 200 100, 256 100 C 312 100, 404 124, 476 256 C 404 388, 312 412, 256 412 C 200 412, 108 388, 36 256 Z" fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="84" fill="none" stroke="#FFFFFF" stroke-width="30"/>
+  <circle cx="256" cy="256" r="30" fill="#FFFFFF"/>
+</svg>

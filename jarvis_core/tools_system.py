@@ -8,6 +8,7 @@ import time
 
 from . import state
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 SYSTEM32 = Path(os.environ["SystemRoot"]) / "System32"
 # Jarvis often runs without a console (pythonw, the call server, the dashboard). Without this flag every
@@ -131,7 +132,7 @@ def press_media(key, times=1):
     code = MEDIA_KEYS[key]
     for _ in range(times):
         if state.paused():
-            raise RuntimeError("Jarvis is paused")
+            raise RuntimeError(f"{ASSISTANT_NAME} is paused")
         user.keybd_event(code, 0, 1, 0)
         user.keybd_event(code, 0, 3, 0)
         time.sleep(0.03)

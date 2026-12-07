@@ -10,6 +10,7 @@ import re
 
 from jarvis_core import brain_profiles, conversation, models, runtime, state, taint
 from jarvis_core.tools_system import disk_space as disk, gpu  # noqa: F401 - used by the dashboard
+from jarvis_core.branding import ASSISTANT_NAME
 
 ROOT = state.ROOT
 MODELS = runtime.MODELS
@@ -119,7 +120,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                  _task=None, _prior=None, _tainted=()):
     if prompt.strip(" .!").casefold() in STOP_PHRASES:
         stopped = emergency_stop()
-        return "Emergency stop engaged. Jarvis is paused" + (f"; stopped {', '.join(stopped)}" if stopped else "") \
+        return f"Emergency stop engaged. {ASSISTANT_NAME} is paused" + (f"; stopped {', '.join(stopped)}" if stopped else "") \
             + ". Resume from the dashboard or with --resume.", [], []
     remember = channel in MEMORY_CHANNELS and not context and not cloud_context
     clock = None if deep else clock_answer(prompt, language)
@@ -127,7 +128,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
         if remember:
             conversation.add(prompt, clock, [], "local", channel, False, ["clock"])
         if info is not None:
-            info.update({"brain": "local", "model": "clock", "label": "clock", "provider": "Jarvis",
+            info.update({"brain": "local", "model": "clock", "label": "clock", "provider": ASSISTANT_NAME,
                          "unfinished": False})
         return clock, [], ["clock"]
     if not deep and not context and not cloud_context:  # simple commands in a fresh default request need no model
@@ -140,7 +141,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                 conversation.add(prompt, reply, trace, "local", channel, False, ["fast"])
             if info is not None:
                 info.update({"brain": "local", "model": "fast command", "label": "fast command",
-                             "provider": "Jarvis", "unfinished": False})
+                             "provider": ASSISTANT_NAME, "unfinished": False})
             return reply, trace, ["fast"]
     prior, last_brain = None, None
     if remember:
@@ -164,7 +165,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                                                       **({"local_only": local_only} if local_only else {}))
     except brain_profiles.ReflexOnly as only:  # the Reflex profile is active: fixed commands only
         if info is not None:
-            info.update({"brain": "local", "model": "reflex", "label": "reflex", "provider": "Jarvis",
+            info.update({"brain": "local", "model": "reflex", "label": "reflex", "provider": ASSISTANT_NAME,
                          "unfinished": False})
         return str(only), [], ["reflex"]
     # Only the user's own words may name destinations for data (v2 2.10, see jarvis_core/taint.py); a retry also
@@ -323,7 +324,7 @@ def main():
     ROOT.mkdir(exist_ok=True)
     if args.pause:
         stopped = emergency_stop()
-        print("Jarvis is paused." + (f" Stopped: {', '.join(stopped)}" if stopped else ""))
+        print(f"{ASSISTANT_NAME} is paused." + (f" Stopped: {', '.join(stopped)}" if stopped else ""))
         return 0
     if args.resume:
         state.resume()
@@ -343,7 +344,7 @@ def main():
     if args.voice and (args.prompt or args.json):
         parser.error("--voice cannot be combined with a prompt or --json.")
     if paused():
-        parser.error("Jarvis is paused. Use --resume to enable execution.")
+        parser.error(f"{ASSISTANT_NAME} is paused. Use --resume to enable execution.")
     if args.json and not args.prompt:
         parser.error("--json requires a prompt.")
     if args.voice:
@@ -378,14 +379,14 @@ def main():
 
         if args.voice:
             if paused() or state.microphone_muted():
-                raise RuntimeError("The Jarvis microphone is muted or Jarvis is paused.")
+                raise RuntimeError(f"The {ASSISTANT_NAME} microphone is muted or {ASSISTANT_NAME} is paused.")
             if args.wake_word and not voice("Wake"):
                 raise RuntimeError("Wake word was not detected. Say Hey Jarvis after arming the microphone.")
-            print("Jarvis is listening for one command.", file=sys.stderr)
+            print(f"{ASSISTANT_NAME} is listening for one command.", file=sys.stderr)
             import local_speech
             spoken = local_speech.listen(ROOT, args.language if args.language in ("en", "ta") else "auto")
             if paused() or state.microphone_muted():
-                raise RuntimeError("The Jarvis microphone is muted or Jarvis is paused.")
+                raise RuntimeError(f"The {ASSISTANT_NAME} microphone is muted or {ASSISTANT_NAME} is paused.")
             if not spoken:
                 raise RuntimeError("No speech was recognized with sufficient confidence.")
             print(f"Heard: {spoken}", file=sys.stderr)
@@ -393,13 +394,13 @@ def main():
         elif args.prompt:
             respond(args.prompt)
         else:
-            while (query := input("Jarvis > ").strip()).casefold() not in {"exit", "quit"}:
+            while (query := input(f"{ASSISTANT_NAME} > ").strip()).casefold() not in {"exit", "quit"}:
                 if query:
                     respond(query)
     except (EOFError, KeyboardInterrupt):
         return 0
     except Exception as error:  # noqa: BLE001 - report any runtime failure to the caller
-        print(f"Jarvis local runtime error: {error}", file=sys.stderr)
+        print(f"{ASSISTANT_NAME} local runtime error: {error}", file=sys.stderr)
         return 1
     return 0
 

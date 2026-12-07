@@ -6,6 +6,32 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// The offline Help (Iris Help) bundles the repository's own knowledge base, help/kb/*.json, as assets/help/kb/*.json.
+// It is copied at build time into a generated folder, never committed under src/main (one source of truth: the PC's
+// Help Center reads the same files). The task fails when nothing was copied; HelpKbBundleTest checks this wiring.
+abstract class SyncHelpKb : DefaultTask() {
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val source: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copyKb() {
+        val target = output.get().asFile.resolve("help/kb")
+        target.deleteRecursively()
+        target.mkdirs()
+        val files = source.get().asFile.listFiles { f -> f.isFile && f.name.endsWith(".json") }.orEmpty()
+        check(files.any { it.name != "manifest.json" }) { "help/kb has no article files: the Help knowledge base was not found" }
+        files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+    }
+}
+val syncHelpKb = tasks.register<SyncHelpKb>("syncHelpKb") {
+    source.set(rootProject.layout.projectDirectory.dir("../help/kb"))
+    output.set(layout.buildDirectory.dir("generated/helpKbAssets"))
+}
+
 android {
     namespace = "com.jarvis.local"
     compileSdk = 35
@@ -103,6 +129,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
+}
+
+androidComponents {
+    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(syncHelpKb, SyncHelpKb::output) }
 }
 
 dependencies {

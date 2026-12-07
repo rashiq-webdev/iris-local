@@ -830,11 +830,17 @@ class MainActivity : Activity() {
         super.onResume()
         if (isFinishing) return
         if (!Jarvis.hasAddress) {
-            if (requestedAddress) {
-                finish()
-            } else {
-                requestedAddress = true
-                startActivity(Intent(this, SetupActivity::class.java))
+            when {
+                // Setup finished with "no computer yet": open the app as it is, never the address screen again.
+                !SetupGuide.needsAddressSetup(SetupStore.load(this), hasAddress = false) -> {
+                    startActivity(Intent(this, AppShellActivity::class.java))
+                    finish()
+                }
+                requestedAddress -> finish()
+                else -> {
+                    requestedAddress = true
+                    SetupActivity.launch(this)
+                }
             }
             return
         }
@@ -894,18 +900,14 @@ class MainActivity : Activity() {
 }
 
 internal fun Activity.prepareJarvisLaunch() {
-    // A fresh install opens the setup guide, which explains each permission before Android asks (launch brief:
-    // Android onboarding). A phone that is already paired or already gave the microphone keeps the old prompts.
+    // The setup (SetupGuide / SetupActivity) opens on a fresh install and resumes where it was left; a phone that was
+    // used before the versioned setup state existed is marked complete and keeps the old first-run prompts.
     Jarvis.appContext = applicationContext
-    val prefs = getSharedPreferences("jarvis", Activity.MODE_PRIVATE)
-    val alreadySetUp = Jarvis.deviceKey(this) != null || hasPermission(Manifest.permission.RECORD_AUDIO) ||
-        prefs.contains("asked_overlay")
-    if (!Jarvis.hasAddress ||
-        SetupGuide.showOnStart(alreadySetUp, prefs.getBoolean(SetupGuide.SHOWN_KEY, false))
-    ) {
-        prefs.edit().putBoolean(SetupGuide.SHOWN_KEY, true).putBoolean("asked_overlay", true).apply()
-        if (Jarvis.hasAddress) startActivity(Intent(this, SetupActivity::class.java))
-    } else {
+    val decision = SetupStore.decide(this)
+    val pairLink = intent?.data?.scheme == "jarvis-connect"  // a pairing QR link is handled first, setup waits
+    if (decision.show) {
+        if (!pairLink) SetupActivity.launch(this)
+    } else if (decision.state.legacy) {
         askPermissions()
     }
     LanClient.load(this)

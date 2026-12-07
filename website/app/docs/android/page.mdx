@@ -3,15 +3,15 @@
 ## Get the app
 
 The companion app requires Android 8 or later. Builds will be available from GitHub Releases in the
-[Jarvis repository](https://github.com/rashiq-webdev/jarvis) when the first beta is published. Until then, see [Build from source](/docs/building/).
+[IRIS Local repository](https://github.com/rashiq-webdev/iris-local) when the first beta is published. Until then, see [Build from source](/docs/building/).
 
 ## Pair with your PC
 
-1. In Jarvis Desktop, open **My devices > Pair** for this PC's address and the setup steps.
+1. In Iris Desktop, open **My devices > Pair** for this PC's address and the setup steps.
 2. Connect the PC and phone over a private connection: your own [Tailscale](https://tailscale.com) network, or your own
    WireGuard VPN through a server you control (experimental, off by default; it refuses anything that is not your paired
-   devices). With Tailscale, run `.\scripts\remote-call.ps1 Enable` on the PC to make Jarvis reachable only on that network.
-3. In the phone app's setup, enter the PC's address. Enter the 6-digit pairing code or scan the QR code shown in Jarvis Desktop.
+   devices). With Tailscale, run `.\scripts\remote-call.ps1 Enable` on the PC to make Iris reachable only on that network.
+3. In the phone app's setup, enter the PC's address. Enter the 6-digit pairing code or scan the QR code shown in Iris Desktop.
 4. In **My devices**, switch on the abilities you want to give the phone. Each device gets only the abilities you enable for it.
 
 Depending on the abilities you enable, you can view either device's screen on the other, access files from shared folders,
@@ -34,5 +34,5 @@ Open **This phone > Try the new app (preview)** to see the native **Home**, **AI
 The microphone is for “Hey Jarvis”. Notification access lets the app show phone notifications on the PC.
 Screen capture lets the app show the phone screen on the PC.
 
-Some phone makers stop background apps to save battery. Allow Jarvis to run in the background so the wake word and the
+Some phone makers stop background apps to save battery. Allow Iris to run in the background so the wake word and the
 connection keep working.

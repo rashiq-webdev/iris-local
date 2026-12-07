@@ -95,7 +95,7 @@ class PcClient(private val key: () -> String?, private val http: Http = Http.DEF
             val card = when {
                 live.optBoolean("busy") && request.isNotBlank() -> Card(request, "Working on: ${request.take(60)}", doing ?: "Thinking…")
                 heard.isNotBlank() -> Card(heard, "${Branding.ASSISTANT} heard you", "Understanding…")
-                else -> null  // still checking whether it was for Jarvis at all
+                else -> null  // still checking whether it was for the assistant at all
             }
             return Progress(id, summary, card)
         }

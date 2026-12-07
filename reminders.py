@@ -14,6 +14,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import time
+from jarvis_core.branding import ASSISTANT_NAME
 
 ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
@@ -112,7 +113,7 @@ def next_occurrence(due, repeat):
 
 def add(root, when, message, repeat="none"):
     if (root / "paused").exists():
-        raise ValueError("Jarvis is paused")
+        raise ValueError(f"{ASSISTANT_NAME} is paused")
     if not message.strip() or len(message) > 300:
         raise ValueError("Use a reminder message between 1 and 300 characters")
     if repeat not in REPEATS:

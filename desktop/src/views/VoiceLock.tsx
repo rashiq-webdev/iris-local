@@ -6,9 +6,9 @@ import { BRAND } from "../branding";
 
 // The same phrases as the HUD's voice teaching (English and Tamil, like real requests).
 const PHRASES = [
-  "Jarvis, what is my GPU temperature right now?",
+  `${BRAND.assistant}, what is my GPU temperature right now?`,
   "Open YouTube and play some Tamil songs for me, please.",
-  "ஜார்விஸ், இன்றைக்கு எனக்கு என்ன நினைவூட்டல்கள் இருக்கின்றன?",
+  `${BRAND.assistantTamil}, இன்றைக்கு எனக்கு என்ன நினைவூட்டல்கள் இருக்கின்றன?`,
   "Remind me at six in the evening to check the build on my computer.",
   "என் கணினியின் நினைவக பயன்பாடு எவ்வளவு என்று சொல்லு.",
 ];

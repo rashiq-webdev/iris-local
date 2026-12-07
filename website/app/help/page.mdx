@@ -1,0 +1,32 @@
+export const metadata = { title: "Help" };
+
+<div className="prose max-w-3xl">
+
+# Help
+
+IRIS Local has no support desk and no account system. Help comes from three places.
+
+## In the product
+
+**Iris Help** is an in-app Help Center with searchable articles, an FAQ in English and Tamil, guided troubleshooting and a Help panel (Ctrl+/). The Windows version is built on the main branch but **not released yet**; the Android version is **in progress**. Until a release ships, use the pages below.
+
+## Start here
+
+- [Install on Windows](/docs/windows/) and [Install on Android and pair](/docs/android/)
+- [AI Hub](/docs/ai-hub/): choose, install and test a local model
+- [FAQ](/faq/): privacy, cloud brains, community models, phones
+- [Hardware](/hardware/): what your PC needs
+- [Upgrade from Iris](/docs/upgrade/)
+
+## Common problems
+
+- **The AI is slow or not answering:** open **AI Hub** and check that a model is installed and chosen under **Brains**.
+- **The phone won't pair:** the PC and phone must be on the same private network (your Tailscale network). Enter the address shown under **My devices > Pair**, then the 6-digit code or QR code.
+- **A consequential action is waiting:** Iris asks before it acts. Approve or decline it in the dialog; voice and background jobs can never approve for you.
+- **Stop everything:** press **Ctrl+Alt+Shift+J**.
+
+## Reporting a problem
+
+Open an issue in the [IRIS Local repository](https://github.com/rashiq-webdev/iris-local/issues). Do not paste API keys, pairing codes or personal files. For a security problem, use the repository's Security tab instead of a public issue (see [Security](/security/)).
+
+</div>

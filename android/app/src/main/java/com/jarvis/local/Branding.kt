@@ -7,7 +7,7 @@ package com.jarvis.local
  *
  * Two names, deliberately separate: [ASSISTANT] ("Iris") is what people see and hear day to day (headers,
  * notifications, onboarding, help); [PRODUCT] ("IRIS Local") is the formal name, for About, store, repository and
- * website titles only. Prompts and spoken text are not routed here yet (P2a). The wake phrase stays "Hey Jarvis":
+ * website titles only. Prompts and spoken text take the name from here (P2a). The wake phrase stays "Hey Jarvis":
  * no "Hey Iris" model exists.
  */
 object Branding {

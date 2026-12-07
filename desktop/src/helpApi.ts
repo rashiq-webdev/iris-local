@@ -33,6 +33,24 @@ export interface AskResult {
   mode: "offline" | "model"; answer: string | null; matched: boolean;
   articles: (Omit<HelpArticle, "related" | "nav_actions">)[]; sources: { id: string; title: string }[]; actions: HelpAction[];
 }
+export interface TourInfo {
+  id: string; title: string; summary: string; steps: number; language_shown: string; tamil_fallback: boolean;
+  tamil_reviewed: boolean; notice: string | null;
+}
+export interface TourStep { anchor: string | null; screen: string; tab: string | null; title: string; body: string }
+export interface HelpTour {
+  id: string; title: string; summary: string; article_id: string | null; language_shown: string; tamil_fallback: boolean;
+  tamil_reviewed: boolean; notice?: string; steps: TourStep[];
+}
+export interface QuickFinding {
+  flow_id: string; title: string; question: string; explanation: string; article_id: string; next_actions: FlowAction[];
+}
+export interface QuickResult { findings: QuickFinding[]; checked: number; inconclusive: number }
+export interface SupportReport {
+  text: string; digest: string; rows: { field: string; value: string }[]; error_codes: { code: string; when: string }[];
+  sources_failed: string[];
+}
+export interface SavedReport { file: string; folder: string; digest: string }
 export type FeedbackKind = "helpful" | "not_helpful" | "incorrect";
 
 const root = "/api/v1/help";
@@ -70,4 +88,22 @@ export function ask(client: HelpClient, question: string, lang: HelpLang, screen
 }
 export function sendFeedback(client: HelpClient, kind: FeedbackKind, articleId: string | null, note = "", lang: HelpLang = "en") {
   return post(client, "/feedback", { kind, article_id: articleId, note, lang });
+}
+export async function getTours(client: HelpClient, lang: HelpLang) {
+  return (await client.request<{ tours: TourInfo[] }>(`${root}/tours?${q({ lang })}`)).tours ?? [];
+}
+export function getTour(client: HelpClient, id: string, lang: HelpLang) {
+  return client.request<HelpTour>(`${root}/tour/${encodeURIComponent(id)}?${q({ lang })}`);
+}
+/** Runs every guide on the values the user already previewed. Computes only; reads nothing new. */
+export function quickCheck(client: HelpClient, snapshot: Record<string, unknown>) {
+  return post(client, "/troubleshoot/quick", { snapshot }) as Promise<QuickResult>;
+}
+/** The report text for the user to read first. Only from a click; nothing is stored or sent. */
+export function previewSupportReport(client: HelpClient) {
+  return post(client, "/support-report", { action: "preview", confirmed: true }) as Promise<SupportReport>;
+}
+/** Saves exactly the previewed report (matched by digest) as a local file. Never sends it anywhere. */
+export function saveSupportReport(client: HelpClient, digest: string) {
+  return post(client, "/support-report", { action: "save", digest, confirmed: true }) as Promise<SavedReport>;
 }

@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Speech
 $root = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal'
 if ($Action -in 'Listen','Wake' -and (Test-Path (Join-Path $root 'microphone-muted'))) {
-    throw 'The Jarvis microphone is muted.'
+    throw 'The Iris microphone is muted.'
 }
 if ($Action -eq 'Speak') {
     $synth = New-Object System.Speech.Synthesis.SpeechSynthesizer

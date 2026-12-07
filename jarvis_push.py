@@ -23,7 +23,7 @@ TRIGGERS = {
     "claude_needs_you": "Claude Code needs you",
     "claude_finished": "Claude Code finished",
     "reminders": "Reminders and alerts",
-    "jarvis_tasks": "Jarvis task done or needs approval",
+    "jarvis_tasks": f"{ASSISTANT_NAME} task done or needs approval",
 }
 CONTACT = "mailto:local-jarvis@example.com"  # generic VAPID contact; no personal details
 _lock = threading.Lock()

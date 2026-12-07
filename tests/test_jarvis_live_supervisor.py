@@ -72,7 +72,7 @@ class AgentSupervisor(unittest.TestCase):
         self.assertEqual(self.signaled_pids(), [201, 101])
 
     def test_missing_environment_leaves_server_running_without_worker(self):
-        self.assertEqual(self.supervisor.agent_status(), "Jarvis Live needs its voice environment")
+        self.assertEqual(self.supervisor.agent_status(), "Iris Live needs its voice environment")
         self.health.side_effect = [False, True, False]
         self.supervisor._serve()
         self.spawn.assert_called_once()

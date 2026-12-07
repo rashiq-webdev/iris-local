@@ -62,9 +62,9 @@ object DeviceStatus {
         try {
             val reply = Jarvis.call("/app/status", method = "POST", body = collect(context).toString().toByteArray(),
                 deviceKey = key, timeoutMs = 15_000)
-            if (reply.status != 200) android.util.Log.w("Jarvis", "status report: ${reply.status} ${reply.body.take(120)}")
+            if (reply.status != 200) android.util.Log.w("Iris", "status report: ${reply.status} ${reply.body.take(120)}")
         } catch (error: Exception) {
-            android.util.Log.w("Jarvis", "status report failed", error)
+            android.util.Log.w("Iris", "status report failed", error)
         }
     }
 }

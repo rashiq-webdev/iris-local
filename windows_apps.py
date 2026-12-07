@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import time
+from jarvis_core.branding import ASSISTANT_NAME
 
 APPS = {
     "calculator": ("calc.exe", {"calculatorapp.exe", "calculator.exe"}),
@@ -62,7 +63,7 @@ def windows_for(image_names):
 def open_app(name, should_stop):
     executable, image_names = APPS[name]
     if should_stop():
-        raise ValueError("Jarvis is paused")
+        raise ValueError(f"{ASSISTANT_NAME} is paused")
     before = windows_for(image_names)
     if before:
         return {"ok": True, "app": name, "window": "already visible"}

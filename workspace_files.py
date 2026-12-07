@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import stat
 import tempfile
+from jarvis_core.branding import ASSISTANT_NAME
 
 ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal" / "workspace"
 LIMIT = 65_536
@@ -73,7 +74,7 @@ def run(action, name=None, value=None, *, root=ROOT):
     if action == "read":
         return {"name": path.name, "content": read(path)}
     if (root.parent / "paused").exists():
-        raise ValueError("Jarvis is paused")
+        raise ValueError(f"{ASSISTANT_NAME} is paused")
     if action == "create":
         create(path, value)
     elif action == "copy":

@@ -22,7 +22,7 @@ ENGLISH_VOICE = "bf_emma"  # British female (user's choice, 2026-11-22)
 ENGLISH_SPEED = 1.05
 MAX_SPOKEN_CHARS = 900
 # Words Whisper tends to mishear in this household (seen in conversation logs: "javas", "cloud terminal").
-HOTWORDS = "Jarvis, Claude, Claude Code, Playwright, YouTube, WhatsApp, Gmail, Tamil, Ollama, Groq"
+HOTWORDS = "Jarvis, Iris, Claude, Claude Code, Playwright, YouTube, WhatsApp, Gmail, Tamil, Ollama, Groq"
 
 _cache, _lock = {}, threading.RLock()  # the voices (loading and speaking)
 # Recognition has its own lock: after a restart, a request used to wait for the Tamil voice and every other model to
@@ -417,7 +417,7 @@ def _mms_chunk(text):
 # The Tamil voice (MMS) silently drops Latin letters, so English words in Tamil replies are written in Tamil
 # script when common, spelled letter by letter when they are acronyms, and otherwise spoken by the English voice.
 TAMIL_LOANWORDS = {
-    "jarvis": "ஜார்விஸ்", "claude": "க்ளாட்", "youtube": "யூடியூப்", "chrome": "க்ரோம்", "whatsapp": "வாட்ஸ்அப்",
+    "jarvis": "ஜார்விஸ்", "iris": "ஐரிஸ்", "claude": "க்ளாட்", "youtube": "யூடியூப்", "chrome": "க்ரோம்", "whatsapp": "வாட்ஸ்அப்",
     "gmail": "ஜிமெயில்", "email": "ஈமெயில்", "emails": "ஈமெயில்கள்", "google": "கூகுள்", "windows": "விண்டோஸ்",
     "code": "கோட்", "ok": "ஓகே", "okay": "ஓகே", "phone": "ஃபோன்", "app": "ஆப்", "wifi": "வைஃபை",
     "internet": "இன்டர்நெட்", "computer": "கம்ப்யூட்டர்", "browser": "ப்ரவுசர்", "file": "ஃபைல்", "files": "ஃபைல்கள்",

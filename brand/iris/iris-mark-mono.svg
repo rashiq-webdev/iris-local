@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="Iris mark, single colour">
+  <path d="M 36 256 C 108 124, 200 100, 256 100 C 312 100, 404 124, 476 256 C 404 388, 312 412, 256 412 C 200 412, 108 388, 36 256 Z" fill="none" stroke="#FFFFFF" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="256" r="112" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+  <g fill="none" stroke="#FFFFFF" stroke-width="12" stroke-linecap="round">
+    <path d="M 256 144 C 294 162, 312 198, 300 228"/>
+    <path d="M 353 200 C 356 242, 334 276, 300 282"/>
+    <path d="M 353 312 C 318 336, 276 334, 256 308"/>
+    <path d="M 256 368 C 218 350, 200 314, 212 284"/>
+    <path d="M 159 312 C 156 270, 178 236, 212 230"/>
+    <path d="M 159 200 C 194 176, 236 178, 256 204"/>
+  </g>
+  <circle cx="256" cy="256" r="46" fill="none" stroke="#FFFFFF" stroke-width="16"/>
+  <circle cx="256" cy="256" r="18" fill="#FFFFFF"/>
+</svg>

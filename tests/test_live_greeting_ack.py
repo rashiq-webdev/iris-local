@@ -9,11 +9,11 @@ from tests.test_core import IsolatedState
 
 class GreetingTests(unittest.TestCase):
     def test_time_of_day_and_language(self):
-        self.assertEqual(agent.greeting("en", 9), "Good morning, Jarvis here. How can I help?")
+        self.assertEqual(agent.greeting("en", 9), "Good morning, Iris here. How can I help?")
         self.assertTrue(agent.greeting("en", 14).startswith("Good afternoon"))
         self.assertTrue(agent.greeting("en", 20).startswith("Good evening"))
         self.assertTrue(agent.greeting("en", 2).startswith("Hi"))
-        self.assertIn("ஜார்விஸ்", agent.greeting("ta", 9))
+        self.assertIn("ஐரிஸ்", agent.greeting("ta", 9))
 
     def test_the_greeting_waits_for_the_caller_to_join(self):
         # A warm agent joined before the phone; Jarvis refused speech for a room without its caller (HTTP 403) and

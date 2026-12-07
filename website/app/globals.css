@@ -1,17 +1,23 @@
 @import "tailwindcss";
 
-/* The same palette as Jarvis Desktop (docs/product/DESIGN_SYSTEM.md). */
+/* IRIS Obsidian Cyan, read from Stitch project 13663376062958508468 (design system "IRIS Obsidian Cyan"): background #080F1D,
+   raised surface #142133, primary #22D3EE, ice #67E8F9, violet #818CF8 and purple #C084FC (brand moments only), success #22C55E,
+   warning #F59E0B, 12px corners. Stitch headline font is Space Grotesk and body Inter; this site loads no web fonts (no third-party
+   requests), so it falls back to the system stack. */
 @theme {
-  --color-bg: #070b12;
-  --color-panel: #0d1420;
-  --color-panel-2: #121c2b;
-  --color-line: #1f2c3f;
+  --color-bg: #080f1d;
+  --color-panel: #142133;
+  --color-panel-2: #1b2c43;
+  --color-line: #263a54;
   --color-text: #dce8f2;
   --color-muted: #8a9bb0;
-  --color-accent: #4fd8ff;
-  --color-accent-ink: #02131b;
-  --color-ok: #4be3a0;
-  --color-warn: #ffc857;
+  --color-accent: #22d3ee;
+  --color-accent-ink: #031a1f;
+  --color-ice: #67e8f9;
+  --color-violet: #818cf8;
+  --color-purple: #c084fc;
+  --color-ok: #22c55e;
+  --color-warn: #f59e0b;
   --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 

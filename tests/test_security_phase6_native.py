@@ -110,7 +110,7 @@ class EmergencyStopBeatsAFrameInFlight(unittest.IsolatedAsyncioTestCase):
             self.addCleanup(patch.stop)
         await asyncio.wait_for(screen.screen_video(socket), 3)
         self.assertEqual(sent, ["hello"], "a frame was sent after the emergency stop")
-        socket.close.assert_awaited_once_with(code=4000, reason="Jarvis is paused.")
+        socket.close.assert_awaited_once_with(code=4000, reason="Iris is paused.")
         session.close.assert_called_once_with()
         self.assertEqual(audit.call_args.args[2]["why"], "paused")
 

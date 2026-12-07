@@ -29,7 +29,7 @@
 }
 .ov-chip { border: 1px solid var(--line); background: var(--panel); }
 .ov-ready { background: var(--ok-tint); color: var(--ok); }
-.ov-working { background: var(--accent-tint); color: var(--accent); }
+.ov-working { background: var(--accent-tint); color: var(--accent-text); }
 .ov-paused { background: var(--warn-tint); color: var(--warn); }
 .ov-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .ov-stop {
@@ -140,7 +140,7 @@ button.ov-stop:hover:not(:disabled) { border-color: var(--danger); }
 .ov-count { padding: 2px 6px; font: .7rem/1.5 var(--mono); }
 .ov-body { padding: 14px 12px; }
 .ov-empty, .ov-wait, .ov-keys p { margin: 0; color: var(--muted); font-size: .86rem; }
-.ov-link { padding: 2px; border: 0; background: transparent; color: var(--accent); font-size: .78rem; }
+.ov-link { padding: 2px; border: 0; background: transparent; color: var(--accent-text); font-size: .78rem; }
 .ov-link:hover { text-decoration: underline; }
 .ov-devices, .ov-sessions, .ov-feed, .ov-meters { display: grid; gap: 10px; }
 .ov-device {
@@ -173,7 +173,7 @@ button.ov-stop:hover:not(:disabled) { border-color: var(--danger); }
   background: var(--panel-2);
 }
 .ov-state, .ov-repeat { font: .72rem/1.5 var(--mono); color: var(--muted); }
-.ov-state[data-state="working"], .ov-state[data-state="busy"] { color: var(--accent); }
+.ov-state[data-state="working"], .ov-state[data-state="busy"] { color: var(--accent-text); }
 .ov-state[data-state="waiting"], .ov-state[data-state="needs_you"] { color: var(--warn); }
 
 .ov-feed li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; font-size: .83rem; }

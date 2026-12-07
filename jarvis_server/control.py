@@ -10,6 +10,7 @@ from jarvis_core import state
 from starlette.responses import JSONResponse
 import voice_call_server as srv
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 def _withdraw_consent_for_other_provider(settings, provider):
@@ -163,7 +164,7 @@ async def control(request):
         srv.record_step("done", "keep PC awake: off")
         return JSONResponse({"ok": True, "keep_awake": status_now})
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     if action == "keep_awake_on":
         status_now = srv.keep_awake().enable(hours=4)
         state.audit("voice_call", "keep_awake", {"on": True, "hours": 4})

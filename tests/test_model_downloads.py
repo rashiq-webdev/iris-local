@@ -88,7 +88,7 @@ class ModelDownloadsTests(IsolatedState):
     def test_rejections_before_network(self):
         for value in ("unknown", "https://example.com/model", "qwen3.5:9b; rm -rf"):
             with self.subTest(value=value), self.assertRaisesRegex(
-                ValueError, r"^Jarvis downloads only models from its catalog\.$"
+                ValueError, r"^Iris downloads only models from its catalog\.$"
             ):
                 downloads.start(value, confirmed=True)
         for confirmed in (False, 1, "yes"):

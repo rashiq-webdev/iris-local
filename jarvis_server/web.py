@@ -11,6 +11,7 @@ from jarvis_core import state
 from starlette.responses import JSONResponse
 from starlette.responses import Response
 import voice_call_server as srv
+from jarvis_core.branding import ASSISTANT_NAME
 
 _long_polls = None
 
@@ -96,12 +97,12 @@ def capability_refused(request, capability):
     who = caller(request)
     if who.unpaired:  # a device key that resolves to no paired device (removed, or never paired): refuse, never fall through
         state.audit("direct_action", "refused", {"action": capability, "channel": who.channel, "why": "unknown device"})
-        return JSONResponse({"error": "This device isn't paired with Jarvis any more."}, status_code=403)
+        return JSONResponse({"error": f"This device isn't paired with {ASSISTANT_NAME} any more."}, status_code=403)
     if who.device and not app_devices.allowed(who.device, capability):
         state.audit("direct_action", "refused", {"action": capability, "channel": who.channel, "device": who.device,
                                                   "why": "not granted"})
         return JSONResponse({"error": f"This device isn't allowed to: {app_devices.CAPABILITIES[capability].lower()}. "
-                                      "Change it in Jarvis Desktop > Devices."}, status_code=403)
+                                      f"Change it in {ASSISTANT_NAME} Desktop > Devices."}, status_code=403)
     return None
 
 
@@ -120,7 +121,7 @@ def needs(capability, handler):
     return guarded
 
 
-DEVICE_ONLY = ("Files and Privacy Mode work only from the paired Jarvis app or Jarvis Desktop on this PC (a browser "
+DEVICE_ONLY = (f"Files and Privacy Mode work only from the paired {ASSISTANT_NAME} app or {ASSISTANT_NAME} Desktop on this PC (a browser "
                "signed in with the PIN has no device permissions).")
 
 

@@ -2,6 +2,7 @@ package com.jarvis.local
 
 import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -11,239 +12,289 @@ import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.jarvis.local.SetupGuide.Step
+import com.jarvis.local.companion.ui.CompanionOverlayController
+import com.jarvis.local.companion.ui.CompanionSetupActivity
+import com.jarvis.local.companion.ui.OrbConfig
+import org.json.JSONObject
+import kotlin.concurrent.thread
 
-class SetupActivity : ComponentActivity() {
-    private var includeAddress = false
-    private val permissionStates = mutableStateOf<Map<Step, Boolean>>(emptyMap())
+/** Which of the setup's screens is open: the guided steps, the status (and recovery) list, or one step run alone. */
+internal enum class SetupMode { WIZARD, STATUS, FOCUS }
+
+/** What the setup screens need from the activity; the screens never touch Android directly. */
+internal interface SetupHost {
+    val state: SetupGuide.State
+    val facts: SetupGuide.Facts
+    val mode: SetupMode
+    val focus: Step?
+    val sdk: Int
+    val hasAddress: Boolean
+    val address: String
+    val pcState: SetupGuide.Pc
+
+    fun update(change: (SetupGuide.State) -> SetupGuide.State)
+    fun advance(step: Step, skipped: Boolean)
+    fun back(step: Step)
+    fun close()
+    fun skipAll()
+    fun setLanguage(tag: String)
+    fun saveAddress(text: String): Boolean
+    fun pair(code: String, onResult: (SetupPairing.Result) -> Unit)
+    fun checkPc(onResult: (Boolean) -> Unit)
+    fun continueWithoutPc()
+    fun requestRuntimePermission(step: Step)
+    fun openAndroidSettings(step: Step)
+    fun openCompanion()
+    fun openAsk()
+    fun openDownloadPage()
+    fun runPhoneAction(action: String): String?
+    fun fix(step: Step)
+    fun resume()
+    fun runAgain()
+    fun replayTour()
+}
+
+internal class SetupActivity : ComponentActivity(), SetupHost {
+    override var state by mutableStateOf(SetupGuide.State())
+    override var facts by mutableStateOf(SetupGuide.Facts(false, emptySet()))
+    override var mode by mutableStateOf(SetupMode.WIZARD)
+    override var focus by mutableStateOf<Step?>(null)
+    override val sdk get() = Build.VERSION.SDK_INT
+    override val hasAddress get() = Jarvis.hasAddress
+    override val address get() = Jarvis.base
+    override val pcState get() = SetupGuide.effectivePc(state, facts.paired)
+
+    private var addressVersion by mutableStateOf(0)  // bumps when the saved address changes, so screens re-read it
+    private var pendingPermission: Step? = null
+
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val step = pendingPermission ?: return@registerForActivityResult
+        pendingPermission = null
+        refreshFacts()
+        advance(step, skipped = !granted)
+    }
+
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(SetupStore.localized(newBase))
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Jarvis.appContext = applicationContext
-        includeAddress = savedInstanceState?.getBoolean("includeAddress") ?: !Jarvis.hasAddress
-        enableEdgeToEdge(  // dark app: light bar icons (2026-12-01)
+        state = SetupStore.load(this)
+        focus = (savedInstanceState?.getString("focus") ?: intent?.getStringExtra(EXTRA_FOCUS))
+            ?.let { name -> Step.entries.firstOrNull { it.name == name } }
+        mode = savedInstanceState?.getString("mode")?.let { name -> SetupMode.entries.firstOrNull { it.name == name } }
+            ?: when {
+                focus != null -> SetupMode.FOCUS
+                state.done -> SetupMode.STATUS
+                else -> SetupMode.WIZARD
+            }
+        refreshFacts()
+        enableEdgeToEdge(  // dark app: light bar icons
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
-        setContent {
-            SetupScreen(
-                SetupGuide.steps(Build.VERSION.SDK_INT, includeAddress),
-                permissionStates.value,
-                ::openSettings,
-                ::refreshPermissions,
-                ::finish,
-            )
-        }
+        setContent { JarvisTheme { SetupRoot(this, addressVersion) } }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        outState.putBoolean("includeAddress", includeAddress)
+        outState.putString("mode", mode.name)
+        outState.putString("focus", focus?.name)
     }
 
     override fun onResume() {
         super.onResume()
-        refreshPermissions()
+        refreshFacts()
     }
 
-    private fun refreshPermissions() {
-        permissionStates.value = buildMap {
-            for (step in SetupGuide.steps(Build.VERSION.SDK_INT)) when (step) {
-                Step.MICROPHONE -> put(step, hasPermission(Manifest.permission.RECORD_AUDIO))
-                Step.NOTIFICATIONS -> put(step, hasPermission(Manifest.permission.POST_NOTIFICATIONS))
-                Step.PHONE_NOTIFICATIONS_TO_PC -> put(step, JarvisNotifications.accessGranted(this@SetupActivity))
-                Step.PHONE_CONTROL -> put(step, phoneControlEnabled(this@SetupActivity))
-                Step.OVERLAY -> put(step, Settings.canDrawOverlays(this@SetupActivity))
-                Step.BACKGROUND -> put(step, getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName))
-                Step.PC_ADDRESS, Step.WELCOME, Step.DONE -> Unit
+    private fun refreshFacts() {
+        val granted = buildSet {
+            for (step in SetupGuide.PERMISSION_STEPS) if (isGranted(step)) add(step)
+        }
+        facts = SetupGuide.Facts(paired = Jarvis.deviceKey(this) != null, granted = granted)
+        // A pairing made elsewhere (the QR link opens the main window) counts here too.
+        if (facts.paired && state.pc != SetupGuide.Pc.PAIRED) update { SetupGuide.withPc(it, SetupGuide.Pc.PAIRED) }
+    }
+
+    private fun isGranted(step: Step): Boolean = when (step) {
+        Step.MICROPHONE -> hasPermission(Manifest.permission.RECORD_AUDIO)
+        Step.NOTIFICATIONS -> sdk < 33 || hasPermission(Manifest.permission.POST_NOTIFICATIONS)
+        Step.PC_NOTIFICATIONS -> JarvisNotifications.accessGranted(this)
+        Step.PHONE_CONTROL -> phoneControlEnabled(this)
+        Step.BACKGROUND -> getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+        Step.COMPANION -> Settings.canDrawOverlays(this) &&
+            try { OrbConfig.read(CompanionOverlayController.configFile(this)).enabled } catch (_: Exception) { false }
+        else -> false
+    }
+
+    private fun hasPermission(permission: String) =
+        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun steps(): List<Step> = SetupGuide.steps(sdk, state.goals, pcState, state.level)
+
+    // --- state ------------------------------------------------------------------------------------------------
+
+    override fun update(change: (SetupGuide.State) -> SetupGuide.State) {
+        state = change(state)
+        SetupStore.save(this, state)
+    }
+
+    override fun advance(step: Step, skipped: Boolean) {
+        if (mode == SetupMode.FOCUS) {
+            // One step run again from the status: record it, then go back to the status.
+            update { SetupGuide.mark(it, step, skipped) }
+            focus = null
+            mode = SetupMode.STATUS
+            refreshFacts()
+            return
+        }
+        val wasDone = state.done
+        update { SetupGuide.advance(it, step, skipped, steps()) }
+        if (state.done && !wasDone) finish()
+        else if (state.done && step == Step.READY) finish()
+    }
+
+    override fun back(step: Step) {
+        if (mode == SetupMode.FOCUS) {
+            focus = null
+            mode = SetupMode.STATUS
+        } else {
+            update { SetupGuide.back(it, step, steps()) }
+        }
+    }
+
+    override fun close() = finish()
+
+    override fun skipAll() {
+        update { SetupGuide.skipAll(it) }
+        finish()
+    }
+
+    override fun setLanguage(tag: String) {
+        if (tag == state.language) return
+        update { SetupGuide.withLanguage(it, tag) }
+        recreate()  // the screens are read again in the new language
+    }
+
+    // --- connection -------------------------------------------------------------------------------------------
+
+    override fun saveAddress(text: String): Boolean {
+        val normalized = PcAddress.normalize(text) ?: return false
+        Jarvis.setAddress(this, normalized)
+        addressVersion++
+        refreshFacts()
+        return true
+    }
+
+    override fun pair(code: String, onResult: (SetupPairing.Result) -> Unit) {
+        val pc = Jarvis.base
+        thread(name = "setup-pair") {
+            val result = SetupPairing.redeemCode(applicationContext, pc, code)
+            runOnUiThread {
+                if (result == SetupPairing.Result.PAIRED) {
+                    update { SetupGuide.withPc(it, SetupGuide.Pc.PAIRED) }
+                    refreshFacts()
+                }
+                onResult(result)
             }
         }
     }
 
-    private fun hasPermission(permission: String): Boolean =
-        checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+    override fun checkPc(onResult: (Boolean) -> Unit) {
+        thread(name = "setup-check") {
+            val answers = SetupPairing.pcAnswers(applicationContext)
+            runOnUiThread { onResult(answers) }
+        }
+    }
 
-    private fun openSettings(step: Step) {
-        val intent = when (step) {
-            Step.PHONE_NOTIFICATIONS_TO_PC -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-            Step.PHONE_CONTROL -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-            Step.OVERLAY -> Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.fromParts("package", packageName, null),
-            )
-            Step.BACKGROUND -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+    override fun continueWithoutPc() {
+        update { SetupGuide.withPc(it, SetupGuide.Pc.NONE) }
+        advance(Step.CONNECT, skipped = true)
+    }
+
+    // --- permissions and other screens ------------------------------------------------------------------------
+
+    override fun requestRuntimePermission(step: Step) {
+        val permission = when (step) {
+            Step.MICROPHONE -> Manifest.permission.RECORD_AUDIO
+            Step.NOTIFICATIONS -> Manifest.permission.POST_NOTIFICATIONS
             else -> return
         }
+        pendingPermission = step
+        permissionRequest.launch(permission)
+    }
+
+    override fun openAndroidSettings(step: Step) {
+        val intent = when (step) {
+            Step.PC_NOTIFICATIONS -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+            Step.PHONE_CONTROL -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+            Step.BACKGROUND -> Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            Step.COMPANION -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.fromParts("package", packageName, null))
+            else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
+        }
+        launch(intent)
+    }
+
+    override fun openCompanion() = launch(Intent(this, CompanionSetupActivity::class.java))
+
+    override fun openAsk() = launch(
+        Intent(this, AppShellActivity::class.java)
+            .putExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_TAB, "ai"),
+    )
+
+    override fun openDownloadPage() = launch(Intent(Intent.ACTION_VIEW, Uri.parse(SetupGuide.DOWNLOAD_URL)))
+
+    /** A direct phone action (no PC, no permission): the real answer is shown, never a made-up one. */
+    override fun runPhoneAction(action: String): String? =
+        try { PhoneActions(this) { false }.run(JSONObject().put("action", action)) } catch (_: Exception) { null }
+
+    private fun launch(intent: Intent) {
         try {
             startActivity(intent)
         } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "This settings screen is unavailable", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, getString(R.string.setup_open_settings), Toast.LENGTH_SHORT).show()
         }
     }
-}
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SetupScreen(
-    steps: List<Step>,
-    permissionStates: Map<Step, Boolean>,
-    openSettings: (Step) -> Unit,
-    refreshPermissions: () -> Unit,
-    finish: () -> Unit,
-) {
-    var step by rememberSaveable { mutableStateOf(steps.first()) }
-    var address by rememberSaveable { mutableStateOf(Jarvis.base) }
-    var addressError by rememberSaveable { mutableStateOf(false) }
-    val advance = { step = SetupGuide.next(step, steps) }
-    val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
-        refreshPermissions()
-        advance()
-    }
-    val context = LocalContext.current
+    // --- status and recovery ----------------------------------------------------------------------------------
 
-    // A step whose permission is already given just says so and moves on (seen on the owner's phone: the microphone
-    // step showed "Allowed" and still offered Allow / Not now).
-    val alreadyAllowed = permissionStates[step] == true
-    val primaryLabel = when {
-        step == Step.PC_ADDRESS -> "Save"
-        step == Step.WELCOME -> "Get started"
-        step == Step.DONE -> "Finish"
-        alreadyAllowed -> "Continue"
-        step == Step.MICROPHONE || step == Step.NOTIFICATIONS -> "Allow"
-        else -> "Open settings"
+    override fun fix(step: Step) {
+        focus = step
+        mode = SetupMode.FOCUS
     }
 
-    JarvisTheme {  // the redesign's look, like the rest of the app (2026-12-01)
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            topBar = {
-                TopAppBar(
-                    title = { Text("Set up this phone") },
-                    navigationIcon = {
-                        IconButton(onClick = finish) {
-                            Text(
-                                "←",
-                                modifier = Modifier.clearAndSetSemantics { contentDescription = "Back" },
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                        }
-                    },
-                )
-            },
-        ) { innerPadding ->
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
-                    .verticalScroll(rememberScrollState())
-                    .padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Text("Step ${steps.indexOf(step) + 1} of ${steps.size}")
-                Text(
-                    step.title,
-                    modifier = Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-                Text(step.explanation, style = MaterialTheme.typography.bodyLarge)
-                if (step == Step.PC_ADDRESS) {
-                    PcAddressField(address, addressError) {
-                        address = it
-                        addressError = false
-                    }
-                }
-                val allowed = permissionStates[step]
-                if (allowed != null) {
-                    Text(
-                        if (allowed) "✓ Already allowed" else "Not allowed yet",
-                        color = if (allowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-                Button(
-                    onClick = {
-                        when {
-                            step == Step.PC_ADDRESS -> {
-                                val normalized = PcAddress.normalize(address)
-                                if (normalized == null) {
-                                    addressError = true
-                                } else {
-                                    Jarvis.setAddress(context, normalized)
-                                    address = normalized
-                                    advance()
-                                }
-                            }
-                            alreadyAllowed -> advance()
-                            step == Step.WELCOME -> advance()
-                            step == Step.DONE -> finish()
-                            step == Step.MICROPHONE -> permissionRequest.launch(Manifest.permission.RECORD_AUDIO)
-                            step == Step.NOTIFICATIONS -> permissionRequest.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            else -> openSettings(step)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                ) { Text(primaryLabel) }
-                if (!alreadyAllowed && (step.optional || step == Step.MICROPHONE || step == Step.NOTIFICATIONS)) {
-                    TextButton(onClick = advance, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (step.optional) "Skip" else "Not now")
-                    }
-                }
-                if (step != steps.first()) {
-                    TextButton(onClick = { step = SetupGuide.previous(step, steps) }, modifier = Modifier.fillMaxWidth()) { Text("Back") }
-                }
-            }
+    override fun resume() {
+        focus = null
+        mode = SetupMode.WIZARD
+    }
+
+    override fun runAgain() {
+        update { SetupGuide.restart(it) }
+        focus = null
+        mode = SetupMode.WIZARD
+    }
+
+    override fun replayTour() = fix(Step.TOUR)
+
+    companion object {
+        const val EXTRA_FOCUS = "setup_focus"
+
+        /** Opens setup (or brings the open one forward) from anywhere in the app. */
+        fun launch(context: Context, focus: Step? = null) {
+            val intent = Intent(context, SetupActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+            if (focus != null) intent.putExtra(EXTRA_FOCUS, focus.name)
+            if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
         }
     }
-}
-
-@Composable
-internal fun PcAddressField(value: String, invalid: Boolean, onValueChange: (String) -> Unit) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        label = { Text("PC address") },
-        placeholder = { Text("your-pc.your-tailnet.ts.net") },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        singleLine = true,
-        isError = invalid,
-        supportingText = if (invalid) ({ Text("That isn't an https address ${Branding.ASSISTANT} can use.") }) else null,
-    )
 }

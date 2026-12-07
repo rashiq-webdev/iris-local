@@ -31,7 +31,7 @@
       },
       "keywords": ["iris", "jarvis", "what is", "about", "assistant", "overview", "introduction", "local ai"],
       "keywords_ta": ["என்றால் என்ன", "உதவியாளர்", "அறிமுகம்"],
-      "related_questions": ["What is IRIS?", "What does this app do?", "What is Jarvis?"],
+      "related_questions": ["What is IRIS?", "What does this app do?", "What is Iris?"],
       "related": ["gs.first-steps", "inst.what-happened-to-jarvis", "sec.where-data-lives"],
       "troubleshooting": [],
       "nav_actions": [{"action": "desktop.open_section", "params": {"section": "overview"}, "label": {"en": "Open Overview", "ta": "Overview-ஐத் திற"}}],

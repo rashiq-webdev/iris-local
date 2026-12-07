@@ -3,7 +3,7 @@
 After the user signs in once with the call PIN inside the app, the app asks for a device key (POST /app/register).
 Only a hash of the key is kept here (%LOCALAPPDATA%\\OpenJarvisLocal\\app-devices.json); the app stores the key in its
 private storage and sends it as X-Jarvis-Device. Keys last 180 days and can all be revoked at once
-(`jarvis-settings app-devices clear`, or "Forget app devices" in the HUD).
+(`iris-settings app-devices clear`, or "Forget app devices" in the HUD).
 
 Jarvis Connect (C1, 2026-11-27): each paired device also has a type, what it reports about itself (OS, model, battery),
 the owner's settings for it (name, trusted, preferred) and its own permission grants (CAPABILITIES). A device can do
@@ -26,6 +26,7 @@ import secrets
 import threading
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 FILE = state.ROOT / "app-devices.json"
 KEY_DAYS = 180
@@ -53,7 +54,7 @@ SEEN_EVERY = 300  # seconds between last_seen updates (a write per request would
 
 # What a paired device may be allowed to do (Jarvis Connect C1). The labels are shown in Jarvis Desktop > Devices.
 CAPABILITIES = {
-    "assistant": "Talk to Jarvis and answer its questions",
+    "assistant": f"Talk to {ASSISTANT_NAME} and answer its questions",
     "screen.view": "See the PC screen",
     "screen.input": "Control the PC with mouse and keyboard",
     "screen.secure": "See the PC's lock screen and Windows permission prompts (view only)",  # off by default

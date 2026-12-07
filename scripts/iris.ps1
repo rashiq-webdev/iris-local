@@ -1,0 +1,4 @@
+$python = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts/python.exe'
+if (-not (Test-Path -LiteralPath $python)) { throw 'Iris project environment is missing.' }
+& $python (Join-Path $PSScriptRoot '../assistant.py') @args
+exit $LASTEXITCODE

@@ -20,6 +20,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from . import state, strict_local
+from .branding import ASSISTANT_NAME
 
 MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/@+-]{0,127}$")
 # OpenRouter ids are "vendor/model" with an optional ":variant" (":free"), so any such id is accepted there.
@@ -247,7 +248,7 @@ class _Capped(httpx.SyncByteStream):
         for chunk in self._stream:
             total += len(chunk)
             if total > self._limit:
-                raise ResponseTooLarge("The response is larger than Jarvis accepts")
+                raise ResponseTooLarge(f"The response is larger than {ASSISTANT_NAME} accepts")
             yield chunk
 
     def close(self):
@@ -265,7 +266,7 @@ class SafeTransport(httpx.BaseTransport):
     def handle_request(self, request):
         url = request.url
         if url.scheme != "https" or url.host != self.host:
-            raise EndpointRefused("Jarvis only talks to the saved endpoint")
+            raise EndpointRefused(f"{ASSISTANT_NAME} only talks to the saved endpoint")
         addresses = resolve_public(self.host, url.port or 443, self.resolver)
         request.extensions = {**request.extensions, "sni_hostname": self.host}  # certificate is checked for the name
         last = None
@@ -279,7 +280,7 @@ class SafeTransport(httpx.BaseTransport):
             declared = response.headers.get("content-length", "")
             if declared.isdigit() and int(declared) > self.max_bytes:
                 response.close()
-                raise ResponseTooLarge("The response is larger than Jarvis accepts")
+                raise ResponseTooLarge(f"The response is larger than {ASSISTANT_NAME} accepts")
             return httpx.Response(response.status_code, headers=response.headers,
                                   stream=_Capped(response.stream, self.max_bytes), extensions=response.extensions)
         raise last
@@ -351,7 +352,7 @@ def make_compat_engine(provider_id, model, settings=None, *, transport=None, res
         def generate(self, messages, *, model, **kwargs):
             strict_local.guard("cloud_brain", provider_id)
             if state.paused():
-                raise RuntimeError("Jarvis is paused.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if not model_allowed(provider, model, settings):
                 raise RuntimeError("Cloud model is outside the allowlist.")
             kwargs.pop("think", None)

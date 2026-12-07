@@ -22,6 +22,7 @@ import zipfile
 
 from . import state
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 WORKSPACE = state.ROOT / "workspace"
 BACKUPS = state.ROOT / "file-backups"
@@ -66,7 +67,7 @@ def check_writable(path):
     for folder in protected_dirs():
         folder = Path(os.path.abspath(folder))
         if resolved == folder or folder in resolved.parents:
-            raise PermissionError("Jarvis does not modify its own program files or PowerShell profile folders")
+            raise PermissionError(f"{ASSISTANT_NAME} does not modify its own program files or PowerShell profile folders")
     return resolved
 
 
@@ -78,14 +79,14 @@ def check_contains_nothing_protected(path):
     for folder in protected_dirs():
         folder = Path(os.path.abspath(folder))
         if resolved in folder.parents:
-            raise PermissionError("That folder contains Jarvis's own program files or PowerShell profile folders")
+            raise PermissionError(f"That folder contains {ASSISTANT_NAME}'s own program files or PowerShell profile folders")
     return resolved
 
 
 def check_extension_change(source, destination):
     new = destination.suffix.casefold()
     if new in EXECUTABLE_EXTENSIONS and new != source.suffix.casefold():
-        raise PermissionError(f"Jarvis does not turn files into {new} files")
+        raise PermissionError(f"{ASSISTANT_NAME} does not turn files into {new} files")
 READ_LIMIT = 300_000
 CATEGORIES = {
     "Documents": {".pdf", ".doc", ".docx", ".txt", ".md", ".rtf", ".odt", ".xls", ".xlsx", ".csv", ".ppt", ".pptx"},
@@ -142,7 +143,7 @@ def resolve_path(path, *, must_exist=True):
     if not raw:
         raise ValueError("Provide a path")
     if raw.startswith(("\\\\", "//")) or re.match(r"^[\\/]{2}[?.]", raw):
-        raise ValueError("Network and device paths are outside Jarvis file access")
+        raise ValueError(f"Network and device paths are outside {ASSISTANT_NAME} file access")
     available = roots()
     head, _, rest = raw.replace("\\", "/").partition("/")
     if head.casefold() in available:
@@ -166,7 +167,7 @@ def resolve_path(path, *, must_exist=True):
     for part in resolved.relative_to(base).parts:
         current = current / part
         if _is_reparse(current):
-            raise PermissionError("Symbolic links and junctions are outside Jarvis file access")
+            raise PermissionError(f"Symbolic links and junctions are outside {ASSISTANT_NAME} file access")
     if must_exist and not resolved.exists():
         raise FileNotFoundError(f"Not found: {resolved}")
     return resolved
@@ -283,7 +284,7 @@ def _backup(target):
 def write_file(path, content, overwrite=False):
     target = check_writable(resolve_path(path, must_exist=False))
     if target.suffix.casefold() not in WRITE_EXTENSIONS:
-        raise ValueError("Jarvis writes plain text, Markdown, data and source files only")
+        raise ValueError(f"{ASSISTANT_NAME} writes plain text, Markdown, data and source files only")
     if len(content.encode("utf-8")) > 1_000_000:
         raise ValueError("Content is larger than 1 MB")
     backup = None
@@ -366,7 +367,7 @@ class _SHFILEOPSTRUCTW(ctypes.Structure):
 def recycle(path):
     target = check_writable(resolve_path(path))
     if target in roots().values():
-        raise PermissionError("Jarvis does not delete an approved root folder")
+        raise PermissionError(f"{ASSISTANT_NAME} does not delete an approved root folder")
     operation = _SHFILEOPSTRUCTW(wFunc=3, pFrom=str(target) + "\0", fFlags=0x40 | 0x10 | 0x4 | 0x400)
     if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(operation)) or operation.fAnyOperationsAborted:
         raise OSError("Windows did not move the item to the Recycle Bin")
@@ -603,7 +604,7 @@ def list_roots():
 
 PATH = {"type": "string", "maxLength": 400}
 TOOLS = [
-    ToolDef("approved_folders", "List folders Jarvis may access.", list_roots, groups=("files",)),
+    ToolDef("approved_folders", f"List folders {ASSISTANT_NAME} may access.", list_roots, groups=("files",)),
     ToolDef("search_files", "Find files by name, extension, text content, recent change or size.", search_files,
             {"folder": PATH, "name": {"type": "string", "maxLength": 120}, "extension": {"type": "string", "maxLength": 12},
              "contains": {"type": "string", "maxLength": 200},

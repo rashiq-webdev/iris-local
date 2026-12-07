@@ -158,7 +158,7 @@ export default function Overview({ client, status, onOpen }: {
           <span className="ov-chip">{status.mode} mode</span>
           {status.locked && <span className="ov-chip ov-paused">PC locked</span>}
         </div>
-        <button className="ov-stop" aria-label="Stop" title="Emergency stop" disabled={busy || status.paused}
+        <button className="ov-stop" data-tour="overview-stop" aria-label="Stop" title="Emergency stop" disabled={busy || status.paused}
                 onClick={async () => {
                   if (await confirmAsk(`Emergency stop: stop everything ${BRAND.assistant} is doing and pause it?`, {
                     title: "Emergency stop", action: "Stop everything", danger: true,
@@ -173,7 +173,7 @@ export default function Overview({ client, status, onOpen }: {
       </div>
 
       <section className="ov-prompt">
-        <button className="ov-ask" onClick={() => open("chat")} aria-label={`Ask ${BRAND.assistant}`}>
+        <button className="ov-ask" data-tour="overview-ask" onClick={() => open("chat")} aria-label={`Ask ${BRAND.assistant}`}>
           <JarvisCore />
           {/* Looks like the Stitch input; opens Chat, where the conversation happens (2026-12-01). */}
           <span className="ov-placeholder">Ask {BRAND.assistant} or type a command…</span>
@@ -184,7 +184,7 @@ export default function Overview({ client, status, onOpen }: {
             Enter <Icon path="M20 5v8H5m5-5-5 5 5 5" />
           </span>
         </button>
-        <div className="ov-shortcuts">
+        <div className="ov-shortcuts" data-tour="overview-quick">
           <h2>Quick actions</h2>
           <button onClick={() => open("devices")}>Pair a device</button>
           <button onClick={() => open("devices")}>Privacy Mode</button>

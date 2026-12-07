@@ -12,6 +12,7 @@ from jarvis_core import state
 from starlette.responses import JSONResponse
 import voice_call_server as srv
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 async def codex_send(request):
@@ -19,7 +20,7 @@ async def codex_send(request):
     if not web.authorized(request):
         return web.denied()
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     from jarvis_core import codex_status, sessions
 
     data = await web.json_body(request)
@@ -36,8 +37,8 @@ async def codex_send(request):
         else:
             helper = sessions.session_of_user(row.get("account"))
             if helper is None:
-                return JSONResponse({"error": f"Jarvis's helper isn't running in {row.get('account')}'s "
-                                              "account. Open 'Jarvis (shared)' there."}, status_code=409)
+                return JSONResponse({"error": f"{ASSISTANT_NAME}'s helper isn't running in {row.get('account')}'s "
+                                              "account. Open 'Iris (shared)' there."}, status_code=409)
             result = await anyio.to_thread.run_sync(
                 lambda: sessions.call("codex_send", {"thread": thread, "message": message}, timeout=100,
                                       session=helper))
@@ -110,7 +111,7 @@ async def claude_send(request):
     if not web.authorized(request):
         return web.denied()
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     from jarvis_core import tools_misc
 
     data = await web.json_body(request)
@@ -143,7 +144,7 @@ async def claude_start(request):
     if not web.authorized(request):
         return web.denied()
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     from jarvis_core import tools_misc
 
     data = await web.json_body(request)
@@ -157,6 +158,6 @@ async def claude_start(request):
         result = await anyio.to_thread.run_sync(lambda: tools_misc.claude_code_start(task, "jarvis"))
     except (LookupError, OSError, RuntimeError, ValueError) as error:
         return JSONResponse({"error": str(error)}, status_code=400)
-    srv.record_step("done" if result.get("ok") else "failed", "new Claude Code task (Jarvis project)",
+    srv.record_step("done" if result.get("ok") else "failed", f"new Claude Code task ({ASSISTANT_NAME} project)",
                 "" if result.get("ok") else result.get("error", "")[:160])
     return JSONResponse(result, status_code=200 if result.get("ok") else 400)

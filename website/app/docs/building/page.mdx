@@ -1,7 +1,7 @@
 # Build from source and contribute
 
-Jarvis's own code is licensed under Apache-2.0. The source is in the
-[public Jarvis repository](https://github.com/rashiq-webdev/jarvis).
+Iris's own code is licensed under Apache-2.0. The source is in the
+[public IRIS Local repository](https://github.com/rashiq-webdev/iris-local).
 
 You need Python 3.11, Node 22, Rust, the Android SDK and JDK 17.
 From the repository root, run `.\scripts\build-release.ps1` to build the Windows installer and Android APK.
@@ -14,7 +14,7 @@ Public release signing uses the maintainer's key.
 ```powershell
 python -m unittest discover -s tests          # Python tests
 python scripts/security_check.py              # secret scan, code rules, security tests
-cd desktop; npx tsc --noEmit; npx vitest run  # Jarvis Desktop
+cd desktop; npx tsc --noEmit; npx vitest run  # Iris Desktop
 cd ..
 cd android; .\gradlew.bat testDebugUnitTest   # Android
 ```
@@ -22,7 +22,7 @@ cd android; .\gradlew.bat testDebugUnitTest   # Android
 ## Ground rules
 
 - Consequential actions ask for approval through the permission broker.
-- Jarvis runs locally by default. Cloud brains are optional and off by default.
+- Iris runs locally by default. Cloud brains are optional and off by default.
 - A feature counts as working only after it ran on a real device.
 - Tests never touch real user data.
 - Run the release build's privacy check with the private list of personal values.

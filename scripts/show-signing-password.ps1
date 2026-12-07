@@ -1,6 +1,6 @@
 # Shows the Android release key's password once, so you can save it in your password manager (launch brief D4).
 # Run it yourself in your own terminal; nothing else prints it. Keep it with a backup of the key file
-# (Documents\Jarvis signing\jarvis-release.jks): losing either means existing users can never get app updates.
+# (Documents\Iris signing\jarvis-release.jks): losing either means existing users can never get app updates.
 #
 #   .\scripts\show-signing-password.ps1
 $ErrorActionPreference = 'Stop'
@@ -9,6 +9,6 @@ $repo = Split-Path -Parent $PSScriptRoot
 $code = "import sys; sys.path.insert(0, r'$repo'); from jarvis_core import secret_store; print(secret_store.get_secret('android-signing') or '')"
 $password = & $python -c $code
 if (-not $password) { throw 'No Android signing password is stored (python scripts\android_signing.py create).' }
-Write-Host "Key file: $([Environment]::GetFolderPath('MyDocuments'))\Jarvis signing\jarvis-release.jks (alias jarvis)"
+Write-Host "Key file: $([Environment]::GetFolderPath('MyDocuments'))\Iris signing\jarvis-release.jks (alias jarvis)"
 Write-Host "Password: $password"
 Write-Host 'Save both in your password manager now, then clear this window (cls).'

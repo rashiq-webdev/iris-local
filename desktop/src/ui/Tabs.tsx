@@ -3,6 +3,9 @@ import type { KeyboardEvent, ReactNode } from "react";
 
 interface Tab { id: string; label: string }
 
+/** A request from Help to show one tab of a view (the id must be one the view really has). */
+export interface TabRequest { tab: string; nonce: number }
+
 interface TabsProps {
   tabs: Tab[];
   active: string;

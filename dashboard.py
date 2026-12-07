@@ -26,12 +26,16 @@ import pystray
 import assistant
 from jarvis_core import state
 from ollama_runtime import managed_server
+from jarvis_core.branding import ASSISTANT_NAME
 
 HERE = Path(__file__).resolve().parent
 SERVER = HERE / "voice_call_server.py"
-# Jarvis Desktop: the per-user install (NSIS puts it in %LOCALAPPDATA%\Jarvis), else this checkout's own build.
-DESKTOP_APP = [Path(os.environ.get("LOCALAPPDATA", "")) / "Jarvis" / "jarvis-desktop.exe",
-               HERE / "desktop" / "src-tauri" / "target" / "release" / "jarvis-desktop.exe"]
+# Iris Desktop: the per-user install (NSIS puts it in %LOCALAPPDATA%\Iris; before the 2026-12 rename it was
+# %LOCALAPPDATA%\Jarvis\jarvis-desktop.exe, kept as a fallback), else this checkout's own build.
+_LOCAL = Path(os.environ.get("LOCALAPPDATA", ""))
+RELEASE = HERE / "desktop" / "src-tauri" / "target" / "release"
+DESKTOP_APP = [_LOCAL / "Iris" / "iris-desktop.exe", _LOCAL / "Jarvis" / "jarvis-desktop.exe",
+               RELEASE / "iris-desktop.exe", RELEASE / "jarvis-desktop.exe"]
 DESKTOP_INSTALLER = HERE / "desktop" / "src-tauri" / "target" / "release" / "bundle" / "nsis"
 BASE = "http://127.0.0.1:8765"
 TOKEN = state.ROOT / "local-hud-token"
@@ -63,7 +67,7 @@ def ensure_server():
         if server_up():
             return
         time.sleep(0.5)
-    raise RuntimeError("The Jarvis HUD server did not start on 127.0.0.1:8765")
+    raise RuntimeError(f"The {ASSISTANT_NAME} HUD server did not start on 127.0.0.1:8765")
 
 
 def new_token():
@@ -81,7 +85,7 @@ class Desktop:
         self.smoke_result = None
         self.quitting = False
         self.window = webview.create_window(
-            "Jarvis", f"{BASE}/local-login?token={new_token()}", width=1440, height=920, min_size=(960, 640),
+            ASSISTANT_NAME, f"{BASE}/local-login?token={new_token()}", width=1440, height=920, min_size=(960, 640),
             background_color="#02060d", text_select=True)
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self.on_loaded
@@ -150,17 +154,17 @@ class Desktop:
             path.touch() if flag else path.unlink(missing_ok=True)
 
         menu = pystray.Menu(
-            pystray.MenuItem("Open Jarvis", lambda: self.show(), default=True),
-            pystray.MenuItem("Jarvis Desktop (settings, tasks, memory)", lambda: desktop_app()),
+            pystray.MenuItem(f"Open {ASSISTANT_NAME}", lambda: self.show(), default=True),
+            pystray.MenuItem(f"{ASSISTANT_NAME} Desktop (settings, tasks, memory)", lambda: desktop_app()),
             pystray.Menu.SEPARATOR,
             pystray.MenuItem("Enable microphone", lambda: mute(False)),
             pystray.MenuItem("Disable microphone", lambda: mute(True)),
             pystray.MenuItem("Pause assistant (emergency stop)", lambda: assistant.emergency_stop()),
             pystray.MenuItem("Resume assistant", lambda: state.resume()),
             pystray.Menu.SEPARATOR,
-            pystray.MenuItem("Exit Jarvis", lambda: self.quit()),
+            pystray.MenuItem(f"Exit {ASSISTANT_NAME}", lambda: self.quit()),
         )
-        tray = pystray.Icon("local-jarvis", icon, "Jarvis", menu)
+        tray = pystray.Icon("local-jarvis", icon, ASSISTANT_NAME, menu)
         tray.run_detached()
         return tray
 
@@ -196,7 +200,7 @@ class Desktop:
 
 
 def bring_to_front():
-    """Restore and focus the open Jarvis HUD window (it may be minimized or hidden in the tray)."""
+    """Restore and focus the open Iris HUD window (it may be minimized or hidden in the tray)."""
     try:
         import win32con
         import win32gui
@@ -205,7 +209,7 @@ def bring_to_front():
     found = []
 
     def match(handle, _):
-        if win32gui.GetWindowText(handle) == "Jarvis" and win32gui.GetClassName(handle).startswith("WindowsForms"):
+        if win32gui.GetWindowText(handle) == ASSISTANT_NAME and win32gui.GetClassName(handle).startswith("WindowsForms"):
             found.append(handle)
 
     win32gui.EnumWindows(match, None)
@@ -235,7 +239,7 @@ def main():
             except OSError as error:
                 if bring_to_front():  # launched again (desktop icon): show the window that's already open
                     return 0
-                raise RuntimeError("Jarvis is already open. Use the tray icon to show it.") from error
+                raise RuntimeError(f"{ASSISTANT_NAME} is already open. Use the tray icon to show it.") from error
             with managed_server():
                 ensure_server()
                 code = Desktop(smoke=args.smoke).run()
@@ -244,7 +248,7 @@ def main():
                           else "Desktop HUD smoke test failed.")
                 return code
     except (OSError, RuntimeError) as error:
-        print(f"Jarvis dashboard error: {error}", file=sys.stderr)
+        print(f"{ASSISTANT_NAME} dashboard error: {error}", file=sys.stderr)
         return 1
 
 

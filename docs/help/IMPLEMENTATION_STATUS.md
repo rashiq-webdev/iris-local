@@ -17,3 +17,19 @@ Base commit `4864226`, 2026-12-07.
 | Tests | Not written | see `TEST_PLAN.md` |
 
 No behaviour changed in P0. Planned order: P4 builds the KB tooling and search, P5 writes content, P6 releases.
+
+
+## Update, branch `iris-help-complete` (2026-12-07)
+
+| Gap from the previous lane | Now |
+|---|---|
+| Guided tours | Done: 4 tours (Overview, First conversation, Phone pairing, Privacy Mode) as validated KB data; in-app coach marks (`desktop/src/ui/Tour.tsx`), keyboard reachable, Esc pauses, Skip ends, resume from Help; anchors only from a fixed registry |
+| Export support report | Done: preview then save to a local file, allow-listed fields and sanitised error codes, never sent |
+| Run quick check in the Help panel | Done: explicit click, preview first, then the checks run on the previewed values |
+| Inner-tab navigation | Done for AI Hub, Settings and My devices via a `requestedTab` prop that only accepts the view's own tab ids |
+| Tamil UI strings | Drafted, **not reviewed**: `docs/help/TAMIL_GLOSSARY.md`, visible notice in Tamil mode, flags stay false |
+| Light-theme contrast | Fixed and tested (`tests/test_theme_contrast.py`); accent `#22D3EE` as fill with dark ink |
+
+Limits: the support report's error codes come only from failed model downloads (the app keeps no wider error log); the tours
+cover desktop screens only; tour anchors that are not on screen (for example the Privacy Mode switch on a PC where it is
+unsupported) show the step without a highlight.

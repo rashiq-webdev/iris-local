@@ -3,9 +3,9 @@
 Built-in skills live in the repo (jarvis_skills/). Skills the user adds are installed into
 %LOCALAPPDATA%\\OpenJarvisLocal\\skills\\<name>\\SKILL.md:
 
-    jarvis-settings skills list
-    jarvis-settings skills install C:\\path\\to\\my-skill          # a folder with SKILL.md, or the file itself
-    jarvis-settings skills uninstall my-skill
+    iris-settings skills list
+    iris-settings skills install C:\\path\\to\\my-skill          # a folder with SKILL.md, or the file itself
+    iris-settings skills uninstall my-skill
 
 A skill file's front matter may add:
     version: 1.2.0                 (shown, and a reinstall says what changes)
@@ -25,6 +25,7 @@ import shutil
 
 from . import skills as skill_files
 from . import state
+from .branding import ASSISTANT_NAME
 
 JARVIS_VERSION = (2, 0, 0)
 RISK_ORDER = ("read", "routine", "consequential", "advanced")
@@ -102,7 +103,7 @@ def review(source):
         risk = tool.risk if isinstance(tool.risk, str) else "consequential"  # computed per call: assume the worst
         tools.append({"name": name, "risk": risk})
     if not compatible(meta.get("requires")):
-        problems.append(f"needs {meta.get('requires')}; this is Jarvis {'.'.join(map(str, JARVIS_VERSION))}")
+        problems.append(f"needs {meta.get('requires')}; this is {ASSISTANT_NAME} {'.'.join(map(str, JARVIS_VERSION))}")
     if skill.name in {s.name for s in skill_files.load_all(installed=False)[0]}:
         problems.append(f"'{skill.name}' is a built-in skill name")
     highest = max((RISK_ORDER.index(tool["risk"]) for tool in tools), default=0)

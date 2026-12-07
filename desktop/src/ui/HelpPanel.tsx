@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ask, sendFeedback, type AskResult, type HelpClient } from "../helpApi";
-import { rephraseChoice, savedLang, saveRephrase, WORDS } from "../help";
+import { rephraseChoice, savedLang, saveRephrase, TAMIL_UI_REVIEWED, WORDS } from "../help";
 import { ActionButtons } from "./HelpActions";
+import QuickCheck from "./HelpQuickCheck";
 import { SECTIONS, type Section } from "../nav";
 import "../views/Help.css";
 
@@ -9,7 +10,7 @@ interface Turn { id: number; question: string; result?: AskResult; error?: strin
 
 /** The floating Help AI panel: ordinary in-app DOM (no overlay permission, no extra window). Ctrl+/ toggles it. */
 export default function HelpPanel({ client, section, onNavigate, onOpenArticle, onOpenCenter }: {
-  client: HelpClient; section: Section; onNavigate: (section: Section) => void;
+  client: HelpClient; section: Section; onNavigate: (section: Section, tab?: string) => void;
   onOpenArticle: (id: string) => void; onOpenCenter: () => void;
 }) {
   const [state, setState] = useState<"closed" | "open" | "min">("closed");
@@ -87,6 +88,7 @@ export default function HelpPanel({ client, section, onNavigate, onOpenArticle, 
         <button type="button" className="icon-button" aria-label={words.minimize} onClick={() => setState("min")}>–</button>
         <button type="button" className="icon-button" aria-label={words.close} onClick={close}>×</button>
       </header>
+      {lang === "ta" && !TAMIL_UI_REVIEWED && <p className="help-note small" role="note">{words.uiNotReviewed}</p>}
       <div className="help-log" role="log" aria-live="polite" aria-label="Conversation">
         {turns.length === 0 && <p className="muted small">{words.askPlaceholder}</p>}
         {turns.map((turn) => (
@@ -108,7 +110,7 @@ export default function HelpPanel({ client, section, onNavigate, onOpenArticle, 
                 {turn.result.sources.length > 0 && (
                   <p className="small muted">{words.sources}: {turn.result.sources.map((s) => s.title).join("; ")}</p>
                 )}
-                <ActionButtons actions={turn.result.actions} onNavigate={(target) => { onNavigate(target); setState("min"); }} />
+                <ActionButtons actions={turn.result.actions} onNavigate={(target, tab) => { if (tab) onNavigate(target, tab); else onNavigate(target); setState("min"); }} />
                 <div className="help-feedback">
                   {turn.rated ? <span className="muted small">{words.thanks}</span> : (
                     <>
@@ -123,6 +125,8 @@ export default function HelpPanel({ client, section, onNavigate, onOpenArticle, 
           </div>
         ))}
       </div>
+      <QuickCheck client={client} words={words} onNavigate={(target, tab) => { onNavigate(target, tab); setState("min"); }}
+                  onOpenArticle={(id) => { onOpenArticle(id); setState("min"); }} />
       <form onSubmit={(event) => void submit(event)}>
         <input ref={input} value={text} maxLength={400} aria-label={words.askPlaceholder} placeholder={words.askPlaceholder}
                onChange={(event) => setText(event.target.value)} />

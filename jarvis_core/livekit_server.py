@@ -18,6 +18,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from . import livekit_tokens, permissions, power, state
+from .branding import ASSISTANT_NAME
 
 
 def enabled():
@@ -270,7 +271,7 @@ def create_session(config, identity, phone):
         with _rooms_lock:
             _rooms.pop(room, None)
         _close_room(config, room)
-        raise RuntimeError("LiveKit could not dispatch the Jarvis Live agent.")
+        raise RuntimeError(f"LiveKit could not dispatch the {ASSISTANT_NAME} Live agent.")
     token = livekit_tokens.room_token(config.key, config.secret, room, identity, "Phone" if phone else "Desktop")
     address = config.address if phone else "127.0.0.1"
     return {"url": f"ws://{address}:7880", "token": token}
@@ -455,7 +456,7 @@ class Supervisor:
     def agent_status(self):
         """Return the voice environment setup message when setup is required."""
         if enabled() and not self._agent_python().is_file():
-            return "Jarvis Live needs its voice environment"
+            return f"{ASSISTANT_NAME} Live needs its voice environment"
         return None
 
     def _publish(self, config):

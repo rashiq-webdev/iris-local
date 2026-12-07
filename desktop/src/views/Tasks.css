@@ -59,7 +59,7 @@
 }
 
 .tasks-total::before,
-.tasks-dot[data-state="running"] { color: var(--accent); }
+.tasks-dot[data-state="running"] { color: var(--accent-text); }
 .tasks-waiting,
 .tasks-dot[data-state="waiting_approval"] { color: var(--warn); }
 .tasks-dot[data-state="failed"] { color: var(--danger); }
@@ -180,7 +180,7 @@
 .tasks-icon { width: 1.1rem; height: 1.1rem; flex: none; }
 .tasks-name .tasks-icon { margin-top: 0.1rem; color: var(--muted); }
 .tasks-row[data-selected="true"] .tasks-icon,
-.tasks-inspector-head h2 .tasks-icon { color: var(--accent); }
+.tasks-inspector-head h2 .tasks-icon { color: var(--accent-text); }
 
 .tasks-status {
   display: inline-flex;

@@ -12,6 +12,7 @@ from starlette.websockets import WebSocketDisconnect
 from jarvis_core import app_devices, audio_endpoints, audio_stream, permissions, privacy_mode, sessions, state
 from jarvis_server import web
 import voice_call_server as srv
+from jarvis_core.branding import ASSISTANT_NAME
 
 _listener = threading.Lock()
 GRANT = "This phone doesn't have the microphone permission."
@@ -29,9 +30,9 @@ WORKER_EXIT = {
 
 def _environment(settings):
     if state.paused():
-        return "Jarvis is paused."
+        return f"{ASSISTANT_NAME} is paused."
     if settings.get("mode") == "safe":
-        return "Jarvis is in safe mode."
+        return f"{ASSISTANT_NAME} is in safe mode."
     if sessions.active_session() != sessions.own_session() or srv.pc_locked() is not False:
         return "Unlock and sign in to this Windows session first."
     # The validated C4 journal is set before display detachment, including during startup.
@@ -60,7 +61,7 @@ async def mic_settings(request):
     if refused:
         return JSONResponse({"error": refused[0]}, status_code=refused[1])
     if who.channel != "desktop" or not who.this_pc or who.device:
-        return JSONResponse({"error": "Use Jarvis Desktop on this PC."}, status_code=403)
+        return JSONResponse({"error": f"Use {ASSISTANT_NAME} Desktop on this PC."}, status_code=403)
     if reading:
         settings = await asyncio.to_thread(state.load_settings)
         return JSONResponse({"enabled": settings.get("connect_pc_mic") is True},

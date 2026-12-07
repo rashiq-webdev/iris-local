@@ -19,6 +19,7 @@ from typing import NamedTuple
 import httpx
 
 from . import model_catalog, models, state
+from .branding import ASSISTANT_NAME
 
 FILE_NAME = "model_benchmarks.json"
 NUM_CTX = 4096
@@ -372,7 +373,7 @@ def _stop_check(cancel):
     if cancel is not None and (cancel.is_set() if hasattr(cancel, "is_set") else cancel()):
         raise RuntimeError("Benchmark cancelled.")
     if state.paused():
-        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
 
 
 class _Session:
@@ -417,7 +418,7 @@ def _session(model_id):
         raise RuntimeError("A model test is already running.")
     try:
         if state.paused():
-            raise RuntimeError("Jarvis is paused. Tap Resume first.")
+            raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
         with _client() as client:
             installed = _installed(client)
             if tag not in installed:

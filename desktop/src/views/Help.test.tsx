@@ -55,7 +55,7 @@ it("opens an article with only verified, known-screen buttons, and simple mode h
   expect(screen.queryByText("Longer explanation.")).toBeNull();
   expect(screen.queryByRole("button", { name: "Open nowhere" })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Open My devices" }));
-  expect(onNavigate).toHaveBeenCalledWith("devices");
+  expect(onNavigate).toHaveBeenCalledWith("devices", "pair");
   fireEvent.click(screen.getByRole("button", { name: "Advanced" }));
   expect(screen.getByText("Longer explanation.")).toBeTruthy();
   expect(screen.getByText("HTTP_401")).toBeTruthy();
@@ -67,7 +67,8 @@ it("switches to Tamil, shows the review notice and remembers the choice", async 
   await screen.findByRole("heading", { name: "Pair your phone", level: 2 });
   fireEvent.click(screen.getByRole("button", { name: "தமிழ்" }));
   expect(await screen.findByRole("heading", { name: "தமிழ் தலைப்பு", level: 2 })).toBeTruthy();
-  expect(screen.getByText(/தாய்மொழிப் பேச்சாளர்/)).toBeTruthy();
+  expect(screen.getAllByText(/தாய்மொழிப் பேச்சாளர்/).length).toBeGreaterThanOrEqual(2); // article note and the interface notice
+  expect(screen.getByTestId("tamil-ui-notice")).toBeTruthy();
   expect(window.localStorage.getItem("help.lang")).toBe('"ta"');
   expect(screen.getByText("உதவி மையம்")).toBeTruthy();
 });
@@ -104,7 +105,7 @@ it("reads no PC status until the click, previews it first, then runs the guide o
   expect(calls.find((c) => c.path.includes("troubleshoot/run"))?.body).toEqual({ flow_id: "pairing_failed", snapshot: { free_memory_gb: 8 } });
   expect(screen.getByText("Restart the app.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Open My devices" }));
-  expect(onNavigate).toHaveBeenCalledWith("devices");
+  expect(onNavigate).toHaveBeenCalledWith("devices", "pair");
 });
 
 it("cancelling the preview shares and runs nothing", async () => {

@@ -1,0 +1,83 @@
+{
+  "schema_version": 1,
+  "tours": [
+    {
+      "id": "dashboard",
+      "title": {"en": "Tour of the Overview screen", "ta": "மேலோட்டத் திரை சுற்றுலா"},
+      "summary": {"en": "See where to ask {assistant}, find quick actions and stop everything.", "ta": "{assistant}-இடம் எங்கே கேட்பது, விரைவு செயல்கள், அனைத்தையும் நிறுத்துவது எங்கே என்று பாருங்கள்."},
+      "article_id": "gs.first-steps",
+      "tamil_reviewed": false,
+      "steps": [
+        {"anchor": "nav-overview", "screen": "overview", "tab": null,
+         "title": {"en": "Overview is your home screen", "ta": "மேலோட்டம் உங்கள் முகப்புத் திரை"},
+         "body": {"en": "Pick Overview in the sidebar any time to see what {assistant} is doing.", "ta": "{assistant} என்ன செய்கிறது என்று பார்க்க, பக்கப்பட்டியில் மேலோட்டத்தை எப்போது வேண்டுமானாலும் தேர்ந்தெடுங்கள்."}},
+        {"anchor": "overview-ask", "screen": "overview", "tab": null,
+         "title": {"en": "Ask {assistant}", "ta": "{assistant}-இடம் கேளுங்கள்"},
+         "body": {"en": "This opens Chat so you can type or speak a request.", "ta": "இது அரட்டையைத் திறக்கும்; கோரிக்கையை தட்டச்சு செய்யலாம் அல்லது பேசலாம்."}},
+        {"anchor": "overview-quick", "screen": "overview", "tab": null,
+         "title": {"en": "Quick actions", "ta": "விரைவு செயல்கள்"},
+         "body": {"en": "Shortcuts for pairing a device, Privacy Mode, sending a file and search.", "ta": "சாதனத்தை இணைக்க, தனியுரிமைப் பயன்முறை, கோப்பு அனுப்ப, தேடலுக்கான குறுக்குவழிகள்."}},
+        {"anchor": "overview-stop", "screen": "overview", "tab": null,
+         "title": {"en": "Emergency stop", "ta": "அவசர நிறுத்தம்"},
+         "body": {"en": "Stops everything {assistant} is doing and pauses it. It asks you to confirm first.", "ta": "{assistant} செய்யும் அனைத்தையும் நிறுத்தி இடைநிறுத்தும். முதலில் உங்கள் உறுதிப்படுத்தலைக் கேட்கும்."}}
+      ]
+    },
+    {
+      "id": "first-conversation",
+      "title": {"en": "Your first conversation", "ta": "உங்கள் முதல் உரையாடல்"},
+      "summary": {"en": "Type or speak to {assistant} and send your first message.", "ta": "{assistant}-இடம் தட்டச்சு செய்தோ பேசியோ முதல் செய்தியை அனுப்புங்கள்."},
+      "article_id": "gs.first-steps",
+      "tamil_reviewed": false,
+      "steps": [
+        {"anchor": "nav-chat", "screen": "chat", "tab": null,
+         "title": {"en": "Open Chat", "ta": "அரட்டையைத் திறக்கவும்"},
+         "body": {"en": "Chat is where you talk to {assistant}.", "ta": "{assistant}-உடன் பேசும் இடம் அரட்டை."}},
+        {"anchor": "chat-input", "screen": "chat", "tab": null,
+         "title": {"en": "Type your message", "ta": "செய்தியை தட்டச்சு செய்யவும்"},
+         "body": {"en": "Write what you want here. Enter sends, Shift+Enter starts a new line.", "ta": "உங்களுக்கு வேண்டியதை இங்கே எழுதுங்கள். Enter அனுப்பும், Shift+Enter புதிய வரியைத் தொடங்கும்."}},
+        {"anchor": "chat-mic", "screen": "chat", "tab": null,
+         "title": {"en": "Or talk", "ta": "அல்லது பேசுங்கள்"},
+         "body": {"en": "Press the microphone, speak, then press it again to send.", "ta": "மைக்ரோஃபோனை அழுத்தி பேசுங்கள்; அனுப்ப மீண்டும் அழுத்துங்கள்."}},
+        {"anchor": "chat-send", "screen": "chat", "tab": null,
+         "title": {"en": "Send", "ta": "அனுப்பு"},
+         "body": {"en": "Press Send. {assistant} asks you before it does anything risky.", "ta": "அனுப்பு என்பதை அழுத்துங்கள். ஆபத்தான எதையும் செய்யும் முன் {assistant} உங்களிடம் கேட்கும்."}}
+      ]
+    },
+    {
+      "id": "phone-pairing",
+      "title": {"en": "Pair your phone", "ta": "உங்கள் தொலைபேசியை இணைக்கவும்"},
+      "summary": {"en": "Give your phone its own key so it can work with this PC.", "ta": "இந்த PC-யுடன் வேலை செய்ய உங்கள் தொலைபேசிக்கு தனிப்பட்ட விசையை வழங்குங்கள்."},
+      "article_id": "con.pair-phone",
+      "tamil_reviewed": false,
+      "steps": [
+        {"anchor": "nav-devices", "screen": "devices", "tab": "pair",
+         "title": {"en": "Open My devices", "ta": "எனது சாதனங்களைத் திறக்கவும்"},
+         "body": {"en": "Phones and tablets are managed here.", "ta": "தொலைபேசிகள், டேப்லெட்டுகள் இங்கே நிர்வகிக்கப்படுகின்றன."}},
+        {"anchor": "devices-pair", "screen": "devices", "tab": "pair",
+         "title": {"en": "Start pairing", "ta": "இணைப்பைத் தொடங்கவும்"},
+         "body": {"en": "Press Pair a new device. A one-time code and QR appear; scan or type it in the phone app. Only pair devices you own.", "ta": "புதிய சாதனத்தை இணை என்பதை அழுத்துங்கள். ஒருமுறை குறியீடும் QR-உம் தோன்றும்; தொலைபேசி செயலியில் ஸ்கேன் செய்யுங்கள் அல்லது உள்ளிடுங்கள். உங்களுக்குச் சொந்தமான சாதனங்களை மட்டும் இணையுங்கள்."}},
+        {"anchor": null, "screen": "devices", "tab": "pair",
+         "title": {"en": "Choose what it may do", "ta": "அது என்ன செய்யலாம் என்பதைத் தேர்ந்தெடுக்கவும்"},
+         "body": {"en": "After pairing, open the Devices tab to choose what the new device is allowed to do.", "ta": "இணைத்த பிறகு, புதிய சாதனம் என்ன செய்யலாம் என்பதைத் தேர்ந்தெடுக்க சாதனங்கள் தாவலைத் திறக்கவும்."}}
+      ]
+    },
+    {
+      "id": "privacy-mode",
+      "title": {"en": "Privacy Mode", "ta": "தனியுரிமைப் பயன்முறை"},
+      "summary": {"en": "Hide this PC's screens while you work from a paired device.", "ta": "இணைக்கப்பட்ட சாதனத்திலிருந்து வேலை செய்யும்போது இந்த PC-யின் திரைகளை மறைக்கவும்."},
+      "article_id": "rd.privacy-mode",
+      "tamil_reviewed": false,
+      "steps": [
+        {"anchor": "nav-devices", "screen": "devices", "tab": "privacy",
+         "title": {"en": "Open My devices", "ta": "எனது சாதனங்களைத் திறக்கவும்"},
+         "body": {"en": "Privacy Mode lives in My devices.", "ta": "தனியுரிமைப் பயன்முறை எனது சாதனங்களில் உள்ளது."}},
+        {"anchor": "devices-privacy", "screen": "devices", "tab": "privacy",
+         "title": {"en": "What it does", "ta": "இது என்ன செய்கிறது"},
+         "body": {"en": "Every screen of this PC goes dark while a paired phone or tablet keeps working. It needs the signed Virtual Display Driver.", "ta": "இணைக்கப்பட்ட தொலைபேசி அல்லது டேப்லெட் தொடர்ந்து வேலை செய்யும்போது இந்த PC-யின் அனைத்து திரைகளும் இருளாகும். கையொப்பமிட்ட Virtual Display Driver தேவை."}},
+        {"anchor": "devices-privacy-toggle", "screen": "devices", "tab": "privacy",
+         "title": {"en": "Turn it on or off", "ta": "இயக்கவும் அல்லது அணைக்கவும்"},
+         "body": {"en": "This switch asks you to confirm. Turning it off locks Windows. Win+P or signing in at the PC brings the screens back.", "ta": "இந்த சுவிட்ச் உறுதிப்படுத்தலைக் கேட்கும். அணைத்தால் Windows பூட்டப்படும். Win+P அல்லது PC-யில் உள்நுழைவது திரைகளை மீட்டெடுக்கும்."}}
+      ]
+    }
+  ]
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { FEATURES } from "./features";
 import Chip from "./components/Chip";
 import Screenshots from "./Screenshots";
+import { BRAND } from "./brand";
 
 const POINTS = [
   "Hardware-aware recommendations from your PC's graphics card, memory and disk.",
@@ -15,10 +16,10 @@ export default function Home() {
     <>
       <section className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div>
-          <p className="eyebrow">Windows · Android · open source</p>
-          <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">Your devices. Your intelligence. Your control.</h1>
+          <p className="eyebrow">{BRAND.product} · Windows · Android · open source</p>
+          <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{BRAND.tagline}</h1>
           <p className="mt-5 max-w-2xl text-lg text-muted">
-            An open-source, local-first AI assistant that connects your Windows PC and Android devices.
+            {BRAND.description} Meet {BRAND.assistant}, the assistant you talk to.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/download/#windows" className="btn btn-primary">Download for Windows</Link>
@@ -27,7 +28,7 @@ export default function Home() {
               Source code: with the public beta
             </span>
           </div>
-          <p className="mt-3 text-sm text-muted">Jarvis hasn&apos;t had a public release yet. The download page will list real, verified builds only.</p>
+          <p className="mt-3 text-sm text-muted">{BRAND.product} hasn&apos;t had a public release yet. The download page will list real, verified builds only.</p>
         </div>
 
         <div aria-hidden="true" className="flex items-end justify-center gap-4">

@@ -36,7 +36,7 @@ from jarvis_server import web
 
 BODY_LIMIT = 65536
 A = "assistant"
-OFF = "The Companion is off. Turn it on in Jarvis Desktop > Companion."
+OFF = f"The Companion is off. Turn it on in {ASSISTANT_NAME} Desktop > Companion."
 
 
 # ---------------------------------------------------------------- request plumbing
@@ -533,7 +533,7 @@ async def briefing_preview(request):
 
 # ---------------------------------------------------------------- handlers: this PC's dashboard
 def _need_pc(request):
-    return None if _is_pc(request) else _error("Only Jarvis Desktop on this PC can do this.", 403)
+    return None if _is_pc(request) else _error(f"Only {ASSISTANT_NAME} Desktop on this PC can do this.", 403)
 
 
 async def feature_get(request):

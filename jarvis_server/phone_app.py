@@ -148,7 +148,7 @@ async def outbox_download(request):
     if item is None:
         return JSONResponse({"error": "That download has expired. Send it again from the PC."}, status_code=404)
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused."}, status_code=409)
     if not app_devices.allowed(item["device"], "continuity"):
         return JSONResponse({"error": "That phone may no longer receive files."}, status_code=403)
     path = item["path"]
@@ -342,7 +342,7 @@ async def brain_relay(request):
         return JSONResponse({"type": "error", "error": {"type": "permission_error", "message": strict_local.SENTENCE},
                              "local_only_mode": True}, status_code=403)
     if state.paused():  # emergency stop wins (v2 M8)
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     import httpx
 
     from jarvis_core import runtime
@@ -411,7 +411,7 @@ async def wake_samples(request):
     if refused:
         return refused
     if state.paused():  # emergency stop wins (v2 M8)
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     import io
     import zipfile
 
@@ -490,7 +490,7 @@ async def app_google_key(request):
         strict_local.audit_block("phone_google_key", "gemini")
         return JSONResponse({"error": strict_local.SENTENCE, "local_only_mode": True}, status_code=403)
     if state.paused():  # emergency stop wins (v2 M8)
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     from jarvis_core.secret_store import get_secret
 
     key = get_secret("google")

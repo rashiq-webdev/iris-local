@@ -42,6 +42,24 @@ a transition period. That is out of scope here.
 
 ## 3. Versioning and idempotence
 
+> **As built in P2b (`jarvis_core/migrations.py`, tests `tests/test_migrations.py`).** The runner differs from the first
+> design below in three ways, all on purpose: (1) the version lives in its own file,
+> `<data folder>\migrations\schema.json`, not in `settings.json` as `brand_migration`, because settings are in SQLite and
+> the JSON file is only a mirror; (2) applied migrations are recorded by stable **id** (for example
+> `2026-12-companion-assistant-name`), with `schema_version` as their count, so M1 (onboarding) and M2 (wake phrases) can be
+> added by other branches without renumbering; (3) the backup (M0) is a timestamped folder of plain copies plus a manifest
+> of SHA-256 hashes under `<data folder>\migration-backups\`, made only when something exists to change, and it is
+> **reused** by the next run after a crash so the true "before" copy is never overwritten. Commands:
+> `jarvis-settings migrate status | run | restore <backup folder> | release <id>`. `restore` asks first, saves the current
+> state of the same files, writes only the files the manifest lists, deletes nothing, and HOLDS the rolled-back
+> migrations until `release` (otherwise the next start would redo them). A failed step is recorded in `schema.json`
+> (`last_error`) and the server starts anyway with the old data. Registered so far: `2026-12-companion-assistant-name`
+> (Companion `assistant_name` "Jarvis" becomes "Iris" unless the user chose a name; marker `state.brand.assistant_name`
+> = `migrated` or `user`). The phone keeps its own copy of the Companion settings (`CompanionPrefs.kt`, with the
+> default now `Branding.ASSISTANT`); a phone that saved the old default keeps showing it, and nothing on the PC reads the
+> stored name for anything but returning it to clients. The Android side is not migrated here. An update that carries the old
+> name in an export would also be treated as an explicit choice (marker `user`).
+
 - The server gets one integer `brand_migration` in `settings.json` (new key, default `0`). Today the settings file has
   no schema version (`jarvis_core/state.py` defaults dictionary), so this is the first.
 - Migration steps are functions `m1`, `m2`, ... in a new module `jarvis_core/branding_migrate.py`, applied in order at

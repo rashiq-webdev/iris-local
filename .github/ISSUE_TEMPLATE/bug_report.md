@@ -1,6 +1,6 @@
 ---
 name: Bug report
-about: Something in Jarvis doesn't work as it should
+about: Something in Iris doesn't work as it should
 labels: bug
 ---
 
@@ -14,7 +14,7 @@ labels: bug
 
 **Your setup**
 - Windows version:
-- Jarvis Desktop version (from the installer name, e.g. Jarvis_2.0.0_x64-setup.exe):
+- Iris Desktop version (from the installer name, e.g. Jarvis_2.0.0_x64-setup.exe):
 - Android phone model and version (if the phone is involved):
 - Local or cloud brain:
 

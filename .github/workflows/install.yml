@@ -34,7 +34,7 @@ jobs:
         run: |
           $payload = Join-Path $env:RUNNER_TEMP 'payload'
           & $env:INSTALL_PYTHON scripts/stage_payload.py $payload
-      - name: Install Jarvis with speech
+      - name: Install Iris with speech
         env:
           INSTALL_PYTHON: ${{ steps.python.outputs.python-path }}
         run: |

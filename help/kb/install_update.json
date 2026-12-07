@@ -173,7 +173,7 @@
       },
       "keywords": ["jarvis", "iris", "rename", "renamed", "new name", "what happened", "rebrand", "same app", "name change"],
       "keywords_ta": ["பெயர்", "மாற்றம்", "என்ன ஆனது"],
-      "related_questions": ["What happened to Jarvis?", "Why is it called IRIS now?", "Is IRIS the same as Jarvis?"],
+      "related_questions": ["What happened to Iris?", "Why is it called IRIS now?", "Is IRIS the same as Iris?"],
       "related": ["inst.migrate-to-iris", "voice.hey-iris", "gs.what-is-iris"],
       "troubleshooting": [],
       "nav_actions": [],

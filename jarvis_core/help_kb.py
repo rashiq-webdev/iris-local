@@ -19,6 +19,7 @@ from . import help_brand, help_registry
 SCHEMA_VERSION = 1
 KB_DIR = Path(__file__).resolve().parents[1] / "help" / "kb"
 MANIFEST = "manifest.json"
+TOURS_FILE = "tours.json"  # guided tours (jarvis_core/help_tours.py); not an article file
 
 CATEGORIES = ("getting-started", "ai-models", "connecting", "remote-desktop", "voice", "companion", "productivity",
               "privacy-security", "install-update", "troubleshooting")
@@ -154,6 +155,7 @@ class KnowledgeBase:
     version: str
     articles: dict = field(default_factory=dict)  # id -> Article, in file order
     manifest: dict = field(default_factory=dict)
+    tours: dict = field(default_factory=dict)  # id -> help_tours.Tour (help/kb/tours.json)
 
     def get(self, article_id):
         return self.articles.get(article_id)
@@ -418,9 +420,14 @@ def load_kb(directory=None, *, check_flows=True):
         manifest = _read_json(manifest_path)
         if not isinstance(manifest, dict):
             raise KBError([f"{MANIFEST}: must be an object"])
-    files = [_read_json(path) for path in sorted(folder.glob("*.json")) if path.name != MANIFEST]
+    files = [_read_json(path) for path in sorted(folder.glob("*.json")) if path.name not in (MANIFEST, TOURS_FILE)]
     flows = None
     if check_flows:
         from . import help_troubleshoot
         flows = set(help_troubleshoot.FLOW_IDS)
-    return build_kb(files, manifest, known_flows=flows)
+    kb = build_kb(files, manifest, known_flows=flows)
+    tours_path = folder / TOURS_FILE
+    if tours_path.is_file():
+        from . import help_tours
+        kb.tours = help_tours.build_tours(_read_json(tours_path), set(kb.articles))
+    return kb

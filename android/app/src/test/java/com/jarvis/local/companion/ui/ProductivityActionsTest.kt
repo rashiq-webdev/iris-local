@@ -73,7 +73,7 @@ class ProductivityActionsTest {
     @Test fun pcRefusalIsShownAsTheReasonItGave() {
         val r = run(ProductivityQueries.status, 403, """{"error":"This device isn't allowed to: assistant. Change it in Jarvis Desktop > Devices."}""", ProductivityParsers::claudeActivity)
         assertEquals("This device isn't allowed to: assistant. Change it in Jarvis Desktop > Devices.", r.message)
-        assertEquals("Jarvis is paused. Tap Resume first.", run(ProductivityQueries.addReminder("in 1 hour"), 409, """{"error":"Jarvis is paused. Tap Resume first."}""", ProductivityParsers::reminderAdded).message)
+        assertEquals("Iris is paused. Tap Resume first.", run(ProductivityQueries.addReminder("in 1 hour"), 409, """{"error":"Iris is paused. Tap Resume first."}""", ProductivityParsers::reminderAdded).message)
     }
 
     @Test fun refusalWithoutJsonOrWithHostileTextIsGenericOrBounded() {

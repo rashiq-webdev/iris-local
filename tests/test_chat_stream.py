@@ -149,7 +149,7 @@ class ChatStreamRouteTests(IsolatedState):
     def test_an_error_is_an_event_and_frees_the_lock(self):
         with mock.patch.object(self.server, "run_turn", side_effect=RuntimeError("boom")):
             response = self.desk.post("/api/v1/chat/stream", json={"text": "hello"}, headers=self.auth)
-        self.assertEqual(self.events(response), [{"type": "error", "error": "Jarvis error: boom"}])
+        self.assertEqual(self.events(response), [{"type": "error", "error": "Iris error: boom"}])
         self.assertFalse(self.server._turn_lock.locked())
 
     def test_bad_requests_and_a_busy_turn_are_refused(self):

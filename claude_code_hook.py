@@ -348,7 +348,7 @@ def permission_decision(event, choice):
         return {"behavior": "allow", "updatedPermissions": [entry]}
     if picked == "deny":
         note = str(choice.get("message", "")).strip()[:500]
-        return {"behavior": "deny", "message": "The user said no from their phone (Jarvis)."
+        return {"behavior": "deny", "message": "The user said no from their phone (Iris)."
                 + (f" They added: {note}" if note else "")}
     return None
 
@@ -367,7 +367,7 @@ def tool_answer(event, choice, kind):
     if choice.get("choice") == "keep":
         note = str(choice.get("message", "")).strip()[:1000]
         return {"hookEventName": "PreToolUse", "permissionDecision": "deny",
-                "permissionDecisionReason": "The user chose 'No, keep planning' on their phone (Jarvis)."
+                "permissionDecisionReason": "The user chose 'No, keep planning' on their phone (Iris)."
                 + (f" Their feedback: {note}" if note else " Keep planning and ask what to change.")}
     return None
 
@@ -430,7 +430,7 @@ def main():
                 # Official Stop-hook control: Claude does not stop and continues with this instruction.
                 update({**event, "hook_event_name": "UserPromptSubmit", "prompt": message})
                 emit({"decision": "block",
-                      "reason": "New message from the user, sent from their phone through Jarvis "
+                      "reason": "New message from the user, sent from their phone through Iris "
                                 f"(they approved sending it):\n\n{message}"})
                 return 0
         update(event)

@@ -27,6 +27,7 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import state, strict_local
+from .branding import ASSISTANT_NAME
 
 
 @dataclass(frozen=True)
@@ -190,7 +191,10 @@ ACTIONS = {
     "models.benchmark": Rule(capability="models", confirm=True),
     # Help Center: a rating or incorrect-help report kept in a local file; the read-only check needs a click on this PC.
     "help.feedback": Rule(while_paused=True),
+    "onboarding.update": Rule(while_paused=True, this_pc_only=True),  # first-run setup state (P3a); this PC only
+    "onboarding.status": Rule(while_paused=True, this_pc_only=True),  # reading it: this PC only (progress and paired-device count)
     "help.diagnostics": Rule(confirm=True, this_pc_only=True, while_paused=True),
+    "help.support_report": Rule(confirm=True, this_pc_only=True, while_paused=True),  # preview or save a local file; never sent
     "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
                         while_paused=lambda data: data.get("action") == "stop"),
     "voice.enroll": Rule(capability="assistant"),
@@ -232,6 +236,15 @@ ACTIONS = {
     "device.identity": Rule(while_paused=True),  # only an offer: the owner accepts it at the PC
     # The local-network listener: only at the PC; while paused it can only be turned off
     "connect.lan": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
+    # Other ways to connect (guided WireGuard + DuckDNS): only at the PC. New keys are confirmed (the old phone config stops
+    # working) and refused in safe mode; removing the token and checking work while paused (they only reduce or read).
+    "connect.alt.duckdns": Rule(this_pc_only=True),
+    "connect.alt.forget": Rule(this_pc_only=True, confirm=True, while_paused=True),
+    "connect.alt.wireguard": Rule(this_pc_only=True, confirm=True, in_safe_mode=False),
+    "connect.alt.check": Rule(this_pc_only=True, while_paused=True),
+    # The "Phone addresses" list: only at the PC; checking only reads; while paused the owner's list can only shrink
+    "connect.addresses.check": Rule(this_pc_only=True, while_paused=True),
+    "connect.addresses.custom": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
     # Privacy Mode (C4): the device's "privacy" grant; turning it on is confirmed on the screen; while paused only off
     "privacy.set": Rule(confirm=lambda data: data.get("on") is True, capability="privacy",
                         while_paused=lambda data: data.get("on") is False),
@@ -300,7 +313,9 @@ ROUTES = {
     "/api/v1/ai-hub/import": "models.import", "/api/v1/ai-hub/lab": "models.lab",
     "/api/v1/ai-hub/brains": "models.brains",
     "/api/v1/help/feedback": "help.feedback", "/api/v1/help/diagnostics/preview": "help.diagnostics",
+    "/api/v1/help/support-report": "help.support_report", "/api/v1/help/troubleshoot/quick": "read",
     "/api/v1/help/troubleshoot/run": "read", "/api/v1/help/ask": "read",  # read the knowledge base; change nothing
+    "/api/v1/setup/update": "onboarding.update",
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",
@@ -325,6 +340,9 @@ ROUTES = {
     "/api/v1/connect/pair/start": "connect.pair", "/api/v1/connect/pair/cancel": "connect.pair.cancel",
     "/connect/pair": "sign-in",  # redeeming a pairing code: single use, attempt-capped, rate-limited
     "/app/identity": "device.identity", "/api/v1/connect/lan": "connect.lan",
+    "/api/v1/connect/alt/duckdns": "connect.alt.duckdns", "/api/v1/connect/alt/forget": "connect.alt.forget",
+    "/api/v1/connect/alt/wireguard": "connect.alt.wireguard", "/api/v1/connect/alt/check": "connect.alt.check",
+    "/api/v1/connect/addresses/check": "connect.addresses.check", "/api/v1/connect/addresses/custom": "connect.addresses.custom",
     "/api/v1/connect/privacy": "privacy.set",
     "/api/v1/connect/files/shares": "files.share", "/api/v1/connect/files/upload": "files.write",
     "/api/v1/connect/files/upload/{upload_id}/chunk": "files.write",
@@ -338,7 +356,7 @@ ROUTES = {
     "/api/v1/companion/events/dismiss": "assistant", "/api/v1/companion/events/clear": "companion.clear",
 }
 
-CODE_ACTIONS_LABEL = "Safe mode is on: Jarvis doesn't control the PC or message coding agents. Change the mode at the PC."
+CODE_ACTIONS_LABEL = f"Safe mode is on: {ASSISTANT_NAME} doesn't control the PC or message coding agents. Change the mode at the PC."
 
 
 def authorize(action, data=None, caller=None, *, quiet=False):
@@ -351,16 +369,16 @@ def authorize(action, data=None, caller=None, *, quiet=False):
     reason = None
     capability = rule.needs_capability(data)
     if caller.unpaired:  # a device key that resolves to no paired device (removed, never paired): never an empty device id
-        reason = ("This device isn't paired with Jarvis any more.", 403)
+        reason = (f"This device isn't paired with {ASSISTANT_NAME} any more.", 403)
     elif rule.needs_this_pc(data) and not caller.this_pc:
-        reason = ("This setting can only be changed on the PC itself (Jarvis Desktop or the HUD there).", 403)
+        reason = (f"This setting can only be changed on the PC itself ({ASSISTANT_NAME} Desktop or the HUD there).", 403)
     elif capability and caller.device and not _granted(caller.device, capability):
-        reason = (f"This device isn't allowed to: {_label(capability)}. Change it in Jarvis Desktop > Devices.", 403)
+        reason = (f"This device isn't allowed to: {_label(capability)}. Change it in {ASSISTANT_NAME} Desktop > Devices.", 403)
     elif action in strict_local.EXTERNAL_AI_ACTIONS and strict_local.enabled():
         reason = (strict_local.SENTENCE + " Sending to Claude Code or Codex would leave this PC.", 403)
         strict_local.audit_block("external_ai_action", action)
     elif state.paused() and not rule.allowed_paused(data):
-        reason = ("Jarvis is paused. Tap Resume first.", 409)
+        reason = (f"{ASSISTANT_NAME} is paused. Tap Resume first.", 409)
     elif not rule.in_safe_mode and state.load_settings().get("mode") == "safe":
         reason = (CODE_ACTIONS_LABEL, 403)
     elif rule.needs_confirm(data) and data.get("confirmed") is not True:

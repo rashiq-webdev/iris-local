@@ -11,6 +11,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from uuid import uuid4
+from jarvis_core.branding import ASSISTANT_NAME, ASSISTANT_NAME_TAMIL
 
 try:  # LiveKit plugins must be registered on the main thread at import (the main test suite runs without LiveKit)
     from livekit.plugins import silero
@@ -44,10 +45,10 @@ WAITING_FOR_APPROVAL = {
 def greeting(lang, hour):
     """What Jarvis says as soon as a call connects (owner, 2026-12-01: Jarvis should speak first)."""
     if lang == "ta":
-        return "வணக்கம், நான் ஜார்விஸ். என்ன செய்யட்டும்?"
+        return f"வணக்கம், நான் {ASSISTANT_NAME_TAMIL}. என்ன செய்யட்டும்?"
     part = "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 17 else "Good evening" \
         if 17 <= hour < 23 else "Hi"
-    return f"{part}, Jarvis here. How can I help?"
+    return f"{part}, {ASSISTANT_NAME} here. How can I help?"
 
 
 def next_language(current, detected):
@@ -112,7 +113,7 @@ def parse_event(line):
     try:
         obj = json.loads(line)
     except (ValueError, UnicodeError):
-        raise ValueError("Invalid Jarvis NDJSON") from None
+        raise ValueError(f"Invalid {ASSISTANT_NAME} NDJSON") from None
     if isinstance(obj, dict):
         kind = obj.get("type")
         if kind in ("reset", "error"):
@@ -120,7 +121,7 @@ def parse_event(line):
         for event, key in (("text", "text"), ("progress", "text"), ("done", "reply")):
             if kind == event and isinstance(obj.get(key), str):
                 return kind, obj[key]
-    raise ValueError("Invalid Jarvis stream event")
+    raise ValueError(f"Invalid {ASSISTANT_NAME} stream event")
 
 
 class ReplyDraft:
@@ -131,7 +132,7 @@ class ReplyDraft:
         """Return (clear previous output, append this text)."""
         kind, value = event
         if kind == "error":
-            raise RuntimeError("Jarvis could not complete the turn")
+            raise RuntimeError(f"{ASSISTANT_NAME} could not complete the turn")
         if kind == "progress":
             # Newlines release the sentence to TTS even when the model sends nothing for several seconds.
             return False, "\n" + value.strip() + "\n"
@@ -208,7 +209,7 @@ async def entrypoint(ctx):
 
     def check(response):
         if response.status != 200:
-            raise RuntimeError(f"Jarvis returned HTTP {response.status}")
+            raise RuntimeError(f"{ASSISTANT_NAME} returned HTTP {response.status}")
 
     async def cancel_tts(speech_id):
         try:
@@ -307,7 +308,7 @@ async def entrypoint(ctx):
                         LOG.info("turn=%s requested=%s reported_brain=%s", turn.id, body["brain"],
                                  route if route in ("local", "deep", "cloud") else "unknown")
                         return
-            raise RuntimeError("Jarvis chat ended before done")
+            raise RuntimeError(f"{ASSISTANT_NAME} chat ended before done")
 
     class Voice(tts.TTS):
         def synthesize(self, text, *, conn_options=DEFAULT_API_CONNECT_OPTIONS):
@@ -532,7 +533,7 @@ async def entrypoint(ctx):
         event.speech_handle.add_done_callback(finished)
 
     agent = Assistant(
-        instructions="Relay the current voice turn to Jarvis.", expressive=False,
+        instructions=f"Relay the current voice turn to {ASSISTANT_NAME}.", expressive=False,
         stt=Recognizer(capabilities=stt.STTCapabilities(streaming=False, interim_results=False)),
         vad=ctx.proc.userdata.get("vad") or load_vad(), llm=Brain(),
         tts=Voice(capabilities=tts.TTSCapabilities(streaming=False), sample_rate=24000, num_channels=1),

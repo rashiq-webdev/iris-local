@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- UNREVIEWED: Tamil text for Iris Setup, written without a native-speaker review (docs/onboarding PRODUCT_REQUIREMENTS.md R8).
+     Do not treat it as final. Placeholders: %1$s = assistant name, %2$s = wake phrase, %3$s = desktop app name. -->
+<resources>
+    <!-- Shared -->
+    <string name="setup_title">%1$s அமைப்பு</string>
+    <string name="setup_step_of">படி %1$d / %2$d</string>
+    <string name="setup_continue">தொடரவும்</string>
+    <string name="setup_skip">தவிர்</string>
+    <string name="setup_not_now">இப்போது வேண்டாம்</string>
+    <string name="setup_back">பின்</string>
+    <string name="setup_close">அமைப்பை மூடு</string>
+    <string name="setup_allow">அனுமதி</string>
+    <string name="setup_open_settings">Android அமைப்புகளைத் திற</string>
+    <string name="setup_already_allowed">ஏற்கனவே அனுமதிக்கப்பட்டுள்ளது</string>
+    <string name="setup_not_allowed_yet">இன்னும் அனுமதிக்கப்படவில்லை</string>
+    <string name="setup_skip_all">இப்போதைக்கு அமைப்பைத் தவிர்</string>
+
+    <!-- 1 Welcome -->
+    <string name="setup_welcome_title">%1$s-க்கு வரவேற்கிறோம்</string>
+    <string name="setup_welcome_body">%1$s உங்கள் கணினியுடனும் இந்த ஃபோனுடனும் இணைந்து செயல்படுகிறது. இதற்குச் சில நிமிடங்கள் ஆகும். எதை இயக்குவது என்பதை நீங்களே தேர்வு செய்யலாம்; கேட்காமல் எதுவும் இயக்கப்படாது; எல்லாவற்றையும் பின்னர் Android அமைப்புகளில் மாற்றலாம்.</string>
+    <string name="setup_level_title">எவ்வளவு விவரம் வேண்டும்?</string>
+    <string name="setup_level_easy">எளிது</string>
+    <string name="setup_level_easy_hint">குறைவான கேள்விகள், எளிய சொற்கள்</string>
+    <string name="setup_level_standard">வழக்கமானது</string>
+    <string name="setup_level_standard_hint">வழக்கமான அமைப்பு</string>
+    <string name="setup_level_advanced">மேம்பட்டது</string>
+    <string name="setup_level_advanced_hint">எல்லா விருப்பங்களும், எதுவும் மறைக்கப்படாது</string>
+    <string name="setup_get_started">தொடங்கலாம்</string>
+
+    <!-- 2 Language -->
+    <string name="setup_language_title">உங்கள் மொழியைத் தேர்ந்தெடுக்கவும்</string>
+    <string name="setup_language_body">இது அமைப்புத் திரைகளின் மொழி. பின்னர் அமைப்பு நிலையில் மாற்றலாம்.</string>
+    <string name="setup_language_system">என் ஃபோனின் மொழியைப் பயன்படுத்து</string>
+    <string name="setup_language_en">English</string>
+    <string name="setup_language_ta">தமிழ் (Tamil)</string>
+    <string name="setup_language_note">தற்போது தமிழ் அமைப்புத் திரைகளுக்கு மட்டுமே. செயலியின் மற்ற பகுதிகள் ஆங்கிலத்திலேயே இருக்கும்.</string>
+
+    <!-- 3 Goals -->
+    <string name="setup_goals_title">%1$s உங்களுக்கு எதில் உதவ வேண்டும்?</string>
+    <string name="setup_goals_body">எத்தனை வேண்டுமானாலும் தேர்ந்தெடுக்கலாம். அவற்றுக்குத் தேவையானதை மட்டுமே அமைப்பு கேட்கும்.</string>
+    <string name="setup_goal_ask">என் கேள்விகளுக்குப் பதில் சொல்</string>
+    <string name="setup_goal_ask_hint">கேள்வியை அல்லது வேலையைத் தட்டச்சு செய்யுங்கள்</string>
+    <string name="setup_goal_talk">என்னுடன் பேசு</string>
+    <string name="setup_goal_talk_hint">\"%2$s\" என்று சொல்லுங்கள் அல்லது தட்டிப் பேசுங்கள்</string>
+    <string name="setup_goal_pc_remote">என் கணினியுடன் வேலை செய்</string>
+    <string name="setup_goal_pc_remote_hint">அதன் திரை, கோப்புகள், நிலையைப் பாருங்கள்</string>
+    <string name="setup_goal_phone_alerts">என் ஃபோன் அறிவிப்புகளை கணினியில் காட்டு</string>
+    <string name="setup_goal_phone_alerts_hint">ஒருமுறை குறியீடுகளும் வங்கி எச்சரிக்கைகளும் மறைக்கப்படும்</string>
+    <string name="setup_goal_phone_control">இந்த ஃபோனில் எனக்காக வேலை செய்</string>
+    <string name="setup_goal_phone_control_hint">நீங்கள் கேட்கும்போது ஆப்களைத் திறந்து, தட்டி, தட்டச்சு செய்யும்</string>
+    <string name="setup_goal_companion">மிதக்கும் குறுக்குவழிக் குமிழி</string>
+    <string name="setup_goal_companion_hint">மற்ற ஆப்களின் மேல் ஒரு சிறிய விருப்ப உருண்டை</string>
+    <string name="setup_goal_needs_pc">கணினி தேவை</string>
+    <string name="setup_goals_pc_note">உங்கள் சில தேர்வுகளுக்குக் கணினி தேவை. அடுத்து அல்லது பின்னர் இணைக்கலாம்.</string>
+
+    <!-- 4 Connect -->
+    <string name="setup_connect_title">உங்கள் கணினியுடன் இணைக்கவும்</string>
+    <string name="setup_connect_body">உங்கள் Windows கணினியில் %1$s உள்ளதா? இணைத்தால் இந்த ஃபோனும் கணினியும் சேர்ந்து செயல்படும்.</string>
+    <string name="setup_connect_none_btn">இன்னும் இல்லை, இல்லாமல் தொடரவும்</string>
+    <string name="setup_connect_address_label">கணினியின் முகவரி</string>
+    <string name="setup_connect_address_hint">%3$s-இல் சாதனங்கள் பகுதியில் காணலாம். இது your-pc.your-network.ts.net போல இருக்கும்</string>
+    <string name="setup_connect_address_error">இது %1$s பயன்படுத்தக்கூடிய https முகவரி அல்ல.</string>
+    <string name="setup_connect_address_save">முகவரியைச் சேமி</string>
+    <string name="setup_connect_address_saved">முகவரி சேமிக்கப்பட்டது: %1$s</string>
+    <string name="setup_connect_qr_title">QR குறியீட்டை ஸ்கேன் செய்யுங்கள்</string>
+    <string name="setup_connect_qr_body">கணினியில் %3$s-ஐத் திறந்து, எனது சாதனங்கள் என்பதில் புதிய சாதனத்தை இணை என்பதைத் தேர்ந்தெடுக்கவும். இந்த ஃபோனின் கேமரா ஆப்பால் QR குறியீட்டைக் காட்டி இணைப்பைத் தட்டவும். இணைக்கும் முன் %1$s உங்களிடம் உறுதிப்படுத்தக் கேட்கும்.</string>
+    <string name="setup_connect_code_title">அல்லது 6 இலக்கக் குறியீட்டை உள்ளிடுங்கள்</string>
+    <string name="setup_connect_code_body">கணினியின் அதே திரையில் 6 இலக்கக் குறியீடு காட்டப்படும். அது 5 நிமிடங்கள் செல்லும்.</string>
+    <string name="setup_connect_code_label">6 இலக்கக் குறியீடு</string>
+    <string name="setup_connect_pair">இணை</string>
+    <string name="setup_pair_working">இணைக்கிறது…</string>
+    <string name="setup_pair_paired">கணினியுடன் இணைக்கப்பட்டது.</string>
+    <string name="setup_pair_wrong">அந்தக் குறியீடு வேலை செய்யவில்லை. கணினியில் உள்ள குறியீட்டைச் சரிபார்த்து மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_pair_changed">இணைக்கும்போது முகவரி மாறியது. முகவரியைச் சேமித்து மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_pair_unreachable">கணினியை அடைய முடியவில்லை. அது இயங்குகிறதா என்றும் Tailscale அல்லது வீட்டு Wi-Fi இணைந்துள்ளதா என்றும் சரிபார்க்கவும்.</string>
+    <string name="setup_pair_refused">கணினி இணைப்பை ஏற்கவில்லை. புதிய குறியீட்டை முயலுங்கள்.</string>
+
+    <!-- 5 Connection -->
+    <string name="setup_connection_title_paired">உங்கள் கணினி இணைக்கப்பட்டுள்ளது</string>
+    <string name="setup_connection_body_paired">இந்த ஃபோனுக்கு உங்கள் கணினியில் %1$s-க்கான தனி விசை உள்ளது. %3$s-இல் எனது சாதனங்கள் பகுதியில் அதை எப்போது வேண்டுமானாலும் நீக்கலாம்.</string>
+    <string name="setup_connection_checking">கணினியைச் சரிபார்க்கிறது…</string>
+    <string name="setup_connection_answers">உங்கள் கணினி இப்போதுதான் பதிலளித்தது.</string>
+    <string name="setup_connection_silent">கணினி பதிலளிக்கவில்லை. அது தூங்கிக்கொண்டிருக்கலாம் அல்லது வலையமைப்பில் இல்லாமல் இருக்கலாம். அமைப்பைத் தொடரலாம்.</string>
+    <string name="setup_connection_title_none">கணினி இல்லாமல் %1$s-ஐப் பயன்படுத்துதல்</string>
+    <string name="setup_connection_body_none">அதில் பிரச்சினை இல்லை. பின்னர் அமைப்புகளில் அமைப்பு நிலையிலிருந்து கணினியை இணைக்கலாம். காத்திருப்பதால் எதுவும் நின்றுவிடாது.</string>
+    <string name="setup_connection_works">இப்போது இந்த ஃபோனில் வேலை செய்வது</string>
+    <string name="setup_connection_waits">கணினிக்காகக் காத்திருப்பது</string>
+    <string name="setup_connection_works_note">இவற்றைத் தாண்டிய பதில்கள் நீங்கள் தனியாக அமைக்கும் AI விசை அல்லது ஃபோனில் உள்ள மாடலைப் பொறுத்தவை.</string>
+    <string name="setup_connection_get_app">Windows-க்கான %3$s-ஐப் பெறுங்கள்</string>
+
+    <!-- 6 Permissions -->
+    <string name="setup_perm_microphone_title">மைக்ரோஃபோன்</string>
+    <string name="setup_perm_microphone_why">\"%2$s\" என்பதைக் கேட்கவும் நீங்கள் பேசவும் %1$s-க்கு மைக்ரோஃபோன் தேவை. ஒலி இந்த ஃபோனிலும் உங்கள் கணினியிலும் செயலாக்கப்படும்.</string>
+    <string name="setup_perm_microphone_refused">வேண்டாம் என்றால் %1$s-இடம் தட்டச்சு செய்து பேசலாம். அனுமதிக்கும் வரை குரல் \"மைக்ரோஃபோன் தேவை\" எனக் காட்டும்.</string>
+    <string name="setup_perm_phone_control_title">இந்த ஃபோனில் வேலை செய்தல்</string>
+    <string name="setup_perm_phone_control_why">Android இதை அணுகல்தன்மை அணுகல் என்கிறது. நீங்கள் கேட்கும்போது மட்டும் %1$s திரையைப் படிக்கவும், தட்டவும், தட்டச்சு செய்யவும், உருட்டவும் இது உதவும். அனுப்புதல், பணம் செலுத்துதல், நீக்குதல், அழைத்தலுக்கு முன் அது கேட்கும்.</string>
+    <string name="setup_perm_phone_control_refused">தவிர்த்தால் மற்றவை வழக்கம்போல் வேலை செய்யும். இதை Android அமைப்புகளில் இயக்கலாம்.</string>
+    <string name="setup_perm_pc_notifications_title">கணினியில் ஃபோன் அறிவிப்புகள்</string>
+    <string name="setup_perm_pc_notifications_why">இந்த அணுகல் %3$s-இல் இந்த ஃபோனின் அறிவிப்புகளைக் காட்ட உதவும். ஒருமுறை குறியீடுகளும் வங்கி எச்சரிக்கைகளும் இயல்பாக மறைக்கப்படும்; %1$s உங்கள் அறிவிப்புகள் எதையும் சேமிக்காது. இது Android அமைப்புகளில் இயக்கப்படும்.</string>
+    <string name="setup_perm_pc_notifications_refused">தவிர்த்தால் உங்கள் அறிவிப்புகள் இந்த ஃபோனிலேயே இருக்கும்.</string>
+    <string name="setup_perm_background_title">பின்னணியில் தொடர்ந்து இயங்குதல்</string>
+    <string name="setup_perm_background_why">சில ஃபோன்கள் பேட்டரியைச் சேமிக்கப் பின்னணி ஆப்களை நிறுத்தும். %1$s தொடர்ந்து இயங்க அனுமதித்தால் அழைப்புச் சொல்லும் கணினியுடனான இணைப்பும் வேலை செய்யும்.</string>
+    <string name="setup_perm_background_refused">தவிர்த்தால் ஃபோன் செயலற்று இருக்கும்போது %1$s கேட்பதை நிறுத்தலாம்.</string>
+
+    <!-- 7 Companion -->
+    <string name="setup_companion_title">மிதக்கும் துணை</string>
+    <string name="setup_companion_why">ஒரு சிறிய உருண்டை மற்ற ஆப்களின் மேல் மிதக்கும். குறுக்குவழிகளுக்குத் தட்டுங்கள்; %1$s-உடன் பேச இரண்டு முறை தட்டுங்கள். இதற்கு Android-இன் \"மற்ற ஆப்களின் மேல் காட்டு\" அணுகல் தேவை; அடுத்த திரை அதைக் கேட்கும். இது மற்ற ஆப்களைப் படிக்காது.</string>
+    <string name="setup_companion_open">துணையை அமை</string>
+    <string name="setup_companion_on">துணை இயக்கத்தில் உள்ளது.</string>
+    <string name="setup_companion_off">துணை நிறுத்தப்பட்டுள்ளது.</string>
+
+    <!-- 8 Notifications -->
+    <string name="setup_notifications_title">அறிவிப்புகளைக் காட்டு</string>
+    <string name="setup_notifications_why">%1$s-இன் கேட்கும் அட்டை, கணினியிலிருந்து வரும் அழைப்புகள், நினைவூட்டல்களைக் காட்ட அறிவிப்புகள் உதவும்.</string>
+    <string name="setup_notifications_refused">வேண்டாம் என்றால் எச்சரிக்கைகள் செயலிக்குள் மட்டுமே தோன்றும்.</string>
+
+    <!-- 9 First action -->
+    <string name="setup_action_title">ஒருமுறை முயன்று பாருங்கள்</string>
+    <string name="setup_action_body_pc">%1$s-இடம் ஒரு கேள்வி கேளுங்கள். பதில் உங்கள் கணினியிலிருந்து வரும், அதனால் அது வேலை செய்கிறது என்று தெரியும்.</string>
+    <string name="setup_action_body_phone">இந்த ஃபோனிடம் ஒரு எளிய கேள்வி கேளுங்கள். கணினி இல்லாமல் ஃபோனிலேயே பதில் வரும்.</string>
+    <string name="setup_action_ask">%1$s-இடம் கேள்வி கேள்</string>
+    <string name="setup_action_time">நேரம் கேள்</string>
+    <string name="setup_action_battery">பேட்டரி அளவைக் கேள்</string>
+    <string name="setup_action_result">%1$s சொல்கிறது: %2$s</string>
+    <string name="setup_action_failed">இது இந்த ஃபோனில் வேலை செய்யவில்லை. நீங்கள் தொடரலாம்.</string>
+
+    <!-- 10 Tour -->
+    <string name="setup_tour_title">ஒரு சிறு சுற்றுப்பார்வை</string>
+    <string name="setup_tour_next">அடுத்து</string>
+    <string name="setup_tour_of">%1$d / %2$d</string>
+    <string name="setup_tour_home_title">முகப்பு</string>
+    <string name="setup_tour_home_body">%1$s இப்போது என்ன செய்கிறது, பேசுவதற்கான குறுக்குவழி.</string>
+    <string name="setup_tour_ask_title">AI</string>
+    <string name="setup_tour_ask_body">கேள்வி அல்லது வேலையைத் தட்டச்சு செய்யுங்கள்; முந்தைய உரையாடல்களைப் பாருங்கள்.</string>
+    <string name="setup_tour_devices_title">சாதனங்கள்</string>
+    <string name="setup_tour_devices_body">உங்கள் கணினியும் இந்த ஃபோனும்: நிலை, கோப்புகள், திரை.</string>
+    <string name="setup_tour_activity_title">செயல்பாடு</string>
+    <string name="setup_tour_activity_body">என்ன நடந்தது, எது இயங்குகிறது.</string>
+    <string name="setup_tour_settings_title">அமைப்புகள்</string>
+    <string name="setup_tour_settings_body">அமைப்பு நிலையும் அனுமதிகளும் இங்கே உள்ளன. இந்த அமைப்பை மீண்டும் இயக்கலாம் அல்லது இந்தச் சுற்றுப்பார்வையை எப்போது வேண்டுமானாலும் மீண்டும் பார்க்கலாம்.</string>
+
+    <!-- 11 Ready -->
+    <string name="setup_ready_title">நீங்கள் தயார்</string>
+    <string name="setup_ready_body">%1$s அமைக்கப்பட்டது. தவிர்த்தவை அமைப்புகளில் அமைப்பு நிலையில் இருக்கும்; நீங்கள் விரும்பும்போது முடிக்க ஒரு பொத்தான் இருக்கும்.</string>
+    <string name="setup_ready_open">%1$s-ஐத் திற</string>
+
+    <!-- Setup status -->
+    <string name="setup_status_title">%1$s அமைப்பு நிலை</string>
+    <string name="setup_status_intro">இது இந்த ஃபோனின் இப்போதைய உண்மையான நிலை.</string>
+    <string name="setup_status_attention">நீங்கள் தேர்ந்தெடுத்த சில இன்னும் உங்கள் கவனத்தை எதிர்பார்க்கின்றன.</string>
+    <string name="setup_status_ok">நீங்கள் தேர்ந்தெடுத்த அனைத்தும் அமைக்கப்பட்டுள்ளன.</string>
+    <string name="setup_status_resume">அமைப்பைத் தொடரவும்</string>
+    <string name="setup_status_run_again">அமைப்பை மீண்டும் இயக்கு</string>
+    <string name="setup_status_replay_tour">சுற்றுப்பார்வையை மீண்டும் பார்</string>
+    <string name="setup_status_language">மொழி</string>
+    <string name="setup_status_fix">அமை</string>
+    <string name="setup_status_connect">கணினி இணைப்பு</string>
+    <string name="setup_health_done">இயக்கத்தில்</string>
+    <string name="setup_health_todo">கவனம் தேவை</string>
+    <string name="setup_health_skipped">தவிர்க்கப்பட்டது</string>
+    <string name="setup_health_needs_pc">கணினி தேவை</string>
+    <string name="setup_health_off">தேர்ந்தெடுக்கவில்லை</string>
+    <string name="setup_status_connect_none">இன்னும் இணைக்கவில்லை</string>
+    <string name="setup_status_connect_paired">இணைக்கப்பட்டது</string>
+    <string name="setup_status_connect_todo">இணைக்கப்படவில்லை</string>
+    <string name="setup_status_open_android">Android அமைப்புகள்</string>
+</resources>

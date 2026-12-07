@@ -1,4 +1,3 @@
-$python = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts/python.exe'
-if (-not (Test-Path -LiteralPath $python)) { throw 'OpenJarvis project environment is missing.' }
-& $python (Join-Path $PSScriptRoot '../assistant.py') @args
+# Compatibility name: the command is now iris.ps1 (the 2026-12 rename). Old notes and shortcuts keep working.
+& (Join-Path $PSScriptRoot 'iris.ps1') @args
 exit $LASTEXITCODE

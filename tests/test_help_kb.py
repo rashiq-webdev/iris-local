@@ -194,7 +194,7 @@ class RealKnowledgeBaseTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.kb = help_kb.load_kb()
-        cls.raw = [a for path in sorted(help_kb.KB_DIR.glob("*.json")) if path.name != help_kb.MANIFEST
+        cls.raw = [a for path in sorted(help_kb.KB_DIR.glob("*.json")) if path.name not in (help_kb.MANIFEST, help_kb.TOURS_FILE)
                    for a in json.loads(path.read_text(encoding="utf-8"))["articles"]]
 
     def test_the_kb_is_big_enough_and_has_english_for_everything(self):

@@ -8,12 +8,13 @@ import { selectModel } from "../modelApi";
 import { confirmAsk } from "../ui/ask";
 import { Bar, blocked, Chip, gb, purposes, sentences, size, tag } from "./AiHub";
 import { BRAND } from "../branding";
+import type { Intent, SetupLevel } from "../onboardingApi";
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 const purposeKeys = Object.keys(purposes) as Purpose[];
 
 /** Recommended models for a purpose that exist in the catalog and can run on this PC. */
-function resolve(view: HubView, ids: string[] | undefined) {
+export function resolve(view: HubView, ids: string[] | undefined) {
   return (ids ?? []).map(id => view.models.find(m => m.id === id))
     .filter((m): m is HubModel => !!m && !blocked.has(m.fit.class));
 }
@@ -25,7 +26,23 @@ export function everydayModels(view: HubView) {
     .filter(m => !seen.has(m.id) && !!seen.add(m.id)).slice(0, 3);
 }
 
-function thisPc(view: HubView) {
+/** The setup wizard's plain-language choices, from the same recommendation lists: Fast = the best Lite model, Smart =
+ *  the best Balanced one, Advanced Intelligence = the best Deep one that is not blocked on this PC. Easy shows one
+ *  recommendation; a "code" intent adds the best coding model (preselected, never downloaded by itself). */
+export interface Choice { label: string; model: HubModel }
+export function wizardChoices(view: HubView, level: SetupLevel, intents: Intent[] = []): Choice[] {
+  const first = (purpose: Purpose) => resolve(view, view.recommendations[purpose])[0];
+  const picks: [string, HubModel | undefined][] = level === "easy"
+    ? [["Smart", first("balanced")], ["Fast", first("lite")]] : [["Fast", first("lite")], ["Smart", first("balanced")]];
+  if (level !== "easy") picks.push(["Advanced Intelligence", first("deep")]);
+  if (intents.includes("code") && level !== "easy") picks.push(["For coding", first("coding")]);
+  const seen = new Set<string>();
+  const list = picks.filter((pick): pick is [string, HubModel] => !!pick[1] && !seen.has(pick[1].id) && !!seen.add(pick[1].id))
+    .map(([label, model]) => ({ label, model }));
+  return level === "easy" ? list.slice(0, 1) : list;
+}
+
+export function thisPc(view: HubView) {
   const { gpus, primary_gpu, memory } = view.hardware;
   const primary = primary_gpu === null ? undefined : gpus[primary_gpu];
   const gpu = primary && !primary.integrated ? primary : gpus.find(g => !g.integrated);
@@ -52,8 +69,10 @@ function brainsHint(m: HubModel) {
   return `${words} (${count})`;
 }
 
-function ModelCard({ m, name, checked, onPick }: {
+function ModelCard({ m, name, checked, onPick, label, simple }: {
   m: HubModel; name: string; checked: boolean; onPick: () => void;
+  /** Setup wizard: the plain-language label (Fast, Smart...) and, for Easy, no technical numbers. */
+  label?: string; simple?: boolean;
 }) {
   const memory = m.fit.placement === "gpu" ? "graphics memory" : "memory";
   const id = useId();
@@ -66,10 +85,15 @@ function ModelCard({ m, name, checked, onPick }: {
       </span>
       {m.installed && <Chip tone="ok">Installed — ready</Chip>}
     </span>
+    {label && <span className="ms-badges">
+      <Chip tone="ok">{label}</Chip>
+      <Chip tone="ok">Works offline</Chip>
+      <Chip>{m.installed ? "Already on this PC" : `${gb(size(m))} download`}</Chip>
+    </span>}
     <span id={id} className="ms-facts">
-      <span>{m.fit.placement ? sentences[m.fit.placement] : "Placement unknown"}</span>
-      <span>{m.fit.measured ? "Uses" : "About"} {gb(m.fit.need_gb)} of {memory}{m.installed ? "" : ` · ${gb(size(m))} download`}</span>
-      <span>{speedHint(m)} · {brainsHint(m)}</span>
+      {!simple && <span>{m.fit.placement ? sentences[m.fit.placement] : "Placement unknown"}</span>}
+      {!simple && <span>{m.fit.measured ? "Uses" : "About"} {gb(m.fit.need_gb)} of {memory}{m.installed || label ? "" : ` · ${gb(size(m))} download`}</span>}
+      <span>{speedHint(m)}{simple ? "" : ` · ${brainsHint(m)}`}</span>
       <span>Licence: {m.license.name}{" "}
         {m.license.commercial ? null : <Chip tone="warn">Non-commercial use only</Chip>}</span>
     </span>
@@ -92,9 +116,12 @@ function Progress({ d, view }: { d: Download; view: HubView | null }) {
 
 /** First-run step: choose a local AI model. Never downloads without the user's click and confirmation, and Skip
  *  is always available. */
-export default function ModelStep({ client, onDone }: {
+export default function ModelStep({ client, onDone, wizard }: {
   client: JarvisClient;
   onDone: (next?: "ai-hub") => void;
+  /** The setup wizard (Iris Setup): plain labels, the level's amount of detail, and a hand-over to the "prepare" step
+   *  once a download has started (progress, Stop, Resume and error recovery live there). */
+  wizard?: { level: SetupLevel; intents: Intent[]; onStarted: () => void; onInstalled: () => void };
 }) {
   const [view, setView] = useState<HubView | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -114,8 +141,9 @@ export default function ModelStep({ client, onDone }: {
       const next = await getHub(client, signal);
       if (signal.aborted) return;
       setView(next);
-      const top = everydayModels(next);
-      setChoice(old => old || (top.find(m => m.installed) ?? top[0])?.id || "");
+      const top = wizard ? wizardChoices(next, wizard.level, wizard.intents).map(item => item.model) : everydayModels(next);
+      const coding = wizard?.intents.includes("code") ? wizardChoices(next, wizard.level, wizard.intents).find(item => item.label === "For coding") : undefined;
+      setChoice(old => old || (top.find(m => m.installed) ?? coding?.model ?? top[0])?.id || "");
       if (next.download.running) setDownload(next.download);
     } catch (err) {
       if (!signal.aborted) setLoadError(message(err));
@@ -149,7 +177,9 @@ export default function ModelStep({ client, onDone }: {
     return () => { controller.abort(); clearTimeout(timer); };
   }, [client, running]);
 
-  const top = view ? everydayModels(view) : [];
+  const labelled = view && wizard ? wizardChoices(view, wizard.level, wizard.intents) : [];
+  const top = wizard ? labelled.map(item => item.model) : view ? everydayModels(view) : [];
+  const easy = wizard?.level === "easy";
   const chosen = view?.models.find(m => m.id === choice);
   const installedPick = chosen?.installed ? chosen : top.find(m => m.installed);
 
@@ -165,6 +195,7 @@ export default function ModelStep({ client, onDone }: {
       if (!await confirmAsk(text, { title: `Download ${chosen.name}?`, action: "Download" }) || signal.aborted) return;
       await changeDownload(client, { action: "start", model: chosen.id, confirmed: true }, signal);
       if (signal.aborted) return;
+      if (wizard) return wizard.onStarted();
       setDownload({
         ...view.download, model: chosen.id, id: chosen.id, name: chosen.name, running: true,
         state: "starting", status: "starting", completed: 0, total: 0, percent: 0, error: null,
@@ -179,12 +210,13 @@ export default function ModelStep({ client, onDone }: {
   async function useInstalled() {
     const signal = life.current?.signal;
     if (!view || !installedPick || busy || !signal) return;
-    if (tag(installedPick) === view.selected) return onDone();
+    const installed = wizard?.onInstalled ?? onDone;
+    if (tag(installedPick) === view.selected) return installed();
     setBusy(true);
     setError("");
     try {
       await selectModel(client, tag(installedPick));
-      if (!signal.aborted) onDone();
+      if (!signal.aborted) installed();
     } catch (err) {
       if (!signal.aborted) {
         setError(`${BRAND.assistant} couldn't switch to ${installedPick.name}: ${message(err)} You can choose it later in AI Hub.`);
@@ -197,7 +229,7 @@ export default function ModelStep({ client, onDone }: {
   const started = !!download;
   return <section className="ms-step" aria-labelledby={`${group}-title`}>
     <h2 id={`${group}-title`}>Choose your AI model</h2>
-    {view && <p className="ms-pc"><strong>This PC:</strong> {thisPc(view)}</p>}
+    {view && !easy && <p className="ms-pc"><strong>This PC:</strong> {thisPc(view)}</p>}
     <p className="muted">
       A local AI model is the brain {BRAND.assistant} uses to understand you; it runs on this PC, is free and keeps your
       words private. Bigger models are smarter but slower and need more memory.
@@ -211,7 +243,9 @@ export default function ModelStep({ client, onDone }: {
     {!view && !loadError && <p role="status">Checking this PC…</p>}
     {view && (top.length ? <div role="radiogroup" aria-label="Recommended models for everyday use"
       className="ms-options">
-      {top.map(m => <ModelCard key={m.id} m={m} name={`${group}-everyday`}
+      {wizard ? labelled.map(({ label, model: m }) => <ModelCard key={m.id} m={m} name={`${group}-everyday`} label={label}
+        simple={easy} checked={choice === m.id} onPick={() => setChoice(m.id)} />)
+        : top.map(m => <ModelCard key={m.id} m={m} name={`${group}-everyday`}
         checked={choice === m.id} onPick={() => setChoice(m.id)} />)}
     </div> : !reflex && <p>No model fits this PC yet. {BRAND.assistant} will use quick commands (Reflex mode) for now.</p>)}
 
@@ -229,7 +263,7 @@ export default function ModelStep({ client, onDone }: {
       <button onClick={() => onDone()}>{started ? "Continue later" : "Skip for now"}</button>
     </div>
 
-    {view && <div className="ms-advanced">
+    {view && !easy && <div className="ms-advanced">
       <button className="small-button" aria-expanded={advanced} onClick={() => setAdvanced(v => !v)}>
         Advanced</button>
       {advanced && <div className="ms-advanced-body">
@@ -242,6 +276,8 @@ export default function ModelStep({ client, onDone }: {
               : <p className="muted small">No model fits this PC yet.</p>}
           </div>;
         })}
+        {wizard?.level === "advanced" && <p className="muted small">
+          Community and imported models live in AI Hub, are never recommended here, and need their own opt-in.</p>}
         <button onClick={() => onDone("ai-hub")}>Open AI Hub</button>
       </div>}
     </div>}

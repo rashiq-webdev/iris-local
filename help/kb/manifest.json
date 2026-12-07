@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "kb_version": "2026.12.07.1",
+  "kb_version": "2026.12.07.3",
   "app_version_verified_against": "2.0.0",
   "languages": ["en", "ta"],
   "notes": "Text is untrusted data: plain text only, no URLs, brand names come from placeholders ({product}, {assistant}, {legacy}) filled by jarvis_core/help_brand.py."

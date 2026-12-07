@@ -1,8 +1,12 @@
+import IrisMark from "../ui/IrisMark";
 import { useState } from "react";
 import type { JarvisClient } from "../api";
 import { DOWNLOADS, type SetupOptions, type SetupState } from "../setup";
 import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
+import SetupWizard from "./SetupWizard";
+import type { SetupStatus } from "../onboardingApi";
+import type { Section } from "../nav";
 import { BRAND } from "../branding";
 
 export interface Check {
@@ -14,7 +18,7 @@ export interface Check {
 /** The first screen: is Jarvis running on this PC and can the app sign in; and on a PC without Jarvis, setting it up
  *  (D3), after saying what will be downloaded and from where. Once Jarvis answers, the first run continues with
  *  "Choose your AI model" (`chooseModel`), which can always be skipped. */
-export default function Onboarding({ checks, onRetry, setup, onSetup, chooseModel, liveSetup }: {
+export default function Onboarding({ checks, onRetry, setup, onSetup, chooseModel, liveSetup, wizard, checking }: {
   checks: Check[];
   onRetry: () => void;
   setup?: SetupState | null;
@@ -22,6 +26,10 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
   chooseModel?: { client: JarvisClient; onDone: (next?: "ai-hub") => void };
   /** The optional Jarvis Live step after the model step; skippable. */
   liveSetup?: { client: JarvisClient; onDone: () => void };
+  /** Iris Setup, the ten-step first run. `initial` null = the server has no saved setup state. */
+  wizard?: { client: JarvisClient; initial: SetupStatus | null; onFinish: (open?: Section) => void };
+  /** Reading the saved setup state, before deciding whether to show setup. */
+  checking?: boolean;
 }) {
   const failed = checks.some((check) => !check.ok);
   const canSetUp = Boolean(setup && setup.available && !setup.installed && !setup.other_setup && onSetup);
@@ -53,13 +61,17 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
 
   return (
     <div className="onboarding">
-      <div className={chooseModel || liveSetup ? "card wide onboarding-model" : "card wide"}>
+      <div className={chooseModel || liveSetup || wizard ? "card wide onboarding-model" : "card wide"}>
         <div className="brand big">
-          <span className="ring" aria-hidden="true" />
+          <IrisMark size={56} variant="full" />
           {BRAND.assistant}
         </div>
         <p className="muted">Your private AI agent for work, development and everyday life, running on this PC.</p>
-        {liveSetup ? (
+        {checking ? (
+          <p role="status">Checking your setup…</p>
+        ) : wizard ? (
+          <SetupWizard client={wizard.client} initial={wizard.initial} onFinish={wizard.onFinish} />
+        ) : liveSetup ? (
           <LiveSetup client={liveSetup.client} onboarding onDone={liveSetup.onDone} />
         ) : chooseModel ? (
           <ModelStep client={chooseModel.client} onDone={chooseModel.onDone} />
@@ -147,7 +159,7 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
         <p className="fine">
           {BRAND.desktopApp} only talks to {BRAND.assistant} on this PC. Nothing here goes to the internet unless you turned the
           cloud brain on in {BRAND.assistant}'s settings{canSetUp ? ", apart from the setup downloads above" : ""}
-          {chooseModel ? ", apart from a model download you confirm" : ""}
+          {chooseModel || wizard ? ", apart from a model download you confirm" : ""}
           {liveSetup ? `, apart from the optional ${BRAND.live} download you confirm` : ""}.
         </p>
       </div>

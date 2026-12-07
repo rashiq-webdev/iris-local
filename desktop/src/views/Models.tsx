@@ -123,7 +123,7 @@ export default function Models({ client }: { client: JarvisClient }) {
         </div>
         {deep?.model && <p className="mono">{deep.model}</p>}
         {deep && !deep.configured && (
-          <p className="muted small">Set it up with: <code>{"jarvis-settings deep-brain colibri --model-dir <folder>"}</code></p>
+          <p className="muted small">Set it up with: <code>{"iris-settings deep-brain colibri --model-dir <folder>"}</code></p>
         )}
         {deep?.running ? (
           <button disabled={deepLoading || deepAction !== null} onClick={() => void changeDeep("stop")}>Stop</button>

@@ -1,4 +1,4 @@
-# Jarvis core: the server, chat (local and optional cloud brains), tools and Jarvis Connect.
+# Iris core: the server, chat (local and optional cloud brains), tools and Iris Connect.
 # The subset of requirements.lock that a clean install of these needs (resolved 2026-11-29, then pinned to the
 # lock's versions). Install into a fresh venv WITHOUT resolution, like the lock:
 #   python -m pip install --no-deps -r requirements/core.txt

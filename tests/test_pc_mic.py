@@ -191,7 +191,7 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
         task = await self.listening()
         self.paused.return_value = True
         await asyncio.wait_for(task, 5)
-        self.assertEqual(self.phone.reason, "Jarvis is paused.")
+        self.assertEqual(self.phone.reason, "Iris is paused.")
         self.assertTrue(self.worker.closed)
 
     async def test_disconnect_closes_worker(self):

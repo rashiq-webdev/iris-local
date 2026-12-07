@@ -11,6 +11,7 @@ import time
 from . import state
 from . import screen_lock
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 user32.GetWindowTextLengthW.argtypes = (wintypes.HWND,)
@@ -250,7 +251,7 @@ def open_path(path):
 
     target = resolve_path(path)
     if target.is_file() and target.suffix.casefold() not in OPENABLE_EXTENSIONS:
-        raise ValueError(f"Jarvis opens documents, media and plain-text files only, not {target.suffix or 'files without an extension'}")
+        raise ValueError(f"{ASSISTANT_NAME} opens documents, media and plain-text files only, not {target.suffix or 'files without an extension'}")
     if target.is_dir():
         subprocess.Popen([str(Path(os.environ["SystemRoot"]) / "explorer.exe"), str(target)],
                          creationflags=subprocess.CREATE_NO_WINDOW)  # Explorer still shows its own window
@@ -268,7 +269,7 @@ def _uia(hwnd):
 def _guard(hwnd):
     process = _process_name(_pid(hwnd))
     if process in PROTECTED:
-        raise PermissionError(f"Jarvis does not automate {process} windows")
+        raise PermissionError(f"{ASSISTANT_NAME} does not automate {process} windows")
     return process
 
 
@@ -396,7 +397,7 @@ def _target_process(window):
     hwnd = find_window(window)
     process = _process_name(_pid(hwnd))
     if process in PROTECTED:
-        raise PermissionError(f"Jarvis does not type into or click inside {process} windows")
+        raise PermissionError(f"{ASSISTANT_NAME} does not type into or click inside {process} windows")
     return hwnd, process
 
 
@@ -406,7 +407,7 @@ def assess_type(args):
         title = _title(hwnd)
     except LookupError:
         # Unknown target window: can't judge where the text goes, so ask (v2 2.12, M17; it was routine).
-        return Assessment("consequential", "Type into a window Jarvis couldn't identify:\n" + args["text"][:400],
+        return Assessment("consequential", f"Type into a window {ASSISTANT_NAME} couldn't identify:\n" + args["text"][:400],
                           grant="desktop_input")
     summary = f"Type into '{title[:80]}' ({process}){' and press Enter' if args.get('submit') else ''}:\n" \
               f"{args['text'][:400]}"

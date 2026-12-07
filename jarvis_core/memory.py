@@ -2,9 +2,9 @@
 
 Everything stays in %LOCALAPPDATA%\\OpenJarvisLocal\\memory.sqlite3 on this PC:
 
-    jarvis-settings memory status | list | search <words> | forget <id> | forget-all
-    jarvis-settings memory add-folder <path> | remove-folder <path> | reindex
-    jarvis-settings memory embed-model <ollama model or "off">
+    iris-settings memory status | list | search <words> | forget <id> | forget-all
+    iris-settings memory add-folder <path> | remove-folder <path> | reindex
+    iris-settings memory embed-model <ollama model or "off">
 
 Search is keyword search (SQLite FTS5, BM25) and, when the user has chosen a local embedding model served by Jarvis's
 own Ollama, also meaning-based search; the two rankings are merged. Without an embedding model it is keyword only.
@@ -31,6 +31,7 @@ import stat
 import threading
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 TEXT_TYPES = {".txt", ".md", ".markdown", ".rst", ".csv", ".log", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg",
               ".html", ".htm", ".xml", ".py", ".js", ".ts", ".tsx", ".jsx", ".java", ".kt", ".go", ".rs", ".c", ".h",
@@ -159,7 +160,7 @@ def save_note(text, source="user"):
     if not text or len(text) > NOTE_MAX:
         raise ValueError(f"A note is 1 to {NOTE_MAX} characters")
     if looks_secret(text):
-        raise ValueError("That looks like a password, key or card number; Jarvis doesn't keep those in memory")
+        raise ValueError(f"That looks like a password, key or card number; {ASSISTANT_NAME} doesn't keep those in memory")
     if (state.ROOT / "memory-disabled").exists() or state.paused():
         raise ValueError("Saving to memory is turned off")
     with _lock, closing(connect()) as connection:
@@ -227,7 +228,7 @@ def add_folder(folder):
     if not target.is_dir():
         raise ValueError(f"{target} isn't a folder")
     if _protected(target) or target == Path(target.anchor):
-        raise PermissionError("Jarvis doesn't index that folder (system, program or Jarvis's own files, or a whole "
+        raise PermissionError(f"{ASSISTANT_NAME} doesn't index that folder (system, program or {ASSISTANT_NAME}'s own files, or a whole "
                               "drive)")
     with _lock, closing(connect()) as connection, connection:
         connection.execute("INSERT OR IGNORE INTO folders (path, added) VALUES (?, ?)", (str(target), _now()))

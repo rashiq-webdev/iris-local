@@ -477,8 +477,8 @@ def phone_confirm(summary):
         asking.on_text("progress", f"I need your OK to: {summary.splitlines()[0][:160].rstrip('.')}. Shall I go ahead?")
     import jarvis_push
 
-    jarvis_push.send("jarvis_tasks", "Jarvis needs your approval", summary.splitlines()[0][:200], tag="approval",
-                     speak="Jarvis needs your approval. Open Jarvis to approve or deny.")
+    jarvis_push.send("jarvis_tasks", f"{ASSISTANT_NAME} needs your approval", summary.splitlines()[0][:200], tag="approval",
+                     speak=f"{ASSISTANT_NAME} needs your approval. Open {ASSISTANT_NAME} to approve or deny.")
     from jarvis_core import companion_sources
 
     companion_sources.jarvis_approval(request["id"], True)
@@ -577,7 +577,7 @@ def emergency_hotkey_probe():
         if type(at) not in (int, float) or not now - 15 <= at <= now:
             return None
         desktop = psutil.Process(pid)
-        if (desktop.name().casefold() == "jarvis-desktop.exe"
+        if (desktop.name().casefold() in ("iris-desktop.exe", "jarvis-desktop.exe")
                 and desktop.create_time() <= at and desktop.is_running()):
             return assistant.emergency_stop
     except (OSError, ValueError, OverflowError, psutil.Error):
@@ -748,7 +748,7 @@ def allowed_while_paused(action, data):
 
 def save_voice_debug(pcm, language, result):
     """Keep the last few accepted voice turns (audio + what was heard + scores) on this PC, to tune recognition with
-    real calls. Off by default; on with `jarvis-settings voice-debug on`. Rejected sound (other voices, background)
+    real calls. Off by default; on with `iris-settings voice-debug on`. Rejected sound (other voices, background)
     is never kept, and turns older than VOICE_DEBUG_DAYS are deleted (v2 M12)."""
     if not state.load_settings().get("voice_debug", False):
         return
@@ -792,7 +792,7 @@ def preload_speech():
     def warm_voices():
         # The first sentence a voice speaks after loading is slow (6.9 s on the GPU for "It's 12:08 PM." on
         # 2026-11-25; the Tamil voice's first load is ~21 s): speak once here so no request pays for it.
-        for language, text in (("en", "Jarvis is ready."), ("ta", "தயார்.")):
+        for language, text in (("en", f"{ASSISTANT_NAME} is ready."), ("ta", "தயார்.")):
             started = time.monotonic()
             speech.synthesize(text, language, local=True)
             state.audit("speech", "voice_warm", {"language": language, "seconds": round(time.monotonic() - started, 1)})
@@ -821,8 +821,8 @@ def answer(text, language, session, spoken=False, cancel=None, *, deep=False, lo
     if normalized in {phrase.replace(",", "") for phrase in assistant.STOP_PHRASES} or "stop everything" in normalized:
         stopped = assistant.emergency_stop()
         record_step("done", "emergency stop")
-        LIVE["last_brain"] = {"brain": "local", "model": "", "provider": "Jarvis"}
-        return "Emergency stop engaged. Jarvis is paused." + (f" Stopped {', '.join(stopped)}." if stopped else ""), []
+        LIVE["last_brain"] = {"brain": "local", "model": "", "provider": ASSISTANT_NAME}
+        return f"Emergency stop engaged. {ASSISTANT_NAME} is paused." + (f" Stopped {', '.join(stopped)}." if stopped else ""), []
     # Conversation memory (including what was tried and what failed) is shared across the phone, the PC HUD,
     # voice and the terminal; run_request adds it, and only cloud-handled exchanges ever go to the cloud.
     info = {}
@@ -890,14 +890,14 @@ def build_app(*, manage_displays=False):
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, help as help_routes, helpers, live, mirror, model_manager, input_share, audio, mic, camera, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, help as help_routes, onboarding as onboarding_routes, helpers, live, mirror, model_manager, input_share, audio, mic, camera, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
     from jarvis_server import extended_display
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[cors], exception_handlers={web.BodyError: web.body_error_response}, lifespan=extended_display.lifespan if manage_displays else None, routes=[
-        *api_v1.ROUTES, *help_routes.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
+        *api_v1.ROUTES, *help_routes.ROUTES, *onboarding_routes.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
         *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
@@ -965,8 +965,17 @@ def serve_with_lan(server):
             except Exception as error:  # noqa: BLE001
                 state.audit("connect_vpn", "failed", {"error": repr(error)[:200]})
 
+        async def run_ddns():
+            try:
+                from jarvis_core import remote_alt
+
+                await remote_alt.supervise()  # only acts when the owner turned the DuckDNS updater on
+            except Exception:  # noqa: BLE001 - never the error text: it could hold the update address
+                state.audit("remote_alt", "updater_failed", {})
+
         starting = asyncio.get_running_loop().create_task(start_lan())  # kept: a task nobody holds can vanish
         vpn = asyncio.get_running_loop().create_task(run_vpn())
+        ddns = asyncio.get_running_loop().create_task(run_ddns())
         try:
             await server.serve()
         finally:
@@ -977,6 +986,8 @@ def serve_with_lan(server):
             vpn.cancel()  # supervise stops its listener as it ends
             await asyncio.gather(vpn, return_exceptions=True)
             await connect_vpn.stop()
+            ddns.cancel()
+            await asyncio.gather(ddns, return_exceptions=True)
 
     asyncio_run(both(), loop_factory=server.config.get_loop_factory())
 
@@ -1039,7 +1050,7 @@ def full_speed():
 
 def hand_over_at_sign_in(server):
     """Background (power-on) copy: when this account signs in, stop, so its sign-in copy (task
-    OpenJarvis-VoiceCallServer, which waits for the lock) takes over with a desktop. That copy can do everything;
+    Iris-VoiceCallServer, which waits for the lock) takes over with a desktop. That copy can do everything;
     this one reaches screens only through each account's helper (browser and Claude-terminal control need it)."""
     import getpass
 
@@ -1065,7 +1076,7 @@ def main():
     parser.add_argument("--set-pin", metavar="DIGITS", help="Set your own 6-digit pairing PIN and exit.")
     parser.add_argument("--allow-login", help="Only allow this Tailscale login (email). Use '' to clear.")
     parser.add_argument("--background", action="store_true",
-                        help="Started at power-on with no desktop of its own (task OpenJarvis-VoiceCallServer-Boot): "
+                        help="Started at power-on with no desktop of its own (task Iris-VoiceCallServer-Boot): "
                              "serve the phone until this account signs in, then hand over to the sign-in copy.")
     args = parser.parse_args()
     if args.new_pin:
@@ -1106,10 +1117,18 @@ def main():
                 break
             except OSError:
                 if time.monotonic() >= deadline:
-                    print("The Jarvis voice-call server is already running.", file=sys.stderr)
+                    print(f"The {ASSISTANT_NAME} voice-call server is already running.", file=sys.stderr)
                     return 2
                 time.sleep(2)
         state.audit("voice_call", "server_started", {"mode": "background" if args.background else "signed_in"})
+        try:
+            from jarvis_core import migrations
+
+            result = migrations.run()  # backs up first, idempotent, never raises; the server starts whatever it says
+            if result["status"] not in ("nothing-to-do",):
+                state.audit("migrations", result["status"], {"applied": result.get("applied", []), "failed": result.get("failed")})
+        except Exception as error:  # noqa: BLE001
+            state.audit("migrations", "start_failed", {"error": str(error)[:200]})
         try:
             from jarvis_core import privacy_mode
 

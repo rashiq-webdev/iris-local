@@ -17,6 +17,7 @@ a skill whose tools can touch personal data keeps the request on the local brain
 """
 from pathlib import Path
 import re
+from .branding import ASSISTANT_NAME
 
 SKILLS_DIR = Path(__file__).resolve().parents[1] / "jarvis_skills"
 MAX_ACTIVE = 2
@@ -100,4 +101,4 @@ def list_skills():
     skills, problems = load_all()
     return {"skills": [{"name": s.name, "description": s.description, "tools": s.tools} for s in skills],
             "problems": problems,
-            "how_to_add": "Say 'learn a new skill: <what it should do>' and Jarvis asks Claude Code to write and test it."}
+            "how_to_add": f"Say 'learn a new skill: <what it should do>' and {ASSISTANT_NAME} asks Claude Code to write and test it."}

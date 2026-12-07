@@ -6,7 +6,10 @@ import time
 
 import win32cred
 
-PREFIX = "local-jarvis/"
+PREFIX = "iris/"
+# The Credential Manager target names used before the 2026-12 rename. Read as a fallback and copied to PREFIX on first read
+# (copied, not moved: an older copy of the app, or another checkout, may still read the old name); deleted together with the new one.
+LEGACY_PREFIX = "local-jarvis/"
 
 # has_secret() runs on every status poll; Credential Manager reads are ~ms. Answers are kept 10 s and dropped on any write here.
 _PRESENT = {}
@@ -23,22 +26,40 @@ def set_secret(name, value):
     _PRESENT.pop(name, None)
 
 
-def get_secret(name):
+def _read(target):
     try:
-        credential = win32cred.CredRead(PREFIX + name, win32cred.CRED_TYPE_GENERIC)
+        credential = win32cred.CredRead(target, win32cred.CRED_TYPE_GENERIC)
     except Exception:  # noqa: BLE001 - pywintypes.error when missing
         return None
     blob = credential.get("CredentialBlob") or b""
     return blob.decode("utf-16-le") if isinstance(blob, bytes) else str(blob)
 
 
+def get_secret(name):
+    value = _read(PREFIX + name)
+    if value is not None:
+        return value
+    value = _read(LEGACY_PREFIX + name)   # a key saved before the rename: keep it, and carry it over
+    if value:
+        try:
+            win32cred.CredWrite({"Type": win32cred.CRED_TYPE_GENERIC, "TargetName": PREFIX + name,
+                                 "UserName": name, "CredentialBlob": value,
+                                 "Persist": win32cred.CRED_PERSIST_LOCAL_MACHINE}, 0)
+        except Exception:  # noqa: BLE001 - the key is still returned; the copy is retried on the next read
+            pass
+    return value
+
+
 def delete_secret(name):
     _PRESENT.pop(name, None)
-    try:
-        win32cred.CredDelete(PREFIX + name, win32cred.CRED_TYPE_GENERIC)
-        return True
-    except Exception:  # noqa: BLE001
-        return False
+    deleted = False
+    for prefix in (PREFIX, LEGACY_PREFIX):
+        try:
+            win32cred.CredDelete(prefix + name, win32cred.CRED_TYPE_GENERIC)
+            deleted = True
+        except Exception:  # noqa: BLE001
+            pass
+    return deleted
 
 
 def has_secret(name):

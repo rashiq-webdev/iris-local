@@ -1,9 +1,9 @@
 """Backup, restore, update and rollback (Jarvis 2.0 milestone 8.6).
 
-    jarvis-settings backup [--with-recordings]      # a zip of your Jarvis data in ...\\OpenJarvisLocal\\backups
-    jarvis-settings restore <zip>                   # asks first; your current data is backed up before anything changes
-    jarvis-settings update                          # shows what's new, asks, backs up, updates, checks, rolls back on failure
-    jarvis-settings rollback                        # back to the version before the last update (code and data)
+    iris-settings backup [--with-recordings]      # a zip of your Jarvis data in ...\\OpenJarvisLocal\\backups
+    iris-settings restore <zip>                   # asks first; your current data is backed up before anything changes
+    iris-settings update                          # shows what's new, asks, backs up, updates, checks, rolls back on failure
+    iris-settings rollback                        # back to the version before the last update (code and data)
 
 What a backup holds: settings, the conversation/task database, preferences, reminders, notes and document index,
 saved prompts, the voiceprint, the personal wake-word model, paired devices, phone push keys, installed skills and
@@ -27,6 +27,7 @@ import sys
 import zipfile
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 FORMAT = 1
 DATABASES = ("jarvis.sqlite3", "preferences.sqlite3", "reminders.sqlite3", "memory.sqlite3")
@@ -94,8 +95,8 @@ def backup(target=None, with_recordings=False, label="manual"):
             bundle.writestr("data/" + name, data)
             manifest["files"][name] = {"sha256": _sha(data), "bytes": len(data)}
         bundle.writestr("manifest.json", json.dumps(manifest, indent=2))
-        bundle.writestr("README.txt", "Jarvis backup. Contains personal data and the phone push key; keep it private. "
-                                      "Restore with: jarvis-settings restore <this file>. API keys are not included "
+        bundle.writestr("README.txt", f"{ASSISTANT_NAME} backup. Contains personal data and the phone push key; keep it private. "
+                                      "Restore with: iris-settings restore <this file>. API keys are not included "
                                       "(they stay in Windows Credential Manager).\n")
     temp = target.with_suffix(".partial")
     temp.write_bytes(buffer.getvalue())
@@ -119,14 +120,14 @@ def inspect(source):
     with zipfile.ZipFile(source) as bundle:
         manifest = json.loads(bundle.read("manifest.json"))
         if manifest.get("format") != FORMAT:
-            raise ValueError("This backup was made by a different Jarvis version")
+            raise ValueError(f"This backup was made by a different {ASSISTANT_NAME} version")
         names = {info.filename for info in bundle.infolist() if not info.is_dir()}
         extra = names - {"manifest.json", "README.txt"} - {"data/" + name for name in manifest["files"]}
         if extra:
             raise ValueError(f"The backup holds files it doesn't list: {sorted(extra)[:5]}")
         for name, meta in manifest["files"].items():
             if not _allowed(name):
-                raise ValueError(f"The backup lists a file Jarvis never restores: {name}")
+                raise ValueError(f"The backup lists a file {ASSISTANT_NAME} never restores: {name}")
             if _sha(bundle.read("data/" + name)) != meta["sha256"]:
                 raise ValueError(f"{name} in the backup is damaged or was changed")
     return manifest
@@ -187,7 +188,7 @@ def history():
 def pending_update():
     """What an update would bring: {"current", "target", "commits": [...]}. Fetches from origin; changes nothing."""
     if _git("status", "--porcelain"):
-        raise RuntimeError("The Jarvis folder has local changes; update would overwrite nothing, so it stops here")
+        raise RuntimeError(f"The {ASSISTANT_NAME} folder has local changes; update would overwrite nothing, so it stops here")
     branch = _git("rev-parse", "--abbrev-ref", "HEAD")
     if branch != "main":
         raise RuntimeError(f"The live install should be on main, not {branch}")
@@ -234,7 +235,7 @@ def update(consent):
     _record(entry)
     state.audit("maintenance", "update", {k: v for k, v in entry.items() if k != "rolled_back"})
     return {"updated": ok, "from": plan["current"][:9], "to": plan["target"][:9], "backup": str(safety),
-            **({} if ok else {"why": "checks failed, so Jarvis went back: " + detail})}
+            **({} if ok else {"why": f"checks failed, so {ASSISTANT_NAME} went back: " + detail})}
 
 
 def rollback(consent, restore_data=True):
@@ -246,9 +247,9 @@ def rollback(consent, restore_data=True):
         raise LookupError("There's no update to roll back")
     last = done[-1]
     if _git("status", "--porcelain"):
-        raise RuntimeError("The Jarvis folder has local changes; roll back by hand")
+        raise RuntimeError(f"The {ASSISTANT_NAME} folder has local changes; roll back by hand")
     if _git("rev-parse", "HEAD") != last["to"]:
-        raise RuntimeError("Jarvis has changed since that update; roll back by hand")
+        raise RuntimeError(f"{ASSISTANT_NAME} has changed since that update; roll back by hand")
     _git("reset", "--hard", last["from"])
     safety = None
     backup_file = backups_folder() / last["backup"]
@@ -304,17 +305,24 @@ def remove_credentials(apply=False):
     """Jarvis's API keys in Windows Credential Manager (names only are returned, never values)."""
     import win32cred
 
-    from .secret_store import PREFIX
+    from .secret_store import LEGACY_PREFIX, PREFIX
 
-    try:
-        found = win32cred.CredEnumerate(PREFIX + "*", 0) or []
-    except Exception:  # noqa: BLE001 - pywintypes.error when there are none
-        found = []
-    names = [credential["TargetName"] for credential in found]
+    targets = []   # the current and the pre-rename prefix, each target once
+    for prefix in (PREFIX, LEGACY_PREFIX):
+        try:
+            found = win32cred.CredEnumerate(prefix + "*", 0) or []
+        except Exception:  # noqa: BLE001 - pywintypes.error when there are none
+            found = []
+        targets += [credential["TargetName"] for credential in found if credential["TargetName"] not in targets]
     if apply:
-        for name in names:
-            win32cred.CredDelete(name, win32cred.CRED_TYPE_GENERIC)
-    return [name[len(PREFIX):] for name in names]
+        for target in targets:
+            win32cred.CredDelete(target, win32cred.CRED_TYPE_GENERIC)
+    names = []
+    for target in targets:
+        short = target[len(PREFIX):] if target.startswith(PREFIX) else target[len(LEGACY_PREFIX):]
+        if short not in names:
+            names.append(short)
+    return names
 
 
 def backups():

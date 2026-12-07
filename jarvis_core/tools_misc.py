@@ -15,6 +15,7 @@ from urllib.parse import urljoin
 from . import state
 from . import screen_lock
 from .tooling import Assessment, ToolDef
+from .branding import ASSISTANT_NAME
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(PROJECT), str(PROJECT / "skills/claude-status/scripts")]
@@ -154,7 +155,7 @@ def _claude_command():
     if native.is_file():
         return [str(native)]
     if found:
-        raise FileNotFoundError("Claude Code is installed as a .cmd script, which Jarvis won't pass text through "
+        raise FileNotFoundError(f"Claude Code is installed as a .cmd script, which {ASSISTANT_NAME} won't pass text through "
                                 "(cmd.exe would read it as commands). Install the native Claude Code (claude.exe).")
     raise FileNotFoundError("The Claude Code command (claude) was not found")
 
@@ -227,7 +228,7 @@ def folder_trusted(folder):
 HOME_IDLE_HELP = ("This session is idle and was started in your home folder. Claude Code never remembers folder trust "
                   "for the home folder, so it can't be continued in the background, and an idle session can't be "
                   "typed into from outside. Type the message in that Claude Code window, or start Claude Code "
-                  "sessions inside a project folder (cd into it first); then Jarvis can message them even when idle. "
+                  f"sessions inside a project folder (cd into it first); then {ASSISTANT_NAME} can message them even when idle. "
                   "Busy sessions get messages wherever they run.")
 
 # Folder trust is Claude Code's own human-oversight check. Jarvis never sets it and never opens windows for it on
@@ -259,12 +260,12 @@ def open_claude_code_window(folder=""):
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
     # The folder is never put into the command text (a ' in its name would end the string: v2 2.12, L4); the
     # window starts in it, and the banner reads it from the working directory.
-    banner = ("Write-Host ('Jarvis opened Claude Code in ' + (Get-Location).Path + '. If it asks whether you trust "
+    banner = (f"Write-Host ('{ASSISTANT_NAME} opened Claude Code in ' + (Get-Location).Path + '. If it asks whether you trust "
               "this folder, the choice is yours. Type /exit when done.') -ForegroundColor Cyan; claude")
     subprocess.Popen([str(shell), "-NoExit", "-Command", banner], cwd=str(target),
                      creationflags=subprocess.CREATE_NEW_CONSOLE)
     return {"ok": True, "opened": str(target), "trusted_now": folder_trusted(target),
-            "note": "A PowerShell window with Claude Code is open on the PC. Jarvis does not answer its prompts."}
+            "note": f"A PowerShell window with Claude Code is open on the PC. {ASSISTANT_NAME} does not answer its prompts."}
 
 
 def assess_open_claude(args):
@@ -427,9 +428,9 @@ def claude_app_type(row, message):
     state.audit("claude_code", "typed_in_app", {"session": row["session"], "chars": len(message)})
     return {"ok": True, "delivery": "typed into the session in the Claude app and sent", "project": row["project"],
             "session_name": name, "note": "Sent in the Claude app on the PC, as if typed there."}
-TASK_PREFIX = ("Task from the user, sent from their phone through Jarvis (they approved it):\n\n{task}\n\n"
+TASK_PREFIX = ("Task from the user, sent from their phone through " + ASSISTANT_NAME + " (they approved it):\n\n{task}\n\n"
                "{extra}When you finish, end with a short summary of what changed and how you verified it.")
-JARVIS_EXTRA = ("This is the local Jarvis project. Read AGENTS.md and IMPLEMENTATION_STATUS.md first, keep the "
+JARVIS_EXTRA = (f"This is the local {ASSISTANT_NAME} project. Read AGENTS.md and IMPLEMENTATION_STATUS.md first, keep the "
                 "security rules (local-only AI, permission broker, approvals), run .\\scripts\\verify.ps1 before "
                 "finishing, and update IMPLEMENTATION_STATUS.md. ")
 
@@ -556,7 +557,7 @@ def assess_claude_send(args):
         how = "into the same live session as soon as Claude finishes its current reply"
     elif idle_action == "type":
         how = ("typed into this session in the Claude app on the PC and sent with Enter, now "
-               "(Jarvis clicks the session and its Prompt box)")
+               f"({ASSISTANT_NAME} clicks the session and its Prompt box)")
     elif idle_action not in IDLE_ACTIONS:
         return Assessment("read", "Ask which delivery the user wants (nothing is sent)")
     elif idle_action == "wait":
@@ -817,7 +818,7 @@ def youtube_search(query):
         from .tools_browser import browser_open
 
         result = browser_open(url)  # Jarvis's own browser, so "play the first video" can follow
-        return {**result, "note": "YouTube results are open in Jarvis's browser. To actually play something, call "
+        return {**result, "note": f"YouTube results are open in {ASSISTANT_NAME}'s browser. To actually play something, call "
                                   "play_on_youtube (it opens the top video and confirms it is playing)."}
     except Exception:  # noqa: BLE001 - if Jarvis's browser can't start, still show the results
         return {"ok": True, "opened": url, "detail": open_url(url),
@@ -974,7 +975,7 @@ def make_describe_screen(engine_factory):
     def describe_screen(question="Describe the visible applications, dialogs, errors and buttons."):
         from openjarvis.core.types import Message, Role
 
-        print("Jarvis is capturing the screen for local analysis.", file=sys.stderr)
+        print(f"{ASSISTANT_NAME} is capturing the screen for local analysis.", file=sys.stderr)
         png = capture_png()
         engine, model = engine_factory()
         try:
@@ -1017,8 +1018,8 @@ def tools(engine_factory):
                  "idle_action": {"type": "string", "enum": ["", "type", "wait", "copy"]}},
                 ("message",), assess_claude_send, ("claude", "dev"), timeout=120),
         ToolDef("claude_code_start", "Start a NEW Claude Code session to do a coding task, including improving "
-                "Jarvis itself (its UI, features, fixes). task: the user's request in their words. folder: 'jarvis' "
-                "for the Jarvis project (default), or a project folder.", claude_code_start,
+                f"{ASSISTANT_NAME} itself (its UI, features, fixes). task: the user's request in their words. folder: 'jarvis' "
+                f"for the {ASSISTANT_NAME} project (default), or a project folder.", claude_code_start,
                 {"task": {"type": "string", "maxLength": 3000}, "folder": {"type": "string", "maxLength": 400}},
                 ("task",), assess_claude_start, ("claude", "dev"), timeout=120),
         ToolDef("open_claude_code_window", "Open a visible PowerShell window on the PC running Claude Code in a "
@@ -1068,6 +1069,6 @@ def tools(engine_factory):
                 risk=lambda args: Assessment("consequential", "Capture your screen once for local analysis "
                                              "(nothing leaves this PC; the image is not saved).",
                                              grant="screen_capture"), groups=("vision",), timeout=240),
-        ToolDef("jarvis_status", "Current Jarvis permission mode, pause state and grants.", jarvis_status,
+        ToolDef("jarvis_status", f"Current {ASSISTANT_NAME} permission mode, pause state and grants.", jarvis_status,
                 groups=("general",)),
     ]

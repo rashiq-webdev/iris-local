@@ -1,37 +1,93 @@
-# Jarvis 2.0.0
+# IRIS Local
 
-Jarvis is an open-source assistant for Windows with an Android companion app. It uses Ollama for local AI and supports optional Claude and Groq cloud brains. The code is licensed under Apache-2.0. See the [project website](https://jarvis-local-ai.duckdns.org).
+**Your devices. Your intelligence. Your control.**
 
-## Get Jarvis
+IRIS Local is an open-source, local-first AI assistant for your Windows PC with an Android companion app. You talk to
+**Iris**, the assistant: it runs a local model through Ollama, uses 120 tools behind a permission broker and asks before
+anything consequential. Optional Claude and Groq cloud brains are off by default. The code is licensed under Apache-2.0.
 
-**Windows.** Jarvis Desktop uses a per-user installer and needs no administrator access. On a PC without Jarvis, its first screen offers **Set up Jarvis on this PC**.
+> **Renamed from Iris.** The project was called Iris (version 2.0.0). "IRIS Local" and "Iris" are working names that
+> have **not been legally cleared**: nothing here claims a trademark. Internal names (the data folder
+> `OpenJarvisLocal`, the Android application ID, the phone wake phrase **Hey Jarvis**) are unchanged on purpose. The
+> rename is in progress, so parts of the apps may still say Iris. See [the upgrade guide](docs/release/UPGRADE_FROM_JARVIS.md).
+> The repository moved from `rashiq-webdev/jarvis` to `rashiq-webdev/iris-local`; the old address redirects in a browser (already-installed Iris builds do not follow it in their update check).
 
-**Android.** The companion app runs on Android 8 or later and pairs with Jarvis Desktop.
+## Install
 
-Neither app has a public release yet. Windows and Android builds will be available from [GitHub Releases](https://github.com/rashiq-webdev/jarvis/releases) when the first beta is published.
+There is **no public release yet**. Builds will appear under [GitHub Releases](https://github.com/rashiq-webdev/iris-local/releases)
+when the first beta is published, listed with their SHA-256 checksums. There is no Microsoft Store or Google Play
+listing. Until then, [build from source](#build-from-source).
+
+- **Windows 11 x64** (Windows 10 22H2 should work but is untested). Iris Desktop uses a per-user installer and needs no
+  administrator access. The installer is not code-signed, so Windows may warn about an unknown publisher.
+- **Android 8 or later** (tested on Android 16). The companion app pairs with Iris Desktop.
 
 ## First steps
 
-1. In Jarvis Desktop, choose **Set up Jarvis on this PC**. Setup installs Python 3.11 if needed and downloads Jarvis's dependencies. It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. Jarvis starts at sign-in after setup.
-2. Open **AI Hub**; on its Overview tab select **Download** on the model recommended for your PC. Choose which installed model Jarvis uses every day under **AI Hub > Brains**.
-3. To pair your phone, open **My devices > Pair** in Jarvis Desktop. Follow the steps for your own Tailscale network. Enter the PC address shown there in the companion app, then pair with the six-digit code or QR code.
-4. If you want to use Claude or Groq, enter your own API key in **Settings > Your keys**. Turn on the cloud brain separately when you want to use it.
+1. In Iris Desktop, choose **Set up Iris on this PC**. Setup installs Python 3.11 if needed and downloads dependencies.
+   It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. Iris starts at
+   sign-in after setup.
+2. Open **AI Hub**; on its Overview tab select **Download** on the model recommended for your PC. Choose the everyday
+   model under **AI Hub > Brains**.
+3. To pair your phone, open **My devices > Pair** in Iris Desktop. Follow the steps for your own Tailscale network. Enter
+   the PC address shown there in the companion app, then pair with the six-digit code or QR code.
+4. To use Claude or Groq, enter your own API key in **Settings > Your keys**, and turn the cloud brain on separately.
+
+## What works today
+
+"Works" means tried on real hardware (one Windows 11 PC, one Android 16 phone). The website feature list
+(`website/app/features.ts`) is checked against `docs/product/IMPLEMENTATION_STATUS.md` by `scripts/check_site_claims.py`.
+
+- Local AI on your PC, streaming chat, a voice assistant (English verified), and quick ask (**Ctrl+Alt+J**).
+- AI Hub: hardware-aware model suggestions, downloads only after you confirm, measured speed and memory.
+- Your PC on your phone, files between devices, phone screen on your PC, notifications and continuity.
+- Privacy Mode (needs a virtual display driver you install yourself; Windows locks when it ends).
+- A permission broker outside the model: Safe, Assistant and Advanced modes, per-device abilities, an audit log, and an
+  emergency stop (**Ctrl+Alt+Shift+J**).
+
+## Experimental and planned
+
+Experimental means built and tested but not proven on enough hardware: community models and the AI Security Lab, free
+AI provider keys (Gemini, OpenRouter and others), Tailscale or your own WireGuard VPN as the private connection, the
+deep brain (Colibri), clipboard and calls, developer tools, and trackpad mode. Keyboard and mouse sharing and an
+extended display are planned.
+
+Not shipped yet: a new first-run setup on Windows and Android, Iris Help on Android, moving prompts and spoken text to
+the Iris name, wiring the new logo, and a possible "Hey Iris" wake word (not available: only **Hey Jarvis** works today).
+The Windows Help Center and draft brand artwork (`brand/iris`) are on main but unreleased. Details: [docs/release/KNOWN_LIMITATIONS.md](docs/release/KNOWN_LIMITATIONS.md) and
+[docs/release/IRIS_REBRANDING_CHECKLIST.md](docs/release/IRIS_REBRANDING_CHECKLIST.md).
 
 ## Privacy and safety
 
-AI requests stay local unless you turn on a cloud brain. API keys are stored in Windows Credential Manager and are never shown again. Jarvis offers Safe, Assistant and Advanced permission modes, and asks before consequential actions. Each paired device gets only the abilities you enable. Press **Ctrl+Alt+Shift+J** for an emergency stop. To check for updates, press **Check for updates** in **About**.
+AI requests stay on your PC unless you turn on a cloud brain. There is no account, no server of ours and no telemetry.
+API keys are stored in Windows Credential Manager and never shown again. Iris asks before consequential actions, each
+paired device gets only the abilities you enable, and consequential actions can never be approved by voice or by a
+background job. Update checks run only when you press **Check for updates** in **About**. See [PRIVACY.md](PRIVACY.md)
+and [SECURITY.md](SECURITY.md).
 
-See also: [CAPABILITIES.md](CAPABILITIES.md) · [SECURITY.md](SECURITY.md) · [ARCHITECTURE.md](ARCHITECTURE.md) ·
-[IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) · [IMPLEMENTATION_REPORT.md](IMPLEMENTATION_REPORT.md)
+## Help and support
+
+- Website help page: `website/app/help/` (not deployed yet). The in-app Help Center for Windows is on main and unreleased; the Android version is in progress.
+- Questions, bugs and ideas: see [SUPPORT.md](SUPPORT.md). Security problems go through the private vulnerability
+  report, never a public issue ([SECURITY.md](SECURITY.md)).
+- There is no paid support; this is a spare-time open-source project.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md). Anything consequential must go
+through the permission broker; never rename the internal identifiers listed in `jarvis_core/branding.py` (`COMPAT`).
+
+More: [CAPABILITIES.md](CAPABILITIES.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [IMPLEMENTATION_STATUS.md](IMPLEMENTATION_STATUS.md) ·
+[docs index](docs/README.md) · [branding](docs/branding/BRAND_GUIDELINES.md)
 
 ## What you can say
 
-Jarvis picks tools from your request and chains several calls when needed. Every answer ends with an
+Iris picks tools from your request and chains several calls when needed. Every answer ends with an
 **Evidence** line listing the tools that actually ran.
 
 | Area | Examples |
 |---|---|
-| Apps and windows | Open VS Code · Switch to Spotify · Minimize all windows · Open Notepad and type Hello Jarvis · Close the Calculator window |
+| Apps and windows | Open VS Code · Switch to Spotify · Minimize all windows · Open Notepad and type Hello Iris · Close the Calculator window |
 | System | Check my GPU temperature · What is using the most memory? · Turn the volume down 5 · Lock the computer · Open Wi-Fi settings |
 | Files | Find PDFs in Downloads from this week · Find duplicate files in Downloads · Organize my Downloads folder · Read report.docx in Documents · Create a Word document… · Zip these files |
 | Development | Git status for Documents/myproject · Run npm test in Documents/myapp · Start npm run dev in … and check http://localhost:5173 |
@@ -45,11 +101,11 @@ Jarvis picks tools from your request and chains several calls when needed. Every
 
 ## Browser automation (Playwright)
 
-Jarvis has its own Chrome window (separate profile in `%LOCALAPPDATA%\OpenJarvisLocal\browser-profile`, controlled
+Iris has its own Chrome window (separate profile in `%LOCALAPPDATA%\OpenJarvisLocal\browser-profile`, controlled
 through a private pipe, with no network port another program could use) that it can read, click and type in. It
-stays open between requests while Jarvis runs, so
+stays open between requests while Iris runs, so
 "Search YouTube for Tamil songs", then "Play the first video" works. Log in to sites in that window yourself when
-needed; your normal Chrome profile, passwords and cookies are never touched. Jarvis never types into password or
+needed; your normal Chrome profile, passwords and cookies are never touched. Iris never types into password or
 card fields; clicking Buy/Pay/Send/Delete/Submit-style buttons, submitting non-search forms and pressing Enter need
 your approval. Browser work always uses the local brain.
 
@@ -63,7 +119,7 @@ share links, text and clipboard contents, ring a device, control media, see phon
 
 ## Models and their licences
 
-Jarvis's own code is Apache-2.0 (LICENSE). Models are downloaded on your machine and keep their own licences. The only
+Iris's own code is Apache-2.0 (LICENSE). Models are downloaded on your machine and keep their own licences. The only
 model in this repository is LiveKit's "Hey Jarvis" wake model for the Android app (Apache-2.0, with its LICENSE and
 NOTICE). See THIRD_PARTY_NOTICES.md for the full list.
 
@@ -80,7 +136,7 @@ NOTICE). See THIRD_PARTY_NOTICES.md for the full list.
 
 ## Skills: coding, prompts, research, writing
 
-Skills are instruction files in `jarvis_skills/<name>/SKILL.md`. When a request matches a skill's triggers, Jarvis
+Skills are instruction files in `jarvis_skills/<name>/SKILL.md`. When a request matches a skill's triggers, Iris
 follows its instructions and gets its tools for that request. Skills never add permissions; every tool call still
 goes through the broker.
 
@@ -88,23 +144,23 @@ goes through the broker.
 |---|---|---|
 | coding-assistant | Find my local-jarvis project and give me an overview · Where is the push code? · Fix the failing test | `find_project`, `project_overview`, `code_search`, `read_code`, dev commands, `claude_code_start` |
 | prompt-engineer | Write a prompt for Claude Code to … · Improve this prompt · Save it as "dark-mode" · Show my saved prompts | `save_prompt`, `list_prompts`, `get_prompt`, `delete_prompt` |
-| research-writer | Research … and summarize it with sources · Compare X and Y · Write a report on … | `web_search`, `read_webpage`, `save_report` (Documents\Jarvis Reports, .md or .docx) |
+| research-writer | Research … and summarize it with sources · Compare X and Y · Write a report on … | `web_search`, `read_webpage`, `save_report` (Documents\Iris Reports, .md or .docx) |
 | writing-assistant | Draft an email to … · Polish this message · Translate to Tamil | `draft_email` (opens your mail app; never sends), `save_report` |
 | skill-teacher | What skills do you have? · Learn a new skill: … | `list_skills`, `learn_skill` (Claude Code writes and tests it; you approve) |
 
 Prompt-writing and skill-teaching are *exclusive*: when they match, other skills step aside. That way "write a
 prompt about my React app" doesn't pull in code tools. Research answers always end with a Sources list; if the
-model leaves it out, Jarvis adds the pages it actually read. Code reading stays on the local brain; prompt,
+model leaves it out, Iris adds the pages it actually read. Code reading stays on the local brain; prompt,
 research and writing requests may use the cloud brain when it's on.
 
 ## Optional cloud brains
 
-Jarvis supports Claude and Groq with your own API keys. Replies stream with the local brain and Claude.
+Iris supports Claude and Groq with your own API keys. Replies stream with the local brain and Claude.
 See [SECURITY.md](SECURITY.md) for the privacy rules.
 
 ## Permission modes
 
-Set in the dashboard Security tab or with `.\scripts\jarvis-settings.ps1` (see below).
+Set in the dashboard Security tab or with `.\scripts\iris-settings.ps1` (see below).
 
 - **Safe**: read-only inspection only.
 - **Assistant** (default): routine, reversible actions run immediately; consequential actions show an approval
@@ -114,18 +170,18 @@ Set in the dashboard Security tab or with `.\scripts\jarvis-settings.ps1` (see b
 Voice commands and `--json` runs can never approve consequential actions. Background jobs are read-only.
 Standing approvals (grants) can skip specific prompts; calls, messages, shell, deletion and power never skip.
 Running project code (tests, builds, `npm run`, `git commit`) asks each time unless you grant `dev_execute`.
-Jarvis never modifies its own folder or your PowerShell profile folders.
+Iris never modifies its own folder or your PowerShell profile folders.
 
 ```powershell
-.\scripts\jarvis-settings.ps1 show
-.\scripts\jarvis-settings.ps1 mode assistant
-.\scripts\jarvis-settings.ps1 add-root "D:\Projects"       # extra approved folder
-.\scripts\jarvis-settings.ps1 grant file_write_overwrite   # or revoke …
-.\scripts\jarvis-settings.ps1 profile balanced             # eco | balanced | performance
-.\scripts\jarvis-settings.ps1 audit --limit 30
+.\scripts\iris-settings.ps1 show
+.\scripts\iris-settings.ps1 mode assistant
+.\scripts\iris-settings.ps1 add-root "D:\Projects"       # extra approved folder
+.\scripts\iris-settings.ps1 grant file_write_overwrite   # or revoke …
+.\scripts\iris-settings.ps1 profile balanced             # eco | balanced | performance
+.\scripts\iris-settings.ps1 audit --limit 30
 ```
 
-Approved folders always include Desktop, Documents, Downloads, Pictures, Music, Videos and the Jarvis workspace
+Approved folders always include Desktop, Documents, Downloads, Pictures, Music, Videos and the Iris workspace
 (`%LOCALAPPDATA%\OpenJarvisLocal\workspace`).
 
 ## For developers
@@ -155,7 +211,7 @@ For a manual install, run `.\scripts\install.ps1`. It accepts `-Speech`, `-GpuSp
 
 ### Phone access over Tailscale
 
-Run this on the PC to publish the service to your own tailnet. Then use **My devices > Pair** in Jarvis Desktop.
+Run this on the PC to publish the service to your own tailnet. Then use **My devices > Pair** in Iris Desktop.
 
 ```powershell
 .\scripts\remote-call.ps1 Enable
@@ -170,7 +226,7 @@ Run this on the PC to publish the service to your own tailnet. Then use **My dev
    and replace the sample numbers (samples are blocked from dialing). Entries may have `"aliases": [...]`.
 
 Wireless debugging (optional): Developer options → Wireless debugging → Pair with code, then
-`adb -P 5038 pair <ip>:<port>` and `adb -P 5038 connect <ip>:<port>`. Jarvis uses its own ADB server on port 5038.
+`adb -P 5038 pair <ip>:<port>` and `adb -P 5038 connect <ip>:<port>`. Iris uses its own ADB server on port 5038.
 
 ```powershell
 py -3.11 skills/android-adb-caller/scripts/make_call.py --list-contacts
@@ -227,6 +283,6 @@ Install Python 3.11, Node 22, Rust, the Android SDK and JDK 17. Run `.\scripts\b
 
 ### Backups and uninstall
 
-Source backups are kept in `%LOCALAPPDATA%\OpenJarvisLocal\backups`. Files Jarvis overwrites are copied to
+Source backups are kept in `%LOCALAPPDATA%\OpenJarvisLocal\backups`. Files Iris overwrites are copied to
 `%LOCALAPPDATA%\OpenJarvisLocal\file-backups` first.
 Run `.\scripts\uninstall.ps1` for a dry run or `.\scripts\uninstall.ps1 -Apply` to uninstall.

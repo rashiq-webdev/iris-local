@@ -9,11 +9,13 @@ param(
 $ErrorActionPreference = 'Stop'
 # The older name 'OpenJarvis-ClaudeStatusMonitor' exists on this PC as an elevated task this account cannot
 # manage; it is harmless because the monitor's lock file allows only one running copy.
-$task = 'OpenJarvis-BackgroundMonitor'
+$task = 'Iris-BackgroundMonitor'
+$legacyTask = 'OpenJarvis-BackgroundMonitor'   # the name before the 2026-12 rename
 $root = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal'
 $script = (Resolve-Path (Join-Path $PSScriptRoot '../skills/claude-status/scripts/monitor_claude.py')).Path
 $argument = '"{0}"' -f $script
-$shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Jarvis background monitor.lnk'
+$shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Iris background monitor.lnk'
+$legacyShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Jarvis background monitor.lnk'
 
 function Get-Pythonw {
     $python = & py -3.11 -c 'import sys; print(sys.executable)'
@@ -48,7 +50,16 @@ function Register-OwnTask {
         } else {
             Enable-ScheduledTask -TaskName $task -ErrorAction Stop | Out-Null
         }
-        return [bool](Get-OwnTask)
+        $registered = [bool](Get-OwnTask)
+        if ($registered) {
+            # The pre-rename task and shortcut are dropped once the new task exists (two would start two monitors).
+            $old = Get-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue
+            if ($old -and $old.Actions.Count -eq 1 -and $old.Actions[0].Arguments -eq $argument) {
+                try { Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false -ErrorAction Stop } catch { }
+            }
+            Remove-Item -LiteralPath $legacyShortcut -ErrorAction SilentlyContinue
+        }
+        return $registered
     } catch {
         Write-Warning "Task Scheduler entry '$task' cannot be managed by this account ($($_.Exception.Message.Trim())). Using the Startup folder instead."
         return $false
@@ -61,7 +72,7 @@ function Set-StartupShortcut {
     $link.TargetPath = Get-Pythonw
     $link.Arguments = $argument
     $link.WorkingDirectory = Split-Path $script
-    $link.Description = 'Jarvis background monitor (Claude status, reminders, alerts)'
+    $link.Description = 'Iris background monitor (Claude status, reminders, alerts)'
     $link.Save()
 }
 
@@ -104,7 +115,7 @@ switch ($Action) {
         } catch [Microsoft.Management.Infrastructure.CimException] {
             Write-Warning "Task '$task' cannot be changed by this account; remove it from an elevated prompt with: schtasks /delete /tn $task /f"
         }
-        Remove-Item -LiteralPath $shortcut -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $shortcut, $legacyShortcut -ErrorAction SilentlyContinue
         Stop-Monitor
         Write-Output 'Monitor stopped and login start removed.'
     }

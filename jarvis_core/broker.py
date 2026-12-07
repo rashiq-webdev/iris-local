@@ -13,6 +13,7 @@ import threading
 
 from . import state
 from .tooling import validate
+from .branding import ASSISTANT_NAME
 
 # phone: requests from the PIN-protected call page. Approval needs a tap on that page showing the exact action;
 # the spoken words themselves never approve anything.
@@ -22,7 +23,7 @@ CHANNELS = ("terminal", "dashboard", "json", "voice", "unattended", "phone")
 def terminal_confirm(summary):
     if not (sys.stdin.isatty() and sys.stderr.isatty()):
         return False
-    print(f"\nJarvis approval required\n{summary}\nType YES to allow: ", end="", file=sys.stderr, flush=True)
+    print(f"\n{ASSISTANT_NAME} approval required\n{summary}\nType YES to allow: ", end="", file=sys.stderr, flush=True)
     return input().strip() == "YES"
 
 
@@ -53,10 +54,10 @@ def audit_args(name, args):
 def dialog_confirm(summary):
     """Native Windows message box owned by the Jarvis process. Defaults to No."""
     flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000  # YESNO | WARNING | DEFBUTTON2 | TOPMOST | SETFOREGROUND
-    text = f"{summary}\n\nAllow Jarvis to do this?"
+    text = f"{summary}\n\nAllow {ASSISTANT_NAME} to do this?"
     if len(text) > DIALOG_MAX:  # never approve what the owner can't see in full
         return False
-    return ctypes.windll.user32.MessageBoxW(None, text, "Jarvis approval", flags) == 6
+    return ctypes.windll.user32.MessageBoxW(None, text, f"{ASSISTANT_NAME} approval", flags) == 6
 
 
 class Broker:
@@ -92,7 +93,7 @@ class Broker:
         if tool is None:
             return False, "unknown tool"
         if state.paused():
-            return False, "Jarvis is paused by emergency stop"
+            return False, f"{ASSISTANT_NAME} is paused by emergency stop"
         if state.turn_cancelled():
             return False, "you stopped this request"
         from . import strict_local
@@ -136,11 +137,11 @@ class Broker:
         if verdict != "confirm":
             return verdict == "allow", why
         if state.paused():
-            return False, "Jarvis is paused by emergency stop"
+            return False, f"{ASSISTANT_NAME} is paused by emergency stop"
         if not self.confirmer(assessment.summary):
             return False, "you declined the confirmation"
         if state.paused():
-            return False, "Jarvis is paused by emergency stop"
+            return False, f"{ASSISTANT_NAME} is paused by emergency stop"
         if state.turn_cancelled():
             return False, "you stopped this request"
         return True, "confirmed by you"

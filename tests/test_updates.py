@@ -66,6 +66,63 @@ class UpdateTests(unittest.TestCase):
         ])
 
 
+class RenameRedirectTests(unittest.TestCase):
+    def fake_get(self, routes):
+        calls = []
+
+        def get(url, **kwargs):
+            calls.append((url, kwargs))
+            status, body, headers = routes[url]
+            return httpx.Response(status, json=body, headers=headers, request=httpx.Request("GET", url))
+        get.calls = calls
+        return get
+
+    def test_old_name_redirect_is_followed_to_api_github(self):
+        moved = "https://api.github.com/repositories/42/releases/latest"
+        get = self.fake_get({updates.LATEST: (301, {}, {"location": moved}),
+                             moved: (200, {"tag_name": "v9.0.0"}, {})})
+        reply = updates._fetch(get)
+        self.assertEqual(reply.json()["tag_name"], "v9.0.0")
+        self.assertEqual([url for url, _ in get.calls], [updates.LATEST, moved])
+        self.assertTrue(all(kw["follow_redirects"] is False and kw["trust_env"] is False for _, kw in get.calls))
+
+    def test_redirect_to_another_host_or_http_is_refused(self):
+        for target in ("https://example.org/x", "http://api.github.com/x", "https://api.github.com.evil.example/x", ""):
+            with self.subTest(target=target):
+                get = self.fake_get({updates.LATEST: (302, {}, {"location": target})})
+                with self.assertRaises(httpx.HTTPError):
+                    updates._fetch(get)
+                self.assertEqual(len(get.calls), 1)
+
+    def test_redirect_loop_is_bounded(self):
+        loop = "https://api.github.com/repositories/42/releases/latest"
+        get = self.fake_get({updates.LATEST: (301, {}, {"location": loop}), loop: (301, {}, {"location": loop})})
+        with self.assertRaises(httpx.HTTPError):
+            updates._fetch(get)
+        self.assertEqual(len(get.calls), updates.MAX_REDIRECTS + 1)
+
+    def test_check_reports_error_not_crash_on_bad_redirect(self):
+        get = self.fake_get({updates.LATEST: (301, {}, {"location": "https://example.org/x"})})
+        result = updates.check(lambda: updates._fetch(get))
+        self.assertEqual(result["error"], "Couldn't reach GitHub.")
+
+    def test_assets_and_page_from_the_legacy_repository_name_are_trusted(self):
+        legacy = updates.LEGACY_RELEASES
+        asset = {"name": "Jarvis.apk", "size": 5, "digest": "sha256:" + "b" * 64,
+                 "browser_download_url": legacy + "/download/v9.0.0/Jarvis.apk"}
+        page = legacy + "/tag/v9.0.0"
+        with mock.patch.object(updates, "current", return_value="2.0.0"):
+            result = updates.check(lambda: reply(tag_name="v9.0.0", html_url=page, assets=[asset]))
+        self.assertTrue(result["newer"])
+        self.assertEqual(result["url"], page)
+        self.assertEqual(len(result["assets"]), 1)
+
+    def test_lookalike_repository_is_not_trusted(self):
+        bad = "https://github.com/rashiq-webdev/jarvis-evil/releases/tag/v9.0.0"
+        result = updates.check(lambda: reply(tag_name="v9.0.0", html_url=bad))
+        self.assertEqual(result["url"], updates.RELEASES)
+
+
 class UpdateRouteTests(IsolatedState):
     def setUp(self):
         super().setUp()

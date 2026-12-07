@@ -326,6 +326,8 @@ def update(owner, patch, *, by_pc_for_phone=False):
             if "briefings" in clean:
                 clean["briefings"] = _pc_view_of_briefings(clean["briefings"], document["prefs"]["briefings"])
         document["prefs"] = {**document["prefs"], **clean}
+        if "assistant_name" in clean:  # an explicit choice (even "Jarvis"): the rebrand migration never rewrites it
+            document["state"] = {**document["state"], "brand": {"assistant_name": "user"}}
         save(document)
     state.audit("companion_prefs", "set", {"owner": owner_kind(owner), "fields": sorted(clean), "device": device_of(owner)[:20]})
     return document["prefs"], ignored
@@ -347,7 +349,7 @@ def import_prefs(owner, data, *, by_pc_for_phone=False):
     if not isinstance(data, dict) or not isinstance(data.get("prefs"), dict):
         raise Invalid("That isn't a Companion export.")
     if isinstance(data.get("version"), int) and data["version"] > SCHEMA_VERSION:
-        raise Invalid("That export is from a newer Jarvis.")
+        raise Invalid(f"That export is from a newer {ASSISTANT_NAME}.")
     return update(owner, data["prefs"], by_pc_for_phone=by_pc_for_phone)
 
 

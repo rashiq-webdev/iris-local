@@ -5,7 +5,7 @@ import type { JarvisClient } from "../api";
 import { changeDownload, deleteModel, getDownloads, getHub, runBenchmark } from "../aiHub";
 import type { Capability, FitClass, HistoryItem, HubModel, HubView, Placement, Purpose, ToolTest } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
-import Tabs from "../ui/Tabs";
+import Tabs, { type TabRequest } from "../ui/Tabs";
 import Brains from "./Models";
 import Community from "./Community";
 import { BRAND } from "../branding";
@@ -419,9 +419,14 @@ function Explore({ view, actions }: ContentProps) {
   </div>;
 }
 
-export default function AiHub({ client }: { client: JarvisClient }) {
+const HUB_TAB_IDS = ["overview", "explore", "installed", "downloads", "brains", "community"];
+
+export default function AiHub({ client, requestedTab }: { client: JarvisClient; requestedTab?: TabRequest | null }) {
   const [view, setView] = useState<HubView | null>(null);
-  const [tab, setTab] = useState("overview");
+  const [tab, setTab] = useState(() => (requestedTab && HUB_TAB_IDS.includes(requestedTab.tab) ? requestedTab.tab : "overview"));
+  useEffect(() => { // Help asked for a tab (a fixed registry id): same effect as clicking it
+    if (requestedTab && HUB_TAB_IDS.includes(requestedTab.tab)) setTab(requestedTab.tab);
+  }, [requestedTab]);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState({ key: "", text: "" });
   const [busy, setBusy] = useState(false);

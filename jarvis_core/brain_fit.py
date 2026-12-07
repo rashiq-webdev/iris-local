@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from . import gpu
 from .models import MODELS, local_weight_names
+from .branding import ASSISTANT_NAME
 
 
 @dataclass(frozen=True)
@@ -33,7 +34,7 @@ def decide_fit(chosen, free_mb, total_mb=None, *, approved_mb=gpu.LLM_MB, instal
 
     busy = f"The GPU is busy ({available} MiB free)."
     if installed is None:
-        return Fit(None, f"{busy} Jarvis couldn't check which smaller models are installed.")
+        return Fit(None, f"{busy} {ASSISTANT_NAME} couldn't check which smaller models are installed.")
     smaller = [name for name in MODELS if name in installed and name in approved_mb
                and approved_mb[name] < need and (name in loaded or approved_mb[name] <= budget)]
     if smaller:

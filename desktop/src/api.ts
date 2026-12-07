@@ -2,7 +2,7 @@
 // Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
-import type { CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PhoneAddresses, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
 import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
 import { BRAND } from "./branding";
 
@@ -688,6 +688,43 @@ export class JarvisClient {
   /** Phone access over the user's own Tailscale: this PC's address for the phone's setup, or what to set up. */
   remoteAccess() {
     return this.request<RemoteAccess>("/api/v1/connect/remote");
+  }
+
+  /** Other ways to connect (guided WireGuard + DuckDNS): the state of each step. Never a key or the token. */
+  altStatus() {
+    return this.request<AltStatus>("/api/v1/connect/alt");
+  }
+
+  /** Save the DuckDNS name, the token (kept in Windows Credential Manager only), the updater switch, or update once now. */
+  altDuckdns(body: { subdomain?: string; token?: string; updater?: boolean; update_now?: boolean }) {
+    return this.request<{ ok: boolean; subdomain: string; token_stored: boolean; updater: boolean;
+      update?: { ok: boolean; message: string } }>("/api/v1/connect/alt/duckdns", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  altForget() {
+    return this.request<{ ok: boolean }>("/api/v1/connect/alt/forget", { method: "POST", body: JSON.stringify({ confirmed: true }) });
+  }
+
+  /** New WireGuard keys; the phone's config comes back once. The caller has shown what it replaces and the user confirmed. */
+  altGenerate(port?: number) {
+    return this.request<AltGenerated>("/api/v1/connect/alt/wireguard", { method: "POST", body: JSON.stringify({ port, confirmed: true }) });
+  }
+
+  altCheck() {
+    return this.request<AltCheck>("/api/v1/connect/alt/check", { method: "POST", body: "{}" });
+  }
+
+  /** Every address this PC can be reached at, and which one the phone app can take. */
+  phoneAddresses() {
+    return this.request<PhoneAddresses>("/api/v1/connect/addresses");
+  }
+
+  checkPhoneAddress(id: string) {
+    return this.request<AddressCheck>("/api/v1/connect/addresses/check", { method: "POST", body: JSON.stringify({ id }) });
+  }
+
+  customPhoneAddress(action: "add" | "remove", address: string) {
+    return this.request<{ ok: boolean; address: string }>("/api/v1/connect/addresses/custom", { method: "POST", body: JSON.stringify({ action, address }) });
   }
 
   /** The local-network connection (Connect C2; off by default). */

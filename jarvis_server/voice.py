@@ -17,6 +17,7 @@ from jarvis_core import state, strict_local
 from starlette.responses import JSONResponse, StreamingResponse
 import voice_call_server as srv
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 _enrolment = {}  # session -> {index: embedding}; kept in memory only until the user saves
 
@@ -54,7 +55,7 @@ async def turn(request):
     if refused:
         return refused
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     pcm = await request.body()
     if len(pcm) < 3200 or len(pcm) > srv.MAX_AUDIO_SECONDS * 32000 or len(pcm) % 2:
         return JSONResponse({"error": "Send between 0.1 and 30 seconds of 16 kHz audio."}, status_code=400)
@@ -68,7 +69,7 @@ async def turn(request):
     if language not in {"en", "ta", "auto"}:
         return JSONResponse({"error": "Unsupported language."}, status_code=400)
     if not srv._turn_lock.acquire(blocking=False):
-        return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is still working on the previous request."}, status_code=409)
     session = web.session_token(request)
     try:
         def work():
@@ -175,7 +176,7 @@ async def turn(request):
     except strict_local.CloudNotAllowed as error:  # the plain sentence, spoken/shown as it is
         return JSONResponse({"error": str(error), "local_only_mode": True}, status_code=403)
     except Exception as error:  # noqa: BLE001 - report failures to the caller
-        return JSONResponse({"error": f"Jarvis error: {error}"}, status_code=500)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} error: {error}"}, status_code=500)
     finally:
         srv._turn_lock.release()
 
@@ -244,7 +245,7 @@ async def text(request):
     if refused:
         return refused
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     data = await web.json_body(request)
     if not isinstance(data, dict):
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
@@ -263,7 +264,7 @@ async def text(request):
     # "fast": the local brain only. "live" (Jarvis Live): local for conversation, the normal choice for PC commands.
     brain_options = {"deep": True} if deep else {"local_only": True} if brain == "fast" else {"local_only": "chat"} if brain == "live" else {}
     if not srv._turn_lock.acquire(blocking=False):
-        return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is still working on the previous request."}, status_code=409)
     session = web.session_token(request)
     try:
         def work():
@@ -287,7 +288,7 @@ async def text(request):
     except strict_local.CloudNotAllowed as error:
         return JSONResponse({"error": str(error), "local_only_mode": True}, status_code=403)
     except Exception as error:  # noqa: BLE001
-        return JSONResponse({"error": f"Jarvis error: {error}"}, status_code=500)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} error: {error}"}, status_code=500)
     finally:
         srv._turn_lock.release()
 
@@ -379,7 +380,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
     above) and Jarvis Live's /api/v1/live/chat (the agent's room proof and the room caller's grant, checked on every
     turn in live_voice). Both run the turn exactly the same way."""
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused. Tap Resume first."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
     data = await web.json_body(request)
     if not isinstance(data, dict):
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
@@ -405,7 +406,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
     # "fast": the local brain only. "live" (Jarvis Live): local for conversation, the normal choice for PC commands.
     brain_options = {"deep": True} if deep else {"local_only": True} if brain == "fast" else {"local_only": "chat"} if brain == "live" else {}
     if not srv._turn_lock.acquire(blocking=False) and not await _supersede(stream_key, supersede):
-        return JSONResponse({"error": "Jarvis is still working on the previous request."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is still working on the previous request."}, status_code=409)
     loop = asyncio.get_running_loop()
     events = asyncio.Queue()
 
@@ -445,7 +446,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
         except strict_local.CloudNotAllowed as error:
             send({"type": "error", "error": str(error), "local_only_mode": True})
         except Exception as error:  # noqa: BLE001
-            send({"type": "error", "error": f"Jarvis error: {error}"})
+            send({"type": "error", "error": f"{ASSISTANT_NAME} error: {error}"})
         finally:
             with _streams_lock:
                 if mine and _streams.get(stream_key) is mine[0]:
@@ -556,7 +557,7 @@ async def voice_lock(request):
         voiceprint.reset_desktop()
     elif action in ("on", "off"):
         if action == "on" and not voiceprint.enrolled():
-            return JSONResponse({"error": "Teach Jarvis your voice first."}, status_code=400)
+            return JSONResponse({"error": f"Teach {ASSISTANT_NAME} your voice first."}, status_code=400)
         state.save_settings({"voice_lock": action == "on"})
         state.audit("voice_lock", action, {})
     else:

@@ -10,6 +10,7 @@ another Windows account has its own (it acts on its own desktop).
 """
 import functools
 import threading
+from .branding import ASSISTANT_NAME
 
 LOCK = threading.RLock()
 
@@ -24,7 +25,7 @@ def exclusive(wait=20.0, what="the screen"):
         @functools.wraps(function)
         def run(*args, **kwargs):
             if not LOCK.acquire(timeout=wait):
-                raise ScreenBusy(f"Jarvis is already typing or clicking on {what}; try again in a moment")
+                raise ScreenBusy(f"{ASSISTANT_NAME} is already typing or clicking on {what}; try again in a moment")
             try:
                 return function(*args, **kwargs)
             finally:

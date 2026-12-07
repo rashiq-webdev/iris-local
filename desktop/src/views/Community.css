@@ -2,7 +2,7 @@
 .community :is(h2,h3,p,dl,dd,ul) { margin: 0; }
 .community p, .community small, .community dt { color: var(--muted); }
 .community small { display: block; font-size: .77rem; }
-.community a { color: var(--accent); }
+.community a { color: var(--accent-text); }
 .community button:disabled { opacity: .55; cursor: default; }
 .community-banner {
   border: 1px solid var(--warn); background: var(--warn-tint); color: var(--warn);

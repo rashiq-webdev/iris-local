@@ -278,7 +278,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       answering.current = asking;
       setCallState("Asking you…");
       const first = pending.summary.split("\n")[0].slice(0, 200);
-      void say(`Jarvis needs your approval: ${first}. Say yes or no.`).then(() => {
+      void say(`${BRAND.assistant} needs your approval: ${first}. Say yes or no.`).then(() => {
         if (answering.current !== asking || live.current !== listener) return;
         listener.resume();
         setCallState("Say yes or no…");
@@ -624,6 +624,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
             <div className="chat-input-row">
               <ChatIcon name="prompt" />
               <textarea
+                data-tour="chat-input"
                 value={text}
                 rows={2}
                 placeholder={inCall ? `In a call · ${callState}` : recording ? "Listening… press ■ to send" : `Message ${BRAND.assistant}`}
@@ -641,6 +642,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
               <button
                 type="button"
                 className="chat-mic"
+                data-tour="chat-mic"
                 onClick={() => void toggleMic()}
                 disabled={(waiting && !recording) || inCall}
                 aria-pressed={recording}
@@ -654,6 +656,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
               <button
                 type="submit"
                 className="chat-send"
+                data-tour="chat-send"
                 aria-label="Send"
                 title="Send"
                 disabled={!text.trim() || waiting || stoppingReply || recording}

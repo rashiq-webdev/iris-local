@@ -18,14 +18,31 @@ The rule: a library comes in when it fills a hole; nothing that works is rewritt
 ## Tokens
 
 Colours (each theme defines all of them): `--bg`, `--panel`, `--panel-2`, `--line`, `--text`, `--muted`, `--accent`,
-`--accent-ink`, `--ok`, `--warn`, `--danger`. Shape: `--radius` (cards 12 px), controls 8 px. Type: Inter (bundled, SIL Open Font License;
+`--accent-ink`, `--ok`, `--warn`, `--danger`, plus `--accent-text` and `--accent-hover`. Shape: `--radius` (cards 12 px), controls 8 px. Type: Inter (bundled, SIL Open Font License;
 fallbacks Segoe UI Variable and Segoe UI), 15 px base, 1.45 line height; scale 0.82 / 1 / 1.15 / 1.6 rem. Spacing in 0.25 rem steps. Motion: `--motion` (150 ms),
 0 when reduced.
 
 Themes: **Dark** (the default, `desktop/src/theme.ts`), **Same as Windows** (follows Windows light/dark), **Light**,
 **AMOLED black** (true black for OLED screens), and later an optional **Cinematic** Jarvis theme. The choice is stored per user on this PC
-(`localStorage`, a convenience only: the app renders correctly without it). Body text meets WCAG AA; four small-text tokens of the Light theme (faint, accent, ok, warn) do not yet
-(measured in `docs/branding/DESIGN_SYSTEM.md` section 3; fix planned in P2c).
+(`localStorage`, a convenience only: the app renders correctly without it). Body text meets WCAG AA in every theme, including the Light theme's small-text tokens.
+
+**Accent (IRIS primary `#22D3EE`).** `--accent` is `#22D3EE` in every theme and is used only as a fill, border, focus ring or
+indicator; text on it is the dark `--accent-ink` (`#04202f`, 9.3:1; white would be 1.8:1). Accent used as *text* uses
+`--accent-text` (`#22D3EE` on the dark themes; the darker `#076a94` on Light). `--accent-hover` is the hover fill.
+
+**Light theme contrast (WCAG 2.1 AA, small text 4.5:1), measured against `--bg`, `--panel`, `--panel-2`:**
+
+| Token | Before (on `--bg`) | Now | Lowest ratio now (any light surface) |
+|---|---|---|---|
+| `--accent-text` (was `--accent` `#0a84b8`) | 3.87 | `#076a94` | 4.95 |
+| `--ok` | 4.08 | `#0d7049` | 5.05 |
+| `--warn` | 4.08 | `#8a5700` | 5.03 |
+| `--faint` | 4.04 | `#5a6879` | 4.69 |
+| `--danger` (text) | 5.03 | `#b42323` | 4.5 or more (also on its tint chip) |
+
+`tests/test_theme_contrast.py` parses `desktop/src/styles.css` and fails if a text token drops below 4.5:1 on any surface
+(including the ok / warn / accent tint chips), if the two Light blocks (system and explicit) differ, or if the accent fill
+with its ink drops below 4.5:1. The Light, system-light and dark blocks are all checked.
 
 ## Components
 

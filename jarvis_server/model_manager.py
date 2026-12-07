@@ -11,6 +11,7 @@ from jarvis_core import (
 )
 
 from . import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 def _error(message, status):
@@ -34,7 +35,7 @@ def _phone_reads(who):
     from jarvis_core import app_devices
 
     if not app_devices.allowed(who.device, "models"):
-        return _error("This device isn't allowed to manage AI models. Change it in Jarvis Desktop > Devices.", 403)
+        return _error(f"This device isn't allowed to manage AI models. Change it in {ASSISTANT_NAME} Desktop > Devices.", 403)
     return None
 
 
@@ -80,7 +81,7 @@ def _apply(action, model):
     if model not in installed:
         return _error("Install this model before using it.", 400)
     if state.paused():
-        return _error("Jarvis is paused. Tap Resume first.", 409)
+        return _error(f"{ASSISTANT_NAME} is paused. Tap Resume first.", 409)
     if action == "select":
         saved = state.save_settings({model_choice.SETTING: model, model_choice.COMMUNITY_SETTING: None})
         return JSONResponse({"selected": model_choice.everyday_model(saved)})
@@ -252,7 +253,7 @@ def _change_download(body):
     if action not in ("start", "cancel", "retry"):
         raise ValueError("Choose Start, Cancel or Retry.")
     if action in ("start", "retry") and state.paused():
-        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
     if action == "start":
         model_downloads.start(_model(body), confirmed=True)
     elif action == "cancel":
@@ -301,7 +302,7 @@ async def _mutation(request, permission, operation):
 def _benchmark(body):
     model = _model(body)
     if state.paused():
-        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
     from jarvis_core import companion_sources  # the Companion feed (no-op while it is off)
 
     try:
@@ -410,7 +411,7 @@ def _community_select(body):
     if body.get("acknowledge_experimental") is not True:
         raise ValueError("Confirm that this model is experimental: it starts chat-only and may be unreliable.")
     if state.paused():
-        raise RuntimeError("Jarvis is paused. Tap Resume first.")
+        raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
     if tag not in _installed_community():
         raise ValueError("Install this model before using it.")
     state.save_settings({model_choice.COMMUNITY_SETTING: tag})
@@ -474,7 +475,7 @@ def _import(body):
             return model_import.inspect_gguf(body.get("path"))
         if action == "import_gguf":
             if state.paused():
-                raise RuntimeError("Jarvis is paused. Tap Resume first.")
+                raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
             return model_import.start_gguf_import(body.get("path"), body.get("name"), confirmed=confirmed)
         if action == "cancel":
             return model_import.cancel()

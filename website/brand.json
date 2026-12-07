@@ -1,0 +1,19 @@
+{
+  "product": "IRIS Local",
+  "assistant": "Iris",
+  "legacyName": "Jarvis",
+  "tagline": "Your devices. Your intelligence. Your control.",
+  "taglineAlt": "Personal intelligence, beautifully connected.",
+  "description": "An open-source, local-first AI assistant that connects your Windows PC and Android devices.",
+  "wakePhrase": "Hey Jarvis",
+  "desktopApp": "Iris Desktop",
+  "mobileApp": "Iris Mobile for Android",
+  "accent": "#22D3EE",
+  "repo": "https://github.com/rashiq-webdev/iris-local",
+  "siteUrl": "https://jarvis-local-ai.duckdns.org",
+  "logo": {
+    "mark": "/brand/iris-mark.svg",
+    "note": "Placeholder reference: the new logo assets are produced on branch iris-logo (brand/iris). The site draws a CSS ring until they are copied in."
+  },
+  "notes": "Name not legally cleared (docs/branding/NAME_AVAILABILITY.md). Domain and host unchanged until gate G3. This file is the single source for names on the website; the other platforms use jarvis_core/branding.py, desktop/src/branding.ts and Android Branding.kt."
+}

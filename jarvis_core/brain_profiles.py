@@ -15,6 +15,7 @@ import time
 from dataclasses import dataclass
 
 from . import community_catalog, model_catalog, model_import, state
+from .branding import ASSISTANT_NAME
 
 PROFILE_NAMES = ("reflex", "lite", "voice", "balanced", "coding", "deep", "community", "custom")
 ACTIVE_SETTING = "active_brain_profile"
@@ -43,7 +44,7 @@ DEFAULTS = {
     "lite": {"model": None, "num_ctx": 2048, "max_tokens": 512, "think": False, "keep_alive": "",
              "purpose": "A small model for PCs that cannot run the everyday one comfortably."},
     "voice": {"model": VOICE_DEFAULT_MODEL, "num_ctx": None, "max_tokens": None, "think": False, "keep_alive": "",
-              "purpose": "Spoken conversation and Jarvis Live: short, quick replies."},
+              "purpose": f"Spoken conversation and {ASSISTANT_NAME} Live: short, quick replies."},
     "balanced": {"model": None, "num_ctx": None, "max_tokens": None, "think": False, "keep_alive": "",
                  "purpose": "The everyday model you chose in Models."},
     "coding": {"model": None, "num_ctx": 8192, "max_tokens": 2048, "think": False, "keep_alive": "",

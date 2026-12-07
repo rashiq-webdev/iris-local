@@ -45,6 +45,16 @@ export function sectionFor(action: Pick<HelpAction, "target">): Section | null {
   return SECTIONS.find((item) => item.id === screen)?.id ?? null;
 }
 
+/** The new Tamil interface text (tours, support report, quick check, glossary terms) has NOT been reviewed by a native
+ * speaker (docs/help/TAMIL_GLOSSARY.md). The Help screen shows a notice while this is false; do not flip it without a review. */
+export const TAMIL_UI_REVIEWED = false;
+
+/** The inner tab a verified action asks for (the view only accepts ids it really has). */
+export function tabFor(action: Pick<HelpAction, "target">): string | undefined {
+  const tab = action.target?.tab;
+  return typeof tab === "string" ? tab : undefined;
+}
+
 export const WORDS = {
   en: {
     title: "Help Center", ask: "Ask Iris", hero: "How can we help you today?", search: "Ask a question or search help",
@@ -61,6 +71,16 @@ export const WORDS = {
     sources: "Based on", openArticle: "Open article", openCenter: "Browse Help Center",
     offlineBadge: "Works offline: showing help articles", modelBadge: "Rephrased by the local model on this PC",
     rephrase: "Rephrase with the local model", noMatch: "I could not find a help article for that. Try other words or browse the Help Center.",
+    tours: "Guided tours", tourStart: "Start", tourResume: "Resume", tourStep: "Step {n} of {total}", tourNext: "Next",
+    tourBack: "Back", tourDone: "Done", tourSkip: "Skip tour", tourPause: "Pause", tourLabel: "Guided tour",
+    tourMissing: "This part of the screen is not visible right now. You can still continue.", tourNone: "No tours available.",
+    tourIntro: "Short walk-throughs that point at real buttons in this app. You can skip or pause at any time.",
+    support: "Support report", supportIntro: "Make a file with your PC status and recent error codes to attach to a support request. It is never sent for you.",
+    supportPreview: "Preview report", supportSave: "Save report file", supportSaved: "Saved as {file} in {folder}. It was not sent anywhere. Attach it yourself if you want help.",
+    supportChanged: "Review the report again before saving.", supportShown: "This is exactly what will be saved:",
+    quickCheck: "Run quick check", quickIntro: "Reads this PC's status (read-only). You see the values first.", quickRun: "Check with these values",
+    quickNone: "No problems found.", quickProblems: "Possible problems", quickUnsure: "{n} checks could not tell (not enough information).",
+    uiNotReviewed: "The Tamil interface text has not been reviewed by a native speaker yet.",
   },
   ta: {
     title: "உதவி மையம்", ask: "Iris-இடம் கேளுங்கள்", hero: "இன்று உங்களுக்கு எப்படி உதவலாம்?", search: "கேள்வி கேளுங்கள் அல்லது உதவியில் தேடுங்கள்",
@@ -77,9 +97,21 @@ export const WORDS = {
     sources: "ஆதாரம்", openArticle: "கட்டுரையைத் திற", openCenter: "உதவி மையத்தை உலாவு",
     offlineBadge: "ஆஃப்லைனில் வேலை செய்யும்: உதவிக் கட்டுரைகள் காட்டப்படுகின்றன", modelBadge: "இந்த PC-யில் உள்ள மாடலால் மாற்றி எழுதப்பட்டது",
     rephrase: "உள்ளூர் மாடலால் மாற்றி எழுது", noMatch: "அதற்கான உதவிக் கட்டுரை கிடைக்கவில்லை. வேறு சொற்களை முயலுங்கள் அல்லது உதவி மையத்தை உலாவுங்கள்.",
+    tours: "வழிகாட்டும் சுற்றுலாக்கள்", tourStart: "தொடங்கு", tourResume: "தொடரவும்", tourStep: "படி {n} / {total}", tourNext: "அடுத்து",
+    tourBack: "பின்", tourDone: "முடிந்தது", tourSkip: "சுற்றுலாவைத் தவிர்", tourPause: "இடைநிறுத்து", tourLabel: "வழிகாட்டும் சுற்றுலா",
+    tourMissing: "திரையின் இந்தப் பகுதி இப்போது தெரியவில்லை. நீங்கள் தொடரலாம்.", tourNone: "சுற்றுலாக்கள் இல்லை.",
+    tourIntro: "இந்தச் செயலியில் உள்ள உண்மையான பொத்தான்களைக் காட்டும் சிறு வழிகாட்டிகள். எப்போது வேண்டுமானாலும் தவிர்க்கலாம் அல்லது இடைநிறுத்தலாம்.",
+    support: "ஆதரவு அறிக்கை", supportIntro: "ஆதரவுக் கோரிக்கையுடன் இணைக்க, உங்கள் PC நிலை மற்றும் சமீபத்திய பிழைக் குறியீடுகளுடன் ஒரு கோப்பை உருவாக்கவும். அது தானாக அனுப்பப்படாது.",
+    supportPreview: "அறிக்கையை முன்னோட்டமிடு", supportSave: "அறிக்கைக் கோப்பைச் சேமி", supportSaved: "{folder} இல் {file} ஆகச் சேமிக்கப்பட்டது. எங்கும் அனுப்பப்படவில்லை. உதவி வேண்டுமெனில் நீங்களே இணைக்கவும்.",
+    supportChanged: "சேமிக்கும் முன் அறிக்கையை மீண்டும் பாருங்கள்.", supportShown: "சேமிக்கப்படப்போவது சரியாக இதுதான்:",
+    quickCheck: "விரைவுச் சோதனையை இயக்கு", quickIntro: "இந்த PC-யின் நிலையைப் படிக்கும் (படிக்க மட்டும்). முதலில் மதிப்புகளைப் பார்ப்பீர்கள்.", quickRun: "இந்த மதிப்புகளுடன் சோதி",
+    quickNone: "சிக்கல் எதுவும் இல்லை.", quickProblems: "சாத்தியமான சிக்கல்கள்", quickUnsure: "{n} சோதனைகளால் உறுதியாகச் சொல்ல முடியவில்லை (போதிய தகவல் இல்லை).",
+    uiNotReviewed: "தமிழ் இடைமுக உரையை இன்னும் தாய்மொழிப் பேச்சாளர் சரிபார்க்கவில்லை.",
   },
 } as const;
 export type Words = Record<keyof typeof WORDS.en, string>;
+export const fill = (text: string, values: Record<string, string | number>) =>
+  text.replace(/\{(\w+)\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
 
 /** Opens (or closes) the floating Help panel, exactly like pressing Ctrl+/. */
 export function toggleHelpPanel() {

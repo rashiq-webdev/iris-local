@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
-  getArticle, getCategories, getFaq, getFlows, previewDiagnostics, runFlow, searchHelp, sendFeedback,
+  getArticle, getCategories, getFaq, getFlows, getTours, previewDiagnostics, runFlow, searchHelp, sendFeedback,
   type Detail, type FaqItem, type FlowAction, type FlowInfo, type FlowResult, type HelpArticle,
-  type HelpCategory, type HelpClient, type HelpHit, type HelpLang, type Preview,
+  type HelpCategory, type HelpClient, type HelpHit, type HelpLang, type Preview, type TourInfo,
 } from "../helpApi";
 import {
-  readList, rememberRecent, savedDetail, savedLang, saveDetail, saveLang, toggleSaved, WORDS, type Remembered, type Words,
+  readList, rememberRecent, savedDetail, savedLang, saveDetail, saveLang, TAMIL_UI_REVIEWED, toggleSaved, WORDS, type Remembered, type Words,
 } from "../help";
 import type { Section } from "../nav";
 import { ActionButtons } from "../ui/HelpActions";
+import SupportReportPanel from "../ui/HelpSupport";
+import { pausedTour, startTour } from "../ui/Tour";
 import "./Help.css";
 
-type Tab = "browse" | "faq" | "troubleshoot";
+type Tab = "browse" | "faq" | "troubleshoot" | "tours" | "support";
 const SUGGESTIONS = ["My AI is not working", "My phone cannot connect", "Iris cannot hear me", "The download is stuck"];
 const message = (error: unknown) => (error instanceof Error ? error.message : "Help could not be read.");
 
@@ -48,7 +50,7 @@ export function Feedback({ client, articleId, lang, words }: { client: HelpClien
 
 function ArticleView({ client, article, lang, detail, words, onNavigate, onOpen, saved, onSave }: {
   client: HelpClient; article: HelpArticle; lang: HelpLang; detail: Detail; words: Words;
-  onNavigate: (section: Section) => void; onOpen: (id: string) => void; saved: boolean; onSave: () => void;
+  onNavigate: (section: Section, tab?: string) => void; onOpen: (id: string) => void; saved: boolean; onSave: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => { heading.current?.focus(); }, [article.id]);
@@ -95,7 +97,7 @@ function ArticleView({ client, article, lang, detail, words, onNavigate, onOpen,
 }
 
 function Troubleshoot({ client, words, onNavigate, onOpen }: {
-  client: HelpClient; words: Words; onNavigate: (section: Section) => void; onOpen: (id: string) => void;
+  client: HelpClient; words: Words; onNavigate: (section: Section, tab?: string) => void; onOpen: (id: string) => void;
 }) {
   const [flows, setFlows] = useState<FlowInfo[]>([]);
   const [chosen, setChosen] = useState<FlowInfo | null>(null);
@@ -167,6 +169,33 @@ function Troubleshoot({ client, words, onNavigate, onOpen }: {
   );
 }
 
+function Tours({ client, lang, words }: { client: HelpClient; lang: HelpLang; words: Words }) {
+  const [tours, setTours] = useState<TourInfo[]>([]);
+  const [error, setError] = useState("");
+  const paused = pausedTour();
+  useEffect(() => { void getTours(client, lang).then(setTours, (e) => setError(message(e))); }, [client, lang]);
+  return (
+    <div className="help-tours-wrap">
+      <p className="muted">{words.tourIntro}</p>
+      {error && <p role="alert" className="help-error">{error}</p>}
+      <ul className="help-tours" aria-label={words.tours}>
+        {tours.map((tour) => (
+          <li key={tour.id}>
+            <strong>{tour.title}</strong>
+            <span className="muted">{tour.summary}</span>
+            {tour.notice === "tamil_not_reviewed" && <span className="help-note small" role="note">{words.notReviewed}</span>}
+            <div className="help-actions">
+              <button type="button" className="small-button primary" onClick={() => startTour(tour.id)}>{words.tourStart}</button>
+              {paused?.id === tour.id && <button type="button" className="small-button" onClick={() => startTour(tour.id, true)}>{words.tourResume}</button>}
+            </div>
+          </li>
+        ))}
+        {tours.length === 0 && !error && <li className="muted">{words.tourNone}</li>}
+      </ul>
+    </div>
+  );
+}
+
 const SECTION_FOR_ACTION = (a: FlowAction): { screen?: string; tab?: string } => {
   const p = a.params ?? {};
   if (a.action === "desktop.open_section") return { screen: p.section === "models" ? "ai-hub" : p.section };
@@ -182,7 +211,7 @@ const labelFor = (a: FlowAction) => ({
 }[a.action ?? ""] ?? "Open");
 
 export default function Help({ client, onNavigate, openArticle, onArticleOpened }: {
-  client: HelpClient; onNavigate: (section: Section) => void; openArticle?: string | null; onArticleOpened?: () => void;
+  client: HelpClient; onNavigate: (section: Section, tab?: string) => void; openArticle?: string | null; onArticleOpened?: () => void;
 }) {
   const [lang, setLang] = useState<HelpLang>(savedLang);
   const [detail, setDetail] = useState<Detail>(savedDetail);
@@ -251,11 +280,12 @@ export default function Help({ client, onNavigate, openArticle, onArticleOpened 
         </div>
       </form>
       <div className="help-tabs" role="tablist" aria-label="Help sections">
-        {(["browse", "faq", "troubleshoot"] as Tab[]).map((id) => (
+        {(["browse", "faq", "troubleshoot", "tours", "support"] as Tab[]).map((id) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""}
-                  onClick={() => { setTab(id); if (id !== "browse") setArticle(null); }}>{id === "browse" ? words.browse : id === "faq" ? words.faq : words.troubleshoot}</button>
+                  onClick={() => { setTab(id); if (id !== "browse") setArticle(null); }}>{{ browse: words.browse, faq: words.faq, troubleshoot: words.troubleshoot, tours: words.tours, support: words.support }[id]}</button>
         ))}
       </div>
+      {lang === "ta" && !TAMIL_UI_REVIEWED && <p className="help-note" role="note" data-testid="tamil-ui-notice">{words.uiNotReviewed}</p>}
       {error && <p role="alert" className="help-error">{error}</p>}
       <div className="help-layout">
         <nav aria-label={words.categories} className="help-cats">
@@ -302,6 +332,8 @@ export default function Help({ client, onNavigate, openArticle, onArticleOpened 
               ))}
             </ul>
           )}
+          {tab === "tours" && <Tours client={client} lang={lang} words={words} />}
+          {tab === "support" && <SupportReportPanel client={client} words={words} />}
           {tab === "troubleshoot" && <Troubleshoot client={client} words={words} onNavigate={onNavigate} onOpen={(id) => void open(id)} />}
         </div>
         <aside className="help-side" aria-label="Your help">

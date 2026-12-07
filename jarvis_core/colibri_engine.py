@@ -76,7 +76,7 @@ def _owner_file():
 
 
 def _creation_time(pid):
-    """Identify a Windows process across separate jarvis-settings invocations."""
+    """Identify a Windows process across separate iris-settings invocations."""
     if os.name != "nt":
         return None
     from ctypes import wintypes

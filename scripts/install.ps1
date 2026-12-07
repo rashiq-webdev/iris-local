@@ -1,4 +1,4 @@
-# Install or update Jarvis on this PC for the current Windows user (D3). No administrator rights, nothing outside
+# Install or update Iris on this PC for the current Windows user (D3). No administrator rights, nothing outside
 # the install folder except a per-user sign-in task (skip it with -NoTask).
 #
 #   .\install.ps1                         install from this folder (a staged payload: scripts\stage_payload.py)
@@ -8,8 +8,8 @@
 # What it downloads (only what's missing), each from its official source:
 #   - Python 3.11 (the "python" package of the Python core team on nuget.org: a plain zip, no installer, no registry
 #     entries), checked against the SHA-256 pinned below. Not used when -Python is given.
-#   - Jarvis's Python packages from PyPI (requirements\core.txt: exact versions, installed without resolution).
-# It refuses to touch a folder that holds a Jarvis install it didn't make (no install.json there), so it never
+#   - Iris's Python packages from PyPI (requirements\core.txt: exact versions, installed without resolution).
+# It refuses to touch a folder that holds an Iris install it didn't make (no install.json there), so it never
 # changes a hand-made setup.
 param(
     [string]$Root = (Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal'),
@@ -21,7 +21,7 @@ param(
     # packages, and requirements\speech-models.json, about 505 MB of models). Every model is checked against its
     # SHA-256 before it is used.
     [switch]$Speech,
-    # A folder with the same layout as the models (for example another Jarvis data folder, or an offline copy):
+    # A folder with the same layout as the models (for example another Iris data folder, or an offline copy):
     # files are copied from it instead of downloaded, and checked the same way.
     [string]$ModelSource = '',
     # Voice on an NVIDIA graphics card (requirements\gpu-speech.txt: CUDA 12 + cuDNN 9, about 2.2 GB). Needs -Speech
@@ -29,9 +29,9 @@ param(
     [switch]$GpuSpeech,
     # The local AI model's runtime: Ollama's official Windows installer (about 1.95 GB; per user, no administrator
     # rights), run only if its code signature is valid and from Ollama Inc. Skipped when Ollama is already installed.
-    # The model itself is downloaded later from Jarvis Desktop > Models.
+    # The model itself is downloaded later from Iris Desktop > Models.
     [switch]$Ollama,
-    # Use Jarvis's own Python 3.11 (the pinned download) even when this PC already has one.
+    # Use Iris's own Python 3.11 (the pinned download) even when this PC already has one.
     [switch]$DownloadPython
 )
 $ErrorActionPreference = 'Stop'
@@ -46,7 +46,8 @@ if ($GpuSpeech -and -not (Test-Path (Join-Path $env:SystemRoot 'System32\nvidia-
 $PythonPackage = 'https://www.nuget.org/api/v2/package/python/3.11.9'
 $PythonSha256 = '9283876D58C017E0E846F95B490DA3BCA0FC0A6EE1134B2870677CFB7EEC3C67'
 
-$TaskName = 'Jarvis-Server'
+$TaskName = 'Iris-Server'
+$OldTaskName = 'Jarvis-Server'   # the name before the 2026-12 rename: removed once the new task is registered
 $marker = Join-Path $Root 'install.json'
 $started = Join-Path $Root 'install.started'   # a run of ours began here (a failed one is resumed, not refused)
 $venv = Join-Path $Root 'venv'
@@ -64,16 +65,16 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
 
 # 1. Never touch someone else's install
 if ((Test-Path -LiteralPath $venv) -and -not (Test-Path -LiteralPath $marker) -and -not (Test-Path -LiteralPath $started)) {
-    throw "$Root already holds a Jarvis setup that this installer didn't make. Nothing was changed."
+    throw "$Root already holds an Iris setup that this installer didn't make. Nothing was changed."
 }
 $payload = Join-Path $Source 'voice_call_server.py'
-if (-not (Test-Path -LiteralPath $payload)) { throw "$Source isn't a Jarvis payload (no voice_call_server.py)." }
+if (-not (Test-Path -LiteralPath $payload)) { throw "$Source isn't an Iris payload (no voice_call_server.py)." }
 if (Test-Path -LiteralPath (Join-Path $Source 'unlock_agent.py')) { throw "$Source isn't a release payload (stage it first)." }
 if (-not $NoStart -and -not (Test-Path -LiteralPath $marker)) {
-    # A first install must start its own server; another Jarvis answering on the port would make that look done.
+    # A first install must start its own server; another Iris answering on the port would make that look done.
     $answering = $false
     try { $answering = [bool](Invoke-RestMethod 'http://127.0.0.1:8765/api/v1/health' -TimeoutSec 2).ok } catch { }
-    if ($answering) { throw 'Another Jarvis is already running on this PC (127.0.0.1:8765). Stop it first, or use -NoStart.' }
+    if ($answering) { throw 'Another Iris is already running on this PC (127.0.0.1:8765). Stop it first, or use -NoStart.' }
 }
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 if (-not (Test-Path -LiteralPath $marker)) { Set-Content -LiteralPath $started -Value (Get-Date -Format s) -Encoding utf8 }
@@ -112,19 +113,19 @@ if (-not $Python) {
     } else {
         $check = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Source 'scripts\check-signature.ps1') `
             -Path $Python -Publisher 'Python Software Foundation'
-        if ($LASTEXITCODE -ne 0) { throw "Jarvis's Python in $Root failed its signature check: $check" }
+        if ($LASTEXITCODE -ne 0) { throw "Iris's Python in $Root failed its signature check: $check" }
     }
 }
 $version = & $Python -c "import sys; print('%d.%d' % sys.version_info[:2])"
-if ($version -ne '3.11') { throw "Jarvis needs Python 3.11 ($Python is $version)." }
+if ($version -ne '3.11') { throw "Iris needs Python 3.11 ($Python is $version)." }
 
-# 3. The environment and Jarvis's packages
+# 3. The environment and Iris's packages
 if (-not (Test-Path -LiteralPath (Join-Path $venv 'Scripts\python.exe'))) {
     Step 'Creating the Python environment'
     Invoke-Native $Python @('-m', 'venv', $venv)
 }
 $venvPython = Join-Path $venv 'Scripts\python.exe'
-Step 'Installing Jarvis''s packages (PyPI, exact versions)'
+Step 'Installing Iris''s packages (PyPI, exact versions)'
 Invoke-Native $venvPython @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-deps',
     '--index-url', 'https://pypi.org/simple', '-r', (Join-Path $Source 'requirements\core.txt'))
 
@@ -179,7 +180,7 @@ if ($Ollama) {
 }
 
 # 4. The code: copy next to the old one, stop the server, swap, so a failed copy leaves the old version working
-Step 'Copying Jarvis'
+Step 'Copying Iris'
 $next = "$server.new"
 $old = "$server.old"
 if (Test-Path -LiteralPath $next) { Remove-Item -LiteralPath $next -Recurse -Force }
@@ -202,7 +203,7 @@ if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force
 $pythonw = Join-Path $venv 'Scripts\pythonw.exe'
 $main = Join-Path $server 'voice_call_server.py'
 if (-not $NoTask) {
-    Step "Starting Jarvis at sign-in (task $TaskName, this user only)"
+    Step "Starting Iris at sign-in (task $TaskName, this user only)"
     $action = New-ScheduledTaskAction -Execute $pythonw -Argument "`"$main`"" -WorkingDirectory $server
     $trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
@@ -210,6 +211,11 @@ if (-not $NoTask) {
         -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
     Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
         -Settings $settings -Force | Out-Null
+    # Two sign-in tasks would start two servers: drop the pre-rename one now that the new one exists.
+    if (Get-ScheduledTask -TaskName $OldTaskName -ErrorAction SilentlyContinue) {
+        try { Unregister-ScheduledTask -TaskName $OldTaskName -Confirm:$false -ErrorAction Stop }
+        catch { Write-Warning "The old task $OldTaskName could not be removed ($($_.Exception.Message.Trim())); remove it in Task Scheduler." }
+    }
 }
 
 # 6. The marker that makes this folder ours (and lets the next run update it)
@@ -219,7 +225,7 @@ Remove-Item -LiteralPath $started -Force -ErrorAction SilentlyContinue
 
 # 7. Start and check
 if (-not $NoStart) {
-    Step 'Starting Jarvis'
+    Step 'Starting Iris'
     if ($NoTask) { Start-Process $pythonw -ArgumentList "`"$main`"" -WorkingDirectory $server }
     else { Start-ScheduledTask -TaskName $TaskName }
     $ready = $false
@@ -227,6 +233,6 @@ if (-not $NoStart) {
         Start-Sleep -Seconds 1
         try { if ((Invoke-RestMethod 'http://127.0.0.1:8765/api/v1/health' -TimeoutSec 2).ok) { $ready = $true; break } } catch { }
     }
-    if (-not $ready) { throw 'Jarvis was installed but did not answer on 127.0.0.1:8765. See voice-call.log in the install folder.' }
+    if (-not $ready) { throw 'Iris was installed but did not answer on 127.0.0.1:8765. See voice-call.log in the install folder.' }
 }
-Write-Output "Jarvis is installed in $Root."
+Write-Output "Iris is installed in $Root."

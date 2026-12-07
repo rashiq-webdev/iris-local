@@ -175,7 +175,7 @@ class Overlay(
             // completely, so it stopped listening (2026-11-25). ✕ and Stop are the card's only actions.
         }
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        orb = CoreView(context)  // the Jarvis core, as in the app
+        orb = CoreView(context)  // the assistant core, as in the app
         header.addView(orb, LinearLayout.LayoutParams(dp(22f), dp(22f)))
         header.addView(TextView(context).apply {
             text = Branding.ASSISTANT; setTextColor(TEXT_MUTED); textSize = 14f; typeface = font(R.font.inter_semibold)
@@ -340,7 +340,7 @@ class Overlay(
             matrix.setRotate(angle, b.exactCenterX(), b.exactCenterY())
             shader?.setLocalMatrix(matrix)
             rect.set(b.left.toFloat(), b.top.toFloat(), b.right.toFloat(), b.bottom.toFloat())
-            haloPaint.alpha = if (busy) 70 else 25  // the edge glows a little brighter while Jarvis works
+            haloPaint.alpha = if (busy) 70 else 25  // the edge glows a little brighter while the assistant works
             canvas.drawRoundRect(rect, radius, radius, haloPaint)
             rect.inset(stroke, stroke)
             canvas.drawRoundRect(rect, radius - stroke, radius - stroke, bodyPaint)

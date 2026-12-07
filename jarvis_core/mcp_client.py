@@ -2,9 +2,9 @@
 
 A local MCP server (stdio only; HTTP servers are not supported yet) is added by the user:
 
-    jarvis-settings mcp add files npx -y @modelcontextprotocol/server-filesystem C:\\Users\\me\\notes
-    jarvis-settings mcp add gh some-server.exe --secret GITHUB_TOKEN=github-token
-    jarvis-settings mcp list | refresh <name> | risk <name> <tool> <read|routine|consequential|advanced> | remove <name>
+    iris-settings mcp add files npx -y @modelcontextprotocol/server-filesystem C:\\Users\\me\\notes
+    iris-settings mcp add gh some-server.exe --secret GITHUB_TOKEN=github-token
+    iris-settings mcp list | refresh <name> | risk <name> <tool> <read|routine|consequential|advanced> | remove <name>
 
 Rules, all enforced here or by the broker, never left to the model:
 - Consent. Adding a server starts it once to list its tools; the user sees every tool and approves the whole set.
@@ -35,6 +35,7 @@ import threading
 import time
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 PREFIX = "mcp_"
 PROTOCOL = "2025-06-18"
@@ -144,7 +145,7 @@ def convert_schema(schema):
                     out[key] = value
         if not usable:
             if name in required:
-                raise ValueError(f"argument {name!r} has a type or limit Jarvis can't check ({spec.get('type')})")
+                raise ValueError(f"argument {name!r} has a type or limit {ASSISTANT_NAME} can't check ({spec.get('type')})")
             continue  # optional and uncheckable: left out, so the model can't send it
         properties[name] = out
     return properties, tuple(name for name in required if name in properties)
@@ -251,7 +252,7 @@ class Connection:
                 if "method" in message:
                     if "id" in message:  # a request from the server: Jarvis offers nothing
                         self._send({"jsonrpc": "2.0", "id": message["id"],
-                                    "error": {"code": -32601, "message": "Jarvis doesn't support this"}})
+                                    "error": {"code": -32601, "message": f"{ASSISTANT_NAME} doesn't support this"}})
                     continue
                 if message.get("id") != ident:
                     continue
@@ -320,7 +321,7 @@ def _env(secrets):
         for variable, secret in secrets.items():
             value = secret_store.get_secret(secret)
             if not value:
-                raise LookupError(f"the secret '{secret}' isn't set (store it with jarvis-settings first)")
+                raise LookupError(f"the secret '{secret}' isn't set (store it with iris-settings first)")
             env[variable] = value
     return env
 
@@ -472,7 +473,7 @@ def call(server, tool, args):
     if connection.live.get(tool) != record["tools"][tool]["sha256"]:
         state.audit("mcp", "changed", {"server": server, "tool": tool})
         raise PermissionError(f"MCP server '{server}' changed its tool '{tool}' since you approved it; "
-                              f"run: jarvis-settings mcp refresh {server}")
+                              f"run: iris-settings mcp refresh {server}")
     result = connection.request("tools/call", {"name": tool, "arguments": args}, CALL_TIMEOUT)
     parts = []
     for block in result.get("content") or []:

@@ -15,6 +15,7 @@ from starlette.responses import Response
 from starlette.websockets import WebSocketDisconnect
 import voice_call_server as srv
 from jarvis_server import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 
 async def screen(request):
@@ -24,7 +25,7 @@ async def screen(request):
     if refused:
         return refused
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused."}, status_code=409)
     from jarvis_core.tools_misc import capture_jpeg
 
     if srv.pc_locked():
@@ -56,7 +57,7 @@ async def screen_stream(request):
     if refused:
         return refused
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused."}, status_code=409)
     if srv.pc_locked():
         return JSONResponse({"error": "The PC is locked. Sign in on the PC first."}, status_code=423)
     from jarvis_core import remote_screen, sessions
@@ -125,7 +126,7 @@ async def screen_ws(websocket):
         return
     await websocket.accept()
     if state.paused() or srv.pc_locked():
-        await websocket.close(code=4000, reason="Jarvis is paused." if state.paused()
+        await websocket.close(code=4000, reason=f"{ASSISTANT_NAME} is paused." if state.paused()
                               else "The PC is locked. Sign in on the PC first.")
         return
     from jarvis_core import app_devices
@@ -175,7 +176,7 @@ async def screen_ws(websocket):
             if now - started > 15 * 60:
                 break
             if state.paused() or srv.pc_locked():
-                reason = "Jarvis is paused." if state.paused() else "The PC got locked."
+                reason = f"{ASSISTANT_NAME} is paused." if state.paused() else "The PC got locked."
                 break
             if now - last_beat > 2:  # Privacy Mode lasts while someone watches (C4)
                 last_beat = now
@@ -305,7 +306,7 @@ async def screen_video(websocket):
         return
     await websocket.accept()
     if state.paused() or srv.pc_locked():
-        await websocket.close(code=4000, reason="Jarvis is paused." if state.paused()
+        await websocket.close(code=4000, reason=f"{ASSISTANT_NAME} is paused." if state.paused()
                               else "The PC is locked. Sign in on the PC first.")
         return
     extended = "extended_session" in websocket.query_params
@@ -415,7 +416,7 @@ async def screen_video(websocket):
                 stats["why"] = "15 minutes"
                 break
             if state.paused() or srv.pc_locked():
-                reason = "Jarvis is paused." if state.paused() else "The PC got locked."
+                reason = f"{ASSISTANT_NAME} is paused." if state.paused() else "The PC got locked."
                 stats["why"] = "paused" if state.paused() else "locked"
                 break
             if now - last_check > 2:
@@ -462,7 +463,7 @@ async def screen_video(websocket):
                 reason, code, stats["why"] = "tiles", TILES, f"worker stopped: {error}"[:160]
                 break
             if state.paused():  # an emergency stop during the capture: the frame just read is dropped, never sent
-                reason, stats["why"] = "Jarvis is paused.", "paused"
+                reason, stats["why"] = f"{ASSISTANT_NAME} is paused.", "paused"
                 break
             if header.get("type") == "error":
                 reason, code, stats["why"] = "tiles", TILES, header.get("message", "worker error")[:160]
@@ -565,7 +566,7 @@ async def screen_input(request):
     if not web.authorized(request):
         return web.denied()
     if state.paused():
-        return JSONResponse({"error": "Jarvis is paused."}, status_code=409)
+        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused."}, status_code=409)
     if srv.pc_locked():
         return JSONResponse({"error": "The PC is locked."}, status_code=423)
     from jarvis_core import remote_screen, sessions

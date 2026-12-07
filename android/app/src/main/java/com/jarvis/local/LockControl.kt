@@ -110,15 +110,15 @@ object LockControl {
 
     /** Why a frame or an input did not happen: one plain sentence each, shown as it is. */
     enum class Problem(val text: String) {
-        ViewOff("Viewing the lock screen is off. Turn it on in Jarvis Desktop > Settings."),
-        ControlOff("Controlling the lock screen is off. Turn it on in Jarvis Desktop > Settings."),
+        ViewOff("Viewing the lock screen is off. Turn it on in ${Branding.DESKTOP_APP} > Settings."),
+        ControlOff("Controlling the lock screen is off. Turn it on in ${Branding.DESKTOP_APP} > Settings."),
         NotInstalled("The lock screen helper isn't set up on this PC (run scripts\\setup-unlock.ps1 -Update there)."),
         NotLocked("The PC isn't locked and no Windows prompt is showing. Use the normal PC screen."),
         NotEnrolled("This phone isn't enrolled for lock screen control. On the PC run trust-phone.ps1 and type the fingerprint shown above."),
         TooFast("Too fast: wait a moment."),
         Busy("The lock screen is busy with another request. Try again in a moment."),
         TextOff("Typing from the phone isn't available yet. Tap the lock screen's own PIN pad instead."),
-        Paused("Jarvis is paused."),
+        Paused("${Branding.ASSISTANT} is paused."),
         Unreachable("Couldn't reach your PC."),
     }
 
@@ -128,6 +128,13 @@ object LockControl {
         /** Anything else the PC said (a missing permission, a helper error): its own sentence. */
         data class Refused(val message: String) : Outcome
     }
+
+    /**
+     * The PC's "paused" sentence (server: "<assistant name> is paused."), matched word for word. A PC that has not been
+     * updated yet still says it with the previous name, so that one is accepted too. Pinned by tests/test_branding_prompts.py.
+     */
+    fun isPausedMessage(error: String): Boolean =
+        error == "${Branding.ASSISTANT} is paused." || error == "${Branding.LEGACY_NAME} is paused."
 
     /** The PC's answer to a frame or an input request, by status and JSON body. */
     fun classify(status: Int, body: String): Outcome {
@@ -139,7 +146,7 @@ object LockControl {
             reason == "text_off" -> Outcome.Failed(Problem.TextOff)
             reason == "busy" -> Outcome.Failed(Problem.Busy)
             reason == "too_fast" || status == 429 -> Outcome.Failed(Problem.TooFast)
-            reason == "not_locked" || status == 409 && error != "Jarvis is paused." -> Outcome.Failed(Problem.NotLocked)
+            reason == "not_locked" || status == 409 && !isPausedMessage(error) -> Outcome.Failed(Problem.NotLocked)
             status == 409 -> Outcome.Failed(Problem.Paused)
             reason == "not_installed" || reason == "unsafe_folder" -> Outcome.Refused(error.ifBlank { Problem.NotInstalled.text })
             status == 403 && reason == "off" -> Outcome.Refused(error.ifBlank { Problem.ViewOff.text })

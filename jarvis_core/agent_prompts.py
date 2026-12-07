@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 import re
 import time
+from .branding import ASSISTANT_NAME
 
 FOOTER = "Enter to select"
 OPTION = re.compile(r"^\s*(❯)?\s*(\d+)\.\s+(?:\[(.)\]\s+)?(.+?)\s*$")
@@ -415,7 +416,7 @@ def answer_on_screen(record, decision):
     from .tools_system import is_locked
 
     if state.paused():
-        raise StopAnswering("Jarvis is paused")
+        raise StopAnswering(f"{ASSISTANT_NAME} is paused")
     if sessions.remote_session() is not None:
         raise StopAnswering("Another Windows account is on screen: answer it at the PC")
     if is_locked():

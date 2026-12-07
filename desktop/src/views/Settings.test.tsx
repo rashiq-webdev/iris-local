@@ -32,7 +32,7 @@ const report: SecurityReport = {
   audit: [],
 };
 
-async function renderSettings(extra: Record<string, unknown> = {}, current?: () => SecurityReport) {
+async function renderSettings(extra: Record<string, unknown> = {}, current?: () => SecurityReport, requestedTab?: { tab: string; nonce: number }) {
   let currentReport = report;
   const client = {
     keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({ keys: [], claude_endpoint: "" }),
@@ -44,7 +44,7 @@ async function renderSettings(extra: Record<string, unknown> = {}, current?: () 
     }),
     ...extra,
   };
-  render(<Settings client={client as unknown as JarvisClient} status={null} />);
+  render(<Settings client={client as unknown as JarvisClient} status={null} requestedTab={requestedTab} />);
   await screen.findByRole("tablist", { name: "Settings sections" });
   return client;
 }
@@ -58,6 +58,15 @@ describe("Settings", () => {
   });
 
   afterEach(() => cleanup());
+
+  it("opens the tab Help asked for, and ignores an id the view does not have", async () => {
+    await renderSettings({}, undefined, { tab: "voice", nonce: 1 });
+    expect(screen.getByRole("tab", { name: "Voice" }).getAttribute("aria-selected")).toBe("true");
+    cleanup();
+    window.localStorage.clear();
+    await renderSettings({}, undefined, { tab: "made-up", nonce: 2 });
+    expect(screen.getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
+  });
 
   it("shows all five settings tabs", async () => {
     await renderSettings();

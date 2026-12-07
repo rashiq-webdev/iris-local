@@ -40,7 +40,7 @@
 .help-error { color: var(--danger); }
 
 .help-panel { position: fixed; right: 20px; bottom: 20px; z-index: 40; width: min(420px, calc(100vw - 40px)); max-height: min(640px, calc(100vh - 40px));
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; background: var(--panel); border: 1px solid var(--iris); border-radius: var(--radius);
+  display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; background: var(--panel); border: 1px solid var(--iris); border-radius: var(--radius);
   box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
 .help-panel header { display: flex; align-items: center; gap: .5rem; padding: .6rem .8rem; border-bottom: 1px solid var(--line); }
 .help-panel header strong { margin-right: .25rem; }
@@ -59,3 +59,17 @@
 @media (prefers-reduced-motion: no-preference) { .help-panel { animation: help-in var(--motion) ease-out; } }
 @keyframes help-in { from { opacity: 0; transform: translateY(8px); } }
 .help-ask { margin-left: auto; border-color: #22d3ee; }
+
+/* Guided tours: coach marks inside the app window */
+.tour-ring { position: fixed; z-index: 59; border-radius: 10px; border: 2px solid var(--iris, #22d3ee); box-shadow: 0 0 0 4px rgba(34, 211, 238, .25); pointer-events: none; }
+.tour-card { position: fixed; z-index: 60; display: grid; gap: .45rem; padding: .85rem 1rem; background: var(--panel); color: var(--text);
+  border: 1px solid var(--iris, #22d3ee); border-radius: var(--radius); box-shadow: 0 12px 40px rgba(0, 0, 0, .45); }
+.tour-card:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.tour-card h3, .tour-card p { margin: 0; }
+.tour-count { font-size: .75rem; color: var(--muted); }
+.tour-actions { display: flex; flex-wrap: wrap; gap: .4rem; }
+.help-tours { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
+.help-tours li { display: grid; gap: .3rem; padding: .8rem 1rem; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+.help-report-text { max-height: 18rem; overflow: auto; padding: .6rem .8rem; background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); white-space: pre-wrap; font-size: .8rem; }
+.help-quick { max-height: 14rem; overflow: auto; display: grid; gap: .4rem; padding: .5rem .8rem; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: no-preference) { .tour-ring { transition: all var(--motion) ease; } }

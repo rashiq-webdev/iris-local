@@ -9,6 +9,8 @@ const status = {
   claude_approvals: [] as unknown[],
 };
 const link = { connected: true };
+// What the stand-in answers to client.request: by default nothing (every call stays pending, so only the shell is under test).
+const server = { handler: null as null | ((path: string, init?: RequestInit) => Promise<unknown>), calls: [] as { path: string; body: Record<string, unknown> }[] };
 
 vi.mock("./api", () => {
   class ApiError extends Error {}
@@ -24,6 +26,12 @@ vi.mock("./api", () => {
             return () => undefined;
           };
           if (name === "then") return undefined;
+          if (name === "request" && server.handler) {
+            return (path: string, init?: RequestInit) => {
+              server.calls.push({ path, body: typeof init?.body === "string" ? JSON.parse(init.body) : {} });
+              return server.handler!(path, init);
+            };
+          }
           return () => new Promise(() => undefined);
         },
       });
@@ -42,8 +50,9 @@ vi.mock("./liveSetup", async (importOriginal) => ({
   },
 }));
 
-import App, { LIVE_STEP_DONE, MODEL_STEP_DONE } from "./App";
+import App, { MODEL_STEP_DONE } from "./App";
 import { BRAND } from "./branding";
+import { freshStatus } from "./views/setupFixture";
 
 async function start() {
   render(<App />);
@@ -65,6 +74,8 @@ describe("the app shell", () => {
     link.connected = true;
     live.flags = { setup_live: false };
     live.request = null;
+    server.handler = null;
+    server.calls = [];
   });
   afterEach(() => cleanup());
 
@@ -130,22 +141,69 @@ describe("the app shell", () => {
     expect(screen.getByRole("status").textContent).toContain("Reconnecting");
   });
 
-  it("asks for an AI model once on first run, and Skip never waits for the network", async () => {
+  it("shows Iris Setup once on first run, saved on the server, and never again after it ends", async () => {
     window.localStorage.removeItem(MODEL_STEP_DONE);
+    const saved = freshStatus();
+    server.handler = async (path, init) => {
+      if (path === "/api/v1/setup/update") {
+        const body = JSON.parse(String(init?.body));
+        if (body.op === "complete") { saved.completed = true; saved.needs_setup = false; saved.resume_at = null; }
+      }
+      if (path.startsWith("/api/v1/setup/")) return structuredClone(saved);
+      return new Promise(() => undefined);
+    };
     await start();
-    expect(screen.getByRole("heading", { name: "Choose your AI model" })).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("Checking this PC");
-    go("Skip for now");
-    expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");
-    // Then the optional Jarvis Live step, which Skip also ends.
-    expect(screen.getByRole("heading", { name: new RegExp(BRAND.live) })).toBeTruthy();
-    go("Skip for now");
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
-    expect(window.localStorage.getItem(LIVE_STEP_DONE)).toBe("done");
+    expect(screen.getByRole("heading", { name: `Welcome to ${BRAND.assistant}` })).toBeTruthy();
+    expect(server.calls.some(call => call.path === "/api/v1/setup/status")).toBe(true);
+    go("Start");
+    await act(async () => undefined);
+    expect(server.calls.at(-1)).toEqual({ path: "/api/v1/setup/update", body: { op: "step", id: "welcome", state: "done" } });
+    // the person finishes (or the server says so): the app opens and keeps the old flags too
+    saved.completed = true; saved.needs_setup = false;
     cleanup();
     await start();
-    expect(screen.queryByRole("heading", { name: "Choose your AI model" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: new RegExp(BRAND.live) })).toBeNull();
+    expect(screen.queryByRole("heading", { name: `Welcome to ${BRAND.assistant}` })).toBeNull();
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("an old WebView flag still means 'done': straight to the app, handed to the server once, no re-onboarding", async () => {
+    server.handler = async (path) => path === "/api/v1/setup/update" ? { ...freshStatus(), completed: true, needs_setup: false, resume_at: null } : new Promise(() => undefined);
+    await start();
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(server.calls[0]).toEqual({ path: "/api/v1/setup/update", body: { op: "import_legacy", model_step: true, live_step: false } });
+    expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");  // the old key is kept, never deleted
+  });
+
+  it("a lost WebView profile does not bring setup back for someone the server knows is finished", async () => {
+    window.localStorage.removeItem(MODEL_STEP_DONE);
+    server.handler = async () => ({ ...freshStatus(), completed: true, needs_setup: false, resume_at: null, source: "existing: conversation" });
+    await start();
+    expect(screen.queryByRole("heading", { name: `Welcome to ${BRAND.assistant}` })).toBeNull();
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("'Resume setup' in Settings reopens setup even though the old flag says done", async () => {
+    let needs = false;
+    server.handler = async (path) => path === "/api/v1/setup/status" || path === "/api/v1/setup/update"
+      ? { ...freshStatus(), completed: !needs, needs_setup: needs, resume_at: needs ? "intent" : null } : new Promise(() => undefined);
+    await start();
+    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    needs = true;
+    await act(async () => { window.dispatchEvent(new CustomEvent("iris-resume-setup")); });
+    await act(async () => undefined);
+    expect(screen.getByRole("heading", { name: "What would you like help with?" })).toBeTruthy();
+  });
+
+  it("an older server with no setup route falls back to the old flags: setup runs from memory and Skip sets them", async () => {
+    window.localStorage.removeItem(MODEL_STEP_DONE);
+    server.handler = async () => { throw new Error("404"); };
+    await start();
+    expect(screen.getByRole("heading", { name: `Welcome to ${BRAND.assistant}` })).toBeTruthy();
+    go("Start");
+    go("Skip");
+    go("Continue");
+    go("Skip for now");   // the model step, whose hub cannot be read here
+    expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");
   });
 
   it(`does not show the ${BRAND.live} step to someone who already finished the first run`, async () => {

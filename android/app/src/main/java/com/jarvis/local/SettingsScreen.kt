@@ -191,7 +191,7 @@ internal fun SettingsScreen(
             )
             SettingsDivider()
             val context = androidx.compose.ui.platform.LocalContext.current
-            SettingsActionRow(  // Jarvis Companion: optional floating orb, off until the user opts in
+            SettingsActionRow(  // Companion: optional floating orb, off until the user opts in
                 title = "Floating orb (Companion)",
                 detail = "An optional shortcut bubble over other apps. Off until you turn it on",
                 action = "Open",

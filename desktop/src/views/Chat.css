@@ -373,7 +373,7 @@
 }
 
 .chat-send:hover:not(:disabled) {
-  background: var(--accent-soft);
+  background: var(--accent-hover);
 }
 
 .chat-context {
@@ -394,7 +394,7 @@
 
 .chat-context h2 .chat-icon,
 .chat-call .chat-icon {
-  color: var(--accent);
+  color: var(--accent-text);
 }
 
 .chat-context-section {

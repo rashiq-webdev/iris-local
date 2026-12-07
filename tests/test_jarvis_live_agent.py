@@ -122,7 +122,7 @@ class LiveHelpersTest(unittest.TestCase):
             with self.subTest(raw=raw), self.assertRaises(ValueError):
                 parse_event(raw)
         event = parse_event('{"type":"error","error":"private content"}')
-        with self.assertRaisesRegex(RuntimeError, "^Jarvis could not complete the turn$"):
+        with self.assertRaisesRegex(RuntimeError, "^Iris could not complete the turn$"):
             ReplyDraft().apply(event)
 
 

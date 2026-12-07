@@ -4,7 +4,7 @@ param(
     [string]$Login = '',
     [string]$Pin = ''
 )
-# Talk to Jarvis from your phone over your private Tailscale network.
+# Talk to Iris from your phone over your private Tailscale network.
 #   Install    Install Tailscale (official winget package; Windows asks for approval), then run 'tailscale up' to sign in.
 #   Start      Start the local voice-call server (127.0.0.1:8765 only).
 #   Enable     Start the server and publish it to your tailnet with 'tailscale serve' (HTTPS, tailnet only, never Funnel).
@@ -14,7 +14,8 @@ $ErrorActionPreference = 'Stop'
 $project = Split-Path $PSScriptRoot
 $venv = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts'
 $server = Join-Path $project 'voice_call_server.py'
-$startupTask = 'OpenJarvis-VoiceCallServer'
+$startupTask = 'Iris-VoiceCallServer'
+$legacyTask = 'OpenJarvis-VoiceCallServer'   # the name before the 2026-12 rename
 
 function Get-StartupTask {
     $job = Get-ScheduledTask -TaskName $startupTask -ErrorAction SilentlyContinue
@@ -36,10 +37,21 @@ function Enable-LoginStart {
         Enable-ScheduledTask -TaskName $startupTask -ErrorAction Stop | Out-Null
     }
     if (-not (Get-StartupTask)) { throw "Could not register $startupTask for this account." }
+    Remove-LegacyTask
+}
+
+function Remove-LegacyTask {
+    # Only after the new task exists, and only our own (same script argument): two sign-in tasks would start two servers.
+    $old = Get-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue
+    if ($old -and $old.Actions.Count -eq 1 -and $old.Actions[0].Arguments -eq ('"{0}"' -f $server)) {
+        try { Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false -ErrorAction Stop }
+        catch { Write-Warning "The old task $legacyTask could not be removed ($($_.Exception.Message.Trim())); remove it in Task Scheduler." }
+    }
 }
 
 function Disable-LoginStart {
     if (Get-StartupTask) { Unregister-ScheduledTask -TaskName $startupTask -Confirm:$false }
+    Remove-LegacyTask
 }
 
 function Get-Tailscale {

@@ -16,6 +16,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import livekit_server, permissions, state
 from . import web
+from jarvis_core.branding import ASSISTANT_NAME
 
 PREFIX = "/livekit"
 UPSTREAM = ("127.0.0.1", 7880)
@@ -131,7 +132,7 @@ async def validate(request):
     try:
         status, body = await anyio.to_thread.run_sync(fetch)
     except OSError:
-        return Response("Jarvis Live is unavailable.", status_code=503)
+        return Response(f"{ASSISTANT_NAME} Live is unavailable.", status_code=503)
     return Response(body, status_code=status, media_type="text/plain", headers={"Cache-Control": "no-store"})
 
 

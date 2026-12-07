@@ -1,12 +1,14 @@
 // The one place for the desktop app's user-facing names (IRIS program P1a). The name is NOT final and not legally
 // cleared (docs/branding/NAME_AVAILABILITY.md): change it here, in jarvis_core/branding.py and in the Android
-// Branding.kt / branding.xml, and nowhere else. Prompts and spoken text are P2a and not routed here yet.
+// Branding.kt / branding.xml, and nowhere else. Prompts and spoken text (P2a) take the name from here too.
 //   assistant = what people see and hear day to day (window titles, headers, notifications, onboarding, help).
 //   product   = the formal product name, only for About, installer text, store, repository and website titles.
 // The wake phrase stays "Hey Jarvis": no "Hey Iris" model exists.
 export const BRAND = {
   product: "IRIS Local",
   assistant: "Iris",
+  // The name in Tamil script (Tamil sample phrases and spoken lines); not reviewed by a native speaker yet.
+  assistantTamil: "ஐரிஸ்",
   legacyName: "Jarvis",
   tagline: "Your devices. Your intelligence. Your control.",
   taglineAlt: "Personal intelligence, beautifully connected.",
@@ -23,6 +25,6 @@ export const BRAND = {
 // the real files.
 export const COMPAT = {
   storagePrefix: "jarvis.",
-  tauriProductName: "Jarvis",
+  tauriProductName: "Iris",
   tauriIdentifier: "local.jarvis.desktop",
 } as const;

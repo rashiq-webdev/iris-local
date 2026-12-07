@@ -40,3 +40,16 @@ Base commit `4864226`, 2026-12-07. No new assets were created in P0.
 | `static/icons/icon-192.png`, `icon-512.png`, `badge-96.png`, `jarvis.ico` | web and call page |
 | `website/app/Screenshots.tsx`, `website/data/screenshots.json` and the images they reference | website imagery, to be regenerated |
 No per-file provenance register exists. `docs/product/OPEN_SOURCE_READINESS.md:89` records the question "own artwork? owner to confirm who made them" as open. P2 should close it and replace the files with registered originals.
+
+## 3. Iris logo (2026-12-07), supersedes the earlier hand-drawn mark
+
+| Asset | Path | Created by | Tool and version | Date | Source file | Licence | Originality statement |
+|---|---|---|---|---|---|---|---|
+| Iris mark, full colour | `brand/iris/iris-mark.svg` | Generated design, owner-directed | Google Stitch, project 13663376062958508468 | 2026-12-07 | the owner's reference image of a glowing eye with a camera-aperture spiral iris, used as direction only | Apache-2.0 with the project (owner-approved generated art) | Generated for this project; no third-party artwork or marks were traced or copied |
+| Iris mark, single colour | `brand/iris/iris-mark-mono.svg` | same | same | 2026-12-07 | same | same | same |
+| Iris mark, small sizes | `brand/iris/iris-mark-small.svg` | same | same | 2026-12-07 | same | same | same |
+| Derived icons and exports | `desktop/src-tauri/icons/`, `static/icons/`, `android/app/src/main/res/` (launcher, notification, in-app vectors), `website/app/`, `website/public/`, `brand/iris/mark/` | `scripts/build_iris_logo_assets.py` | Python, Pillow, Microsoft Edge headless | 2026-12-07 | the three SVGs above (plus `brand/iris/mark/iris-mark-tiny.svg` and `iris-mark-notification.svg`, simplified derivatives written by the script) | same | Mechanical renders of the masters; nothing is hand-edited |
+
+The owner approved using generated art for the logo (rule 1 above is thereby answered for this mark). The earlier
+hand-drawn symbol under `brand/iris/symbol/`, `brand/iris/windows/` and related folders is superseded and no longer
+wired into any product surface; the files stay for history.

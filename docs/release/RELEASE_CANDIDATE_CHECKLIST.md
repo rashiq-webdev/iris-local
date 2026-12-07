@@ -125,7 +125,7 @@ LiveKit Model License item in `LICENSES_AND_NOTICES.md`.
   **unsigned** (SmartScreen will warn). This is the owner's open decision in `RELEASE_CHECKLIST.md`; `scripts/check-signature.ps1`
   only checks vendor downloads. No Tauri updater signing key is configured either (no updater section in `tauri.conf.json`).
 - **Wired in (2026-12-06, not run):** after `check_release_privacy.py`, `build-release.ps1` runs `release_privacy_scan.py` on the
-  same outputs (exit 1 or 2 stops the script), copies the installer, APK and AAB (not the bare `jarvis-desktop.exe`) into a new
+  same outputs (exit 1 or 2 stops the script), copies the installer, APK and AAB (not the bare `iris-desktop.exe`) into a new
   `%LOCALAPPDATA%\OpenJarvisLocal\release-candidate\<timestamp>` folder (`-OutDir` overrides), then `make_checksums.py create` and
   `verify` on it. Checks: PowerShell parser reports 0 errors; `tests/test_build_release_script.py` (4) reads the script (order,
   exit-code checks, no signing or publishing step). Not verified: a real run; whether the scanner passes on a real installer,

@@ -81,7 +81,7 @@ const apache = {
 };
 const lowRam = "Only 1.7 GB of RAM is currently available.";
 const gpuReason = (need: string) =>
-  `Fits on the NVIDIA GeForce RTX 4070 Laptop GPU: needs ${need} GB of the 5.7 GB available for AI next to Jarvis's voices.`;
+  `Fits on the NVIDIA GeForce RTX 4070 Laptop GPU: needs ${need} GB of the 5.7 GB available for AI next to Iris's voices.`;
 
 interface Sample {
   tag: string; name: string; params: number; download: number; need: number;
@@ -121,7 +121,7 @@ export const HUB: HubView = {
   catalog: {
     version: "2026.12.02", updated: "2026-12-02",
     notes: "Verified against the Ollama library on the date shown. Memory figures are ESTIMATES " +
-      "(weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Jarvis measures " +
+      "(weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Iris measures " +
       "real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash " +
       "on the library page (it can differ from the installed digest for tags that ship two builds); " +
       "Ollama verifies each layer's sha256 when it downloads.",
@@ -140,12 +140,12 @@ export const HUB: HubView = {
     sample({
       tag: "qwen3.5:4b", name: "Qwen3.5 4B", params: 4.21, download: 3.3, need: 3.1,
       purposes: ["lite", "voice", "balanced"], recommended: ["voice", "balanced"],
-      reason: gpuReason("about 3.1"), notes: "Jarvis's approved small everyday model.",
+      reason: gpuReason("about 3.1"), notes: "Iris's approved small everyday model.",
     }),
     sample({
       tag: "qwen3.5:9b", name: "Qwen3.5 9B", params: 8.95, download: 6.6, need: 5.16,
       purposes: ["voice", "balanced"], recommended: ["voice", "balanced"], reason: gpuReason("5.2"),
-      notes: "Jarvis's default everyday and Jarvis Live model (tested with tools on an 8 GB RTX 4070).",
+      notes: "Iris's default everyday and Iris Live model (tested with tools on an 8 GB RTX 4070).",
       toolsVerified: true,
     }),
     sample({

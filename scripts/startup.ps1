@@ -3,7 +3,8 @@ param(
     [string]$Action = 'Status'
 )
 $ErrorActionPreference = 'Stop'
-$task = 'OpenJarvis-LocalDashboard'
+$task = 'Iris-LocalDashboard'
+$legacyTask = 'OpenJarvis-LocalDashboard'   # the name before the 2026-12 rename
 $app = (Resolve-Path (Join-Path $PSScriptRoot '../dashboard.py')).Path
 $command = '"{0}"' -f $app
 $pythonw = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts/pythonw.exe'
@@ -24,6 +25,10 @@ switch ($Action) {
             $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
             $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
             Register-ScheduledTask -TaskName $task -Action $launch -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
+        }
+        $old = Get-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue
+        if ($old -and $old.Actions.Count -eq 1 -and $old.Actions[0].Arguments -eq $command) {
+            try { Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false -ErrorAction Stop } catch { }
         }
     }
     'Disable' { if ($existing) { Disable-ScheduledTask -TaskName $task | Out-Null } }

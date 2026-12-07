@@ -3,10 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#02060d">
+<meta name="theme-color" content="#080f1d">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/static/icons/icon-192.png">
-<title>Jarvis</title>
+<link rel="icon" type="image/svg+xml" href="/static/icons/favicon.svg">
+<link rel="icon" sizes="any" href="/static/icons/favicon.ico">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
+<title>@@ASSISTANT@@</title>
 <style>
   /* The Stitch redesign, "Obsidian Cyan Precision" (2026-12-01): the same tokens as the native app and Jarvis Desktop. */
   @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
@@ -389,9 +391,9 @@
 <body>
 <div class="boot" id="boot" aria-hidden="true"><div id="bootText">INITIALIZING</div></div>
 <div class="shell">
-<div id="focusBar" hidden><button type="button" id="focusBack" aria-label="Back to Jarvis"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button><span id="focusTitle"></span></div>
+<div id="focusBar" hidden><button type="button" id="focusBack" aria-label="Back to @@ASSISTANT@@"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>Back</button><span id="focusTitle"></span></div>
 <header>
-  <div class="brand"><h1>JARVIS</h1><small>local intelligence</small></div>
+  <div class="brand"><h1>@@ASSISTANT_UPPER@@</h1><small>local intelligence</small></div>
   <span class="pill" id="statePill">CONNECTING</span>
 </header>
 <div class="status" id="status" role="status" aria-live="polite"></div>
@@ -444,10 +446,10 @@
   </div>
 
   <div class="col center">
-    <section class="panel" aria-label="Jarvis core">
+    <section class="panel" aria-label="@@ASSISTANT@@ core">
       <h2>Core</h2>
       <div class="core-wrap">
-        <canvas id="core" aria-label="Jarvis core. Tap to start or stop talking." role="button" tabindex="0"></canvas>
+        <canvas id="core" aria-label="@@ASSISTANT@@ core. Tap to start or stop talking." role="button" tabindex="0"></canvas>
         <div class="ticker left" id="tickL"></div><div class="ticker right" id="tickR"></div>
         <div class="core-hint" id="coreHint">TAP THE CORE TO TALK</div>
         <div class="core-label" id="coreLabel">STANDBY</div>
@@ -459,7 +461,7 @@
         <button id="hangup" hidden>Hang up</button>
       </div>
       <form class="type" id="typeForm">
-        <input id="typed" placeholder="Type a command for Jarvis…" maxlength="2000" aria-label="Type a command">
+        <input id="typed" placeholder="Type a command for @@ASSISTANT@@…" maxlength="2000" aria-label="Type a command">
         <button type="submit" class="primary">Send</button>
       </form>
       <div class="chips" role="group" aria-label="Quick commands">
@@ -475,7 +477,7 @@
   </div>
 
   <div class="col">
-    <section class="panel" aria-label="What Jarvis is doing">
+    <section class="panel" aria-label="What @@ASSISTANT@@ is doing">
       <h2>Activity</h2>
       <ul class="steps" id="steps"><li><span class="muted">No activity yet.</span></li></ul>
     </section>
@@ -518,7 +520,7 @@
     </section>
     <section class="panel" id="pushCard" aria-label="Call alerts">
       <h2>Call alerts</h2>
-      <p class="muted" id="pushInfo" style="margin:0 0 8px">Let Jarvis ring this phone with task updates, even when this page is closed.</p>
+      <p class="muted" id="pushInfo" style="margin:0 0 8px">Let @@ASSISTANT@@ ring this phone with task updates, even when this page is closed.</p>
       <div class="row" style="justify-content:flex-start">
         <button id="pushEnable" class="primary">Enable calls</button>
         <button id="pushTest">Test call</button>
@@ -527,7 +529,7 @@
     </section>
     <section class="panel" id="devicesCard" aria-label="Paired devices">
       <h2>Paired devices</h2>
-      <p class="muted" style="margin:0 0 8px">Phones signed in to Jarvis with the app. Remove one you lost or don't use:
+      <p class="muted" style="margin:0 0 8px">Phones signed in to @@ASSISTANT@@ with the app. Remove one you lost or don't use:
         it is signed out at once. A new PIN signs out all of them.</p>
       <ul id="deviceList" style="list-style:none;margin:0;padding:0"></ul>
       <p id="autoSignInWarn" class="muted" hidden style="margin:10px 0 0;color:#f5b942">⚠ Sign-in at power-on is on:
@@ -536,7 +538,7 @@
     </section>
     <section class="panel" id="phoneModeCard" aria-label="Phone brain" hidden>
       <h2>Phone brain &amp; control</h2>
-      <p class="muted" style="margin:0 0 8px">When this PC can't be reached, Jarvis answers on the phone with Claude and can
+      <p class="muted" style="margin:0 0 8px">When this PC can't be reached, @@ASSISTANT@@ answers on the phone with Claude and can
         open apps, read the screen, tap and type. Set your Claude key and turn on phone control here.</p>
       <div class="row" style="justify-content:flex-start"><button id="phoneModeOpen">Open phone mode</button></div>
     </section>
@@ -544,14 +546,14 @@
 
   <section class="panel" id="thisPhoneCard" aria-label="This phone" hidden>
     <h2>This phone</h2>
-    <p class="muted" style="margin:0 0 8px">What the PC may do on this phone, and which Android permissions Jarvis has.</p>
+    <p class="muted" style="margin:0 0 8px">What the PC may do on this phone, and which Android permissions @@ASSISTANT@@ has.</p>
     <div class="row" style="justify-content:flex-start"><button id="thisPhoneOpen">Open This phone</button>
       <button id="nativeAppOpen" hidden>Try the new app (preview)</button></div>
   </section>
 
   <section class="panel" id="notifyCard" aria-label="Phone notifications on the PC" hidden>
     <h2>Phone notifications on the PC</h2>
-    <p class="muted" style="margin:0 0 8px">Shows this phone's notifications in Jarvis Desktop (memory only; one-time codes
+    <p class="muted" style="margin:0 0 8px">Shows this phone's notifications in @@ASSISTANT@@ Desktop (memory only; one-time codes
       hidden as far as they can be recognised; password managers never). The PC also has to allow it in My devices.</p>
     <div class="row" style="justify-content:flex-start;gap:8px">
       <button id="notifySync" class="switch" role="switch" aria-checked="false">Share notifications</button>
@@ -562,20 +564,20 @@
 
   <section class="panel" id="mirrorCard" aria-label="Phone screen on the PC" hidden>
     <h2>Phone screen on the PC</h2>
-    <p class="muted" style="margin:0 0 8px">Shows this phone's screen in Jarvis Desktop › Phone screen. Android asks each
+    <p class="muted" style="margin:0 0 8px">Shows this phone's screen in @@ASSISTANT@@ Desktop › Phone screen. Android asks each
       time and shows a chip while it runs; locking the phone stops it. Secure screens show black.</p>
     <div class="row" style="justify-content:flex-start;gap:8px">
       <button id="mirrorStart">Mirror to PC</button>
       <button id="mirrorStop">Stop</button>
       <button id="mirrorControl" class="switch" role="switch" aria-checked="false">PC control</button>
     </div>
-    <p id="mirrorNote" class="warn-note" hidden>PC control is on, but Android hasn't given Jarvis accessibility access yet, so the PC can't tap on this phone.</p>
+    <p id="mirrorNote" class="warn-note" hidden>PC control is on, but Android hasn't given @@ASSISTANT@@ accessibility access yet, so the PC can't tap on this phone.</p>
     <button id="mirrorFix" type="button" style="margin-top:6px" hidden>Fix in This phone</button>
   </section>
 
   <section class="panel" id="contCard" aria-label="Phone and PC" hidden>
     <h2>Phone and PC</h2>
-    <p class="muted" style="margin:0 0 8px">The PC's media keys from here. Share a link to "Send to Jarvis PC" to open it
+    <p class="muted" style="margin:0 0 8px">The PC's media keys from here. Share a link to "Send to @@ASSISTANT@@ PC" to open it
       on the PC. The PC can send you links, text and files; ringing and music control from the PC need the switch below.</p>
     <div class="row" style="justify-content:flex-start;gap:6px;flex-wrap:wrap">
       <button data-pcmedia="previous">⏮</button><button data-pcmedia="play_pause">⏯</button><button data-pcmedia="next">⏭</button>
@@ -616,7 +618,7 @@
   <section class="panel" id="clipCard" aria-label="Clipboard" hidden>
     <h2>Clipboard</h2>
     <p class="muted" style="margin:0 0 8px">Text and links between this phone and the PC. Passwords, codes and sign-in links
-      are held back. The PC can also send its copies by itself if you switch that on in Jarvis Desktop.</p>
+      are held back. The PC can also send its copies by itself if you switch that on in @@ASSISTANT@@ Desktop.</p>
     <div class="row" style="justify-content:flex-start;gap:8px">
       <button id="clipSend">Send phone clipboard</button>
       <button id="clipGet">Get PC clipboard</button>
@@ -707,7 +709,7 @@
     </div>
   </section>
 </main>
-<nav id="tabBar" aria-label="Jarvis sections" role="tablist" hidden>
+<nav id="tabBar" aria-label="@@ASSISTANT@@ sections" role="tablist" hidden>
   <button data-go="home" role="tab"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/></svg>HOME</button>
   <button data-go="screen" role="tab"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>SCREEN</button>
   <button data-go="agents" role="tab"><svg viewBox="0 0 24 24"><path d="M5 7l4 4-4 4M11 17h8"/></svg>AGENTS<span class="badge" id="agentsBadge" hidden></span></button>
@@ -722,7 +724,7 @@
   <div class="row"><button id="deny">Deny</button><button id="allow" class="primary">Approve</button></div>
 </div>
 <div class="announce" id="announce" role="alert" hidden>
-  <h2>Incoming from Jarvis</h2>
+  <h2>Incoming from @@ASSISTANT@@</h2>
   <div id="announceText"></div>
   <div class="row" style="justify-content:flex-end;margin-top:10px"><button id="announcePlay" class="primary">Play</button><button id="announceClose">Close</button></div>
 </div>
@@ -737,7 +739,7 @@ const statusEl = $("status"), log = $("log");
 let ctx, source, processor, stream, active = false, handsFree = true, busy = false, speaking = false;
 let chunks = [], recording = false, silenceMs = 0, speechMs = 0, pendingId = null, signedIn = false;
 let micLevel = 0, alertUntil = 0, lastLive = null;
-let voiceLevel = 0, voiceLive = false;  // loudness of Jarvis's actual spoken reply (0..1), from an AnalyserNode
+let voiceLevel = 0, voiceLive = false;  // loudness of @@ASSISTANT@@'s actual spoken reply (0..1), from an AnalyserNode
 const RATE = 16000, THRESHOLD = 0.018, END_SILENCE = 1000, MIN_SPEECH = 350, MAX_MS = 12000, PREROLL_MS = 400;
 // The room's background level, learnt while nobody is talking: recording starts only when sound clearly rises above
 // it (real calls sent 19 of 30 clips that were just noise with the old fixed level).
@@ -913,7 +915,7 @@ function tick(live) {
 function boot(done) {
   const el = $("boot"), text = $("bootText");
   if (reduceMotion) { el.classList.add("done"); return done(); }
-  const lines = ["INITIALIZING", "LINKING LOCAL CORE", "SECURE CHANNEL OK", "JARVIS ONLINE"]; let i = 0;
+  const lines = ["INITIALIZING", "LINKING LOCAL CORE", "SECURE CHANNEL OK", "@@ASSISTANT_UPPER@@ ONLINE"]; let i = 0;
   const step = () => { text.textContent = lines[i++]; if (i < lines.length) setTimeout(step, 260); else setTimeout(() => { el.classList.add("done"); done(); }, 320); };
   step();
 }
@@ -969,7 +971,7 @@ function render(live) {
   if (live.build) {
     if (pageBuild === null) pageBuild = live.build;
     else if (live.build !== pageBuild && !active && !liveOn && !live.pending && !busy && !speaking) {
-      say("Jarvis was updated — reloading…"); setTimeout(() => location.reload(), 800); return;
+      say("@@ASSISTANT@@ was updated — reloading…"); setTimeout(() => location.reload(), 800); return;
     }
   }
   const pill = $("statePill");
@@ -983,7 +985,7 @@ function render(live) {
     if (!account.helper) pill.className += " paused";
     // Just after switching accounts, Jarvis's helper there takes a few seconds to start; the stream waits for it.
     try {  // try: liveOn/liveSocket are declared further down (a status that arrives early must not throw)
-      if (!account.helper && liveOn && liveSocket) $("liveInfo").textContent = "● WAITING FOR JARVIS IN THE ACCOUNT ON SCREEN…";
+      if (!account.helper && liveOn && liveSocket) $("liveInfo").textContent = "● WAITING FOR @@ASSISTANT_UPPER@@ IN THE ACCOUNT ON SCREEN…";
     } catch (_) {}
   }
   cloudState = live.cloud || {};
@@ -1096,7 +1098,7 @@ function renderCodex(rows) {
     if (rows.some((s) => s.session === previous)) select.value = previous;
   }
   const box = $("codexList"); box.innerHTML = "";
-  if (!rows.length) box.innerHTML = '<span class="muted">No Codex sessions this week in this account or in accounts with the Jarvis helper running.</span>';
+  if (!rows.length) box.innerHTML = '<span class="muted">No Codex sessions this week in this account or in accounts with the @@ASSISTANT@@ helper running.</span>';
   const labels = { working: "Working", needs_you: "Needs you", idle: "Finished", quiet: "Quiet" };
   let needs = false;
   for (const s of rows) {
@@ -1271,7 +1273,7 @@ function updateComposer(sessions) {
     select.dataset.key = wanted; select.innerHTML = "";
     const labels = { working: "working", needs_you: "needs you", idle: "idle", quiet: "quiet" };
     const fresh = document.createElement("option"); fresh.value = NEW_TASK;
-    fresh.textContent = "+ New task · Jarvis project (improve Jarvis)"; select.appendChild(fresh);
+    fresh.textContent = "+ New task · @@ASSISTANT@@ project (improve @@ASSISTANT@@)"; select.appendChild(fresh);
     for (const s of sessions) {
       const opt = document.createElement("option"); opt.value = s.session;
       opt.textContent = `${s.name || s.project || "Claude Code"} [${s.session}] — ${labels[s.state] || s.state}`;
@@ -1289,7 +1291,7 @@ function composerButtons() {
   if (isNew) {
     $("ccLive").hidden = $("ccWait").hidden = $("ccCopy").hidden = true;
     $("ccMessage").placeholder = "e.g. Make the gauges smaller and add a weather panel";
-    $("ccHint").textContent = "Starts a new Claude Code session in the Jarvis project to make this change. It follows the project's rules, runs the tests, asks you if it needs approval, and your phone rings when it's done.";
+    $("ccHint").textContent = "Starts a new Claude Code session in the @@ASSISTANT@@ project to make this change. It follows the project's rules, runs the tests, asks you if it needs approval, and your phone rings when it's done.";
     return;
   }
   $("ccMessage").placeholder = "e.g. Continue the work";
@@ -1300,7 +1302,7 @@ function composerButtons() {
     ? "Goes into this same session as soon as Claude finishes its current reply."
     : s.can_continue
       ? "This session is idle. 'Continue now' carries on in the background with the full conversation. 'Deliver at next reply' waits until it next replies (after you type in it at the PC)."
-      : "This session is idle and was started in your home folder, which Claude Code never lets run in the background. Type in its window at the PC, or 'Deliver at next reply' to add this when it next replies. Tip: start Claude Code inside a project folder and Jarvis can message it even when idle.";
+      : "This session is idle and was started in your home folder, which Claude Code never lets run in the background. Type in its window at the PC, or 'Deliver at next reply' to add this when it next replies. Tip: start Claude Code inside a project folder and @@ASSISTANT@@ can message it even when idle.";
 }
 $("ccSession").addEventListener("change", composerButtons);
 async function ccSend(idleAction) {
@@ -1320,8 +1322,8 @@ $("ccWait").addEventListener("click", () => ccSend("wait"));
 $("ccCopy").addEventListener("click", () => ccSend("copy"));
 $("ccStart").addEventListener("click", async () => {
   const task = $("ccMessage").value.trim();
-  if (!task) { say("Describe what Jarvis should change."); return; }
-  if (!confirm(`Start a new Claude Code session in the Jarvis project?\nClaude Code will edit files and run commands to do this.\n\nTask:\n${task}`)) return;
+  if (!task) { say("Describe what @@ASSISTANT@@ should change."); return; }
+  if (!confirm(`Start a new Claude Code session in the @@ASSISTANT@@ project?\nClaude Code will edit files and run commands to do this.\n\nTask:\n${task}`)) return;
   const r = await post("claude/start", { task, confirmed: true }), result = await r.json();
   if (r.ok && result.ok) { $("ccMessage").value = ""; say("Claude Code started on it. Watch this panel; your phone rings when it's done."); }
   else say(result.error || "Could not start the task.");
@@ -1342,7 +1344,7 @@ async function decide(allow) {
   if (!pendingId) return;
   const r = await post("approve", { id: pendingId, allow });
   $("approval").hidden = true;
-  say(r.ok ? (allow ? "Approved. Jarvis is continuing." : "Denied.") : "That approval had already expired.");
+  say(r.ok ? (allow ? "Approved. @@ASSISTANT@@ is continuing." : "Denied.") : "That approval had already expired.");
   pendingId = null; poll();
 }
 $("allow").addEventListener("click", () => decide(true));
@@ -1400,8 +1402,8 @@ async function startCall() {
 function showResult(result) {
   const b = result.brain || {};
   const tag = b.brain === "cloud"
-    ? `JARVIS · ☁ ${(b.label || b.model || "cloud").toUpperCase()} · ${(b.provider || "").toUpperCase()}`
-    : "JARVIS · ⌂ LOCAL";
+    ? `@@ASSISTANT_UPPER@@ · ☁ ${(b.label || b.model || "cloud").toUpperCase()} · ${(b.provider || "").toUpperCase()}`
+    : "@@ASSISTANT_UPPER@@ · ⌂ LOCAL";
   add("you", "YOU"); add("", result.heard); add("jarvis", tag); add("", result.reply);
   if (result.tools && result.tools.length) add("evidence", "EVIDENCE · " + result.tools.join(", "));
 }
@@ -1508,11 +1510,11 @@ document.querySelectorAll(".chip").forEach((chip) => chip.addEventListener("clic
     $("screenImg").closest("section").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
     return;
   }
-  if (busy) { say("Jarvis is still working on the previous request."); return; }
+  if (busy) { say("@@ASSISTANT@@ is still working on the previous request."); return; }
   $("typed").value = chip.dataset.cmd;
   $("typeForm").requestSubmit();
 }));
-setInterval(() => {  // grey the AI chips out while Jarvis is busy
+setInterval(() => {  // grey the AI chips out while @@ASSISTANT@@ is busy
   const working = busy || (lastLive && (lastLive.busy || lastLive.paused));
   document.querySelectorAll(".chip[data-cmd]").forEach((chip) => { chip.disabled = Boolean(working); });
 }, 400);
@@ -1599,8 +1601,8 @@ async function lockViewTick(run) {
       const transient = r.status >= 500 && reason !== "not_installed" && ++lockViewFails < 4;  // a blip: try again, a few times
       if (transient) { delay = 3000; } else {
         const text = reason === "not_locked" ? "The PC isn't locked now."
-          : reason === "off" ? "Viewing the lock screen is off. Turn it on in Jarvis Desktop > Settings."
-          : r.status === 403 ? (message || "This phone isn't allowed to view the lock screen (Jarvis Desktop > Devices).")
+          : reason === "off" ? "Viewing the lock screen is off. Turn it on in @@ASSISTANT@@ Desktop > Settings."
+          : r.status === 403 ? (message || "This phone isn't allowed to view the lock screen (@@ASSISTANT@@ Desktop > Devices).")
           : (message || "Couldn't get the lock screen (" + r.status + ").");
         setLockView(false, text);
         return;
@@ -1660,9 +1662,9 @@ let cloudOn = false, cloudKey = false, cloudState = {};
 // Cycle Local -> each available cloud brain (Groq, Claude Haiku/Sonnet, GPT Sol via proxy) -> Local.
 // ============================================================ voice lock (enrolment uses the call's mic settings)
 const ENROL_PHRASES = [
-  "Jarvis, what is my GPU temperature right now?",
+  "@@ASSISTANT@@, what is my GPU temperature right now?",
   "Open YouTube and play some Tamil songs for me, please.",
-  "ஜார்விஸ், இன்றைக்கு எனக்கு என்ன நினைவூட்டல்கள் இருக்கின்றன?",
+  "@@ASSISTANT_TA@@, இன்றைக்கு எனக்கு என்ன நினைவூட்டல்கள் இருக்கின்றன?",
   "Remind me at six in the evening to check the build on my computer.",
   "என் கணினியின் நினைவக பயன்பாடு எவ்வளவு என்று சொல்லு.",
 ];
@@ -1672,9 +1674,9 @@ async function voiceRefresh() {
     const r = await fetch("voice", { credentials: "same-origin" }); if (!r.ok) return;
     const v = await r.json();
     $("voiceState").textContent = !v.enrolled
-      ? "Off. Teach Jarvis your voice so it ignores the TV and other people."
-      : v.lock ? `On: Jarvis only answers your voice (${v.clips} phrases recorded).`
-               : "Off: your voice is saved, but Jarvis answers anyone.";
+      ? "Off. Teach @@ASSISTANT@@ your voice so it ignores the TV and other people."
+      : v.lock ? `On: @@ASSISTANT@@ only answers your voice (${v.clips} phrases recorded).`
+               : "Off: your voice is saved, but @@ASSISTANT@@ answers anyone.";
     $("voiceToggle").hidden = $("voiceReset").hidden = !v.enrolled;
     $("voiceToggle").textContent = v.lock ? "Lock: On" : "Lock: Off";
     $("voiceToggle").setAttribute("aria-pressed", String(!!v.lock));
@@ -1682,7 +1684,7 @@ async function voiceRefresh() {
   } catch (e) { /* offline: keep the last state */ }
 }
 function enrolShow() {
-  $("enrolStep").textContent = `Phrase ${enrolIndex + 1} of ${ENROL_PHRASES.length}: hold the phone the way you do on a call and just read it out. Jarvis notices when you finish.`;
+  $("enrolStep").textContent = `Phrase ${enrolIndex + 1} of ${ENROL_PHRASES.length}: hold the phone the way you do on a call and just read it out. @@ASSISTANT@@ notices when you finish.`;
   $("enrolPhrase").textContent = ENROL_PHRASES[enrolIndex];
   $("enrolRec").textContent = "Listening…"; $("enrolRec").disabled = true;
 }
@@ -1738,7 +1740,7 @@ async function enrolSend(rec) {
         const saved = await post("voice/save");
         const info = await saved.json();
         $("enrol").hidden = true; $("voiceButtons").hidden = false;
-        say(saved.ok ? "Voice lock is on. Jarvis now answers only your voice." : (info.error || "Couldn't save your voice."));
+        say(saved.ok ? "Voice lock is on. @@ASSISTANT@@ now answers only your voice." : (info.error || "Couldn't save your voice."));
         voiceRefresh();
         return;
       }
@@ -1749,7 +1751,7 @@ async function enrolSend(rec) {
   $("enrolRec").textContent = "Listening…";
 }
 $("voiceTeach").addEventListener("click", async () => {
-  if (active) { say("Hang up the call first, then teach Jarvis your voice."); return; }
+  if (active) { say("Hang up the call first, then teach @@ASSISTANT@@ your voice."); return; }
   enrolIndex = 0; $("enrol").hidden = false; $("voiceButtons").hidden = true; enrolShow();
   try { await enrolStart(); } catch (err) { $("enrolStep").textContent = "Microphone permission is needed: " + err.message; }
 });
@@ -1787,7 +1789,7 @@ $("scopeBtn").addEventListener("click", async () => {
 $("wakeBtn").addEventListener("click", async () => {
   const on = $("wakeBtn").getAttribute("aria-pressed") !== "true";
   const r = await post("control", { action: "wake_set", on });
-  say(r.ok ? (on ? 'Wake word on: start with "Hey Jarvis". Saying just "Hey Jarvis" works too, then your request.' : "Wake word off: Jarvis answers any clear speech.") : "Failed.");
+  say(r.ok ? (on ? 'Wake word on: start with "Hey Jarvis". Saying just "Hey Jarvis" works too, then your request.' : "Wake word off: @@ASSISTANT@@ answers any clear speech.") : "Failed.");
   poll();
 });
 // ---- paired devices (v2 2.8): list with last-seen, remove one
@@ -1818,8 +1820,8 @@ setTimeout(loadDevices, 0);
 // ---- phone layout: one screen per tab with a bottom navigation bar (the Android app and narrow screens)
 // Every section must be listed here: one that isn't would show on every tab (the Jarvis Connect sections did,
 // 2026-11-28). tests/test_phone_page.py checks the list against the page.
-const TAB_OF = { "Jarvis core": "home", "Conversation": "home", "PC screen": "screen", "Claude Code": "agents",
-  "Codex": "agents", "What Jarvis is doing": "agents", "PC systems": "pc", "Controls": "pc", "PC files": "pc",
+const TAB_OF = { "@@ASSISTANT@@ core": "home", "Conversation": "home", "PC screen": "screen", "Claude Code": "agents",
+  "Codex": "agents", "What @@ASSISTANT@@ is doing": "agents", "PC systems": "pc", "Controls": "pc", "PC files": "pc",
   "Clipboard": "pc", "Phone and PC": "pc", "Voice lock": "settings", "Call alerts": "settings",
   "Phone brain": "settings", "Paired devices": "settings", "This phone": "settings",
   "Phone notifications on the PC": "settings", "Phone screen on the PC": "settings" };
@@ -1878,7 +1880,7 @@ $("awakeBtn").addEventListener("click", async () => {
   const r = await post("control", { action: awakeOn ? "keep_awake_off" : "keep_awake_on" }), result = await r.json();
   say(r.ok ? (result.keep_awake.on ? "The PC will stay awake for 4 hours." : "Keep awake is off.") : (result.error || "Failed.")); poll();
 });
-$("resume").addEventListener("click", async () => { const r = await post("control", { action: "resume" }); say(r.ok ? "Jarvis resumed." : "Resume failed."); poll(); });
+$("resume").addEventListener("click", async () => { const r = await post("control", { action: "resume" }); say(r.ok ? "@@ASSISTANT@@ resumed." : "Resume failed."); poll(); });
 $("stop").addEventListener("click", async () => {
   const r = await post("stop");
   say(r.ok ? "Emergency stop engaged. Tap Resume when you're ready." : "Stop failed. Use the dashboard or tray."); poll();
@@ -2323,7 +2325,7 @@ const inApp = !!(window.JarvisApp && window.JarvisApp.openNativeApp);
 function enterFocus(name) {
   document.body.classList.remove("focus-pending");
   document.body.classList.add("focus");
-  $("focusTitle").textContent = FOCUS_TITLES[name] || "Jarvis";
+  $("focusTitle").textContent = FOCUS_TITLES[name] || "@@ASSISTANT@@";
   $("focusBar").hidden = false;
 }
 // Leaving for the native screens: stop the live view (it would keep streaming behind them).
@@ -2355,11 +2357,11 @@ function notifyRefresh() {
   $("notifyCard").hidden = false;
   setSwitch($("notifySync"), "Share notifications", st.on);
   $("notifyAccess").hidden = !!st.access;
-  $("notifyNote").textContent = st.on && !st.access ? "Give Jarvis notification access in Android's settings to start." : "";
+  $("notifyNote").textContent = st.on && !st.access ? "Give @@ASSISTANT@@ notification access in Android's settings to start." : "";
 }
 $("notifySync").addEventListener("click", () => {
   let st = {}; try { st = JSON.parse(window.JarvisApp.notificationState()); } catch (_) {}
-  if (!st.on && !confirm("Share this phone's notifications with Jarvis on your PC? Only titles and text go, one-time codes hidden; nothing is kept after Jarvis restarts.")) return;
+  if (!st.on && !confirm("Share this phone's notifications with @@ASSISTANT@@ on your PC? Only titles and text go, one-time codes hidden; nothing is kept after @@ASSISTANT@@ restarts.")) return;
   window.JarvisApp.setNotificationSync(!st.on); notifyRefresh();
 });
 $("notifyAccess").addEventListener("click", () => window.JarvisApp.openNotificationAccess());
@@ -2381,7 +2383,7 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
   $("mirrorStop").addEventListener("click", () => window.JarvisApp.stopMirror());
   $("mirrorControl").addEventListener("click", () => {
     let st = {}; try { st = JSON.parse(window.JarvisApp.mirrorState()); } catch (_) {}
-    if (!st.control && !confirm("Let Jarvis Desktop tap and swipe on this phone while it mirrors? (The PC also has to allow it in My devices.)")) return;
+    if (!st.control && !confirm("Let @@ASSISTANT@@ Desktop tap and swipe on this phone while it mirrors? (The PC also has to allow it in My devices.)")) return;
     window.JarvisApp.setMirrorControl(!st.control); mirrorRefresh();
   });
   mirrorRefresh();
@@ -2727,7 +2729,7 @@ if (window.JarvisApp && window.JarvisApp.startMirror) {
     } catch (error) {
       if (run !== r) return;
       const denied = error && (error.name === "NotAllowedError" || error.name === "SecurityError");
-      stopTalk(denied ? "Allow the microphone for Jarvis to talk through the PC." : "Talk through PC could not start.");
+      stopTalk(denied ? "Allow the microphone for @@ASSISTANT@@ to talk through the PC." : "Talk through PC could not start.");
     }
   }
 
@@ -2741,7 +2743,7 @@ function contRefresh() {
   let st = {}; try { st = JSON.parse(window.JarvisApp.continuityState()); } catch (_) { return; }
   $("contCard").hidden = false;
   setSwitch($("contRing"), "PC may ring me and control music", st.ringMedia);
-  $("contNote").textContent = st.ringMedia && !st.access ? "Music control also needs notification access for Jarvis (Android settings)." : "";
+  $("contNote").textContent = st.ringMedia && !st.access ? "Music control also needs notification access for @@ASSISTANT@@ (Android settings)." : "";
   if (window.JarvisApp.callsState) {
     let c = {}; try { c = JSON.parse(window.JarvisApp.callsState()); } catch (_) {}
     setSwitch($("callsSwitch"), "Calls and replies from the PC", c.on);
@@ -2752,12 +2754,12 @@ if (window.JarvisApp && window.JarvisApp.continuityState) {
   document.querySelectorAll("[data-pcmedia]").forEach((b) => b.addEventListener("click", () => window.JarvisApp.pcMedia(b.dataset.pcmedia)));
   $("contRing").addEventListener("click", () => {
     let st = {}; try { st = JSON.parse(window.JarvisApp.continuityState()); } catch (_) {}
-    if (!st.ringMedia && !confirm("Let Jarvis Desktop ring this phone (loud, even on silent where Android allows) and play/pause or skip its music?")) return;
+    if (!st.ringMedia && !confirm("Let @@ASSISTANT@@ Desktop ring this phone (loud, even on silent where Android allows) and play/pause or skip its music?")) return;
     window.JarvisApp.setRingAndMedia(!st.ringMedia); contRefresh();
   });
   $("callsSwitch").addEventListener("click", () => {
     let c = {}; try { c = JSON.parse(window.JarvisApp.callsState()); } catch (_) {}
-    if (!c.on && !confirm("Let Jarvis Desktop dial numbers, answer or end calls and send replies to messages from this phone? (The PC also has to allow it in My devices.) Call audio stays on the phone.")) return;
+    if (!c.on && !confirm("Let @@ASSISTANT@@ Desktop dial numbers, answer or end calls and send replies to messages from this phone? (The PC also has to allow it in My devices.) Call audio stays on the phone.")) return;
     window.JarvisApp.setCallsFromPc(!c.on); setTimeout(contRefresh, 1500);
   });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) contRefresh(); });
@@ -3199,8 +3201,8 @@ function renderPush(subscribed) {
   $("pushEnable").textContent = subscribed ? "Calls enabled ✓" : "Enable calls";
   $("pushEnable").setAttribute("aria-pressed", String(subscribed));
   $("pushInfo").textContent = subscribed
-    ? `Jarvis can ring this phone (${pushInfo.devices.length} device${pushInfo.devices.length === 1 ? "" : "s"} registered). Messages are end-to-end encrypted.`
-    : "Let Jarvis ring this phone with task updates, even when this page is closed.";
+    ? `@@ASSISTANT@@ can ring this phone (${pushInfo.devices.length} device${pushInfo.devices.length === 1 ? "" : "s"} registered). Messages are end-to-end encrypted.`
+    : "Let @@ASSISTANT@@ ring this phone with task updates, even when this page is closed.";
   const box = $("pushTriggers"); box.innerHTML = "";
   for (const [name, label] of Object.entries(pushInfo.labels)) {
     const row = document.createElement("label"); row.className = "check";
@@ -3217,7 +3219,7 @@ $("pushEnable").addEventListener("click", async () => {
     const reg = await navigator.serviceWorker.ready;
     const existing = await reg.pushManager.getSubscription();
     if (existing) {
-      if (!confirm("Turn off Jarvis calls on this phone?")) return;
+      if (!confirm("Turn off @@ASSISTANT@@ calls on this phone?")) return;
       await post("push/unsubscribe", { endpoint: existing.endpoint }); await existing.unsubscribe();
       pushInfo = await (await fetch("push/key", { credentials: "same-origin" })).json(); renderPush(false); return;
     }
@@ -3257,7 +3259,7 @@ if (location.hash.startsWith("#announce=")) {
   setTimeout(() => announce(text), 900);
 }
 
-boot(() => check().catch(() => say("Jarvis is not reachable.")));
+boot(() => check().catch(() => say("@@ASSISTANT@@ is not reachable.")));
 </script>
 </body>
 </html>

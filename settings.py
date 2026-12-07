@@ -8,10 +8,13 @@ import os
 from pathlib import Path
 
 from jarvis_core import state
+from jarvis_core.branding import ASSISTANT_NAME
 
 
-RESTART_HINT = ("Restart Jarvis so it uses this: in PowerShell run "
-                "'Stop-ScheduledTask OpenJarvis-VoiceCallServer; Start-ScheduledTask OpenJarvis-VoiceCallServer'.")
+RESTART_HINT = (f"Restart {ASSISTANT_NAME} so it uses this: in PowerShell run "
+                "'Get-ScheduledTask Iris-VoiceCallServer,OpenJarvis-VoiceCallServer -ErrorAction SilentlyContinue | "
+                "ForEach-Object { Stop-ScheduledTask $_.TaskName; Start-ScheduledTask $_.TaskName }' "
+                "(the second name is the one used before the rename).")
 
 
 def maintenance_command(args):
@@ -29,7 +32,7 @@ def maintenance_command(args):
         return 0
     if args.action == "restore":
         manifest = maintenance.inspect(args.zip)
-        print(f"Backup from {manifest['created']} (Jarvis {manifest.get('jarvis')}), {len(manifest['files'])} files:")
+        print(f"Backup from {manifest['created']} ({ASSISTANT_NAME} {manifest.get('jarvis')}), {len(manifest['files'])} files:")
         print("  " + ", ".join(sorted(manifest["files"]))[:900])
         print("Restoring replaces those files. Your current data is backed up first.")
         answer = input("Restore it? Type yes to restore: ").strip().casefold()
@@ -43,7 +46,7 @@ def maintenance_command(args):
     if args.action == "update":
         plan = maintenance.pending_update()
         if not plan["commits"]:
-            print("Jarvis is up to date.")
+            print(f"{ASSISTANT_NAME} is up to date.")
             return 0
         print(f"{len(plan['commits'])} new change(s):")
         for line in plan["commits"][:30]:
@@ -75,6 +78,45 @@ def maintenance_command(args):
     return 0
 
 
+def migrate_command(args):
+    """The data migrations behind the rebrand (jarvis_core/migrations.py): status, run now, list backups, restore one
+    (asks first; holds the rolled-back migrations) and release a held one. Nothing here deletes data."""
+    from jarvis_core import migrations
+
+    if args.migrate_action == "status":
+        print(json.dumps(migrations.status(), indent=2))
+        return 0
+    if args.migrate_action == "run":
+        result = migrations.run()
+        print(json.dumps(result, indent=2))
+        return 0 if result["status"] in ("nothing-to-do", "applied") else 1
+    if args.migrate_action == "restore":
+        if not args.target:
+            print("Name a backup folder (see `migrate status`).")
+            return 1
+        try:
+            manifest = migrations.inspect(migrations.backups_folder() / args.target
+                                          if not Path(args.target).is_absolute() else args.target)
+        except (OSError, ValueError) as error:
+            print(f"Can't use that backup: {error}")
+            return 1
+        print(f"Backup from {manifest['created']} for {', '.join(manifest['migrations'])}: {len(manifest['files'])} file(s).")
+        print("Restoring puts those files back and holds those migrations until `migrate release <id>`. "
+              "The current state of the same files is backed up first. Nothing is deleted.")
+        answer = input("Type yes to restore: ").strip().casefold()
+        try:
+            safety = migrations.restore(args.target, answer == "yes")
+        except PermissionError:
+            print("Nothing restored.")
+            return 1
+        print(f"Restored. The state from before is in {safety}. {RESTART_HINT}")
+        return 0
+    if args.migrate_action == "release":
+        print("Released: it runs at the next start." if migrations.release(args.target) else "That migration is not held.")
+        return 0
+    return 1
+
+
 def vpn_command(args, parser):
     """The private-VPN connection (jarvis_core/connect_vpn.py): off by default; status prints the effective
     configuration (no secrets: the certificate key file is only checked to exist)."""
@@ -88,7 +130,7 @@ def vpn_command(args, parser):
             change["connect_vpn_bind"] = connect_vpn.private_ipv4(args.bind)
         if args.port is not None:
             if not 1 <= args.port <= 65535 or args.port == connect_vpn.MAIN_PORT:
-                parser.error("--port must be 1-65535 and not Jarvis's own port")
+                parser.error(f"--port must be 1-65535 and not {ASSISTANT_NAME}'s own port")
             change["connect_vpn_port"] = args.port
         if args.domain is not None:
             if not connect_vpn.clean_domain(args.domain):
@@ -120,8 +162,8 @@ def vpn_command(args, parser):
                 return 1
         state.save_settings({"connect_vpn_enabled": args.vpn_action == "on"})
     print(json.dumps(vpn_summary(), indent=2))
-    print("The VPN listener follows this within about 15 seconds while Jarvis is running (no restart). "
-          "A changed --live-address (Jarvis Live / LiveKit) needs a Jarvis restart. "
+    print(f"The VPN listener follows this within about 15 seconds while {ASSISTANT_NAME} is running (no restart). "
+          f"A changed --live-address ({ASSISTANT_NAME} Live / LiveKit) needs a {ASSISTANT_NAME} restart. "
           "Tailscale and the home network are not affected.")
     return 0
 
@@ -212,7 +254,7 @@ def mcp_command(args):
         return 0
     if args.mcp_action == "risk":
         if len(args.rest) != 2:
-            print("usage: jarvis-settings mcp risk <server> <tool> <read|routine|consequential|advanced>")
+            print("usage: iris-settings mcp risk <server> <tool> <read|routine|consequential|advanced>")
             return 2
         mcp_client.set_risk(args.server, args.rest[0], args.rest[1])
         print(f"{args.server} {args.rest[0]} is now {args.rest[1]}.")
@@ -226,7 +268,7 @@ def mcp_command(args):
             print(f"'{args.server}' isn't an added MCP server.")
             return 1
         command, secrets = record["command"], record.get("secrets", {})
-    print("Jarvis will start this program to see what tools it offers:")
+    print(f"{ASSISTANT_NAME} will start this program to see what tools it offers:")
     print("  " + " ".join(command))
     if secrets:
         print(f"  with these keys from Credential Manager: {', '.join(f'{k}={v}' for k, v in secrets.items())}")
@@ -240,7 +282,7 @@ def mcp_command(args):
     print(f"{args.server} offers {len(listing)} tools:")
     _show_tools(mcp_client, listing)
     print("Every tool will ask you before it runs (consequential) until you lower it with "
-          "'jarvis-settings mcp risk'. Its output is treated as untrusted.")
+          "'iris-settings mcp risk'. Its output is treated as untrusted.")
     answer = input("Approve these tools? Type yes to approve: ").strip().casefold()
     try:
         mcp_client.approve(args.server, command, secrets, listing, answer == "yes")
@@ -278,13 +320,16 @@ def main():
     skills_cmd = commands.add_parser("skills", help="List, install (asks first) or uninstall skills")
     skills_cmd.add_argument("skill_action", choices=("list", "install", "uninstall"))
     skills_cmd.add_argument("target", nargs="?", default="", help="a skill folder or SKILL.md to install, or a name")
-    backup_cmd = commands.add_parser("backup", help="Back up your Jarvis data (no API keys) to a zip")
+    backup_cmd = commands.add_parser("backup", help=f"Back up your {ASSISTANT_NAME} data (no API keys) to a zip")
     backup_cmd.add_argument("--with-recordings", action="store_true", help="include the wake-word recordings")
     commands.add_parser("backups", help="List backups")
     commands.add_parser("restore", help="Restore a backup (asks first; backs up the current data before)"
                         ).add_argument("zip")
-    commands.add_parser("update", help="Update Jarvis from GitHub (asks first; backs up; rolls back if checks fail)")
+    commands.add_parser("update", help=f"Update {ASSISTANT_NAME} from GitHub (asks first; backs up; rolls back if checks fail)")
     commands.add_parser("rollback", help="Go back to the version (and data) from before the last update")
+    migrate_cmd = commands.add_parser("migrate", help="Data migrations of the rebrand: status, run, restore a backup, release")
+    migrate_cmd.add_argument("migrate_action", choices=("status", "run", "restore", "release"))
+    migrate_cmd.add_argument("target", nargs="?", default="", help="a backup folder name (restore) or a migration id (release)")
     memory_cmd = commands.add_parser("memory", help="Local notes and document search: status, list, search, "
                                      "forget, forget-all, add-folder, remove-folder, reindex, embed-model")
     memory_cmd.add_argument("memory_action", choices=("status", "list", "search", "forget", "forget-all",
@@ -305,13 +350,13 @@ def main():
     vpn_cmd.add_argument("--cert-dir", help="the folder with <domain>.crt and <domain>.key")
     vpn_cmd.add_argument("--peer", action="append", help="a phone's VPN address that may connect (repeat; "
                          "default 10.77.0.3)")
-    vpn_cmd.add_argument("--live-address", help="also run Jarvis Live (LiveKit) on this VPN address; '' clears it")
+    vpn_cmd.add_argument("--live-address", help=f"also run {ASSISTANT_NAME} Live (LiveKit) on this VPN address; '' clears it")
     commands.add_parser("audit").add_argument("--limit", type=int, default=30)
     commands.add_parser("cloud").add_argument("switch", choices=("on", "off"))
     local_only = commands.add_parser("local-only", help="Strict local-only mode: nothing goes to a cloud AI or speech "
                                      "service (show, on, off). Turning it off asks you to type yes.")
     local_only.add_argument("switch", nargs="?", choices=("show", "on", "off"), default="show")
-    commands.add_parser("codex-hook", help="Approve Codex prompts from your phone: on adds Jarvis's hook to "
+    commands.add_parser("codex-hook", help=f"Approve Codex prompts from your phone: on adds {ASSISTANT_NAME}'s hook to "
                         "~/.codex/hooks.json (Codex then asks you to trust it in /hooks)").add_argument(
         "switch", choices=("on", "off"))
     commands.add_parser("cloud-model").add_argument("model", choices=("openai/gpt-oss-120b", "openai/gpt-oss-20b"))
@@ -333,7 +378,7 @@ def main():
                         "(whatever claude-model is)").add_argument("model", choices=("haiku", "sonnet", "opus", "same"))
     commands.add_parser("voice-debug", help="Keep the last 30 call voice turns on this PC for tuning (on), stop (off), "
                         "or delete them (clear)").add_argument("switch", choices=("on", "off", "clear"))
-    devices = commands.add_parser("app-devices", help="Phones with the Jarvis Android app: list them, remove one "
+    devices = commands.add_parser("app-devices", help=f"Phones with the {ASSISTANT_NAME} Android app: list them, remove one "
                                   "(by id), or clear to sign them all out")
     devices.add_argument("device_action", choices=("list", "remove", "clear"))
     devices.add_argument("device_id", nargs="?", default="")
@@ -395,7 +440,7 @@ def main():
     elif args.action == "codex-hook":
         settings = state.save_settings({"codex_approval_hook": args.switch == "on"})
         if args.switch == "off":
-            print("Jarvis won't add the hook again. To remove one already added, edit ~/.codex/hooks.json "
+            print(f"{ASSISTANT_NAME} won't add the hook again. To remove one already added, edit ~/.codex/hooks.json "
                   "(or run scripts/uninstall.ps1).")
     elif args.action == "voice-debug":
         import shutil
@@ -412,7 +457,7 @@ def main():
             print("All app devices are signed out. Sign in again with the PIN in the app.")
         elif args.device_action == "remove":
             if not args.device_id or not app_devices.revoke(args.device_id):
-                print("No paired device with that id (see: jarvis-settings app-devices list).")
+                print("No paired device with that id (see: iris-settings app-devices list).")
                 return 1
             print("Removed. That device must sign in again with the PIN.")
         else:
@@ -424,7 +469,7 @@ def main():
         if args.switch == "reset":
             voiceprint.reset()
         elif args.switch == "on" and not voiceprint.enrolled():
-            parser.error("Teach Jarvis your voice first: on the call page, Voice lock > Teach my voice")
+            parser.error(f"Teach {ASSISTANT_NAME} your voice first: on the call page, Voice lock > Teach my voice")
         else:
             state.save_settings({"voice_lock": args.switch == "on"})
         print(voiceprint.status())
@@ -528,6 +573,8 @@ def main():
         return memory_command(args)
     elif args.action in ("backup", "backups", "restore", "update", "rollback"):
         return maintenance_command(args)
+    elif args.action == "migrate":
+        return migrate_command(args)
     elif args.action == "diagnostics":
         from jarvis_core import diagnostics
 
@@ -558,7 +605,7 @@ def main():
                 print(f"Not switched: give --url and a --model the server serves (it serves: {', '.join(served) or 'nothing'}).")
                 return 1
             settings = state.save_settings({"local_provider": "llamacpp", "llamacpp_url": url, "llamacpp_model": model})
-            print(f"Local brain: llama.cpp at {url} ({model}). Switch back with: jarvis-settings local-brain ollama")
+            print(f"Local brain: llama.cpp at {url} ({model}). Switch back with: iris-settings local-brain ollama")
     elif args.action == "deep-brain":
         from pathlib import Path
 
@@ -586,7 +633,7 @@ def main():
                     "colibri_dir": str(engine) if engine is not None else "",
                     "colibri_vram_gb": args.vram,
                 })
-                print("Colibri configured. Run jarvis-settings deep-brain start.")
+                print("Colibri configured. Run iris-settings deep-brain start.")
             elif args.deep_action == "start":
                 colibri_engine.start(state.load_settings())
                 print("Colibri is running.")

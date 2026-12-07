@@ -2,10 +2,10 @@
 
 ## Reporting a vulnerability
 
-Please **don't** open a public issue. Use GitHub's private vulnerability reporting on the Jarvis repository
+Please **don't** open a public issue. Use GitHub's private vulnerability reporting on the Iris repository
 (Security tab → "Report a vulnerability"), with steps to reproduce and the version you tested. You'll get an
 acknowledgement, and a fix or a plan, as soon as the maintainers can; credit is given unless you prefer otherwise.
-Jarvis has no bug bounty.
+Iris has no bug bounty.
 
 In scope: anything that lets someone act on a PC or phone without the owner's approval, read data a device isn't
 allowed to, get past pairing, Privacy Mode or the permission broker, or leak keys or personal data.
@@ -26,8 +26,8 @@ allowed to, get past pairing, Privacy Mode or the permission broker, or leak key
 
 This deliberately relaxes the original "all inference local" rule, at the user's request, with a privacy guard in
 code (`jarvis_core/runtime.py`: `choose_brain`, `CLOUD_SAFE_TOOLS`, `PRIVATE_HINTS`):
-- Off by default; turned on with the HUD **Brain** button or `jarvis-settings.ps1 cloud on`. The key is stored in
-  Windows Credential Manager (`jarvis-settings.ps1 cloud-key`), never in files or logs.
+- Off by default; turned on with the HUD **Brain** button or `iris-settings.ps1 cloud on`. The key is stored in
+  Windows Credential Manager (`iris-settings.ps1 cloud-key`), never in files or logs.
 - The cloud (Groq, `openai/gpt-oss-120b`) is used only when the request's tool groups are system, web or models,
   or it is a plain question or web search, and nothing in it mentions Wi-Fi/network names, location, passwords,
   contacts or personal files. It receives only `CLOUD_SAFE_TOOLS` (stats, web, media keys, public Claude status).
@@ -72,7 +72,7 @@ commands are not grantable. The call PIN is never written to the audit log.
   run programs (`--upload-pack`, `-c`, `--git-dir`, …), installs and `python -c`, is consequential. This closes the
   "write a file, then run tests" path to unapproved code execution. Batch-file shims (`npm.cmd`) reject
   `& | < > ^ %` and quotes. `run_shell` exists only in Advanced mode and is always confirmed.
-- **Jarvis cannot modify itself.** Its program folder, its venv and the PowerShell profile folders
+- **Iris cannot modify itself.** Its program folder, its venv and the PowerShell profile folders
   (`Documents\WindowsPowerShell`, `Documents\PowerShell`) are refused for every write, rename, move, copy target,
   delete, extract and document creation, even though they sit inside Documents. Files cannot be renamed, copied or
   moved into an executable type (.ps1, .bat, .py, .lnk, …). `open_path` opens only document, media and
@@ -100,7 +100,7 @@ commands are not grantable. The call PIN is never written to the audit log.
 
 Dashboard button, tray menu, Ctrl+Alt+Shift+J (global), `jarvis.ps1 --pause`, saying "Stop everything", or the
 phone-call Stop button. It creates the `paused` flag (checked by the engine, broker, adapters and monitor),
-cancels the active dashboard request's whole process tree, and stops processes Jarvis started. It does not undo
+cancels the active dashboard request's whole process tree, and stops processes Iris started. It does not undo
 actions that already completed. Resume is explicit.
 
 ## Remote voice calls
@@ -117,7 +117,7 @@ characters of prompts, locally, for 12 hours.
 
 ## Model trust records (added 2026-12-07)
 
-Which community or imported models may use tools is recorded in two files in the Jarvis data folder, sealed with an HMAC whose
+Which community or imported models may use tools is recorded in two files in the Iris data folder, sealed with an HMAC whose
 key lives in Windows Credential Manager (never in a file). A file that does not verify gives no grant and no evidence, so the
 model stays chat-only. Each save also raises a generation number kept inside the sealed data and in Credential Manager, so
 putting an older sealed copy back (a restored backup, a sync client) is detected and refused; the owner can re-confirm what the
@@ -141,7 +141,7 @@ re-seal the file; protect that account as you would your own data.
 - Nothing on this PC shows when a phone is viewing the screen (accepted by the owner). The protections are the sign-in, the
   screen permission re-checked every 2 seconds, pause and lock ending the view, a 15 minute limit, two viewers at most, and an
   audit line.
-- Official model tags are trusted by name, not by a pinned digest. Jarvis refuses to import or list a model under an official
+- Official model tags are trusted by name, not by a pinned digest. Iris refuses to import or list a model under an official
   tag, so only someone with a shell on this PC as you could create one, and everything an official model does still goes
   through the broker.
 - A standing approval (Settings, standing approvals) has no expiry and applies on every channel, including voice and the phone,
@@ -168,7 +168,7 @@ Claude Code's normal prompt on the PC in charge. Voice never answers these, noth
 tap is in the audit log (`claude_permission`). Claude Code's deny rules still apply: a hook can't approve what they
 refuse.
 
-Codex (OpenAI) uses the same flow (added 2026-11-23): Jarvis adds a `PermissionRequest` hook to each account's
+Codex (OpenAI) uses the same flow (added 2026-11-23): Iris adds a `PermissionRequest` hook to each account's
 `~/.codex/hooks.json` (existing hooks kept, a backup made once). Codex itself runs it only after you review and trust it
 in Codex (`/hooks`). Because Codex runs in another Windows account, pending requests, decisions and the phone-active
 marker live in `%ProgramData%\JarvisSharedpprovals`, which every local account can write: on a PC whose accounts
@@ -183,7 +183,7 @@ lock on, every spoken command is compared with it *before* it is transcribed or 
 (TV, people nearby) are dropped; the page says "Ignored". The match score (a number only) is in the audit log.
 The lock is a **noise filter, not authentication**: a recording of the user could pass it. Approvals still need a
 tap on the signed-in page, and typed commands are unaffected. Turn it off or forget the voice from the page or with
-`jarvis-settings.ps1 voice-lock off|reset`.
+`iris-settings.ps1 voice-lock off|reset`.
 
 Audio that is clearly neither English nor Tamil, and text Whisper makes up from noise (repetition loops, no-speech
 segments), is also dropped and never saved to conversation memory.

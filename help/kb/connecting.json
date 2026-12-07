@@ -12,7 +12,7 @@
       "content": {
         "en": {
           "summary": "On the PC open My devices and choose Pair, then scan the QR code or type the six-digit code in the Android app.",
-          "body": "Pairing is started on the PC only, never while {product} is paused. It gives you a six-digit code and a QR code that work once and last 5 minutes. The phone makes its own key in its secure storage and the PC pins it. A new device starts with the usual phone abilities and you choose the rest. The phone must be able to reach the PC: through your own Tailscale network, through the same Wi-Fi if you turned on the local network route, or your own WireGuard (experimental). The Android app needs Android 8 or later.",
+          "body": "Pairing is started on the PC only, never while {product} is paused. It gives you a six-digit code and a QR code that work once and last 5 minutes. The phone makes its own key in its secure storage and the PC pins it. A new device starts with the usual phone abilities and you choose the rest. The phone must be able to reach the PC: through your own Tailscale network, through the same Wi-Fi if you turned on the local network route, or your own WireGuard (advanced, see the other ways to connect articles). The Android app needs Android 8 or later.",
           "steps": [
             "On the PC open My devices and go to the Pair tab.",
             "Make sure the PC and phone can reach each other (see the network routes article).",
@@ -76,10 +76,10 @@
           ]
         }
       },
-      "keywords": ["phone cannot connect", "cannot connect", "disconnected", "offline", "pc not found", "tailscale", "connection refused", "no connection", "phone offline", "reach pc"],
+      "keywords": ["phone cannot connect", "cannot connect", "disconnected", "offline", "pc not found", "tailscale", "connection refused", "no connection", "phone offline", "reach pc", "wireguard", "duckdns", "tunnel", "vpn", "address", "ip", "router"],
       "keywords_ta": ["இணையவில்லை", "இணைப்பு இல்லை", "தொலைபேசி"],
       "related_questions": ["My phone cannot connect", "Why can't my phone reach my PC?", "The app says the PC is offline"],
-      "related": ["con.pairing-failed", "con.network-routes", "con.network-timeout", "rd.cannot-see-computer"],
+      "related": ["con.pairing-failed", "con.network-routes", "con.network-timeout", "rd.cannot-see-computer", "con.phone-addresses", "con.wireguard-troubleshooting"],
       "troubleshooting": [{"en": "If it worked yesterday, check whether the PC went to sleep or restarted."}],
       "flow_id": "pc_disconnected",
       "nav_actions": [
@@ -143,18 +143,19 @@
       "difficulty": "standard",
       "content": {
         "en": {
-          "summary": "Through your own private network: Tailscale, the same Wi-Fi (off by default), or your own WireGuard (experimental).",
-          "body": "{product} has no cloud relay and no account of its own. Tailscale is the usual route: only devices signed in to your own Tailscale network can reach the PC, and traffic is end-to-end encrypted; it is never opened to the internet. The same-Wi-Fi route is faster at home and works without Tailscale, but it is off by default. Your own WireGuard through a server you control is experimental and off by default. The route is chosen by you, not silently by the app. Speed on each route has not been measured on a phone except over home Wi-Fi.",
+          "summary": "Through your own private network: Tailscale (recommended), the same Wi-Fi (off by default), or your own WireGuard (advanced).",
+          "body": "{product} has no cloud relay and no account of its own. Tailscale is the usual route: only devices signed in to your own Tailscale network can reach the PC, and traffic is end-to-end encrypted; it is never opened to the internet. The same-Wi-Fi route is faster at home and works without Tailscale, but it is off by default. There are two WireGuard options, both advanced and off by default: WireGuard through a server you control (experimental), and a guided direct setup under Other ways to connect on the Pair tab of My devices, which uses your own free DuckDNS name and a port forward on your router. Most people should simply use Tailscale. The route is chosen by you, not silently by the app. Speed on each route has not been measured on a phone except over home Wi-Fi.",
           "steps": [
             "For away-from-home access install Tailscale on the PC and the phone and sign in to the same network.",
             "For home use you may turn on the local network route in My devices, Privacy and network.",
-            "Use the PC address shown in My devices in the phone app."
+            "Use the PC address shown in My devices in the phone app (see the phone addresses article).",
+      "Only if you want it: open Pair, then Other ways to connect, for the advanced WireGuard setup."
           ]
         }
       },
-      "keywords": ["tailscale", "wireguard", "wifi", "lan", "route", "network", "vpn", "same wifi", "away from home", "remote access", "relay"],
+      "keywords": ["tailscale", "wireguard", "wifi", "lan", "route", "network", "vpn", "same wifi", "away from home", "remote access", "relay", "duckdns", "port forward", "router", "tunnel", "handshake", "ddns", "address", "ip", "qr"],
       "related_questions": ["How does my phone connect to my PC?", "Do I need Tailscale?", "Does it work away from home?"],
-      "related": ["con.pair-phone", "con.phone-cannot-connect", "sec.where-data-lives"],
+      "related": ["con.pair-phone", "con.phone-cannot-connect", "sec.where-data-lives", "con.wireguard-duckdns", "con.phone-addresses", "con.wireguard-troubleshooting"],
       "troubleshooting": [],
       "nav_actions": [{"action": "desktop.open_devices", "params": {"tab": "privacy"}, "label": {"en": "Open Privacy and network"}}],
       "experimental": false,
@@ -277,6 +278,310 @@
       "last_verified_commit": "4864226",
       "tamil_reviewed": false,
       "error_codes": ["ETIMEDOUT", "HTTP_504", "HTTP_408", "ENOTFOUND"]
+    },
+    {
+      "id": "con.wireguard-duckdns",
+      "title": {
+        "en": "Connect over your own WireGuard (advanced)"
+      },
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {
+        "min": "2.0.0",
+        "max": null
+      },
+      "feature_id": "remote_access",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "A guided direct setup in My devices, Pair, Other ways to connect, using your own free DuckDNS name and a port forward on your router. Tailscale is easier.",
+          "body": "Tailscale is recommended for most people; use this only if you want a direct private tunnel with no third party in the path. {product} guides the setup but does not change your router, and it uses no UPnP. Turning the tunnel on only opens a private road between phone and PC. The {product} app still needs two more things: the private-VPN listener (a second DuckDNS name that points at the tunnel address, with a certificate), and a phone that was already paired over Tailscale first, because pairing is closed on the tunnel on purpose. A DuckDNS public name on its own is not the address to type into the app; it only helps the phone find your router. {product} cannot verify from the PC whether your router forwards the UDP port, whether Windows Firewall allows it, or whether the phone actually connects. If your internet provider shares one public address between many homes (carrier-grade NAT), this method cannot work; use Tailscale instead.",
+          "steps": [
+            "On the PC open My devices, go to the Pair tab and open Other ways to connect.",
+            "Make a free DuckDNS name and paste its token. The token is stored only in Windows Credential Manager and is never shown again; if it leaks, regenerate it on the DuckDNS site.",
+            "Turn on the updater. It refreshes the address every 5 minutes while the app is running.",
+            "Make the keys. The PC half is saved on the PC and readable only by your Windows user. The phone half is shown once as a QR code, with no copy button on purpose.",
+            "In WireGuard for Windows choose Add Tunnel, pick the saved file, then Activate.",
+            "On your router forward the UDP port to this PC. {product} never changes the router.",
+            "On the phone install the official WireGuard app, scan the QR code, and test on mobile data, not home Wi-Fi.",
+            "Back in {product} press Check and read the result. See the troubleshooting article if it fails."
+          ]
+        }
+      },
+      "keywords": [
+        "wireguard",
+        "duckdns",
+        "port forward",
+        "router",
+        "tunnel",
+        "handshake",
+        "ddns",
+        "vpn",
+        "address",
+        "ip",
+        "qr"
+      ],
+      "related_questions": [
+        "How do I set up WireGuard with DuckDNS?",
+        "Can I connect without Tailscale?",
+        "Do I need to forward a port?"
+      ],
+      "related": [
+        "con.network-routes",
+        "con.phone-addresses",
+        "con.wireguard-troubleshooting",
+        "con.pair-phone"
+      ],
+      "troubleshooting": [
+        {
+          "en": "Pairing over the tunnel is closed on purpose. Pair the phone over Tailscale first, then use the tunnel afterwards."
+        },
+        {
+          "en": "If the token is lost or leaked, make a new one on the DuckDNS site and paste it again."
+        }
+      ],
+      "nav_actions": [
+        {
+          "action": "desktop.open_devices",
+          "params": {
+            "tab": "pair"
+          },
+          "label": {
+            "en": "Open Pair"
+          }
+        }
+      ],
+      "experimental": false,
+      "last_verified_commit": "f500716",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "con.phone-addresses",
+      "title": {
+        "en": "Which address do I give the phone app?"
+      },
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {
+        "min": "2.0.0",
+        "max": null
+      },
+      "feature_id": "remote_access",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "In My devices, Pair, Phone addresses lists every address with Copy, QR and Check. The app accepts only https host names or a plain IPv4 address with a normal certificate.",
+          "body": "My devices, Pair, Phone addresses lists every address the PC can be reached at, each with Copy, QR and Check. The phone app can take only https host names, or a plain IPv4 address, that have a normal certificate. Your Tailscale address works: type it into the app and pair there. The in-tunnel name of the private-VPN listener works after pairing. The home Wi-Fi address and a bare tunnel IP cannot be typed into the app, because they use a self-signed certificate or none; once paired, the phone uses the home network by itself. You can add your own custom https addresses to the list. Check asks the address from this PC, so it cannot prove what the phone sees from another network. Pairing always needs the six-digit code made at this PC.",
+          "steps": [
+            "On the PC open My devices and go to the Pair tab.",
+            "Find Phone addresses and pick the address you want. Use Copy or QR to move it to the phone.",
+            "For first pairing, use the Tailscale address in the phone app, then enter the six-digit code made on the PC.",
+            "After pairing, the phone can also use the in-tunnel name or the home network on its own.",
+            "Press Check to test an address from the PC."
+          ]
+        }
+      },
+      "keywords": [
+        "wireguard",
+        "duckdns",
+        "port forward",
+        "router",
+        "tunnel",
+        "handshake",
+        "ddns",
+        "vpn",
+        "address",
+        "ip",
+        "qr"
+      ],
+      "related_questions": [
+        "Which address do I type into the phone app?",
+        "Why can't I type my Wi-Fi address?",
+        "What does Check do?"
+      ],
+      "related": [
+        "con.pair-phone",
+        "con.network-routes",
+        "con.wireguard-duckdns",
+        "con.phone-cannot-connect"
+      ],
+      "troubleshooting": [
+        {
+          "en": "If the app rejects an address, it is probably a bare IP without a normal certificate. Use the Tailscale address to pair."
+        },
+        {
+          "en": "A passing Check only means this PC can reach the address; test from the phone on its own network too."
+        }
+      ],
+      "nav_actions": [
+        {
+          "action": "desktop.open_devices",
+          "params": {
+            "tab": "pair"
+          },
+          "label": {
+            "en": "Open Pair"
+          }
+        }
+      ],
+      "experimental": false,
+      "last_verified_commit": "f500716",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "con.wireguard-troubleshooting",
+      "title": {
+        "en": "WireGuard connection checks and fixes"
+      },
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {
+        "min": "2.0.0",
+        "max": null
+      },
+      "feature_id": "remote_access",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "What each result of Check means for the WireGuard and DuckDNS setup, and what to do about it.",
+          "body": "Press Check in My devices, Pair, Other ways to connect. The name points at the wrong IP: press Update now so the updater refreshes it. The name is not found, or has a typo: re-check the spelling and that it exists in your DuckDNS account. The name points at a website host: it is the wrong name or an old record; point it back at your home address. The name points at a private address: the public name must resolve to your public address, not a home one. Public DNS can lag by a few minutes: wait, and switch the phone Wi-Fi off and on. The WireGuard service is stopped or the tunnel was never added: add the saved file in WireGuard for Windows and Activate. {product} cannot verify the UDP port from inside your own home network, so test from the phone on mobile data and look for a Latest handshake in the WireGuard app. If your provider shares one public address between homes (carrier-grade NAT), port forwarding cannot work; use Tailscale.",
+          "steps": [
+            "Press Check and read which lines say Not working or Check this.",
+            "If the name points at the wrong IP, press Update now and wait a few minutes.",
+            "Make sure the tunnel is added and Activated in WireGuard for Windows.",
+            "On the phone, turn Wi-Fi off, use mobile data, turn the tunnel on and look for a Latest handshake.",
+            "If there is no handshake, check the router forwards the UDP port to this PC, and the firewall rule below."
+          ]
+        }
+      },
+      "keywords": [
+        "wireguard",
+        "duckdns",
+        "port forward",
+        "router",
+        "tunnel",
+        "handshake",
+        "ddns",
+        "vpn",
+        "address",
+        "ip",
+        "qr"
+      ],
+      "related_questions": [
+        "Why is there no handshake?",
+        "What does Update now do?",
+        "Do I need a firewall rule?"
+      ],
+      "related": [
+        "con.wireguard-duckdns",
+        "con.phone-addresses",
+        "con.phone-cannot-connect",
+        "con.network-routes",
+        "con.certificate-renewal"
+      ],
+      "troubleshooting": [
+        {
+          "en": "Windows Firewall may need an inbound UDP rule. In an administrator PowerShell run: New-NetFirewallRule -DisplayName WireGuard-in -Direction Inbound -Protocol UDP -LocalPort YOUR_PORT -Action Allow, using the port shown in the app."
+        },
+        {
+          "en": "Public DNS can lag for a few minutes after an update. Wait, then switch phone Wi-Fi off and on."
+        },
+        {
+          "en": "If the name points at a private address or a website host, it is the wrong record; fix it on the DuckDNS site."
+        },
+        {
+          "en": "Carrier-grade NAT (a shared provider address) makes this method impossible. Use Tailscale."
+        }
+      ],
+      "nav_actions": [
+        {
+          "action": "desktop.open_devices",
+          "params": {
+            "tab": "pair"
+          },
+          "label": {
+            "en": "Open Pair"
+          }
+        }
+      ],
+      "experimental": false,
+      "last_verified_commit": "f500716",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "con.certificate-renewal",
+      "title": {
+        "en": "Renew the private-VPN certificate automatically"
+      },
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {
+        "min": "2.0.0",
+        "max": null
+      },
+      "feature_id": "remote_access",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "The private-VPN listener's certificate lasts about 90 days. A weekly task renews it for you once you store your DuckDNS token and install the task.",
+          "body": "Other ways to connect, in My devices, shows the certificate name, the days left, the result of the last renewal check and, when needed, Token not stored. Renewal uses the same DuckDNS token as the DuckDNS updater and only adds a temporary proof record to your DuckDNS name; it never changes where that name points, so it keeps pointing at the private tunnel. The token is kept in Windows Credential Manager and is never put on a command line, in a file, in a log or on screen. When 30 days or fewer are left, a renewal runs, and the private-VPN listener starts using the new certificate by itself within about 15 seconds, with no restart of {product}. If a renewal fails, the old certificate stays in place and the result is shown here.",
+          "steps": [
+            "In PowerShell, in the {product} folder, run scripts\\iris-cert.ps1 store-token and paste the DuckDNS token at the hidden prompt.",
+            "Run scripts\\install-cert-renew-task.ps1 once. It adds a weekly task named {product}-CertRenew for your Windows user only; no administrator rights are needed and it runs only while you are signed in.",
+            "Check any time with scripts\\iris-cert.ps1 status, or look at the certificate line in Other ways to connect.",
+            "To renew right away, run scripts\\iris-cert.ps1 renew --force. To remove the task, run scripts\\install-cert-renew-task.ps1 -Uninstall."
+          ]
+        }
+      },
+      "keywords": [
+        "certificate",
+        "renew",
+        "renewal",
+        "expire",
+        "expired",
+        "lets encrypt",
+        "https",
+        "token",
+        "duckdns",
+        "scheduled task",
+        "days left",
+        "vpn listener"
+      ],
+      "related_questions": [
+        "How do I renew the certificate?",
+        "What does Token not stored mean?",
+        "How many days are left on the certificate?"
+      ],
+      "related": [
+        "con.wireguard-duckdns",
+        "con.wireguard-troubleshooting",
+        "con.phone-addresses"
+      ],
+      "troubleshooting": [
+        {
+          "en": "Token not stored: run scripts\\iris-cert.ps1 store-token. If the token was lost or leaked, make a new one on the DuckDNS site and store it again."
+        },
+        {
+          "en": "The renewal failed and the old certificate was kept: check the internet connection and the token, then run scripts\\iris-cert.ps1 renew --force."
+        },
+        {
+          "en": "If the certificate already expired, renew it now with --force; the listener picks the new one up by itself."
+        }
+      ],
+      "nav_actions": [
+        {
+          "action": "desktop.open_devices",
+          "params": {
+            "tab": "pair"
+          },
+          "label": {
+            "en": "Open Pair"
+          }
+        }
+      ],
+      "experimental": false,
+      "last_verified_commit": "6d01789",
+      "tamil_reviewed": false
     }
   ]
 }
