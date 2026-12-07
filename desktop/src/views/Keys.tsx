@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { KeysStatus } from "../types";
 import { confirmAsk } from "../ui/ask";
+import { BRAND } from "../branding";
 
 export default function Keys({ client }: { client: JarvisClient }) {
   const [status, setStatus] = useState<KeysStatus | null>(null);
@@ -45,7 +46,7 @@ export default function Keys({ client }: { client: JarvisClient }) {
     <section className="card">
       <h2>Your keys</h2>
       <p className="muted">
-        Jarvis runs fully on this PC without any keys. Add your own key only if you want a cloud brain
+        {BRAND.assistant} runs fully on this PC without any keys. Add your own key only if you want a cloud brain
         (any provider below) or Gemini voices. Keys stay in Windows Credential Manager on this PC and are never shown
         again. Saving a key does not turn a cloud brain on: choose that in Settings, Brain.
       </p>
@@ -168,7 +169,7 @@ export default function Keys({ client }: { client: JarvisClient }) {
               if (!url) return;
               void run("custom:save", async () => {
                 const confirmed = await confirmAsk(
-                  `Jarvis will send your requests, and the Custom endpoint key, to ${url} when you choose it as the brain. Only use a service you trust.`,
+                  `${BRAND.assistant} will send your requests, and the Custom endpoint key, to ${url} when you choose it as the brain. Only use a service you trust.`,
                   { title: "Use this endpoint?", action: "Use it" },
                 );
                 if (confirmed) return client.changeKeys({ action: "custom_endpoint", url, model, tools, confirmed: true });

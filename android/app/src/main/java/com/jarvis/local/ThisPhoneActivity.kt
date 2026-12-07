@@ -212,10 +212,10 @@ private fun UpdateCheckRow(
                 UpdateCheckState.Idle -> Unit
                 UpdateCheckState.Checking -> Text("Checking for updates...")
                 is UpdateCheckState.Finished -> when (val result = state.result) {
-                    AndroidUpdates.Result.UpToDate -> Text("Jarvis is up to date")
+                    AndroidUpdates.Result.UpToDate -> Text("${Branding.ASSISTANT} is up to date")
                     AndroidUpdates.Result.Failed -> Text("Couldn't check for updates. Try again.")
                     is AndroidUpdates.Result.Available -> Column {
-                        Text("Jarvis ${result.version} is available")
+                        Text("${Branding.ASSISTANT} ${result.version} is available")
                         val apk = result.apk
                         if (apk == null) Text("No APK with verified release metadata is listed")
                         else Text("${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}")
@@ -275,7 +275,7 @@ private fun ThisPhoneScreen(
             ) {
                 ListItem(
                     headlineContent = { Text("Set up this phone") },
-                    supportingContent = { Text("A short guide to the permissions Jarvis uses") },
+                    supportingContent = { Text("A short guide to the permissions ${Branding.ASSISTANT} uses") },
                     trailingContent = {
                         TextButton(onClick = onSetup) { Text("Open guide") }
                     },
@@ -376,7 +376,7 @@ private fun ThisPhoneScreen(
         if (showPairAgain) {
             AlertDialog(
                 onDismissRequest = { showPairAgain = false },
-                text = { Text("Pair again from Jarvis Desktop: the new PC doesn't know this phone yet.") },
+                text = { Text("Pair again from ${Branding.DESKTOP_APP}: the new PC doesn't know this phone yet.") },
                 confirmButton = { TextButton(onClick = { showPairAgain = false }) { Text("OK") } },
             )
         }

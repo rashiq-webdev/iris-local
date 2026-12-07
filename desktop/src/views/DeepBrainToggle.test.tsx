@@ -29,7 +29,7 @@ it("disables Deep and explains how to start it when Colibri is stopped", async (
   const button = host.querySelector("button")!;
   expect(button.disabled).toBe(true);
   const hint = button.parentElement!.nextElementSibling as HTMLSpanElement;
-  expect(hint.textContent).toBe("Start the deep brain in Models to use Deep");
+  expect(hint.textContent).toBe("Start the deep brain in AI Hub > Brains to use Deep");
   expect(hint.hidden).toBe(false);
   expect(button.getAttribute("aria-describedby")?.split(" ")).toContain(hint.id);
   expect(host.querySelectorAll("button")).toHaveLength(1);
@@ -79,7 +79,7 @@ it("lets the user select Deep when Colibri is running", async () => {
   expect(button.disabled).toBe(false);
   expect(button.getAttribute("aria-pressed")).toBe("false");
   expect(button.parentElement?.title).toContain("slower");
-  expect(host.textContent).not.toContain("Start the deep brain in Models");
+  expect(host.textContent).not.toContain("Start the deep brain in AI Hub > Brains");
   act(() => button.click());
   expect(onChange).toHaveBeenCalledWith(true);
 });

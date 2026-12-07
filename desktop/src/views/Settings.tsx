@@ -12,6 +12,7 @@ import Appearance from "./Appearance";
 import Keys from "./Keys";
 import LiveSetup from "./LiveSetup";
 import VoiceLock from "./VoiceLock";
+import { BRAND } from "../branding";
 
 const SETTINGS_TABS = [
   { id: "general", label: "General" },
@@ -103,15 +104,15 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
         </div>
         {report.paused ? (
           <button className="primary" onClick={() => void run(() => client.control("resume"), "Resumed.")}>
-            Resume Jarvis
+            Resume {BRAND.assistant}
           </button>
         ) : (
           <button className="danger" onClick={async () => {
-            if (await confirmAsk("Pause Jarvis and stop everything it's doing?", {
-              title: "Pause Jarvis", action: "Pause", danger: true,
+            if (await confirmAsk(`Pause ${BRAND.assistant} and stop everything it's doing?`, {
+              title: `Pause ${BRAND.assistant}`, action: "Pause", danger: true,
             })) void run(() => client.control("pause"), "Paused.");
           }}>
-            Pause Jarvis
+            Pause {BRAND.assistant}
           </button>
         )}
       </header>
@@ -154,7 +155,7 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
                     if (confirmed) void run(() => client.setLocalOnly(on, !on), on ? "Strict local-only mode is on." : "Strict local-only mode is off.");
                   }}
                 />
-                <span><strong>Strict local-only mode</strong><span className="muted small"> Nothing you say, type or show leaves this PC for a cloud AI or speech service: cloud brains, cloud voices and sending to Claude Code or Codex are all refused, and your phone follows. Jarvis says &ldquo;Local-only mode is on: this stays on your PC.&rdquo; Web searches you ask for still use the internet. Turning it off needs this PC.</span></span>
+                <span><strong>Strict local-only mode</strong><span className="muted small"> Nothing you say, type or show leaves this PC for a cloud AI or speech service: cloud brains, cloud voices and sending to Claude Code or Codex are all refused, and your phone follows. {BRAND.assistant} says &ldquo;Local-only mode is on: this stays on your PC.&rdquo; Web searches you ask for still use the internet. Turning it off needs this PC.</span></span>
               </label>
             </section>
             <VideoEngine client={client} />
@@ -246,10 +247,10 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
               <input type="checkbox" checked={report.wake_word}
                 onChange={(event) => {
                   const on = event.target.checked;
-                  void run(() => client.control("wake_set", { on }), on ? "Say “Hey Jarvis” first." : "Wake word off.");
+                  void run(() => client.control("wake_set", { on }), on ? `Say “${BRAND.wakePhrase}” first.` : "Wake word off.");
                 }}
               />
-              <span><strong>Wake word</strong><span className="muted small"> Voice requests start with “Hey Jarvis”.</span></span>
+              <span><strong>Wake word</strong><span className="muted small"> Voice requests start with “{BRAND.wakePhrase}”.</span></span>
             </label>
           </section>
         </div>
@@ -257,7 +258,7 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
         <div className="tab-content settings-sections" hidden={activeTab !== "startup"}>
           <div className="settings-column">
             <section className="card">
-              <SectionTitle icon="folder">Folders Jarvis's file tools may use</SectionTitle>
+              <SectionTitle icon="folder">{`Folders ${BRAND.assistant}'s file tools may use`}</SectionTitle>
               <p className="settings-description">
                 Downloads, Documents, Desktop, Pictures, Music, Videos and the workspace are always available. Add others here.
               </p>
@@ -295,7 +296,7 @@ export default function Settings({ client, status }: { client: JarvisClient; sta
                       try {
                         await (on ? autostartOn() : autostartOff());
                         setAtSignIn(await autostartEnabled());
-                        setMessage(on ? "Jarvis Desktop opens in the tray when you sign in." : "Jarvis Desktop won't open at sign-in.");
+                        setMessage(on ? `${BRAND.desktopApp} opens in the tray when you sign in.` : `${BRAND.desktopApp} won't open at sign-in.`);
                       } catch (error) {
                         setMessage(error instanceof Error ? error.message : String(error));
                       }

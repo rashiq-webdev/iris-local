@@ -1,5 +1,6 @@
 package com.jarvis.local.companion
 
+import com.jarvis.local.Branding
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -8,7 +9,7 @@ class CompanionPrefsTest {
     @Test fun defaultsAreOptIn() {
         val p = CompanionPrefs(MemoryStore()).current
         assertFalse(p.enabled); assertFalse(p.hidden); assertFalse(p.muted)
-        assertEquals("Jarvis", p.assistantName); assertEquals("en", p.language); assertEquals(setOf("pc"), p.authorizedSources)
+        assertEquals(Branding.ASSISTANT, p.assistantName); assertEquals("en", p.language); assertEquals(setOf("pc"), p.authorizedSources)
     }
 
     private fun full() = CompanionSettings(

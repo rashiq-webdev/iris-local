@@ -5,6 +5,7 @@ import { RoomEvent } from "livekit-client";
 import { ApiError, type JarvisClient } from "../api";
 import type { LiveSession, LiveStatus } from "../liveApi";
 import LiveCall from "./LiveCall";
+import { BRAND } from "../branding";
 
 const sdk = vi.hoisted(() => {
   const listeners = new Map<string, (...args: unknown[]) => void>();
@@ -77,7 +78,7 @@ afterEach(() => {
   delete document.documentElement.dataset.motion;
 });
 
-describe("Jarvis Live", () => {
+describe(`${BRAND.live}`, () => {
   it.each([
     ["Allow", true],
     ["Deny", false],
@@ -85,7 +86,7 @@ describe("Jarvis Live", () => {
     liveStatus.pending = { id: "approval-1", summary: "Open Calculator" };
     open();
     const button = await screen.findByRole("button", { name: label });
-    expect(screen.getByRole("alert").textContent).toBe("Jarvis wants to: Open Calculator");
+    expect(screen.getByRole("alert").textContent).toBe(`${BRAND.assistant} wants to: Open Calculator`);
     button.focus();
     fireEvent.keyDown(button, { key: "Escape" });
     expect(request).not.toHaveBeenCalledWith("/api/v1/approve", expect.anything());
@@ -95,7 +96,7 @@ describe("Jarvis Live", () => {
       method: "POST", body: JSON.stringify({ id: "approval-1", allow }),
     }));
     await waitFor(() => expect(screen.queryByRole("button", { name: label })).toBeNull());
-    expect(screen.queryByText("Jarvis wants to: Open Calculator")).toBeNull();
+    expect(screen.queryByText(`${BRAND.assistant} wants to: Open Calculator`)).toBeNull();
   });
 
   it("updates the steps while connected and stops polling on End call", async () => {
@@ -178,9 +179,9 @@ describe("Jarvis Live", () => {
   });
 
   it.each([
-    ["session", new ApiError(503, "disabled"), "Jarvis Live is off"],
+    ["session", new ApiError(503, "disabled"), `${BRAND.live} is off`],
     ["capture", new DOMException("blocked", "NotAllowedError"), "Microphone access was denied."],
-    ["connect", new Error("transport"), "Cannot connect to Jarvis Live."],
+    ["connect", new Error("transport"), `Cannot connect to ${BRAND.live}.`],
   ] as const)("ends cleanly after a %s failure", async (stage, cause, expected) => {
     const step = stage === "session" ? request : stage === "capture" ? sdk.capture : sdk.room.connect;
     step.mockRejectedValueOnce(cause);

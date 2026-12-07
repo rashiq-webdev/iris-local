@@ -3,6 +3,7 @@ import type { JarvisClient } from "../api";
 import type { CallsOverview, ClipboardState, ConnectDevice, PhoneNotifications } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
+import { BRAND } from "../branding";
 
 /** Phone notifications on the PC (Jarvis Connect C6): memory only, one-time codes hidden (best effort). The phone
  *  shares them only when its own switch is on and the device has "Show phone notifications on the PC" in
@@ -75,7 +76,7 @@ export default function Notifications({ client }: { client: JarvisClient }) {
         <div>
           <h1>Phone notifications</h1>
           <p className="muted">
-            Kept in memory only (gone when Jarvis restarts or after a day), never logged and never sent to an AI. One-time
+            Kept in memory only (gone when {BRAND.assistant} restarts or after a day), never logged and never sent to an AI. One-time
             codes are hidden on the phone and again here, as far as they can be recognised. Password managers are never shared.
           </p>
         </div>
@@ -108,7 +109,7 @@ export default function Notifications({ client }: { client: JarvisClient }) {
       ))}
       {!data ? <p className="muted">Loading…</p> : total === 0 ? (
         <p className="muted">
-          Nothing yet. On the phone, open the Jarvis app and turn on "Share notifications" (and give it notification
+          Nothing yet. On the phone, open the {BRAND.assistant} app and turn on "Share notifications" (and give it notification
           access); here, allow "Show phone notifications on the PC" for it in My devices.
         </p>
       ) : data.devices.map((device) => (

@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Jarvis",
+        "title": "Iris",
         "width": 1240,
         "height": 820,
         "minWidth": 940,
@@ -21,7 +21,7 @@
       },
       {
         "label": "compact",
-        "title": "Jarvis",
+        "title": "Iris",
         "url": "index.html#compact",
         "width": 420,
         "height": 560,

@@ -8,6 +8,7 @@ import hmac
 import secrets
 import time
 from jarvis_core import state
+from jarvis_core.branding import ASSISTANT_NAME, PRODUCT_NAME
 from starlette.responses import JSONResponse
 from starlette.responses import HTMLResponse
 from starlette.responses import Response
@@ -46,7 +47,7 @@ async def service_worker(request):
 
 async def manifest(request):
     return JSONResponse({
-        "name": "Jarvis", "short_name": "Jarvis", "start_url": "/", "scope": "/", "display": "standalone",
+        "name": PRODUCT_NAME, "short_name": ASSISTANT_NAME, "start_url": "/", "scope": "/", "display": "standalone",
         "background_color": "#02060d", "theme_color": "#02060d", "orientation": "any",
         "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
                   {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png",

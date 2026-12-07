@@ -1,7 +1,9 @@
 """'Hey Jarvis' wake word, on this PC.
 
-openWakeWord's pre-trained "hey_jarvis" model (Apache-2.0, files in %LOCALAPPDATA%\\OpenJarvisLocal\\wakeword) scores the
-start of each spoken clip; the transcript then confirms "Jarvis" is really there (the model alone also fired on
+openWakeWord's pre-trained "hey_jarvis" model (files in %LOCALAPPDATA%\\OpenJarvisLocal\\wakeword) scores the start of
+each spoken clip. Licence: openWakeWord's code is Apache-2.0, but its pre-trained models are CC BY-NC-SA 4.0
+(non-commercial; see NOTICE and THIRD_PARTY_NOTICES.md), so they are never shipped in the repository or in public
+builds and are only an optional download for the owner's own use. The transcript then confirms "Jarvis" is really there (the model alone also fired on
 "Hey Travis" for one voice in testing). With wake mode on, only clips that start with the wake word reach the brain,
 which also keeps TV and other people's talk out. Saying just "Hey Jarvis" opens a short window in which the next
 sentence doesn't need it.

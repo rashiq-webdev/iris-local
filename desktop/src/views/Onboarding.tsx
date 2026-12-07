@@ -3,6 +3,7 @@ import type { JarvisClient } from "../api";
 import { DOWNLOADS, type SetupOptions, type SetupState } from "../setup";
 import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
+import { BRAND } from "../branding";
 
 export interface Check {
   label: string;
@@ -55,7 +56,7 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
       <div className={chooseModel || liveSetup ? "card wide onboarding-model" : "card wide"}>
         <div className="brand big">
           <span className="ring" aria-hidden="true" />
-          Jarvis
+          {BRAND.assistant}
         </div>
         <p className="muted">Your private AI agent for work, development and everyday life, running on this PC.</p>
         {liveSetup ? (
@@ -63,9 +64,9 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
         ) : chooseModel ? (
           <ModelStep client={chooseModel.client} onDone={chooseModel.onDone} />
         ) : canSetUp ? (
-          <section aria-label="Set up Jarvis">
-            <h2>Set up Jarvis on this PC</h2>
-            <p>Jarvis runs on this PC for your Windows account. Setting it up downloads:</p>
+          <section aria-label={`Set up ${BRAND.assistant}`}>
+            <h2>Set up {BRAND.assistant} on this PC</h2>
+            <p>{BRAND.assistant} runs on this PC for your Windows account. Setting it up downloads:</p>
             <ul>
               {DOWNLOADS.filter((item) => (!item.speech || speech) && (!item.gpu || useGpu) && (!item.ollama || installOllama)).map((item) => (
                 <li key={item.what}>{item.what}, from {item.from}</li>
@@ -111,14 +112,14 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
               </div>
             )}
             <p className="muted small">
-              No administrator rights are needed. Jarvis starts when you sign in to Windows; you can remove it with
+              No administrator rights are needed. {BRAND.assistant} starts when you sign in to Windows; you can remove it with
               scripts\uninstall.ps1 in its folder.{" "}
               {setup?.ollama_installed
-                ? "Ollama is already on this PC: choose a model in Models after setup."
-                : "Choose a local AI model in Models after setup."}
+                ? "Ollama is already on this PC: choose a model in AI Hub > Brains after setup."
+                : "Choose a local AI model in AI Hub > Brains after setup."}
             </p>
             <button className="primary" disabled={running} onClick={() => void begin()}>
-              {running ? "Setting up…" : "Set up Jarvis"}
+              {running ? "Setting up…" : `Set up ${BRAND.assistant}`}
             </button>
             {(running || lines.length > 0) && (
               <pre className="setup-log" aria-live="polite">{lines.slice(-12).join("\n") || "Starting…"}</pre>
@@ -128,7 +129,7 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
         ) : (
           <>
             <ul className="checks">
-              {checks.length === 0 && <li className="pending">Looking for Jarvis on this PC…</li>}
+              {checks.length === 0 && <li className="pending">Looking for {BRAND.assistant} on this PC…</li>}
               {checks.map((check) => (
                 <li key={check.label} className={check.ok ? "ok" : "bad"}>
                   <strong>{check.ok ? "✓" : "✕"} {check.label}</strong>
@@ -144,10 +145,10 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
           </>
         )}
         <p className="fine">
-          Jarvis Desktop only talks to Jarvis on this PC. Nothing here goes to the internet unless you turned the
-          cloud brain on in Jarvis's settings{canSetUp ? ", apart from the setup downloads above" : ""}
+          {BRAND.desktopApp} only talks to {BRAND.assistant} on this PC. Nothing here goes to the internet unless you turned the
+          cloud brain on in {BRAND.assistant}'s settings{canSetUp ? ", apart from the setup downloads above" : ""}
           {chooseModel ? ", apart from a model download you confirm" : ""}
-          {liveSetup ? ", apart from the optional Jarvis Live download you confirm" : ""}.
+          {liveSetup ? `, apart from the optional ${BRAND.live} download you confirm` : ""}.
         </p>
       </div>
     </div>

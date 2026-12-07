@@ -244,6 +244,6 @@ internal fun PcAddressField(value: String, invalid: Boolean, onValueChange: (Str
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
         singleLine = true,
         isError = invalid,
-        supportingText = if (invalid) ({ Text("That isn't an https address Jarvis can use.") }) else null,
+        supportingText = if (invalid) ({ Text("That isn't an https address ${Branding.ASSISTANT} can use.") }) else null,
     )
 }

@@ -47,7 +47,7 @@ internal data class ActiveSummary(val name: String?, val toolsAvailable: Boolean
 
 internal object CommunityModel {
     const val PC_ONLY_NOTE =
-        "Installing, allowing tools and testing happen on your PC in Jarvis Desktop > AI Hub > Community."
+        "Installing, allowing tools and testing happen on your PC in ${Branding.DESKTOP_APP} > AI Hub > Community."
     const val BANNER =
         "Experimental models. Community-modified models can be unreliable or unsafe. They start chat-only."
     const val EMPTY = "No community models are installed on your PC yet."
@@ -102,9 +102,9 @@ internal object CommunityModel {
     }
 
     fun toolsLine(item: CommunityItem): String = when (item.level) {
-        "tools" -> "Jarvis tools allowed (every action is still checked)"
-        "standard" -> "Standard model: Jarvis tools allowed (every action is still checked)"
-        else -> "Chat-only: it cannot use Jarvis tools yet"
+        "tools" -> "${Branding.ASSISTANT} tools allowed (every action is still checked)"
+        "standard" -> "Standard model: ${Branding.ASSISTANT} tools allowed (every action is still checked)"
+        else -> "Chat-only: it cannot use ${Branding.ASSISTANT} tools yet"
     }
 
     /** "Abliterated", "Uncensored fine-tune", "Community fine-tune" ... as short chip text. */
@@ -164,9 +164,9 @@ internal object CommunityModel {
         val licence = item.licenseName?.let { ", licence $it" }.orEmpty()
         parts += "${item.name} is an experimental community model$by$base$licence."
         parts += if (item.level == "chat_only" || item.level !in setOf("tools", "standard")) {
-            "It starts chat-only. Jarvis tools stay off until you allow them on your PC."
+            "It starts chat-only. ${Branding.ASSISTANT} tools stay off until you allow them on your PC."
         } else {
-            "Jarvis tools are allowed for it on your PC (every action is still checked)."
+            "${Branding.ASSISTANT} tools are allowed for it on your PC (every action is still checked)."
         }
         parts += "Your PC will use it for everyday chat."
         return parts.joinToString(" ")

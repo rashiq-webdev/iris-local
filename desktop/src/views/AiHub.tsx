@@ -8,9 +8,10 @@ import { confirmAsk } from "../ui/ask";
 import Tabs from "../ui/Tabs";
 import Brains from "./Models";
 import Community from "./Community";
+import { BRAND } from "../branding";
 
 export const purposes: Record<Purpose, [string, string]> = {
-  voice: ["Voice", "Fast, natural Jarvis Live calls"],
+  voice: ["Voice", `Fast, natural ${BRAND.live} calls`],
   balanced: ["Everyday", "Chat, tools and automation"],
   lite: ["Lite", "Battery saving and low memory"],
   coding: ["Coding", "Programming and debugging"],
@@ -182,7 +183,7 @@ function installedRows(view: HubView) {
     benchmark: benchmarkFor(view, m), verified: m.tools_verified,
   }));
   return [...catalog, ...view.other_installed.map(local => ({
-    name: local.tag, tag: local.tag, subtitle: "Not in Jarvis's catalog", placement: null,
+    name: local.tag, tag: local.tag, subtitle: `Not in ${BRAND.assistant}'s catalog`, placement: null,
     loaded: view.hardware.loaded.includes(local.tag), size: local.size_gb,
     benchmark: undefined, verified: undefined,
   }))];
@@ -204,7 +205,7 @@ function Installed({ view, actions }: ContentProps) {
         <td><Chip tone={locked ? "ok" : ""}>{row.loaded ? everyday ? "Loaded · everyday" : "Loaded"
           : everyday ? "Everyday" : "Ready"}</Chip></td>
         <td className="hub-tools-cell"><ToolStatus verified={row.verified} test={row.benchmark?.tool_test} /></td>
-        <td><button aria-label={`Delete ${row.name}`} title={locked ? "In use by Jarvis" : `Delete ${row.name}`}
+        <td><button aria-label={`Delete ${row.name}`} title={locked ? `In use by ${BRAND.assistant}` : `Delete ${row.name}`}
           disabled={locked || actions.busy} onClick={() => actions.remove(row.name, row.tag, row.size)}>
           <Icon name="trash" /></button>{actions.error(row.tag)}</td></tr>;
     })}</tbody></table></div> : <p>No installed models</p>}
@@ -347,7 +348,7 @@ function Detail({ model: m, view, actions }: ContentProps & { model: HubModel })
     {local && !local.loaded && local.tag !== view.selected &&
       <button disabled={actions.busy} onClick={() => actions.remove(m.name, local.tag, local.size)}>Delete</button>}
     {actions.error(m.id)}{actions.error(tag(m))}
-    <small>Jarvis uses new models for its tools only after they pass a tool-calling test on this PC.</small>
+    <small>{BRAND.assistant} uses new models for its tools only after they pass a tool-calling test on this PC.</small>
   </aside>;
 }
 
@@ -512,7 +513,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
     test: m => void act(benchmarkKey(m.id), async signal => {
       if (!view || !m.installed || view.download.running || refreshing) return false;
       const text = "Loads the model and runs about 15 short checks (about a minute). " +
-        "It may briefly unload the model Jarvis is using. Nothing is changed on your PC.";
+        `It may briefly unload the model ${BRAND.assistant} is using. Nothing is changed on your PC.`;
       if (!await confirmAsk(text, { title: `Test ${m.name} on this PC?`, action: "Run test" }) ||
           signal.aborted) return false;
       setTesting(m.id);
@@ -568,7 +569,7 @@ export default function AiHub({ client }: { client: JarvisClient }) {
           <Recommendations view={view} actions={actions} /><div className="hub-bottom">
             <Installed view={view} actions={actions} /><DownloadCard view={view} actions={actions} />
           </div><footer className="hub-note"><Icon name="info" />
-            Memory figures are estimates until Jarvis has run a model on this PC; then it shows the measured value.
+            Memory figures are estimates until {BRAND.assistant} has run a model on this PC; then it shows the measured value.
           </footer></div>}
         {tab === "explore" && <Explore view={view} actions={actions} />}
         {tab === "installed" && <Installed view={view} actions={actions} />}

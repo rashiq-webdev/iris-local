@@ -1,5 +1,6 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -34,7 +35,7 @@ class OrbConfigTest {
         val c = OrbConfig(sizeDp = 500, opacityPercent = 0, name = "  \u0007  ", pinned = listOf("ok_1", "BAD ID", "ok_1")).sane()
         assertEquals(OrbConfig.SIZE_MAX, c.sizeDp)
         assertEquals(OrbConfig.OPACITY_MIN, c.opacityPercent)
-        assertEquals("Jarvis", c.name)
+        assertEquals(Branding.ASSISTANT, c.name)
         assertEquals(listOf("ok_1"), c.pinned)
         assertEquals(OrbConfig.SIZE_MIN, OrbConfig(sizeDp = -9).sane().sizeDp)
     }

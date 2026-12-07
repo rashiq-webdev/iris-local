@@ -117,7 +117,7 @@ class PhoneActions(private val context: Context, private val confirm: (String) -
     private fun call(who: String): String? {
         if (who.isEmpty()) return null
         val (name, number) = contact(who)
-            ?: return if (!granted(Manifest.permission.READ_CONTACTS)) "Let Jarvis read your contacts first: open Jarvis phone mode and tap Allow contacts."
+            ?: return if (!granted(Manifest.permission.READ_CONTACTS)) "Let ${Branding.ASSISTANT} read your contacts first: open ${Branding.ASSISTANT} phone mode and tap Allow contacts."
             else "I couldn't find $who in your contacts."
         if (!confirm("Call $name ($number)?")) return "Okay, not calling."
         val direct = granted(Manifest.permission.CALL_PHONE)

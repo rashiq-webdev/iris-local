@@ -10,6 +10,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.animation.LinearInterpolator
+import com.jarvis.local.Branding
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
@@ -43,7 +44,7 @@ class OrbView(context: Context, private val callbacks: Callbacks) : View(context
     private var phase = 0f
     private var animation = OrbAnimation(OrbMotion.NONE, 0, 0f)
     private var animator: ValueAnimator? = null
-    private var name = "Jarvis"
+    private var name = Branding.ASSISTANT
     private var classifierDoubleTap = true
     private val deadline = Runnable { dispatch(classifier.onTime(SystemClock.uptimeMillis())); armDeadline() }
 

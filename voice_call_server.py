@@ -40,6 +40,7 @@ import numpy
 
 import assistant
 from jarvis_core import live_progress, state
+from jarvis_core.branding import ASSISTANT_NAME
 import ollama_runtime
 
 HOST, PORT = "127.0.0.1", 8765
@@ -863,7 +864,7 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
         if time.monotonic() - started > LONG_TASK_SECONDS:
             import jarvis_push
 
-            jarvis_push.send("jarvis_tasks", "Jarvis finished your task", f"{text[:80]} — {reply[:150]}",
+            jarvis_push.send("jarvis_tasks", f"{ASSISTANT_NAME} finished your task", f"{text[:80]} — {reply[:150]}",
                              tag="task-done", speak=f"Task finished. {reply[:300]}")
             from jarvis_core import companion_sources
 
@@ -889,14 +890,14 @@ def build_app(*, manage_displays=False):
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
-    from jarvis_server import agents, api_v1, control, files, helpers, live, mirror, model_manager, input_share, audio, mic, camera, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
+    from jarvis_server import agents, api_v1, control, files, help as help_routes, helpers, live, mirror, model_manager, input_share, audio, mic, camera, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
     from jarvis_server import extended_display
 
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[cors], exception_handlers={web.BodyError: web.body_error_response}, lifespan=extended_display.lifespan if manage_displays else None, routes=[
-        *api_v1.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
+        *api_v1.ROUTES, *help_routes.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
         *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),

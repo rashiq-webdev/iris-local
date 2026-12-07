@@ -1,0 +1,171 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "comp.what-is-companion",
+      "title": {"en": "The floating Companion on Android"},
+      "category": "companion",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "companion_orb",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "A small floating button on your phone that opens quick actions. It is off until you turn it on.",
+          "body": "The Companion is an optional floating orb that stays above other apps. It is off by default and needs Android's Display over other apps permission. Tap it for quick actions, short chat and approvals; the emergency stop is available from it, and was verified offline on an emulator. You can drag it, snap it to an edge and dismiss it. On the real phone the orb outside the app, drag, snap, dismiss and re-enable were verified; the voice panel was verified on an emulator only. A Quick Settings tile, widgets and a share-sheet entry are also opt-in. Requests still go through the PC's permission checks.",
+          "steps": [
+            "Open the Android app and turn the Companion on.",
+            "Allow Display over other apps when Android asks.",
+            "Use the Quick Settings tile to show or hide the orb."
+          ]
+        }
+      },
+      "keywords": ["companion", "floating button", "orb", "bubble", "overlay", "quick settings tile", "widget", "floating assistant"],
+      "related_questions": ["What is the Companion?", "How do I turn on the floating button?"],
+      "related": ["comp.overlay-permission", "comp.button-disappeared", "comp.battery-optimization"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "comp.overlay-permission",
+      "title": {"en": "Overlay permission denied", "ta": "மேலடுக்கு (overlay) அனுமதி மறுக்கப்பட்டது"},
+      "category": "companion",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "companion_orb",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "The floating button needs Android's Display over other apps permission. Turn it on for the app in Android settings.",
+          "body": "Without the permission Android does not let the app draw over other apps, so the button cannot appear. When you turn the Companion on and the permission is missing, the app opens the screen where you can grant it. Android names this setting slightly differently on different phones. If you revoke it later, the orb cannot show; whether revoking while it is on is handled cleanly was not tested on the real phone.",
+          "steps": [
+            "Open Android settings, then Apps, then the app.",
+            "Find Display over other apps and switch it on.",
+            "Return to the app and turn the Companion on again."
+          ]
+        },
+        "ta": {
+          "summary": "மிதக்கும் பொத்தானுக்கு Android-இன் 'Display over other apps' அனுமதி தேவை. Android அமைப்புகளில் செயலிக்கு அதை இயக்குங்கள்.",
+          "body": "அனுமதி இல்லாவிட்டால் மற்ற செயலிகளின் மேல் வரைய Android அனுமதிக்காது, அதனால் பொத்தான் தோன்றாது. Companion-ஐ இயக்கும்போது அனுமதி இல்லையென்றால் செயலி அனுமதி கொடுக்கக்கூடிய திரையைத் திறக்கும். இந்த அமைப்பின் பெயர் வெவ்வேறு தொலைபேசிகளில் சற்று மாறலாம். பின்னர் அனுமதியை நீக்கினால் orb தோன்றாது.",
+          "steps": [
+            "Android Settings > Apps > இந்தச் செயலியைத் திறக்கவும்.",
+            "'Display over other apps' என்பதைக் கண்டுபிடித்து இயக்குங்கள்.",
+            "செயலிக்குத் திரும்பி Companion-ஐ மீண்டும் இயக்குங்கள்."
+          ]
+        }
+      },
+      "keywords": ["overlay permission", "display over other apps", "draw over apps", "system alert window", "permission denied", "floating permission"],
+      "keywords_ta": ["அனுமதி", "மேலடுக்கு", "மிதக்கும்"],
+      "related_questions": ["Display over other apps is denied", "Why can't the Companion appear?"],
+      "related": ["comp.what-is-companion", "comp.button-disappeared"],
+      "troubleshooting": [],
+      "flow_id": "overlay_permission_denied",
+      "nav_actions": [{"action": "android.open_screen", "params": {"screen": "this_phone"}, "label": {"en": "Open This phone", "ta": "This phone"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["SYSTEM_ALERT_WINDOW"]
+    },
+    {
+      "id": "comp.button-disappeared",
+      "title": {"en": "The floating button disappeared", "ta": "மிதக்கும் பொத்தான் மறைந்துவிட்டது"},
+      "category": "companion",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "companion_orb",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "You may have dismissed it, the Companion switch may be off, the overlay permission may be gone, or Android stopped the app. Turn it back on from the app or the Quick Settings tile.",
+          "body": "The orb can be dismissed by dragging it away, and it also disappears if the Companion switch is turned off or the Display over other apps permission is revoked. Some phone makers stop background apps to save battery, which removes the orb and also breaks the wake phrase and the connection. Turn the Companion on again in the app, or use the Quick Settings tile to show it, and check the battery settings.",
+          "steps": [
+            "Add the Quick Settings tile and tap it to show the orb.",
+            "In the app check that the Companion is on.",
+            "In Android settings check Display over other apps is allowed.",
+            "Set the app's battery use to unrestricted."
+          ]
+        },
+        "ta": {
+          "summary": "நீங்கள் அதை அகற்றியிருக்கலாம், Companion சுவிட்ச் அணைந்திருக்கலாம், overlay அனுமதி போயிருக்கலாம், அல்லது Android செயலியை நிறுத்தியிருக்கலாம். செயலி அல்லது Quick Settings tile மூலம் மீண்டும் இயக்குங்கள்.",
+          "body": "orb-ஐ இழுத்து அகற்றலாம்; Companion சுவிட்ச் அணைந்தாலோ 'Display over other apps' அனுமதி நீக்கப்பட்டாலோ அதுவும் மறையும். சில தொலைபேசி நிறுவனங்கள் பேட்டரியைச் சேமிக்கப் பின்னணி செயலிகளை நிறுத்துவதால் orb மறையும்; எழுப்பும் சொல்லும் இணைப்பும் கூடப் பாதிக்கப்படும். செயலியில் Companion-ஐ மீண்டும் இயக்குங்கள் அல்லது Quick Settings tile மூலம் காட்டுங்கள், பேட்டரி அமைப்புகளையும் பாருங்கள்.",
+          "steps": [
+            "Quick Settings tile-ஐச் சேர்த்து அதைத் தட்டி orb-ஐக் காட்டுங்கள்.",
+            "செயலியில் Companion இயக்கத்தில் உள்ளதா என்று பாருங்கள்.",
+            "Android அமைப்புகளில் 'Display over other apps' அனுமதிக்கப்பட்டுள்ளதா என்று பாருங்கள்.",
+            "செயலியின் பேட்டரி பயன்பாட்டை 'unrestricted' ஆக்குங்கள்."
+          ]
+        }
+      },
+      "keywords": ["floating button disappeared", "orb gone", "button missing", "bubble vanished", "companion gone", "overlay disappeared", "lost floating button", "dismissed"],
+      "keywords_ta": ["பொத்தான் மறைந்தது", "மிதக்கும் பொத்தான்", "காணவில்லை"],
+      "related_questions": ["The floating button disappeared", "Where did the orb go?", "How do I bring back the floating button?"],
+      "related": ["comp.overlay-permission", "comp.battery-optimization", "comp.what-is-companion", "comp.missing"],
+      "troubleshooting": [],
+      "flow_id": "companion_missing",
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "comp.battery-optimization",
+      "title": {"en": "Battery optimisation and the background service"},
+      "category": "companion",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "companion_orb",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Some phones stop background apps to save battery. Set the app to unrestricted battery use.",
+          "body": "The wake phrase, the connection to the PC and the floating button depend on the app staying alive in the background. Some phone makers add limits beyond Android's own, and testing so far covers one phone on Android 16 plus one emulator, so other makers are untested. If the app keeps stopping, open its battery setting and choose unrestricted, and check the maker's own battery page.",
+          "steps": [
+            "Open Android settings, Apps, the app, then Battery.",
+            "Choose Unrestricted (the wording differs by maker).",
+            "Check any extra background or auto-start list the maker provides."
+          ]
+        }
+      },
+      "keywords": ["battery optimization", "battery optimisation", "background", "service stopped", "app killed", "doze", "keeps stopping", "auto start", "unrestricted"],
+      "related_questions": ["Why does the app stop in the background?", "How do I keep the app running?"],
+      "related": ["comp.button-disappeared", "voice.cannot-hear-me", "voice.wake-phrase"],
+      "troubleshooting": [],
+      "flow_id": "background_service_stopped",
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "comp.missing",
+      "title": {"en": "The Companion is missing or will not turn on"},
+      "category": "companion",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "companion_orb",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "The Companion is optional and off by default. Turn it on in the app and allow the overlay permission.",
+          "body": "If you never see the Companion, it has probably not been turned on, or its permission is missing. The share-sheet entry, tile and widgets are also off until you turn the Companion on. It is a feature of the Android app; it is not a separate program to install.",
+          "steps": [
+            "Turn the Companion on in the app.",
+            "Allow Display over other apps."
+          ]
+        }
+      },
+      "keywords": ["companion missing", "companion not found", "no companion", "companion will not turn on", "enable companion", "where is companion"],
+      "related_questions": ["Where is the Companion?", "How do I enable the Companion?"],
+      "related": ["comp.what-is-companion", "comp.overlay-permission"],
+      "troubleshooting": [],
+      "flow_id": "companion_missing",
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

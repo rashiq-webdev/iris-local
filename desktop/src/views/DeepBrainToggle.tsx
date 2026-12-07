@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { BRAND } from "../branding";
 
 type DeepBrainToggleProps = {
   selected: boolean;
@@ -8,7 +9,7 @@ type DeepBrainToggleProps = {
 };
 
 const slow = "Experimental and slower, especially on the first prompt.";
-const startHint = "Start the deep brain in Models to use Deep";
+const startHint = "Start the deep brain in AI Hub > Brains to use Deep";
 
 export function DeepBrainToggle({ selected, onChange, getStatus, onOpenModels }: DeepBrainToggleProps) {
   const descriptionId = useId();
@@ -73,7 +74,7 @@ export function DeepBrainToggle({ selected, onChange, getStatus, onOpenModels }:
         </button>
         <span id={descriptionId} hidden>{description}</span>
       </span>
-      {unavailable && <span id={hintId}>{stranded ? "Deep was turned off: the deep brain isn't running, so Jarvis uses your normal model." : startHint}</span>}
+      {unavailable && <span id={hintId}>{stranded ? `Deep was turned off: the deep brain isn't running, so ${BRAND.assistant} uses your normal model.` : startHint}</span>}
       {unavailable && onOpenModels && (
         <button type="button" onClick={onOpenModels}>
           Open Models

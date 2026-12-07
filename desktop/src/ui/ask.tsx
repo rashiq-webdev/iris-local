@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { BRAND } from "../branding";
 
 /**
  * Asking the user (docs/product/DESIGN_SYSTEM.md, "Dialog"): a themed modal on the native <dialog> element (focus kept
@@ -61,7 +62,7 @@ function AskDialog({ message, input, title, action, danger, placeholder, initial
           finish(input ? text.trim() : "yes");
         }}
       >
-        <h3 id="ask-title">{title ?? (input ? "Jarvis needs a little more" : "Are you sure?")}</h3>
+        <h3 id="ask-title">{title ?? (input ? `${BRAND.assistant} needs a little more` : "Are you sure?")}</h3>
         <div id="ask-message" className="ask-message">
           {lines.map((line, index) => (line ? <p key={index}>{line}</p> : null))}
         </div>

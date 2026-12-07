@@ -36,7 +36,7 @@ class PcClientTest {
         val thinking = PcClient.progress(JSONObject("""{"busy": true, "request": "hi", "steps": []}"""))
         assertEquals("Thinking…", thinking.card!!.status)
         val heard = PcClient.progress(JSONObject("""{"busy": false, "heard": "hey jarvis what's up"}"""))
-        assertEquals("Jarvis heard you", heard.card!!.title)
+        assertEquals("${Branding.ASSISTANT} heard you", heard.card!!.title)
         assertNull(PcClient.progress(JSONObject("""{"busy": false}""")).card)  // not sure it was for Jarvis yet
     }
 

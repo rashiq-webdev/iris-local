@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
+import com.jarvis.local.Branding
 import com.jarvis.local.Jarvis
 import com.jarvis.local.LanClient
 import com.jarvis.local.MainActivity
@@ -32,7 +33,7 @@ class AccessLaunchActivity : Activity() {
             target == null -> openApp(null)
             target == AccessTarget.ENABLE -> enableScreen()
             !CompanionAccess.enabled(this) -> {
-                Toast.makeText(this, "Jarvis Companion is off. Turn it on in Jarvis.", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "${Branding.ASSISTANT} Companion is off. Turn it on in ${Branding.ASSISTANT}.", Toast.LENGTH_LONG).show()
                 enableScreen()
             }
             target == AccessTarget.PAUSE -> pause()
@@ -60,8 +61,8 @@ class AccessLaunchActivity : Activity() {
             val message = try {
                 val body = JSONObject().put("action", "pause").toString().toByteArray()
                 val reply = PcClient.Http.DEFAULT.call("/control", "POST", body, key, 8_000)
-                if (reply.status == 200) "Jarvis paused on your PC. Resume it in Jarvis." else "Your PC didn't pause Jarvis (${reply.status})."
-            } catch (_: Exception) { "Couldn't reach your PC to pause Jarvis." }
+                if (reply.status == 200) "${Branding.ASSISTANT} paused on your PC. Resume it in ${Branding.ASSISTANT}." else "Your PC didn't pause ${Branding.ASSISTANT} (${reply.status})."
+            } catch (_: Exception) { "Couldn't reach your PC to pause ${Branding.ASSISTANT}." }
             runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); finish() }
         }
     }

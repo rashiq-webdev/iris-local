@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { confirmAsk } from "../ui/ask";
 import type { JarvisClient } from "../api";
+import { BRAND } from "../branding";
 
 type Engine = "python" | "auto" | "rust";
 export type VideoEngineStatus = {
@@ -42,7 +43,7 @@ export default function VideoEngine({ client }: { client: JarvisClient }) {
     // Read nothing from the event after an await: the choice is a plain argument.
     if (engine !== "python" && !await confirmAsk(
       "Use the native (Rust) screen-video worker? It captures and encodes on the GPU and is faster, but it is newer than the " +
-      "Python worker. If it fails before sending a frame Jarvis switches to Python by itself, and you can come back here at any time.",
+      `Python worker. If it fails before sending a frame ${BRAND.assistant} switches to Python by itself, and you can come back here at any time.`,
       { title: "Native video worker", action: "Use native" },
     )) return;
     try {

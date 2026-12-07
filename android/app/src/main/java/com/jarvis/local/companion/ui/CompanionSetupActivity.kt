@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.jarvis.local.Branding
 import com.jarvis.local.JColors
 import com.jarvis.local.JType
 import com.jarvis.local.Jarvis
@@ -144,25 +145,25 @@ class CompanionSetupActivity : ComponentActivity() {
     @Composable
     private fun Explanation() {
         Card {
-            Text("An optional shortcut bubble for Jarvis", style = JType.HeadlineMd, color = JColors.Text)
-            Text("A small orb floats over other apps. Tap it for shortcuts, double tap to talk to Jarvis, drag it anywhere, or drop it on the cross to hide it. It also shows what Jarvis is doing and your unread updates.", style = JType.BodyMd, color = JColors.TextMuted)
+            Text("An optional shortcut bubble for ${Branding.ASSISTANT}", style = JType.HeadlineMd, color = JColors.Text)
+            Text("A small orb floats over other apps. Tap it for shortcuts, double tap to talk to ${Branding.ASSISTANT}, drag it anywhere, or drop it on the cross to hide it. It also shows what ${Branding.ASSISTANT} is doing and your unread updates.", style = JType.BodyMd, color = JColors.TextMuted)
         }
         Card {
             Text("What it does not do", style = JType.HeadlineMd, color = JColors.Text)
             for (line in listOf(
-                "It never records by itself. Talking uses the same \"Hey Jarvis\" microphone loop that already runs; showing the orb does not turn the microphone on.",
+                "It never records by itself. Talking uses the same \"${Branding.WAKE_PHRASE}\" microphone loop that already runs; showing the orb does not turn the microphone on.",
                 "It never gives itself permissions. Anything about your PC still goes through your PC's permission checks, and you approve actions here or in the app.",
                 "It shows where a request is handled (this phone, your Windows PC, or your cloud brain if you set one up) and never switches to the cloud on its own.",
                 "Text from notifications or shared items is shown as plain text and never treated as an instruction.",
                 "You can hide, pause or turn it off here at any time. Turning it off removes it at once and deletes nothing.",
-                "It appears only while Jarvis itself is running on this phone.",
+                "It appears only while ${Branding.ASSISTANT} itself is running on this phone.",
             )) Text("•  $line", style = JType.BodyMd, color = JColors.TextMuted)
         }
         Card {
             Text("Android needs your permission first", style = JType.HeadlineMd, color = JColors.Text)
             Text(
-                if (permitted) "\"Display over other apps\" is already allowed for Jarvis."
-                else "Tapping Turn on opens Android's \"Display over other apps\" screen. Allow it for Jarvis, then come back.",
+                if (permitted) "\"Display over other apps\" is already allowed for ${Branding.ASSISTANT}."
+                else "Tapping Turn on opens Android's \"Display over other apps\" screen. Allow it for ${Branding.ASSISTANT}, then come back.",
                 style = JType.BodyMd, color = JColors.TextMuted,
             )
             Button(
@@ -179,7 +180,7 @@ class CompanionSetupActivity : ComponentActivity() {
                 when {
                     !permitted -> "On, but Android's \"Display over other apps\" permission is off, so the orb is hidden."
                     config.paused -> "On, but hidden. Show it again below."
-                    else -> "On. The orb shows while Jarvis is running."
+                    else -> "On. The orb shows while ${Branding.ASSISTANT} is running."
                 },
                 style = JType.BodyMd, color = if (permitted) JColors.TextMuted else JColors.Amber,
             )

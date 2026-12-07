@@ -1,6 +1,7 @@
 package com.jarvis.local.companion.ui
 
 import android.content.Context
+import com.jarvis.local.Branding
 import com.jarvis.local.Jarvis
 import com.jarvis.local.activityPreview
 import org.json.JSONArray
@@ -280,7 +281,7 @@ object ProductivityActions {
         "reminders", ProductivityQueries.reminders, ProductivityParsers::upcomingReminders)
     private object Downloads : Pc("qa_downloads", "Model downloads", "⇩", "Progress of the model download on the PC",
         "download_progress", ProductivityQueries.downloads, ProductivityParsers::downloads)
-    private object CurrentModel : Pc("qa_current_model", "Current brain", "◎", "Which model Jarvis is using now",
+    private object CurrentModel : Pc("qa_current_model", "Current brain", "◎", "Which model ${Branding.ASSISTANT} is using now",
         "model_selection", ProductivityQueries.modelChoice, ProductivityParsers::currentModel)
 
     /** Creating a reminder only posts a note that fires on the PC (no capability, refused while Jarvis is paused): runs on the first tap. */

@@ -14,6 +14,7 @@ import winsound
 from check_claude import check
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from notify import toast
+from jarvis_core.branding import ASSISTANT_NAME
 from reminders import deliver, evaluate_watches, record
 
 ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
@@ -63,13 +64,13 @@ def poll():
 
 def notify_reminder(entry_id, message):
     LOG.warning("Reminder %s is due.", entry_id)
-    toast("Jarvis reminder", message)
+    toast(f"{ASSISTANT_NAME} reminder", message)
     record(ROOT, "reminder", f"#{entry_id}: {message}")
 
 
 def notify_watch(watch_id, message):
     LOG.warning("Watch %s fired: %s", watch_id, message)
-    toast("Jarvis alert", message)
+    toast(f"{ASSISTANT_NAME} alert", message)
     record(ROOT, "watch", f"#{watch_id}: {message}")
 
 

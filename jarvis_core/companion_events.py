@@ -25,6 +25,7 @@ import uuid
 from datetime import datetime, timezone
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 VERSION = 1
 CATEGORIES = ("dev", "approval", "task", "reminder", "pc_health", "pc_link", "model", "transfer", "pairing",
@@ -66,8 +67,8 @@ TEMPLATES = {
     "approval_resolved": dict(category="approval", priority=0, title="Approval handled",
                               body="That request is no longer waiting.", expires_s=10 * 60, actions=[],
                               group="approvals", resolved=True),
-    "jarvis_approval": dict(category="approval", priority=3, title="Jarvis needs your OK",
-                            body="Open Jarvis to approve or deny.", expires_s=5 * 60,
+    "jarvis_approval": dict(category="approval", priority=3, title=f"{ASSISTANT_NAME} needs your OK",
+                            body=f"Open {ASSISTANT_NAME} to approve or deny.", expires_s=5 * 60,
                             actions=[("review", "Review", "approvals")], group="approvals"),
     "task_approval": dict(category="approval", priority=3, title="A task needs your OK",
                           body="A background task is waiting for you.", expires_s=15 * 60,
@@ -76,13 +77,13 @@ TEMPLATES = {
                       expires_s=6 * 3600, actions=[("open", "Open", "tasks")], group="tasks"),
     "task_failed": dict(category="task", priority=2, title="A task failed", body="{label} did not finish.",
                         expires_s=24 * 3600, actions=[("open", "Open", "tasks")], group="tasks"),
-    "task_finished": dict(category="task", priority=1, title="Jarvis finished your task",
+    "task_finished": dict(category="task", priority=1, title=f"{ASSISTANT_NAME} finished your task",
                           body="A long request is done.", expires_s=12 * 3600,
                           actions=[("open", "Open", "chat")], group="tasks"),
     "reminder": dict(category="reminder", priority=2, title="Reminder", body="{text}",
                      public_body="A reminder is due.", expires_s=24 * 3600,
                      actions=[("open", "Open", "reminders")], group="reminders", private=True),
-    "watch_alert": dict(category="task", priority=1, title="Jarvis alert", body="{text}", expires_s=24 * 3600,
+    "watch_alert": dict(category="task", priority=1, title=f"{ASSISTANT_NAME} alert", body="{text}", expires_s=24 * 3600,
                         actions=[("open", "Open", "pc_status")], group="alerts"),
     "claude_status": dict(category="dev", priority=1, title="Claude status changed", body="{text}",
                           expires_s=12 * 3600, actions=[], group="claude-status"),

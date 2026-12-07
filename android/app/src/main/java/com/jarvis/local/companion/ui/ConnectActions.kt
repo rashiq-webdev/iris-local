@@ -2,6 +2,7 @@ package com.jarvis.local.companion.ui
 
 import android.content.Context
 import android.net.Uri
+import com.jarvis.local.Branding
 import com.jarvis.local.Jarvis
 import com.jarvis.local.ShareUpload
 import org.json.JSONArray
@@ -18,7 +19,7 @@ import org.json.JSONObject
  * only takes open_link and media), remote desktop, phone mirroring, keyboard and mouse sharing, media controls.
  */
 object ConnectActions {
-    private const val NOT_PAIRED = "This phone isn't paired with the PC. Pair it in the Jarvis app first."
+    private const val NOT_PAIRED = "This phone isn't paired with the PC. Pair it in the ${Branding.ASSISTANT} app first."
 
     /** An action whose input is one file the person picks in Android's own picker (see [ConnectPickerActivity]). */
     interface PickedFileAction {
@@ -83,7 +84,7 @@ object ConnectActions {
             }
         }
         val target = try { ShareUpload.chooseInbox(shares) } catch (_: JSONException) { null }
-            ?: return QuickResult("No writable PC folder is shared for this phone. Share one in Jarvis Desktop > Files.")
+            ?: return QuickResult("No writable PC folder is shared for this phone. Share one in ${Branding.DESKTOP_APP} > Files.")
         return try {
             val sent = upload(target)
             QuickResult("Sent ${UntrustedText.sanitize(sent, 60).ifEmpty { shown }} to the PC folder \"${UntrustedText.sanitize(target.name, 40)}\".")
@@ -237,13 +238,13 @@ object ConnectActions {
         }
         fun yes(label: String, on: Boolean) = "$label: ${if (on) "on" else "off"}"
         val lines = listOf(
-            grant("Talk to Jarvis", talk), grant("See shared files", files),
+            grant("Talk to ${Branding.ASSISTANT}", talk), grant("See shared files", files),
             yes("Display over other apps", phone.overlay), yes("Microphone", phone.mic),
             yes("Notifications", phone.notifications), yes("Notification access", phone.notificationAccess),
         )
         val pcDown = talk is Outcome.Failed && files is Outcome.Failed
         return QuickResult(if (pcDown) "Phone permissions below; the PC's side couldn't be checked." else "What this phone is allowed to do:",
-            lines + "Change the PC's side in Jarvis Desktop > Devices.")
+            lines + "Change the PC's side in ${Branding.DESKTOP_APP} > Devices.")
     }
 
     private object Allowed : QuickActionSpec {
@@ -275,7 +276,7 @@ object ConnectActions {
         enabled -> Toggle.TurnOff
         !paired -> Toggle.Blocked(NOT_PAIRED)
         !accessGranted -> Toggle.Blocked("Android notification access is off. Open Android Settings > Notifications > " +
-            "Device & app notifications (or Notification access), allow Jarvis, then tap this again.")
+            "Device & app notifications (or Notification access), allow ${Branding.ASSISTANT}, then tap this again.")
         else -> Toggle.TurnOn
     }
 

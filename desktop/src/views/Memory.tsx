@@ -3,6 +3,7 @@ import type { JarvisClient } from "../api";
 import type { MemoryHit, MemoryOverview } from "../types";
 import Preferences from "./Preferences";
 import { confirmAsk } from "../ui/ask";
+import { BRAND } from "../branding";
 
 function reason(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -33,7 +34,7 @@ export default function Memory({ client }: { client: JarvisClient }) {
         <div>
           <h1>Memory</h1>
           <p className="muted">
-            Notes you asked Jarvis to keep and folders it may search. Everything stays on this PC; deleting really deletes.
+            Notes you asked {BRAND.assistant} to keep and folders it may search. Everything stays on this PC; deleting really deletes.
           </p>
         </div>
         {data && (
@@ -149,7 +150,7 @@ export default function Memory({ client }: { client: JarvisClient }) {
             <input className="field" value={folder} onChange={(event) => setFolder(event.target.value)} placeholder="C:\Users\you\Documents\Notes" />
             <button type="submit">Add folder</button>
           </form>
-          <p className="fine">Jarvis's own data, Windows, Program Files and whole drives are never indexed.</p>
+          <p className="fine">{BRAND.assistant}'s own data, Windows, Program Files and whole drives are never indexed.</p>
         </section>
             </div>
       <Preferences client={client} />

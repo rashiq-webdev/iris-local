@@ -1,0 +1,282 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "con.pair-phone",
+      "title": {"en": "Pair your Android phone with your PC", "ta": "உங்கள் Android தொலைபேசியை கணினியுடன் இணைப்பது எப்படி?"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "paired_devices",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "On the PC open My devices and choose Pair, then scan the QR code or type the six-digit code in the Android app.",
+          "body": "Pairing is started on the PC only, never while {product} is paused. It gives you a six-digit code and a QR code that work once and last 5 minutes. The phone makes its own key in its secure storage and the PC pins it. A new device starts with the usual phone abilities and you choose the rest. The phone must be able to reach the PC: through your own Tailscale network, through the same Wi-Fi if you turned on the local network route, or your own WireGuard (experimental). The Android app needs Android 8 or later.",
+          "steps": [
+            "On the PC open My devices and go to the Pair tab.",
+            "Make sure the PC and phone can reach each other (see the network routes article).",
+            "In the Android app enter the PC address shown, then scan the QR code or type the six-digit code.",
+            "Back on the PC, open the Devices tab and choose what the new device may do."
+          ]
+        },
+        "ta": {
+          "summary": "கணினியில் My devices-ஐத் திறந்து Pair-ஐத் தேர்ந்தெடுக்கவும்; பிறகு Android செயலியில் QR குறியீட்டை ஸ்கேன் செய்யவும் அல்லது ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
+          "body": "இணைப்பு கணினியில் மட்டுமே தொடங்கப்படும்; {product} இடைநிறுத்தப்பட்டிருக்கும்போது முடியாது. உங்களுக்கு ஆறு இலக்கக் குறியீடும் QR குறியீடும் கிடைக்கும்; அவை ஒரு முறை மட்டுமே வேலை செய்யும், 5 நிமிடம் செல்லும். தொலைபேசி தன் பாதுகாப்பான சேமிப்பில் சொந்த விசையை உருவாக்கும், கணினி அதை நினைவில் கொள்ளும். புதிய சாதனம் வழக்கமான தொலைபேசி அனுமதிகளுடன் தொடங்கும்; மற்றவற்றை நீங்கள் தேர்ந்தெடுக்கலாம். தொலைபேசி கணினியை அடைய முடிய வேண்டும்: உங்கள் சொந்த Tailscale நெட்வொர்க் வழியாக, அல்லது உள்ளூர் நெட்வொர்க் வழியை இயக்கியிருந்தால் அதே Wi-Fi வழியாக. Android செயலிக்கு Android 8 அல்லது புதியது வேண்டும்.",
+          "steps": [
+            "கணினியில் My devices > Pair தாவலைத் திறக்கவும்.",
+            "கணினியும் தொலைபேசியும் ஒன்றையொன்று அடைய முடியும் என்பதை உறுதிசெய்யவும்.",
+            "Android செயலியில் காட்டப்படும் கணினி முகவரியை உள்ளிட்டு, QR குறியீட்டை ஸ்கேன் செய்யவும் அல்லது ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
+            "கணினியில் Devices தாவலில் புதிய சாதனம் என்ன செய்யலாம் என்று தேர்ந்தெடுக்கவும்."
+          ]
+        }
+      },
+      "keywords": ["pair", "pairing", "connect phone", "qr code", "six digit code", "link phone", "add device", "android app"],
+      "keywords_ta": ["இணை", "தொலைபேசி", "QR", "குறியீடு"],
+      "related_questions": ["How do I connect my phone to my PC?", "How do I pair my phone?", "Where is the pairing code?"],
+      "related": ["con.pairing-failed", "con.phone-cannot-connect", "con.network-routes", "con.device-permissions"],
+      "troubleshooting": [{"en": "If the code is rejected, it may have expired or been used. Start a new pairing on the PC."}],
+      "nav_actions": [
+        {"action": "desktop.open_devices", "params": {"tab": "pair"}, "label": {"en": "Open Pair", "ta": "Pair-ஐத் திற"}},
+        {"action": "android.open_tab", "params": {"tab": "devices"}, "label": {"en": "Open Devices (phone)", "ta": "Devices (தொலைபேசி)"}}
+      ],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "con.phone-cannot-connect",
+      "title": {"en": "My phone cannot connect to my computer", "ta": "என் தொலைபேசி கணினியுடன் இணையவில்லை"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "paired_devices",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Check that the PC is on and {product} is running, that both devices are online, and that the pairing is still valid.",
+          "body": "A phone can only reach the PC while the PC is awake, {product} is running, and a private route exists between them (your own Tailscale network, the same Wi-Fi if the local route is on, or your own WireGuard). Tailscale must be installed and signed in on both devices; the app says so when it is missing on the PC. A refused connection means nothing is listening at that address. A revoked or expired pairing is a sign-in problem, not a network problem. On the one phone tested, the local-network page sometimes dropped to an offline page; if it repeats, reconnect and report it.",
+          "steps": [
+            "Check the PC is on, awake, and {product} is running.",
+            "Check the phone has Wi-Fi or mobile data.",
+            "If you use Tailscale, check it is signed in on both devices.",
+            "Check the PC address in the phone app is the one shown on the PC.",
+            "Open My devices on the PC and check the phone is still listed; pair again if it is not."
+          ]
+        },
+        "ta": {
+          "summary": "கணினி இயங்குகிறதா, {product} திறந்திருக்கிறதா, இரு சாதனங்களும் ஆன்லைனில் உள்ளனவா, இணைப்பு இன்னும் செல்லுபடியாகிறதா என்று பாருங்கள்.",
+          "body": "கணினி விழித்திருக்கும்போதும், {product} இயங்கும்போதும், இரண்டுக்கும் இடையே தனிப்பட்ட வழி இருக்கும்போதும் மட்டுமே தொலைபேசி கணினியை அடைய முடியும் (உங்கள் சொந்த Tailscale நெட்வொர்க், உள்ளூர் வழி இயக்கப்பட்டிருந்தால் அதே Wi-Fi, அல்லது உங்கள் சொந்த WireGuard). இரண்டு சாதனங்களிலும் Tailscale நிறுவப்பட்டு உள்நுழைந்திருக்க வேண்டும். 'connection refused' என்றால் அந்த முகவரியில் எதுவும் கேட்டுக்கொண்டிருக்கவில்லை என்று பொருள். இணைப்பு நீக்கப்பட்டிருந்தாலோ காலாவதியாகியிருந்தாலோ அது உள்நுழைவுப் பிரச்சினை, நெட்வொர்க் பிரச்சினை அல்ல.",
+          "steps": [
+            "கணினி இயங்குகிறதா, விழித்திருக்கிறதா, {product} திறந்திருக்கிறதா என்று பாருங்கள்.",
+            "தொலைபேசியில் Wi-Fi அல்லது மொபைல் டேட்டா உள்ளதா என்று பாருங்கள்.",
+            "Tailscale பயன்படுத்தினால், இரண்டு சாதனங்களிலும் உள்நுழைந்திருக்கிறதா என்று பாருங்கள்.",
+            "தொலைபேசிச் செயலியில் உள்ள கணினி முகவரி, கணினியில் காட்டப்படுவதுதானா என்று பாருங்கள்.",
+            "கணினியில் My devices-இல் தொலைபேசி இன்னும் பட்டியலில் உள்ளதா என்று பாருங்கள்; இல்லையென்றால் மீண்டும் இணையுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["phone cannot connect", "cannot connect", "disconnected", "offline", "pc not found", "tailscale", "connection refused", "no connection", "phone offline", "reach pc"],
+      "keywords_ta": ["இணையவில்லை", "இணைப்பு இல்லை", "தொலைபேசி"],
+      "related_questions": ["My phone cannot connect", "Why can't my phone reach my PC?", "The app says the PC is offline"],
+      "related": ["con.pairing-failed", "con.network-routes", "con.network-timeout", "rd.cannot-see-computer"],
+      "troubleshooting": [{"en": "If it worked yesterday, check whether the PC went to sleep or restarted."}],
+      "flow_id": "pc_disconnected",
+      "nav_actions": [
+        {"action": "desktop.open_devices", "params": {"tab": "devices"}, "label": {"en": "Open My devices", "ta": "My devices-ஐத் திற"}},
+        {"action": "android.open_tab", "params": {"tab": "devices"}, "label": {"en": "Open Devices (phone)", "ta": "Devices (தொலைபேசி)"}}
+      ],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["ECONNREFUSED", "ECONNRESET"]
+    },
+    {
+      "id": "con.pairing-failed",
+      "title": {"en": "Pairing failed or the code was rejected", "ta": "இணைப்பு தோல்வியடைந்தது அல்லது குறியீடு ஏற்கப்படவில்லை"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "paired_devices",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "A pairing code works once and lasts 5 minutes. Start a new pairing on the PC and try the new code.",
+          "body": "Each pairing has one six-digit code and one QR secret. After five wrong tries that pairing is cancelled, and after many failures from anywhere all attempts pause for ten minutes, so the code cannot be guessed. Pairing can only be started on the PC, and not while {product} is paused. A 401 error afterwards from the PC means it no longer accepts that device's sign-in (for example it was revoked), which is a permission matter and not a network problem. A 401 from a cloud provider is different: it means that provider refused your API key.",
+          "steps": [
+            "On the PC open My devices, Pair, and start a new pairing.",
+            "Enter the new code within 5 minutes, or scan the new QR code.",
+            "If {product} is paused, resume it first.",
+            "If you see an unauthorised error on an already paired device, remove it in My devices and pair it again."
+          ]
+        },
+        "ta": {
+          "summary": "இணைப்புக் குறியீடு ஒரு முறைதான் வேலை செய்யும், 5 நிமிடம் மட்டுமே செல்லும். கணினியில் புதிய இணைப்பைத் தொடங்கி புதிய குறியீட்டை முயலுங்கள்.",
+          "body": "ஒவ்வொரு இணைப்புக்கும் ஒரு ஆறு இலக்கக் குறியீடும் ஒரு QR ரகசியமும் உண்டு. ஐந்து தவறான முயற்சிகளுக்குப் பிறகு அந்த இணைப்பு ரத்தாகும்; பல தோல்விகள் ஏற்பட்டால் பத்து நிமிடம் எல்லா முயற்சிகளும் நிற்கும்; அதனால் குறியீட்டை ஊகிக்க முடியாது. இணைப்பைக் கணினியில் மட்டுமே தொடங்க முடியும்; {product} இடைநிறுத்தப்பட்டிருக்கும்போது முடியாது. பின்னர் 401 பிழை வந்தால், அந்தச் சாதனத்தின் உள்நுழைவை கணினி ஏற்கவில்லை என்று பொருள் (எ.கா. நீக்கப்பட்டிருக்கலாம்).",
+          "steps": [
+            "கணினியில் My devices > Pair-இல் புதிய இணைப்பைத் தொடங்குங்கள்.",
+            "புதிய குறியீட்டை 5 நிமிடத்துக்குள் உள்ளிடுங்கள் அல்லது புதிய QR-ஐ ஸ்கேன் செய்யுங்கள்.",
+            "{product} இடைநிறுத்தத்தில் இருந்தால் முதலில் தொடரச் செய்யுங்கள்.",
+            "ஏற்கனவே இணைக்கப்பட்ட சாதனத்தில் unauthorised பிழை வந்தால், My devices-இல் அதை நீக்கிவிட்டு மீண்டும் இணையுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["pairing failed", "code rejected", "invalid code", "code expired", "wrong code", "unauthorized", "401", "cannot pair", "qr not working"],
+      "keywords_ta": ["இணைப்பு தோல்வி", "குறியீடு", "காலாவதி"],
+      "related_questions": ["Pairing failed", "Why is my pairing code not working?", "The code expired"],
+      "related": ["con.pair-phone", "con.phone-cannot-connect", "con.device-permissions"],
+      "troubleshooting": [],
+      "flow_id": "pairing_failed",
+      "nav_actions": [{"action": "desktop.open_devices", "params": {"tab": "pair"}, "label": {"en": "Open Pair", "ta": "Pair-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["HTTP_401"]
+    },
+    {
+      "id": "con.network-routes",
+      "title": {"en": "How the phone reaches the PC: Tailscale, Wi-Fi or WireGuard"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "remote_access",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Through your own private network: Tailscale, the same Wi-Fi (off by default), or your own WireGuard (experimental).",
+          "body": "{product} has no cloud relay and no account of its own. Tailscale is the usual route: only devices signed in to your own Tailscale network can reach the PC, and traffic is end-to-end encrypted; it is never opened to the internet. The same-Wi-Fi route is faster at home and works without Tailscale, but it is off by default. Your own WireGuard through a server you control is experimental and off by default. The route is chosen by you, not silently by the app. Speed on each route has not been measured on a phone except over home Wi-Fi.",
+          "steps": [
+            "For away-from-home access install Tailscale on the PC and the phone and sign in to the same network.",
+            "For home use you may turn on the local network route in My devices, Privacy and network.",
+            "Use the PC address shown in My devices in the phone app."
+          ]
+        }
+      },
+      "keywords": ["tailscale", "wireguard", "wifi", "lan", "route", "network", "vpn", "same wifi", "away from home", "remote access", "relay"],
+      "related_questions": ["How does my phone connect to my PC?", "Do I need Tailscale?", "Does it work away from home?"],
+      "related": ["con.pair-phone", "con.phone-cannot-connect", "sec.where-data-lives"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_devices", "params": {"tab": "privacy"}, "label": {"en": "Open Privacy and network"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "con.device-permissions",
+      "title": {"en": "What each device may do, and how to revoke one"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "paired_devices",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Every paired device has its own permissions. New abilities start off, and you can revoke a device at once.",
+          "body": "In My devices you choose, per device, abilities such as viewing the screen, typing, files, clipboard, notifications and models. A device without a permission is refused, and anything consequential still asks you first. Revoking a device in My devices stops it working at once; if a phone is lost, revoke it from the PC. A 403 error means the PC understood the request and refused it, so check the device's permission before you retry.",
+          "steps": [
+            "Open My devices and the Devices tab.",
+            "Switch on only the abilities you want for each device.",
+            "To remove a device, revoke it here. It stops working at once."
+          ]
+        }
+      },
+      "keywords": ["permissions", "grants", "revoke", "lost phone", "403", "forbidden", "unpair", "remove device", "what can my phone do", "access"],
+      "related_questions": ["Can someone else control my PC?", "I lost my phone, what do I do?", "Why is my phone refused?"],
+      "related": ["sec.asks-before-acting", "con.pair-phone", "sec.permission-modes"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_devices", "params": {"tab": "devices"}, "label": {"en": "Open My devices"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["HTTP_403"]
+    },
+    {
+      "id": "con.file-transfer",
+      "title": {"en": "Send files between your phone and PC"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "file_transfer",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Share folders on the PC, then upload and download from the paired phone. Big transfers resume.",
+          "body": "The phone sees only the folders you share on the PC, and each device needs the file permissions in My devices. Uploads and downloads are resumable. Too large an item gives a 413 error and an unsupported type gives a 415 error; send a smaller or supported file. The Android share sheet entry has only been tested with unit tests so far.",
+          "steps": [
+            "On the PC open Files and share a folder.",
+            "In My devices allow file access for the phone.",
+            "On the phone open Devices and choose the file you want to send or fetch."
+          ]
+        }
+      },
+      "keywords": ["files", "transfer", "send file", "share folder", "upload", "download file", "413", "415", "too large", "move files"],
+      "related_questions": ["How do I send a file to my PC?", "File too large"],
+      "related": ["con.device-permissions", "con.clipboard-notifications"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "files"}, "label": {"en": "Open Files"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["HTTP_413", "HTTP_415"]
+    },
+    {
+      "id": "con.clipboard-notifications",
+      "title": {"en": "Clipboard and notifications between devices"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "notification_sync",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Phone notifications can appear on the PC, and clipboard text can be shared, only when you allow each.",
+          "body": "Notification sync needs Android's notification access and a switch in the app. Notification text is redacted by default for one-time codes and bank alerts and is kept in memory only. Clipboard sharing needs its own permission. The PC side was checked; arrival on the phone and phone-to-PC copying were not confirmed on hardware, so treat clipboard sharing as less proven than file transfer.",
+          "steps": [
+            "In My devices allow notifications or clipboard for the phone.",
+            "On the phone turn on notification access for the app in Android settings.",
+            "Open Notifications on the PC to see what arrived."
+          ]
+        }
+      },
+      "keywords": ["notifications", "clipboard", "copy paste", "sms", "sync", "notification access", "one time code", "redaction"],
+      "related_questions": ["Can I see my phone notifications on my PC?", "Does clipboard sync work?"],
+      "related": ["con.device-permissions", "sec.where-data-lives"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "notifications"}, "label": {"en": "Open Notifications"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "con.network-timeout",
+      "title": {"en": "Timeouts: when it takes too long"},
+      "category": "connecting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "network_status",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "A timeout means the other side did not answer in time. Check both devices are online and the PC is awake, then try again.",
+          "body": "Timeouts come from a slow or lost connection, a sleeping PC, or a busy computer. A failed name lookup (for example ENOTFOUND) usually means there is no internet on that device. Security failures are different: a certificate or checksum failure is never a timeout and should not be retried blindly.",
+          "steps": [
+            "Check that the phone and PC are both online.",
+            "Check the PC is awake and {product} is running.",
+            "Try again in a moment.",
+            "If it repeats, see the connection checks in the phone cannot connect article."
+          ]
+        }
+      },
+      "keywords": ["timeout", "timed out", "too long", "slow network", "no response", "504", "408", "etimedout", "dns", "enotfound"],
+      "related_questions": ["Why do I get a timeout?", "The request timed out"],
+      "related": ["con.phone-cannot-connect", "ai.download-interrupted", "rd.lag"],
+      "troubleshooting": [],
+      "flow_id": "network_timeout",
+      "nav_actions": [{"action": "android.open_tab", "params": {"tab": "devices"}, "label": {"en": "Open Devices (phone)"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["ETIMEDOUT", "HTTP_504", "HTTP_408", "ENOTFOUND"]
+    }
+  ]
+}

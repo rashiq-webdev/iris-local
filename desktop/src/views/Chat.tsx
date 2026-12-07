@@ -8,6 +8,7 @@ import { pickVoice } from "../speechVoice";
 import type { ChatSessionSummary, Status, TurnResult } from "../types";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 import { DeepBrainToggle } from "./DeepBrainToggle";
+import { BRAND } from "../branding";
 
 interface Message {
   id: number;
@@ -80,7 +81,7 @@ function JarvisByline() {
   return (
     <div className="chat-byline">
       <JarvisCore />
-      <strong>Jarvis</strong>
+      <strong>{BRAND.assistant}</strong>
     </div>
   );
 }
@@ -91,7 +92,7 @@ function ToolSteps({ tools }: { tools: string[] }) {
       <div className="chat-tools-heading">
         {tools.length} {tools.length === 1 ? "tool step" : "tool steps"}
       </div>
-      <ul className="chat-tool-list" aria-label="What Jarvis did">
+      <ul className="chat-tool-list" aria-label={`What ${BRAND.assistant} did`}>
         {tools.map((tool, index) => {
           const { label, outcome } = describeTool(tool);
           const done = outcome === "ok";
@@ -365,7 +366,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     if (result.ignored || (!result.reply && !result.heard)) {
       const noise = ["background voice or noise", "no speech", "no clear speech"].includes(result.ignored ?? "");
       if (!(quietNoise && noise)) {
-        add({ from: "note", text: result.note ?? `Not sent to Jarvis: ${result.ignored ?? "nothing heard"}.` });
+        add({ from: "note", text: result.note ?? `Not sent to ${BRAND.assistant}: ${result.ignored ?? "nothing heard"}.` });
       } else if (result.ignored === "background voice or noise" && (result.speech_seconds ?? 0) >= 0.6) {
         add({ from: "note", text: "Didn't catch that (it was too quiet). Say it again, a little closer." });
       }
@@ -542,7 +543,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
               <div className="chat-empty">
                 <JarvisCore />
                 <p>
-                  Ask anything, or press the microphone and talk. Jarvis asks you first before anything consequential, here
+                  Ask anything, or press the microphone and talk. {BRAND.assistant} asks you first before anything consequential, here
                   and on your phone.
                 </p>
               </div>
@@ -586,7 +587,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                   {status?.pending ? (
                     <div className="chat-approval">
                       <div className="chat-text">
-                        Jarvis needs your approval: {status.pending.summary.split("\n")[0]}
+                        {BRAND.assistant} needs your approval: {status.pending.summary.split("\n")[0]}
                         {inCall ? " (say yes or no, or tap)" : ""}
                       </div>
                       <div className="chat-actions">
@@ -625,7 +626,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
               <textarea
                 value={text}
                 rows={2}
-                placeholder={inCall ? `In a call · ${callState}` : recording ? "Listening… press ■ to send" : "Message Jarvis"}
+                placeholder={inCall ? `In a call · ${callState}` : recording ? "Listening… press ■ to send" : `Message ${BRAND.assistant}`}
                 onChange={(event) => setText(event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === "Enter" && !event.shiftKey) {
@@ -643,8 +644,8 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                 onClick={() => void toggleMic()}
                 disabled={(waiting && !recording) || inCall}
                 aria-pressed={recording}
-                aria-label={recording ? "Stop and send" : "Talk to Jarvis"}
-                title={recording ? "Stop and send" : "Talk to Jarvis"}
+                aria-label={recording ? "Stop and send" : `Talk to ${BRAND.assistant}`}
+                title={recording ? "Stop and send" : `Talk to ${BRAND.assistant}`}
                 style={recording ? { boxShadow: `0 0 0 ${2 + Math.round(level * 10)}px var(--danger-tint)` } : undefined}
               >
                 <ChatIcon name={recording ? "stop" : "mic"} />
@@ -713,7 +714,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
               onClick={() => void toggleCall()}
               disabled={recording || draftReply !== null}
               aria-pressed={inCall}
-              title="Talk hands-free: every sentence goes to Jarvis and the reply is spoken"
+              title={`Talk hands-free: every sentence goes to ${BRAND.assistant} and the reply is spoken`}
             >
               <ChatIcon name="call" />
               {inCall ? "End call" : "Live call"}

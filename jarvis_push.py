@@ -12,6 +12,7 @@ import time
 from urllib.parse import urlsplit
 
 from jarvis_core import companion_sources, state
+from jarvis_core.branding import ASSISTANT_NAME
 
 KEY_FILE = state.ROOT / "push-vapid.pem"
 SUBSCRIPTIONS = state.ROOT / "push-subscriptions.json"
@@ -213,8 +214,8 @@ class Watcher:
         if self.history_id is not None:
             for entry_id, source, message in reversed(rows):
                 if entry_id > self.history_id:
-                    title = {"reminder": "Jarvis reminder", "watch": "Jarvis alert",
-                             "claude": "Claude status changed"}.get(source, "Jarvis")
+                    title = {"reminder": f"{ASSISTANT_NAME} reminder", "watch": f"{ASSISTANT_NAME} alert",
+                             "claude": "Claude status changed"}.get(source, ASSISTANT_NAME)
                     send("reminders", title, message, tag=f"h-{entry_id}")
                     companion_sources.history_entry(source, message, entry_id)
         self.history_id = newest

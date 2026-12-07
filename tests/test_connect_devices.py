@@ -221,6 +221,12 @@ class EnforcementTests(IsolatedState):
             "/api/v1/connect/calls",                         # this PC only (checked inside): call states
             "/api/v1/health",                                # no data
             "/api/v1/events",                                # Jarvis Desktop only (desktop session)
+            "/api/v1/help/categories",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/help/search",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/help/context",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/help/article/{article_id}",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/help/faq",  # help: public product text, sign-in checked inside, no user data
+            "/api/v1/help/flows",  # help: public product text, sign-in checked inside, no user data
         }
         missed = []
         for route in self.server.build_app().routes:

@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.Toast
+import com.jarvis.local.Branding
 import com.jarvis.local.Jarvis
 import com.jarvis.local.LanClient
 import com.jarvis.local.LocalOnly
@@ -30,7 +31,7 @@ class ShareAskActivity : Activity() {
         Jarvis.appContext = applicationContext
         LanClient.load(this)
         if (!CompanionAccess.enabled(this)) {
-            Toast.makeText(this, "Jarvis Companion is off. Turn it on in Jarvis.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "${Branding.ASSISTANT} Companion is off. Turn it on in ${Branding.ASSISTANT}.", Toast.LENGTH_LONG).show()
             finish(); return
         }
         val text = intent?.takeIf { it.action == Intent.ACTION_SEND }?.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
@@ -44,7 +45,7 @@ class ShareAskActivity : Activity() {
             else -> emptyList()
         }
         if (actions.isEmpty()) { Toast.makeText(this, "Nothing to ask about.", Toast.LENGTH_LONG).show(); finish(); return }
-        dialog = AlertDialog.Builder(this).setTitle("Ask Jarvis")
+        dialog = AlertDialog.Builder(this).setTitle("Ask ${Branding.ASSISTANT}")
             .setItems(actions.map { it.label }.toTypedArray()) { _, which -> choose(actions[which], shared) }
             .setNegativeButton("Cancel") { _, _ -> finish() }.setOnCancelListener { finish() }.show()
     }

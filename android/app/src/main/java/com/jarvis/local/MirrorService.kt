@@ -144,7 +144,7 @@ class MirrorService : Service() {
         val surface = encoder.createInputSurface()
         encoder.start()
         codec = encoder
-        display = mp.createVirtualDisplay("Jarvis mirror", size.first, size.second, metrics.densityDpi,
+        display = mp.createVirtualDisplay("${Branding.ASSISTANT} mirror", size.first, size.second, metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, handler)
         Thread({ drain(encoder) }, "jarvis-mirror-encoder").start()
         Thread({ watchSwitch() }, "jarvis-mirror-switch").apply { isDaemon = true; start() }

@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { JarvisClient } from "../api";
 import type { ChatStreamEvent, Status, TurnResult } from "../types";
 import Compact from "./Compact";
+import { BRAND } from "../branding";
 
 afterEach(cleanup);
 
@@ -37,7 +38,7 @@ it("renders Quick ask, streams a reply and stops the current turn", async () => 
   const client = { ...session, chatStream, stopChat } as unknown as JarvisClient;
   render(<Compact client={client} />);
   expect(screen.getByRole("heading", { name: "Quick ask" })).toBeTruthy();
-  const input = screen.getByRole<HTMLInputElement>("textbox", { name: "Message Jarvis" });
+  const input = screen.getByRole<HTMLInputElement>("textbox", { name: `Message ${BRAND.assistant}` });
   await waitFor(() => expect(input.disabled).toBe(false));
   expect(session.signIn).toHaveBeenCalledTimes(1);
 

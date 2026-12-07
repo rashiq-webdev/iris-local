@@ -323,7 +323,7 @@ internal class InputShare(private val context: Context, private val running: () 
 
     private fun open(id: String) {
         val phone = PhoneControl.instance ?: run {
-            diag("open refused: the phone-control accessibility service isn't running (Settings > Accessibility > Jarvis)")
+            diag("open refused: the phone-control accessibility service isn't running (Settings > Accessibility > ${Branding.ASSISTANT})")
             return
         }
         owner = phone

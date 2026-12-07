@@ -7,6 +7,7 @@ import {
 import { ApiError, type JarvisClient } from "../api";
 import { answerLiveApproval, requestLiveSession, requestLiveStatus, type LiveStatus } from "../liveApi";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
+import { BRAND } from "../branding";
 
 type Phase = "Ready" | "Connecting" | "Listening" | "Thinking" | "Speaking" | "Ended";
 type DeviceKind = "audioinput" | "audiooutput";
@@ -66,7 +67,7 @@ function release(call: Call) {
 }
 
 function failure(error: unknown, openingMic: boolean) {
-  if (error instanceof ApiError && error.status === 503) return "Jarvis Live is off";
+  if (error instanceof ApiError && error.status === 503) return `${BRAND.live} is off`;
   if (openingMic) {
     const name = error && typeof error === "object" && "name" in error ? error.name : "";
     if (name === "NotAllowedError" || name === "SecurityError" || name === "PermissionDeniedError") {
@@ -74,7 +75,7 @@ function failure(error: unknown, openingMic: boolean) {
     }
     return "Cannot open the microphone. Check the selected input.";
   }
-  return "Cannot connect to Jarvis Live.";
+  return `Cannot connect to ${BRAND.live}.`;
 }
 
 function useDevices(micOpen: boolean) {
@@ -168,7 +169,7 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
       call = { room, request: new AbortController(), audio: new Map() };
     } catch {
       setPhase("Ended");
-      setError("Cannot connect to Jarvis Live.");
+      setError(`Cannot connect to ${BRAND.live}.`);
       return;
     }
     current.current = call;
@@ -220,7 +221,7 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
     room.on(RoomEvent.ParticipantConnected, sync);
     room.on(RoomEvent.TranscriptionReceived, (segments, participant) => {
       if (!live() || !segments.length) return;
-      setCaptionSpeaker(participant?.isLocal ? "You" : participant?.isAgent ? "Jarvis" : "");
+      setCaptionSpeaker(participant?.isLocal ? "You" : participant?.isAgent ? BRAND.assistant : "");
       setCaption(segments.map(segment => segment.text).join(" ").trim());
     });
     room.on(RoomEvent.ConnectionQualityChanged, (next, peer) => {
@@ -238,7 +239,7 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
       reconnecting = false;
       sync();
     });
-    room.on(RoomEvent.Disconnected, () => finish(call, "Cannot connect to Jarvis Live."));
+    room.on(RoomEvent.Disconnected, () => finish(call, `Cannot connect to ${BRAND.live}.`));
     room.on(RoomEvent.ParticipantDisconnected, () => {
       if (live() && !room.remoteParticipants.size) finish(call);
     });
@@ -337,7 +338,7 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
       <header className="lc-panel lc-header">
         <div className="lc-heading">
           <Icon name="voice" />
-          <h1 id="live-title">Jarvis Live</h1>
+          <h1 id="live-title">{BRAND.live}</h1>
         </div>
         {(active || phase === "Ended") && (
           <div className="lc-session">
@@ -397,7 +398,7 @@ export default function LiveCall({ client }: { client: Pick<JarvisClient, "reque
           {approval && (
             <section className="lc-approval">
               <h2 className="lc-section-label"><Icon name="shield" />Needs your OK</h2>
-              <p id="live-approval" role="alert">{`Jarvis wants to: ${approval.summary}`}</p>
+              <p id="live-approval" role="alert">{`${BRAND.assistant} wants to: ${approval.summary}`}</p>
               <div className="lc-approval-actions" role="group" aria-labelledby="live-approval">
                 <button type="button" className="lc-button lc-primary" disabled={answering}
                   onClick={() => void answerApproval(true)}><Icon name="check" />Allow</button>

@@ -13,7 +13,7 @@ Neither app has a public release yet. Windows and Android builds will be availab
 ## First steps
 
 1. In Jarvis Desktop, choose **Set up Jarvis on this PC**. Setup installs Python 3.11 if needed and downloads Jarvis's dependencies. It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. Jarvis starts at sign-in after setup.
-2. Open **Models** and select **Install** on the Ollama model recommended for your PC.
+2. Open **AI Hub**; on its Overview tab select **Download** on the model recommended for your PC. Choose which installed model Jarvis uses every day under **AI Hub > Brains**.
 3. To pair your phone, open **My devices > Pair** in Jarvis Desktop. Follow the steps for your own Tailscale network. Enter the PC address shown there in the companion app, then pair with the six-digit code or QR code.
 4. If you want to use Claude or Groq, enter your own API key in **Settings > Your keys**. Turn on the cloud brain separately when you want to use it.
 

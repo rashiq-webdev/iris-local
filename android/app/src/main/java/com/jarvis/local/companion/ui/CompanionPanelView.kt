@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.content.res.ResourcesCompat
+import com.jarvis.local.Branding
 import com.jarvis.local.R
 
 /** What the panel asks the controller to do. The panel itself never performs an action. */
@@ -53,7 +54,7 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
     private fun dp(v: Float) = (v * d).toInt()
     private fun font(id: Int): Typeface = ResourcesCompat.getFont(context, id) ?: Typeface.DEFAULT
 
-    private val title = text("Jarvis", 15f, TEXT, R.font.inter_semibold)
+    private val title = text(Branding.ASSISTANT, 15f, TEXT, R.font.inter_semibold)
     private val stateLine = text("", 12f, CYAN_SOFT, R.font.inter_medium)
     private val resultLines = text("", 13f, TEXT_MUTED, R.font.inter_regular).apply { visibility = GONE; setPadding(0, dp(4f), 0, dp(4f)); accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
     private val statusLine = text("", 12f, AMBER, R.font.inter_medium).apply { visibility = GONE; accessibilityLiveRegion = ACCESSIBILITY_LIVE_REGION_POLITE }
@@ -108,13 +109,13 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
         body.addView(gridScroll, match())
         // chat
         input.apply {
-            hint = "Ask Jarvis…"; setHintTextColor(TEXT_FAINT); setTextColor(TEXT); textSize = 15f
+            hint = "Ask ${Branding.ASSISTANT}…"; setHintTextColor(TEXT_FAINT); setTextColor(TEXT); textSize = 15f
             typeface = font(R.font.inter_regular); maxLines = 4
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
             imeOptions = EditorInfo.IME_ACTION_SEND
             background = GradientDrawable().apply { cornerRadius = dp(10f).toFloat(); setColor(CARD_HIGH); setStroke(dp(1f), LINE) }
             setPadding(dp(12f), dp(10f), dp(12f), dp(10f)); minHeight = dp(48f)
-            contentDescription = "Message to Jarvis"
+            contentDescription = "Message to ${Branding.ASSISTANT}"
             // Touching the field is what asks the window to become focusable (and only then).
             setOnTouchListener { _, e -> if (e.action == MotionEvent.ACTION_DOWN && !inputActive) { inputActive = true; cb.onInputFocus(true) }; false }
             setOnEditorActionListener { _, action, _ -> if (action == EditorInfo.IME_ACTION_SEND) { send(); true } else false }
@@ -137,7 +138,7 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
             setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
             background = GradientDrawable().apply { cornerRadius = dp(12f).toFloat(); setColor(AMBER_TINT); setStroke(dp(1f), AMBER) }
         }
-        approvalBox.addView(text("Jarvis needs your OK", 13f, AMBER, R.font.inter_semibold))
+        approvalBox.addView(text("${Branding.ASSISTANT} needs your OK", 13f, AMBER, R.font.inter_semibold))
         approvalBox.addView(approvalText.apply { setPadding(0, dp(8f), 0, dp(6f)); maxLines = 8; ellipsize = TextUtils.TruncateAt.END })
         approvalBox.addView(text("Your Windows PC's permission broker decides what is allowed; this only answers the question.", 11f, TEXT_FAINT, R.font.inter_regular)
             .apply { setPadding(0, 0, 0, dp(10f)) })
@@ -158,7 +159,7 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
         footer.addView(resumeButton, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44f)).apply { rightMargin = dp(8f) })
         footer.addView(View(context), LayoutParams(0, 1, 1f))
         footer.addView(pill("Emergency stop", RED_TINT, RED, outline = true, stroke = RED) { cb.onEmergencyStop() }.apply {
-            contentDescription = "Emergency stop: cancel everything in progress and pause Jarvis on the PC"
+            contentDescription = "Emergency stop: cancel everything in progress and pause ${Branding.ASSISTANT} on the PC"
         }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(44f)))
         addView(footer, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { topMargin = dp(10f) })
 
@@ -242,7 +243,7 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
             })
             val row = LinearLayout(context).apply { orientation = VERTICAL }
             if (item.options.isEmpty()) {
-                row.addView(pill("Open in Jarvis", CYAN, ON_CYAN) { cb.onOpenApp() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(48f)))
+                row.addView(pill("Open in ${Branding.ASSISTANT}", CYAN, ON_CYAN) { cb.onOpenApp() }, LayoutParams(LayoutParams.MATCH_PARENT, dp(48f)))
             } else item.options.forEach { opt ->
                 row.addView(pill(UntrustedText.sanitize(opt.second, 30), CARD_HIGH, TEXT, outline = true) { cb.onAgentOption(item, opt) },
                     LayoutParams(LayoutParams.MATCH_PARENT, dp(48f)).apply { bottomMargin = dp(4f) })

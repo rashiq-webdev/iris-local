@@ -1,0 +1,253 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "voice.talk",
+      "title": {"en": "Talk to {assistant} by voice"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "voice_assistant",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Speak to {assistant} on the PC, or say the wake phrase or tap to talk on the phone. English is the verified language.",
+          "body": "On the PC, speech is recognised with Whisper and spoken back with Kokoro, using the graphics card when there is room. On the phone you say the wake phrase or tap to talk. Voice requests can read and run routine actions, but spoken words never approve a consequential action: that needs a click, or a tap on Approve. Optional extras, both off by default: voice lock (keeps a voiceprint of numbers, not audio, on the PC) and voice debug (keeps your last few voice requests on the PC for tuning). English is verified; Tamil is supported but not verified with a real human voice.",
+          "steps": [
+            "On the phone allow the microphone for the app.",
+            "Say the wake phrase (today: Hey {legacy}) or tap Talk.",
+            "Speak your request. Say Stop everything to stop."
+          ]
+        }
+      },
+      "keywords": ["voice", "talk", "speak", "microphone", "whisper", "kokoro", "speech", "voice assistant", "say", "listening"],
+      "related_questions": ["How do I talk to the assistant?", "Can I use my voice?"],
+      "related": ["voice.wake-phrase", "voice.cannot-hear-me", "voice.tamil", "sec.asks-before-acting"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "voice"}, "label": {"en": "Open Voice settings"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "voice.wake-phrase",
+      "title": {"en": "What is the wake phrase?", "ta": "எழுப்பும் சொல் (wake phrase) என்ன?"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "wake_word",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Today the working wake phrase is Hey {legacy}. Hey {assistant} is planned and not available yet.",
+          "body": "Say Hey {legacy} to start a voice request. On the PC you can switch the wake word on or off in Settings, Voice. On the Android phone the public builds use an Apache-2.0 wake model for Hey {legacy}. Hey {assistant} is planned for later; it does not work today, and saying it will not wake anything. The phone only listens while the app is running, and some phone makers stop background apps, which breaks the wake phrase.",
+          "steps": [
+            "Say Hey {legacy}, then your request.",
+            "To turn the PC wake word on or off open Settings, Voice.",
+            "If the phone does not react, check microphone permission and battery settings."
+          ]
+        },
+        "ta": {
+          "summary": "இன்று வேலை செய்யும் எழுப்பும் சொல் 'Hey {legacy}'. 'Hey {assistant}' திட்டத்தில் உள்ளது, இன்னும் கிடைக்கவில்லை.",
+          "body": "குரல் கோரிக்கையைத் தொடங்க 'Hey {legacy}' என்று சொல்லுங்கள். கணினியில் Settings > Voice-இல் எழுப்பும் சொல்லை இயக்கவோ அணைக்கவோ முடியும். Android தொலைபேசியில் பொது வெளியீடுகள் 'Hey {legacy}'-க்கு Apache-2.0 மாடலைப் பயன்படுத்துகின்றன. 'Hey {assistant}' பின்னர் வரத் திட்டமிடப்பட்டுள்ளது; இன்று அது வேலை செய்யாது, அதைச் சொன்னால் எதுவும் எழாது. செயலி இயங்கும்போது மட்டுமே தொலைபேசி கேட்கும்; சில தொலைபேசி நிறுவனங்கள் பின்னணி செயலிகளை நிறுத்திவிடுவதால் இது வேலை செய்யாமல் போகலாம்.",
+          "steps": [
+            "'Hey {legacy}' என்று சொல்லிவிட்டு உங்கள் கோரிக்கையைச் சொல்லுங்கள்.",
+            "கணினியில் எழுப்பும் சொல்லை மாற்ற Settings > Voice-ஐத் திறக்கவும்.",
+            "தொலைபேசி பதிலளிக்காவிட்டால் மைக்ரோஃபோன் அனுமதியையும் பேட்டரி அமைப்புகளையும் சரிபாருங்கள்."
+          ]
+        }
+      },
+      "keywords": ["wake phrase", "wake word", "hey jarvis", "hey iris", "activation phrase", "say hey", "trigger word", "hotword"],
+      "keywords_ta": ["எழுப்பும் சொல்", "Hey Jarvis", "குரல்"],
+      "related_questions": ["What do I say to wake it up?", "Does Hey IRIS work?", "How do I turn off the wake word?"],
+      "related": ["voice.hey-iris", "voice.cannot-hear-me", "comp.battery-optimization"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "voice"}, "label": {"en": "Open Voice settings", "ta": "Voice அமைப்புகள்"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "voice.hey-iris",
+      "title": {"en": "Is there a Hey {assistant} wake phrase?"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "hey_iris",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Not yet. Hey {assistant} is planned and unavailable. Use Hey {legacy}, which works today.",
+          "body": "The wake models that ship today recognise Hey {legacy}. A Hey {assistant} wake phrase would need its own trained model, and there is none yet, so it cannot be turned on. Do not rely on it. This article will be updated when it exists.",
+          "steps": ["Say Hey {legacy} until a new phrase is announced."]
+        }
+      },
+      "keywords": ["hey iris", "new wake word", "rename wake phrase", "iris wake", "hey jarvis replaced"],
+      "related_questions": ["Does Hey IRIS work yet?", "Can I say Hey Iris?"],
+      "related": ["voice.wake-phrase", "inst.what-happened-to-jarvis"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "voice.cannot-hear-me",
+      "title": {"en": "{assistant} cannot hear me", "ta": "{assistant}-க்கு நான் பேசுவது கேட்கவில்லை"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "voice_assistant",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Check the microphone permission, that listening is not paused, and the battery settings of the phone.",
+          "body": "If {assistant} does not hear you, the usual causes are: the microphone is blocked for the app (a denied RECORD_AUDIO permission), listening was paused or the emergency stop was used (it stays stopped until you resume), the wrong microphone is selected on the PC, or the phone stopped the app in the background to save battery. Use the wake phrase Hey {legacy} (Hey {assistant} is not available yet).",
+          "steps": [
+            "In Android settings allow the microphone for the app.",
+            "Check that {product} is not paused. Resume it if it is.",
+            "On the PC check that the right microphone is selected and not muted in Windows.",
+            "Say Hey {legacy} clearly, near the microphone.",
+            "Set the app's battery use to unrestricted if the phone keeps stopping it."
+          ]
+        },
+        "ta": {
+          "summary": "மைக்ரோஃபோன் அனுமதி, கேட்பது இடைநிறுத்தப்படவோ ஒலியடக்கப்படவோ இல்லை என்பது, தொலைபேசியின் பேட்டரி அமைப்புகள் ஆகியவற்றைச் சரிபாருங்கள்.",
+          "body": "{assistant}-க்குக் கேட்கவில்லை என்றால் பொதுவான காரணங்கள்: செயலிக்கு மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டிருக்கலாம்; கேட்பது இடைநிறுத்தப்பட்டிருக்கலாம் அல்லது அவசர நிறுத்தம் பயன்படுத்தப்பட்டிருக்கலாம் (நீங்கள் தொடரும்வரை நிற்கும்); கணினியில் தவறான மைக்ரோஃபோன் தேர்ந்தெடுக்கப்பட்டிருக்கலாம்; அல்லது பேட்டரியைச் சேமிக்க தொலைபேசி செயலியைப் பின்னணியில் நிறுத்தியிருக்கலாம். 'Hey {legacy}' என்று சொல்லுங்கள் ('Hey {assistant}' இன்னும் கிடைக்கவில்லை).",
+          "steps": [
+            "Android அமைப்புகளில் செயலிக்கு மைக்ரோஃபோன் அனுமதி கொடுங்கள்.",
+            "{product} இடைநிறுத்தப்படவில்லை என்று பாருங்கள்; இடைநிறுத்தப்பட்டிருந்தால் தொடருங்கள்.",
+            "கணினியில் சரியான மைக்ரோஃபோன் தேர்ந்தெடுக்கப்பட்டு ஒலியடக்கப்படவில்லை என்று Windows-இல் பாருங்கள்.",
+            "மைக்ரோஃபோனுக்கு அருகில் தெளிவாக 'Hey {legacy}' என்று சொல்லுங்கள்.",
+            "தொலைபேசி செயலியை நிறுத்திக்கொண்டே இருந்தால் செயலியின் பேட்டரி பயன்பாட்டை 'unrestricted' ஆக்குங்கள்."
+          ]
+        }
+      },
+      "keywords": ["cannot hear me", "does not hear", "microphone not working", "mic permission", "no sound input", "not listening", "mic denied", "record audio", "mute", "paused"],
+      "keywords_ta": ["கேட்கவில்லை", "மைக்ரோஃபோன்", "அனுமதி"],
+      "related_questions": ["Iris cannot hear me", "The assistant does not hear my voice", "Microphone permission denied"],
+      "related": ["voice.recognition-failure", "voice.wake-phrase", "comp.battery-optimization", "sec.emergency-stop"],
+      "troubleshooting": [{"en": "If the Pause button or the emergency stop was used, listening stays off until you resume."}],
+      "flow_id": "mic_permission_denied",
+      "nav_actions": [{"action": "android.open_screen", "params": {"screen": "this_phone"}, "label": {"en": "Open This phone (phone)", "ta": "This phone (தொலைபேசி)"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["RECORD_AUDIO"]
+    },
+    {
+      "id": "voice.recognition-failure",
+      "title": {"en": "{assistant} hears me but does not understand"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "voice_assistant",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Speak short, clear sentences in a quiet place. English is verified; Tamil is less proven.",
+          "body": "An empty or wrong transcript can come from noise, a quiet microphone, a busy graphics card (speech then falls back to the CPU and is slower), or a language mismatch. Tamil recognition has been checked only with synthetic Tamil speech, not a real person, so results may vary. Typed chat always works as a fallback.",
+          "steps": [
+            "Move to a quieter place and speak closer to the microphone.",
+            "Use a short sentence and say it once.",
+            "If the PC is busy with a big model, wait a moment and try again.",
+            "Type your request in Chat if speech keeps failing."
+          ]
+        }
+      },
+      "keywords": ["not understand", "misheard", "wrong words", "recognition failed", "empty transcript", "speech to text", "stt", "accuracy", "mishear"],
+      "related_questions": ["Why does it misunderstand me?", "Voice recognition is wrong"],
+      "related": ["voice.tamil", "voice.cannot-hear-me"],
+      "troubleshooting": [],
+      "flow_id": "voice_recognition_failure",
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "voice"}, "label": {"en": "Open Voice settings"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "voice.tamil",
+      "title": {"en": "Tamil voice: what works and what is unverified"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "tamil_voice",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Tamil speech is supported but has not been verified with a real human voice. Replies follow the language you spoke.",
+          "body": "Tamil recognition uses a separate Tamil speech model. It was checked with synthetic Tamil speech only: after a fix that loads the model at the start of a call, no empty results were seen in the synthetic tests, but a real person speaking Tamil through a phone has not been tested. The model can run on the CPU when the graphics card is busy, which is slower. The first Tamil turn soon after a call starts can still miss. An optional Tamil voice for spoken replies has a non-commercial licence. Typed Tamil in Chat is not affected.",
+          "steps": [
+            "Speak Tamil in short sentences, in a quiet place.",
+            "If a turn is missed, wait a few seconds and try again.",
+            "Use typed chat if speech is not reliable for you."
+          ]
+        }
+      },
+      "keywords": ["tamil", "tamil voice", "tamil speech", "language", "தமிழ்", "tamil recognition", "speak tamil", "tamil assistant"],
+      "related_questions": ["Does it understand Tamil?", "Can I speak Tamil?"],
+      "related": ["voice.recognition-failure", "voice.talk"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "voice"}, "label": {"en": "Open Voice settings"}}],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "voice.live-call",
+      "title": {"en": "Live voice call (preview)"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "jarvis-live",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "A live voice call from the phone to the PC assistant. It is a preview, and optional.",
+          "body": "Live voice calls run through an optional voice stack. Nothing is bundled and nothing downloads until you confirm. One-step setup in Settings, Voice, downloads the server from one fixed address over HTTPS, checks its size and checksum before extracting only the one file needed, and builds a separate Python environment. The server file is not code-signed upstream, so the checksum is the check, and Windows may ask about the firewall for the test. It was verified by the owner on one phone; a human caller with barge-in on hardware and Tamil are not verified.",
+          "steps": [
+            "Open Settings, Voice, and find Live setup.",
+            "Read what it will download, then confirm.",
+            "Use {legacy} Live (preview) on the phone."
+          ]
+        }
+      },
+      "keywords": ["live call", "voice call", "jarvis live", "livekit", "call", "conversation", "preview", "talk on phone"],
+      "related_questions": ["What is Live?", "How do I make a voice call to my assistant?"],
+      "related": ["voice.talk", "voice.tamil"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "jarvis-live"}, "label": {"en": "Open {legacy} Live (preview)"}}],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "voice.bluetooth",
+      "title": {"en": "Bluetooth headsets and speakers"},
+      "category": "voice",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "bluetooth_audio",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Bluetooth headsets have not been tested with {product}. Only design notes exist.",
+          "body": "There is no tested guidance for Bluetooth headsets and speakers. They appear to {product} as another microphone and speaker. If sound is missing or odd, compare with the device's own microphone and speaker. This article will be updated after real testing.",
+          "steps": [
+            "Reconnect the headset in the device's Bluetooth settings.",
+            "Try the device's built-in microphone to see whether the headset is the cause."
+          ]
+        }
+      },
+      "keywords": ["bluetooth", "headset", "earbuds", "headphones", "airpods", "bluetooth audio", "no sound bluetooth", "wireless"],
+      "related_questions": ["Does it work with Bluetooth headphones?"],
+      "related": ["voice.cannot-hear-me"],
+      "troubleshooting": [],
+      "flow_id": "bluetooth_audio",
+      "nav_actions": [],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

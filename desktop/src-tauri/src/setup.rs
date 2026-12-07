@@ -97,9 +97,9 @@ pub async fn run_setup(app: AppHandle, speech: bool, gpu: bool, ollama: bool) ->
     let running = RunningSetup;
     let now = state(&app)?;
     if now.installed || now.other_setup {
-        return Err("Jarvis is already set up on this PC.".into());
+        return Err(format!("{} is already set up on this PC.", crate::branding::ASSISTANT_NAME));
     }
-    let script = installer(&app).ok_or("This copy of Jarvis Desktop doesn't include the Jarvis server files.")?;
+    let script = installer(&app).ok_or_else(|| format!("This copy of {} doesn't include the {} server files.", crate::branding::DESKTOP_APP_NAME, crate::branding::ASSISTANT_NAME))?;
     let gpu_speech = speech && gpu && now.nvidia;
     let install_ollama = ollama && !now.ollama_installed;
     tauri::async_runtime::spawn_blocking(move || {

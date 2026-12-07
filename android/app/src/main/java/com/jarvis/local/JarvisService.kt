@@ -647,7 +647,7 @@ class JarvisService : Service() {
         when (intent.action) {
             STOP -> { stopEverything(); return START_NOT_STICKY }
             CARD_TEST -> {
-                overlay.show(you = "Hey Jarvis, what's the time?", status = "Thinking…", reply = "",
+                overlay.show(you = "${Branding.WAKE_PHRASE}, what's the time?", status = "Thinking…", reply = "",
                     working = true, hideAfterMs = 12_000, fresh = true)
                 overlay.speaking(true)
                 // Testing: 8 s of soft tone through the reply player, so ✕/Stop can be checked to silence it.
@@ -1189,7 +1189,7 @@ class JarvisService : Service() {
                 .startTone(android.media.ToneGenerator.TONE_PROP_ACK, 120)
         } catch (_: Exception) { }
         overlay.show(you = if (keepWords) null else "", status = "Listening…", reply = "", working = true, fresh = true)
-        progressTitle = "Jarvis is listening"; progressText = "Go ahead…"; updateStatus()
+        progressTitle = "${Branding.ASSISTANT} is listening"; progressText = "Go ahead…"; updateStatus()
     }
 
     /** Words so far, shown in the card while you're still talking (speech recognition only, no answer). */
@@ -1253,7 +1253,7 @@ class JarvisService : Service() {
                 return
             }
             if (reply.status != 200) {
-                if (overlay.visible) overlay.show(status = "Couldn't reach Jarvis on the PC.", working = false, hideAfterMs = 4_000)
+                if (overlay.visible) overlay.show(status = "Couldn't reach ${Branding.ASSISTANT} on the PC.", working = false, hideAfterMs = 4_000)
                 return
             }
             val result = JSONObject(reply.body)
@@ -1261,7 +1261,7 @@ class JarvisService : Service() {
             val heard = result.optString("heard")
             if (text.isNotBlank()) {
                 lastReply = text; lastHeard = heard
-                progressTitle = "Jarvis: ${text.take(60)}"; progressText = if (heard.isBlank()) "" else "You: $heard"
+                progressTitle = "${Branding.ASSISTANT}: ${text.take(60)}"; progressText = if (heard.isBlank()) "" else "You: $heard"
                 updateStatus()
                 // Keep the conversation going unless the user ended it ("stop", "that's all", "bye", ...).
                 listenAgain = !result.optBoolean("end_conversation")
@@ -1335,7 +1335,7 @@ class JarvisService : Service() {
                 if (live.approvalId.isNotBlank() && live.approvalId != asked) {
                     val id = live.approvalId
                     asked = id
-                    progressTitle = "Jarvis needs your OK"; progressText = live.approvalSummary.take(80)
+                    progressTitle = "${Branding.ASSISTANT} needs your OK"; progressText = live.approvalSummary.take(80)
                     updateStatus()
                     try {
                         android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80)

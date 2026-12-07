@@ -84,7 +84,7 @@ internal fun AiScreen(
 
         if (pcOffline) {
             Text(
-                "PC offline. You can keep writing while Jarvis reconnects.",
+                "PC offline. You can keep writing while ${Branding.ASSISTANT} reconnects.",
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                 style = JType.BodySm,
                 color = JColors.Red,
@@ -181,7 +181,7 @@ private fun AiBubble(message: AiMessage) {
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     JarvisCore(size = 24.dp)
-                    Text("Jarvis", style = JType.Label, color = JColors.CyanSoft)
+                    Text(Branding.ASSISTANT, style = JType.Label, color = JColors.CyanSoft)
                 }
                 Text(message.text, style = JType.BodyMd, color = JColors.Text)
 
@@ -248,7 +248,7 @@ private fun AiComposer(
                         contentAlignment = Alignment.CenterStart,
                     ) {
                         if (draft.isEmpty()) {
-                            Text("Message Jarvis…", style = JType.BodyMd, color = JColors.TextFaint)
+                            Text("Message ${Branding.ASSISTANT}…", style = JType.BodyMd, color = JColors.TextFaint)
                         }
                         innerTextField()
                     }

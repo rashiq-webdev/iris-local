@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { JarvisClient } from "../api";
 import { activateProfile, getBrains, resetProfile, setProfile } from "../brainProfiles";
 import type { BrainProfile, BrainsView, ProfileName } from "../brainProfiles";
+import { BRAND } from "../branding";
 
 const ORDER: ProfileName[] = ["reflex", "lite", "voice", "balanced", "coding", "deep", "community", "custom"];
 const TITLES: Record<ProfileName, string> = {
@@ -50,7 +51,7 @@ function ProfileCard({ profile, view, active, busy, onSave, onActivate, onReset 
       </div>
       <p>{profile.purpose}</p>
       {profile.experimental && (
-        <small>Experimental: it can be unreliable, and Jarvis gives it no tools unless you allow that for this exact
+        <small>Experimental: it can be unreliable, and {BRAND.assistant} gives it no tools unless you allow that for this exact
           model in Community Models.</small>
       )}
       {reflex ? (

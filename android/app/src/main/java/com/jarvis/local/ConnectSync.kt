@@ -74,7 +74,7 @@ object ConnectSync {
         val state = JSONObject(reply.body).optString("identity")
         if (state == "offered" && notify) {  // once, not every 30 minutes; a declined key isn't offered again
             Notifier(context).alert("Confirm this phone's security key",
-                "On the PC, open Jarvis > My devices and accept the key ${DeviceIdentity.myFingerprint()} " +
+                "On the PC, open ${Branding.ASSISTANT} > My devices and accept the key ${DeviceIdentity.myFingerprint()} " +
                     "only if it shows the same code.", 7301)
         }
         return state

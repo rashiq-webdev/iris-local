@@ -1,5 +1,7 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
+
 /** The gestures a user can assign. Drag, snap and drag-to-dismiss are fixed (movement), not assignable. */
 enum class OrbGesture(val label: String) {
     TAP("Tap"), DOUBLE_TAP("Double tap"), LONG_PRESS("Long press"), SWIPE_MINIMIZE("Swipe toward edge"), BADGE_TAP("Tap the badge")
@@ -7,7 +9,7 @@ enum class OrbGesture(val label: String) {
 
 /** What a gesture does. Every action is also a button in the panel and an accessibility action on the orb. */
 enum class OrbAction(val label: String) {
-    OPEN_PANEL("Open shortcuts"), VOICE("Talk to Jarvis"), CUSTOMIZE("Customize"), OPEN_CHAT("Open chat"),
+    OPEN_PANEL("Open shortcuts"), VOICE("Talk to ${Branding.ASSISTANT}"), CUSTOMIZE("Customize"), OPEN_CHAT("Open chat"),
     OPEN_UPDATES("Open updates"), MINIMIZE("Minimize"), NONE("Nothing")
 }
 

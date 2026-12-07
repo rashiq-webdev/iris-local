@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { JarvisClient } from "../api";
 import type { ChatStreamEvent, TurnResult } from "../types";
 import Chat from "./Chat";
+import { BRAND } from "../branding";
 
 const originalScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
 
@@ -31,7 +32,7 @@ it("shows the live draft, clears it on reset, and replaces it with the stopped r
   const stopChat = vi.fn(async () => ({ ok: true, stopped: true }));
   const client = { chatStream, stopChat } as unknown as JarvisClient;
   render(<Chat client={client} status={null} />);
-  fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: "Hello" } });
+  fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   act(() => emit({ type: "text", text: "First draft" }));
@@ -62,7 +63,7 @@ it.each([
   const chatStream = vi.fn(async () => ({ reply: "Answer.", brain }));
   const client = { chatStream } as unknown as JarvisClient;
   render(<Chat client={client} status={null} />);
-  fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: "Hello" } });
+  fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   const answer = await screen.findByText("Answer.");
@@ -81,14 +82,14 @@ it("keeps Deep selected across Chat remounts", async () => {
 
   render(<Chat client={client} status={null} />);
   expect(screen.getByRole("button", { name: "Deep" }).getAttribute("aria-pressed")).toBe("true");
-  fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: "Hello" } });
+  fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
 
   expect(chatStream).toHaveBeenCalledWith("Hello", { speak: false, lang: "en", brain: "deep", chatId: expect.stringMatching(/^[0-9a-f]{16}$/) }, expect.any(Function));
   expect((await screen.findByText("Answer.")).closest(".bubble")?.querySelector(".meta")).toBeNull();
 });
 
-it("lists kept chats, opens one into the transcript and makes Jarvis remember it before the next message", async () => {
+it(`lists kept chats, opens one into the transcript and makes ${BRAND.assistant} remember it before the next message`, async () => {
   const chatSessions = vi.fn(async () => ({ enabled: true, sessions: [
     { id: "aaaabbbbccccdddd", title: "Plan the trip", updated: "2026-12-05T10:00:00+05:30", created: "2026-12-05T09:00:00+05:30", count: 2, channel: "desktop" },
     { id: "eeeeffffgggghhhh", title: "Fix the printer", updated: "2026-12-04T10:00:00+05:30", created: "2026-12-04T09:00:00+05:30", count: 4, channel: "phone" },
@@ -114,7 +115,7 @@ it("lists kept chats, opens one into the transcript and makes Jarvis remember it
   expect(screen.getByText("Where should we go?")).toBeTruthy();
   expect(resumeChat).not.toHaveBeenCalled(); // only when the next message is sent
 
-  fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: "and the budget?" } });
+  fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "and the budget?" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
   expect(calls).toEqual(["resume", "send:aaaabbbbccccdddd"]); // same chat id, memory first
 });
@@ -125,7 +126,7 @@ it("starts a new chat with a fresh id and an empty transcript", async () => {
   const client = { chatStream } as unknown as JarvisClient;
   render(<Chat client={client} status={null} />);
   for (const word of ["one", "two"]) {
-    fireEvent.change(screen.getByPlaceholderText("Message Jarvis"), { target: { value: word } });
+    fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: word } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
     if (word === "one") fireEvent.click(screen.getByRole("button", { name: "New chat" }));
   }

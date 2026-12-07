@@ -1,6 +1,7 @@
 package com.jarvis.local.companion.ui
 
 import android.content.Context
+import com.jarvis.local.Branding
 import com.jarvis.local.Jarvis
 import org.json.JSONArray
 import org.json.JSONException
@@ -88,8 +89,8 @@ object RemotePcActionLogic {
             }
         } else lines += "Load numbers aren't available right now."
         if (s.optBoolean("locked")) lines += "The PC is locked."
-        if (s.optBoolean("paused")) lines += "Jarvis is paused."
-        lines += if (s.optBoolean("busy")) "Jarvis is working${s.optString("stage").takeIf { it.isNotBlank() }?.let { ": " + txt(it, 40) } ?: ""}." else "Jarvis is idle."
+        if (s.optBoolean("paused")) lines += "${Branding.ASSISTANT} is paused."
+        lines += if (s.optBoolean("busy")) "${Branding.ASSISTANT} is working${s.optString("stage").takeIf { it.isNotBlank() }?.let { ": " + txt(it, 40) } ?: ""}." else "${Branding.ASSISTANT} is idle."
         if (!s.isNull("pending")) lines += "A request is waiting for your approval."
         sessionLine("Claude Code", s.optJSONArray("claude_code"))?.let { lines += it }
         sessionLine("Codex", s.optJSONArray("codex"))?.let { lines += it }

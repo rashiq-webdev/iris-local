@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { JarvisClient, PhoneWatch } from "../api";
 import type { MirrorStream } from "../types";
+import { BRAND } from "../branding";
 
 /** The phone's screen on the PC (Jarvis Connect C8). The phone starts it (Android asks every time); this view
  *  watches and, if both the phone's switch and "Let the PC control this phone" allow it, taps and swipes. */
@@ -72,7 +73,7 @@ export default function PhoneScreen({ client }: { client: JarvisClient }) {
         <div>
           <h1>Phone screen</h1>
           <p className="muted">
-            Start "Mirror to PC" in the Jarvis app on the phone (Android asks each time). To tap and swipe from here, turn on
+            Start "Mirror to PC" in the {BRAND.assistant} app on the phone (Android asks each time). To tap and swipe from here, turn on
             "Let the PC control this phone" in My devices and the control switch on the phone. Secure screens (banking,
             passwords) show black.
           </p>

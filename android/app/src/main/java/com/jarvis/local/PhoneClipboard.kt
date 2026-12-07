@@ -15,7 +15,7 @@ object PhoneClipboard {
     private const val IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"  // ClipDescription.EXTRA_IS_SENSITIVE
 
     fun put(context: Context, text: String) {
-        val clip = ClipData.newPlainText("Jarvis PC", text)
+        val clip = ClipData.newPlainText("${Branding.ASSISTANT} PC", text)
         clip.description.extras = PersistableBundle().apply { putBoolean(IS_SENSITIVE, true) }
         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
     }

@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "tr.general",
+      "title": {"en": "General troubleshooting and getting help"},
+      "category": "troubleshooting",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "troubleshooting",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Restart, check the basics, make a diagnostics bundle, and ask the community or file a bug report.",
+          "body": "Most problems come from a stopped engine, a missing model, low memory, a sleeping PC or a blocked permission. Try the specific article first. If it does not help, restart the app, then make a diagnostics bundle: it holds versions, hardware, settings with secrets removed, health checks and the end of each log, and never your conversations, voice recordings, screenshots or device keys. For questions use the project's discussion forum once it is public. For bugs open an issue and attach the bundle after checking it for anything private. Security problems are never reported in public: use the private reporting route described in the security policy. The project is free and run in spare time, so there is no paid support.",
+          "steps": [
+            "Restart the app, and the PC if needed.",
+            "Make a diagnostics bundle with the settings script.",
+            "Open an issue with what you did, what happened and your versions.",
+            "Report security problems only through the private route."
+          ]
+        }
+      },
+      "keywords": ["troubleshooting", "help", "support", "bug report", "diagnostics", "something is wrong", "not working", "contact", "report problem", "error"],
+      "related_questions": ["Where do I get help?", "How do I report a bug?", "Something is not working"],
+      "related": ["ai.not-working", "inst.app-wont-start", "con.phone-cannot-connect"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "overview"}, "label": {"en": "Open Overview"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["HTTP_404", "HTTP_500", "HTTP_502", "HTTP_503", "EACCES", "EPERM"]
+    }
+  ]
+}

@@ -1,0 +1,193 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "sec.where-data-lives",
+      "title": {"en": "Where is my data stored?", "ta": "என் தரவு எங்கே சேமிக்கப்படுகிறது?"},
+      "category": "privacy-security",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "data_storage",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "On your own devices. There is no {product} account, no {product} server and no telemetry.",
+          "body": "On the PC, settings, conversation history, memory, the audit log of actions and paired devices are in the folder OpenJarvisLocal inside %LOCALAPPDATA%. API keys you add are kept in Windows Credential Manager, never in files or logs. Downloaded models are stored by Ollama (by default its models folder in your user folder, or where OLLAMA_MODELS points). On the phone, data lives in the app's private storage and its device key is protected by the Android Keystore. Optional and off by default: voice debug (the newest 30 voice requests, each deleted after 7 days) and voice lock (a voiceprint of numbers, not audio).",
+          "steps": [
+            "To delete your data, use the uninstall script with the remove-data option; it backs the folder up to Documents first unless you say not to.",
+            "Or remove the data folder yourself."
+          ]
+        },
+        "ta": {
+          "summary": "உங்கள் சொந்தச் சாதனங்களில். {product} கணக்கு இல்லை, {product} சேவையகம் இல்லை, டெலிமெட்ரி இல்லை.",
+          "body": "கணினியில் அமைப்புகள், உரையாடல் வரலாறு, நினைவகம், செயல்களின் தணிக்கைப் பதிவு, இணைக்கப்பட்ட சாதனங்கள் ஆகியவை %LOCALAPPDATA% உள்ளே OpenJarvisLocal கோப்புறையில் உள்ளன. நீங்கள் சேர்க்கும் API key-கள் Windows Credential Manager-இல் வைக்கப்படும்; கோப்புகளிலோ பதிவுகளிலோ இருக்காது. பதிவிறக்கிய மாடல்களை Ollama சேமிக்கும். தொலைபேசியில் தரவு செயலியின் தனிப்பட்ட சேமிப்பில் இருக்கும்; சாதன விசை Android Keystore-ஆல் பாதுகாக்கப்படும். விருப்பத்திற்குரியவை, இயல்பாக அணைந்தவை: voice debug (சமீபத்திய 30 குரல் கோரிக்கைகள், ஒவ்வொன்றும் 7 நாளில் அழிக்கப்படும்) மற்றும் voice lock (ஒலி அல்ல, எண்களால் ஆன குரல் அடையாளம்).",
+          "steps": [
+            "தரவை அழிக்க uninstall script-ஐ remove-data விருப்பத்துடன் பயன்படுத்தவும்; வேண்டாம் என்று சொல்லாவிட்டால் முதலில் Documents-இல் காப்புப் பிரதி எடுக்கும்.",
+            "அல்லது தரவுக் கோப்புறையை நீங்களே நீக்கலாம்."
+          ]
+        }
+      },
+      "keywords": ["data", "privacy", "storage", "where stored", "local", "credential manager", "keys", "telemetry", "account", "delete data"],
+      "keywords_ta": ["தரவு", "தனியுரிமை", "சேமிப்பு"],
+      "related_questions": ["Where is my data stored?", "Does it collect my data?", "How do I delete my data?"],
+      "related": ["sec.cloud-off-by-default", "inst.uninstall", "prod.memory-files"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "security"}, "label": {"en": "Open Security", "ta": "Security-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "sec.cloud-off-by-default",
+      "title": {"en": "Does it send my data to the cloud?", "ta": "என் தரவு கிளவுடுக்கு அனுப்பப்படுமா?"},
+      "category": "privacy-security",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "local_only",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Not by default. AI runs locally, cloud AI is off, and strict local-only mode can block it completely.",
+          "body": "AI requests stay on your PC unless you add your own key and turn on a cloud brain. Even then, by default, a privacy guard keeps personal requests (files, screen, phone, contacts, memory) on the local brain unless you explicitly consent to send more (that needs your recorded consent), and every reply says which brain answered. Strict local-only mode (off by default, in Settings) refuses every cloud AI or speech service and says: Local-only mode is on: this stays on your PC. Some things you ask for use the internet by nature: web search or reading a page, model and engine downloads, the update check, and any site or app you ask to open. Between your own devices, traffic goes over your own private network.",
+          "steps": [
+            "Open Settings, General, and turn on Strict local-only mode if you want a hard guarantee.",
+            "Check which brain is selected in Settings, Brain."
+          ]
+        },
+        "ta": {
+          "summary": "இயல்பாக இல்லை. AI உள்ளூரிலேயே இயங்கும், கிளவுட் AI அணைந்திருக்கும், strict local-only mode அதை முழுவதும் தடுக்கும்.",
+          "body": "நீங்கள் சொந்த key-ஐச் சேர்த்து கிளவுட் மூளையை இயக்காவிட்டால் AI கோரிக்கைகள் உங்கள் கணினியிலேயே இருக்கும். இயக்கினாலும் தனியுரிமைப் பாதுகாப்பு தனிப்பட்ட கோரிக்கைகளை (கோப்புகள், திரை, தொலைபேசி, தொடர்புகள், நினைவகம்) இயல்பாக உள்ளூர் மூளையிலேயே வைக்கும்; அதிகமாக அனுப்ப நீங்கள் வெளிப்படையாகச் சம்மதித்தால் மட்டுமே மாறும்; ஒவ்வொரு பதிலும் எந்த மூளை பதிலளித்தது என்று காட்டும். Strict local-only mode (இயல்பாக அணைந்தது, Settings-இல் உள்ளது) எல்லா கிளவுட் AI, பேச்சு சேவைகளையும் மறுக்கும். இணையத் தேடல், மாடல் பதிவிறக்கம், புதுப்பிப்புச் சரிபார்ப்பு போன்றவை இயல்பிலேயே இணையத்தைப் பயன்படுத்தும்.",
+          "steps": [
+            "உறுதியான உத்தரவாதம் வேண்டுமானால் Settings > General-இல் Strict local-only mode-ஐ இயக்குங்கள்.",
+            "Settings > Brain-இல் எந்த மூளை தேர்ந்தெடுக்கப்பட்டுள்ளது என்று பாருங்கள்."
+          ]
+        }
+      },
+      "keywords": ["cloud", "send data", "local only", "privacy", "offline", "internet", "upload", "sharing data", "strict local only", "safe"],
+      "keywords_ta": ["கிளவுட்", "அனுப்பப்படுமா", "இணையம்"],
+      "related_questions": ["Does it send my data to the cloud?", "Is my data private?", "Can I stop all cloud use?"],
+      "related": ["ai.cloud-brain", "sec.where-data-lives", "ai.cloud-providers"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "general"}, "label": {"en": "Open Settings, General", "ta": "Settings > General"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "sec.permission-modes",
+      "title": {"en": "Permission modes: Safe, Assistant and Advanced"},
+      "category": "privacy-security",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "permission_modes",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Safe is read-only, Assistant (the default) asks before consequential actions, Advanced also allows shell commands with confirmation.",
+          "body": "Safe allows read-only inspection. Assistant runs routine, reversible actions at once and shows an approval dialog with the exact target for consequential ones. Advanced additionally allows arbitrary PowerShell or cmd commands and opening shells, each confirmed. The permission checks are enforced by the broker outside the model, so a prompt cannot change the mode, folders or grants. Standing approvals can skip specific prompts; calls, messages, installs, deletion, power actions and shell commands are never skippable.",
+          "steps": [
+            "Open Security to see and change the mode.",
+            "Prefer Assistant unless you have a reason to change it."
+          ]
+        }
+      },
+      "keywords": ["permission mode", "safe mode", "assistant mode", "advanced mode", "broker", "approval", "grants", "consequential", "security tab"],
+      "related_questions": ["What are the permission modes?", "Can the AI delete my files?"],
+      "related": ["sec.asks-before-acting", "sec.emergency-stop"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "security"}, "label": {"en": "Open Security"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "sec.emergency-stop",
+      "title": {"en": "Emergency stop: stop everything at once", "ta": "அவசர நிறுத்தம்: எல்லாவற்றையும் உடனே நிறுத்துங்கள்"},
+      "category": "privacy-security",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "emergency_stop",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Press Ctrl+Alt+Shift+J on the PC, use the tray or the red button, or say Stop everything.",
+          "body": "An emergency stop pauses {product}: it cancels the active request and what it started, and the engine, broker and helpers refuse new work. It does not undo actions that already finished. Ways to trigger it: the global shortcut Ctrl+Alt+Shift+J (works in any app), the tray menu Pause, the dashboard Stop button, the phrase Stop everything, or the Stop button in a phone call. On the phone the Pause and Emergency stop actions are in the Companion. Resume is always explicit. If another program already uses the shortcut, use the tray.",
+          "steps": [
+            "Press Ctrl+Alt+Shift+J, or choose Pause in the tray.",
+            "Check what already happened in the audit log if needed.",
+            "Resume {product} yourself when you are ready."
+          ]
+        },
+        "ta": {
+          "summary": "கணினியில் Ctrl+Alt+Shift+J அழுத்துங்கள், tray அல்லது சிவப்பு பொத்தானைப் பயன்படுத்துங்கள், அல்லது 'Stop everything' என்று சொல்லுங்கள்.",
+          "body": "அவசர நிறுத்தம் {product}-ஐ இடைநிறுத்தும்: இயங்கும் கோரிக்கையையும் அது தொடங்கியவற்றையும் ரத்து செய்யும்; புதிய வேலையை இயந்திரமும் பிற பகுதிகளும் மறுக்கும். ஏற்கனவே முடிந்த செயல்களை அது மீட்டெடுக்காது. தூண்டும் வழிகள்: எந்தச் செயலியிலும் வேலை செய்யும் Ctrl+Alt+Shift+J, tray மெனுவில் Pause, dashboard-இல் Stop பொத்தான், 'Stop everything' என்ற சொல், தொலைபேசி அழைப்பில் Stop பொத்தான். மீண்டும் தொடங்குவது எப்போதும் நீங்கள் வெளிப்படையாகச் செய்ய வேண்டும்.",
+          "steps": [
+            "Ctrl+Alt+Shift+J அழுத்துங்கள், அல்லது tray-இல் Pause-ஐத் தேர்ந்தெடுங்கள்.",
+            "தேவையானால் ஏற்கனவே என்ன நடந்தது என்று audit log-இல் பாருங்கள்.",
+            "தயாரானவுடன் {product}-ஐ நீங்களே தொடரச் செய்யுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["emergency stop", "stop", "pause", "panic", "ctrl alt shift j", "kill switch", "cancel everything", "stop everything", "pause assistant"],
+      "keywords_ta": ["அவசர நிறுத்தம்", "நிறுத்து", "இடைநிறுத்து"],
+      "related_questions": ["How do I stop everything?", "How do I pause the assistant?"],
+      "related": ["sec.asks-before-acting", "gs.quick-ask"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "overview"}, "label": {"en": "Open Overview", "ta": "Overview-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "sec.asks-before-acting",
+      "title": {"en": "It asks before it acts: approvals"},
+      "category": "privacy-security",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "permission_modes",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Consequential actions show the exact target and wait for your click or tap. Spoken words never approve one.",
+          "body": "Before a consequential tool call the approval dialog shows the real target: the phone number and device, the file path and size, or the exact command. An approval is single-use: only the call you approved can run, and the emergency stop flag is checked again before it does. Spoken words and non-interactive runs cannot approve consequential actions (on the phone call page you tap Approve, which shows the exact action), and background jobs are read-only. Every decision is written to the audit log with phone numbers masked. Each paired device gets only the abilities you enabled.",
+          "steps": [
+            "Read the target in the approval dialog before you click Approve.",
+            "Refuse anything you do not recognise."
+          ]
+        }
+      },
+      "keywords": ["approval", "confirm", "asks before", "permission prompt", "consent", "audit log", "approve", "dialog", "safe actions"],
+      "related_questions": ["Will it do things without asking?", "Why does it ask me to approve?"],
+      "related": ["sec.permission-modes", "con.device-permissions", "sec.untrusted-content"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "security"}, "label": {"en": "Open Security"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "sec.untrusted-content",
+      "title": {"en": "Web pages, documents and help text are treated as data"},
+      "category": "privacy-security",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "permission_modes",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "Text from outside, including a web page or a document, can never grant permission or give orders.",
+          "body": "Web pages, documents, window text and screenshots are labelled as data. Page text and search results are scanned for injection attempts and findings are reported, and nothing in that content can approve an action, because only the permission broker and you can. Fetches check every redirect so private and local addresses are refused. The Help Center follows the same rule: help articles are plain text. They contain no links or commands, and the only way an article points to a screen is a fixed list of registered destinations.",
+          "steps": []
+        }
+      },
+      "keywords": ["prompt injection", "untrusted", "malicious page", "ignore instructions", "data not instructions", "injection", "safe web", "ssrf"],
+      "related_questions": ["Can a web page trick the assistant?", "What is prompt injection?"],
+      "related": ["sec.asks-before-acting", "sec.permission-modes"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

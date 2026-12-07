@@ -1,7 +1,9 @@
 package com.jarvis.local.companion
 
+import com.jarvis.local.Branding
+
 enum class FeatureCategory(val label: String) {
-    INTELLIGENCE("Intelligence"), REMOTE_PC("Remote PC"), CONNECT("Jarvis Connect"),
+    INTELLIGENCE("Intelligence"), REMOTE_PC("Remote PC"), CONNECT("${Branding.ASSISTANT} Connect"),
     PRODUCTIVITY("Productivity"), SAFETY("Safety"),
 }
 
@@ -101,11 +103,11 @@ object FeatureRegistry {
     /** Every user-facing feature that exists today. Partly built ones are stable = false. */
     val ALL: List<Feature> = listOf(
         // Intelligence
-        f("ask_jarvis", "Ask Jarvis", I, Capability.LOCAL, true, FeatureTarget.Tab("ai"), "Type a question or task", "chat", "ask", "assistant"),
+        f("ask_jarvis", "Ask ${Branding.ASSISTANT}", I, Capability.LOCAL, true, FeatureTarget.Tab("ai"), "Type a question or task", "chat", "ask", "assistant"),
         f("voice_assistant", "Voice assistant", I, Capability(permissions = setOf(MIC)), true, FeatureTarget.LocalAction(LocalActions.TALK),
-            "Say Hey Jarvis or tap to talk", "voice", "talk", "hey jarvis", "wake"),
-        f("jarvis_live", "Jarvis Live", I, Capability(needsPc = true, permissions = setOf(MIC)), true, FeatureTarget.Classic("live"),
-            "Live voice call with Jarvis on your PC", "call", "live", "voice call"),
+            "Say ${Branding.WAKE_PHRASE} or tap to talk", "voice", "talk", "hey jarvis", "wake"),
+        f("jarvis_live", Branding.LIVE, I, Capability(needsPc = true, permissions = setOf(MIC)), true, FeatureTarget.Classic("live"),
+            "Live voice call with ${Branding.ASSISTANT} on your PC", "call", "live", "voice call"),
         f("chat_history", "Chat history", I, Capability.LOCAL, true, FeatureTarget.Tab("ai"), "Your earlier chats", "history", "conversations"),
         f("ai_hub", "AI Hub", I, pc("models"), true, FeatureTarget.Screen("ai_hub"), "Models on your PC", "models", "download", "ollama"),
         f("model_selection", "Model selection", I, pc("models"), true, FeatureTarget.Screen("ai_hub"), "Choose the everyday brain", "brain", "switch model"),
@@ -123,7 +125,7 @@ object FeatureRegistry {
         f("pc_status", "PC status", R, PC, true, FeatureTarget.Tab("devices"), "Battery, load and what the PC is doing", "status", "cpu", "battery"),
         f("power_controls", "Power controls", R, pc("pc.power"), true, FeatureTarget.Screen("lock_control"), "Lock, unlock or switch the PC account", "lock", "unlock", "power", "sleep"),
         // Jarvis Connect
-        f("paired_devices", "Paired devices", C, PC, true, FeatureTarget.Tab("devices"), "Devices connected to Jarvis", "devices", "pair"),
+        f("paired_devices", "Paired devices", C, PC, true, FeatureTarget.Tab("devices"), "Devices connected to ${Branding.ASSISTANT}", "devices", "pair"),
         f("phone_mirroring", "Phone mirroring", C, pc("mirror"), true, FeatureTarget.Tab("devices"), "Show this phone's screen on the PC", "mirror", "cast", "screen share"),
         // Sending a file lists the shared folders first (GET /api/v1/connect/files needs files.read), then uploads (files.write).
         f("file_transfer", "File transfer", C, pc("files.read", "files.write"), true, FeatureTarget.Tab("devices"), "Send files between phone and PC", "send file", "share", "transfer"),
@@ -140,14 +142,14 @@ object FeatureRegistry {
         f("developer_approvals", "Developer task approvals", P, pc("agents"), true, FeatureTarget.Tab("activity"), "Allow or deny what Claude Code and Codex ask", "approve", "allow", "deny", "permission"),
         f("running_tasks", "Running tasks", P, pc("agents"), true, FeatureTarget.Tab("activity"), "Tasks working right now", "tasks", "running"),
         f("scheduled_tasks", "Scheduled tasks", P, PC, false, FeatureTarget.Tab("activity"), "Tasks planned for later", "schedule", "later", "cron"),
-        f("reminders", "Reminders", P, Capability.LOCAL, false, FeatureTarget.Tab("activity"), "Reminders from Jarvis", "reminder", "remind"),
+        f("reminders", "Reminders", P, Capability.LOCAL, false, FeatureTarget.Tab("activity"), "Reminders from ${Branding.ASSISTANT}", "reminder", "remind"),
         f("download_progress", "Download progress", P, pc("models"), true, FeatureTarget.Screen("ai_hub"), "Model downloads on your PC", "download", "progress"),
-        f("personal_updates", "Personal updates", P, PC, false, FeatureTarget.Tab("activity"), "Briefings and updates Jarvis gathers for you", "briefing", "updates", "digest"),
+        f("personal_updates", "Personal updates", P, PC, false, FeatureTarget.Tab("activity"), "Briefings and updates ${Branding.ASSISTANT} gathers for you", "briefing", "updates", "digest"),
         // Safety
-        f("pause_jarvis", "Pause Jarvis", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.PAUSE_JARVIS), "Stop listening until you resume", "pause", "stop listening"),
+        f("pause_jarvis", "Pause ${Branding.ASSISTANT}", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.PAUSE_JARVIS), "Stop listening until you resume", "pause", "stop listening"),
         f("emergency_stop", "Emergency stop", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.EMERGENCY_STOP), "Stop listening and cancel everything in progress", "panic", "kill", "stop all"),
-        f("mute_assistant", "Mute assistant", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.MUTE_ASSISTANT), "Jarvis stops speaking", "mute", "silent"),
-        f("stop_request", "Stop current request", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.STOP_REQUEST), "Cancel what Jarvis is working on", "cancel", "stop"),
+        f("mute_assistant", "Mute assistant", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.MUTE_ASSISTANT), "${Branding.ASSISTANT} stops speaking", "mute", "silent"),
+        f("stop_request", "Stop current request", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.STOP_REQUEST), "Cancel what ${Branding.ASSISTANT} is working on", "cancel", "stop"),
         f("device_revocation", "Device revocation", S, PC, false, FeatureTarget.Tab("devices"), "Revoke a device (done on your PC)", "revoke", "unpair", "lost phone"),
         f("privacy_settings", "Privacy settings", S, Capability.LOCAL, true, FeatureTarget.Screen("this_phone"), "What this phone shares and allows", "privacy", "permissions", "settings"),
     )
@@ -169,17 +171,17 @@ object FeatureRegistry {
         if (cap.grants.isNotEmpty() && grants != null) {
             val missing = cap.grants.filter { it !in grants }
             if (missing.isNotEmpty()) {
-                return FeatureStatus(Availability.NEEDS_GRANT, "Allow this phone to use ${missing.joinToString(", ")} in Jarvis on your PC.")
+                return FeatureStatus(Availability.NEEDS_GRANT, "Allow this phone to use ${missing.joinToString(", ")} in ${Branding.ASSISTANT} on your PC.")
             }
         }
         val permission = cap.permissions.firstOrNull { it !in state.permissions }
         if (permission != null) {
-            return FeatureStatus(Availability.NEEDS_PERMISSION, "Allow ${permission.substringAfterLast('.').lowercase().replace('_', ' ')} for Jarvis in Android settings.")
+            return FeatureStatus(Availability.NEEDS_PERMISSION, "Allow ${permission.substringAfterLast('.').lowercase().replace('_', ' ')} for ${Branding.ASSISTANT} in Android settings.")
         }
         val access = cap.access.firstOrNull { it !in state.access }
-        if (access != null) return FeatureStatus(Availability.NEEDS_PERMISSION, "Turn on ${access.label.lowercase()} for Jarvis in Android settings.")
+        if (access != null) return FeatureStatus(Availability.NEEDS_PERMISSION, "Turn on ${access.label.lowercase()} for ${Branding.ASSISTANT} in Android settings.")
         val switch = cap.switches.firstOrNull { it !in state.switchesOn }
-        if (switch != null) return FeatureStatus(Availability.NEEDS_PERMISSION, "Turn this on in Jarvis settings on this phone.")
+        if (switch != null) return FeatureStatus(Availability.NEEDS_PERMISSION, "Turn this on in ${Branding.ASSISTANT} settings on this phone.")
         if (!feature.stable) return FeatureStatus(Availability.EXPERIMENTAL, "Preview: still being built, may change.")
         if (cap.grants.isNotEmpty() && grants == null && cap.needsPc) {
             return FeatureStatus(Availability.AVAILABLE, "Your PC checks this phone's permission when you use it.")

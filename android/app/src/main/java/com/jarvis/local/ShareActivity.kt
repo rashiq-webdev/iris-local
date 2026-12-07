@@ -29,7 +29,7 @@ class ShareActivity : Activity() {
         }
         val uris = sharedUris(intent)
         if (uris.isEmpty() || Jarvis.deviceKey(this) == null) {
-            Toast.makeText(this, if (uris.isEmpty()) "Nothing to send." else "Pair this phone with Jarvis first.",
+            Toast.makeText(this, if (uris.isEmpty()) "Nothing to send." else "Pair this phone with ${Branding.ASSISTANT} first.",
                 Toast.LENGTH_LONG).show()
             finish()
             return
@@ -38,7 +38,7 @@ class ShareActivity : Activity() {
             val target = try { ShareUpload.inbox() } catch (_: Exception) { null }
             runOnUiThread {
                 if (target == null) {
-                    Toast.makeText(this, "No writable folder is shared for this phone. Share one in Jarvis Desktop > " +
+                    Toast.makeText(this, "No writable folder is shared for this phone. Share one in ${Branding.DESKTOP_APP} > " +
                         "Files, and allow this phone to upload in My devices.", Toast.LENGTH_LONG).show()
                     finish()
                 } else confirm(uris, target)

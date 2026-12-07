@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JarvisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice } from "../types";
 import Devices from "./Devices";
+import { BRAND } from "../branding";
 
 const phone: ConnectDevice = {
   id: "phone-1",
@@ -163,9 +164,9 @@ describe("Devices", () => {
     const client = renderDevices();
     const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC sound on phones (preview)" });
     await waitFor(() => expect(toggle.disabled).toBe(false));
-    client.setPcAudio.mockRejectedValueOnce(new Error("Jarvis is paused. Tap Resume first."));
+    client.setPcAudio.mockRejectedValueOnce(new Error(`${BRAND.assistant} is paused. Tap Resume first.`));
     fireEvent.click(toggle);
-    expect((await screen.findByRole("alert")).textContent).toBe("Jarvis is paused. Tap Resume first.");
+    expect((await screen.findByRole("alert")).textContent).toBe(`${BRAND.assistant} is paused. Tap Resume first.`);
     expect(toggle.checked).toBe(false);
     expect(toggle.disabled).toBe(false);
   });
@@ -199,7 +200,7 @@ describe("Devices", () => {
     renderDevices([phone], { pending_restore: true });
     fireEvent.click(screen.getByRole("tab", { name: "Privacy & network" }));
     const panel = screen.getByRole("tabpanel", { name: "Privacy & network" });
-    expect((await within(panel).findByRole("alert")).textContent).toBe("Jarvis couldn't restore the speakers last time; it will try again.");
+    expect((await within(panel).findByRole("alert")).textContent).toBe(`${BRAND.assistant} couldn't restore the speakers last time; it will try again.`);
     expect(within(panel).queryByText("The PC's speakers are muted until Privacy Mode ends.")).toBeNull();
   });
 
@@ -305,11 +306,11 @@ describe("Devices", () => {
 
     it("reports a failing call with the server's message and carries on with the rest", async () => {
       const client = renderDevices();
-      client.setPcMic.mockRejectedValueOnce(new Error("Jarvis is paused"));
+      client.setPcMic.mockRejectedValueOnce(new Error(`${BRAND.assistant} is paused`));
       const dialog = await open("Enable all permissions");
       await answer(dialog, "Enable all");
       const result = await screen.findByRole("status", { name: "Result" });
-      expect(result.textContent).toContain("PC microphone on phones: not turned on (Jarvis is paused)");
+      expect(result.textContent).toContain(`PC microphone on phones: not turned on (${BRAND.assistant} is paused)`);
       expect(result.textContent).toContain("PC camera on phones: on");
       expect(client.setPcCam).toHaveBeenCalledWith(true);
 

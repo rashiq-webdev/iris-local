@@ -6,6 +6,7 @@ import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, RemoteAcce
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
 import Tabs, { useRememberedTab } from "../ui/Tabs";
+import { BRAND } from "../branding";
 
 const DEVICE_TABS = [
   { id: "devices", label: "Devices" },
@@ -225,11 +226,11 @@ function permissionInfo(key: string, label: string, allowed: boolean): [Group, s
   if (/\binput share\b/.test(words)) return ["input", "Use the PC’s keyboard and mouse on this device."];
   if (/\bkeyboard\b|\bmouse\b/.test(words)) return ["input", "Allow keyboard and mouse input."];
   if (/\bscreen\b/.test(words)) return ["input", "Allow access to the shared screen."];
-  if (/\bassistant\b/.test(words)) return ["input", "Use Jarvis from this device."];
+  if (/\bassistant\b/.test(words)) return ["input", `Use ${BRAND.assistant} from this device.`];
   if (/\bcontinuity\b/.test(words)) return ["files", "Send links, text and files to this device."];
   if (/\bfiles?\b/.test(words)) return ["files", "Allow file access for this device."];
-  if (/\bnotifications?\b/.test(words)) return ["files", "Share notifications with Jarvis."];
-  if (/\bcalls?\b/.test(words)) return ["files", "Use phone call features with Jarvis."];
+  if (/\bnotifications?\b/.test(words)) return ["files", `Share notifications with ${BRAND.assistant}.`];
+  if (/\bcalls?\b/.test(words)) return ["files", `Use phone call features with ${BRAND.assistant}.`];
   const group = /\baudio\b|\bsound\b|\bspeakers?\b/.test(words) ? "audio" : "input";
   return [group, allowed ? "Allowed for this device." : "Off for this device."];
 }
@@ -347,7 +348,7 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
   }
 
   async function remove() {
-    if (!await confirmAsk(`Remove ${device.name}? It stops working with Jarvis at once and must pair again.`, {
+    if (!await confirmAsk(`Remove ${device.name}? It stops working with ${BRAND.assistant} at once and must pair again.`, {
       title: "Remove this device", action: "Remove", danger: true,
     })) return;
     await client.revokeDevice(device.id).catch(() => undefined);
@@ -572,7 +573,7 @@ function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired
             <img className="pair-qr" alt="Pairing QR code" src={`data:image/svg+xml;utf8,${encodeURIComponent(pairing.qr_svg)}`} />
           )}
           <div>
-            <p>Scan the QR code with the phone's camera, or open the Jarvis app and enter this code:</p>
+            <p>Scan the QR code with the phone's camera, or open the {BRAND.assistant} app and enter this code:</p>
             <p className="pair-code mono" aria-label="Pairing code">{pairing.code.slice(0, 3)} {pairing.code.slice(3)}</p>
             <p className="dev-caption">Works once, for about {Math.max(1, Math.ceil((left * 3) / 60))} more minute(s). Only pair devices you own.</p>
           </div>
@@ -619,7 +620,7 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
       {access && (
         access.address ? (
           <>
-            <p>Enter this address in the Jarvis app's setup on your phone:</p>
+            <p>Enter this address in the {BRAND.assistant} app's setup on your phone:</p>
             <div className="dev-actions">
               <code className="dev-address" aria-label="This PC's address">{access.address}</code>
               <button onClick={() => void copy()}>Copy</button>
@@ -628,8 +629,8 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
           </>
         ) : (
           <p className="muted">
-            {access.installed ? "Your phone can't reach Jarvis yet." : "Tailscale isn't installed on this PC."} Your
-            phone reaches Jarvis through your own Tailscale network. Jarvis works on this PC without it.
+            {access.installed ? `Your phone can't reach ${BRAND.assistant} yet.` : "Tailscale isn't installed on this PC."} Your
+            phone reaches {BRAND.assistant} through your own Tailscale network. {BRAND.assistant} works on this PC without it.
           </p>
         )
       )}
@@ -698,7 +699,7 @@ function PrivacyPanel({ privacy, note, busy, change }: ReturnType<typeof usePriv
         {privacy?.on && <p className="small"><strong>On</strong> since {since(privacy.since)}{privacy.device ? ` (from ${privacy.device})` : ""}.</p>}
         {privacy?.on && privacy.audio_muted && <p className="small">The PC's speakers are muted until Privacy Mode ends.</p>}
         {privacy?.pending_restore && (
-          <p className="error small" role="alert">Jarvis couldn't restore the speakers last time; it will try again.</p>
+          <p className="error small" role="alert">{BRAND.assistant} couldn't restore the speakers last time; it will try again.</p>
         )}
         {privacy && !privacy.on && privacy.ended && (
           <p className="dev-caption">Last ended {since(privacy.ended)}{privacy.end_reason ? `: ${privacy.end_reason}` : ""}.</p>
@@ -727,7 +728,7 @@ function LanPanel({ client }: { client: JarvisClient }) {
 
   async function toggle(enabled: boolean) {
     if (enabled && !await confirmAsk(
-      "Turn on the local network connection? Paired devices with a security key can then reach Jarvis directly on this Wi-Fi " +
+      `Turn on the local network connection? Paired devices with a security key can then reach ${BRAND.assistant} directly on this Wi-Fi ` +
       "(encrypted, every request signed). Windows may ask to allow Python on private networks.", { title: "Local network connection", action: "Turn on" })) return;
     setBusy(true);
     try {
@@ -874,7 +875,7 @@ export default function Devices({ client }: { client: JarvisClient }) {
             {data && <span className="dev-count">{data.devices.length} paired {data.devices.length === 1 ? "device" : "devices"}</span>}
           </div>
           <p className="dev-caption">
-            Phones and tablets paired with Jarvis. Each one can do only what you allow here; new abilities start off.
+            Phones and tablets paired with {BRAND.assistant}. Each one can do only what you allow here; new abilities start off.
             {data && ` Up to ${data.max} devices.`}
           </p>
         </div>

@@ -4,6 +4,7 @@ import type { DeepBrainStatus, ModelInfo } from "../types";
 import { confirmAsk } from "../ui/ask";
 import BrainProfiles from "./BrainProfiles";
 import ModelChoice from "./ModelChoice";
+import { BRAND } from "../branding";
 
 /** The AI Hub's "Brains" tab (2026-12-02: the separate Models page was folded into the AI Hub; its hardware advice and
  *  install button were replaced by the Hub's recommendations and downloads). Which model Jarvis uses every day, the
@@ -73,7 +74,7 @@ export default function Models({ client }: { client: JarvisClient }) {
         {!models ? <p className="muted">Loading…</p> : models.error ? <p className="error">{models.error}</p> : (
           <>
             {models.free_vram_mb != null && <p className="muted small">{(models.free_vram_mb / 1024).toFixed(1)} GB video memory free</p>}
-            {models.loaded.length === 0 ? <p className="muted">No model is loaded. Jarvis loads one when it needs it.</p> : (
+            {models.loaded.length === 0 ? <p className="muted">No model is loaded. {BRAND.assistant} loads one when it needs it.</p> : (
               <ul className="plain-list">
                 {models.loaded.map((model) => (
                   <li key={model.name} className="note-row">
@@ -102,7 +103,7 @@ export default function Models({ client }: { client: JarvisClient }) {
                   <p>{provider.label} <span className="muted small">{provider.kind === "local" ? "on this PC" : "cloud"}</span></p>
                   <span className="muted small">{provider.models.map((model) => model.label).join(" · ")}</span>
                   {provider.note && <p className="muted small">{provider.note}</p>}
-                  {provider.chat_only && <p className="muted small">Chat only: Jarvis won't give it tools.</p>}
+                  {provider.chat_only && <p className="muted small">Chat only: {BRAND.assistant} won't give it tools.</p>}
                 </div>
                 <span className={provider.ready ? "state working" : "state"}>
                   {provider.active ? "in use" : provider.ready ? "ready" : provider.kind === "local" ? "not set up" : "no key"}

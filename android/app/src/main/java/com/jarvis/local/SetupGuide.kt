@@ -4,43 +4,43 @@ internal object SetupGuide {
     enum class Step(val title: String, val explanation: String, val optional: Boolean = false) {
         PC_ADDRESS(
             "Your PC's address",
-            "The address of the PC running Jarvis, for example its Tailscale name. Find it in Jarvis Desktop under Devices.",
+            "The address of the PC running ${Branding.ASSISTANT}, for example its Tailscale name. Find it in ${Branding.DESKTOP_APP} under Devices.",
         ),
         WELCOME(
             "Set up this phone",
-            "This guide walks you through the permissions Jarvis uses on this phone. You can change your choices later in Android settings.",
+            "This guide walks you through the permissions ${Branding.ASSISTANT} uses on this phone. You can change your choices later in Android settings.",
         ),
         MICROPHONE(
             "Microphone",
-            "Jarvis needs the microphone to hear “Hey Jarvis” and let you talk to it. Audio is processed on this phone and your PC. You can change microphone access later in Android settings.",
+            "${Branding.ASSISTANT} needs the microphone to hear “${Branding.WAKE_PHRASE}” and let you talk to it. Audio is processed on this phone and your PC. You can change microphone access later in Android settings.",
         ),
         NOTIFICATIONS(
             "Show notifications",
-            "Notifications let Jarvis show its listening card, calls from your PC, and alerts. You can change notification access later in Android settings.",
+            "Notifications let ${Branding.ASSISTANT} show its listening card, calls from your PC, and alerts. You can change notification access later in Android settings.",
         ),
         PHONE_NOTIFICATIONS_TO_PC(
             "Phone notifications on your PC",
-            "This access lets Jarvis Desktop show this phone’s notifications. One-time codes and bank alerts are hidden by default, and Jarvis stores none of your notifications. You can change this access later in Android settings.",
+            "This access lets ${Branding.DESKTOP_APP} show this phone’s notifications. One-time codes and bank alerts are hidden by default, and ${Branding.ASSISTANT} stores none of your notifications. You can change this access later in Android settings.",
             optional = true,
         ),
         PHONE_CONTROL(
             "Phone control",
-            "Android accessibility access lets Jarvis open apps, tap, and type for you. It also lets your PC control a mirrored screen when you allow it. Turn this on only if you want it, and change it any time in Android settings.",
+            "Android accessibility access lets ${Branding.ASSISTANT} open apps, tap, and type for you. It also lets your PC control a mirrored screen when you allow it. Turn this on only if you want it, and change it any time in Android settings.",
             optional = true,
         ),
         OVERLAY(
             "Display over other apps",
-            "This access lets Jarvis show its card over other apps when you say “Hey Jarvis”. You can change it later in Android settings.",
+            "This access lets ${Branding.ASSISTANT} show its card over other apps when you say “${Branding.WAKE_PHRASE}”. You can change it later in Android settings.",
             optional = true,
         ),
         BACKGROUND(
             "Run in the background",
-            "Some phones stop background apps to save battery. Allowing Jarvis to run in the background keeps the wake word and the PC connection working. You can change this later in Android settings.",
+            "Some phones stop background apps to save battery. Allowing ${Branding.ASSISTANT} to run in the background keeps the wake word and the PC connection working. You can change this later in Android settings.",
             optional = true,
         ),
         DONE(
             "Setup complete",
-            "You can return to This phone to review the permissions Jarvis uses. You can change your choices later in Android settings.",
+            "You can return to This phone to review the permissions ${Branding.ASSISTANT} uses. You can change your choices later in Android settings.",
         ),
     }
 

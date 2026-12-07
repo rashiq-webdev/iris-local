@@ -18,13 +18,14 @@ The rule: a library comes in when it fills a hole; nothing that works is rewritt
 ## Tokens
 
 Colours (each theme defines all of them): `--bg`, `--panel`, `--panel-2`, `--line`, `--text`, `--muted`, `--accent`,
-`--accent-ink`, `--ok`, `--warn`, `--danger`. Shape: `--radius` (cards 12 px), controls 8 px. Type: Segoe UI Variable,
-15 px base, 1.45 line height; scale 0.82 / 1 / 1.15 / 1.6 rem. Spacing in 0.25 rem steps. Motion: `--motion` (150 ms),
+`--accent-ink`, `--ok`, `--warn`, `--danger`. Shape: `--radius` (cards 12 px), controls 8 px. Type: Inter (bundled, SIL Open Font License;
+fallbacks Segoe UI Variable and Segoe UI), 15 px base, 1.45 line height; scale 0.82 / 1 / 1.15 / 1.6 rem. Spacing in 0.25 rem steps. Motion: `--motion` (150 ms),
 0 when reduced.
 
-Themes: **System** (follows Windows light/dark, the default), **Light**, **Dark**, **AMOLED** (true black for OLED
-screens), and later an optional **Cinematic** Jarvis theme. The choice is stored per user on this PC
-(`localStorage`, a convenience only: the app renders correctly without it). Body text meets WCAG AA in each theme.
+Themes: **Dark** (the default, `desktop/src/theme.ts`), **Same as Windows** (follows Windows light/dark), **Light**,
+**AMOLED black** (true black for OLED screens), and later an optional **Cinematic** Jarvis theme. The choice is stored per user on this PC
+(`localStorage`, a convenience only: the app renders correctly without it). Body text meets WCAG AA; four small-text tokens of the Light theme (faint, accent, ok, warn) do not yet
+(measured in `docs/branding/DESIGN_SYSTEM.md` section 3; fix planned in P2c).
 
 ## Components
 

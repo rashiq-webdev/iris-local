@@ -1,0 +1,249 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "inst.install-windows",
+      "title": {"en": "Install on Windows"},
+      "category": "install-update",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "setup",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "A per-user installer that needs no administrator. No public release has been published yet.",
+          "body": "{product} for Windows uses a per-user installer and does not need administrator access. At the time of writing no public release has been published; builds will be on the project's GitHub Releases page once the first beta is out. The installer is not code-signed yet, so Windows SmartScreen will probably say Windows protected your PC and name an unknown publisher. Choose More info, then Run anyway, only if you got the file from the official release and its SHA-256 matches the published checksum list. A clean-PC install, reinstall and upgrade have not been tested yet, and only one development PC has been used.",
+          "steps": [
+            "Download the installer only from the official release page.",
+            "Compare its SHA-256 with the published checksum list.",
+            "Run it, then choose Set up {legacy} on this PC.",
+            "Open the AI Hub and install a model."
+          ]
+        }
+      },
+      "keywords": ["install", "installer", "windows", "setup exe", "smartscreen", "unsigned", "download app", "administrator", "sha256", "requirements"],
+      "related_questions": ["How do I install it on Windows?", "Windows protected your PC warning", "Do I need administrator rights?"],
+      "related": ["gs.first-steps", "inst.install-android", "inst.check-for-updates"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.install-android",
+      "title": {"en": "Install the Android app"},
+      "category": "install-update",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "paired_devices",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "The Android app needs Android 8 or later and pairs with the Windows app. There is no store listing.",
+          "body": "The companion app runs on Android 8 or later and has been tested on one Android 16 phone plus an emulator; other versions and makers are untested. It is not on Google Play. A release-signed build cannot be installed over a debug-signed build: uninstall the debug build first. There is no automatic updater for the app. No public release has been published yet.",
+          "steps": [
+            "Get the app only from the official release page.",
+            "Install it and open it.",
+            "Pair it from My devices on the PC."
+          ]
+        }
+      },
+      "keywords": ["android install", "apk", "google play", "android version", "install phone app", "sideload", "android 8"],
+      "related_questions": ["Is the app on Google Play?", "Which Android versions work?"],
+      "related": ["con.pair-phone", "inst.install-windows"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.check-for-updates",
+      "title": {"en": "How do I update?"},
+      "category": "install-update",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "updates",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Press Check for updates in Settings, About. There is no automatic updater.",
+          "body": "Check for updates asks the project's release page for the latest version and tells you if a newer one exists. Only the numbers and release information are requested, with a generic client name. There is no signed automatic updater on Windows or Android, so you download and install a new version yourself, from the official release only, after checking its checksum.",
+          "steps": [
+            "Open Settings, About.",
+            "Choose Check for updates.",
+            "If a newer version exists, download it from the official release page and verify the checksum."
+          ]
+        }
+      },
+      "keywords": ["update", "upgrade", "new version", "check for updates", "latest version", "auto update", "version"],
+      "related_questions": ["How do I update the app?", "Does it update automatically?"],
+      "related": ["inst.update-failure", "inst.install-windows"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "about"}, "label": {"en": "Open About"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.update-failure",
+      "title": {"en": "The update failed"},
+      "category": "install-update",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "updates",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Check your internet, then try again. If a checksum or signature check failed, do not install the file by hand.",
+          "body": "An update check can fail because the device is offline or the release page did not answer in time; try again later. A checksum or signature mismatch is different: the file does not match what was published, so it must not be installed. Delete it and download it again from the official release. If it fails again, report it instead of working around the check.",
+          "steps": [
+            "Check that the PC is online and try again.",
+            "If the file was rejected for its checksum, delete it and download it again.",
+            "Never turn off a security check to make an update work."
+          ]
+        }
+      },
+      "keywords": ["update failed", "update error", "checksum", "sha256 mismatch", "signature", "cannot update", "download rejected", "corrupt download"],
+      "related_questions": ["Why did the update fail?", "The checksum does not match"],
+      "related": ["inst.check-for-updates", "con.network-timeout"],
+      "troubleshooting": [],
+      "flow_id": "update_failure",
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "about"}, "label": {"en": "Open About"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.app-wont-start",
+      "title": {"en": "The app does not start"},
+      "category": "install-update",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "setup",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Restart the PC, check that setup finished and the engine runs, then make a diagnostics bundle if it still fails.",
+          "body": "The app starts in the tray after sign-in, so the emergency shortcut works at once. If it does not appear, check the tray first. A failed start can come from unfinished setup, the engine not running, or a corrupted install. Logs are kept in the data folder inside %LOCALAPPDATA%\\OpenJarvisLocal. The diagnostics command creates a zip with versions, hardware, settings with secrets removed and the end of each log; it never includes conversations, voice recordings, screenshots or device keys.",
+          "steps": [
+            "Look for the app in the tray.",
+            "Restart the PC and open the app again.",
+            "If the app opens, check that it offers no unfinished setup.",
+            "Make a diagnostics bundle and attach it to a bug report."
+          ]
+        }
+      },
+      "keywords": ["will not start", "does not open", "startup failure", "crash", "app closes", "tray", "launch", "blank window", "cannot open app", "logs"],
+      "related_questions": ["The app does not open", "The app crashes on start"],
+      "related": ["tr.general", "ai.engine-unavailable"],
+      "troubleshooting": [],
+      "flow_id": "app_startup_failure",
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.what-happened-to-jarvis",
+      "title": {"en": "What happened to {legacy}?", "ta": "{legacy}-க்கு என்ன ஆனது?"},
+      "category": "install-update",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "branding_migration",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "{product} is the new name of {legacy} 2.0. It is the same project and the same app, and the rename is being rolled out.",
+          "body": "{legacy} was a working name. {product} is the new product name and {assistant} the assistant's name. Your data and the way the app works do not change because of a name. While the rename is rolled out, some screens, menus, folder names and the wake phrase can still say {legacy}. The wake phrase that works today is Hey {legacy}; Hey {assistant} is planned and not available yet.",
+          "steps": [
+            "Keep using the app as before.",
+            "Say Hey {legacy} to wake it until a new phrase is announced."
+          ]
+        },
+        "ta": {
+          "summary": "{product} என்பது {legacy} 2.0-இன் புதிய பெயர். அதே திட்டம், அதே செயலி; பெயர் மாற்றம் படிப்படியாக வருகிறது.",
+          "body": "{legacy} ஒரு தற்காலிகப் பெயர். {product} புதிய பொருள் பெயர்; {assistant} உதவியாளரின் பெயர். பெயரால் உங்கள் தரவோ செயலி செயல்படும் விதமோ மாறாது. பெயர் மாற்றம் வெளிவரும்வரை சில திரைகள், மெனுக்கள், கோப்புறைப் பெயர்கள், எழுப்பும் சொல் ஆகியவற்றில் இன்னும் {legacy} என்று இருக்கலாம். இன்று வேலை செய்யும் எழுப்பும் சொல் 'Hey {legacy}'; 'Hey {assistant}' திட்டத்தில் உள்ளது, இன்னும் கிடைக்கவில்லை.",
+          "steps": [
+            "முன்போலவே செயலியைப் பயன்படுத்துங்கள்.",
+            "புதிய சொல் அறிவிக்கப்படும்வரை 'Hey {legacy}' என்று சொல்லி எழுப்புங்கள்."
+          ]
+        }
+      },
+      "keywords": ["jarvis", "iris", "rename", "renamed", "new name", "what happened", "rebrand", "same app", "name change"],
+      "keywords_ta": ["பெயர்", "மாற்றம்", "என்ன ஆனது"],
+      "related_questions": ["What happened to Jarvis?", "Why is it called IRIS now?", "Is IRIS the same as Jarvis?"],
+      "related": ["inst.migrate-to-iris", "voice.hey-iris", "gs.what-is-iris"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.migrate-to-iris",
+      "title": {"en": "How do I migrate to {product}?", "ta": "{product}-க்கு எப்படி மாறுவது?"},
+      "category": "install-update",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "branding_migration",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "There is nothing to migrate today. No migration tool exists, and your data, settings and paired devices stay as they are.",
+          "body": "{product} is the same app as {legacy} 2.0 under a new name, so there is no separate program to move to and no migration step to run. Your data folder keeps its current name and your settings, memory and paired devices are not touched by the rename. If a future build changes something that needs action from you, its release notes will say so and this article will be updated. If you want a safety copy first, copy the data folder yourself.",
+          "steps": [
+            "Keep using the app. Nothing needs to be moved or renamed.",
+            "Read the release notes of any new build before you install it."
+          ]
+        },
+        "ta": {
+          "summary": "இன்று மாற்றுவதற்கு எதுவும் இல்லை. இடம்பெயர்வுக் கருவி இல்லை; உங்கள் தரவு, அமைப்புகள், இணைக்கப்பட்ட சாதனங்கள் அப்படியே இருக்கும்.",
+          "body": "{product} என்பது {legacy} 2.0-இன் புதிய பெயரில் உள்ள அதே செயலி; எனவே மாற வேறு நிரல் இல்லை, இயக்க வேண்டிய இடம்பெயர்வுப் படியும் இல்லை. உங்கள் தரவுக் கோப்புறை தன் தற்போதைய பெயரிலேயே இருக்கும்; அமைப்புகள், நினைவகம், இணைக்கப்பட்ட சாதனங்கள் பெயர் மாற்றத்தால் பாதிக்கப்படாது. எதிர்கால வெளியீடு உங்கள் செயல்பாடு தேவைப்படும் மாற்றம் செய்தால், அதன் release notes-இல் சொல்லப்படும்; இந்தக் கட்டுரையும் புதுப்பிக்கப்படும். முன்னெச்சரிக்கையாக நகல் வேண்டுமானால் தரவுக் கோப்புறையை நீங்களே நகலெடுங்கள்.",
+          "steps": [
+            "செயலியைத் தொடர்ந்து பயன்படுத்துங்கள். எதையும் நகர்த்தவோ பெயர் மாற்றவோ வேண்டாம்.",
+            "புதிய வெளியீட்டை நிறுவும் முன் அதன் release notes-ஐப் படியுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["migrate", "migration", "move to iris", "upgrade to iris", "switch", "transfer settings", "keep my data", "rename"],
+      "keywords_ta": ["மாறுவது", "இடம்பெயர்வு", "தரவு"],
+      "related_questions": ["How do I migrate to IRIS?", "Will I lose my data after the rename?", "Do I need to reinstall?"],
+      "related": ["inst.what-happened-to-jarvis", "sec.where-data-lives"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "inst.uninstall",
+      "title": {"en": "Uninstall and remove your data"},
+      "category": "install-update",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "setup",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Run the uninstall script as a dry run first, then with the apply option. Removing data is a separate option and backs up first.",
+          "body": "The uninstall script shows what it would do when run without options. With the apply option it uninstalls. Adding the remove-data option also deletes the data folder, but it copies the folder to Documents first unless you add the no-backup option. You can also delete the data folder yourself. Source backups are kept in a backups folder inside it, and files that were overwritten are copied to a file-backups folder first. Clean uninstall and reinstall have not been tested on another PC yet.",
+          "steps": [
+            "Run the uninstall script once without options to see the plan.",
+            "Run it again with the apply option.",
+            "Add the remove-data option only if you also want your data gone."
+          ]
+        }
+      },
+      "keywords": ["uninstall", "remove", "delete app", "remove data", "clean up", "delete everything", "backup", "erase"],
+      "related_questions": ["How do I uninstall?", "How do I delete all my data?"],
+      "related": ["sec.where-data-lives", "inst.install-windows"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

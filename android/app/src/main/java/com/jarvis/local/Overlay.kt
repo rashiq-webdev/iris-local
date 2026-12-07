@@ -178,7 +178,7 @@ class Overlay(
         orb = CoreView(context)  // the Jarvis core, as in the app
         header.addView(orb, LinearLayout.LayoutParams(dp(22f), dp(22f)))
         header.addView(TextView(context).apply {
-            text = "Jarvis"; setTextColor(TEXT_MUTED); textSize = 14f; typeface = font(R.font.inter_semibold)
+            text = Branding.ASSISTANT; setTextColor(TEXT_MUTED); textSize = 14f; typeface = font(R.font.inter_semibold)
             setPadding(dp(10f), 0, dp(10f), 0)
         })
         bars = WaveBars(context)
@@ -214,7 +214,7 @@ class Overlay(
             }
         }
         approvalBox.addView(TextView(context).apply {
-            text = "Jarvis needs your OK"; setTextColor(AMBER); textSize = 13f; typeface = font(R.font.inter_semibold)
+            text = "${Branding.ASSISTANT} needs your OK"; setTextColor(AMBER); textSize = 13f; typeface = font(R.font.inter_semibold)
         })
         approvalText = TextView(context).apply {
             setTextColor(TEXT); textSize = 15f; setPadding(0, dp(6f), 0, dp(10f)); typeface = font(R.font.inter_regular)

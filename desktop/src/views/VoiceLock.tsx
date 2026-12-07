@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { JarvisClient } from "../api";
 import { Recorder } from "../audio";
 import { confirmAsk } from "../ui/ask";
+import { BRAND } from "../branding";
 
 // The same phrases as the HUD's voice teaching (English and Tamil, like real requests).
 const PHRASES = [
@@ -63,7 +64,7 @@ export default function VoiceLock({ client }: { client: JarvisClient }) {
       } else {
         setStatus(await client.voiceSave());
         setStep(null);
-        setNote("This PC now knows your voice. Voice requests from Jarvis Desktop are checked against it.");
+        setNote(`This PC now knows your voice. Voice requests from ${BRAND.desktopApp} are checked against it.`);
       }
     } catch (error) {
       setNote(`${error instanceof Error ? error.message : String(error)} Try that phrase again.`);
@@ -84,7 +85,7 @@ export default function VoiceLock({ client }: { client: JarvisClient }) {
       <h2>Voice lock</h2>
       <p className="muted small">
         Only your voice gets answered. Your phone and the call page use the voiceprint taught there; teach this PC's
-        microphone separately so Jarvis Desktop recognises you too.
+        microphone separately so {BRAND.desktopApp} recognises you too.
       </p>
       {status && (
         <dl className="facts">
@@ -115,7 +116,7 @@ export default function VoiceLock({ client }: { client: JarvisClient }) {
             )
           )}
           {status?.desktop && (
-            <button onClick={async () => await confirmAsk("Forget this PC's voiceprint? Jarvis Desktop then uses the main one.", { title: "Voiceprint", action: "Forget", danger: true }) && void lock("reset_desktop", "This PC's voiceprint is forgotten.")}>
+            <button onClick={async () => await confirmAsk(`Forget this PC's voiceprint? ${BRAND.desktopApp} then uses the main one.`, { title: "Voiceprint", action: "Forget", danger: true }) && void lock("reset_desktop", "This PC's voiceprint is forgotten.")}>
               Forget this PC's voice
             </button>
           )}

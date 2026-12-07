@@ -1,0 +1,206 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "rd.control-pc-from-phone",
+      "title": {"en": "See and control your PC from your phone"},
+      "category": "remote-desktop",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "remote_desktop",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Pair the phone, allow screen viewing and input, then open Remote desktop in the Android app.",
+          "body": "Remote desktop shows your PC screen on the phone and lets you tap, scroll and type. The phone needs the screen-view permission, and the input permission to control. Measured on one Android 16 phone, USB-powered, over home Wi-Fi: about 30 frames per second at the 30 fps profiles and 32 at the 1080p High profile with the standard engine. 60 fps is not claimed. Lock screen, UAC prompts, sleep, a second monitor and end-to-end delay have not been tested.",
+          "steps": [
+            "Pair the phone (see the pairing article).",
+            "In My devices allow screen view and input for the phone.",
+            "In the Android app open Remote desktop and choose a quality profile.",
+            "Press Ctrl+Alt+Shift+J on the PC at any time to stop everything."
+          ]
+        }
+      },
+      "keywords": ["remote desktop", "control pc", "see my pc", "phone screen", "trackpad", "keyboard", "view screen", "remote control", "fps"],
+      "related_questions": ["How do I control my PC from my phone?", "How smooth is remote desktop?"],
+      "related": ["rd.cannot-see-computer", "rd.lag", "rd.privacy-mode", "con.device-permissions"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "android.open_feature", "params": {"feature": "remote_desktop"}, "label": {"en": "Open Remote desktop (phone)"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "rd.cannot-see-computer",
+      "title": {"en": "I cannot see my computer on my phone", "ta": "என் கணினியை தொலைபேசியில் பார்க்க முடியவில்லை"},
+      "category": "remote-desktop",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "remote_desktop",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Check the pairing, that the PC is awake and reachable, and the screen-view permission. Privacy Mode darkens the PC itself, not the remote view.",
+          "body": "If the phone shows nothing, the cause is usually one of these: the phone is not paired or was revoked, the PC is asleep or {product} is closed, there is no private route between them, or the phone does not have the screen-view permission. The Android app shows a feature as needing the PC, a grant or a permission when that is the cause. A blank picture on the remote view is a different problem: see the blank display article.",
+          "steps": [
+            "Check the phone is paired and the PC is on and awake.",
+            "Open My devices on the PC and check the phone's screen-view permission is on.",
+            "Reopen Remote desktop in the Android app.",
+            "If you get a blank picture rather than an error, read the blank display article."
+          ]
+        },
+        "ta": {
+          "summary": "இணைப்பு, கணினி விழித்திருந்து அடையக்கூடியதாக உள்ளதா, திரை பார்க்கும் அனுமதி ஆகியவற்றைச் சரிபாருங்கள். Privacy Mode கணினியின் திரையையே இருட்டாக்கும், ரிமோட் காட்சியை அல்ல.",
+          "body": "தொலைபேசியில் எதுவும் தெரியவில்லை என்றால் பொதுவாகக் காரணம்: தொலைபேசி இணைக்கப்படவில்லை அல்லது நீக்கப்பட்டுவிட்டது, கணினி தூங்குகிறது அல்லது {product} மூடியிருக்கிறது, இரண்டுக்கும் இடையே தனிப்பட்ட வழி இல்லை, அல்லது தொலைபேசிக்குத் திரை பார்க்கும் அனுமதி இல்லை. காரணம் இதுவாக இருந்தால் Android செயலி அந்த அம்சத்தை 'PC தேவை', 'அனுமதி தேவை' என்று காட்டும். ரிமோட் காட்சியில் வெறும் வெற்றுப் படம் தெரிந்தால் அது வேறு பிரச்சினை: 'blank display' கட்டுரையைப் பாருங்கள்.",
+          "steps": [
+            "தொலைபேசி இணைக்கப்பட்டுள்ளதா, கணினி இயங்கி விழித்திருக்கிறதா என்று பாருங்கள்.",
+            "கணினியில் My devices-இல் தொலைபேசிக்குத் திரை பார்க்கும் அனுமதி இயக்கத்தில் உள்ளதா என்று பாருங்கள்.",
+            "Android செயலியில் Remote desktop-ஐ மீண்டும் திறக்கவும்.",
+            "பிழை அல்ல, வெற்றுப் படம்தான் தெரிகிறது என்றால் 'blank display' கட்டுரையைப் படியுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["cannot see computer", "cannot see my pc", "nothing on screen", "no screen", "remote desktop not showing", "pc not visible", "cant see", "black"],
+      "keywords_ta": ["கணினியைப் பார்க்க", "திரை தெரியவில்லை", "ரிமோட்"],
+      "related_questions": ["I cannot see my computer", "Remote desktop shows nothing", "My PC screen does not appear on my phone"],
+      "related": ["con.phone-cannot-connect", "rd.blank-display", "rd.control-pc-from-phone"],
+      "troubleshooting": [],
+      "flow_id": "pc_disconnected",
+      "nav_actions": [
+        {"action": "android.open_feature", "params": {"feature": "remote_desktop"}, "label": {"en": "Open Remote desktop (phone)", "ta": "Remote desktop (தொலைபேசி)"}},
+        {"action": "desktop.open_devices", "params": {"tab": "devices"}, "label": {"en": "Open My devices", "ta": "My devices-ஐத் திற"}}
+      ],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "rd.lag",
+      "title": {"en": "Remote desktop is slow or laggy"},
+      "category": "remote-desktop",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "remote_desktop",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Use a lower quality profile, a better link, and give the PC memory. Measured numbers are from one phone only.",
+          "body": "Lag comes from the link, the PC's load, or the video engine. Measured on one Android 16 phone, USB-powered, on home Wi-Fi, single runs: the standard (Python) engine reached about 32 fps at 1080p High and 44 at 720p Smooth; the experimental Rust engine about 55 at both, with a lower round trip at the 60 fps profiles but about twice the bandwidth. Input-to-pixel delay was about 270 ms for both engines at the Balanced profile. Other routes were not measured on the phone. A large AI model and remote desktop compete for the graphics card.",
+          "steps": [
+            "Move closer to the router, or use the same Wi-Fi as the PC.",
+            "Choose a lower quality profile in the remote view.",
+            "Close big programs on the PC.",
+            "If you tried the experimental native video engine, switch back to Python in Settings."
+          ]
+        }
+      },
+      "keywords": ["lag", "laggy", "slow remote desktop", "delay", "stutter", "fps", "latency", "choppy", "low quality", "quality profile"],
+      "related_questions": ["Remote desktop is laggy", "How can I make remote desktop faster?"],
+      "related": ["rd.video-engine", "ai.slow-computer", "con.network-timeout"],
+      "troubleshooting": [],
+      "flow_id": "remote_lag",
+      "nav_actions": [{"action": "android.open_feature", "params": {"feature": "remote_desktop"}, "label": {"en": "Open Remote desktop (phone)"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "rd.blank-display",
+      "title": {"en": "The remote display is blank or the PC screen is dark", "ta": "ரிமோட் திரை வெறுமையாக உள்ளது அல்லது கணினித் திரை இருட்டாக உள்ளது"},
+      "category": "remote-desktop",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "privacy_mode",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "If Privacy Mode is on, the PC's own screens go dark on purpose. Turning it off or pressing Win+P at the PC brings them back.",
+          "body": "Privacy Mode makes every screen of the PC dark (including the {product} window) while a paired phone works on a virtual monitor; the PC's speakers are muted too. Turning it off locks Windows. Win+P or signing in at the PC brings the screens back at any time. If Privacy Mode is off and the remote picture is blank, the video stream may have failed; reconnect, and if you use the experimental native video engine switch back to Python.",
+          "steps": [
+            "Check if Privacy Mode is on in My devices, Privacy and network.",
+            "At the PC, press Win+P or sign in to get the screens back.",
+            "If Privacy Mode is off, reconnect remote desktop.",
+            "If the picture is still blank, set the screen video engine to Python in Settings."
+          ]
+        },
+        "ta": {
+          "summary": "Privacy Mode இயக்கத்தில் இருந்தால் கணினியின் சொந்தத் திரைகள் வேண்டுமென்றே இருட்டாகும். அதை அணைத்தால் அல்லது கணினியில் Win+P அழுத்தினால் திரைகள் திரும்பும்.",
+          "body": "ஜோடியாக்கப்பட்ட தொலைபேசி மெய்நிகர் மானிட்டரில் வேலை செய்யும்போது Privacy Mode கணினியின் எல்லாத் திரைகளையும் ({product} சாளரம் உட்பட) இருட்டாக்கும்; கணினியின் ஒலிபெருக்கிகளும் ஒலியடக்கப்படும். அணைத்தால் Windows பூட்டப்படும். கணினியில் Win+P அழுத்தினால் அல்லது உள்நுழைந்தால் திரைகள் எப்போது வேண்டுமானாலும் திரும்பும். Privacy Mode அணைந்திருந்து ரிமோட் படம் வெறுமையாக இருந்தால், வீடியோ ஓட்டம் தோல்வியடைந்திருக்கலாம்; மீண்டும் இணையுங்கள்.",
+          "steps": [
+            "My devices > Privacy தாவலில் Privacy Mode இயக்கத்தில் உள்ளதா என்று பாருங்கள்.",
+            "கணினியில் Win+P அழுத்துங்கள் அல்லது உள்நுழையுங்கள்.",
+            "Privacy Mode அணைந்திருந்தால் ரிமோட் டெஸ்க்டாப்பை மீண்டும் இணையுங்கள்.",
+            "இன்னும் வெறுமையாக இருந்தால் Settings-இல் screen video engine-ஐ Python-க்கு மாற்றுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["blank display", "blank screen", "black screen", "dark screen", "screen off", "privacy mode", "no picture", "monitor dark", "win+p"],
+      "keywords_ta": ["வெறுமை", "இருட்டு", "திரை"],
+      "related_questions": ["Why is my PC screen black?", "The remote display is blank", "Why did my monitor go dark?"],
+      "related": ["rd.privacy-mode", "rd.video-engine", "rd.cannot-see-computer"],
+      "troubleshooting": [],
+      "flow_id": "blank_remote_display",
+      "nav_actions": [{"action": "desktop.open_devices", "params": {"tab": "privacy"}, "label": {"en": "Open Privacy and network", "ta": "Privacy-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "rd.privacy-mode",
+      "title": {"en": "Privacy Mode: hide your PC screen while you work remotely"},
+      "category": "remote-desktop",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "privacy_mode",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Privacy Mode darkens the PC's screens and mutes its speakers while a paired phone works. It needs a virtual display driver you install yourself.",
+          "body": "When it is on, every screen of the PC goes dark, including the {product} window; only the virtual monitor stays, for the paired phone. The PC speakers are muted, and turning it off locks Windows. Win+P or signing in at the PC brings the screens back at any time. It needs a signed virtual display driver that you install yourself. It was verified on one PC with one screen setup; several monitors are not hardware verified, and unsupported setups say so.",
+          "steps": [
+            "Open My devices and the Privacy and network tab.",
+            "If it is not available, the screen explains what is missing; the driver is one you install yourself.",
+            "Turn Privacy Mode on and confirm the warning."
+          ]
+        }
+      },
+      "keywords": ["privacy mode", "hide screen", "dark screen", "virtual display", "mute speakers", "lock pc", "onlookers", "screen privacy"],
+      "related_questions": ["What is Privacy Mode?", "How do I hide my screen when remote?"],
+      "related": ["rd.blank-display", "rd.control-pc-from-phone", "sec.emergency-stop"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_devices", "params": {"tab": "privacy"}, "label": {"en": "Open Privacy and network"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "rd.video-engine",
+      "title": {"en": "Video engines: standard Python or experimental native"},
+      "category": "remote-desktop",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "native_engines",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "The standard Python engine is the default. The native Rust engine is an experimental opt-in with a Python fallback.",
+          "body": "Settings, General has a Screen video engine card. Python is the default; the Rust engine is opt-in and not the default. If the native engine crashes, hangs or sends bad data mid-stream, {product} falls back to Python once and shows the reason; after three failures in ten minutes it stops trying. It uses Intel Quick Sync for the hardware encoder in the tests; no NVIDIA encoder was built. It was measured on one PC and one phone only. Audio also has an experimental native option that is off by default and only covers PC sound.",
+          "steps": [
+            "Open Settings, General, and find Screen video engine.",
+            "Choose Python to return to the standard engine.",
+            "Reconnect remote desktop."
+          ]
+        }
+      },
+      "keywords": ["video engine", "rust", "native", "python engine", "quick sync", "experimental", "fallback", "stream failed", "video failure"],
+      "related_questions": ["What is the native video engine?", "The video stream failed"],
+      "related": ["rd.lag", "rd.blank-display"],
+      "troubleshooting": [],
+      "flow_id": "video_engine_failure",
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "general"}, "label": {"en": "Open Settings, General"}}],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

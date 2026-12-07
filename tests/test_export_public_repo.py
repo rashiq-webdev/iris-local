@@ -22,7 +22,7 @@ class UpdatePublicRepoTests(unittest.TestCase):
         self.git("init", "-q", "-b", "main")
         self.git("config", "user.name", "Public Test")
         self.git("config", "user.email", "public-test@example.com")
-        self.git("remote", "add", "origin", "https://github.com/rashiq-webdev/jarvis.git")
+        self.git("remote", "add", "origin", "https://github.com/rashiq-webdev/iris-local.git")
         (self.clone / "old.txt").write_text("old\n", encoding="utf-8")
         (self.clone / "stale.txt").write_text("stale\n", encoding="utf-8")
         self.git("add", "-A")

@@ -10,6 +10,8 @@ import subprocess
 import winsound
 from xml.sax.saxutils import escape
 
+from jarvis_core.branding import ASSISTANT_NAME
+
 APP_ID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe"
 SCRIPT = r"""
 $ErrorActionPreference = 'Stop'
@@ -41,4 +43,4 @@ def toast(title, message):
 if __name__ == "__main__":
     import sys
 
-    print("delivered" if toast("Jarvis", " ".join(sys.argv[1:]) or "Notification test") else "fallback beep")
+    print("delivered" if toast(ASSISTANT_NAME, " ".join(sys.argv[1:]) or "Notification test") else "fallback beep")

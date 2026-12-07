@@ -1,5 +1,6 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
 import com.jarvis.local.ShareUpload
 import com.jarvis.local.companion.ui.ConnectActions.NetFacts
 import com.jarvis.local.companion.ui.ConnectActions.Outcome
@@ -120,7 +121,7 @@ class ConnectActionsTest {
     @Test fun allowedMixesPcGrantsAndPhoneStates() {
         val phone = ConnectActions.PhoneStates(overlay = true, mic = false, notifications = true, notificationAccess = false)
         val r = ConnectActions.describeAllowed(phone, Outcome.Ok("{}"), Outcome.Failed("This device isn't allowed to: browse shared files."))
-        assertTrue(r.lines.contains("Talk to Jarvis: allowed by the PC"))
+        assertTrue(r.lines.contains("Talk to ${Branding.ASSISTANT}: allowed by the PC"))
         assertTrue(r.lines.any { it.startsWith("See shared files: This device isn't allowed") })
         assertTrue(r.lines.contains("Microphone: off")); assertTrue(r.lines.contains("Display over other apps: on"))
         assertTrue(r.lines.contains("Notification access: off"))

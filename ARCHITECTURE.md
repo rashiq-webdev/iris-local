@@ -28,7 +28,7 @@
 | `jarvis_core/tooling.py` | `ToolDef`, schema validation, risk assessment, OpenJarvis `BaseTool` adapter |
 | `jarvis_core/broker.py` | Mode × channel × risk decisions, trusted confirmers (MessageBox / typed YES) |
 | `jarvis_core/runtime.py` | Local engine, keyword tool routing, agent construction |
-| `jarvis_core/tools_*.py` | 81 structured tools (see CAPABILITIES.md) |
+| `jarvis_core/tools_*.py` | 120 structured tools, counted at runtime by `scripts/count_tools.py` on 2026-12-07 (see CAPABILITIES.md) |
 | `dashboard.py` | Assistant, System, Tasks, Memory, Security tabs; tray; global emergency hotkey |
 | `voice_call_server.py` + `voice_call.html` | Phone voice calls: Whisper STT → Jarvis → TTS, via `jarvis_core/speech.py` (Whisper large-v3-turbo on GPU, Kokoro English, MMS Tamil, old engines as fallback) |
 | `reminders.py`, `notify.py`, `personal_memory.py` | Standard-library scheduler, toasts, preference store |
@@ -43,7 +43,7 @@
   key), SSRF guard and injection scanner are reused. OpenJarvis's built-in `shell_exec`, `file_write` and
   `code_interpreter` are **not** exposed, because they bypass the argument-level policy (shell=True, broad paths).
 - **Tools are registered per request, not through `SKILL.md` discovery.** OpenJarvis instruction-only skills do
-  not execute code on their own, and loading 81 tool schemas into a 4k-context 9B model degrades tool choice.
+  not execute code on their own, and loading all 120 tool schemas into a 4k-context 9B model degrades tool choice.
   The router picks up to 18 relevant tools; `jarvis_status` is always present.
 - **One permission broker for all entry points.** Dashboard, terminal, JSON, voice and phone calls all call
   `run_request()` with a channel; the channel decides who may confirm.

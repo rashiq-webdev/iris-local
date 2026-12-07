@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JarvisClient } from "../api";
 import type { SecurityReport } from "../types";
 import Settings from "./Settings";
+import { BRAND } from "../branding";
 
 vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn().mockResolvedValue("2.0.0") }));
 vi.mock("@tauri-apps/plugin-autostart", () => ({
@@ -70,7 +71,7 @@ describe("Settings", () => {
   it("shows the desktop version, server build and licence in About", async () => {
     await renderSettings();
     fireEvent.click(screen.getByRole("tab", { name: "About" }));
-    expect(screen.getByRole("heading", { name: "About Jarvis" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: `About ${BRAND.product}` })).toBeTruthy();
     expect(await screen.findByText("2.0.0")).toBeTruthy();
     expect(await screen.findByText("abc123")).toBeTruthy();
     expect(screen.getByText(/Apache License 2\.0/)).toBeTruthy();

@@ -11,6 +11,7 @@ import subprocess
 import sys
 import time
 from jarvis_core import state
+from jarvis_core.branding import ASSISTANT_NAME
 from pathlib import Path
 from starlette.responses import JSONResponse
 from starlette.responses import Response
@@ -61,7 +62,7 @@ async def app_login(request):
             return JSONResponse({"error": "Signed device requests only."}, status_code=401)
         from starlette.responses import HTMLResponse
 
-        page = HTMLResponse('<!doctype html><meta charset="utf-8"><title>Jarvis</title>'
+        page = HTMLResponse('<!doctype html><meta charset="utf-8"><title>' + ASSISTANT_NAME + '</title>'
                             '<meta http-equiv="refresh" content="0;url=/?app=1"><a href="/?app=1">Continue</a>',
                             headers={"Cache-Control": "no-store"})
         return web.new_session_cookie(request, page, device["id"])

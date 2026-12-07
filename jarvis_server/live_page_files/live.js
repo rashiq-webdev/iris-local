@@ -106,7 +106,7 @@ function showMute(muted) {
 }
 
 const playback = document.getElementById("playback");
-const cantConnect = "Can't connect to Jarvis Live.";
+const cantConnect = "Can't connect to Iris Live.";
 let active = null;
 
 function showPhase(value) {
@@ -235,8 +235,8 @@ async function start() {
       cache: "no-store", signal: call.request.signal,
     });
     if (active !== call) return;
-    if (response.status === 503) return finish(call, "Jarvis Live is off");
-    if (response.status === 403) return finish(call, "Allow Jarvis Live calls from this phone in Jarvis Desktop");
+    if (response.status === 503) return finish(call, "Iris Live is off");
+    if (response.status === 403) return finish(call, "Allow Iris Live calls from this phone in Iris Desktop");
     if (!response.ok) throw new Error();
     const { url, token } = await response.json();
     if (active !== call) return;

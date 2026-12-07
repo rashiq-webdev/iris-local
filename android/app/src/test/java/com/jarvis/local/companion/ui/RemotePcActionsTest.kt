@@ -1,5 +1,6 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -23,7 +24,7 @@ class RemotePcActionsTest {
         val r = RemotePcCall.execute("k", RemotePcActionLogic.statusRequest(), { _, _ -> PcReply(200, statusJson) }, RemotePcActionLogic::parseStatus)
         val text = r.lines.joinToString("\n")
         assertTrue(text, "Battery: 82%, charging" in text && "CPU 13%" in text && "GPU RTX 4070: 5% load, 45 C" in text)
-        assertTrue("Jarvis is working: thinking." in text && "Claude Code: 1 working" in text && "Codex: 1 need you" in text)
+        assertTrue("${Branding.ASSISTANT} is working: thinking." in text && "Claude Code: 1 working" in text && "Codex: 1 need you" in text)
     }
 
     @Test fun statusLoadPending() {

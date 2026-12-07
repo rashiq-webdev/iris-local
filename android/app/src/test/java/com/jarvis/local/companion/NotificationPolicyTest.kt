@@ -1,5 +1,6 @@
 package com.jarvis.local.companion
 
+import com.jarvis.local.Branding
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -204,7 +205,7 @@ class NotificationPolicyTest {
         val rig = Rig(on)
         rig.store.ingest(listOf(ev("a", 1, category = EventCategory.SECURITY, priority = EventPriority.URGENT, title = "Login from 1.2.3.4", private = true)))
         rig.engine.run()
-        assertEquals("Jarvis", rig.sink.lock.single().title); assertFalse(rig.sink.lock.single().body.contains("1.2.3.4"))
+        assertEquals(Branding.ASSISTANT, rig.sink.lock.single().title); assertFalse(rig.sink.lock.single().body.contains("1.2.3.4"))
         assertTrue(rig.sink.posted.single().second.lockScreenGeneric)
     }
 

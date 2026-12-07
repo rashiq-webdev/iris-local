@@ -391,7 +391,7 @@ class MainActivity : Activity() {
                 startActivityForResult(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
                     .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                         android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask Jarvis"), SPEECH_REQUEST)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask ${Branding.ASSISTANT}"), SPEECH_REQUEST)
             } catch (_: Exception) {
                 android.widget.Toast.makeText(this@MainActivity, "Speech input isn't available on this phone.",
                     android.widget.Toast.LENGTH_LONG).show()
@@ -465,7 +465,7 @@ class MainActivity : Activity() {
 
         @android.webkit.JavascriptInterface
         fun openControlSettings() = runOnUiThread {
-            android.widget.Toast.makeText(this@MainActivity, "Find \"Jarvis phone control\" (under Installed or Downloaded apps) and turn it on.",
+            android.widget.Toast.makeText(this@MainActivity, "Find \"${Branding.ASSISTANT} phone control\" (under Installed or Downloaded apps) and turn it on.",
                 android.widget.Toast.LENGTH_LONG).show()
             startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS))
         }
@@ -558,7 +558,7 @@ class MainActivity : Activity() {
         if (!data.startsWith("jarvis-connect:")) return false
         val link = PairLink.parse(data)
         if (link == null) {
-            android.widget.Toast.makeText(this, "That isn't a valid Jarvis pairing code.",
+            android.widget.Toast.makeText(this, "That isn't a valid ${Branding.ASSISTANT} pairing code.",
                 android.widget.Toast.LENGTH_LONG).show()
             return true
         }
@@ -566,7 +566,7 @@ class MainActivity : Activity() {
         // against the address. Redemption is bound to the address configured now (the owner's own PC) and goes
         // only there; a link whose PC name is given twice is refused.
         if (uri.getQueryParameters("pc").size > 1) {
-            android.widget.Toast.makeText(this, "That isn't a valid Jarvis pairing code.", android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, "That isn't a valid ${Branding.ASSISTANT} pairing code.", android.widget.Toast.LENGTH_LONG).show()
             return true
         }
         val pc = Jarvis.base
@@ -579,9 +579,9 @@ class MainActivity : Activity() {
         val already = Jarvis.deviceKey(this) != null
         android.app.AlertDialog.Builder(this)
             .setTitle("Pair with $pc?")
-            .setMessage(if (already) "This phone is already paired with Jarvis. Pairing again gives it a new key; " +
-                "remove the old entry in Jarvis Desktop > My devices afterwards." else
-                "This phone gets its own key for Jarvis on that PC. Only pair with your own PC.")
+            .setMessage(if (already) "This phone is already paired with ${Branding.ASSISTANT}. Pairing again gives it a new key; " +
+                "remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards." else
+                "This phone gets its own key for ${Branding.ASSISTANT} on that PC. Only pair with your own PC.")
             .setPositiveButton("Pair") { _, _ -> go() }
             .setNegativeButton("Cancel", null)
             .show()
@@ -596,8 +596,8 @@ class MainActivity : Activity() {
             hint = "6-digit code"
         }
         android.app.AlertDialog.Builder(this)
-            .setTitle("Pair with Jarvis")
-            .setMessage("On the PC, open Jarvis > My devices > Pair a new device. Scan its QR code with the camera, " +
+            .setTitle("Pair with ${Branding.ASSISTANT}")
+            .setMessage("On the PC, open ${Branding.ASSISTANT} > My devices > Pair a new device. Scan its QR code with the camera, " +
                 "or enter the code here. You can also sign in with the PIN instead.\n\nPC address: $pc")
             .setView(field)
             .setPositiveButton("Pair") { _, _ ->
@@ -621,7 +621,7 @@ class MainActivity : Activity() {
         }
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("PC address")
-            .setMessage("Where Jarvis runs. Pair over your Tailscale address (https://<pc>.<tailnet>.ts.net): pairing " +
+            .setMessage("Where ${Branding.ASSISTANT} runs. Pair over your Tailscale address (https://<pc>.<tailnet>.ts.net): pairing " +
                 "is closed on the private VPN address.")
             .setView(field)
             .setPositiveButton("Save", null)  // set below, so a wrong address keeps the dialog open
@@ -916,7 +916,7 @@ private fun Activity.askPermissions() {
     val prefs = getSharedPreferences("jarvis", Activity.MODE_PRIVATE)
     if (!android.provider.Settings.canDrawOverlays(this) && !prefs.getBoolean("asked_overlay", false)) {
         prefs.edit().putBoolean("asked_overlay", true).apply()
-        android.widget.Toast.makeText(this, "Allow Jarvis to display over other apps, to see your requests on screen.",
+        android.widget.Toast.makeText(this, "Allow ${Branding.ASSISTANT} to display over other apps, to see your requests on screen.",
             android.widget.Toast.LENGTH_LONG).show()
         startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
             android.net.Uri.parse("package:$packageName")))

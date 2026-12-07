@@ -117,8 +117,8 @@ class CommunityModelTest {
         assertEquals("Tools allowed", CommunityModel.levelLabel("tools"))
         assertEquals("Standard", CommunityModel.levelLabel("standard"))
         assertEquals("Chat-only", CommunityModel.levelLabel("weird"))
-        assertEquals("Chat-only: it cannot use Jarvis tools yet", CommunityModel.toolsLine(item()))
-        assertEquals("Jarvis tools allowed (every action is still checked)",
+        assertEquals("Chat-only: it cannot use ${Branding.ASSISTANT} tools yet", CommunityModel.toolsLine(item()))
+        assertEquals("${Branding.ASSISTANT} tools allowed (every action is still checked)",
             CommunityModel.toolsLine(item(level = "tools")))
     }
 

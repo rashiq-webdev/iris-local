@@ -1,5 +1,7 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
+
 /**
  * What the overlay needs from the rest of the Companion. The overlay lane codes against these small interfaces; the
  * core lane's FeatureRegistry / CompanionPrefs / EventStore are adapted to them in one place (see CompanionOverlayController
@@ -29,9 +31,9 @@ fun interface ShortcutSource {
         val BUILT_IN = ShortcutSource {
             listOf(
                 Shortcut("chat", "Ask", "?", "Type a request"),
-                Shortcut("voice", "Talk", "●", "Talk to Jarvis"),
+                Shortcut("voice", "Talk", "●", "Talk to ${Branding.ASSISTANT}"),
                 Shortcut("updates", "Updates", "↓", "Your updates"),
-                Shortcut("open_app", "Open app", "↗", "Open the Jarvis app"),
+                Shortcut("open_app", "Open app", "↗", "Open the ${Branding.ASSISTANT} app"),
                 Shortcut("customize", "Customize", "✎", "Change the orb"),
                 Shortcut("hide", "Hide orb", "–", "Hide the orb until you turn it back on"),
             )

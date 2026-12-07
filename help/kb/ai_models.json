@@ -1,0 +1,475 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "ai.how-local-ai-works",
+      "title": {"en": "How the local AI works"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "The AI runs on your PC through Ollama. No model is bundled: you download one and confirm.",
+          "body": "{product} uses Ollama on its own private listener on this PC, so it does not share or disturb any other Ollama you may have. The AI answers from a model stored on your disk. If the engine is down, the request fails with a local error instead of quietly going to the cloud. {product} only runs tools with the models it has approved; other catalog models can be downloaded but stay chat-only until they pass its own tests. Models keep their own licences. A graphics card makes answers faster but is not required.",
+          "steps": []
+        }
+      },
+      "keywords": ["local ai", "ollama", "engine", "model", "brain", "how it works", "offline", "on my pc"],
+      "related_questions": ["Does the AI run on my computer?", "What is Ollama?", "Does it need the internet?"],
+      "related": ["ai.install-first-model", "ai.choose-model", "sec.cloud-off-by-default"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "ai-hub"}, "label": {"en": "Open AI Hub"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.install-first-model",
+      "title": {"en": "Install your first AI model", "ta": "முதல் AI மாடலை நிறுவுவது எப்படி?"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Open the AI Hub, pick a model marked as fitting your PC, and confirm the download.",
+          "body": "A model is the AI's brain and must be stored on your PC. The AI Hub reads your graphics card, memory and free disk space and lists models with how well each fits. A download starts only after you confirm, and the free-space check runs first. You see progress, speed and time left. If it stops, Retry continues where it stopped. Nothing is downloaded automatically. One real download (a small model) has been tested; other hardware has been simulated.",
+          "steps": [
+            "Open the AI Hub and go to the Explore tab.",
+            "Use the Fits this PC filter and pick a model.",
+            "Choose Download and confirm.",
+            "Watch the Downloads tab. When it says done, the model is installed."
+          ]
+        },
+        "ta": {
+          "summary": "AI Hub-ஐத் திறந்து, உங்கள் கணினிக்குப் பொருந்தும் மாடலைத் தேர்ந்தெடுத்து, பதிவிறக்கத்தை உறுதிப்படுத்தவும்.",
+          "body": "மாடல் என்பது AI-இன் 'மூளை'. அது உங்கள் கணினியில் சேமிக்கப்பட வேண்டும். AI Hub உங்கள் கிராஃபிக்ஸ் கார்டு, நினைவகம், வட்டில் உள்ள இடம் ஆகியவற்றைப் பார்த்து ஒவ்வொரு மாடலும் எவ்வளவு பொருந்தும் என்று காட்டும். நீங்கள் உறுதிப்படுத்திய பிறகுதான் பதிவிறக்கம் தொடங்கும்; அதற்கு முன் வட்டு இடம் போதுமா என்று சரிபார்க்கும். முன்னேற்றம், வேகம், மீதி நேரம் தெரியும். நடுவில் நின்றால் Retry அழுத்தினால் நின்ற இடத்திலிருந்து தொடரும். எதுவும் தானாகப் பதிவிறக்கப்படாது.",
+          "steps": [
+            "AI Hub-ஐத் திறந்து Explore தாவலுக்குச் செல்லவும்.",
+            "Fits this PC வடிகட்டியைத் தேர்ந்து ஒரு மாடலைத் தேர்ந்தெடுக்கவும்.",
+            "Download-ஐ அழுத்தி உறுதிப்படுத்தவும்.",
+            "Downloads தாவலில் பார்க்கவும். முடிந்தவுடன் மாடல் நிறுவப்பட்டுவிடும்."
+          ]
+        }
+      },
+      "keywords": ["install model", "download model", "first model", "ai hub", "explore", "fits this pc", "get a brain"],
+      "keywords_ta": ["மாடல்", "நிறுவ", "பதிவிறக்க", "மூளை"],
+      "related_questions": ["How do I install a model?", "How do I download an AI model?", "Which model should I download first?"],
+      "related": ["ai.choose-model", "ai.no-model-installed", "ai.download-interrupted"],
+      "troubleshooting": [{"en": "If the Download button is missing, check that the engine is running on the Overview screen."}],
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "explore"}, "label": {"en": "Open Explore models", "ta": "Explore-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.choose-model",
+      "title": {"en": "Which model fits my computer?"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "The AI Hub rates each model for your PC. A graphics card helps; everything else works on any supported PC.",
+          "body": "The AI Hub checks every graphics adapter, graphics memory, RAM, free disk and CPU features, then labels each model: compatible, reduced context, CPU fallback, slow, insufficient memory or storage, incompatible, or experimental. It keeps room for Windows and for the voices. The built-in advice has four levels: lite (no usable GPU and under 16 GB RAM: the small 4B model on the CPU), balanced (a 6 to 7 GB GPU, or a strong CPU with 16 GB or more: the 4B model), performance (an 8 to 11 GB GPU: the 9B model) and pro (12 GB or more graphics memory: the 9B model with a longer context). Speed was measured on one 8 GB RTX 4070 laptop with 32 GB RAM; other machines are estimates.",
+          "steps": [
+            "Open the AI Hub overview to see what your PC has.",
+            "Prefer models marked as fitting. Avoid ones marked slow or insufficient.",
+            "If an answer is too slow, choose a smaller model."
+          ]
+        }
+      },
+      "keywords": ["which model", "recommend", "hardware", "gpu", "ram", "requirements", "system requirements", "powerful pc", "graphics card", "vram"],
+      "related_questions": ["Do I need a powerful PC?", "Which model is best for my computer?", "What are the system requirements?"],
+      "related": ["ai.install-first-model", "ai.no-compatible-model", "ai.slow-computer"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "overview"}, "label": {"en": "Open AI Hub overview"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.no-model-installed",
+      "title": {"en": "No AI model is installed", "ta": "AI மாடல் எதுவும் நிறுவப்படவில்லை"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Without an installed model there is nothing to answer. Install one from the AI Hub.",
+          "body": "{product} ships with no model weights. Until you download one, chat cannot answer with the local AI. The AI Hub only downloads names from its own catalog, and only after you confirm. An error such as model not found means the model that was asked for is not on this PC.",
+          "steps": [
+            "Open the AI Hub, Explore tab.",
+            "Pick a model that fits your PC and choose Download.",
+            "When the Downloads tab says done, ask again."
+          ]
+        },
+        "ta": {
+          "summary": "நிறுவப்பட்ட மாடல் இல்லாவிட்டால் பதில் சொல்ல எதுவும் இல்லை. AI Hub-இல் ஒன்றை நிறுவவும்.",
+          "body": "{product}-உடன் எந்த மாடலும் வராது. நீங்கள் ஒன்றைப் பதிவிறக்கும்வரை உள்ளூர் AI-ஆல் பதில் சொல்ல முடியாது. AI Hub தனது பட்டியலில் உள்ள மாடல்களை மட்டுமே, நீங்கள் உறுதிப்படுத்திய பிறகே பதிவிறக்கும். 'model not found' போன்ற பிழை என்றால், கேட்கப்பட்ட மாடல் இந்தக் கணினியில் இல்லை என்று பொருள்.",
+          "steps": [
+            "AI Hub > Explore தாவலைத் திறக்கவும்.",
+            "உங்கள் கணினிக்குப் பொருந்தும் மாடலைத் தேர்ந்து Download அழுத்தவும்.",
+            "Downloads தாவலில் முடிந்தது என்று வந்ததும் மீண்டும் கேளுங்கள்."
+          ]
+        }
+      },
+      "keywords": ["no model", "model not found", "missing model", "model not installed", "nothing to answer", "empty"],
+      "keywords_ta": ["மாடல் இல்லை", "நிறுவப்படவில்லை"],
+      "related_questions": ["Why does the AI say no model?", "Model not found"],
+      "related": ["ai.install-first-model", "ai.engine-unavailable"],
+      "troubleshooting": [{"en": "If you installed a model and it is still not found, open the AI Hub Installed tab to confirm it is listed."}],
+      "flow_id": "no_model_installed",
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "explore"}, "label": {"en": "Open Explore models", "ta": "Explore-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["MODEL_NOT_FOUND"]
+    },
+    {
+      "id": "ai.engine-unavailable",
+      "title": {"en": "The AI engine is unavailable", "ta": "AI இயந்திரம் கிடைக்கவில்லை"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "The program that runs the AI (Ollama on this PC) is not answering. Wait a minute, then restart the app.",
+          "body": "When the engine is down, a request fails with a local error and is not sent to the cloud. After the PC starts, the engine can take a short while to come up. A connection refused error that mentions the engine means nothing is listening yet. {product} does not switch to another AI behind your back.",
+          "steps": [
+            "Wait about a minute if the PC has just started.",
+            "Open the AI Hub overview: it says whether Ollama is running.",
+            "Close and reopen {product}.",
+            "If it stays down, restart the PC; if it still stays down, make a diagnostics bundle (see the troubleshooting article)."
+          ]
+        },
+        "ta": {
+          "summary": "AI-ஐ இயக்கும் நிரல் (இந்தக் கணினியில் Ollama) பதிலளிக்கவில்லை. ஒரு நிமிடம் காத்திருந்து, பிறகு செயலியை மீண்டும் தொடங்கவும்.",
+          "body": "இயந்திரம் நின்றிருந்தால் கோரிக்கை உள்ளூர் பிழையுடன் தோல்வியடையும்; அது கிளவுடுக்கு அனுப்பப்படாது. கணினி தொடங்கிய பிறகு இயந்திரம் எழுந்துவர சிறிது நேரம் ஆகலாம். 'connection refused' என்ற பிழை இயந்திரத்தைக் குறிப்பிட்டால், இன்னும் எதுவும் கேட்டுக்கொண்டிருக்கவில்லை என்று பொருள். உங்களுக்குத் தெரியாமல் {product} வேறு AI-க்கு மாறாது.",
+          "steps": [
+            "கணினி இப்போதுதான் தொடங்கியிருந்தால் சுமார் ஒரு நிமிடம் காத்திருக்கவும்.",
+            "AI Hub overview-ஐத் திறந்து Ollama இயங்குகிறதா என்று பார்க்கவும்.",
+            "{product}-ஐ மூடி மீண்டும் திறக்கவும்.",
+            "தொடர்ந்து நின்றிருந்தால் கணினியை மறுதொடக்கம் செய்யவும்; அப்போதும் நின்றிருந்தால் troubleshooting கட்டுரையில் உள்ளபடி diagnostics bundle உருவாக்கவும்."
+          ]
+        }
+      },
+      "keywords": ["engine unavailable", "ollama down", "ai not responding", "ai not working", "engine stopped", "connection refused", "local error", "brain offline"],
+      "keywords_ta": ["இயந்திரம்", "AI வேலை செய்யவில்லை", "பதில் இல்லை"],
+      "related_questions": ["Why is the AI engine unavailable?", "Ollama is not running", "The AI does not answer"],
+      "related": ["ai.not-working", "ai.no-model-installed", "inst.app-wont-start"],
+      "troubleshooting": [{"en": "The AI Hub overview shows whether Ollama is running."}, {"en": "A cloud brain, if you turned one on, is separate. A cloud error is reported as such."}],
+      "flow_id": "engine_unavailable",
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "overview"}, "label": {"en": "Open AI Hub overview", "ta": "AI Hub overview-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["ECONNREFUSED", "WINERROR10061"]
+    },
+    {
+      "id": "ai.no-compatible-model",
+      "title": {"en": "No compatible model, or not enough memory"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "The model does not fit the free memory or graphics memory of this PC. Choose a smaller one.",
+          "body": "The AI Hub labels models as insufficient memory or storage, incompatible, slow or CPU fallback, and names the numbers behind the label. Out of memory errors during a request usually mean other programs hold memory. A model that only fits partly can still run split between the graphics card and RAM, but slowly. Measured memory for models that run fully on the GPU replaces the estimate once it has been recorded.",
+          "steps": [
+            "Close big programs such as games or browsers with many tabs.",
+            "In the AI Hub choose a smaller model marked as fitting.",
+            "If graphics memory is tight, avoid running remote desktop and a large model together."
+          ]
+        }
+      },
+      "keywords": ["not enough memory", "out of memory", "insufficient memory", "incompatible", "too big", "vram", "no compatible model", "model too large", "oom"],
+      "related_questions": ["Not enough memory for this model", "Why is my model incompatible?"],
+      "related": ["ai.choose-model", "ai.slow-computer", "ai.insufficient-storage"],
+      "troubleshooting": [{"en": "Check free memory in Windows before you try again."}],
+      "flow_id": "no_compatible_model",
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "explore"}, "label": {"en": "Open Explore models"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.download-interrupted",
+      "title": {"en": "The download is stuck or was interrupted", "ta": "பதிவிறக்கம் நின்றுவிட்டது"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Open the AI Hub Downloads tab and choose Retry. The download continues where it stopped.",
+          "body": "Large downloads can be cut by a network change, sleep, or a restart. Ollama resumes partial downloads, so Retry does not start from zero. After a restart, {product} also notices an interrupted download. If it keeps failing, check your internet and that free disk space is at least the model size. You can Cancel at any time.",
+          "steps": [
+            "Open the AI Hub and go to Downloads.",
+            "Read the status line. If it shows an error or Cancelled, choose Retry.",
+            "If it says no space, free some storage first.",
+            "Keep the PC awake until it finishes."
+          ]
+        },
+        "ta": {
+          "summary": "AI Hub > Downloads தாவலில் Retry-ஐத் தேர்ந்தெடுக்கவும். நின்ற இடத்திலிருந்து பதிவிறக்கம் தொடரும்.",
+          "body": "பெரிய பதிவிறக்கங்கள் நெட்வொர்க் மாற்றம், தூக்கம் அல்லது மறுதொடக்கத்தால் நின்றுவிடலாம். Ollama பாதி பதிவிறக்கத்தைத் தொடரும் என்பதால் Retry முதலிலிருந்து தொடங்காது. மறுதொடக்கத்துக்குப் பிறகும் {product} நின்றுபோன பதிவிறக்கத்தைக் கண்டுபிடிக்கும். தொடர்ந்து தோல்வியடைந்தால் இணைய இணைப்பையும், வட்டில் மாடலின் அளவுக்கு இடம் இருக்கிறதா என்பதையும் பார்க்கவும். எப்போது வேண்டுமானாலும் Cancel செய்யலாம்.",
+          "steps": [
+            "AI Hub-ஐத் திறந்து Downloads தாவலுக்குச் செல்லவும்.",
+            "நிலை வரியைப் படிக்கவும். பிழை அல்லது Cancelled என்றால் Retry அழுத்தவும்.",
+            "இடம் இல்லை என்றால் முதலில் இடத்தை விடுவிக்கவும்.",
+            "முடியும்வரை கணினியை விழித்திருக்க விடவும்."
+          ]
+        }
+      },
+      "keywords": ["download stuck", "download interrupted", "download paused", "download failed", "retry", "resume", "frozen", "not finishing", "stalled"],
+      "keywords_ta": ["பதிவிறக்கம்", "நின்றுவிட்டது", "தொடர"],
+      "related_questions": ["The download is stuck", "My model download stopped", "How do I resume a download?"],
+      "related": ["ai.insufficient-storage", "ai.install-first-model", "con.network-timeout"],
+      "troubleshooting": [{"en": "If the percentage does not move for several minutes, press Cancel, then Retry."}],
+      "flow_id": "download_interrupted",
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "downloads"}, "label": {"en": "Open Downloads", "ta": "Downloads-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.insufficient-storage",
+      "title": {"en": "Not enough storage for a model"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Free space on the drive that holds models, or delete models you no longer use.",
+          "body": "Before a download {product} checks free disk space. Models are stored in Ollama's models folder, which by default is in your user profile. Models can be several gigabytes each. In the AI Hub Installed tab you can delete a model after confirming; the model in use is protected. After freeing space, start the download again.",
+          "steps": [
+            "Open the AI Hub Installed tab.",
+            "Delete models you do not use (confirm each one).",
+            "Empty the Recycle Bin and clear other big files if needed.",
+            "Start the download again from Explore."
+          ]
+        }
+      },
+      "keywords": ["not enough storage", "disk full", "no space", "insufficient storage", "free space", "delete model", "ENOSPC", "storage"],
+      "related_questions": ["Not enough disk space for the model", "How do I free space?"],
+      "related": ["ai.download-interrupted", "ai.choose-model"],
+      "troubleshooting": [],
+      "flow_id": "insufficient_storage",
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "installed"}, "label": {"en": "Open Installed models"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["ENOSPC"]
+    },
+    {
+      "id": "ai.brain-profiles",
+      "title": {"en": "Brain profiles and the deep brain (experimental)"},
+      "category": "ai-models",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "brain_profiles",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "Profiles choose a brain per kind of task. They are experimental and the Colibri deep brain is optional and slow.",
+          "body": "Brain profiles (Reflex, Lite, Voice, Balanced, Coding, Deep, Community, Custom, Auto) choose which model handles a kind of task. They are built and tested but not proven on much hardware, so treat them as experimental. The Deep profile uses the Colibri engine only when it has been set up; otherwise it uses an Ollama model. Colibri is an optional engine for very large models, off by default, about 7 tokens a second and 1 to 6 minutes to the first token for new prompts. Its quality against the everyday brain has not been measured. A profile you activate applies to every request, including spoken ones.",
+          "steps": [
+            "Open the AI Hub Brains tab to see the profiles.",
+            "Activate a profile only if you understand its limits; switch back to Auto or Balanced to return to normal."
+          ]
+        }
+      },
+      "keywords": ["brain profile", "deep brain", "colibri", "reflex", "profile", "experimental", "large model", "advanced"],
+      "related_questions": ["What are brain profiles?", "What is Colibri?"],
+      "related": ["ai.choose-model", "ai.community-models"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "brains"}, "label": {"en": "Open Brains"}}],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.cloud-brain",
+      "title": {"en": "Optional cloud brain (Claude or Groq)"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "cloud_brain",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Cloud AI is off by default. You add your own key and turn it on yourself.",
+          "body": "{product} can use Claude or Groq as an optional brain, with your own API key from that provider. Providers may charge you; that is between you and them. The key is kept in Windows Credential Manager and is never shown again. A privacy guard keeps personal requests (files, screen, phone, memory, contacts) on the local brain unless you explicitly consent to more (sending everything needs your recorded consent); only a limited set of safe tools and plain questions or web searches can go to the cloud. Every reply shows which brain answered, an error or rate limit is reported and never silently re-routed, and strict local-only mode can block the cloud entirely.",
+          "steps": [
+            "Open Settings, General tab, and add your key under Your keys.",
+            "In the Brain tab, choose the cloud brain only when you want it.",
+            "To stop all cloud use, turn on Strict local-only mode in Settings."
+          ]
+        }
+      },
+      "keywords": ["cloud", "claude", "groq", "api key", "your keys", "cloud brain", "online ai", "rate limit", "429"],
+      "related_questions": ["Does it send my data to the cloud?", "How do I add my own API key?"],
+      "related": ["sec.cloud-off-by-default", "ai.cloud-providers"],
+      "troubleshooting": [{"en": "A rate limit (429) means the provider asked you to slow down. Wait and retry, or use the local model."}],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "brain"}, "label": {"en": "Open Brain settings"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false,
+      "error_codes": ["HTTP_429"]
+    },
+    {
+      "id": "ai.cloud-providers",
+      "title": {"en": "Other cloud providers with your own key (experimental)"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "cloud_providers_extra",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "Some other providers can be used with your own key. They are off by default, experimental and not all free.",
+          "body": "Besides Claude and Groq, you can add your own key for providers such as Gemini, OpenRouter, Cerebras, Mistral, Together, DeepSeek, xAI or Fireworks, or one custom https endpoint. Each provider is off by default and asks for its own consent, and keys stay in Windows Credential Manager. Cost depends on the provider: for example, OpenRouter models whose name ends in :free cost nothing but have tighter limits, while others are billed per use. This is experimental: a Gemini key has been verified on a phone, and the other providers are covered by automated tests only.",
+          "steps": [
+            "Add the key in Settings, General tab, under Your keys.",
+            "Read the consent text for that provider before turning it on."
+          ]
+        }
+      },
+      "keywords": ["gemini", "openrouter", "mistral", "deepseek", "xai", "fireworks", "together", "cerebras", "free ai", "custom endpoint", "providers"],
+      "related_questions": ["Can I use free AI providers?", "Which cloud providers are supported?"],
+      "related": ["ai.cloud-brain", "sec.cloud-off-by-default"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "brain"}, "label": {"en": "Open Brain settings"}}],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.community-models",
+      "title": {"en": "Community models (experimental)"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "community_models",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "Community models are optional, start chat-only and never download or switch on by themselves.",
+          "body": "Community models are modified by people outside the original lab, for example abliterated or uncensored fine-tunes. {product} never downloads or switches to one automatically and never recommends one. Each starts in chat-only mode. A model gets tools only after {product}'s own tests pass and you allow it on your PC. Passing the tests is not a guarantee of safety, and the permission checks stay outside the model. One community model was tested on one PC and failed the tool checks, so it stayed chat-only.",
+          "steps": [
+            "Open the AI Hub Community tab to read the details before downloading.",
+            "Keep the model chat-only unless you have a reason to allow tools."
+          ]
+        }
+      },
+      "keywords": ["community model", "uncensored", "abliterated", "import model", "security lab", "trust", "chat only", "fine-tune"],
+      "related_questions": ["What are community models?", "Is an uncensored model safe?"],
+      "related": ["sec.permission-modes", "sec.untrusted-content"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "community"}, "label": {"en": "Open Community"}}],
+      "experimental": true,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.not-working",
+      "title": {"en": "My AI is not working", "ta": "என் AI வேலை செய்யவில்லை"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Check three things in order: the engine is running, a model is installed, and the PC has enough memory.",
+          "body": "When the AI does not answer or gives an error, the cause is almost always one of three things. First, the engine (Ollama on this PC) may not be running. Second, no model may be installed yet. Third, the model may be too big for the free memory. The AI Hub shows each of these: the overview says whether Ollama is running, and the Installed tab lists models. A cloud brain is separate and, if you turned it on, reports its own errors.",
+          "steps": [
+            "Open the AI Hub overview and check that it says Ollama is running.",
+            "Open the AI Hub Installed tab and check that a model is listed.",
+            "If memory is low, close other programs or choose a smaller model.",
+            "If it still fails, restart the app and see the troubleshooting article for diagnostics."
+          ]
+        },
+        "ta": {
+          "summary": "மூன்று விஷயங்களை வரிசையாகப் பாருங்கள்: இயந்திரம் இயங்குகிறதா, மாடல் நிறுவப்பட்டுள்ளதா, கணினியில் போதுமான நினைவகம் உள்ளதா.",
+          "body": "AI பதில் சொல்லாவிட்டாலோ பிழை காட்டினாலோ பெரும்பாலும் மூன்றில் ஒன்றுதான் காரணம். ஒன்று, இயந்திரம் (இந்தக் கணினியில் Ollama) இயங்காமல் இருக்கலாம். இரண்டு, இன்னும் மாடல் நிறுவப்படாமல் இருக்கலாம். மூன்று, மாடல் உள்ள நினைவகத்துக்கு மிகப் பெரிதாக இருக்கலாம். AI Hub இவற்றைக் காட்டும்: overview-இல் Ollama இயங்குகிறதா என்றும், Installed தாவலில் மாடல்களும் தெரியும். கிளவுட் மூளையை இயக்கியிருந்தால் அது தனியாகத் தன் பிழைகளைச் சொல்லும்.",
+          "steps": [
+            "AI Hub overview-ஐத் திறந்து Ollama இயங்குகிறது என்று உள்ளதா என்று பாருங்கள்.",
+            "AI Hub > Installed தாவலில் மாடல் பட்டியலில் உள்ளதா என்று பாருங்கள்.",
+            "நினைவகம் குறைவாக இருந்தால் மற்ற நிரல்களை மூடுங்கள் அல்லது சிறிய மாடலைத் தேர்ந்தெடுங்கள்.",
+            "அப்போதும் சரியாகவில்லை என்றால் செயலியை மீண்டும் தொடங்கவும்."
+          ]
+        }
+      },
+      "keywords": ["ai not working", "my ai is not working", "assistant broken", "no answer", "does not respond", "ai problem", "ai error", "ai stopped"],
+      "keywords_ta": ["AI வேலை செய்யவில்லை", "பதில் வரவில்லை", "பிழை"],
+      "related_questions": ["My AI is not working", "Why does the AI not answer?", "The assistant gives an error"],
+      "related": ["ai.engine-unavailable", "ai.no-model-installed", "ai.no-compatible-model", "tr.general"],
+      "troubleshooting": [],
+      "flow_id": "engine_unavailable",
+      "nav_actions": [
+        {"action": "desktop.open_ai_hub", "params": {"tab": "overview"}, "label": {"en": "Open AI Hub overview", "ta": "AI Hub overview-ஐத் திற"}},
+        {"action": "desktop.open_ai_hub", "params": {"tab": "installed"}, "label": {"en": "Open Installed models", "ta": "Installed-ஐத் திற"}}
+      ],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "ai.slow-computer",
+      "title": {"en": "My computer is very slow when the AI runs", "ta": "AI இயங்கும்போது என் கணினி மிகவும் மெதுவாக உள்ளது"},
+      "category": "ai-models",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "ai-hub",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "A big model uses a lot of memory. Close other programs or choose a smaller model.",
+          "body": "Running an AI model needs memory and, if you have one, a graphics card. A model that does not fully fit slows everything. On battery, {product} stops keeping the model loaded (it unloads after about 2 minutes), so the first answer after a pause can be slower. Remote desktop and a large model compete for the graphics card. Choose a model marked as fitting, close big programs, and plug the PC in.",
+          "steps": [
+            "Open the AI Hub and choose a model marked as fitting your PC.",
+            "Close big programs such as games and many browser tabs.",
+            "Plug in the charger if you are on battery.",
+            "Stop remote desktop while you run a large model."
+          ]
+        },
+        "ta": {
+          "summary": "பெரிய மாடல் நிறைய நினைவகத்தைப் பயன்படுத்தும். மற்ற நிரல்களை மூடுங்கள் அல்லது சிறிய மாடலைத் தேர்ந்தெடுங்கள்.",
+          "body": "AI மாடலை இயக்க நினைவகமும், இருந்தால் கிராஃபிக்ஸ் கார்டும் தேவை. முழுமையாகப் பொருந்தாத மாடல் எல்லாவற்றையும் மெதுவாக்கும். பேட்டரியில் இருக்கும்போது {product} மாடலை நினைவகத்தில் வைத்திருக்காது (சுமார் 2 நிமிடத்தில் இறக்கிவிடும்), அதனால் இடைவெளிக்குப் பிறகு முதல் பதில் மெதுவாக வரலாம். ரிமோட் டெஸ்க்டாப்பும் பெரிய மாடலும் கிராஃபிக்ஸ் கார்டுக்காகப் போட்டியிடும். பொருந்தும் என்று குறிக்கப்பட்ட மாடலைத் தேர்ந்தெடுங்கள், பெரிய நிரல்களை மூடுங்கள், சார்ஜரை இணையுங்கள்.",
+          "steps": [
+            "AI Hub-ஐத் திறந்து உங்கள் கணினிக்குப் பொருந்தும் மாடலைத் தேர்ந்தெடுங்கள்.",
+            "விளையாட்டுகள், பல உலாவி தாவல்கள் போன்ற பெரிய நிரல்களை மூடுங்கள்.",
+            "பேட்டரியில் இருந்தால் சார்ஜரை இணையுங்கள்.",
+            "பெரிய மாடல் ஓடும்போது ரிமோட் டெஸ்க்டாப்பை நிறுத்துங்கள்."
+          ]
+        }
+      },
+      "keywords": ["slow", "computer slow", "lag", "very slow", "freezing", "fan noise", "high memory", "performance", "laggy pc", "hot"],
+      "keywords_ta": ["மெதுவாக", "கணினி மெதுவு", "நினைவகம்"],
+      "related_questions": ["My computer is very slow", "Why is my PC slow when the AI runs?"],
+      "related": ["ai.no-compatible-model", "ai.choose-model", "rd.lag"],
+      "troubleshooting": [{"en": "Check free memory in Windows Task Manager while the AI is answering."}],
+      "flow_id": "insufficient_memory",
+      "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "explore"}, "label": {"en": "Choose a smaller model", "ta": "சிறிய மாடலைத் தேர்ந்தெடு"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

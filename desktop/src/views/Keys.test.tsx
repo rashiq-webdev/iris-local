@@ -5,6 +5,7 @@ import type { JarvisClient } from "../api";
 import type { KeysStatus } from "../types";
 import { confirmAsk } from "../ui/ask";
 import Keys from "./Keys";
+import { BRAND } from "../branding";
 
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
 
@@ -90,10 +91,10 @@ describe("Keys", () => {
 
   it("shows a save error in the affected key row", async () => {
     const { client, groq } = await renderKeys();
-    client.changeKeys.mockRejectedValue(new Error("Jarvis is paused."));
+    client.changeKeys.mockRejectedValue(new Error(`${BRAND.assistant} is paused.`));
     fireEvent.change(groq.getByLabelText("Groq API key"), { target: { value: "fake-key" } });
     fireEvent.click(groq.getByRole("button", { name: "Save" }));
-    expect((await groq.findByText("Jarvis is paused.")).className).toBe("error");
+    expect((await groq.findByText(`${BRAND.assistant} is paused.`)).className).toBe("error");
   });
 
   it("lists every provider the server sends, with its note, so new ones need no app change", async () => {

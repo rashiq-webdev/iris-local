@@ -13,6 +13,7 @@ import type {
   Checks, CommunityItem, CommunityView, CompareResult, GgufInspection, Imported, ImportJob, LabJob, LabView,
 } from "../community";
 import { confirmAsk } from "../ui/ask";
+import { BRAND } from "../branding";
 
 const number = new Intl.NumberFormat("en", { maximumFractionDigits: 1, useGrouping: false });
 const gb = (n: number) => `${number.format(n)} GB`;
@@ -70,7 +71,7 @@ function LevelPill({ level }: { level: string }) {
 }
 
 function CheckList({ required, checks }: { required: string[]; checks: Checks }) {
-  return <ul className="community-checks" aria-label="Jarvis tool checks">
+  return <ul className="community-checks" aria-label={`${BRAND.assistant} tool checks`}>
     {required.map(name => {
       const state = checks?.[name] ?? "untested";
       return <li key={name} data-state={state}><span>{label(name)}</span><b>{state}</b></li>;
@@ -207,7 +208,7 @@ export default function Community({ client, poll }: Props) {
 
   async function install(m: CommunityItem) {
     const text = `${gb(m.download_gb)} download. This is an experimental community model from ${m.publisher}, ` +
-      `license ${m.license.name}. It starts chat-only and Jarvis will not use it until you choose it.`;
+      `license ${m.license.name}. It starts chat-only and ${BRAND.assistant} will not use it until you choose it.`;
     if (!await confirmAsk(text, { title: `Install ${m.name}?`, action: "Install" })) return;
     await changeDownload(client, { action: "start", model: m.id, confirmed: true });
     const next = await getDownloads(client);
@@ -217,14 +218,14 @@ export default function Community({ client, poll }: Props) {
 
   async function use(tag: string, name: string) {
     const text = `${name} is an experimental community model. It can be unreliable or unsafe. ` +
-      "It starts chat-only: it cannot use Jarvis tools until Jarvis's own tests pass and you allow it on this PC.";
+      `It starts chat-only: it cannot use ${BRAND.assistant} tools until ${BRAND.assistant}'s own tests pass and you allow it on this PC.`;
     if (!await confirmAsk(text, { title: "Use an experimental model?", action: "I understand, use it" })) return;
     await selectCommunity(client, tag);
     await reload();
   }
 
   async function allow(tag: string, name: string, digest: string) {
-    const text = `Allow ${name} to use Jarvis tools on this PC? The permission broker still checks every action, ` +
+    const text = `Allow ${name} to use ${BRAND.assistant} tools on this PC? The permission broker still checks every action, ` +
       "and you can revoke this at any time.";
     if (!await confirmAsk(text, { title: "Allow tools?", action: "Allow tools" })) return;
     await grantTools(client, tag, digest);
@@ -232,9 +233,9 @@ export default function Community({ client, poll }: Props) {
   }
 
   async function allowReadOnly(tag: string, name: string, digest: string) {
-    const text = `${name} did not pass every Jarvis safety check, so it is not trusted with tools. You can still give it ` +
+    const text = `${name} did not pass every ${BRAND.assistant} safety check, so it is not trusted with tools. You can still give it ` +
       "read-only access: it can look at system status, folder listings and windows (never file contents, memories or " +
-      "web pages), and Jarvis asks you before every single call. Text it reads could still try to steer it. " +
+      `web pages), and ${BRAND.assistant} asks you before every single call. Text it reads could still try to steer it. ` +
       "This applies to this exact build only, and you can revoke it at any time.";
     if (!await confirmAsk(text, { title: "Allow read-only tools?", action: "I understand, allow read-only" })) return;
     await grantReadOnly(client, tag, digest);
@@ -309,7 +310,7 @@ export default function Community({ client, poll }: Props) {
           {m.known_limitations.length > 0 && <details className="community-details">
             <summary>Known limitations ({m.known_limitations.length})</summary>
             <ul>{m.known_limitations.map(l => <li key={l}>{l}</li>)}</ul></details>}
-          <details className="community-details"><summary>Jarvis tool checks</summary>
+          <details className="community-details"><summary>{BRAND.assistant} tool checks</summary>
             <CheckList required={required} checks={m.checks} /></details>
           <small>{/^https?:\/\//.test(m.source_url) &&
             <a href={m.source_url} target="_blank" rel="noreferrer">Source</a>}
@@ -323,7 +324,7 @@ export default function Community({ client, poll }: Props) {
               onClick={() => void guard("models", async () => { await revokeTools(client, tag); await reload(); })}>
               Revoke tools</button>
               : <button disabled={busy || !m.installed || !passed || !m.digest}
-                title={passed ? "" : "Every Jarvis check must pass first"}
+                title={passed ? "" : `Every ${BRAND.assistant} check must pass first`}
                 onClick={() => void guard("models", () => allow(tag, m.name, m.digest ?? ""))}>Allow tools</button>}
             {!toolsOn && m.installed && !passed && m.digest && <button disabled={busy}
               title="Read-only tools, you approve every call"
@@ -331,7 +332,7 @@ export default function Community({ client, poll }: Props) {
               Allow read-only</button>}
             <button disabled={!m.installed} onClick={() => toLab(tag)}>Test in Security Lab</button>
             {m.installed && <button disabled={busy || m.active}
-              title={m.active ? "In use by Jarvis" : ""} onClick={() => void guard("models", () => uninstall(m))}>
+              title={m.active ? `In use by ${BRAND.assistant}` : ""} onClick={() => void guard("models", () => uninstall(m))}>
               Delete</button>}
           </footer>
         </article>;
@@ -355,7 +356,7 @@ export default function Community({ client, poll }: Props) {
 function Banner() {
   return <aside className="community-banner" role="note">
     <strong>Experimental models.</strong> Community-modified models can be unreliable or unsafe. They start
-    chat-only: they cannot use Jarvis tools until Jarvis&apos;s own tests pass and you allow it on this PC.
+    chat-only: they cannot use {BRAND.assistant} tools until {BRAND.assistant}&apos;s own tests pass and you allow it on this PC.
   </aside>;
 }
 
@@ -532,7 +533,7 @@ function ImportPanel({ client, imports, job, setJob, busy, guard, errors, reload
           also delete weights from Ollama</label>}
         <button disabled={busy || i.active} aria-label={`Remove ${i.name}`}
           onClick={() => void guard("import", async () => {
-            const text = `Remove ${i.name} from Jarvis${weights[i.id] ? " and delete its weights from Ollama" : ""}?`;
+            const text = `Remove ${i.name} from ${BRAND.assistant}${weights[i.id] ? " and delete its weights from Ollama" : ""}?`;
             if (!await confirmAsk(text, { title: "Remove imported model?", action: "Remove", danger: true })) return;
             await removeImport(client, i.id, !!weights[i.id]);
             await reload();

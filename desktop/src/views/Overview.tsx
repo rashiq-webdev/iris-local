@@ -5,6 +5,7 @@ import { Icon, openSearch, type Section } from "../nav";
 import type { ConnectDevice, Status, Step } from "../types";
 import { confirmAsk } from "../ui/ask";
 import JarvisCore from "../ui/JarvisCore";
+import { BRAND } from "../branding";
 
 const KEYS_NOTE_DISMISSED = "jarvis.keysNoteDismissed";
 
@@ -132,7 +133,7 @@ export default function Overview({ client, status, onOpen }: {
     }
   }
 
-  if (!status) return <p className="ov-wait">Waiting for Jarvis…</p>;
+  if (!status) return <p className="ov-wait">Waiting for {BRAND.assistant}…</p>;
 
   const system = status.pc?.system;
   const gpu = system?.gpu?.[0];
@@ -159,7 +160,7 @@ export default function Overview({ client, status, onOpen }: {
         </div>
         <button className="ov-stop" aria-label="Stop" title="Emergency stop" disabled={busy || status.paused}
                 onClick={async () => {
-                  if (await confirmAsk("Emergency stop: stop everything Jarvis is doing and pause it?", {
+                  if (await confirmAsk(`Emergency stop: stop everything ${BRAND.assistant} is doing and pause it?`, {
                     title: "Emergency stop", action: "Stop everything", danger: true,
                   })) void act(() => client.stop());
                 }}>
@@ -172,10 +173,10 @@ export default function Overview({ client, status, onOpen }: {
       </div>
 
       <section className="ov-prompt">
-        <button className="ov-ask" onClick={() => open("chat")} aria-label="Ask Jarvis">
+        <button className="ov-ask" onClick={() => open("chat")} aria-label={`Ask ${BRAND.assistant}`}>
           <JarvisCore />
           {/* Looks like the Stitch input; opens Chat, where the conversation happens (2026-12-01). */}
-          <span className="ov-placeholder">Ask Jarvis or type a command…</span>
+          <span className="ov-placeholder">Ask {BRAND.assistant} or type a command…</span>
           <span className="ov-mic" aria-hidden="true">
             <Icon path="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
           </span>
@@ -301,7 +302,7 @@ export default function Overview({ client, status, onOpen }: {
 
       {noStoredKeys && !keysNoteDismissed && (
         <section className="ov-keys" aria-label="Optional API keys">
-          <p>Jarvis works fully on this PC, no account or key needed. Want a cloud brain? Add your own key in Settings.</p>
+          <p>{BRAND.assistant} works fully on this PC, no account or key needed. Want a cloud brain? Add your own key in Settings.</p>
           <div className="ov-decisions">
             {onOpen && <button onClick={() => open("settings")}>Open Settings</button>}
             <button onClick={dismissKeysNote}>Dismiss</button>

@@ -170,7 +170,7 @@ internal fun SettingsScreen(
                             style = JType.Section,
                             color = JColors.TextFaint,
                         )
-                    } else if (section.title.equals("Hey Jarvis", ignoreCase = true)) {
+                    } else if (section.title.equals(Branding.WAKE_PHRASE, ignoreCase = true)) {
                         JarvisCore(size = 18.dp)
                     }
                 },
@@ -185,7 +185,7 @@ internal fun SettingsScreen(
         SettingsGroup("App preferences") {
             SettingsActionRow(
                 title = "Set up this phone",
-                detail = "A short guide to the permissions Jarvis uses",
+                detail = "A short guide to the permissions ${Branding.ASSISTANT} uses",
                 action = "Open guide",
                 onClick = onSetup,
             )
@@ -203,7 +203,7 @@ internal fun SettingsScreen(
 
         SettingsGroup(aboutSections.firstOrNull()?.title ?: "About") {
             SettingsItem(
-                title = "Jarvis Mobile for Android",
+                title = Branding.MOBILE_APP,
                 detail = "Version $appVersion",
                 singleLineDetail = false,
                 leading = { SettingsIconWell { JarvisCore(size = 24.dp) } },
@@ -246,7 +246,7 @@ internal fun SettingsScreen(
     if (showPairAgain) {
         AlertDialog(
             onDismissRequest = { showPairAgain = false },
-            text = { Text("Pair again from Jarvis Desktop: the new PC doesn't know this phone yet.") },
+            text = { Text("Pair again from ${Branding.DESKTOP_APP}: the new PC doesn't know this phone yet.") },
             confirmButton = { TextButton(onClick = { showPairAgain = false }) { Text("OK") } },
         )
     }
@@ -398,9 +398,9 @@ private fun SettingsUpdateRow(
         SettingsUpdateState.Idle -> null
         SettingsUpdateState.Checking -> "Checking for updates..."
         is SettingsUpdateState.Finished -> when (val finished = state.result) {
-            AndroidUpdates.Result.UpToDate -> "Jarvis is up to date"
+            AndroidUpdates.Result.UpToDate -> "${Branding.ASSISTANT} is up to date"
             AndroidUpdates.Result.Failed -> "Couldn't check for updates. Try again."
-            is AndroidUpdates.Result.Available -> "Jarvis ${finished.version} is available"
+            is AndroidUpdates.Result.Available -> "${Branding.ASSISTANT} ${finished.version} is available"
         }
     }
 

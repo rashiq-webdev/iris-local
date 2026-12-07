@@ -1,3 +1,4 @@
+import { BRAND } from "./branding";
 // Setting Jarvis up on a PC that doesn't have it yet (launch milestone D3): the Rust side's setup_state / run_setup
 // (src-tauri/src/setup.rs). Outside Tauri (tests, a plain browser) setup isn't available.
 
@@ -33,8 +34,8 @@ export async function runSetup(onLine: (line: string) => void, { speech, gpu, ol
 
 /** What setup downloads, for the consent screen: each item and where it comes from. */
 export const DOWNLOADS = [
-  { what: "Jarvis's Python packages (about 90, about 550 MB on disk)", from: "pypi.org" },
-  { what: "Python 3.11, only if this PC doesn't have it", from: "python.org, installed by you first for now" },
+  { what: `${BRAND.assistant}'s Python packages (about 90, about 550 MB on disk)`, from: "pypi.org" },
+  { what: "Python 3.11, only if this PC doesn't have it (you install nothing yourself)", from: "nuget.org (the Python core team's package, checked against a pinned SHA-256 and the Python Software Foundation signature)" },
   {
     what: "Voice: speech recognition, the English voice and the voice lock (about 1.2 GB on disk: packages and models)",
     from: "pypi.org, huggingface.co and github.com (each model checked against its fingerprint)",

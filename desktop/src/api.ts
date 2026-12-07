@@ -4,6 +4,7 @@
 import type { VoiceStatus } from "./views/VoiceLock";
 import type { CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
 import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
+import { BRAND } from "./branding";
 
 export interface PrivacyStatus extends BasePrivacyStatus {
   audio_muted: boolean;
@@ -55,7 +56,7 @@ export class JarvisClient {
 
   async health(): Promise<{ ok: boolean; api: number; build?: string }> {
     const reply = await this.fetcher(`${this.base}/api/v1/health`);
-    if (!reply.ok) throw new ApiError(reply.status, "Jarvis answered, but not as expected.");
+    if (!reply.ok) throw new ApiError(reply.status, `${BRAND.assistant} answered, but not as expected.`);
     return reply.json();
   }
 
@@ -89,7 +90,7 @@ export class JarvisClient {
     }
     if (!reply.ok) {
       const data = await reply.json().catch(() => ({}));
-      throw new ApiError(reply.status, data?.error ?? `Jarvis returned ${reply.status}.`);
+      throw new ApiError(reply.status, data?.error ?? `${BRAND.assistant} returned ${reply.status}.`);
     }
     return reply;
   }
@@ -144,7 +145,7 @@ export class JarvisClient {
         try {
           event = JSON.parse(line);
         } catch {
-          throw new ApiError(reply.status, "Jarvis sent an invalid chat update.");
+          throw new ApiError(reply.status, `${BRAND.assistant} sent an invalid chat update.`);
         }
         onEvent(event);
         if (event.type === "error") throw new ApiError(reply.status, event.error);

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { setTheme, THEMES } from "./theme";
+import { BRAND } from "./branding";
 
 export type Section =
   | "overview" | "chat" | "jarvis-live" | "ai-hub" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "companion" | "tasks" | "developer"
-  | "security" | "settings";
+  | "security" | "settings" | "help";
 
 export interface SectionInfo {
   id: Section;
@@ -18,7 +19,7 @@ export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = 
   ] },
   { id: "intelligence", label: "Intelligence", sections: [
     { id: "chat", label: "Chat", icon: "M3 4h14v10H8l-5 4zM10 17h6l5 4V8", keywords: "ask talk voice live call assistant" },
-    { id: "jarvis-live", label: "Jarvis Live (preview)", icon: "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4", keywords: "jarvis live voice call talk conversation livekit" },
+    { id: "jarvis-live", label: `${BRAND.live} (preview)`, icon: "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4", keywords: "jarvis live voice call talk conversation livekit" },
     { id: "ai-hub", label: "AI Hub", icon: "M7 7h10v10H7zM9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4", keywords: "models brains download local ollama hardware gpu recommend free qwen gemma colibri cloud unload" },
     { id: "memory", label: "Memory", icon: "M6 4h12v16l-6-4-6 4z", keywords: "notes remember preferences search" },
   ] },
@@ -36,6 +37,7 @@ export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = 
   { id: "system", label: "System", sections: [
     { id: "security", label: "Security", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", keywords: "permissions audit lock" },
     { id: "settings", label: "Settings", icon: "M4 7h8m4 0h4M4 17h3m4 0h9M16 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm-5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z", keywords: "appearance theme mode brain voice" },
+    { id: "help", label: "Help", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-5v.5M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7", keywords: "help iris support faq troubleshoot guide how question fix" },
   ] },
 ];
 
@@ -200,7 +202,7 @@ export function CommandPalette({ onOpen }: { onOpen: (section: Section) => void 
   }
 
   return (
-    <dialog ref={dialog} className="palette" aria-label="Search Jarvis" onCancel={(event) => { event.preventDefault(); setOpen(false); }}
+    <dialog ref={dialog} className="palette" aria-label={`Search ${BRAND.assistant}`} onCancel={(event) => { event.preventDefault(); setOpen(false); }}
             onClick={(event) => { if (event.target === dialog.current) setOpen(false); }}>
       {open && (
         <div className="palette-body">

@@ -20,6 +20,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import com.jarvis.local.Branding
 import java.io.File
 
 /**
@@ -312,7 +313,7 @@ class CompanionOverlayController(
     private fun hideOrb() {
         mutate { it.copy(paused = true) }
         detach()
-        toast("${config.name} is hidden. Turn it back on in Jarvis > Settings > Floating orb.")
+        toast("${config.name} is hidden. Turn it back on in ${Branding.ASSISTANT} > Settings > Floating orb.")
     }
 
     // ------------------------------------------------------------------ UI state

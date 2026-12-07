@@ -1,4 +1,5 @@
 import type { JarvisClient } from "./api";
+import { BRAND } from "./branding";
 
 export interface LiveSession {
   url: string;
@@ -29,7 +30,7 @@ export async function requestLiveSession(client: Pick<JarvisClient, "request">, 
   });
   if (!session || typeof session.url !== "string" || !session.url.trim() ||
       typeof session.token !== "string" || !session.token.trim()) {
-    throw new Error("Cannot connect to Jarvis Live.");
+    throw new Error(`Cannot connect to ${BRAND.live}.`);
   }
   return session;
 }
@@ -46,7 +47,7 @@ export async function requestLiveStatus(
       status.steps.some(step => !step || typeof step.tool !== "string" || typeof step.summary !== "string") ||
       (status.pending !== null && (!status.pending || typeof status.pending.id !== "string" ||
         !status.pending.id || typeof status.pending.summary !== "string"))) {
-    throw new Error("Cannot read Jarvis Live status.");
+    throw new Error(`Cannot read ${BRAND.live} status.`);
   }
   return status;
 }

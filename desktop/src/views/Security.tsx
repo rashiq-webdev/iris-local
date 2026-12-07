@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { SecurityReport } from "../types";
+import { BRAND } from "../branding";
 
 function details(value: unknown): string {
   if (value == null) return "";
@@ -28,7 +29,7 @@ export default function Security({ client }: { client: JarvisClient }) {
       <header className="topbar">
         <div>
           <h1>Security</h1>
-          <p className="muted">What Jarvis may do, what it can reach, and what it did lately.</p>
+          <p className="muted">What {BRAND.assistant} may do, what it can reach, and what it did lately.</p>
         </div>
       </header>
       <div className="grid">

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { JarvisClient } from "../api";
 import Models from "./Models";
+import { BRAND } from "../branding";
 
 afterEach(cleanup);
 
@@ -26,7 +27,7 @@ function renderBrains(loaded: { name: string; vram_gib?: number }[] = [], extraP
 describe("AI Hub Brains tab", () => {
   it("lists the brains and says when nothing is loaded", async () => {
     renderBrains();
-    expect(await screen.findByText("No model is loaded. Jarvis loads one when it needs it.")).toBeTruthy();
+    expect(await screen.findByText(`No model is loaded. ${BRAND.assistant} loads one when it needs it.`)).toBeTruthy();
     expect(screen.getByText("Ollama (this PC)")).toBeTruthy();
     expect(screen.getByText("in use")).toBeTruthy();
     expect(await screen.findByText("Not set up")).toBeTruthy();   // Colibri
@@ -59,7 +60,7 @@ describe("AI Hub Brains tab", () => {
     expect(screen.getAllByText("no key")).toHaveLength(2);
     expect(screen.getAllByText("cloud")).toHaveLength(3);
     expect(screen.getByText("Pay as you go: billed per token.")).toBeTruthy();
-    expect(screen.getByText("Chat only: Jarvis won't give it tools.")).toBeTruthy();
+    expect(screen.getByText(`Chat only: ${BRAND.assistant} won't give it tools.`)).toBeTruthy();
     expect(screen.queryByText(/free local/i)).toBeNull();
   });
 });

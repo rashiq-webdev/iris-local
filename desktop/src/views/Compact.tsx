@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { JarvisClient } from "../api";
 import type { Status } from "../types";
 import "./Compact.css";
+import { BRAND } from "../branding";
 
 export default function Compact({ client: providedClient }: { client?: JarvisClient }) {
   const [client] = useState(() => providedClient ?? new JarvisClient());
@@ -105,15 +106,15 @@ export default function Compact({ client: providedClient }: { client?: JarvisCli
       <header className="compact-header">
         <h1>Quick ask</h1>
         <button type="button" className="compact-link" onClick={() => {
-          void invoke("show_main").catch(() => setError("Couldn't open full Jarvis."));
+          void invoke("show_main").catch(() => setError(`Couldn't open full ${BRAND.assistant}.`));
         }}>
-          Open full Jarvis
+          Open full {BRAND.assistant}
         </button>
       </header>
-      {signIn === "checking" && <p role="status">Connecting to Jarvis…</p>}
+      {signIn === "checking" && <p role="status">Connecting to {BRAND.assistant}…</p>}
       {(signIn === "offline" || signIn === "failed") && (
         <div>
-          <p role="status">{signIn === "offline" ? "Jarvis isn't running on this PC." : "Couldn't sign in to Jarvis."}</p>
+          <p role="status">{signIn === "offline" ? `${BRAND.assistant} isn't running on this PC.` : `Couldn't sign in to ${BRAND.assistant}.`}</p>
           <button type="button" onClick={() => { setSignIn("checking"); setAttempt((current) => current + 1); }}>
             Try again
           </button>
@@ -122,7 +123,7 @@ export default function Compact({ client: providedClient }: { client?: JarvisCli
       <div className="compact-reply" aria-live="polite">{reply || (waiting && !pending ? "Working…" : "")}</div>
       {pending && (
         <section className="compact-approval" aria-label="Approval required">
-          <p>Jarvis needs your approval</p>
+          <p>{BRAND.assistant} needs your approval</p>
           <p>{pending.summary}</p>
           <div className="row">
             <button type="button" className="primary" disabled={answering} onClick={() => void decide(pending.id, true)}>Allow</button>
@@ -134,8 +135,8 @@ export default function Compact({ client: providedClient }: { client?: JarvisCli
       <form className="compact-form" onSubmit={(event) => { event.preventDefault(); void send(); }}>
         <input
           type="text"
-          aria-label="Message Jarvis"
-          placeholder="Message Jarvis"
+          aria-label={`Message ${BRAND.assistant}`}
+          placeholder={`Message ${BRAND.assistant}`}
           value={text}
           onChange={(event) => setText(event.target.value)}
           disabled={signIn !== "ready"}

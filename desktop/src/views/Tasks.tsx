@@ -5,6 +5,7 @@ import { clock, relative } from "../time";
 import type { Task, TaskEvent } from "../types";
 import { confirmAsk } from "../ui/ask";
 import Reminders from "./Reminders";
+import { BRAND } from "../branding";
 
 const FINAL = new Set(["done", "failed", "cancelled"]);
 const LABELS: Record<string, string> = {
@@ -149,7 +150,7 @@ export default function Tasks({ client, visible }: { client: JarvisClient; visib
           {active !== undefined && <span className="tasks-total">{active} active</span>}
         </div>
         <p>
-          Work Jarvis does in the background: retries, scheduled jobs and anything that waits.{" "}
+          Work {BRAND.assistant} does in the background: retries, scheduled jobs and anything that waits.{" "}
           {waiting > 0 && <strong className="tasks-waiting">{waiting} need you.</strong>}
         </p>
       </header>

@@ -2,6 +2,8 @@ package com.jarvis.local
 
 import com.jarvis.local.SetupGuide.Step
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SetupGuideTest {
@@ -47,5 +49,20 @@ class SetupGuideTest {
                 assertEquals(current, SetupGuide.previous(next, steps))
             }
         }
+    }
+
+    @Test
+    fun everyStepNamesTheAssistantFromTheBrandingConstantsAndKeepsTheWakePhrase() {
+        for (step in Step.entries) {
+            val text = step.title + " " + step.explanation
+            // The only place the legacy name may still appear is the unchanged wake phrase.
+            val withoutWakePhrase = text.replace(Branding.WAKE_PHRASE, "")
+            assertFalse("${step.name} still shows the legacy name", withoutWakePhrase.contains(Branding.LEGACY_NAME))
+        }
+        assertTrue(Step.WELCOME.explanation.contains(Branding.ASSISTANT))
+        assertTrue(Step.MICROPHONE.explanation.contains("“${Branding.WAKE_PHRASE}”"))
+        assertTrue(Step.OVERLAY.explanation.contains("“${Branding.WAKE_PHRASE}”"))
+        assertTrue(Step.PC_ADDRESS.explanation.contains(Branding.DESKTOP_APP))
+        assertTrue(Step.PHONE_NOTIFICATIONS_TO_PC.explanation.contains(Branding.DESKTOP_APP))
     }
 }

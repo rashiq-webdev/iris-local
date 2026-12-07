@@ -4,6 +4,7 @@ import { afterEach, expect, it } from "vitest";
 import type { JarvisClient } from "../api";
 import type { RemoteAccess } from "../types";
 import { PhoneAccessPanel } from "./Devices";
+import { BRAND } from "../branding";
 
 afterEach(cleanup);
 
@@ -12,7 +13,7 @@ function renderPanel(access: RemoteAccess) {
   render(<PhoneAccessPanel client={client} />);
 }
 
-it("shows this PC's address when Jarvis is on the user's tailnet", async () => {
+it(`shows this PC's address when ${BRAND.assistant} is on the user's tailnet`, async () => {
   renderPanel({ installed: true, running: true, certificates: true, serving: true,
     address: "https://my-pc.example-tailnet.ts.net", next: ["On the phone: install Tailscale."] });
   expect((await screen.findByLabelText("This PC's address")).textContent).toBe("https://my-pc.example-tailnet.ts.net");

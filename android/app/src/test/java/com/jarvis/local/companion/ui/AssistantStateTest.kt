@@ -1,5 +1,6 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -73,7 +74,7 @@ class AssistantStateTest {
     @Test fun finishedStates() {
         val done = StatusInterpreter.interpret("", false, "It is 4 pm.", Phase.THINKING)
         assertEquals(Phase.NONE, done.phase); assertTrue(done.completed)
-        for (e in listOf("Couldn't reach Jarvis on the PC.", "Something went wrong.", "The microphone isn't available.",
+        for (e in listOf("Couldn't reach ${Branding.ASSISTANT} on the PC.", "Something went wrong.", "The microphone isn't available.",
             "This phone isn't paired with the PC.", "Recording failed: x")) {
             assertTrue(e, StatusInterpreter.interpret(e, false, null, Phase.THINKING).error)
         }

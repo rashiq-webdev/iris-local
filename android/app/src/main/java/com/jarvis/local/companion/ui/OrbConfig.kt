@@ -1,5 +1,6 @@
 package com.jarvis.local.companion.ui
 
+import com.jarvis.local.Branding
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,7 +23,7 @@ data class OrbConfig(
     val enabled: Boolean = false,
     /** The user hid / paused the orb: it stays enabled but is not shown until resumed. */
     val paused: Boolean = false,
-    val name: String = "Jarvis",
+    val name: String = Branding.ASSISTANT,
     val accent: OrbAccent = OrbAccent.CYAN,
     val surface: OrbSurface = OrbSurface.NAVY,
     val sizeDp: Int = 56,
@@ -43,7 +44,7 @@ data class OrbConfig(
 
     /** Clamp every free-form value into its allowed range. */
     fun sane(): OrbConfig = copy(
-        name = name.filter { !it.isISOControl() }.trim().take(20).ifEmpty { "Jarvis" },
+        name = name.filter { !it.isISOControl() }.trim().take(20).ifEmpty { Branding.ASSISTANT },
         sizeDp = sizeDp.coerceIn(SIZE_MIN, SIZE_MAX),
         opacityPercent = opacityPercent.coerceIn(OPACITY_MIN, 100),
         pinned = pinned.filter { it.matches(ID) }.distinct().take(12),

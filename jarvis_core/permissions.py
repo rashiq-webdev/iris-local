@@ -188,6 +188,9 @@ ACTIONS = {
     "models.delete": Rule(capability="models", confirm=True),
     # AI Hub benchmark + tool-call test (2026-12-02): loads the model on the GPU for about a minute; confirmed.
     "models.benchmark": Rule(capability="models", confirm=True),
+    # Help Center: a rating or incorrect-help report kept in a local file; the read-only check needs a click on this PC.
+    "help.feedback": Rule(while_paused=True),
+    "help.diagnostics": Rule(confirm=True, this_pc_only=True, while_paused=True),
     "models.deep": Rule(this_pc_only=True, confirm=lambda data: data.get("action") == "start",
                         while_paused=lambda data: data.get("action") == "stop"),
     "voice.enroll": Rule(capability="assistant"),
@@ -296,6 +299,8 @@ ROUTES = {
     "/api/v1/ai-hub/community/select": "models.select", "/api/v1/ai-hub/community/trust": "models.trust",
     "/api/v1/ai-hub/import": "models.import", "/api/v1/ai-hub/lab": "models.lab",
     "/api/v1/ai-hub/brains": "models.brains",
+    "/api/v1/help/feedback": "help.feedback", "/api/v1/help/diagnostics/preview": "help.diagnostics",
+    "/api/v1/help/troubleshoot/run": "read", "/api/v1/help/ask": "read",  # read the knowledge base; change nothing
     "/api/v1/connect/input/start": "connect.input.start", "/api/v1/connect/input/stop": "connect.input.stop",
     "/api/v1/connect/input/ready": "connect.input.ready",
     "/api/v1/connect/extended-display/start": "connect.extended_display.start",

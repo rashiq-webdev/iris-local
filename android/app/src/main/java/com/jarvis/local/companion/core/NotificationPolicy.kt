@@ -1,5 +1,6 @@
 package com.jarvis.local.companion
 
+import com.jarvis.local.Branding
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -8,9 +9,9 @@ enum class Interruption { ALL, PRIORITY, ALARMS_ONLY, NONE, UNKNOWN }
 
 /** Channels. Importance values are NotificationManager's: HIGH 4, DEFAULT 3, LOW 2. */
 enum class NotifyChannel(val id: String, val title: String, val importance: Int) {
-    URGENT("companion_urgent", "Jarvis urgent approvals", 4),
-    IMPORTANT("companion_important", "Jarvis important updates", 3),
-    UPDATES("companion_updates", "Jarvis updates", 2),
+    URGENT("companion_urgent", "${Branding.ASSISTANT} urgent approvals", 4),
+    IMPORTANT("companion_important", "${Branding.ASSISTANT} important updates", 3),
+    UPDATES("companion_updates", "${Branding.ASSISTANT} updates", 2),
 }
 
 enum class DecisionKind { NOTIFY, HOLD, SKIP }
@@ -145,7 +146,7 @@ object NotificationTemplates {
         EventCategory.PAIRING -> "Device pairing"
         EventCategory.SECURITY -> "Security alert"
         EventCategory.BRIEFING -> "Briefing"
-        EventCategory.CUSTOM -> "Jarvis update"
+        EventCategory.CUSTOM -> "${Branding.ASSISTANT} update"
     }
 
     /** Title and text for the notification shade (unlocked). One-time codes are hidden (NotifyRedact). */
@@ -160,7 +161,7 @@ object NotificationTemplates {
     }
 
     /** What the lock screen shows for a sensitive or private event: no title, no body, no names. */
-    fun lockScreen(event: CompanionEvent): Rendered = Rendered("Jarvis", when (event.category) {
+    fun lockScreen(event: CompanionEvent): Rendered = Rendered(Branding.ASSISTANT, when (event.category) {
         EventCategory.APPROVAL -> "An approval is waiting"
         EventCategory.SECURITY -> "A security alert is waiting"
         EventCategory.PAIRING -> "A device is waiting to pair"
@@ -175,13 +176,13 @@ object NotificationTemplates {
             EventCategory.TASK -> if (n == 1) "task update" else "task updates"
             else -> if (n == 1) "update" else "updates"
         }
-        return Rendered("Jarvis", "$n new $noun")
+        return Rendered(Branding.ASSISTANT, "$n new $noun")
     }
 
     fun digest(events: List<StoredEvent>): Rendered {
         val byCategory = events.groupingBy { it.event.category }.eachCount()
         val parts = byCategory.entries.sortedByDescending { it.value }.take(3).map { "${it.value} ${defaultTitle(it.key).lowercase()}" }
-        return Rendered("Jarvis digest", "${events.size} updates: ${parts.joinToString(", ")}")
+        return Rendered("${Branding.ASSISTANT} digest", "${events.size} updates: ${parts.joinToString(", ")}")
     }
 }
 

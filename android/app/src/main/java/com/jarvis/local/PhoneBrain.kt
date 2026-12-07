@@ -57,7 +57,7 @@ class PhoneBrain(
 Your answers are spoken aloud: reply in one to three short sentences, no lists, no markdown.
 You can act on the phone with your tools. To do something in an app: open_app, then read_screen, then tap or type by
 the element numbers from the latest read_screen, reading again after each step that changes the screen. Prefer
-doing over explaining. If phone control is off, say the user can turn on "Jarvis phone control" in Settings →
+doing over explaining. If phone control is off, say the user can turn on "${Branding.ASSISTANT} phone control" in Settings →
 Accessibility. Never invent what is on screen: read it. If the user declines an action, stop and say so.""".trimIndent()
 
     /** The instructions plus the phone's clock, so "what time is it in Tokyo" can be worked out from the real time. */
@@ -129,7 +129,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             .build())
         if (path == LocalOnly.BrainPath.GEMINI) Secrets.get(context, Secrets.GOOGLE)?.let { return askGemini(request, it) }
         if (path != LocalOnly.BrainPath.NONE) Secrets.apiKey(context)?.let { return askClaude(request, AnthropicOkHttpClient.builder().apiKey(it).build()) }
-        return "I can't reach your PC, and no Google key is saved on the phone yet. In Jarvis phone mode, tap Use the PC's Google key while the PC is on."
+        return "I can't reach your PC, and no Google key is saved on the phone yet. In ${Branding.ASSISTANT} phone mode, tap Use the PC's Google key while the PC is on."
     }
 
     /**
@@ -303,7 +303,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
     private fun run(name: String, input: JSONObject): String {
         val hands = control()
         if (name != "open_app" && hands == null)
-            return "Phone control is off: the user can turn on \"Jarvis phone control\" in Settings → Accessibility."
+            return "Phone control is off: the user can turn on \"${Branding.ASSISTANT} phone control\" in Settings → Accessibility."
         return when (name) {
             "read_screen" -> hands!!.readScreen().toString().take(12_000)
             "tap" -> {

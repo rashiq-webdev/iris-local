@@ -16,6 +16,7 @@ import re
 import threading
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 SCHEMA_VERSION = 1
 PC = "pc"
@@ -52,7 +53,7 @@ def defaults():
     return {
         "preferred_name": "",
         "language": "en",
-        "assistant_name": "Jarvis",
+        "assistant_name": ASSISTANT_NAME,
         "personality": "concise",
         "working_hours": {"enabled": False, "days": [0, 1, 2, 3, 4], "start": "09:00", "end": "18:00"},
         "quiet_hours": {"enabled": False, "start": "22:00", "end": "07:00"},

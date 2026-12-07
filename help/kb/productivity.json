@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "prod.reminders-tasks",
+      "title": {"en": "Reminders, tasks and alerts"},
+      "category": "productivity",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "tasks",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Ask in plain words: remind me at a time, repeat on weekdays, or alert me when something happens.",
+          "body": "Examples that are documented: Remind me at 6 PM to check the build; Remind me every weekday at 9:30 to stand up; Alert me when my battery drops below 20%; Tell me when Claude recovers. A light background process with no AI delivers reminders and checks alerts every minute and shows Windows notifications. The Tasks screen lists reminders and jobs. Reminders on the Android app are still in preview.",
+          "steps": [
+            "Type or say the reminder in Chat.",
+            "Open Tasks to see your reminders; each can be paused, resumed or deleted there."
+          ]
+        }
+      },
+      "keywords": ["reminder", "remind me", "alarm", "tasks", "schedule", "alert", "repeat", "weekday", "notify"],
+      "related_questions": ["How do I set a reminder?", "Can it remind me every day?"],
+      "related": ["gs.what-to-ask", "prod.developer-agents"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "tasks"}, "label": {"en": "Open Tasks"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "prod.developer-agents",
+      "title": {"en": "Claude Code and Codex activity, and approvals from your phone"},
+      "category": "productivity",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "developer",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "See what Claude Code and Codex are doing, and allow or deny what they ask, from the PC or the phone.",
+          "body": "The Developer screen on the PC and the Activity tab on the phone show running developer agents and the permission requests they raise. The phone needs the agents permission for that device. Running project code (tests, builds, npm run, git commit) asks each time unless you grant dev_execute. A stop does not end claude --bg, Codex or Chrome that were already started; end those yourself.",
+          "steps": [
+            "Open Developer on the PC, or Activity on the phone.",
+            "Read the exact request before you allow it.",
+            "Grant dev_execute only if you would approve every time anyway."
+          ]
+        }
+      },
+      "keywords": ["claude code", "codex", "agents", "developer", "approve", "allow deny", "activity", "dev execute", "coding assistant"],
+      "related_questions": ["How do I approve Claude Code from my phone?"],
+      "related": ["sec.asks-before-acting", "con.device-permissions"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "developer"}, "label": {"en": "Open Developer"}}, {"action": "android.open_tab", "params": {"tab": "activity"}, "label": {"en": "Open Activity (phone)"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "prod.memory-files",
+      "title": {"en": "Memory and files: what {assistant} may touch"},
+      "category": "productivity",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "memory",
+      "difficulty": "standard",
+      "content": {
+        "en": {
+          "summary": "Memory keeps notes you ask it to remember. File tools work only in approved folders, with backups and the Recycle Bin.",
+          "body": "Say Remember that my project folder is Documents/app, or What do you remember about me, or Forget my project folder. Memory refuses values that look like passwords or keys. File tools work only inside approved folders (Desktop, Documents, Downloads, Pictures, Music, Videos and the {product} workspace by default); add more in the Security screen. Overwriting keeps a backup, deletion goes to the Recycle Bin and is confirmed, and the program's own folder is never modified.",
+          "steps": [
+            "Open Memory to see, search or delete what is remembered.",
+            "Open Security to add or remove approved folders."
+          ]
+        }
+      },
+      "keywords": ["memory", "remember", "forget", "files", "folders", "approved folders", "backup", "recycle bin", "notes", "preferences"],
+      "related_questions": ["What does it remember about me?", "Which folders can it access?"],
+      "related": ["sec.where-data-lives", "sec.permission-modes"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "memory"}, "label": {"en": "Open Memory"}}, {"action": "desktop.open_section", "params": {"section": "security"}, "label": {"en": "Open Security"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

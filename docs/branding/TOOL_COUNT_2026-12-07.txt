@@ -1,0 +1,49 @@
+all_tools total: 120 | built-in: 120 | mcp-dynamic: 0
+unique built-in names: 120
+by first group:
+  android: 19
+  browser: 8
+  claude: 5
+  comms: 3
+  connect: 6
+  desktop: 14
+  dev: 10
+  files: 15
+  general: 1
+  memory: 6
+  models: 2
+  prompt: 4
+  research: 1
+  shell: 1
+  skills: 2
+  system: 10
+  tasks: 5
+  vision: 1
+  web: 6
+  writing: 1
+membership by any group (a tool may be in several):
+  android: 19
+  browser: 10
+  calls: 4
+  claude: 5
+  claude_public: 1
+  code: 4
+  comms: 9
+  connect: 6
+  desktop: 14
+  dev: 17
+  files: 17
+  general: 1
+  media: 2
+  memory: 6
+  models: 3
+  prompt: 4
+  research: 1
+  shell: 2
+  skills: 2
+  system: 11
+  tasks: 5
+  vision: 5
+  web: 7
+  writing: 2
+security_lab fixture ToolDefs (separate, not in all_tools): 4

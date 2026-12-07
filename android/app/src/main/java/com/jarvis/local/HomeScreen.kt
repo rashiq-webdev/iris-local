@@ -76,7 +76,7 @@ internal fun HomeScreen(
 
         val actions = listOf(
             HomeAction("PC screen", Icons.Outlined.DesktopWindows, onPcScreen),
-            HomeAction("Jarvis Live", Icons.Outlined.Podcasts, onLive, detail = "Preview"),
+            HomeAction(Branding.LIVE, Icons.Outlined.Podcasts, onLive, detail = "Preview"),
             HomeAction(
                 if (state is HomeState.Failed) "Retry" else "Refresh",
                 Icons.Outlined.Refresh,
@@ -102,7 +102,7 @@ internal fun HomeScreen(
                     ) {
                         Icon(Icons.Outlined.Security, null, Modifier.size(20.dp), tint = JColors.Cyan)
                         Text(
-                            pending.summary ?: "Jarvis needs your permission to continue.",
+                            pending.summary ?: "${Branding.ASSISTANT} needs your permission to continue.",
                             style = JType.BodyLg,
                             color = JColors.Text,
                         )
@@ -164,9 +164,9 @@ private fun HomeStatusCard(state: HomeState, onTalk: () -> Unit, onAsk: () -> Un
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         val headline = when {
-                            state.busy -> "Jarvis is busy"
-                            state.paused -> "Jarvis is idle"
-                            else -> "Jarvis is ready"
+                            state.busy -> "${Branding.ASSISTANT} is busy"
+                            state.paused -> "${Branding.ASSISTANT} is idle"
+                            else -> "${Branding.ASSISTANT} is ready"
                         }
                         Text(headline, style = JType.HeadlineLg, color = JColors.Text)
                         StatusChip(

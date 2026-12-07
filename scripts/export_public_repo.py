@@ -111,8 +111,8 @@ def update(clone, author=None, python=None):
         raise SystemExit(f"{clone} must be a Git working tree with an origin.") from exc
     if root != clone:
         raise SystemExit(f"{clone} must be the root of the Git working tree.")
-    if not origin.endswith("/rashiq-webdev/jarvis.git"):
-        raise SystemExit(f"{clone} must have an origin ending in /rashiq-webdev/jarvis.git.")
+    if not origin.endswith("/rashiq-webdev/iris-local.git"):
+        raise SystemExit(f"{clone} must have an origin ending in /rashiq-webdev/iris-local.git.")
     if git("branch", "--show-current", cwd=clone).strip() != "main":
         raise SystemExit(f"{clone} must be on branch main.")
     if git("status", "--porcelain", "--untracked-files=all", cwd=clone):

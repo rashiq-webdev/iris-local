@@ -41,7 +41,7 @@ class AiModelTest {
     fun handlesBusyAndClearsErrorOnNextSend() {
         val sending = AiState().addUserMessage("Hello")
         val busy = sending.applyError(409)
-        assertEquals("Jarvis is busy", busy.error)
+        assertEquals("${Branding.ASSISTANT} is busy", busy.error)
         assertEquals(sending.messages, busy.messages)
         assertFalse(busy.sending)
         assertNull(busy.addUserMessage("Try again").error)
@@ -57,7 +57,7 @@ class AiModelTest {
         val failed = sending.applyReply(JSONObject("""{"reply":null}"""))
         assertEquals(sending.messages, failed.messages)
         assertFalse(failed.sending)
-        assertEquals("Could not get a reply from Jarvis", failed.error)
+        assertEquals("Could not get a reply from ${Branding.ASSISTANT}", failed.error)
     }
 
     @Test

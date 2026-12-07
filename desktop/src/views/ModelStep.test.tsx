@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { BRAND } from "../branding";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { JarvisClient } from "../api";
@@ -126,7 +127,7 @@ it("explains Reflex mode when the hub can't be reached, and still lets the user 
 it("explains Reflex mode when the hub reports reflex_only", async () => {
   setup({ initial: { ...structuredClone(HUB), reflex_only: true } });
   await everyday();
-  expect(screen.getByText(/Until a model is installed, Jarvis uses quick commands \(Reflex mode\)/)).toBeTruthy();
+  expect(screen.getByText(new RegExp(`Until a model is installed, ${BRAND.assistant} uses quick commands \\(Reflex mode\\)`))).toBeTruthy();
 });
 
 it("shows every purpose under Advanced and opens the AI Hub", async () => {

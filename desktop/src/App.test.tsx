@@ -43,6 +43,7 @@ vi.mock("./liveSetup", async (importOriginal) => ({
 }));
 
 import App, { LIVE_STEP_DONE, MODEL_STEP_DONE } from "./App";
+import { BRAND } from "./branding";
 
 async function start() {
   render(<App />);
@@ -80,12 +81,12 @@ describe("the app shell", () => {
   it("keeps the chat (and a Live call in it) alive while other sections are open", async () => {
     await start();
     go("Chat");
-    const box = screen.getByPlaceholderText(/Message Jarvis/) as HTMLTextAreaElement;
+    const box = screen.getByPlaceholderText(new RegExp(`Message ${BRAND.assistant}`)) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "half-typed request" } });
     go("Overview");
     await act(async () => undefined);
     go("Chat");
-    expect((screen.getByPlaceholderText(/Message Jarvis/) as HTMLTextAreaElement).value).toBe("half-typed request");
+    expect((screen.getByPlaceholderText(new RegExp(`Message ${BRAND.assistant}`)) as HTMLTextAreaElement).value).toBe("half-typed request");
   });
 
   it("shows waiting approvals and agent questions and leads to them", async () => {
@@ -122,10 +123,10 @@ describe("the app shell", () => {
     expect(screen.getAllByRole("button", { name: "Files" })).toHaveLength(2);
   });
 
-  it("says plainly when the connection to Jarvis is lost", async () => {
+  it(`says plainly when the connection to ${BRAND.assistant} is lost`, async () => {
     link.connected = false;
     await start();
-    expect(screen.getByRole("alert").textContent).toContain("Lost the connection to Jarvis");
+    expect(screen.getByRole("alert").textContent).toContain(`Lost the connection to ${BRAND.assistant}`);
     expect(screen.getByRole("status").textContent).toContain("Reconnecting");
   });
 
@@ -137,33 +138,33 @@ describe("the app shell", () => {
     go("Skip for now");
     expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");
     // Then the optional Jarvis Live step, which Skip also ends.
-    expect(screen.getByRole("heading", { name: /Jarvis Live/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: new RegExp(BRAND.live) })).toBeTruthy();
     go("Skip for now");
     expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
     expect(window.localStorage.getItem(LIVE_STEP_DONE)).toBe("done");
     cleanup();
     await start();
     expect(screen.queryByRole("heading", { name: "Choose your AI model" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: /Jarvis Live/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: new RegExp(BRAND.live) })).toBeNull();
   });
 
-  it("does not show the Jarvis Live step to someone who already finished the first run", async () => {
+  it(`does not show the ${BRAND.live} step to someone who already finished the first run`, async () => {
     await start();
-    expect(screen.queryByRole("heading", { name: /Jarvis Live/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: new RegExp(BRAND.live) })).toBeNull();
   });
 
-  it("opens the Jarvis Live step when the installer's --setup-live flag is set", async () => {
+  it(`opens the ${BRAND.live} step when the installer's --setup-live flag is set`, async () => {
     live.flags = { setup_live: true };
     await start();
-    expect(screen.getByRole("heading", { name: /Jarvis Live/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: new RegExp(BRAND.live) })).toBeTruthy();
     go("Skip for now");
     expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("opens the Jarvis Live step when the app is launched again with --setup-live", async () => {
+  it(`opens the ${BRAND.live} step when the app is launched again with --setup-live`, async () => {
     await start();
-    expect(screen.queryByRole("heading", { name: /Jarvis Live/ })).toBeNull();
+    expect(screen.queryByRole("heading", { name: new RegExp(BRAND.live) })).toBeNull();
     await act(async () => live.request?.());
-    expect(screen.getByRole("heading", { name: /Jarvis Live/ })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: new RegExp(BRAND.live) })).toBeTruthy();
   });
 });

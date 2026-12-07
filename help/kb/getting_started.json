@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "articles": [
+    {
+      "id": "gs.what-is-iris",
+      "title": {"en": "What is {product}?", "ta": "{product} என்றால் என்ன?"},
+      "category": "getting-started",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "help_center",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "{product} is a personal assistant that runs on your own Windows PC, with an Android app that connects to it.",
+          "body": "{product} (the new name of {legacy} 2.0) is an open-source assistant for Windows with a companion app for Android. The AI runs on your PC through Ollama, so your requests stay on your PC unless you turn on an optional cloud brain. It can chat, use your computer for you (open apps, find files, set reminders), show and control your PC from your phone, move files between devices and talk by voice. It asks you before anything important. While the new name is rolled out, some screens, folders and the wake phrase can still say {legacy}.",
+          "steps": [
+            "Install the Windows app and finish the setup screen.",
+            "Install a model that fits your PC from the AI Hub.",
+            "Optionally pair your Android phone from My devices."
+          ]
+        },
+        "ta": {
+          "summary": "{product} உங்கள் சொந்த Windows கணினியில் இயங்கும் தனிப்பட்ட உதவியாளர். இதனுடன் இணையும் Android செயலியும் உண்டு.",
+          "body": "{product} ({legacy} 2.0-இன் புதிய பெயர்) Windows-க்கான திறந்த மூல உதவியாளர்; Android துணைச் செயலியும் உள்ளது. AI உங்கள் கணினியிலேயே Ollama மூலம் இயங்குகிறது. நீங்கள் விருப்பத்திற்குரிய கிளவுட் மூளையை இயக்காவிட்டால் உங்கள் கேள்விகள் கணினியை விட்டு வெளியே செல்லாது. அரட்டை அடிக்கலாம், ஆப்ஸ் திறப்பது, கோப்புகளைத் தேடுவது, நினைவூட்டல்கள் அமைப்பது போன்றவற்றைச் செய்யச் சொல்லலாம், தொலைபேசியிலிருந்து கணினியைப் பார்த்துக் கட்டுப்படுத்தலாம், கோப்புகளை அனுப்பலாம், குரலில் பேசலாம். முக்கியமான எதையும் செய்யும் முன் உங்களிடம் கேட்கும். புதிய பெயர் படிப்படியாக வருவதால் சில திரைகளிலும் கோப்புறைகளிலும் அழைப்பு சொல்லிலும் இன்னும் {legacy} என்று இருக்கலாம்.",
+          "steps": [
+            "Windows செயலியை நிறுவி, அமைப்புத் திரையை முடிக்கவும்.",
+            "AI Hub-இல் உங்கள் கணினிக்குப் பொருந்தும் மாடலை நிறுவவும்.",
+            "விருப்பம் இருந்தால் My devices-இல் உங்கள் Android தொலைபேசியை இணைக்கவும்."
+          ]
+        }
+      },
+      "keywords": ["iris", "jarvis", "what is", "about", "assistant", "overview", "introduction", "local ai"],
+      "keywords_ta": ["என்றால் என்ன", "உதவியாளர்", "அறிமுகம்"],
+      "related_questions": ["What is IRIS?", "What does this app do?", "What is Jarvis?"],
+      "related": ["gs.first-steps", "inst.what-happened-to-jarvis", "sec.where-data-lives"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "overview"}, "label": {"en": "Open Overview", "ta": "Overview-ஐத் திற"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "gs.first-steps",
+      "title": {"en": "Your first steps", "ta": "முதல் படிகள்"},
+      "category": "getting-started",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "setup",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Set up the PC, install one model, then optionally pair your phone.",
+          "body": "On a PC that does not have {product} yet, the first screen offers Set up {legacy} on this PC. Setup installs Python 3.11 if it is missing and downloads the dependencies. It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. {product} then starts when you sign in to Windows. Nothing downloads a model by itself: you choose one in the AI Hub and confirm. No public release has been published yet, so check the project's release page before expecting a download.",
+          "steps": [
+            "Run the installer (per-user, no administrator needed) and choose Set up {legacy} on this PC.",
+            "Open the AI Hub, go to Explore, and install the model recommended for your PC.",
+            "To use your phone, open My devices, choose Pair, and follow the steps.",
+            "Optional: add your own cloud key in Settings if you want a cloud brain. It is off until you turn it on."
+          ]
+        },
+        "ta": {
+          "summary": "கணினியை அமைக்கவும், ஒரு மாடலை நிறுவவும், பிறகு விருப்பப்பட்டால் தொலைபேசியை இணைக்கவும்.",
+          "body": "{product} இல்லாத கணினியில் முதல் திரையில் 'Set up {legacy} on this PC' என்ற பொத்தான் வரும். அமைப்பு Python 3.11 இல்லாவிட்டால் அதை நிறுவி, தேவையானவற்றைப் பதிவிறக்கும். குரல் ஆதரவு, NVIDIA இயக்கி உள்ள கணினிகளுக்கு GPU குரல் நூலகங்கள், Ollama ஆகியவற்றையும் விருப்பமாகக் கேட்கும். அதன் பிறகு Windows-இல் உள்நுழையும்போது {product} தானாகத் தொடங்கும். மாடலை எதுவும் தானாகப் பதிவிறக்காது: AI Hub-இல் நீங்களே தேர்ந்தெடுத்து உறுதிப்படுத்த வேண்டும். பொது வெளியீடு இன்னும் வெளியிடப்படவில்லை.",
+          "steps": [
+            "நிறுவியை இயக்கி (நிர்வாகி அனுமதி தேவையில்லை) Set up {legacy} on this PC-ஐத் தேர்ந்தெடுக்கவும்.",
+            "AI Hub > Explore-இல் உங்கள் கணினிக்குப் பரிந்துரைக்கப்பட்ட மாடலை நிறுவவும்.",
+            "தொலைபேசிக்கு: My devices > Pair என்பதில் உள்ள படிகளைப் பின்பற்றவும்.",
+            "விருப்பம்: கிளவுட் மூளை வேண்டுமானால் உங்கள் சொந்த key-ஐச் சேர்க்கவும். நீங்கள் இயக்கும்வரை அது அணைந்தே இருக்கும்."
+          ]
+        }
+      },
+      "keywords": ["first steps", "getting started", "setup", "install", "begin", "start", "new user", "first run"],
+      "keywords_ta": ["முதல் படி", "தொடங்க", "அமைப்பு", "நிறுவ"],
+      "related_questions": ["How do I get started?", "What do I do first?", "How do I set up IRIS?"],
+      "related": ["ai.install-first-model", "con.pair-phone", "inst.install-windows"],
+      "troubleshooting": [],
+      "nav_actions": [
+        {"action": "desktop.open_ai_hub", "params": {"tab": "explore"}, "label": {"en": "Open AI Hub", "ta": "AI Hub-ஐத் திற"}},
+        {"action": "desktop.open_devices", "params": {"tab": "pair"}, "label": {"en": "Pair a phone", "ta": "தொலைபேசியை இணை"}}
+      ],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "gs.is-it-free",
+      "title": {"en": "Is {product} free?", "ta": "{product} இலவசமா?"},
+      "category": "getting-started",
+      "platform": "both",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "help_center",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Yes. The app is free and open source. Optional cloud AI uses your own keys and is not always free.",
+          "body": "The code is licensed under Apache-2.0. There is no account and no subscription, and the project collects no telemetry. Local AI models are free to download and run on your PC, but each model keeps its own licence. If you choose an optional cloud brain you use your own key with that provider; some providers have free tiers with limits and others bill per use, so check the provider. {product} itself never charges for them.",
+          "steps": []
+        },
+        "ta": {
+          "summary": "ஆம். செயலி இலவசம், திறந்த மூலம். விருப்பமான கிளவுட் AI உங்கள் சொந்த key-ஐப் பயன்படுத்தும்; அது எப்போதும் இலவசம் அல்ல.",
+          "body": "நிரல் Apache-2.0 உரிமத்தில் உள்ளது. கணக்கு தேவையில்லை, சந்தா இல்லை, திட்டம் எந்தத் தகவலையும் சேகரிக்காது. உள்ளூர் AI மாடல்களை இலவசமாகப் பதிவிறக்கி உங்கள் கணினியில் இயக்கலாம்; ஒவ்வொரு மாடலுக்கும் அதன் சொந்த உரிமம் உண்டு. கிளவுட் மூளையைத் தேர்ந்தால் அந்த நிறுவனத்தின் உங்கள் சொந்த key-ஐப் பயன்படுத்துவீர்கள்; சில நிறுவனங்களில் வரம்புடன் இலவச அளவு உண்டு, சிலவற்றில் பயன்பாட்டுக்குக் கட்டணம். அதனால் அந்த நிறுவனத்தைச் சரிபார்க்கவும்.",
+          "steps": []
+        }
+      },
+      "keywords": ["free", "cost", "price", "subscription", "paid", "licence", "license", "open source", "account"],
+      "keywords_ta": ["இலவசம்", "கட்டணம்", "விலை", "சந்தா"],
+      "related_questions": ["Is it free?", "How much does it cost?", "Do I need an account?"],
+      "related": ["ai.cloud-brain", "ai.cloud-providers", "sec.where-data-lives"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "gs.quick-ask",
+      "title": {"en": "Quick ask: a small window for fast questions"},
+      "category": "getting-started",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "quick_ask",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Quick ask is a small always-on-top window you open from the tray or with Ctrl+Alt+J.",
+          "body": "Use Quick ask when you want an answer without opening the whole app. Press Ctrl+Alt+J, or open it from the tray icon. Type your question and press Enter; Stop cancels a request in progress. It uses the same permission checks as the main window, so anything important still asks you first. If another program already uses Ctrl+Alt+J the shortcut cannot register; use the tray icon instead.",
+          "steps": [
+            "Press Ctrl+Alt+J, or choose Quick ask from the tray menu.",
+            "Type your question and press Enter.",
+            "Press Stop to cancel a request that is still running."
+          ]
+        }
+      },
+      "keywords": ["quick ask", "shortcut", "hotkey", "ctrl alt j", "tray", "small window", "mini window"],
+      "related_questions": ["How do I ask something quickly?", "What is the keyboard shortcut?"],
+      "related": ["sec.emergency-stop", "gs.what-to-ask"],
+      "troubleshooting": [{"en": "If Ctrl+Alt+J does nothing, another program may be using the shortcut. Open Quick ask from the tray icon."}],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "chat"}, "label": {"en": "Open Chat"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    },
+    {
+      "id": "gs.what-to-ask",
+      "title": {"en": "What can I ask {assistant} to do?"},
+      "category": "getting-started",
+      "platform": "windows",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "chat",
+      "difficulty": "beginner",
+      "content": {
+        "en": {
+          "summary": "Ask in plain words: apps, system checks, files, web, phone, memory, reminders and more.",
+          "body": "{assistant} picks tools from your request and can chain several. Examples that are documented today: open an app or switch windows; check GPU temperature or what uses memory; find files in Downloads or organise a folder; search the web or read a page; check your phone battery or draft a message (it opens a draft and never presses Send); remember something for later; remind you at a time; and stop everything. Every answer ends with an Evidence line that lists the tools that really ran. Some tool results vary between runs, because the local model's tool choice is not perfectly consistent.",
+          "steps": [
+            "Open Chat, or Quick ask, and type a request in your own words.",
+            "Read the Evidence line to see what actually ran.",
+            "Approve or refuse any request that asks for your confirmation."
+          ]
+        }
+      },
+      "keywords": ["what can you do", "examples", "commands", "tools", "capabilities", "ask", "chat", "prompts"],
+      "related_questions": ["What can I ask?", "What can this assistant do?", "Give me examples"],
+      "related": ["sec.asks-before-acting", "prod.reminders-tasks", "gs.quick-ask"],
+      "troubleshooting": [],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "chat"}, "label": {"en": "Open Chat"}}],
+      "experimental": false,
+      "last_verified_commit": "4864226",
+      "tamil_reviewed": false
+    }
+  ]
+}

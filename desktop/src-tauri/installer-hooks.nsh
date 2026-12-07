@@ -14,7 +14,7 @@
   ${If} $PassiveMode <> 1
   ${AndIf} $UpdateMode <> 1
   ${AndIfNot} ${Silent}
-    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Set up Jarvis Live (optional)?$\r$\n$\r$\nJarvis Live is hands-free voice calls with Jarvis. It needs a LiveKit server (about 20 MB) and some Python packages, downloaded from the internet. This installer downloads nothing: after you choose Yes, Jarvis opens a setup screen that shows exactly what is downloaded and the licences, and asks you to confirm. You can also do this later in Settings." /SD IDNO IDNO jarvis_live_skip
+    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Set up Iris Live (optional)?$\r$\n$\r$\nIris Live is hands-free voice calls with Iris. It needs a LiveKit server (about 20 MB) and some Python packages, downloaded from the internet. This installer downloads nothing: after you choose Yes, Iris opens a setup screen that shows exactly what is downloaded and the licences, and asks you to confirm. You can also do this later in Settings." /SD IDNO IDNO jarvis_live_skip
     nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "--setup-live"
     jarvis_live_skip:
   ${EndIf}

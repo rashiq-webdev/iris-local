@@ -10,6 +10,7 @@
 // /api/v1/stop to end running work.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod branding;
 mod setup;
 
 use std::path::PathBuf;
@@ -83,7 +84,7 @@ fn report_hotkey(app: &AppHandle, ok: bool) {
 fn local_token() -> Result<String, String> {
     std::fs::read_to_string(data_folder()?.join("local-hud-token"))
         .map(|token| token.trim().to_string())
-        .map_err(|_| "Jarvis isn't set up for this Windows account yet (no local sign-in token).".to_string())
+        .map_err(|_| format!("{} isn't set up for this Windows account yet (no local sign-in token).", branding::ASSISTANT_NAME))
 }
 
 /// Only the app's own page may use the microphone (for talking to Jarvis); camera and location are always refused.
@@ -151,19 +152,19 @@ fn emergency_stop(app: &AppHandle) {
 }
 
 fn tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "Open Jarvis", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", &format!("Open {}", branding::ASSISTANT_NAME), true, None::<&str>)?;
     let quick_ask = MenuItem::with_id(app, "quick_ask", "Quick ask", true, None::<&str>)?;
     let mic_off = MenuItem::with_id(app, "mic_off", "Turn microphone off", true, None::<&str>)?;
     let mic_on = MenuItem::with_id(app, "mic_on", "Turn microphone on", true, None::<&str>)?;
-    let pause = MenuItem::with_id(app, "pause", "Pause Jarvis (emergency stop: Ctrl+Alt+Shift+J)", true, None::<&str>)?;
-    let resume = MenuItem::with_id(app, "resume", "Resume Jarvis", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "Quit Jarvis Desktop", true, None::<&str>)?;
+    let pause = MenuItem::with_id(app, "pause", &format!("Pause {} (emergency stop: Ctrl+Alt+Shift+J)", branding::ASSISTANT_NAME), true, None::<&str>)?;
+    let resume = MenuItem::with_id(app, "resume", &format!("Resume {}", branding::ASSISTANT_NAME), true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", &format!("Quit {}", branding::DESKTOP_APP_NAME), true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let separator2 = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&open, &quick_ask, &separator, &mic_off, &mic_on, &pause, &resume, &separator2, &quit])?;
     TrayIconBuilder::with_id("jarvis")
         .icon(app.default_window_icon().cloned().expect("the app icon"))
-        .tooltip("Jarvis")
+        .tooltip(branding::ASSISTANT_NAME)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -248,7 +249,7 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, setup::setup_state, setup::run_setup])
         .build(tauri::generate_context!())
-        .expect("Jarvis Desktop failed to start")
+        .expect("the desktop app failed to start")
         .run(|_, event| {
             if let tauri::RunEvent::Exit = event {
                 if let Ok(folder) = data_folder() {

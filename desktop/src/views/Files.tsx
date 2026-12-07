@@ -4,6 +4,7 @@ import type { FileShares } from "../types";
 import { relative } from "../time";
 import { confirmAsk } from "../ui/ask";
 import FilePanes from "./FilePanes";
+import { BRAND } from "../branding";
 
 const QUICK: { label: string; path: string }[] = [
   { label: "Downloads", path: "known:downloads" }, { label: "Pictures", path: "known:pictures" },
@@ -78,7 +79,7 @@ export default function Files({ client }: { client: JarvisClient }) {
         </div>
         <p className="muted small">
           You can share a whole drive or your user folder. Private places always stay hidden: Windows and program
-          folders, app data (browsers, sign-ins, Jarvis's own data), other Windows accounts, files and folders starting
+          folders, app data (browsers, sign-ins, {BRAND.assistant}'s own data), other Windows accounts, files and folders starting
           with a dot (.ssh, .env…) and saved keys. A secret saved in an ordinary folder is shared like any other file.
         </p>
       </section>

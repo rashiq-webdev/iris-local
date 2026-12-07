@@ -1,5 +1,6 @@
 package com.jarvis.local.companion
 
+import com.jarvis.local.Branding
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -35,7 +36,7 @@ data class CompanionSettings(
     val enabled: Boolean = false,          // opt-in: nothing runs until the user turns it on
     val hidden: Boolean = false,
     val muted: Boolean = false,
-    val assistantName: String = "Jarvis",
+    val assistantName: String = Branding.ASSISTANT,
     val preferredName: String = "",
     val language: String = "en",           // "en" | "ta"
     val personality: Personality = Personality.CALM,
@@ -112,7 +113,7 @@ object CompanionSettingsJson {
         return CompanionSettings(
             enabled = json.optBoolean("enabled", base.enabled), hidden = json.optBoolean("hidden", base.hidden),
             muted = json.optBoolean("muted", base.muted),
-            assistantName = json.optString("assistant_name", base.assistantName).trim().take(MAX_NAME).ifEmpty { "Jarvis" },
+            assistantName = json.optString("assistant_name", base.assistantName).trim().take(MAX_NAME).ifEmpty { Branding.ASSISTANT },
             preferredName = json.optString("preferred_name", base.preferredName).trim().take(MAX_NAME),
             language = if (lang == "en" || lang == "ta") lang else "en",
             personality = enumOf(Personality.entries.toTypedArray(), "personality", base.personality),

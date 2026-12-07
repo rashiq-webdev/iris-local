@@ -23,9 +23,9 @@ class Notifier(private val context: Context) {
     private val manager get() = context.getSystemService(NotificationManager::class.java)
 
     fun createChannels() {
-        manager.createNotificationChannel(NotificationChannel(LISTENING_CHANNEL, "Listening for Hey Jarvis",
+        manager.createNotificationChannel(NotificationChannel(LISTENING_CHANNEL, "Listening for ${Branding.WAKE_PHRASE}",
             NotificationManager.IMPORTANCE_LOW))
-        manager.createNotificationChannel(NotificationChannel(ALERTS_CHANNEL, "Jarvis alerts",
+        manager.createNotificationChannel(NotificationChannel(ALERTS_CHANNEL, "${Branding.ASSISTANT} alerts",
             NotificationManager.IMPORTANCE_HIGH))
     }
 
@@ -46,11 +46,11 @@ class Notifier(private val context: Context) {
         createChannels()
         manager.notify(id, NotificationCompat.Builder(context, ALERTS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_jarvis)
-            .setContentTitle("Jarvis stopped listening")
-            .setContentText("Tap to start listening for \"Hey Jarvis\" again.")
-            .setStyle(NotificationCompat.BigTextStyle().bigText("Jarvis was closed from recent apps, and " +
+            .setContentTitle("${Branding.ASSISTANT} stopped listening")
+            .setContentText("Tap to start listening for \"${Branding.WAKE_PHRASE}\" again.")
+            .setStyle(NotificationCompat.BigTextStyle().bigText("${Branding.ASSISTANT} was closed from recent apps, and " +
                 "Android won't let it use the microphone until it's opened again. Tap to start listening. " +
-                "Tip: lock Jarvis in recent apps so it isn't closed."))
+                "Tip: lock ${Branding.ASSISTANT} in recent apps so it isn't closed."))
             .setAutoCancel(true).setContentIntent(openApp()).build())
     }
 
@@ -78,7 +78,7 @@ class Notifier(private val context: Context) {
             val labels = first?.optJSONArray("options")?.let { o -> (0 until o.length()).map { o.getJSONObject(it).optString("label") } }
             val simple = questionFits(questions?.length() ?: 0, first?.optBoolean("multiSelect") ?: false,
                 labels?.size ?: 0)
-            val text = (first?.optString("question") ?: "") + (if (!simple) "\nOpen Jarvis to answer." else "")
+            val text = (first?.optString("question") ?: "") + (if (!simple) "\nOpen ${Branding.ASSISTANT} to answer." else "")
             builder.setContentTitle("$agent asks · $project").setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             if (simple) labels!!.forEachIndexed { index, label ->
@@ -140,18 +140,18 @@ class Notifier(private val context: Context) {
         /** (title, text, expanded text) of the status notification. */
         fun statusText(view: Status): Triple<String, String, String> {
             val state = when {
-                view.micBlocked -> "Android paused the microphone after Jarvis was closed. Tap here to turn listening back on."
-                view.muted -> "Muted. Tap Unmute to listen for \"Hey Jarvis\" again."
+                view.micBlocked -> "Android paused the microphone after ${Branding.ASSISTANT} was closed. Tap here to turn listening back on."
+                view.muted -> "Muted. Tap Unmute to listen for \"${Branding.WAKE_PHRASE}\" again."
                 // Android's Battery Saver pauses "Hey Jarvis" (no microphone, no wake model) (2026-12-01).
-                view.batterySaver -> "Battery Saver is on: \"Hey Jarvis\" is paused. Tap Talk in Jarvis, or turn Battery Saver off."
-                view.pageMic -> "The Jarvis window's call is using the microphone."
-                else -> "Say \"Hey Jarvis\" and your request."
+                view.batterySaver -> "Battery Saver is on: \"${Branding.WAKE_PHRASE}\" is paused. Tap Talk in ${Branding.ASSISTANT}, or turn Battery Saver off."
+                view.pageMic -> "The ${Branding.ASSISTANT} window's call is using the microphone."
+                else -> "Say \"${Branding.WAKE_PHRASE}\" and your request."
             }
             val title = view.progressTitle ?: when {
-                view.micBlocked -> "Jarvis can't hear you"
-                view.batterySaver && !view.muted -> "Jarvis is paused (Battery Saver)"
-                view.lastReply.isBlank() -> "Jarvis is listening"
-                else -> "Jarvis: ${view.lastReply.take(60)}"
+                view.micBlocked -> "${Branding.ASSISTANT} can't hear you"
+                view.batterySaver && !view.muted -> "${Branding.ASSISTANT} is paused (Battery Saver)"
+                view.lastReply.isBlank() -> "${Branding.ASSISTANT} is listening"
+                else -> "${Branding.ASSISTANT}: ${view.lastReply.take(60)}"
             }
             val text = if (view.progressTitle != null) view.progressText else state
             val big = if (view.progressTitle != null) view.progressText

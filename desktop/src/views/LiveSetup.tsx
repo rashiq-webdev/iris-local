@@ -5,6 +5,7 @@ import type { JarvisClient } from "../api";
 import { changeLiveSetup, getLiveSetup, type LiveAction, type LiveComponent, type LiveSetupStatus } from "../liveSetup";
 import { confirmAsk } from "../ui/ask";
 import { Bar, Chip } from "./AiHub";
+import { BRAND } from "../branding";
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 const POLL_MS = 1500;
@@ -69,18 +70,18 @@ export default function LiveSetup({ client, onboarding, onDone }: {
 
   async function begin() {
     const ok = await confirmAsk(
-      "Download and set up Jarvis Live? Jarvis will download the LiveKit server (about 20 MB, checked against a fixed "
+      `Download and set up ${BRAND.live}? ${BRAND.assistant} will download the LiveKit server (about 20 MB, checked against a fixed `
       + "SHA-256 fingerprint before it is unpacked) and some Python packages from pypi.org (a few hundred MB), into "
       + "their own folders. You can remove it again.",
-      { title: "Set up Jarvis Live", action: "Download and set up" },
+      { title: `Set up ${BRAND.live}`, action: "Download and set up" },
     );
     if (ok) await act("start");
   }
 
   async function remove() {
     const ok = await confirmAsk(
-      "Remove what Jarvis Live setup installed? Only the files it created are deleted.",
-      { title: "Remove Jarvis Live", action: "Remove", danger: true },
+      `Remove what ${BRAND.live} setup installed? Only the files it created are deleted.`,
+      { title: `Remove ${BRAND.live}`, action: "Remove", danger: true },
     );
     if (ok) await act("remove");
   }
@@ -90,29 +91,29 @@ export default function LiveSetup({ client, onboarding, onDone }: {
   const finished = job?.phase === "done" || (status?.ready === true && !running);
 
   return (
-    <section className="live-setup" aria-label="Jarvis Live setup">
-      <h2>Jarvis Live <Chip tone="accent">Optional</Chip></h2>
+    <section className="live-setup" aria-label={`${BRAND.live} setup`}>
+      <h2>{BRAND.live} <Chip tone="accent">Optional</Chip></h2>
       <p>
-        Hands-free voice calls with Jarvis, on this PC and from your phone. You can skip this and set it up
+        Hands-free voice calls with {BRAND.assistant}, on this PC and from your phone. You can skip this and set it up
         later in Settings &gt; Voice.
       </p>
 
-      {!status && !error && <p className="muted" role="status">Checking Jarvis Live…</p>}
+      {!status && !error && <p className="muted" role="status">Checking {BRAND.live}…</p>}
 
       {plan && (
         <div className="hub-card live-plan">
           <strong>What setup downloads</strong>
           <ul>
             <li>
-              The LiveKit server, about 20 MB, from the official LiveKit release on GitHub. Jarvis checks its SHA-256
+              The LiveKit server, about 20 MB, from the official LiveKit release on GitHub. {BRAND.assistant} checks its SHA-256
               fingerprint before unpacking it. The server program is not code-signed by LiveKit, so Windows may say so.
             </li>
-            <li>The Python packages for the voice agent (pinned versions), from pypi.org, into their own environment. The main Jarvis environment is not changed.</li>
+            <li>The Python packages for the voice agent (pinned versions), from pypi.org, into their own environment. The main {BRAND.assistant} environment is not changed.</li>
           </ul>
           <strong>Licences</strong>
           <ul>{plan.licences.map((text) => <li key={text}>{text}</li>)}</ul>
           <p className="muted small">
-            Nothing is bundled with Jarvis; it is downloaded only after you confirm. Windows may ask to allow network
+            Nothing is bundled with {BRAND.assistant}; it is downloaded only after you confirm. Windows may ask to allow network
             access during the test. You can remove it any time.
           </p>
         </div>
@@ -128,7 +129,7 @@ export default function LiveSetup({ client, onboarding, onDone }: {
 
       {job && job.phase !== "idle" && (
         <div className="live-progress" aria-live="polite">
-          {running && <Bar value={job.percent ?? 0} total={100} label="Jarvis Live setup progress" />}
+          {running && <Bar value={job.percent ?? 0} total={100} label={`${BRAND.live} setup progress`} />}
           <ol>
             {(job.steps ?? []).map((step) => (
               <li key={step.id} data-state={step.state}>
@@ -137,7 +138,7 @@ export default function LiveSetup({ client, onboarding, onDone }: {
             ))}
           </ol>
           {running && job.detail && <p className="muted small">{job.detail}</p>}
-          {job.phase === "done" && <p role="status">Jarvis Live is set up and tested.</p>}
+          {job.phase === "done" && <p role="status">{BRAND.live} is set up and tested.</p>}
           {job.phase === "cancelled" && <p role="status">Setup was cancelled. Nothing else was changed.</p>}
           {job.phase === "error" && <p className="error" role="alert">{job.error}</p>}
         </div>
@@ -145,12 +146,12 @@ export default function LiveSetup({ client, onboarding, onDone }: {
 
       {error && <p className="error" role="alert">{error}</p>}
       {status?.enabled && status.removable && (
-        <p className="muted small">Jarvis Live is switched on. Turn it off before removing it.</p>
+        <p className="muted small">{BRAND.live} is switched on. Turn it off before removing it.</p>
       )}
 
       <div className="live-actions">
         {!running && !finished && (
-          <button className="primary" disabled={busy || !status} onClick={() => void begin()}>Set up Jarvis Live</button>
+          <button className="primary" disabled={busy || !status} onClick={() => void begin()}>Set up {BRAND.live}</button>
         )}
         {running && <button disabled={busy} onClick={() => void act("cancel")}>Cancel</button>}
         {!running && status?.removable && (

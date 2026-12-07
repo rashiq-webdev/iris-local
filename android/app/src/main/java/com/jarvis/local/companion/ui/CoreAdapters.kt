@@ -3,6 +3,7 @@ package com.jarvis.local.companion.ui
 import android.content.Context
 import android.content.Intent
 import android.os.FileObserver
+import com.jarvis.local.Branding
 import com.jarvis.local.companion.Availability
 import com.jarvis.local.companion.CompanionActionReceiver
 import com.jarvis.local.companion.CompanionState
@@ -86,7 +87,7 @@ class FileUpdateSource(private val context: Context) : UpdateSource {
         fresh().visible().take(limit).map { s ->
             val e = s.event
             if (locked) UpdateItem(e.id, "Update", "Unlock your phone to read it.", ago(now - e.timeMs), s.read)
-            else if (e.private) UpdateItem(e.id, "Private update", "Open Jarvis to read it.", ago(now - e.timeMs), s.read)
+            else if (e.private) UpdateItem(e.id, "Private update", "Open ${Branding.ASSISTANT} to read it.", ago(now - e.timeMs), s.read)
             else UpdateItem(e.id, e.title, e.body, ago(now - e.timeMs), s.read)
         }
     } catch (_: Exception) { emptyList() }

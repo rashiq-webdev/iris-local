@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Jarvis · phone mode</title>
+<title>Iris · phone mode</title>
 <style>
   :root { --bg:#02060d; --panel:#0b1220; --line:#1d2b44; --text:#dce4f2; --muted:#8fa0bd; --accent:#4fd8ff;
           --ok:#3ecf8e; --warn:#ffb547; --danger:#ff6b81; }
@@ -37,7 +37,7 @@
   <header>
     <div class="orb" aria-hidden="true"></div>
     <div><h1>JARVIS · PHONE MODE</h1>
-      <div class="sub" id="pcStatus">Jarvis on this phone: it can act on the phone for you.</div></div>
+      <div class="sub" id="pcStatus">Iris on this phone: it can act on the phone for you.</div></div>
   </header>
 
   <section aria-labelledby="askTitle">
@@ -47,7 +47,7 @@
       <button class="primary" id="send">Send</button>
       <button id="speak">🎤 Speak</button>
     </div>
-    <p class="hint" id="askHint">The answer appears in the Jarvis card and is spoken aloud.</p>
+    <p class="hint" id="askHint">The answer appears in the Iris card and is spoken aloud.</p>
   </section>
 
   <section aria-labelledby="lastTitle" id="lastBox" hidden>
@@ -58,7 +58,7 @@
 
   <section aria-labelledby="setupTitle">
     <h2 id="setupTitle">PHONE BRAIN</h2>
-    <p class="hint" style="margin:0 0 10px">While your PC is on, Jarvis uses the PC's own Claude access (your Claude subscription). When the PC is off, it uses Gemini with your Google key.</p>
+    <p class="hint" style="margin:0 0 10px">While your PC is on, Iris uses the PC's own Claude access (your Claude subscription). When the PC is off, it uses Gemini with your Google key.</p>
     <div>Google key (for when the PC is off): <span class="pill" id="googleState"></span></div>
     <div class="row">
       <button class="primary" id="getGoogle">Use the PC's Google key</button>
@@ -85,9 +85,9 @@
   <section aria-labelledby="wakeTitle">
     <h2 id="wakeTitle">YOUR "HEY JARVIS"</h2>
     <div>Wake word: <span class="pill" id="wakeState"></span></div>
-    <p class="hint">Teach Jarvis how you say it: the card guides you through about 2 minutes of recordings (25 times
+    <p class="hint">Teach Iris how you say it: the card guides you through about 2 minutes of recordings (25 times
       "Hey Jarvis", 10 other phrases, 20 seconds of quiet). Your PC then trains your own model (a few minutes).
-      Do it where you usually talk to Jarvis.</p>
+      Do it where you usually talk to Iris.</p>
     <div class="row">
       <button class="primary" id="teachWake">Teach my "Hey Jarvis"</button>
       <button id="recordRoom">Record normal sounds (5 min)</button>
@@ -111,8 +111,8 @@
 
   <section aria-labelledby="controlTitle">
     <h2 id="controlTitle">PHONE CONTROL</h2>
-    <div>Jarvis phone control: <span class="pill" id="controlState"></span></div>
-    <p class="hint">Lets Jarvis open apps, read the screen, tap and type for you. It asks you first before sending,
+    <div>Iris phone control: <span class="pill" id="controlState"></span></div>
+    <p class="hint">Lets Iris open apps, read the screen, tap and type for you. It asks you first before sending,
       paying, deleting or calling.</p>
     <div class="row"><button id="openControl">Turn on in Settings</button></div>
   </section>
@@ -141,7 +141,7 @@
     $("wakeState").textContent = s.personalWake ? "your own model" : "generic"; $("wakeState").className = "pill " + (s.personalWake ? "ok" : "off");
     $("controlState").textContent = s.control ? "on" : "off"; $("controlState").className = "pill " + (s.control ? "ok" : "off");
     if (document.activeElement !== $("model")) $("model").value = s.model || "claude-haiku-5-5";
-    if (s.retryIn) $("pcStatus").textContent = `Your PC isn't reachable (trying again in ${s.retryIn} s). Jarvis answers here on the phone.`;
+    if (s.retryIn) $("pcStatus").textContent = `Your PC isn't reachable (trying again in ${s.retryIn} s). Iris answers here on the phone.`;
     if (s.last && s.last.reply) {
       $("lastBox").hidden = false; $("lastYou").textContent = "You: " + s.last.you; $("lastReply").textContent = s.last.reply;
     }
@@ -149,7 +149,7 @@
   $("send").addEventListener("click", () => {
     const text = $("request").value.trim();
     if (!text) { $("askHint").textContent = "Type a request first."; return; }
-    phone.ask(text); $("request").value = ""; $("askHint").textContent = "Sent. Watch the Jarvis card.";
+    phone.ask(text); $("request").value = ""; $("askHint").textContent = "Sent. Watch the Iris card.";
   });
   $("speak").addEventListener("click", () => phone.listen());
   window.onHeard = (text) => { $("request").value = text; $("send").click(); };
@@ -167,7 +167,7 @@
   $("recordRoom").addEventListener("click", () => phone.recordRoom());
   $("getGoogle").addEventListener("click", () => { $("googleHint").textContent = "Copying from the PC…"; phone.fetchGoogleKey(); });
   window.onGoogleKey = (message) => {
-    $("googleHint").textContent = message === "ok" ? "Saved. Jarvis will use Gemini when the PC is off." : message; render();
+    $("googleHint").textContent = message === "ok" ? "Saved. Iris will use Gemini when the PC is off." : message; render();
   };
   $("forgetGoogle").addEventListener("click", () => { if (confirm("Remove the Google key from this phone?")) { phone.forgetGoogleKey(); render(); } });
   $("openControl").addEventListener("click", () => phone.openControlSettings());

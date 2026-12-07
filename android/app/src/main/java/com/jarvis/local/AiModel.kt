@@ -57,7 +57,7 @@ internal class AiState private constructor(
     }
 
     fun applyError(status: Int? = null): AiState {
-        val message = if (status == 409) "Jarvis is busy" else "Could not get a reply from Jarvis"
+        val message = if (status == 409) "${Branding.ASSISTANT} is busy" else "Could not get a reply from ${Branding.ASSISTANT}"
         return AiState(messages, false, message)
     }
 

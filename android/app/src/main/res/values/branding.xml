@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Display names for the manifest and layouts (IRIS program P1a). Kotlin code uses Branding.kt; BrandingTest checks
+     that the two agree. The name is not final: change both, and nothing else. -->
+<resources>
+    <string name="brand_product_name" translatable="false">IRIS Local</string>
+    <string name="brand_assistant_name" translatable="false">Iris</string>
+    <string name="brand_wake_phrase" translatable="false">Hey Jarvis</string>
+    <string name="brand_tagline" translatable="false">Your devices. Your intelligence. Your control.</string>
+    <string name="brand_label_notifications" translatable="false">Iris: phone notifications on the PC</string>
+    <string name="brand_label_share" translatable="false">Send to Iris PC</string>
+    <string name="brand_label_phone_control" translatable="false">Iris phone control</string>
+    <string name="brand_label_widget_small" translatable="false">Iris (small)</string>
+    <string name="brand_label_widget_wide" translatable="false">Iris (wide)</string>
+    <string translatable="false" name="companion_share_label">Ask Iris</string>
+    <string translatable="false" name="companion_tile_label">Iris orb</string>
+    <string translatable="false" name="companion_widget_small_description">Unread Iris alerts and three shortcuts.</string>
+    <string translatable="false" name="companion_widget_wide_description">Unread Iris alerts and four shortcuts.</string>
+    <string translatable="false" name="companion_sc_ask_short">Ask Iris</string>
+    <string translatable="false" name="companion_sc_ask_long">Ask Iris</string>
+    <string translatable="false" name="companion_sc_voice_long">Talk to Iris (Voice)</string>
+    <string translatable="false" name="companion_sc_pause_short">Pause Iris</string>
+    <string translatable="false" name="companion_sc_pause_long">Pause Iris (emergency stop)</string>
+    <string translatable="false" name="phone_control_description">Lets Iris do what you ask on this phone: read the screen, tap, type and scroll. It acts only on your requests, and asks you before sending, paying, deleting or calling.</string>
+</resources>

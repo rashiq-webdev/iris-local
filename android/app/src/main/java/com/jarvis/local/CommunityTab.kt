@@ -99,7 +99,7 @@ internal fun LazyListScope.communityItems(
         if (!hub.canManage) {
             item(key = "community-grant") {
                 Text("To choose one of these from this phone, allow \"Download, delete and switch AI models\" " +
-                    "for it in Jarvis Desktop > Devices.", style = JType.BodySm, color = JColors.TextMuted)
+                    "for it in ${Branding.DESKTOP_APP} > Devices.", style = JType.BodySm, color = JColors.TextMuted)
             }
         }
     }

@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { BRAND } from "./branding";
 
 /** A rendering error shows what went wrong and a way back, never a blank window. */
 export default class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -13,9 +14,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, { 
     return (
       <div className="onboarding">
         <div className="card wide">
-          <h1>Something went wrong in Jarvis Desktop</h1>
+          <h1>Something went wrong in {BRAND.desktopApp}</h1>
           <pre className="summary">{String(this.state.error.stack ?? this.state.error.message)}</pre>
-          <p className="muted">Jarvis itself is still running; this only affects this window.</p>
+          <p className="muted">{BRAND.assistant} itself is still running; this only affects this window.</p>
           <button className="primary" onClick={() => window.location.reload()}>
             Reload
           </button>

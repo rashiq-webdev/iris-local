@@ -6,6 +6,7 @@ import type { BenchRun, Download, HubView } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
 import AiHub from "./AiHub";
 import { HUB } from "./aiHubFixture";
+import { BRAND } from "../branding";
 
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
 const root = "/api/v1/ai-hub";
@@ -69,7 +70,7 @@ it("shows this PC, the first recommendation for each purpose, and protects the e
   }
   const remove = screen.getByRole("button", { name: "Delete Qwen3.5 9B" }) as HTMLButtonElement;
   expect(remove.disabled).toBe(true);
-  expect(remove.title).toBe("In use by Jarvis");
+  expect(remove.title).toBe(`In use by ${BRAND.assistant}`);
 });
 
 it("filters the catalog and keeps the detail panel on a visible model", async () => {
@@ -194,7 +195,7 @@ it("shows the Tools chips and compact speed in the Installed table", async () =>
   expect(row(/custom:latest/).getByText("Not tested")).toBeTruthy();
 });
 
-it("deletes a model that is not in Jarvis's catalog by the tag the server sends", async () => {
+it(`deletes a model that is not in ${BRAND.assistant}'s catalog by the tag the server sends`, async () => {
   vi.mocked(confirmAsk).mockResolvedValue(true);
   const request = setup({ initial: { ...HUB, other_installed: [{ tag: "custom:latest", size_gb: 1 }] } });
   fireEvent.click(await screen.findByRole("tab", { name: /^Installed/ }));
@@ -215,7 +216,7 @@ it("confirms the benchmark, posts once, shows progress and refetches on success"
   fireEvent.click(testButton(panel));
   expect(confirmAsk).toHaveBeenCalledWith(
     "Loads the model and runs about 15 short checks (about a minute). " +
-    "It may briefly unload the model Jarvis is using. Nothing is changed on your PC.",
+    `It may briefly unload the model ${BRAND.assistant} is using. Nothing is changed on your PC.`,
     { title: "Test Qwen3.5 9B on this PC?", action: "Run test" },
   );
   expect((await panel.findByRole("status")).textContent).toBe("Testing… this takes about a minute");

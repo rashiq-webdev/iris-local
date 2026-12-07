@@ -1,5 +1,7 @@
 package com.jarvis.local.companion
 
+import com.jarvis.local.Branding
+
 /** What actually shows notifications. The Android one is [CompanionNotifier]; tests use a fake. */
 interface NotificationSink {
     /** [shade] is for the unlocked shade; [lockScreen] is the generic text for the lock screen. */
@@ -61,7 +63,7 @@ class NotifyEngine(
         for ((key, channel) in touchedGroups) {
             val members = store.visible().filter { it.notified && !it.read && groupKey(it.event) == key }
             val text = summaries.summarize(SummaryRequest(SummaryRequest.Kind.GROUP, members.map { it.event }, s.brains[BrainSurface.PROACTIVE_SUMMARIES].orEmpty()))
-            sink.postGroupSummary(key, text?.let { Rendered("Jarvis", it.take(240)) } ?: NotificationTemplates.groupSummary(key, members), channel)
+            sink.postGroupSummary(key, text?.let { Rendered(Branding.ASSISTANT, it.take(240)) } ?: NotificationTemplates.groupSummary(key, members), channel)
         }
         var digest = false
         if (digestCandidates.isNotEmpty() && clock.now() - (meta.get(DIGEST_KEY)?.toLongOrNull() ?: 0L) >= DIGEST_EVERY_MS) {

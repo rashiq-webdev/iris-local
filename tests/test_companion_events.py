@@ -8,6 +8,7 @@ from unittest import mock
 from starlette.testclient import TestClient
 
 from jarvis_core import app_devices, companion_events as events, companion_sources as sources, state
+from jarvis_core.branding import ASSISTANT_NAME
 from tests.test_core import IsolatedState
 
 KEYS = {"id", "seq", "time", "category", "priority", "title", "body", "origin", "device", "expires", "actions",
@@ -494,11 +495,11 @@ class SourceTests(On):
             reminders.record(state.ROOT, "watch", "#3: Battery is at 9% (below 20%).")
             watcher.check()
         rows = {e["title"]: e for e in self.feed()["events"]}
-        self.assertEqual(set(rows), {"Reminder", "Jarvis alert"})
+        self.assertEqual(set(rows), {"Reminder", f"{ASSISTANT_NAME} alert"})
         self.assertEqual(rows["Reminder"]["body"], "A reminder is due.")  # private by default
         self.assertTrue(rows["Reminder"]["private"])
-        self.assertEqual(rows["Jarvis alert"]["category"], "pc_health")
-        self.assertIn("Battery is at 9%", rows["Jarvis alert"]["body"])
+        self.assertEqual(rows[f"{ASSISTANT_NAME} alert"]["category"], "pc_health")
+        self.assertIn("Battery is at 9%", rows[f"{ASSISTANT_NAME} alert"]["body"])
 
     def test_task_engine_site(self):
         from jarvis_core import tasks
@@ -543,7 +544,7 @@ class SourceTests(On):
                 if srv.LIVE["pending"] is not None and self.kinds():
                     break
                 time.sleep(0.05)
-            self.assertEqual(self.kinds(), [("approval", "Jarvis needs your OK")])
+            self.assertEqual(self.kinds(), [("approval", f"{ASSISTANT_NAME} needs your OK")])
             self.assertNotIn("build folder", json.dumps(self.feed()))
             srv.LIVE["pending"]["answer"] = True
             srv.LIVE["pending"]["event"].set()

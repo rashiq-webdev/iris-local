@@ -31,6 +31,7 @@ from jarvis_core import companion_memory as memory
 from jarvis_core import companion_prefs as prefs
 from jarvis_core import companion_rules as rules
 from jarvis_core import state
+from jarvis_core.branding import ASSISTANT_NAME
 from jarvis_server import web
 
 BODY_LIMIT = 65536
@@ -313,7 +314,7 @@ def _tick(now, sources, probe, publish, llm, exists):
             device = prefs.device_of(owner)
 
             def announce(rule, text, device=device):
-                publish("monitoring", "Jarvis alert", text, category="custom", priority=2, device=device, private=False,
+                publish("monitoring", f"{ASSISTANT_NAME} alert", text, category="custom", priority=2, device=device, private=False,
                         dedupe_key=f"rule:{device}:{rule['id']}", actions=())
 
             probes = {metric: measure(metric) for metric in {r.get("metric") for r in document["rules"] if isinstance(r, dict)}

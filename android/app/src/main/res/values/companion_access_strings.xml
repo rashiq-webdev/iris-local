@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_share_label">Ask Jarvis</string>
-    <string name="companion_tile_label">Jarvis orb</string>
-    <string name="companion_widget_small_description">Unread Jarvis alerts and three shortcuts.</string>
-    <string name="companion_widget_wide_description">Unread Jarvis alerts and four shortcuts.</string>
-    <string name="companion_sc_ask_short">Ask Jarvis</string>
-    <string name="companion_sc_ask_long">Ask Jarvis</string>
     <string name="companion_sc_voice_short">Voice</string>
-    <string name="companion_sc_voice_long">Talk to Jarvis (Voice)</string>
     <string name="companion_sc_remote_short">Remote desktop</string>
     <string name="companion_sc_remote_long">Remote desktop (your PC screen)</string>
     <string name="companion_sc_approvals_short">Approvals</string>
     <string name="companion_sc_approvals_long">Approvals waiting for you</string>
-    <string name="companion_sc_pause_short">Pause Jarvis</string>
-    <string name="companion_sc_pause_long">Pause Jarvis (emergency stop)</string>
 </resources>

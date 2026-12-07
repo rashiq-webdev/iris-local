@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
+import { BRAND } from "../branding";
 
 /** The short "remember that X is Y" preferences (kept separately from notes; credentials are refused). */
 export default function Preferences({ client }: { client: JarvisClient }) {
@@ -38,7 +39,7 @@ export default function Preferences({ client }: { client: JarvisClient }) {
         <h2>Preferences</h2>
         <label className="toggle">
           <input type="checkbox" checked={data?.enabled ?? true} onChange={(event) => void act(() => client.preferencesEnabled(event.target.checked))} />
-          Jarvis may use these
+          {BRAND.assistant} may use these
         </label>
       </div>
       {note && <p className="error">{note}</p>}

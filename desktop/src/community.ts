@@ -1,4 +1,5 @@
 import type { JarvisClient } from "./api";
+import { BRAND } from "./branding";
 
 type Client = Pick<JarvisClient, "request">;
 
@@ -123,7 +124,7 @@ async function send<T>(client: Client, path: string, body: object, signal?: Abor
   const result = await client.request<T & { ok?: boolean; error?: string }>(path, {
     method: "POST", headers: json, body: JSON.stringify(body), signal,
   });
-  if (result?.ok === false) throw new Error(result.error || "Jarvis could not complete the request.");
+  if (result?.ok === false) throw new Error(result.error || `${BRAND.assistant} could not complete the request.`);
   return result as T;
 }
 

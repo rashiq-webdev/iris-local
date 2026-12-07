@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { AgentPrompt, ClaudeSession, CodexSession, DevProcess, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
+import { BRAND } from "../branding";
 
 function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
@@ -216,7 +217,7 @@ export default function Developer({ client, status, visible }: { client: JarvisC
       <header className="topbar">
         <div>
           <h1>Developer</h1>
-          <p className="muted">Your coding agents and the processes Jarvis started. Every send asks you first.</p>
+          <p className="muted">Your coding agents and the processes {BRAND.assistant} started. Every send asks you first.</p>
         </div>
       </header>
 
@@ -239,7 +240,7 @@ export default function Developer({ client, status, visible }: { client: JarvisC
           )}
           <div className="new-task">
             <textarea value={task} onChange={(event) => setTask(event.target.value)} rows={2} maxLength={3000}
-              placeholder="New Claude Code task in the Jarvis project" />
+              placeholder={`New Claude Code task in the ${BRAND.assistant} project`} />
             <button
               disabled={!task.trim()}
               onClick={async () => {
@@ -269,7 +270,7 @@ export default function Developer({ client, status, visible }: { client: JarvisC
         <section className="card">
           <h2>Processes</h2>
           {processes.length === 0 ? (
-            <p className="muted">None. Ask Jarvis in Chat to start a dev server; it asks you first.</p>
+            <p className="muted">None. Ask {BRAND.assistant} in Chat to start a dev server; it asks you first.</p>
           ) : (
             <ul className="session-list">
               {processes.map((item) => (

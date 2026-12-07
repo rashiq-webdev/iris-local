@@ -6,6 +6,7 @@ import type { LiveJob, LiveSetupStatus } from "../liveSetup";
 import { confirmAsk } from "../ui/ask";
 import LiveSetup from "./LiveSetup";
 import Onboarding from "./Onboarding";
+import { BRAND } from "../branding";
 
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
 
@@ -55,7 +56,7 @@ it("says what will be downloaded, the licences and that the server is unsigned, 
 it("downloads nothing until the user confirms; declining sends nothing", async () => {
   const { jarvis, request } = client([status()]);
   render(<LiveSetup client={jarvis} />);
-  const button = await screen.findByRole("button", { name: "Set up Jarvis Live" });
+  const button = await screen.findByRole("button", { name: `Set up ${BRAND.live}` });
   vi.mocked(confirmAsk).mockResolvedValueOnce(false);
   await act(async () => { fireEvent.click(button); });
   expect(posts(request)).toEqual([]);
@@ -74,11 +75,11 @@ it("polls while running, shows progress, and stops polling when done", async () 
   const { jarvis, request } = client([running, running, done]);
   render(<LiveSetup client={jarvis} />);
   await act(async () => { await vi.advanceTimersByTimeAsync(10); });
-  expect(screen.getByRole("progressbar", { name: "Jarvis Live setup progress" }).getAttribute("aria-valuenow")).toBe("40");
+  expect(screen.getByRole("progressbar", { name: `${BRAND.live} setup progress` }).getAttribute("aria-valuenow")).toBe("40");
   expect(screen.getByText("Installing the voice packages…")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
   await act(async () => { await vi.advanceTimersByTimeAsync(3200); });
-  expect(screen.getByText("Jarvis Live is set up and tested.")).toBeTruthy();
+  expect(screen.getByText(`${BRAND.live} is set up and tested.`)).toBeTruthy();
   expect(screen.queryByRole("progressbar")).toBeNull();
   expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
   const calls = request.mock.calls.length;
@@ -110,19 +111,19 @@ it("shows a failed setup in plain words and a status read error", async () => {
   render(<LiveSetup client={jarvis} />);
   expect((await screen.findByRole("alert")).textContent).toContain("took too long");
   cleanup();
-  const broken = client([new Error("Jarvis returned 500.")]);
+  const broken = client([new Error(`${BRAND.assistant} returned 500.`)]);
   render(<LiveSetup client={broken.jarvis} />);
-  expect((await screen.findByRole("alert")).textContent).toContain("Jarvis returned 500.");
+  expect((await screen.findByRole("alert")).textContent).toContain(`${BRAND.assistant} returned 500.`);
 });
 
 it("shows an error when starting is refused", async () => {
   const { jarvis, request } = client([status()]);
   request.mockImplementation(async (_path: string, init: RequestInit = {}) => {
-    if (init.method === "POST") throw new Error("Jarvis is paused. Tap Resume first.");
+    if (init.method === "POST") throw new Error(`${BRAND.assistant} is paused. Tap Resume first.`);
     return status();
   });
   render(<LiveSetup client={jarvis} />);
-  const begin = await screen.findByRole("button", { name: "Set up Jarvis Live" });
+  const begin = await screen.findByRole("button", { name: `Set up ${BRAND.live}` });
   await act(async () => { fireEvent.click(begin); });
   expect((await screen.findByRole("alert")).textContent).toContain("paused");
 });
@@ -137,7 +138,7 @@ it("onboarding: Skip works, never downloads, and the step is clearly optional", 
   expect(posts(request)).toEqual([]);
 });
 
-it("onboarding: Skip still works when Jarvis cannot be asked, and a finished setup says Continue", async () => {
+it(`onboarding: Skip still works when ${BRAND.assistant} cannot be asked, and a finished setup says Continue`, async () => {
   const broken = client([new Error("Failed to fetch")]);
   const onDone = vi.fn();
   render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: broken.jarvis, onDone }} />);

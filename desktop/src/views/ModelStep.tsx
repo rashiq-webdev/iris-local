@@ -7,6 +7,7 @@ import type { Download, HubModel, HubView, Purpose } from "../aiHub";
 import { selectModel } from "../modelApi";
 import { confirmAsk } from "../ui/ask";
 import { Bar, blocked, Chip, gb, purposes, sentences, size, tag } from "./AiHub";
+import { BRAND } from "../branding";
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 const purposeKeys = Object.keys(purposes) as Purpose[];
@@ -186,7 +187,7 @@ export default function ModelStep({ client, onDone }: {
       if (!signal.aborted) onDone();
     } catch (err) {
       if (!signal.aborted) {
-        setError(`Jarvis couldn't switch to ${installedPick.name}: ${message(err)} You can choose it later in AI Hub.`);
+        setError(`${BRAND.assistant} couldn't switch to ${installedPick.name}: ${message(err)} You can choose it later in AI Hub.`);
         setBusy(false);
       }
     }
@@ -198,12 +199,12 @@ export default function ModelStep({ client, onDone }: {
     <h2 id={`${group}-title`}>Choose your AI model</h2>
     {view && <p className="ms-pc"><strong>This PC:</strong> {thisPc(view)}</p>}
     <p className="muted">
-      A local AI model is the brain Jarvis uses to understand you; it runs on this PC, is free and keeps your
+      A local AI model is the brain {BRAND.assistant} uses to understand you; it runs on this PC, is free and keeps your
       words private. Bigger models are smarter but slower and need more memory.
     </p>
     {reflex && <div className="hub-card ms-reflex" role="status">
-      {loadError ? "Jarvis couldn't check which models suit this PC right now. " : ""}
-      Until a model is installed, Jarvis uses quick commands (Reflex mode), such as opening apps and setting
+      {loadError ? `${BRAND.assistant} couldn't check which models suit this PC right now. ` : ""}
+      Until a model is installed, {BRAND.assistant} uses quick commands (Reflex mode), such as opening apps and setting
       reminders. You can add a model any time from AI Hub.
       {loadError && <> <button className="small-button" onClick={() => void load()}>Try again</button></>}
     </div>}
@@ -212,7 +213,7 @@ export default function ModelStep({ client, onDone }: {
       className="ms-options">
       {top.map(m => <ModelCard key={m.id} m={m} name={`${group}-everyday`}
         checked={choice === m.id} onPick={() => setChoice(m.id)} />)}
-    </div> : !reflex && <p>No model fits this PC yet. Jarvis will use quick commands (Reflex mode) for now.</p>)}
+    </div> : !reflex && <p>No model fits this PC yet. {BRAND.assistant} will use quick commands (Reflex mode) for now.</p>)}
 
     {download && <Progress d={download} view={view} />}
     {error && <p className="error" role="alert">{error}</p>}

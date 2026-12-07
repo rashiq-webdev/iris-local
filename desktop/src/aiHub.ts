@@ -1,4 +1,5 @@
 import type { JarvisClient } from "./api";
+import { BRAND } from "./branding";
 
 type Client = Pick<JarvisClient, "request">;
 export type Purpose = "voice" | "balanced" | "lite" | "coding" | "deep";
@@ -223,7 +224,7 @@ async function post(client: Client, path: string, body: object, signal?: AbortSi
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body), signal,
   });
-  if (result?.ok === false) throw new Error(result.error || "Jarvis could not complete the request.");
+  if (result?.ok === false) throw new Error(result.error || `${BRAND.assistant} could not complete the request.`);
 }
 
 export function changeDownload(client: Client, command: Command, signal?: AbortSignal) {

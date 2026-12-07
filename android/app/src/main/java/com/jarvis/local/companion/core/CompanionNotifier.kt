@@ -12,6 +12,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.jarvis.local.AiHubActivity
 import com.jarvis.local.AppShellActivity
+import com.jarvis.local.Branding
 import com.jarvis.local.LockControlActivity
 import com.jarvis.local.MainActivity
 import com.jarvis.local.R
@@ -146,7 +147,7 @@ class CompanionNotifier(private val context: Context) : NotificationSink {
             .setContentTitle(summary.title).setContentText(summary.body).setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setPublicVersion(NotificationCompat.Builder(context, NotifyChannel.UPDATES.id).setSmallIcon(R.drawable.ic_stat_jarvis)
-                .setContentTitle("Jarvis").setContentText("New updates are waiting").build())
+                .setContentTitle(Branding.ASSISTANT).setContentText("New updates are waiting").build())
             .setContentIntent(FeatureIntents.pending(context, 7, FeatureTarget.Tab("home"))).build()
         manager.notify(TAG, "digest".hashCode() and 0x7fffffff, n)
     }

@@ -272,7 +272,7 @@ private fun HubContent(
                 items(hub.otherInstalled, key = { "other-${it.tag}" }) { other ->
                     InstalledRow(
                         name = other.tag,
-                        detail = listOfNotNull(AiHubModel.gb(other.sizeGb)?.let { "$it GB" }, "Not in Jarvis's catalog")
+                        detail = listOfNotNull(AiHubModel.gb(other.sizeGb)?.let { "$it GB" }, "Not in ${Branding.ASSISTANT}'s catalog")
                             .joinToString(" · "),
                         tag = other.tag, hub = hub, busy = busy,
                         onDelete = { tag -> onDelete(tag, other.tag, other.sizeGb) },
@@ -707,7 +707,7 @@ private fun Footer(canManage: Boolean) {
         Text(
             if (canManage) "Downloads need your confirmation and are recorded on the PC."
             else "To download or switch models from this phone, allow \"Download, delete and switch AI models\" " +
-                "for it in Jarvis Desktop > Devices.",
+                "for it in ${Branding.DESKTOP_APP} > Devices.",
             style = JType.BodySm, color = JColors.TextMuted,
         )
     }
