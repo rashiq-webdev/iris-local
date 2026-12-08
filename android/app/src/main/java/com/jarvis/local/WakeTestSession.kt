@@ -7,7 +7,7 @@ import kotlin.math.ceil
 /**
  * "Hey Iris" TEST MODE (2026-12-07): the rules, the session state machine and the results maths. Pure Kotlin, no audio,
  * no Android classes (WakeTestSessionTest runs it on the JVM). The screen is WakeTestActivity; the audio loop is
- * WakeTestEngine. Test only: nothing here makes "Hey Iris" a supported wake phrase.
+ * WakeTestEngine. A self-check with a small sample: nothing here is a claim that "Hey Iris" is supported.
  */
 object WakeTestRules {
     /** One guided round = 20 prompted attempts (docs/branding/HEY_IRIS_STATUS.md open item 1: about 20 per room). */
@@ -82,7 +82,7 @@ data class RoundResult(val round: WakeTestRound, val attempts: List<AttemptResul
 }
 
 /** The listen-only pass: [elapsedMs] actually listened (shorter than 5 minutes when interrupted). */
-data class ListenResult(val elapsedMs: Long, val falseTriggers: Int, val completed: Boolean) {
+data class ListenResult(val elapsedMs: Long, val falseTriggers: Int, val completed: Boolean, val stopReason: String? = null) {
     val perHour: Double? get() = if (elapsedMs <= 0) null else falseTriggers * 3_600_000.0 / elapsedMs
     /** 95% upper bound of the rate when nothing was heard (rule of three); null when something was. */
     val upperBoundWhenZero: Double? get() = if (falseTriggers == 0 && elapsedMs > 0) 3.0 * 3_600_000.0 / elapsedMs else null
@@ -137,9 +137,9 @@ data class WakeTestResults(val rounds: Map<WakeTestRound, RoundResult> = emptyMa
     }
 
     /** Plain text for the Copy results button: no audio, no personal data. */
-    fun report(appVersion: String): String = buildString {
-        appendLine("IRIS wake word test (Hey Iris): TEST ONLY, NOT ACTIVE, NOT A CLAIM THAT IT WORKS")
-        appendLine("App $appVersion, model hey_iris.onnx sha256 ${HeyIrisModel.SHA256.take(12)}, threshold ${HeyIrisModel.THRESHOLD}, cooldown ${HeyIrisModel.COOLDOWN_MS / 1000} s")
+    fun report(appVersion: String, modelSha: String? = HeyIrisModel.buildSha()): String = buildString {
+        appendLine("IRIS wake word check (Hey Iris): SELF-CHECK, SMALL SAMPLE, NOT A CLAIM THAT IT WORKS")
+        appendLine("App $appVersion, model hey_iris.onnx sha256 ${modelSha?.take(12) ?: "unknown"}, threshold ${HeyIrisModel.THRESHOLD}, cooldown ${HeyIrisModel.COOLDOWN_MS / 1000} s")
         for (round in WakeTestRound.values()) {
             val r = rounds[round]
             if (r == null) { appendLine("${round.label}: not done"); continue }
@@ -149,7 +149,7 @@ data class WakeTestResults(val rounds: Map<WakeTestRound, RoundResult> = emptyMa
         }
         val l = listen
         if (l == null) appendLine("Listen only: not done") else {
-            appendLine("Listen only: ${l.falseTriggers} false triggers in ${duration(l.elapsedMs)}${if (l.completed) "" else " (stopped early)"}, ${"%.1f".format(l.perHour ?: 0.0)} per hour" +
+            appendLine("Listen only: ${l.falseTriggers} false triggers in ${duration(l.elapsedMs)}${if (l.completed) "" else " (stopped early${l.stopReason?.let { ": $it" } ?: ""})"}, ${"%.1f".format(l.perHour ?: 0.0)} per hour" +
                 (l.upperBoundWhenZero?.let { ", 95% upper bound ${"%.0f".format(it)} per hour" } ?: ""))
         }
         appendLine("Against the thresholds (indicative, small sample):")
@@ -163,7 +163,7 @@ data class WakeTestResults(val rounds: Map<WakeTestRound, RoundResult> = emptyMa
                 JSONObject().put("o", a.outcome.name).put("w", a.fromWindowMs ?: JSONObject.NULL).put("p", a.afterPhraseMs ?: JSONObject.NULL)
             }))
         }))
-        listen?.let { put("listen", JSONObject().put("ms", it.elapsedMs).put("n", it.falseTriggers).put("done", it.completed)) }
+        listen?.let { put("listen", JSONObject().put("ms", it.elapsedMs).put("n", it.falseTriggers).put("done", it.completed).apply { it.stopReason?.let { r -> put("why", r) } }) }
     }.toString()
 
     companion object {
@@ -178,7 +178,7 @@ data class WakeTestResults(val rounds: Map<WakeTestRound, RoundResult> = emptyMa
                         if (a.isNull("w")) null else a.getLong("w"), if (a.isNull("p")) null else a.getLong("p"))
                 }, r.optInt("stray"))
             }
-            val l = root.optJSONObject("listen")?.let { ListenResult(it.getLong("ms"), it.getInt("n"), it.optBoolean("done")) }
+            val l = root.optJSONObject("listen")?.let { ListenResult(it.getLong("ms"), it.getInt("n"), it.optBoolean("done"), it.optString("why").ifEmpty { null }) }
             WakeTestResults(rounds.associateBy { it.round }, l)
         } catch (_: Exception) { WakeTestResults() }
 
@@ -302,13 +302,13 @@ class WakeTestSession(private val sink: Sink) {
         }
     }
 
-    /** The screen was left or the user pressed Stop. */
-    fun cancel(now: Long) {
+    /** The screen was left or the user pressed Stop. [reason] is kept in an interrupted listen result (shown in the report). */
+    fun cancel(now: Long, reason: String? = null) {
         when (phase) {
             Phase.LISTENING -> {
                 val elapsed = (now - listenStartMs).coerceIn(0L, WakeTestRules.LISTEN_MS)
                 phase = Phase.IDLE
-                if (elapsed >= WakeTestRules.MIN_KEPT_LISTEN_MS) sink.listenFinished(ListenResult(elapsed, falseTriggers, false))
+                if (elapsed >= WakeTestRules.MIN_KEPT_LISTEN_MS) sink.listenFinished(ListenResult(elapsed, falseTriggers, false, reason))
             }
             Phase.GET_READY, Phase.WINDOW -> { phase = Phase.IDLE; attempts.clear() }  // an unfinished round is dropped
             else -> {}

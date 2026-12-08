@@ -48,13 +48,28 @@ Tauri's own running-app check (in the old uninstaller) closes it.
 * Shortcuts the scripts create: `Iris HUD`, `Iris (shared)`, `Iris background monitor`, `Iris helper` (old ones removed).
 * Documents folder for saved reports: `Documents\Iris Reports` (old `Jarvis Reports` is left alone, it is the user's files).
 
+## Wake phrase: "Hey Jarvis" no longer works (2026-12-08)
+
+The owner chose "Hey Iris only, remove Jarvis now". After this upgrade:
+
+- **Say "Hey Iris".** "Hey Jarvis" does not wake the phone or the PC. Nothing is deleted: the old personal wake model, wake
+  samples and settings stay on disk, unread.
+- The phone needs a build that **contains the Iris wake model**. It is not in git or in public builds (the weights come from
+  the owner's voice), so build the owner APK with `scripts\build-android-iris.ps1`. A build without the model has no voice wake: Settings
+  and the notification say "Hey Iris voice wake needs the Iris wake model; tap Talk instead." and Talk works.
+- **Swapping the model** (for example the better v5) is: copy the new file over
+  `%LOCALAPPDATA%\OpenJarvisLocal\wake-training\models\hey_iris_current.onnx` (7,406,175 bytes), run the script, install the APK.
+  Full steps: `docs/release/HEY_IRIS_WAKE_MODEL_SWAP.md`.
+- Measured, so nobody over-reads it: normal room 18 of 20, 95th percentile latency 300 ms, TV or music 8 of 20, false-trigger run
+  inconclusive (`docs/branding/HEY_IRIS_STATUS.md`). Expect misses near a TV.
+- On the PC the wake mode listens for "Hey Iris" in the transcript only; there is no Hey Iris audio model on the PC.
+
 ## Kept on purpose (user-invisible or compatibility-bound)
 
 `OpenJarvisLocal` data folder; bundle identifier `local.jarvis.desktop`; Android `applicationId com.jarvis.local` and signing key;
 `jarvis_core` and other module and crate names (`jarvis-desktop` crate, `jarvis-video` ...); settings keys; `JarvisShared`,
 `JarvisUnlock`, `JarvisProbe` folders under ProgramData (ACL-locked, SYSTEM tasks read them); the deep-link scheme
-`jarvis-connect`; `JARVIS_*` environment variables; the wake phrase "Hey Jarvis" (the wake-word model hears it);
-`X-Jarvis-*` HTTP headers and `jarvis_*` cookies; Vercel project name. `tests/fixtures/branding_baseline*.json` list what is
+`jarvis-connect`; `JARVIS_*` environment variables; `X-Jarvis-*` HTTP headers and `jarvis_*` cookies; Vercel project name. `tests/fixtures/branding_baseline*.json` list what is
 left in code strings.
 
 ## Upgrade test plan (do not run on the owner's PC until approved)

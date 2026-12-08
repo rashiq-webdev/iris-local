@@ -42,10 +42,12 @@ internal data class WakeTestUi(
     val notice: String? = null,
     val licence: String = "",
     val modelOk: Boolean = true,
+    /** SHA-256 of the bundled model (BuildConfig), shown in the header; null when this build has none. */
+    val modelSha: String? = null,
 )
 
 /**
- * Settings > Wake word test. TEST ONLY, NOT ACTIVE: it measures the experimental "Hey Iris" model with the owner's own
+ * Settings > Wake word test. A self-check: it measures the bundled "Hey Iris" model with the owner's own
  * voice. It listens only while this screen is open and in front (onResume to onPause), keeps no recording, sends no audio
  * anywhere and starts no service. Leaving the screen stops the microphone and any running pass; finished rounds are kept
  * (in this app's private preferences, as counts and times only).
@@ -80,6 +82,7 @@ class WakeTestActivity : ComponentActivity() {
             results = WakeTestResults.fromJson(prefs().getString(KEY_RESULTS, null)),
             licence = HeyIrisModel.licenceText(this),
             modelOk = HeyIrisModel.present(this),
+            modelSha = HeyIrisModel.buildSha(),
         )
         setContent {
             WakeTestScreen(
@@ -108,7 +111,8 @@ class WakeTestActivity : ComponentActivity() {
         resumed = false
         val wasRunning = session.running
         stopEngine()
-        session.cancel(SystemClock.elapsedRealtime())
+        session.cancel(SystemClock.elapsedRealtime(),
+            if (isChangingConfigurations) "the screen was recreated (rotation or display setting)" else "the screen was left (onPause)")
         ui = ui.copy(
             listening = false, score = 0f, peakScore = 0f, level = 0f, triggerFlash = false,
             notice = if (wasRunning) "Stopped because you left the screen. Finished rounds are kept; an unfinished round was dropped."
@@ -143,9 +147,9 @@ class WakeTestActivity : ComponentActivity() {
     }
 
     private fun onProblem(text: String) {
-        session.cancel(SystemClock.elapsedRealtime())
+        session.cancel(SystemClock.elapsedRealtime(), text)
         engine = null
-        ui = ui.copy(problem = text, listening = false, modelOk = ui.modelOk && !text.contains("SHA-256"))
+        ui = ui.copy(problem = text, listening = false, modelOk = ui.modelOk && !text.contains("wake model"))
         refresh(SystemClock.elapsedRealtime())
     }
 
@@ -187,13 +191,13 @@ class WakeTestActivity : ComponentActivity() {
     }
 
     private fun stopSession() {
-        session.cancel(SystemClock.elapsedRealtime())
+        session.cancel(SystemClock.elapsedRealtime(), "Stop pressed")
         ui = ui.copy(notice = "Stopped. Finished rounds are kept; an unfinished round was dropped.")
         refresh(SystemClock.elapsedRealtime())
     }
 
     private fun copyResults() {
-        val clip = ClipData.newPlainText("Hey Iris test results", ui.results.report(BuildConfig.VERSION_NAME))
+        val clip = ClipData.newPlainText("Hey Iris wake word check results", ui.results.report(BuildConfig.VERSION_NAME))
         (getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(clip)
         ui = ui.copy(notice = "Results copied as plain text (no audio, no personal data).")
     }

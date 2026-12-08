@@ -452,6 +452,7 @@ class AppShellActivity : ComponentActivity() {
         val missing = Calls.permissionsMissing(this)
         return PhoneOverview(
             paired = Jarvis.deviceKey(this) != null,
+            wakeModelMissing = !HeyIrisModel.present(this),
             pcAddress = Jarvis.base,
             switches = linkedMapOf(
                 PhoneSwitch.RING_MEDIA to Continuity.ringAndMediaAllowed(this),

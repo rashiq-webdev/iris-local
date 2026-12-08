@@ -204,11 +204,11 @@ internal fun SettingsScreen(
         }
 
         val wakeTestContext = androidx.compose.ui.platform.LocalContext.current
-        if (HeyIrisModel.present(wakeTestContext)) {  // only in a build made with the Hey Iris test model
-            SettingsGroup("Wake word test") {
+        if (HeyIrisModel.present(wakeTestContext)) {  // only in a build that bundles the Hey Iris model
+            SettingsGroup("Wake word check") {
                 SettingsActionRow(
-                    title = "Wake word test",
-                    detail = "Test only, not active. Measure \"Hey Iris\" with your own voice",
+                    title = "Wake word check",
+                    detail = "A short self-check of \"${Branding.WAKE_PHRASE}\" with your own voice (small sample)",
                     action = "Open",
                     onClick = { wakeTestContext.startActivity(android.content.Intent(wakeTestContext, WakeTestActivity::class.java)) },
                 )

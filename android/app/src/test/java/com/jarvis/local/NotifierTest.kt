@@ -46,7 +46,21 @@ class NotifierTest {
         assertEquals("${Branding.ASSISTANT} needs your OK" to "Open Notepad", working.first to working.second)
         val after = Notifier.statusText(idle.copy(lastHeard = "what time is it", lastReply = "It's 8:03."))
         assertEquals("${Branding.ASSISTANT}: It's 8:03.", after.first)
-        assertTrue(after.third.startsWith("You: what time is it\nJarvis: It's 8:03."))
+        assertTrue(after.third.startsWith("You: what time is it\nIris: It's 8:03."))
+    }
+
+    @Test
+    fun aBuildWithoutTheWakeModelSaysSoAndPointsToTalk() {
+        val idle = Notifier.Status(false, false, false, null, "", "", "", noWakeModel = true)
+        val (title, text, expanded) = Notifier.statusText(idle)
+        assertEquals("Hey Iris voice wake needs the Iris wake model; tap Talk instead.", text)
+        assertEquals(text, expanded)
+        assertEquals("${Branding.ASSISTANT} voice wake is off (no wake model)", title)
+        assertFalse(text.contains("Say \"Hey Iris\""))  // never promises a wake word it cannot hear
+        // a blocked microphone is a different, more urgent problem and wins
+        assertTrue(Notifier.statusText(idle.copy(micBlocked = true)).second.startsWith("Android paused the microphone"))
+        // with the model, the normal text names the wake phrase
+        assertEquals("Say \"Hey Iris\" and your request.", Notifier.statusText(idle.copy(noWakeModel = false)).second)
     }
 
     @Test

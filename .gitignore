@@ -17,9 +17,8 @@ settings.local.json
 
 # Models and large downloads (fetched by scripts/setup.ps1)
 *.onnx
-# LiveKit's wake model ships in the app (Apache-2.0, with LIVEKIT_LICENSE and LIVEKIT_NOTICE beside it). openWakeWord's
-# models (CC BY-NC-SA) stay untracked, in android/app/src/debug/assets: the owner's debug builds only (launch brief D2).
-!android/app/src/main/assets/wakeword/livekit_hey_jarvis.onnx
+# No wake model is committed. The Hey Iris model (weights derived from the owner's voice) is a build-time input:
+# scripts/build-android-iris.ps1 passes -PirisWakeModel=<path outside the repository>. Never un-ignore a *.onnx here.
 *.bin
 *.safetensors
 speech-model*/

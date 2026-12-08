@@ -15,7 +15,7 @@
           "body": "On the PC, speech is recognised with Whisper and spoken back with Kokoro, using the graphics card when there is room. On the phone you say the wake phrase or tap to talk. Voice requests can read and run routine actions, but spoken words never approve a consequential action: that needs a click, or a tap on Approve. Optional extras, both off by default: voice lock (keeps a voiceprint of numbers, not audio, on the PC) and voice debug (keeps your last few voice requests on the PC for tuning). English is verified; Tamil is supported but not verified with a real human voice.",
           "steps": [
             "On the phone allow the microphone for the app.",
-            "Say the wake phrase (today: Hey {legacy}) or tap Talk.",
+            "Say the wake phrase (Hey {assistant}) or tap Talk.",
             "Speak your request. Say Stop everything to stop."
           ]
         }
@@ -39,27 +39,27 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "Today the working wake phrase is Hey {legacy}. Hey {assistant} is planned and not available yet.",
-          "body": "Say Hey {legacy} to start a voice request. On the PC you can switch the wake word on or off in Settings, Voice. On the Android phone the public builds use an Apache-2.0 wake model for Hey {legacy}. Hey {assistant} is planned for later; it does not work today, and saying it will not wake anything. The phone only listens while the app is running, and some phone makers stop background apps, which breaks the wake phrase.",
+          "summary": "The wake phrase is Hey {assistant}. On the phone it needs the {assistant} wake model; without it, tap Talk.",
+          "body": "Say Hey {assistant} to start a voice request. On the PC you can switch the wake word on or off in Settings, Voice; there the words you say are checked after you speak (the PC has no wake model of its own). On the Android phone, Hey {assistant} works only when the app was built with the {assistant} wake model. Builds without it say so in Settings and in the listening notification, and you tap Talk instead. Hey {legacy} no longer wakes anything. Measured on one phone with one speaker: 18 of 20 in a normal room, 8 of 20 with TV or music on, about 0.3 seconds to react; a long false-trigger check was not finished, so expect misses with background noise. The phone only listens while the app is running, and some phone makers stop background apps, which breaks the wake phrase.",
           "steps": [
-            "Say Hey {legacy}, then your request.",
+            "Say Hey {assistant}, then your request.",
             "To turn the PC wake word on or off open Settings, Voice.",
             "If the phone does not react, check microphone permission and battery settings."
           ]
         },
         "ta": {
-          "summary": "இன்று வேலை செய்யும் எழுப்பும் சொல் 'Hey {legacy}'. 'Hey {assistant}' திட்டத்தில் உள்ளது, இன்னும் கிடைக்கவில்லை.",
-          "body": "குரல் கோரிக்கையைத் தொடங்க 'Hey {legacy}' என்று சொல்லுங்கள். கணினியில் Settings > Voice-இல் எழுப்பும் சொல்லை இயக்கவோ அணைக்கவோ முடியும். Android தொலைபேசியில் பொது வெளியீடுகள் 'Hey {legacy}'-க்கு Apache-2.0 மாடலைப் பயன்படுத்துகின்றன. 'Hey {assistant}' பின்னர் வரத் திட்டமிடப்பட்டுள்ளது; இன்று அது வேலை செய்யாது, அதைச் சொன்னால் எதுவும் எழாது. செயலி இயங்கும்போது மட்டுமே தொலைபேசி கேட்கும்; சில தொலைபேசி நிறுவனங்கள் பின்னணி செயலிகளை நிறுத்திவிடுவதால் இது வேலை செய்யாமல் போகலாம்.",
+          "summary": "எழுப்பும் சொல் 'Hey {assistant}'. தொலைபேசியில் {assistant} wake மாடல் இருந்தால் மட்டுமே இது வேலை செய்யும்; இல்லையென்றால் Talk-ஐத் தட்டுங்கள்.",
+          "body": "குரல் கோரிக்கையைத் தொடங்க 'Hey {assistant}' என்று சொல்லுங்கள். கணினியில் Settings > Voice-இல் எழுப்பும் சொல்லை இயக்கவோ அணைக்கவோ முடியும்; கணினிக்குச் சொந்த wake மாடல் இல்லை, நீங்கள் பேசிய பிறகு சொற்கள் சரிபார்க்கப்படும். Android தொலைபேசியில் செயலி {assistant} wake மாடலுடன் கட்டப்பட்டிருந்தால் மட்டுமே 'Hey {assistant}' வேலை செய்யும்; அது இல்லாத வெளியீடுகள் அதை அமைப்புகளிலும் அறிவிப்பிலும் சொல்லும், அப்போது Talk-ஐத் தட்டுங்கள். 'Hey {legacy}' இனி எதையும் எழுப்பாது. செயலி இயங்கும்போது மட்டுமே தொலைபேசி கேட்கும்; சில தொலைபேசி நிறுவனங்கள் பின்னணி செயலிகளை நிறுத்திவிடுவதால் இது வேலை செய்யாமல் போகலாம்.",
           "steps": [
-            "'Hey {legacy}' என்று சொல்லிவிட்டு உங்கள் கோரிக்கையைச் சொல்லுங்கள்.",
+            "'Hey {assistant}' என்று சொல்லிவிட்டு உங்கள் கோரிக்கையைச் சொல்லுங்கள்.",
             "கணினியில் எழுப்பும் சொல்லை மாற்ற Settings > Voice-ஐத் திறக்கவும்.",
             "தொலைபேசி பதிலளிக்காவிட்டால் மைக்ரோஃபோன் அனுமதியையும் பேட்டரி அமைப்புகளையும் சரிபாருங்கள்."
           ]
         }
       },
-      "keywords": ["wake phrase", "wake word", "hey jarvis", "hey iris", "activation phrase", "say hey", "trigger word", "hotword"],
-      "keywords_ta": ["எழுப்பும் சொல்", "Hey Jarvis", "குரல்"],
-      "related_questions": ["What do I say to wake it up?", "Does Hey IRIS work?", "How do I turn off the wake word?"],
+      "keywords": ["wake phrase", "wake word", "hey iris", "activation phrase", "say hey", "trigger word", "hotword"],
+      "keywords_ta": ["எழுப்பும் சொல்", "Hey Iris", "குரல்"],
+      "related_questions": ["What do I say to wake it up?", "Does Hey Iris work?", "How do I turn off the wake word?"],
       "related": ["voice.hey-iris", "voice.cannot-hear-me", "comp.battery-optimization"],
       "troubleshooting": [],
       "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "voice"}, "label": {"en": "Open Voice settings", "ta": "Voice அமைப்புகள்"}}],
@@ -69,7 +69,7 @@
     },
     {
       "id": "voice.hey-iris",
-      "title": {"en": "Is there a Hey {assistant} wake phrase?"},
+      "title": {"en": "Does Hey {assistant} work, and how well?"},
       "category": "voice",
       "platform": "both",
       "app_versions": {"min": "2.0.0", "max": null},
@@ -77,13 +77,13 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "Not yet. Hey {assistant} is planned and unavailable. Use Hey {legacy}, which works today.",
-          "body": "The wake models that ship today recognise Hey {legacy}. A Hey {assistant} wake phrase would need its own trained model, and there is none yet, so it cannot be turned on. Do not rely on it. This article will be updated when it exists.",
-          "steps": ["Say Hey {legacy} until a new phrase is announced."]
+          "summary": "Hey {assistant} is the wake phrase. It works on the phone only when the app has the {assistant} wake model, and it is not perfect: 18 of 20 in a normal room, 8 of 20 with TV or music.",
+          "body": "On 2026-12-08 Hey {assistant} became the only wake phrase; Hey {legacy} no longer wakes anything. The wake model is not part of public downloads: the phone app only has voice wake when it was built with it, otherwise Settings and the notification say so and Talk still works. The one measurement so far is on one phone with one speaker: 18 of 20 attempts in a normal room, 8 of 20 with TV or music on, and about 0.3 seconds to react. A long false-trigger check was not finished. Do not rely on it with loud background sound.",
+          "steps": ["Say Hey {assistant}, then your request.", "If the phone says it has no wake model, tap Talk.", "In a noisy room, tap Talk instead."]
         }
       },
-      "keywords": ["hey iris", "new wake word", "rename wake phrase", "iris wake", "hey jarvis replaced"],
-      "related_questions": ["Does Hey IRIS work yet?", "Can I say Hey Iris?"],
+      "keywords": ["hey iris", "new wake word", "rename wake phrase", "iris wake", "wake model", "no wake model"],
+      "related_questions": ["Does Hey Iris work?", "Can I say Hey Iris?", "Why does my phone say it has no wake model?"],
       "related": ["voice.wake-phrase", "inst.what-happened-to-jarvis"],
       "troubleshooting": [],
       "nav_actions": [],
@@ -93,7 +93,7 @@
     },
     {
       "id": "voice.test-hey-iris",
-      "title": {"en": "Test Hey {assistant} with your own voice (test builds only)"},
+      "title": {"en": "Check Hey {assistant} with your own voice"},
       "category": "voice",
       "platform": "android",
       "app_versions": {"min": "2.0.0", "max": null},
@@ -101,10 +101,10 @@
       "difficulty": "advanced",
       "content": {
         "en": {
-          "summary": "Some test builds of the phone app have a Wake word test screen. It is test only and not active: Hey {assistant} still does not wake the phone.",
-          "body": "This screen exists only in a test build that carries the experimental model, never in a normal install. It measures the model with your voice: two guided rounds of 20 prompts (a normal room, then with TV or music on) and a 5 minute listen-only pass that counts false triggers. It listens only while the screen is open and in front, keeps no recording and sends no audio anywhere. Hey {legacy} keeps working as before, and its listener is not paused. The result is a small sample and is not proof that Hey {assistant} works.",
+          "summary": "Settings, Wake word check on the phone counts how often Hey {assistant} is heard in your voice. It is a self-check, not a promise.",
+          "body": "This screen is in builds that carry the {assistant} wake model. It runs the same model as the live listener: two guided rounds of 20 prompts (a normal room, then with TV or music on) and a 5 minute listen-only pass that counts false triggers. It listens only while the screen is open and in front, keeps no recording and sends no audio anywhere. The result is a small sample for your voice and room; it does not prove Hey {assistant} works elsewhere.",
           "steps": [
-            "Open Settings, then Wake word test, and allow the microphone.",
+            "Open Settings, then Wake word check, and allow the microphone.",
             "Start the normal room round and say Hey {assistant} when asked.",
             "Turn on a TV or music, then start the second round.",
             "Start the listen-only pass and carry on as usual for 5 minutes.",
@@ -112,8 +112,8 @@
           ]
         }
       },
-      "keywords": ["wake word test", "test screen", "measure wake word", "wake test", "test build"],
-      "related_questions": ["How do I test the new wake word?", "What is the Wake word test screen?"],
+      "keywords": ["wake word check", "check screen", "measure wake word", "wake check"],
+      "related_questions": ["How do I check the wake word?", "What is the Wake word check screen?"],
       "related": ["voice.hey-iris", "voice.wake-phrase"],
       "troubleshooting": [],
       "nav_actions": [],
@@ -132,23 +132,23 @@
       "content": {
         "en": {
           "summary": "Check the microphone permission, that listening is not paused, and the battery settings of the phone.",
-          "body": "If {assistant} does not hear you, the usual causes are: the microphone is blocked for the app (a denied RECORD_AUDIO permission), listening was paused or the emergency stop was used (it stays stopped until you resume), the wrong microphone is selected on the PC, or the phone stopped the app in the background to save battery. Use the wake phrase Hey {legacy} (Hey {assistant} is not available yet).",
+          "body": "If {assistant} does not hear you, the usual causes are: the microphone is blocked for the app (a denied RECORD_AUDIO permission), listening was paused or the emergency stop was used (it stays stopped until you resume), the wrong microphone is selected on the PC, or the phone stopped the app in the background to save battery. Use the wake phrase Hey {assistant} (the phone needs the {assistant} wake model; without it, tap Talk).",
           "steps": [
             "In Android settings allow the microphone for the app.",
             "Check that {product} is not paused. Resume it if it is.",
             "On the PC check that the right microphone is selected and not muted in Windows.",
-            "Say Hey {legacy} clearly, near the microphone.",
+            "Say Hey {assistant} clearly, near the microphone, or tap Talk.",
             "Set the app's battery use to unrestricted if the phone keeps stopping it."
           ]
         },
         "ta": {
           "summary": "மைக்ரோஃபோன் அனுமதி, கேட்பது இடைநிறுத்தப்படவோ ஒலியடக்கப்படவோ இல்லை என்பது, தொலைபேசியின் பேட்டரி அமைப்புகள் ஆகியவற்றைச் சரிபாருங்கள்.",
-          "body": "{assistant}-க்குக் கேட்கவில்லை என்றால் பொதுவான காரணங்கள்: செயலிக்கு மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டிருக்கலாம்; கேட்பது இடைநிறுத்தப்பட்டிருக்கலாம் அல்லது அவசர நிறுத்தம் பயன்படுத்தப்பட்டிருக்கலாம் (நீங்கள் தொடரும்வரை நிற்கும்); கணினியில் தவறான மைக்ரோஃபோன் தேர்ந்தெடுக்கப்பட்டிருக்கலாம்; அல்லது பேட்டரியைச் சேமிக்க தொலைபேசி செயலியைப் பின்னணியில் நிறுத்தியிருக்கலாம். 'Hey {legacy}' என்று சொல்லுங்கள் ('Hey {assistant}' இன்னும் கிடைக்கவில்லை).",
+          "body": "{assistant}-க்குக் கேட்கவில்லை என்றால் பொதுவான காரணங்கள்: செயலிக்கு மைக்ரோஃபோன் அனுமதி மறுக்கப்பட்டிருக்கலாம்; கேட்பது இடைநிறுத்தப்பட்டிருக்கலாம் அல்லது அவசர நிறுத்தம் பயன்படுத்தப்பட்டிருக்கலாம் (நீங்கள் தொடரும்வரை நிற்கும்); கணினியில் தவறான மைக்ரோஃபோன் தேர்ந்தெடுக்கப்பட்டிருக்கலாம்; அல்லது பேட்டரியைச் சேமிக்க தொலைபேசி செயலியைப் பின்னணியில் நிறுத்தியிருக்கலாம். 'Hey {assistant}' என்று சொல்லுங்கள் (தொலைபேசியில் {assistant} wake மாடல் தேவை; இல்லையென்றால் Talk-ஐத் தட்டுங்கள்).",
           "steps": [
             "Android அமைப்புகளில் செயலிக்கு மைக்ரோஃபோன் அனுமதி கொடுங்கள்.",
             "{product} இடைநிறுத்தப்படவில்லை என்று பாருங்கள்; இடைநிறுத்தப்பட்டிருந்தால் தொடருங்கள்.",
             "கணினியில் சரியான மைக்ரோஃபோன் தேர்ந்தெடுக்கப்பட்டு ஒலியடக்கப்படவில்லை என்று Windows-இல் பாருங்கள்.",
-            "மைக்ரோஃபோனுக்கு அருகில் தெளிவாக 'Hey {legacy}' என்று சொல்லுங்கள்.",
+            "மைக்ரோஃபோனுக்கு அருகில் தெளிவாக 'Hey {assistant}' என்று சொல்லுங்கள்.",
             "தொலைபேசி செயலியை நிறுத்திக்கொண்டே இருந்தால் செயலியின் பேட்டரி பயன்பாட்டை 'unrestricted' ஆக்குங்கள்."
           ]
         }

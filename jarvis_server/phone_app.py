@@ -488,77 +488,23 @@ async def brain_relay(request):
 
 
 async def wake_samples(request):
-    """The user's own "Hey Jarvis" recordings from the phone (a zip of wake-NN / other-NN / room-NN .wav files):
-    saved, then the personal model is trained in the background (scripts/train_wakeword.py)."""
+    """Gone (owner decision 2026-12-08): the phone no longer trains a personal "Hey Jarvis" model. "Hey Iris" uses a
+    model that is a build-time input of the phone app, so there is nothing to upload and nothing is saved."""
     if not web.authorized(request) or not request.headers.get("x-jarvis-device"):
         return web.denied()
     refused = await web.check(request, "phone.wake_samples")
     if refused:
         return refused
-    if state.paused():  # emergency stop wins (v2 M8)
-        return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
-    import io
-    import zipfile
-
-    body = await request.body()
-    if len(body) > 40_000_000:
-        return JSONResponse({"error": "Too large."}, status_code=413)
-    if srv._wake_training.get("process") is not None and srv._wake_training["process"].poll() is None:
-        return JSONResponse({"error": "Your \"Hey Jarvis\" model is still being trained."}, status_code=409)
-    sets = sorted(p for p in (state.ROOT / "wake-training").glob("2*") if p.is_dir())
-    if request.query_params.get("add") != "1" and len(sets) >= srv.WAKE_SETS_KEPT:
-        import shutil  # keep the newest sets only (each is up to 40 MB): v2 2.12, L8
-
-        for old in sets[:len(sets) - srv.WAKE_SETS_KEPT + 1]:
-            shutil.rmtree(old, ignore_errors=True)
-    folder = state.ROOT / "wake-training" / time.strftime("%Y%m%d-%H%M%S")
-    if request.query_params.get("add") == "1":
-        # More recordings (normal room sound, false wakes) for the latest set of "Hey Jarvis" recordings.
-        sets = sorted(p for p in (state.ROOT / "wake-training").glob("2*") if any(p.glob("wake-*.wav")))
-        if not sets:
-            return JSONResponse({"error": "Teach your \"Hey Jarvis\" first."}, status_code=409)
-        folder = sets[-1]
-    saved = 0
-    try:
-        with zipfile.ZipFile(io.BytesIO(body)) as archive:
-            for info in archive.infolist():
-                name = info.filename
-                if not re.fullmatch(r"(wake|other|room|falsewake)-\d{2}\.wav", name) or info.file_size > 2_000_000:
-                    continue  # only the expected recordings, never paths
-                folder.mkdir(parents=True, exist_ok=True)
-                target = folder / name
-                if target.exists() and name.startswith(("room-", "falsewake-")):
-                    # Added recordings keep the earlier ones (the phone numbers its pieces the same each time):
-                    # the next free number instead.
-                    kind = name.split("-")[0]
-                    first = 50 if kind == "room" else 0  # room-50+ are the long "normal sounds" pieces
-                    free = [n for n in range(first, 100) if not (folder / f"{kind}-{n:02d}.wav").exists()]
-                    if not free:
-                        continue
-                    target = folder / f"{kind}-{free[0]:02d}.wav"
-                target.write_bytes(archive.read(info))
-                saved += 1
-    except zipfile.BadZipFile:
-        return JSONResponse({"error": "Not a zip."}, status_code=400)
-    if saved < (3 if request.query_params.get("add") == "1" else 10):
-        return JSONResponse({"error": "Too few recordings."}, status_code=400)
-    with (folder / f"training-{time.strftime('%H%M%S')}.log").open("w", encoding="utf-8") as log:
-        srv._wake_training["process"] = subprocess.Popen(
-            [sys.executable, str(Path(srv.__file__).resolve().parent / "scripts" / "train_wakeword.py"), str(folder)],
-            stdout=log, stderr=subprocess.STDOUT, creationflags=subprocess.CREATE_NO_WINDOW)
-    state.audit("wake_word", "training_started", {"recordings": saved})
-    srv.record_step("running", "training your own \"Hey Jarvis\"", f"{saved} recordings")
-    return JSONResponse({"ok": True, "recordings": saved})
+    return JSONResponse({"error": "Personal wake word training is no longer available. The Hey Iris model is supplied "
+                                  "when the phone app is built."}, status_code=410)
 
 
 async def wake_model(request):
-    """The user's trained "Hey Jarvis" model for the phone (404 until trained)."""
+    """No personal model any more (see wake_samples)."""
     if not web.authorized(request) or not request.headers.get("x-jarvis-device"):
         return web.denied()
-    path = state.ROOT / "wake-personal.json"
-    if not path.is_file():
-        return JSONResponse({"error": "Not trained yet."}, status_code=404)
-    return Response(path.read_bytes(), media_type="application/json", headers={"Cache-Control": "no-store"})
+    return JSONResponse({"error": "No personal wake word model; Hey Iris uses the model built into the app."},
+                        status_code=404)
 
 
 async def app_google_key(request):

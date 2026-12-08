@@ -11,7 +11,7 @@
    in the baseline may not gain the name. After removing occurrences run
    `python -m tests.test_branding_guard --update` to lower the baseline.
 
-The wake phrase "Hey Jarvis" is masked before counting: it stays as long as the wake word models do.
+The old wake phrase "Hey Jarvis" is still masked before counting, but no code says it any more (owner decision 2026-12-08).
 """
 import ast
 import json
@@ -145,7 +145,7 @@ class Constants(unittest.TestCase):
         self.assertEqual(branding.PRODUCT_NAME, "IRIS Local")
         self.assertEqual(branding.ASSISTANT_NAME, "Iris")
         self.assertNotEqual(branding.PRODUCT_NAME, branding.ASSISTANT_NAME)
-        self.assertEqual(branding.WAKE_PHRASE, "Hey Jarvis")      # no "Hey Iris" model exists
+        self.assertEqual(branding.WAKE_PHRASE, "Hey Iris")        # 2026-12-08: Hey Iris only
         self.assertEqual(branding.SETUP_NAME, "Iris Setup")
         self.assertEqual(branding.HELP_NAME, "Iris Help")
 
@@ -245,10 +245,11 @@ class InternalIdentifiersAreUntouched(unittest.TestCase):
         for component in (".JarvisService", ".JarvisNotifications", ".companion.access.JarvisTileService"):
             self.assertIn(f'android:name="{component}"', manifest)
 
-    def test_wake_word_still_hears_jarvis_only(self):
+    def test_wake_word_hears_iris_only(self):
         wake = self.read("jarvis_core/wakeword.py")
-        self.assertIn("jarvis", wake.lower())
-        self.assertNotRegex(wake, r"(?i)hey,?\s*iris")
+        self.assertNotIn("jarvis", wake.lower().replace("openjarvislocal", ""))
+        self.assertNotIn("hey_jarvis", wake.lower())
+        self.assertIn("iris", wake.lower())
 
 
 class RenamedSurfaces(unittest.TestCase):

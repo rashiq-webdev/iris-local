@@ -7,8 +7,8 @@ package com.jarvis.local
  *
  * Two names, deliberately separate: [ASSISTANT] ("Iris") is what people see and hear day to day (headers,
  * notifications, onboarding, help); [PRODUCT] ("IRIS Local") is the formal name, for About, store, repository and
- * website titles only. Prompts and spoken text take the name from here (P2a). The wake phrase stays "Hey Jarvis":
- * no "Hey Iris" model exists.
+ * website titles only. Prompts and spoken text take the name from here (P2a). The wake phrase is "Hey Iris" (owner's decision
+ * 2026-12-08); its model is a build-time input (HeyIrisModel), so a build without it has no voice wake.
  */
 object Branding {
     const val PRODUCT = "IRIS Local"
@@ -16,7 +16,7 @@ object Branding {
     const val LEGACY_NAME = "Jarvis"
     const val TAGLINE = "Your devices. Your intelligence. Your control."
     const val TAGLINE_ALT = "Personal intelligence, beautifully connected."
-    const val WAKE_PHRASE = "Hey Jarvis"          // what the wake word models were trained on; not the product name
+    const val WAKE_PHRASE = "Hey Iris"            // the wake phrase (HeyIrisModel); "Hey Jarvis" was removed on 2026-12-08
     const val DESKTOP_APP = "$ASSISTANT Desktop"
     const val MOBILE_APP = "$ASSISTANT Mobile for Android"
     const val LIVE = "$ASSISTANT Live"

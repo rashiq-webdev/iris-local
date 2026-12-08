@@ -1,51 +1,45 @@
 package com.jarvis.local
 
 import android.content.Context
+import java.io.IOException
 import java.security.MessageDigest
 
 /**
- * The experimental "Hey Iris" model (docs/branding/HEY_IRIS_STATUS.md: NOT cleared to ship), used ONLY by the wake word
- * test screen. It is a livekit-wakeword model with the same inputs and outputs as livekit_hey_jarvis.onnx, so
- * LiveKitWake runs it with the onnxruntime-android already in the app (no new dependency).
+ * The "Hey Iris" wake word model (docs/branding/HEY_IRIS_STATUS.md), the one the live wake path loads since the owner's
+ * decision of 2026-12-08 ("Hey Iris only, remove Jarvis now"). It is a livekit-wakeword model, run by LiveKitWake with the
+ * onnxruntime-android already in the app.
  *
- * The file is bundled only when the build is made with -PwakeTestModel=<path to hey_iris.onnx> (see build.gradle.kts, which
- * checks the same SHA-256 at build time). A normal build has no such asset, hides the test screen, and never loads it.
- * Nothing in the live wake path (JarvisService, WakeDetector, WakeDecision) refers to this object.
+ * The weights are derived from the owner's voice, so the file is NOT in git or in any public build: it is a build-time
+ * input, `-PirisWakeModel=<path>` (build.gradle.kts checks its size and records its SHA-256 in
+ * BuildConfig.IRIS_WAKE_MODEL_SHA256). Swapping the model is replacing that one file and rebuilding. A build without
+ * the property has no wake word at all: [present] is false, the service says [NEEDS_MODEL], and Talk still works.
  */
 object HeyIrisModel {
     const val ASSET = "wakeword/hey_iris.onnx"
     const val NOTICE_ASSET = "wakeword/HEY_IRIS_NOTICE"
-    const val SHA256 = "2592FCB2C16136B26E9ABCB64F8DB92A6A4B854AA2C334B94DA64FDAD34CC9B0"
+    /** The size every model of this family has; build.gradle.kts refuses any other file. */
     const val SIZE_BYTES = 7_406_175
+    /** Measured on the owner's phone (HEY_IRIS_STATUS.md): trigger at this score, then wait COOLDOWN_MS. */
     const val THRESHOLD = 0.5f
     const val COOLDOWN_MS = 2_000L
 
-    /** The setting that would gate "Hey Iris" for normal use. Off by default; nothing reads it in this build. */
-    const val SETTING_KEY = "wake_hey_iris"
-    const val SETTING_DEFAULT = false
+    /** What Settings and the status notification say when this build has no wake model. */
+    const val NEEDS_MODEL = "Hey Iris voice wake needs the Iris wake model; tap Talk instead."
 
     fun sha256Hex(bytes: ByteArray): String =
         MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02X".format(it) }
 
-    /** True when these exact bytes are the model of docs/branding/HEY_IRIS_STATUS.md. */
-    fun matches(bytes: ByteArray): Boolean = bytes.size == SIZE_BYTES && sha256Hex(bytes).equals(SHA256, ignoreCase = true)
+    /** SHA-256 recorded at build time, or null for a build without a model. */
+    fun buildSha(): String? = BuildConfig.IRIS_WAKE_MODEL_SHA256.ifEmpty { null }
 
-    /** The model asset is in this build (a test build only). */
+    /** The model asset is in this build. */
     fun present(context: Context): Boolean =
-        try { context.assets.open(ASSET).close(); true } catch (_: java.io.IOException) { false }
+        try { context.assets.open(ASSET).close(); true } catch (_: IOException) { false }
 
-    /** The model's bytes, hashed before use: the bytes returned are the ones handed to onnxruntime. */
-    fun loadVerified(context: Context): ByteArray {
-        val bytes = context.assets.open(ASSET).use { it.readBytes() }
-        check(matches(bytes)) { "hey_iris.onnx does not match the SHA-256 in HEY_IRIS_STATUS.md; refusing to run it" }
-        return bytes
-    }
-
-    /** The model files the live wake path loads, whatever the setting says: "Hey Iris" is not among them (test only). */
-    @Suppress("UNUSED_PARAMETER")
-    fun liveModelAssets(wakeHeyIris: Boolean): List<String> = listOf(LiveKitWake.DEFAULT_ASSET)
+    /** The model's bytes (the ones handed to onnxruntime); throws IOException when this build has none. */
+    fun load(context: Context): ByteArray = context.assets.open(ASSET).use { it.readBytes() }
 
     fun licenceText(context: Context): String = try {
         context.assets.open(NOTICE_ASSET).use { String(it.readBytes(), Charsets.UTF_8) }
-    } catch (_: java.io.IOException) { "" }
+    } catch (_: IOException) { "" }
 }

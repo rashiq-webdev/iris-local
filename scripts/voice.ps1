@@ -15,7 +15,7 @@ if ($Action -eq 'Speak') {
 $recognizer = New-Object System.Speech.Recognition.SpeechRecognitionEngine ([Globalization.CultureInfo]::GetCultureInfo('en-US'))
 try {
     if ($Action -in 'Wake','WakeSelfTest') {
-        $phrase = New-Object System.Speech.Recognition.GrammarBuilder 'Hey Jarvis'
+        $phrase = New-Object System.Speech.Recognition.GrammarBuilder 'Hey Iris'
         $phrase.Culture = [Globalization.CultureInfo]::GetCultureInfo('en-US')
         $grammar = New-Object System.Speech.Recognition.Grammar $phrase
     } else {
@@ -30,7 +30,7 @@ try {
         try {
             $synth.SelectVoice('Microsoft David Desktop')
             $synth.SetOutputToWaveStream($wave)
-            $sample = if ($Action -eq 'WakeSelfTest') { 'Hey Jarvis' } else { 'Open the calculator.' }
+            $sample = if ($Action -eq 'WakeSelfTest') { 'Hey Iris' } else { 'Open the calculator.' }
             $synth.Speak($sample)
             $synth.SetOutputToNull()
             $wave.Position = 0

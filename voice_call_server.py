@@ -143,7 +143,7 @@ _ollama_lock = threading.Lock()
 # ---------------------------------------------------------------- live activity and approvals
 _live_lock = threading.Lock()
 LIVE = {"busy": False, "request": "", "steps": deque(maxlen=40), "pending": None, "last_reply": "", "last_brain": {},
-        # "hearing" while speech is being recognized; recent spoken turns from any device (the phone's "Hey Jarvis"
+        # "hearing" while speech is being recognized; recent spoken turns from any device (the phone's "Hey Iris"
         # listener too), so every open window shows the conversation and its progress.
         "stage": "", "heard": "", "turns": deque(maxlen=10)}
 _metrics = {"data": None, "time": 0.0, "wanted": 0.0}

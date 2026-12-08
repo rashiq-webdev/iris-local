@@ -29,7 +29,7 @@ class MatchTests(unittest.TestCase):
             "skip this song": ("media_key", {"key": "next_track"}),
             "previous track": ("media_key", {"key": "previous_track"}),
             "lock the PC": ("lock_computer", {}),
-            "Hey Jarvis, lock my computer.": ("lock_computer", {}),
+            "Hey Iris, lock my computer.": ("lock_computer", {}),
             "how much disk space is free?": ("disk_space", {}),
             "how much space do I have": ("disk_space", {}),
             "free disk space": ("disk_space", {}),

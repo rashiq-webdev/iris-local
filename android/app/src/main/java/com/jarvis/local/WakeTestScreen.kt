@@ -33,21 +33,22 @@ internal fun WakeTestScreen(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ScreenHeader("Wake word test", subtitle = "Hey Iris, measured with your own voice") {
+            ScreenHeader("Wake word check", subtitle = "Hey Iris, checked with your own voice") {
                 SecondaryButton("Back", onClick = onBack)
             }
             JCard(border = JColors.Amber) {
-                StatusChip("Test only, not active", Tone.Warn)
+                StatusChip("Self-check, small sample", Tone.Warn)
                 Text(
-                    "This does not turn on \"Hey Iris\". ${Branding.WAKE_PHRASE} stays the only wake phrase. The test listens " +
-                        "only while this screen is open and in front, keeps no recording and sends no audio anywhere. The normal " +
-                        "${Branding.WAKE_PHRASE} listener is not paused: it keeps running as usual.",
+                    "A quick way to see how this phone hears \"${Branding.WAKE_PHRASE}\" from you. It listens only while this screen is " +
+                        "open and in front, keeps no recording and sends no audio anywhere. The counts are a small sample, " +
+                        "not a guarantee. The normal ${Branding.WAKE_PHRASE} listener is not paused: it keeps running as usual.\n" +
+                        "Model: ${ui.modelSha?.let { "sha256 ${it.take(16)}..." } ?: "unknown"}",
                     style = JType.BodySm, color = JColors.TextMuted,
                 )
             }
 
             when {
-                !ui.modelOk -> Notice("The Hey Iris model is missing or does not match its checksum, so the test cannot run.", Tone.Danger)
+                !ui.modelOk -> Notice(HeyIrisModel.NEEDS_MODEL + " The check cannot run in this build.", Tone.Danger)
                 !ui.micAllowed -> JCard {
                     Text("The test needs the microphone, only while this screen is open.", style = JType.BodyMd, color = JColors.Text)
                     PrimaryButton("Allow microphone", onAllowMic)

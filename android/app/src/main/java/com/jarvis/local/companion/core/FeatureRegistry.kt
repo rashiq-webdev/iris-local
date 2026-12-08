@@ -105,7 +105,7 @@ object FeatureRegistry {
         // Intelligence
         f("ask_jarvis", "Ask ${Branding.ASSISTANT}", I, Capability.LOCAL, true, FeatureTarget.Tab("ai"), "Type a question or task", "chat", "ask", "assistant"),
         f("voice_assistant", "Voice assistant", I, Capability(permissions = setOf(MIC)), true, FeatureTarget.LocalAction(LocalActions.TALK),
-            "Say ${Branding.WAKE_PHRASE} or tap to talk", "voice", "talk", "hey jarvis", "wake"),
+            "Say ${Branding.WAKE_PHRASE} or tap to talk", "voice", "talk", "hey iris", "wake"),
         f("jarvis_live", Branding.LIVE, I, Capability(needsPc = true, permissions = setOf(MIC)), true, FeatureTarget.Classic("live"),
             "Live voice call with ${Branding.ASSISTANT} on your PC", "call", "live", "voice call"),
         f("chat_history", "Chat history", I, Capability.LOCAL, true, FeatureTarget.Tab("ai"), "Your earlier chats", "history", "conversations"),

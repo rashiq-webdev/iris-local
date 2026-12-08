@@ -18,7 +18,9 @@ class Notifier(private val context: Context) {
     /** What the status notification shows (the listener's state at that moment). */
     data class Status(val micBlocked: Boolean, val muted: Boolean, val pageMic: Boolean, val progressTitle: String?,
                       val progressText: String, val lastReply: String, val lastHeard: String,
-                      val batterySaver: Boolean = false)
+                      val batterySaver: Boolean = false,
+                      /** This build has no Hey Iris wake model: voice wake is off and the text says so (HeyIrisModel.NEEDS_MODEL). */
+                      val noWakeModel: Boolean = false)
 
     private val manager get() = context.getSystemService(NotificationManager::class.java)
 
@@ -141,21 +143,23 @@ class Notifier(private val context: Context) {
         fun statusText(view: Status): Triple<String, String, String> {
             val state = when {
                 view.micBlocked -> "Android paused the microphone after ${Branding.ASSISTANT} was closed. Tap here to turn listening back on."
+                view.noWakeModel -> HeyIrisModel.NEEDS_MODEL
                 view.muted -> "Muted. Tap Unmute to listen for \"${Branding.WAKE_PHRASE}\" again."
-                // Android's Battery Saver pauses "Hey Jarvis" (no microphone, no wake model) (2026-12-01).
+                // Android's Battery Saver pauses "Hey Iris" (no microphone, no wake model) (2026-12-01).
                 view.batterySaver -> "Battery Saver is on: \"${Branding.WAKE_PHRASE}\" is paused. Tap Talk in ${Branding.ASSISTANT}, or turn Battery Saver off."
                 view.pageMic -> "The ${Branding.ASSISTANT} window's call is using the microphone."
                 else -> "Say \"${Branding.WAKE_PHRASE}\" and your request."
             }
             val title = view.progressTitle ?: when {
                 view.micBlocked -> "${Branding.ASSISTANT} can't hear you"
+                view.noWakeModel -> "${Branding.ASSISTANT} voice wake is off (no wake model)"
                 view.batterySaver && !view.muted -> "${Branding.ASSISTANT} is paused (Battery Saver)"
                 view.lastReply.isBlank() -> "${Branding.ASSISTANT} is listening"
                 else -> "${Branding.ASSISTANT}: ${view.lastReply.take(60)}"
             }
             val text = if (view.progressTitle != null) view.progressText else state
             val big = if (view.progressTitle != null) view.progressText
-                      else if (view.lastHeard.isBlank()) state else "You: ${view.lastHeard}\nJarvis: ${view.lastReply}\n\n$state"
+                      else if (view.lastHeard.isBlank()) state else "You: ${view.lastHeard}\n${Branding.ASSISTANT}: ${view.lastReply}\n\n$state"
             return Triple(title, text, big)
         }
     }

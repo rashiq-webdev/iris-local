@@ -28,12 +28,24 @@ abstract class SyncHelpKb : DefaultTask() {
         files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
     }
 }
-// "Hey Iris" wake word TEST build (docs/branding/HEY_IRIS_STATUS.md: not cleared to ship). The model file is not in git.
-// `-PwakeTestModel=<path to hey_iris.onnx>` bundles it (after checking its SHA-256 and size) together with its licence
-// notice (src/wakeTest/assets) and shows Settings > Wake word test. Without the property no build contains the model.
-// HeyIrisModelTest keeps these numbers equal to HeyIrisModel.kt.
-val wakeTestModelPath: String? = (project.findProperty("wakeTestModel") as String?)?.trim()?.ifEmpty { null }
-abstract class SyncWakeTestModel : DefaultTask() {
+// The "Hey Iris" wake word model (docs/branding/HEY_IRIS_STATUS.md). The weights are derived from the owner's voice, so
+// they are NOT in git and never in a public build: they are a build-time input. `-PirisWakeModel=<path to a .onnx>`
+// bundles that one file as assets/wakeword/hey_iris.onnx (with its notice) and records its SHA-256 in
+// BuildConfig.IRIS_WAKE_MODEL_SHA256. Swapping the model is replacing that file and rebuilding
+// (scripts/build-android-iris.ps1). The build accepts any file of the expected size; the app checks the input shape
+// when it loads it. A build WITHOUT the property compiles and runs with no wake word: it says so, and Talk still works.
+// HeyIrisModelTest keeps the size equal to HeyIrisModel.SIZE_BYTES.
+val irisWakeModelPath: String? = (project.findProperty("irisWakeModel") as String?)?.trim()?.ifEmpty { null }
+val irisWakeModelBytes: ByteArray? = irisWakeModelPath?.let { path ->
+    val file = File(path)
+    require(file.isFile) { "irisWakeModel is not a file: $path" }
+    file.readBytes().also {
+        require(it.size == 7_406_175) { "irisWakeModel has ${it.size} bytes, not the 7,406,175 of a Hey Iris model: $path" }
+    }
+}
+val irisWakeModelSha: String = irisWakeModelBytes
+    ?.let { MessageDigest.getInstance("SHA-256").digest(it).joinToString("") { b -> "%02X".format(b) } }.orEmpty()
+abstract class SyncIrisWakeModel : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(PathSensitivity.NONE)
     abstract val model: RegularFileProperty
@@ -48,10 +60,7 @@ abstract class SyncWakeTestModel : DefaultTask() {
     @TaskAction
     fun copyModel() {
         val bytes = model.get().asFile.readBytes()
-        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02X".format(it) }
-        check(bytes.size == 7_406_175 && sha == "2592FCB2C16136B26E9ABCB64F8DB92A6A4B854AA2C334B94DA64FDAD34CC9B0") {
-            "wakeTestModel is not the Hey Iris model of HEY_IRIS_STATUS.md (size ${bytes.size}, sha256 $sha)"
-        }
+        check(bytes.size == 7_406_175) { "irisWakeModel has ${bytes.size} bytes, not 7,406,175" }
         val target = output.get().asFile.resolve("wakeword")
         target.deleteRecursively()
         target.mkdirs()
@@ -59,14 +68,14 @@ abstract class SyncWakeTestModel : DefaultTask() {
         notice.get().asFile.resolve("wakeword").listFiles()?.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
     }
 }
-val syncWakeTestModel = wakeTestModelPath?.let { path ->
-    tasks.register<SyncWakeTestModel>("syncWakeTestModel") {
+val syncIrisWakeModel = irisWakeModelPath?.let { path ->
+    tasks.register<SyncIrisWakeModel>("syncIrisWakeModel") {
         model.set(File(path))
-        notice.set(layout.projectDirectory.dir("src/wakeTest/assets"))
-        output.set(layout.buildDirectory.dir("generated/wakeTestAssets"))
+        notice.set(layout.projectDirectory.dir("src/irisWake/assets"))
+        output.set(layout.buildDirectory.dir("generated/irisWakeAssets"))
     }
 }
-tasks.withType<Test>().configureEach { wakeTestModelPath?.let { environment("JARVIS_WAKE_TEST_MODEL", it) } }
+tasks.withType<Test>().configureEach { irisWakeModelPath?.let { environment("IRIS_WAKE_MODEL", it) } }
 
 val syncHelpKb = tasks.register<SyncHelpKb>("syncHelpKb") {
     source.set(rootProject.layout.projectDirectory.dir("../help/kb"))
@@ -134,6 +143,8 @@ android {
             require(jarvisUrl.startsWith("https://")) { "jarvis.url must be an https:// address" }
         }
         buildConfigField("String", "JARVIS_URL", "\"${jarvisUrl.orEmpty()}\"")
+        // SHA-256 of the bundled Hey Iris model, or "" when the build has none (shown in Wake word check).
+        buildConfigField("String", "IRIS_WAKE_MODEL_SHA256", "\"$irisWakeModelSha\"")
         // The on-phone model's engine (llama.cpp, src/main/cpp): its source lives outside this project.
         externalNativeBuild {
             cmake {
@@ -175,7 +186,7 @@ android {
 androidComponents {
     onVariants { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(syncHelpKb, SyncHelpKb::output)
-        syncWakeTestModel?.let { variant.sources.assets?.addGeneratedSourceDirectory(it, SyncWakeTestModel::output) }
+        syncIrisWakeModel?.let { variant.sources.assets?.addGeneratedSourceDirectory(it, SyncIrisWakeModel::output) }
     }
 }
 
@@ -191,7 +202,7 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     // One coroutine scope for the background service's work (Jarvis 2.0 milestone 3.8).
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
-    // On-phone "Hey Jarvis" detection (openWakeWord models in assets/wakeword), like Gemini's instant response.
+    // On-phone "Hey Iris" detection (the bundled livekit-wakeword model in assets/wakeword), like Gemini's instant response.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // The phone's own brain when the PC can't be reached: Claude, called directly from the phone (PhoneBrain.kt).
     implementation("com.anthropic:anthropic-java:3.3.0")

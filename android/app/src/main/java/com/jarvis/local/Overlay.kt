@@ -59,7 +59,7 @@ class Overlay(
     private val animators = mutableListOf<ValueAnimator>()
     private var working = false
     private var speaking = false
-    private var dismissed = false  // ✕ tapped: stay closed until the next "Hey Jarvis" (fresh = true)
+    private var dismissed = false  // ✕ tapped: stay closed until the next "Hey Iris" (fresh = true)
     private val hideTask = Runnable { removeNow() }
 
     val visible get() = root != null

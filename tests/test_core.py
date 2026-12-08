@@ -3156,36 +3156,41 @@ class UnlockTests(unittest.TestCase):
 
 
 class WakeWordTests(unittest.TestCase):
-    def test_near_miss_names_count_only_when_the_model_agrees(self):
+    def test_the_pc_has_no_wake_model_and_never_runs_one(self):
+        import numpy
+
         from jarvis_core import wakeword
 
-        with mock.patch.object(wakeword, "available", return_value=True):
-            with mock.patch.object(wakeword, "score", return_value=0.35):  # the user's real "Hey Jarvis" scores
-                self.assertTrue(wakeword.near_miss_wake("Hey Jarb", None))
-                self.assertFalse(wakeword.near_miss_wake("Hey Jeff", None))  # not a near miss at all
-                self.assertFalse(wakeword.near_miss_wake("I told the jar to be", None))
-            with mock.patch.object(wakeword, "score", return_value=0.1):  # their other speech: at most 0.11
-                self.assertFalse(wakeword.near_miss_wake("Hey Jarb", None))
-                self.assertFalse(wakeword.near_miss_wake("Hey Dad", None, phone_hint=0.45))
-            with mock.patch.object(wakeword, "score", return_value=0.35):
-                self.assertTrue(wakeword.near_miss_wake("Hey, Jar...", None))
-                # soft: garbled words, but both the phone (0.45) and this PC's model half-heard "Hey Jarvis"
-                self.assertTrue(wakeword.near_miss_wake("Hey Dad", None, phone_hint=0.45))
-                self.assertFalse(wakeword.near_miss_wake("Hey Dad", None, phone_hint=0.15))  # phone: ordinary talk
+        self.assertFalse(wakeword.available())
+        self.assertIsNone(wakeword._model())  # the voice server's warm-up list still calls it
+        self.assertEqual(wakeword.score(numpy.zeros(16000, dtype="float32")), 0.0)
+        # no near-miss path without a model, even when the phone half-heard something
+        self.assertFalse(wakeword.near_miss_wake("Hey Eris", None, phone_hint=0.9))
+        self.assertFalse(hasattr(wakeword, "MODEL_FILE"))
 
     def test_wake_phrase_is_confirmed_and_removed(self):
         from jarvis_core import wakeword
 
-        cases = {"Hey Jarvis, what time is it?": "what time is it?", "Hello, Javis. Play the first video":
-                 "Play the first video", "ஜார்விஸ், பாட்டு போடு": "பாட்டு போடு", "Hey Jarvis": "",
-                 "okay jarvis open notepad": "open notepad", "A. Javis": "", "Hay Jarvis!": "", "Hej Jarvis!": "", "J. Jarvis": "",
-                 "Hey Jarvis, Hey Jarvis": "", "Hey, Jawas.": "", "Hey Jarvis. Good morning.": "Good morning."}
+        cases = {"Hey Iris, what time is it?": "what time is it?", "Hello, Iris. Play the first video":
+                 "Play the first video", "ஐரிஸ், பாட்டு போடு": "பாட்டு போடு", "Hey Iris": "",
+                 "okay iris open notepad": "open notepad", "A. Eyris": "", "Hay Iris!": "", "Hej Iris!": "",
+                 "Hey Iris, Hey Iris": "", "Hey, Airis.": "", "Hey Iris. Good morning.": "Good morning.",
+                 "Iris, open notepad": "open notepad", "Hi, Ayris": "", "இரிஸ், நேரம் என்ன": "நேரம் என்ன"}
         for heard, command in cases.items():
             self.assertTrue(wakeword.heard_name(heard), heard)
             self.assertEqual(wakeword.strip(heard), command)
-        for heard in ("Hey Travis, how are you?", "Play some music", "The weather is nice in Jarvis Street today"):
-            self.assertFalse(wakeword.heard_name(heard) and wakeword.strip(heard) != heard, heard)
-        self.assertFalse(wakeword.heard_name("Hey Travis, how are you?"))
+        for heard in ("Hey Travis, how are you?", "Play some music", "The iris flower is nice",
+                      "The Irish flag is green", "Hey there, how are you"):
+            self.assertFalse(wakeword.heard_name(heard), heard)
+            self.assertEqual(wakeword.strip(heard), heard)
+
+    def test_jarvis_no_longer_wakes_anything(self):
+        from jarvis_core import wakeword
+
+        for heard in ("Hey Jarvis, what time is it?", "Jarvis open notepad", "Hello, Javis. Play the first video",
+                      "ஜார்விஸ், பாட்டு போடு", "Hey Jarvis", "okay jarvis open notepad"):
+            self.assertFalse(wakeword.heard_name(heard), heard)
+            self.assertEqual(wakeword.strip(heard), heard)
 
     def test_long_replies_are_spoken_first_sentence_first(self):
         import voice_call_server
@@ -3250,26 +3255,6 @@ class WakeWordTests(unittest.TestCase):
         with mock.patch("time.monotonic", return_value=__import__("time").monotonic() + wakeword.FOLLOW_UP_SECONDS + 1):
             self.assertFalse(wakeword.armed())
         wakeword.disarm()
-
-    def test_score_reads_only_the_start_of_the_clip(self):
-        import numpy
-
-        from jarvis_core import wakeword
-
-        seen = []
-
-        class Model:
-            def reset(self):
-                pass
-
-            def predict(self, frame):
-                seen.append(len(frame))
-                return {"hey_jarvis": 0.99 if len(seen) == 5 else 0.0}
-
-        with mock.patch.object(wakeword, "_model", return_value=Model()):
-            self.assertEqual(wakeword.score(numpy.zeros(16000 * 10, dtype="float32")), 0.99)
-        self.assertEqual(len(seen), 5)  # stopped as soon as it was sure, and never past the first 3 s
-        self.assertTrue(all(size == wakeword.FRAME for size in seen))
 
 
 class VoiceLockTests(IsolatedState):

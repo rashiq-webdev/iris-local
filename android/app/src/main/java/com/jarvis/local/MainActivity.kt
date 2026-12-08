@@ -377,7 +377,7 @@ class MainActivity : Activity() {
             return JSONObject().put("hasKey", Secrets.hasApiKey(this@MainActivity))
                 .put("hasGoogle", Secrets.has(this@MainActivity, Secrets.GOOGLE))
                 .put("modelReady", LocalModel.downloaded(this@MainActivity))
-                .put("personalWake", PersonalWake.file(this@MainActivity).exists())
+                .put("wakeModel", HeyIrisModel.present(this@MainActivity))
                 .put("model_status", LocalModel.status(this@MainActivity))
                 .put("contacts", hasPermission(Manifest.permission.READ_CONTACTS) && hasPermission(Manifest.permission.CALL_PHONE))
                 .put("control", phoneControlOn()).put("model", PhoneBrain.model(this@MainActivity))
@@ -440,24 +440,6 @@ class MainActivity : Activity() {
             if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
             ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
                 .setAction(JarvisService.DOWNLOAD_MODEL))
-        }
-
-        /** Record the user's own "Hey Jarvis" samples (guided in the card); the PC trains their model. */
-        @android.webkit.JavascriptInterface
-        fun teachWake() {
-            if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
-            runOnUiThread { moveTaskToBack(true) }  // the card guides the recording over the home screen
-            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
-                .setAction(JarvisService.TEACH_WAKE))
-        }
-
-        /** 5 minutes of the user's normal surroundings (+ saved false wakes): the PC retrains their model. */
-        @android.webkit.JavascriptInterface
-        fun recordRoom() {
-            if (!hasPermission(Manifest.permission.RECORD_AUDIO)) return
-            runOnUiThread { moveTaskToBack(true) }
-            ContextCompat.startForegroundService(this@MainActivity, Intent(this@MainActivity, JarvisService::class.java)
-                .setAction(JarvisService.RECORD_ROOM))
         }
 
         /** Contacts (to find who to call or message) and direct calling, for the on-phone commands. */

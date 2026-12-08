@@ -41,7 +41,7 @@ class AssistantStateTest {
         assertEquals(OrbState.THINKING, OrbStateMapper.map(AssistantSignals(phase = Phase.THINKING, pcUnreachable = true), now))
     }
 
-    // The literal strings the service sends to the card (JarvisService / WakeTraining), pinned.
+    // The literal strings the service sends to the card (JarvisService), pinned.
     @Test fun interpretsServiceStatusText() {
         fun p(status: String?, working: Boolean = true, reply: String? = null, prev: Phase = Phase.NONE) =
             StatusInterpreter.interpret(status, working, reply, prev)

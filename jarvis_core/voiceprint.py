@@ -132,7 +132,7 @@ MIN_SPEECH_LOUDNESS = 0.085
 
 
 # The Android app's call-style microphone is quieter than Chrome's: the user's "Good morning" measured 0.039 and
-# "Hey Jarvis" 0.04-0.06 (2026-11-24). The app always needs "Jarvis" in the words, which keeps noise out instead.
+# "Hey Iris" 0.04-0.06 (2026-11-24). The app always needs "Iris" in the words, which keeps noise out instead.
 APP_MIN_LOUDNESS = 0.03
 
 

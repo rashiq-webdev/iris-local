@@ -4,7 +4,7 @@
 <resources>
     <string name="brand_product_name" translatable="false">IRIS Local</string>
     <string name="brand_assistant_name" translatable="false">Iris</string>
-    <string name="brand_wake_phrase" translatable="false">Hey Jarvis</string>
+    <string name="brand_wake_phrase" translatable="false">Hey Iris</string>
     <string name="brand_tagline" translatable="false">Your devices. Your intelligence. Your control.</string>
     <string name="brand_label_notifications" translatable="false">Iris: phone notifications on the PC</string>
     <string name="brand_label_share" translatable="false">Send to Iris PC</string>

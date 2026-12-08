@@ -6,6 +6,8 @@ internal class PhoneOverview(
     private val pcAddress: String,
     private val switches: Map<Switch, Boolean>,
     private val permissions: Map<Permission, Boolean>,
+    /** This build has no Hey Iris wake model (a public or CI build): Settings says so instead of showing nothing. */
+    private val wakeModelMissing: Boolean = false,
 ) {
     enum class Settings { APP, NOTIFICATIONS, NOTIFICATION_LISTENER, ACCESSIBILITY, OVERLAY }
 
@@ -43,7 +45,7 @@ internal class PhoneOverview(
 
     data class Section(val title: String, val rows: List<Row>)
 
-    fun sections(): List<Section> = listOf(
+    fun sections(): List<Section> = listOfNotNull(
         Section(
             "Connection to your PC",
             listOf(
@@ -51,6 +53,7 @@ internal class PhoneOverview(
                 Row.Status("PC address", pcAddress),
             ),
         ),
+        if (wakeModelMissing) Section(Branding.WAKE_PHRASE, listOf(Row.Status("Voice wake", HeyIrisModel.NEEDS_MODEL))) else null,
         Section(
             "What your PC may do on this phone",
             switches.map { (id, enabled) -> Row.Toggle(id, enabled) },

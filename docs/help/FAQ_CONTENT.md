@@ -67,8 +67,8 @@ Knowledge base version 2026.12.07.3: 69 articles, all with English, 23 with Tami
 |---|---|---|---|---|---|
 | Talk to Iris by voice | `voice.talk` | beginner | both | EN |  |
 | What is the wake phrase? | `voice.wake-phrase` | beginner | both | EN, TA |  |
-| Is there a Hey Iris wake phrase? | `voice.hey-iris` | beginner | both | EN | experimental |
-| Test Hey Iris with your own voice (test builds only) | `voice.test-hey-iris` | advanced | android | EN | experimental |
+| Does Hey Iris work, and how well? | `voice.hey-iris` | beginner | both | EN | experimental |
+| Check Hey Iris with your own voice | `voice.test-hey-iris` | advanced | android | EN | experimental |
 | Iris cannot hear me | `voice.cannot-hear-me` | beginner | both | EN, TA |  |
 | Iris hears me but does not understand | `voice.recognition-failure` | standard | both | EN |  |
 | Tamil voice: what works and what is unverified | `voice.tamil` | standard | both | EN | experimental |

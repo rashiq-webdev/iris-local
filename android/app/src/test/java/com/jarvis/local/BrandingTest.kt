@@ -21,11 +21,11 @@ class BrandingTest {
     }
 
     @Test
-    fun theTwoNamesAreDistinctAndTheWakePhraseIsUnchanged() {
+    fun theTwoNamesAreDistinctAndTheWakePhraseIsHeyIris() {
         assertEquals("IRIS Local", Branding.PRODUCT)
         assertEquals("Iris", Branding.ASSISTANT)
         assertNotEquals(Branding.PRODUCT, Branding.ASSISTANT)
-        assertEquals("Hey Jarvis", Branding.WAKE_PHRASE)   // no "Hey Iris" model exists
+        assertEquals("Hey Iris", Branding.WAKE_PHRASE)   // owner's decision 2026-12-08: Hey Iris only
         assertEquals("Iris Setup", Branding.SETUP)
         assertEquals("Iris Help", Branding.HELP)
     }

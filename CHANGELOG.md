@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Jarvis has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — "Hey Iris" only (2026-12-08)
+
+- **Changed:** "Hey Iris" is the only wake phrase, on the phone and the PC. "Hey Jarvis" no longer wakes anything. This is
+  the owner's decision, made knowing the measured results: 18 of 20 in a normal room, 95th percentile latency 300 ms,
+  8 of 20 with TV or music, and a false-trigger run that did not finish. Not described as "supported".
+- **Android:** the live wake path loads the Hey Iris model (threshold 0.5, cooldown 2 s) from a build-time input,
+  `-PirisWakeModel=<path>` (`scripts/build-android-iris.ps1`; swap the model by replacing one file). The model is not in git.
+  A build without it has no voice wake, says so in Settings and the notification, and Talk still works.
+  Removed: the Hey Jarvis model, the openWakeWord pipeline, personal wake training and the `wake_hey_iris` setting.
+  "Wake word test" is now "Wake word check" and shows the model's SHA-256.
+- **PC and web:** the PC wake mode recognises "Hey Iris" in the transcript only; the old PC wake model is no longer used.
+  User-visible "Jarvis" text renamed to Iris in the server pages, voice call page, help articles and website; internal
+  identifiers are unchanged. The remaining-name ratchet baselines went down.
+
 ## Unreleased — public launch preparation (2026-11-29)
 
 ### Desktop

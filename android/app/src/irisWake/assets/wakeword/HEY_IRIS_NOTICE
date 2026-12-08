@@ -1,4 +1,4 @@
-Hey Iris test model (hey_iris.onnx). Experimental, in wake word TEST builds only.
+Hey Iris wake model (hey_iris.onnx), bundled at build time by the owner (-PirisWakeModel); not in the public repository or public builds.
 
 Built with livekit-wakeword 2.1.4 and its pretrained encoder (livekit-wakeword-encoder-standard),
 Copyright 2025-2026 LiveKit, Inc., licensed under the Apache License, Version 2.0 (see LIVEKIT_LICENSE).
@@ -11,4 +11,4 @@ Training data and tools:
 - MUSAN, D. Snyder, G. Chen, D. Povey, 2015, arXiv:1510.08484, CC BY 4.0.
 - Room Impulse Response and Noise Database (simulated RIRs), T. Ko et al., OpenSLR 28, Apache-2.0.
 
-Full record: docs/branding/HEY_IRIS_DATA_NOTICES.md. This model is not a supported wake phrase.
+Full record: docs/branding/HEY_IRIS_DATA_NOTICES.md. Its weights may be derived from the owner's own voice and must not be redistributed. Measured results: docs/branding/HEY_IRIS_STATUS.md; no claim beyond them.

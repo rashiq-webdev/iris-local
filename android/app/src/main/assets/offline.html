@@ -83,18 +83,9 @@
   </section>
 
   <section aria-labelledby="wakeTitle">
-    <h2 id="wakeTitle">YOUR "HEY JARVIS"</h2>
-    <div>Wake word: <span class="pill" id="wakeState"></span></div>
-    <p class="hint">Teach Iris how you say it: the card guides you through about 2 minutes of recordings (25 times
-      "Hey Jarvis", 10 other phrases, 20 seconds of quiet). Your PC then trains your own model (a few minutes).
-      Do it where you usually talk to Iris.</p>
-    <div class="row">
-      <button class="primary" id="teachWake">Teach my "Hey Jarvis"</button>
-      <button id="recordRoom">Record normal sounds (5 min)</button>
-    </div>
-    <p class="hint">After teaching: record 5 minutes of your usual surroundings (talk, TV, music; don't say
-      "Hey Jarvis") so it learns what NOT to wake on. Sounds that woke it by mistake are added too. The new model is
-      used only if it passes a check on sound it never trained on.</p>
+    <h2 id="wakeTitle">"HEY IRIS"</h2>
+    <div>Voice wake: <span class="pill" id="wakeState"></span></div>
+    <p class="hint" id="wakeHint"></p>
   </section>
 
   <section aria-labelledby="localTitle">
@@ -138,7 +129,8 @@
     $("getModel").hidden = !!s.modelReady || ms.state === "downloading" || ms.state === "checking";
     if (ms.state === "error" && ms.message) $("localHint").textContent = ms.message;
     $("allowContacts").hidden = !!s.contacts;
-    $("wakeState").textContent = s.personalWake ? "your own model" : "generic"; $("wakeState").className = "pill " + (s.personalWake ? "ok" : "off");
+    $("wakeState").textContent = s.wakeModel ? "on" : "needs the Iris wake model"; $("wakeState").className = "pill " + (s.wakeModel ? "ok" : "off");
+    $("wakeHint").textContent = s.wakeModel ? "Say \"Hey Iris\" and your request, or tap Talk." : "Hey Iris voice wake needs the Iris wake model; tap Talk instead.";
     $("controlState").textContent = s.control ? "on" : "off"; $("controlState").className = "pill " + (s.control ? "ok" : "off");
     if (document.activeElement !== $("model")) $("model").value = s.model || "claude-haiku-5-5";
     if (s.retryIn) $("pcStatus").textContent = `Your PC isn't reachable (trying again in ${s.retryIn} s). Iris answers here on the phone.`;
@@ -163,8 +155,6 @@
   $("model").addEventListener("change", () => phone.setModel($("model").value));
   $("getModel").addEventListener("click", () => { phone.downloadModel(); $("localHint").textContent = "Downloading… you can leave this screen."; });
   $("allowContacts").addEventListener("click", () => phone.allowContacts());
-  $("teachWake").addEventListener("click", () => phone.teachWake());
-  $("recordRoom").addEventListener("click", () => phone.recordRoom());
   $("getGoogle").addEventListener("click", () => { $("googleHint").textContent = "Copying from the PC…"; phone.fetchGoogleKey(); });
   window.onGoogleKey = (message) => {
     $("googleHint").textContent = message === "ok" ? "Saved. Iris will use Gemini when the PC is off." : message; render();

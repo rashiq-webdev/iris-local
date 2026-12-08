@@ -21,7 +21,7 @@ SCRIPT_OPEN, SCRIPT_CLOSE = '<script type="module">', "</script>"
 
 def render_brand(text):
     """voice_call.html carries @@ASSISTANT@@ (@@ASSISTANT_UPPER@@ in capitals, @@ASSISTANT_TA@@ for Tamil sample phrases) where it shows the assistant's
-    name, so the name has one source (jarvis_core/branding.py). The wake phrase "Hey Jarvis" is written out: it is what
+    name, so the name has one source (jarvis_core/branding.py). The wake phrase "Hey Iris" is written out: it is what
     the wake word models hear, not the name."""
     return (text.replace("@@ASSISTANT_TA@@", ASSISTANT_NAME_TAMIL).replace("@@ASSISTANT_UPPER@@", ASSISTANT_NAME.upper())
             .replace("@@ASSISTANT@@", ASSISTANT_NAME))

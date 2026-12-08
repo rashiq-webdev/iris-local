@@ -8,7 +8,7 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 
 > **Renamed from Iris.** The project was called Iris (version 2.0.0). "IRIS Local" and "Iris" are working names that
 > have **not been legally cleared**: nothing here claims a trademark. Internal names (the data folder
-> `OpenJarvisLocal`, the Android application ID, the phone wake phrase **Hey Jarvis**) are unchanged on purpose. The
+> `OpenJarvisLocal`, the Android application ID, the Android application ID) are unchanged on purpose. The phone wake phrase is now **Hey Iris**; **Hey Jarvis** no longer works. The
 > rename is in progress, so parts of the apps may still say Iris. See [the upgrade guide](docs/release/UPGRADE_FROM_JARVIS.md).
 > The repository moved from `rashiq-webdev/jarvis` to `rashiq-webdev/iris-local`; the old address redirects in a browser (already-installed Iris builds do not follow it in their update check).
 
@@ -53,7 +53,7 @@ deep brain (Colibri), clipboard and calls, developer tools, and trackpad mode. K
 extended display are planned.
 
 Not shipped yet: a new first-run setup on Windows and Android, Iris Help on Android, moving prompts and spoken text to
-the Iris name, wiring the new logo, and a possible "Hey Iris" wake word (not available: only **Hey Jarvis** works today).
+the Iris name, wiring the new logo, and the **Hey Iris** wake word (the phone needs the owner-built Hey Iris model; see docs/branding/HEY_IRIS_STATUS.md for what was measured).
 The Windows Help Center and draft brand artwork (`brand/iris`) are on main but unreleased. Details: [docs/release/KNOWN_LIMITATIONS.md](docs/release/KNOWN_LIMITATIONS.md) and
 [docs/release/IRIS_REBRANDING_CHECKLIST.md](docs/release/IRIS_REBRANDING_CHECKLIST.md).
 
@@ -111,17 +111,16 @@ your approval. Browser work always uses the local brain.
 
 ## Android app
 
-The companion app connects to your PC over your own Tailscale network. Public builds use LiveKit's Apache-2.0
-wake model for **Hey Jarvis** on the phone.
+The companion app connects to your PC over your own Tailscale network. The wake phrase is **Hey Iris**. The wake model is not
+in this repository: it is a build input (`-PirisWakeModel`), so a public build has no voice wake and says so; tap Talk instead.
 
 Depending on the abilities enabled in **My devices**, you can view either device's screen on the other, access files from shared folders,
 share links, text and clipboard contents, ring a device, control media, see phone notifications on the PC and place calls from the PC.
 
 ## Models and their licences
 
-Iris's own code is Apache-2.0 (LICENSE). Models are downloaded on your machine and keep their own licences. The only
-model in this repository is LiveKit's "Hey Jarvis" wake model for the Android app (Apache-2.0, with its LICENSE and
-NOTICE). See THIRD_PARTY_NOTICES.md for the full list.
+Iris's own code is Apache-2.0 (LICENSE). Models are downloaded on your machine and keep their own licences. No
+model is in this repository (the Hey Iris wake model is supplied at build time). See THIRD_PARTY_NOTICES.md for the full list.
 
 | Model | Used for | Licence |
 |---|---|---|
@@ -130,9 +129,8 @@ NOTICE). See THIRD_PARTY_NOTICES.md for the full list.
 | vasista22/whisper-tamil-medium | Tamil recognition | Apache-2.0 |
 | Kokoro-82M | English voice | Apache-2.0 |
 | 3D-Speaker CAM++ | Voice lock | Apache-2.0 |
-| LiveKit hey_jarvis | phone wake word | Apache-2.0 |
+| Hey Iris (livekit-wakeword, build-time input, not in the repository) | phone wake word | Apache-2.0 (code); see docs/branding/HEY_IRIS_DATA_NOTICES.md |
 | facebook/mms-tts-tam (optional, `setup.ps1 -TamilVoice`) | Tamil voice | **CC BY-NC 4.0, non-commercial** |
-| openWakeWord hey_jarvis (optional) | phone wake word | **CC BY-NC-SA 4.0, non-commercial** |
 
 ## Skills: coding, prompts, research, writing
 

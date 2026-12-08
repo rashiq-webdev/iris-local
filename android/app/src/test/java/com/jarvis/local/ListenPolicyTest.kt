@@ -16,6 +16,20 @@ class ListenPolicyTest {
     }
 
     @Test
+    fun noWakeModelPausesListeningButTalkStillWorks() {
+        // a build without the Hey Iris model has nothing to listen with: no microphone loop, no spinning
+        assertEquals("no wake model", ListenPolicy.pauseReason(muted = false, batterySaver = false, noWakeModel = true))
+        assertEquals("no wake model", ListenPolicy.pauseReason(muted = false, batterySaver = true, asleep = true, noWakeModel = true))
+        assertEquals("muted", ListenPolicy.pauseReason(muted = true, batterySaver = false, noWakeModel = true))
+        assertNull(ListenPolicy.pauseReason(muted = false, batterySaver = false, noWakeModel = false))
+        assertTrue(ListenPolicy.talkOverridesPause("no wake model"))
+        assertTrue(ListenPolicy.talkOverridesPause("battery saver"))
+        assertFalse(ListenPolicy.talkOverridesPause("muted"))
+        assertFalse(ListenPolicy.talkOverridesPause("screen off"))
+        assertFalse(ListenPolicy.talkOverridesPause(null))
+    }
+
+    @Test
     fun screenOffPausesLastOfAll() {
         assertEquals("screen off", ListenPolicy.pauseReason(muted = false, batterySaver = false, asleep = true))
         assertEquals("muted", ListenPolicy.pauseReason(muted = true, batterySaver = true, asleep = true))

@@ -106,9 +106,9 @@ class HudPage(unittest.TestCase):
 
         self.assertEqual(count_legacy(PROJECT / "voice_call.html"), 0,
                          "the call page shows the old name outside the wake phrase (comments are exempt)")
-        # the Tamil enrolment sample phrase says the new name; the wake phrase stays as it is
+        # the Tamil enrolment sample phrase says the new name, and so does the wake phrase
         self.assertIn(f'"{branding.ASSISTANT_NAME_TAMIL}, ', rendered)
-        self.assertIn('start with "Hey Jarvis"', rendered)
+        self.assertIn('start with "Hey Iris"', rendered)
 
     def test_the_service_worker_default_title(self):
         worker = read("static/sw.js")
@@ -127,9 +127,10 @@ class TamilName(unittest.TestCase):
         segments = speech.tamil_segments(f"நான் {branding.ASSISTANT_NAME}")
         self.assertEqual(segments, [("ta", f"நான் {branding.ASSISTANT_NAME_TAMIL}")])   # one Tamil run, nothing left to the English voice
 
-    def test_the_tamil_wake_regexes_still_hear_the_old_name(self):
-        # "Hey Jarvis" is the only working wake phrase: the Tamil spellings of it stay in wakeword.py
-        self.assertIn(branding.LEGACY_NAME_TAMIL, read("jarvis_core/wakeword.py"))
+    def test_the_tamil_wake_regexes_hear_the_new_name_only(self):
+        # "Hey Iris" is the only wake phrase (2026-12-08): the Tamil spelling of Jarvis is gone from wakeword.py
+        self.assertIn(branding.ASSISTANT_NAME_TAMIL, read("jarvis_core/wakeword.py"))
+        self.assertNotIn(branding.LEGACY_NAME_TAMIL, read("jarvis_core/wakeword.py"))
 
     @unittest.skipUnless((speech.MMS_TAMIL_DIR / "config.json").exists(), "the Tamil voice is not installed here")
     def test_every_letter_of_the_tamil_name_is_known_to_the_voice(self):

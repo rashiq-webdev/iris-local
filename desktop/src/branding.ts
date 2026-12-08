@@ -3,7 +3,7 @@
 // Branding.kt / branding.xml, and nowhere else. Prompts and spoken text (P2a) take the name from here too.
 //   assistant = what people see and hear day to day (window titles, headers, notifications, onboarding, help).
 //   product   = the formal product name, only for About, installer text, store, repository and website titles.
-// The wake phrase stays "Hey Jarvis": no "Hey Iris" model exists.
+// The wake phrase is "Hey Iris" (owner decision 2026-12-08); there is no "Hey Jarvis" any more.
 export const BRAND = {
   product: "IRIS Local",
   assistant: "Iris",
@@ -12,7 +12,7 @@ export const BRAND = {
   legacyName: "Jarvis",
   tagline: "Your devices. Your intelligence. Your control.",
   taglineAlt: "Personal intelligence, beautifully connected.",
-  wakePhrase: "Hey Jarvis",
+  wakePhrase: "Hey Iris",
   desktopApp: "Iris Desktop",
   mobileApp: "Iris Mobile for Android",
   live: "Iris Live",

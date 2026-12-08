@@ -51,7 +51,7 @@ def _source(request):
 async def turn(request):
     if not web.authorized(request):
         return web.denied()
-    refused = web.capability_refused(request, "assistant")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "assistant")  # Iris Connect C1: device grants
     if refused:
         return refused
     if state.paused():
@@ -60,9 +60,9 @@ async def turn(request):
     if len(pcm) < 3200 or len(pcm) > srv.MAX_AUDIO_SECONDS * 32000 or len(pcm) % 2:
         return JSONResponse({"error": "Send between 0.1 and 30 seconds of 16 kHz audio."}, status_code=400)
     language = request.query_params.get("lang", "en")
-    # "Hey Jarvis" mode: the app always asks for it; the call page when its wake-word switch is on.
+    # "Hey Iris" mode: the app always asks for it; the call page when its wake-word switch is on.
     wake_mode = request.query_params.get("wake") == "1" or bool(state.load_settings().get("wake_word"))
-    # The Android app detects "Hey Jarvis" itself (instantly, like Gemini) and then records the request:
+    # The Android app detects "Hey Iris" itself (instantly, like Gemini) and then records the request:
     # its word counts as the wake word even when recognition writes the name oddly ("Kajawas").
     source_app = request.query_params.get("source") == "app"
     phone_woke = source_app and request.query_params.get("phone_woke") == "1"
@@ -78,7 +78,7 @@ async def turn(request):
 
             audio_in = numpy.frombuffer(pcm, dtype="<i2").astype("float32") / 32768.0
             # First, in a few milliseconds: is this close, clear speech at all? Background noise, a TV or people
-            # further away are dropped here, before the slow steps, and never keep Jarvis busy.
+            # further away are dropped here, before the slow steps, and never keep Iris busy.
             heard_gate = voiceprint.gate(audio_in, _source(request))
             if not heard_gate["ok"]:
                 return {"heard": "", "reply": "", "ignored": heard_gate["reason"], "speaker_score": None,
@@ -97,7 +97,7 @@ async def turn(request):
                         "timing": {"hear": round(time.monotonic() - started, 1)}}
             from jarvis_core import wakeword
 
-            # The wake-word model alone missed most of the user's real "Hey Jarvis" (scores 0.04-0.4, 2026-11-24),
+            # The wake-word model alone missed most of the user's real "Hey Iris" (scores 0.04-0.4, 2026-11-24),
             # while the transcript caught the name every time: the transcript decides, the model only helps.
             needs_wake = wake_mode and not wakeword.armed() and not phone_woke
             wake_score = wakeword.score(audio_in) if needs_wake and wakeword.available() else None
@@ -116,14 +116,14 @@ async def turn(request):
             if not heard:  # noise, or neither English nor Tamil: no reply, nothing remembered
                 return {"heard": "", "reply": "", "note": "No speech recognized.", "ignored": "no clear speech",
                         "speaker_score": speaker["score"], "timing": srv.LIVE["timing"]}
-            if needs_wake and not wakeword.heard_name(heard):  # no "Jarvis" in the words: not for us
+            if needs_wake and not wakeword.heard_name(heard):  # no "Iris" in the words: not for us
                 return {"heard": "", "reply": "", "ignored": "no wake word", "wake_score": wake_score,
                         "speaker_score": speaker["score"], "timing": srv.LIVE["timing"]}
-            srv.LIVE["heard"] = heard  # confirmed for Jarvis: the phone's on-screen card shows it from now on
+            srv.LIVE["heard"] = heard  # confirmed for Iris: the phone's on-screen card shows it from now on
             if wake_mode:
                 was_armed = wakeword.armed()
                 command = wakeword.strip(heard)
-                if not command:  # just "Hey Jarvis": answer, and listen for the next sentence without it
+                if not command:  # just "Hey Iris": answer, and listen for the next sentence without it
                     reply = srv.WAKE_REPLY["ta" if detected == "ta" else "en"]
                     audio = srv.speak_quick(reply, detected)
                     wakeword.arm()  # after the voice is ready: the window counts from when the phone gets it
@@ -197,18 +197,18 @@ async def turn_audio(request):
 
 async def turn_preview(request):
     """The words so far, for the phone's on-screen card while the user is still talking, and whether they
-    start with "Hey Jarvis" (the phone asks this the moment someone starts talking: Whisper catches the user's
+    start with "Hey Iris" (the phone asks this the moment someone starts talking: Whisper catches the user's
     "Jarvis" every time, the phone's own wake-word model only sometimes). With the phone voiceprint, a clearly
     different voice gets "voice": false (no wake; the phone closes its card). No brain, nothing remembered."""
     if not web.authorized(request):
         return web.denied()
-    refused = web.capability_refused(request, "assistant")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "assistant")  # Iris Connect C1: device grants
     if refused:
         return refused
     pcm = await request.body()
     if len(pcm) < 3200 or len(pcm) > srv.MAX_AUDIO_SECONDS * 32000 or len(pcm) % 2:
         return JSONResponse({"text": ""})
-    try:  # the phone's own wake-word score for a half-heard "Hey Jarvis" (0 when it isn't one)
+    try:  # the phone's own wake-word score for a half-heard "Hey Iris" (0 when it isn't one)
         phone_hint = min(max(float(request.query_params.get("hint", 0) or 0), 0.0), 1.0)
     except ValueError:
         phone_hint = 0.0
@@ -241,7 +241,7 @@ async def turn_preview(request):
 async def text(request):
     if not web.authorized(request):
         return web.denied()
-    refused = web.capability_refused(request, "assistant")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "assistant")  # Iris Connect C1: device grants
     if refused:
         return refused
     if state.paused():
@@ -271,7 +271,7 @@ async def text(request):
             started = time.monotonic()
             if not deep:
                 srv.ensure_ollama()
-            # spoken: the phone's "Hey Jarvis" sends what was said as text (the user's rule, 2026-11-26: only
+            # spoken: the phone's "Hey Iris" sends what was said as text (the user's rule, 2026-11-26: only
             # PC requests reach the PC): answer like a voice turn (the voice model, short spoken replies).
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
                                            speak=data.get("speak") is True, spoken=data.get("spoken") is True,

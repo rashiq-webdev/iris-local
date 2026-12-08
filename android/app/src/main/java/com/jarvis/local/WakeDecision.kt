@@ -1,19 +1,18 @@
 package com.jarvis.local
 
 /**
- * Whether "Hey Jarvis" was heard, from the wake models' scores every 100 ms (Jarvis 2.0 milestone 3.8: split out
+ * Whether "Hey Iris" was heard, from the wake models' scores every 100 ms (Jarvis 2.0 milestone 3.8: split out
  * of JarvisService's microphone loop unchanged, so it can be tested on recorded scores).
  *
- *  - The first check (the user's personal model, or openWakeWord's generic one) must be at or above its threshold
- *    for two 100 ms moments in a row: the user's "Hey Jarvis" stays high for several, the false wakes of 2026-11-26
- *    were single spikes.
- *  - The second check (LiveKit's hey_jarvis model) must agree within 600 ms of that, at CONFIRM_WAKE or more.
- *  - Or (2026-11-28, the owner's choice): LiveKit is clearly sure (CONFIRM_ALONE or more) and the personal model reached
- *    FIRST_SOFT at least once within 600 ms. The owner's real "Hey Jarvis" often had the personal model above its
- *    threshold for only one moment (0.975, 0.99) or just under it (0.937 then 0.847) while LiveKit said 0.75-0.93;
- *    the stray sounds of 2026-11-26 had LiveKit under 0.09, so they still don't wake. With
- *    no personal model, LiveKit decides alone at CONFIRM_ALONE. Without LiveKit, the first check decides alone.
- *  - Nothing wakes during the cooldown after a conversation.
+ *  Since 2026-12-08 the phone has one check, the Hey Iris model (WakeDetector passes hasPersonal = false, hasConfirm =
+ *  true), so it decides alone: its score over the last 2 s at CONFIRM_ALONE (= HeyIrisModel.THRESHOLD) or more. The rules
+ *  for a first check (a personal model, or openWakeWord) stay below, tested, but nothing in the app feeds them now:
+ *  - The first check must be at or above its threshold for two 100 ms moments in a row (the false wakes of 2026-11-26
+ *    were single spikes).
+ *  - The second check must agree within 600 ms of that, at CONFIRM_WAKE or more.
+ *  - Or the second check is clearly sure (CONFIRM_ALONE or more) and the first check reached FIRST_SOFT once within 600 ms.
+ *  - With no personal model, the second check decides alone at CONFIRM_ALONE. Without a second check, the first decides.
+ *  - Nothing wakes during the cooldown after a conversation (HeyIrisModel.COOLDOWN_MS).
  */
 class WakeDecision {
     /** woke: open the conversation; quiet: listen first and show the card only when speech is heard;
@@ -69,7 +68,7 @@ class WakeDecision {
         const val CANDIDATE_MS = 600L
         const val FIRST_SOFT = 0.8f      // the personal model's floor when LiveKit is clearly sure
         const val CONFIRM_WAKE = 0.35f   // LiveKit second check after the personal model (false wakes scored <= 0.31)
-        const val CONFIRM_ALONE = 0.5f   // LiveKit alone (no personal model): no room false wakes at 0.5
+        const val CONFIRM_ALONE = HeyIrisModel.THRESHOLD   // the Hey Iris model alone: the threshold measured on the phone (0.5)
         const val WAKE_CLEAR = 0.5f      // generic model alone: at or above, card and chime at once
     }
 }

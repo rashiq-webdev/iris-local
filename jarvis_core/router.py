@@ -75,7 +75,7 @@ COMPILED = [(re.compile(pattern, re.I), tool, args, reply) for pattern, tool, ar
 def match(prompt):
     """(tool name, arguments, reply function) for a simple command, or None for anything else."""
     text = " ".join(str(prompt or "").split())
-    text = re.sub(r"^(?:hey |ok |okay )?jarvis[,.!]?\s+", "", text, flags=re.I)
+    text = re.sub(r"^(?:hey |ok |okay )?iris[,.!]?\s+", "", text, flags=re.I)
     if not text or len(text) > 80 or SECOND_CLAUSE.search(text):
         return None
     for pattern, tool, make_args, reply in COMPILED:

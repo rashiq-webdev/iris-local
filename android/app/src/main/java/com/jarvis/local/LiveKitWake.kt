@@ -13,24 +13,27 @@ import java.nio.LongBuffer
  */
 
 /**
- * LiveKit's pretrained streaming "hey_jarvis" model (livekit-wakeword v2.0.0, Apache-2.0; assets/wakeword/
- * livekit_hey_jarvis.onnx + LIVEKIT_NOTICE), ported from livekit/wakeword/model.py. One step = 80 ms of 16 kHz audio
+ * A livekit-wakeword streaming model (Apache-2.0 code, assets/wakeword/LIVEKIT_NOTICE), ported from
+ * livekit/wakeword/model.py; the phone runs the Hey Iris model with it (HeyIrisModel). One step = 80 ms of 16 kHz audio
  * (input "chunk" 1x1280, floats in -1..1) plus the state tensors it returns as "<name>_out"; the state starts at zero
  * and is warmed up on 25 steps of silence, as in training.
  *
- * Used as the second check on the user's personal model (2026-11-26): on the user's recordings it scored their
- * "Hey Jarvis" 0.03-0.89 (16/25 at 0.5) but the 4 sounds that falsely woke the phone only 0.01-0.31, with no false
- * wake in 5 minutes of their room sound at 0.5.
+ * It is the only wake check since 2026-12-08 (WakeDetector); the constructor throws when the model does not have the
+ * expected "chunk" input (1 x 1280), so a wrong file is reported as "no wake model" instead of running.
  */
 class LiveKitWake(
     context: Context,
     private val env: OrtEnvironment,
-    /** The model bytes. The default is the Hey Jarvis model; only the wake word test screen passes another. */
-    loadModel: () -> ByteArray = { context.assets.open(DEFAULT_ASSET).use { it.readBytes() } },
+    /** The model bytes (HeyIrisModel.load). */
+    loadModel: () -> ByteArray,
 ) : AutoCloseable {
     private val session: OrtSession = env.createSession(
         loadModel(),
         OrtSession.SessionOptions().apply { setIntraOpNumThreads(1) })
+    init {
+        val shape = (session.inputInfo["chunk"]?.info as? ai.onnxruntime.TensorInfo)?.shape
+        if (!validChunkShape(shape)) { session.close(); throw IllegalArgumentException("not a wake word model: input chunk is ${shape?.toList()}") }
+    }
     private val stateNames = session.inputNames.filter { it != "chunk" }
     private var state: Map<String, Any> = zeroState()
     private var warm: Map<String, Any>
@@ -107,8 +110,11 @@ class LiveKitWake(
     override fun close() = session.close()
 
     companion object {
-        const val DEFAULT_ASSET = "wakeword/livekit_hey_jarvis.onnx"
         const val STEP = 1280
+
+        /** The model input "chunk" must be 1 x 1280 (a dynamic first dimension, -1, is accepted). */
+        fun validChunkShape(shape: LongArray?): Boolean =
+            shape != null && shape.size == 2 && (shape[0] == 1L || shape[0] == -1L) && shape[1] == STEP.toLong()
         const val WARMUP = 25
     }
 }

@@ -7,15 +7,15 @@ This product includes software developed by third parties:
 
 - livekit-wakeword (Apache License 2.0), Copyright 2025-2026 LiveKit, Inc.
   android/app/src/main/java/com/jarvis/local/LiveKitWake.kt is ported from
-  livekit/wakeword (model.py). The model it runs, livekit_hey_jarvis.onnx, is
-  Apache-2.0; see android/app/src/main/assets/wakeword/LIVEKIT_NOTICE.
+  livekit/wakeword (model.py). It runs the Hey Iris
+  model supplied at build time; see android/app/src/main/assets/wakeword/LIVEKIT_NOTICE.
 
-- Hey Iris test model (hey_iris.onnx; wake word TEST builds only, never in a normal build).
+- Hey Iris model (hey_iris.onnx; supplied at phone build time with -PirisWakeModel, never in the repository or a public build).
   Built with livekit-wakeword 2.1.4 (Apache License 2.0), Copyright 2025-2026 LiveKit, Inc.,
   from speech by Kokoro-82M (hexgrad, Apache-2.0), LibriSpeech (V. Panayotov et al., CC BY 4.0),
   FLEURS (A. Conneau et al., Google, CC BY 4.0), MUSAN (D. Snyder et al., CC BY 4.0) and the
   simulated room impulse responses of OpenSLR 28 (T. Ko et al., Apache-2.0). See
-  docs/branding/HEY_IRIS_DATA_NOTICES.md. It is experimental and not a supported wake phrase.
+  docs/branding/HEY_IRIS_DATA_NOTICES.md. Measured results are in docs/branding/HEY_IRIS_STATUS.md.
 
 - openWakeWord (code: Apache License 2.0), Copyright David Scripka.
   android/app/src/main/java/com/jarvis/local/WakeDetector.kt ports its streaming

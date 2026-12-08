@@ -10,8 +10,8 @@ headers, notifications, onboarding, help); PRODUCT_NAME ("IRIS Local") is the fo
 store, repository and website titles only.
 
 Prompts, spoken lines and server messages take the name from here (P2a; the HUD page through @@ASSISTANT@@ placeholders
-filled in by jarvis_server/pages.py; scripts that run outside the project folder carry the literal). The wake phrase stays "Hey Jarvis": no "Hey Iris"
-model exists, and the product name does not change what the wake word model hears.
+filled in by jarvis_server/pages.py; scripts that run outside the project folder carry the literal). The wake phrase is "Hey Iris" (owner decision 2026-12-08). "Hey Jarvis" is gone:
+the phone loads a Hey Iris model supplied at build time.
 
 `COMPAT` is the explicit "never rename" block: internal identifiers that installed copies, paired phones, signed
 updates and saved user data depend on. It is documentation plus the reference for `tests/test_branding_guard.py`;
@@ -28,7 +28,7 @@ ASSISTANT_NAME_TAMIL = "ஐரிஸ்"
 LEGACY_NAME_TAMIL = "ஜார்விஸ்"
 TAGLINE = "Your devices. Your intelligence. Your control."
 TAGLINE_ALT = "Personal intelligence, beautifully connected."
-WAKE_PHRASE = "Hey Jarvis"          # the phrase the wake word models were trained on; not the product name
+WAKE_PHRASE = "Hey Iris"           # the wake phrase; no "Hey Jarvis" model remains
 DESKTOP_APP_NAME = f"{ASSISTANT_NAME} Desktop"
 MOBILE_APP_NAME = f"{ASSISTANT_NAME} Mobile for Android"
 LIVE_NAME = f"{ASSISTANT_NAME} Live"

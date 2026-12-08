@@ -79,7 +79,7 @@ async def control(request):
     if action == "wake_set":
         on = bool(data.get("on"))
         state.save_settings({"wake_word": on})
-        srv.record_step("done", "wake word: say 'Hey Jarvis' first" if on else "wake word off")
+        srv.record_step("done", "wake word: say 'Hey Iris' first" if on else "wake word off")
         return JSONResponse({"ok": True, "wake_word": on})
     if action == "scope_set":
         scope = data.get("scope")

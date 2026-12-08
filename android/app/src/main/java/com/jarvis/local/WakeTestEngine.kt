@@ -43,7 +43,7 @@ class WakeTestEngine(
         var recorder: AudioRecord? = null
         var model: LiveKitWake? = null
         try {
-            model = LiveKitWake(context, OrtEnvironment.getEnvironment()) { HeyIrisModel.loadVerified(context) }
+            model = LiveKitWake(context, OrtEnvironment.getEnvironment()) { HeyIrisModel.load(context) }
             val minBuffer = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
             recorder = AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO,
                 AudioFormat.ENCODING_PCM_16BIT, max(minBuffer, RATE * 2))
@@ -57,7 +57,7 @@ class WakeTestEngine(
                 var filled = 0
                 while (running && filled < CHUNK) {
                     val n = recorder.read(samples, filled, CHUNK - filled)
-                    if (n <= 0) { onProblem("The microphone stopped giving audio."); return }
+                    if (n <= 0) { onProblem("The microphone stopped giving audio (read error $n)."); return }
                     filled += n
                 }
                 if (!running) break

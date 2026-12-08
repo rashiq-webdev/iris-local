@@ -494,7 +494,7 @@
         <button data-control="next_track">Next</button>
         <button id="brainBtn" aria-pressed="false" title="Cloud is used only for requests with no personal data">Brain: Local</button>
         <button id="scopeBtn" aria-pressed="false" title="What the cloud brain may handle">Cloud: Safe only</button>
-        <button id="wakeBtn" aria-pressed="false" title="Answer only sentences that start with Hey Jarvis">Wake word: Off</button>
+        <button id="wakeBtn" aria-pressed="false" title="Answer only sentences that start with Hey Iris">Wake word: Off</button>
         <a id="appLink" class="button" href="app/download" hidden>Get the Android app</a>
         <button id="awakeBtn" aria-pressed="false">Keep awake</button>
         <button data-control="lock" data-confirm="Lock the PC?">Lock PC</button>
@@ -945,7 +945,7 @@ function gauge(label, value, display, hot) {
          `<div class="val">${display}<small>${label}</small></div></div>`;
 }
 let pageBuild = null;
-// Spoken turns from elsewhere (the phone app's "Hey Jarvis" listener) appear here too; own turns are marked as shown.
+// Spoken turns from elsewhere (the phone app's "Hey Iris" listener) appear here too; own turns are marked as shown.
 const shownTurns = new Set();
 let turnsPrimed = false;
 function renderTurns(live) {
@@ -998,7 +998,7 @@ function render(live) {
   $("brainBtn").textContent = !cloudOn ? "Brain: Local" : `Brain: ☁ ${cloudState.label}`;
   $("brainBtn").setAttribute("aria-pressed", String(cloudOn));
   $("brainBtn").hidden = !cloudKey;
-  $("wakeBtn").textContent = live.wake_word ? "Wake word: Hey Jarvis" : "Wake word: Off";
+  $("wakeBtn").textContent = live.wake_word ? "Wake word: Hey Iris" : "Wake word: Off";
   $("wakeBtn").setAttribute("aria-pressed", String(!!live.wake_word));
   const all = cloudState.scope === "all";
   $("scopeBtn").hidden = !cloudOn;
@@ -1366,7 +1366,7 @@ function downsample(buffer, inRate) {
   }
   return out;
 }
-// Inside the Android app: its background "Hey Jarvis" listener hands the microphone over while this page uses it.
+// Inside the Android app: its background "Hey Iris" listener hands the microphone over while this page uses it.
 function appMic(inUse) { try { if (window.JarvisApp) window.JarvisApp.micInUse(inUse); } catch (e) { /* not in the app */ } }
 async function startCall() {
   if (active) return;
@@ -1793,7 +1793,7 @@ $("scopeBtn").addEventListener("click", async () => {
 $("wakeBtn").addEventListener("click", async () => {
   const on = $("wakeBtn").getAttribute("aria-pressed") !== "true";
   const r = await post("control", { action: "wake_set", on });
-  say(r.ok ? (on ? 'Wake word on: start with "Hey Jarvis". Saying just "Hey Jarvis" works too, then your request.' : "Wake word off: @@ASSISTANT@@ answers any clear speech.") : "Failed.");
+  say(r.ok ? (on ? 'Wake word on: start with "Hey Iris". Saying just "Hey Iris" works too, then your request.' : "Wake word off: @@ASSISTANT@@ answers any clear speech.") : "Failed.");
   poll();
 });
 // ---- paired devices (v2 2.8): list with last-seen, remove one

@@ -206,12 +206,14 @@ class WakeTestSessionTest {
     @Test
     fun theCopiedReportIsPlainTextWithTheCaveats() {
         val text = WakeTestResults().withRound(round(WakeTestRound.NORMAL, 19, 1)).withListen(ListenResult(WakeTestRules.LISTEN_MS, 0, true))
-            .report("2.0.0")
+            .report("2.0.0", modelSha = "ABCDEF0123456789ABCDEF0123456789")
         assertTrue(text.contains("Normal room: caught 19 of 20"))
         assertTrue(text.contains("With TV or music on: not done"))
         assertTrue(text.contains("indicative, small sample"))
-        assertTrue(text.contains("TEST ONLY, NOT ACTIVE"))
-        assertTrue(text.contains(HeyIrisModel.SHA256.take(12)))
+        assertTrue(text.contains("SELF-CHECK, SMALL SAMPLE"))
+        assertFalse(text.contains("TEST ONLY"))
+        assertTrue(text.contains("sha256 ABCDEF012345,"))
+        assertTrue(WakeTestResults().report("2.0.0", modelSha = null).contains("sha256 unknown"))
         assertTrue(text.all { it.code in 9..126 })  // plain ASCII
         assertFalse(text.contains("/Users/")); assertFalse(text.contains("@"))
     }
@@ -234,5 +236,18 @@ class WakeTestSessionTest {
         assertTrue(gate.offer(0.5f, 1_000))
         assertFalse(gate.offer(0.9f, 2_999))
         assertTrue(gate.offer(0.9f, 3_000))
+    }
+
+    @Test
+    fun anInterruptedListenKeepsItsReasonThroughTheReportAndJson() {
+        session.startListen(0)
+        session.cancel(112_000, "the screen was left (onPause)")
+        val l = listens.single()
+        assertFalse(l.completed); assertEquals(112_000L, l.elapsedMs)
+        assertEquals("the screen was left (onPause)", l.stopReason)
+        val results = WakeTestResults().withListen(l)
+        assertTrue(results.report("t").contains("1:52 (stopped early: the screen was left (onPause))"))
+        assertEquals("the screen was left (onPause)", WakeTestResults.fromJson(results.toJson()).listen!!.stopReason)
+        assertNull(WakeTestResults.fromJson(WakeTestResults().withListen(ListenResult(300_000, 0, true)).toJson()).listen!!.stopReason)
     }
 }

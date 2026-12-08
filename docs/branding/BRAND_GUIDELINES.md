@@ -27,7 +27,8 @@ application ID `com.jarvis.local`, Tauri identifier, credential prefix, schedule
 ## Claims we do not make
 
 - No trademark or legal-clearance claim for "IRIS" or "Iris" (`NAME_AVAILABILITY.md`). Do not use the (R), TM or "registered".
-- No "Hey Iris" wake word. Only **Hey Jarvis** works today (`WAKE_WORD_TEST_REPORT.md`).
+- "Hey Iris" is the only wake phrase (owner decision 2026-12-08), but make no claim beyond the measured numbers in `HEY_IRIS_STATUS.md`:
+  18 of 20 in a normal room, 8 of 20 with TV or music, false-trigger rate not known. Not "supported", not "reliable".
 - No store listing (Microsoft Store, Google Play) and no code-signed Windows installer.
 - No feature marked as working unless `scripts/check_site_claims.py` and `docs/product/IMPLEMENTATION_STATUS.md` agree.
   Experimental features are labelled experimental. The tool count is 120 (`scripts/count_tools.py`).

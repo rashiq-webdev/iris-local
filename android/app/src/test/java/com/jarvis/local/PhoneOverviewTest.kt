@@ -37,6 +37,21 @@ class PhoneOverviewTest {
     }
 
     @Test
+    fun aBuildWithoutTheWakeModelSaysSoInSettings() {
+        val sections = PhoneOverview(
+            paired = true, pcAddress = "https://pc.example", switches = emptyMap(), permissions = emptyMap(),
+            wakeModelMissing = true,
+        ).sections()
+        assertEquals(listOf("Connection to your PC", "Hey Iris"), sections.take(2).map { it.title })
+        assertEquals(
+            listOf(Row.Status("Voice wake", "Hey Iris voice wake needs the Iris wake model; tap Talk instead.")),
+            sections[1].rows,
+        )
+        // with the model there is no extra section
+        assertEquals(false, PhoneOverview(true, "x", emptyMap(), emptyMap()).sections().any { it.title == "Hey Iris" })
+    }
+
+    @Test
     fun onlyDeniedApplicablePermissionsHaveSettingsActions() {
         val sections = PhoneOverview(
             paired = false,

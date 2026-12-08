@@ -22,7 +22,7 @@ ENGLISH_VOICE = "bf_emma"  # British female (user's choice, 2026-11-22)
 ENGLISH_SPEED = 1.05
 MAX_SPOKEN_CHARS = 900
 # Words Whisper tends to mishear in this household (seen in conversation logs: "javas", "cloud terminal").
-HOTWORDS = "Jarvis, Iris, Claude, Claude Code, Playwright, YouTube, WhatsApp, Gmail, Tamil, Ollama, Groq"
+HOTWORDS = "Iris, Claude, Claude Code, Playwright, YouTube, WhatsApp, Gmail, Tamil, Ollama, Groq"
 
 _cache, _lock = {}, threading.RLock()  # the voices (loading and speaking)
 # Recognition has its own lock: after a restart, a request used to wait for the Tamil voice and every other model to

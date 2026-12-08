@@ -17,7 +17,7 @@ it("keeps the two names distinct and the wake phrase unchanged", () => {
   expect(BRAND.assistant).toBe("Iris");
   expect(BRAND.product).toBe("IRIS Local");
   expect(BRAND.assistant).not.toBe(BRAND.product);
-  expect(BRAND.wakePhrase).toBe("Hey Jarvis"); // no "Hey Iris" model exists
+  expect(BRAND.wakePhrase).toBe("Hey Iris");
   expect(BRAND.setup).toBe("Iris Setup");
   expect(BRAND.help).toBe("Iris Help");
 });

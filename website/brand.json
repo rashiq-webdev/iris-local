@@ -5,7 +5,7 @@
   "tagline": "Your devices. Your intelligence. Your control.",
   "taglineAlt": "Personal intelligence, beautifully connected.",
   "description": "An open-source, local-first AI assistant that connects your Windows PC and Android devices.",
-  "wakePhrase": "Hey Jarvis",
+  "wakePhrase": "Hey Iris",
   "desktopApp": "Iris Desktop",
   "mobileApp": "Iris Mobile for Android",
   "accent": "#22D3EE",

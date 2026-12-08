@@ -25,8 +25,8 @@ installed environment must never be broken.
 |---|---|---|
 | Display names, window titles, tray text, notification channel names | Yes (code change, no data) | Text only |
 | Desktop first-run flags (`jarvis.onboarding.model-step`, `jarvis.onboarding.live-step`) | **Yes**: copied to a server-side setting (section 4, step M1) | Today they exist only in WebView2 `localStorage`; losing them re-shows onboarding |
-| Wake phrase setting | **Yes**: new setting with the legacy phrase preserved (M2) | Keeps "Hey Jarvis" |
-| Wake training samples and `wake-personal.json` | **No** | They are "Hey Jarvis" models; they stay valid and keep working as the legacy phrase |
+| Wake phrase setting | Superseded 2026-12-08: "Hey Iris" is the only phrase (section 8); no legacy phrase is kept | Owner decision |
+| Wake training samples and `wake-personal.json` | Not read any more (2026-12-08) | They are "Hey Jarvis" models; the phone ignores them and the server stops training them; the files are not deleted |
 | Windows Start menu and desktop shortcuts | No by default (keep `productName`); only if the owner approves an installed-product rename (M3) | Row 21 in the plan: they follow `productName` |
 | Android application ID `com.jarvis.local`, signing key, Keystore aliases | **Not migrated, not changed** unless the owner approves | A new ID or key is a new app: data, grants and the update path are lost |
 | Data directory `OpenJarvisLocal`, SQLite files | **Not migrated** | Renaming moves all user data for no user benefit |
@@ -150,16 +150,23 @@ Run in a clean Windows Sandbox or VM using `scripts/sandbox/`, never on the owne
 | U9 | Android in-place update over the previous APK | Data, grants, Keystore key, widgets and quick tile survive |
 | U10 | Fresh install | New name everywhere, onboarding shown once, legacy name appears only where the plan allows |
 
-## 8. Hey Jarvis as a legacy wake word
+## 8. "Hey Iris" is the only wake word (owner decision, 2026-12-08)
 
-- The phrase stays supported on both platforms (the shipped LiveKit model on the phone, the personal model, the
-  transcript check on the PC). Nothing is removed.
-- Settings shows the active phrases as a list: "Hey IRIS (new)" only when an evaluated model exists, and "Hey Jarvis
-  (previous name)" with a switch. The default for upgraded installations keeps the legacy phrase on.
-- When the product name changes but no new model exists, the UI says "Say Hey Jarvis" (from `legacy wake phrase`) and
-  never claims "Hey IRIS" works. See WAKE_WORD_TEST_REPORT.md for why this is the honest state today.
-- Wake-word text in the UI comes from the constants, so the day a new model passes evaluation only the constant and the
-  default list change.
+This replaces the earlier plan to keep "Hey Jarvis" as a legacy phrase (sections M2 and U3 above describe that plan and
+are superseded for the wake phrase). The owner chose "Hey Iris only, remove Jarvis now".
+
+- Phone: the live wake path loads the bundled Hey Iris model (threshold 0.5, cooldown 2 s); the Hey Jarvis model, the
+  openWakeWord pipeline and the personal model are gone. **"Hey Jarvis" no longer wakes the phone or the PC.**
+- The model is a build-time input (`-PirisWakeModel`), never in git. A build without it has no voice wake and says so;
+  Talk still works. Procedure: `docs/release/HEY_IRIS_WAKE_MODEL_SWAP.md`.
+- PC: the wake mode is the transcript check for "Hey Iris" (and Whisper's near spellings); the old PC openWakeWord model is not
+  used. The PC has no Hey Iris audio model.
+- Existing data: `wake-personal.json`, wake samples and the `wake_word` setting are left on disk, unread. Upgrading needs no
+  data migration, but people who used "Hey Jarvis" must now say "Hey Iris" (and need a phone build that has the model).
+- Honest status: the measured results are mixed (18 of 20 in a normal room, 8 of 20 with TV or music, false-trigger run
+  inconclusive); see `HEY_IRIS_STATUS.md`. Nothing may claim more than those numbers.
+- Wake-word text in the UI comes from the constants (`Branding.WAKE_PHRASE`, `jarvis_core/branding.py`, `desktop/src/branding.ts`,
+  `website/brand.json`, `res/values/branding.xml`).
 
 ## 9. Explicitly not done without owner approval
 

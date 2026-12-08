@@ -17,8 +17,8 @@ MODELS = runtime.MODELS
 MEMORY_CHANNELS = {"phone", "dashboard", "terminal", "voice"}  # one-shot --json runs stay stateless
 FOLLOW_UP = re.compile(r"^(?:ok(?:ay)?[, ]*)?(?:please\s+)?(?:continue|go on|carry on|keep going|try again|retry|"
                        r"do it|yes|yes,? do it|again|finish it|proceed)\b", re.I)
-STOP_PHRASES = {"stop everything", "jarvis stop everything", "jarvis, stop everything", "hey jarvis stop everything",
-                "emergency stop", "jarvis stop"}
+STOP_PHRASES = {"stop everything", "iris stop everything", "iris, stop everything", "hey iris stop everything",
+                "emergency stop", "iris stop"}
 
 
 def paused():
@@ -300,7 +300,7 @@ def main():
     parser.add_argument("--model", choices=MODELS, default=MODELS[0])
     parser.add_argument("--safe", action="store_true", help="Force safe mode (read-only tools) for this run.")
     parser.add_argument("--voice", action="store_true", help="Listen once using offline speech recognition.")
-    parser.add_argument("--wake-word", action="store_true", help="Wait for Hey Jarvis before capturing one command.")
+    parser.add_argument("--wake-word", action="store_true", help="Wait for Hey Iris before capturing one command.")
     parser.add_argument("--language", choices=("en", "ta"), default="en", help="Spoken command and response language.")
     parser.add_argument("--channel", choices=("dashboard",), help=argparse.SUPPRESS)
     parser.add_argument("--prompt-stdin", action="store_true", help="Read a single prompt from standard input.")
@@ -381,7 +381,7 @@ def main():
             if paused() or state.microphone_muted():
                 raise RuntimeError(f"The {ASSISTANT_NAME} microphone is muted or {ASSISTANT_NAME} is paused.")
             if args.wake_word and not voice("Wake"):
-                raise RuntimeError("Wake word was not detected. Say Hey Jarvis after arming the microphone.")
+                raise RuntimeError("Wake word was not detected. Say Hey Iris after arming the microphone.")
             print(f"{ASSISTANT_NAME} is listening for one command.", file=sys.stderr)
             import local_speech
             spoken = local_speech.listen(ROOT, args.language if args.language in ("en", "ta") else "auto")

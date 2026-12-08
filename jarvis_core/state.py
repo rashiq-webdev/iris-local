@@ -72,7 +72,7 @@ DEFAULTS = {
     # Add Jarvis's phone-approval hook to Codex's own settings (~/.codex/hooks.json): only when the user turns it on
     # (public launch: Jarvis writes nothing outside its own folder unasked). An already added hook keeps working.
     "codex_approval_hook": False,
-    "wake_word": False,  # call page: answer only sentences that start with "Hey Jarvis" (the Android app always does)
+    "wake_word": False,  # call page: answer only sentences that start with "Hey Iris" (the Android app always does)
     "voice_claude_model": "",
     # Keep recent accepted voice turns (audio + transcript) on this PC to tune recognition. Off by default (v2 M12):
     # it records speech; turn on with `iris-settings voice-debug on`.

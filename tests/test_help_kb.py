@@ -250,15 +250,17 @@ class RealKnowledgeBaseTests(unittest.TestCase):
                                  ensure_ascii=False)
             self.assertFalse(re.search(r"\bIRIS\b|\bIris\b", visible), raw["id"])
 
-    def test_hey_iris_is_never_promised(self):
+    def test_hey_iris_claims_stay_inside_what_was_measured(self):
         item = self.kb.get("voice.hey-iris")
-        text = " ".join([item.content["en"]["summary"], item.content["en"]["body"]]).lower()
-        self.assertIn("not yet", text)
-        self.assertIn("unavailable", text)
+        text = " ".join([item.content["en"]["summary"], item.content["en"]["body"]])
+        self.assertIn("18 of 20", text)
+        self.assertIn("8 of 20", text)
+        self.assertIn("not finished", text)
+        self.assertNotIn("supported", text.lower())
         self.assertTrue(item.experimental)
         wake = self.kb.get("voice.wake-phrase").render("en")["body"]
-        self.assertIn("Hey Jarvis", wake)
-        self.assertIn("does not work today", wake)
+        self.assertIn("Hey Iris", wake)
+        self.assertIn("no longer wakes anything", wake)
 
     def test_cloud_articles_say_own_keys_and_not_all_free(self):
         providers = self.kb.get("ai.cloud-providers").content["en"]["body"]

@@ -156,18 +156,18 @@
       "content": {
         "en": {
           "summary": "{product} is the new name of {legacy} 2.0. It is the same project and the same app, and the rename is being rolled out.",
-          "body": "{legacy} was a working name. {product} is the new product name and {assistant} the assistant's name. Your data and the way the app works do not change because of a name. While the rename is rolled out, some screens, menus, folder names and the wake phrase can still say {legacy}. The wake phrase that works today is Hey {legacy}; Hey {assistant} is planned and not available yet.",
+          "body": "{legacy} was a working name. {product} is the new product name and {assistant} the assistant's name. Your data and the way the app works do not change because of a name. While the rename is rolled out, some screens, menus and folder names can still say {legacy}. The wake phrase is now Hey {assistant}; Hey {legacy} no longer works.",
           "steps": [
             "Keep using the app as before.",
-            "Say Hey {legacy} to wake it until a new phrase is announced."
+            "Say Hey {assistant} to wake it (Hey {legacy} no longer works)."
           ]
         },
         "ta": {
           "summary": "{product} என்பது {legacy} 2.0-இன் புதிய பெயர். அதே திட்டம், அதே செயலி; பெயர் மாற்றம் படிப்படியாக வருகிறது.",
-          "body": "{legacy} ஒரு தற்காலிகப் பெயர். {product} புதிய பொருள் பெயர்; {assistant} உதவியாளரின் பெயர். பெயரால் உங்கள் தரவோ செயலி செயல்படும் விதமோ மாறாது. பெயர் மாற்றம் வெளிவரும்வரை சில திரைகள், மெனுக்கள், கோப்புறைப் பெயர்கள், எழுப்பும் சொல் ஆகியவற்றில் இன்னும் {legacy} என்று இருக்கலாம். இன்று வேலை செய்யும் எழுப்பும் சொல் 'Hey {legacy}'; 'Hey {assistant}' திட்டத்தில் உள்ளது, இன்னும் கிடைக்கவில்லை.",
+          "body": "{legacy} ஒரு தற்காலிகப் பெயர். {product} புதிய பொருள் பெயர்; {assistant} உதவியாளரின் பெயர். பெயரால் உங்கள் தரவோ செயலி செயல்படும் விதமோ மாறாது. பெயர் மாற்றம் வெளிவரும்வரை சில திரைகள், மெனுக்கள், கோப்புறைப் பெயர்களில் இன்னும் {legacy} என்று இருக்கலாம். எழுப்பும் சொல் இப்போது 'Hey {assistant}'; 'Hey {legacy}' இனி வேலை செய்யாது.",
           "steps": [
             "முன்போலவே செயலியைப் பயன்படுத்துங்கள்.",
-            "புதிய சொல் அறிவிக்கப்படும்வரை 'Hey {legacy}' என்று சொல்லி எழுப்புங்கள்."
+            "'Hey {assistant}' என்று சொல்லி எழுப்புங்கள் ('Hey {legacy}' இனி வேலை செய்யாது)."
           ]
         }
       },
