@@ -89,6 +89,7 @@ object Continuity {
     private fun file(context: Context, path: String, rawName: String) {
         if (!path.startsWith("/app/outbox/")) return
         val name = ShareUpload.safeName(rawName)
+        Jarvis.requireSystemTrust(Jarvis.base)
         val request = DownloadManager.Request(Uri.parse(Jarvis.base + path)).setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)

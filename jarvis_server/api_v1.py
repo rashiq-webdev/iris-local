@@ -69,7 +69,8 @@ DESKTOP_SESSION_SECONDS = 7 * 24 * 3600
 
 
 async def health(request):
-    return JSONResponse({"ok": True, "api": API_VERSION, "build": srv.page_build()})
+    # "pair": whether this listener takes pairing (the private-VPN listener closes it on purpose); the Phone addresses check reads it.
+    return JSONResponse({"ok": True, "api": API_VERSION, "build": srv.page_build(), "pair": web.transport(request) != "vpn"})
 
 
 async def check_updates(request):
@@ -797,7 +798,7 @@ async def _addresses_post(request, action, work):
 async def connect_addresses_check(request):
     """POST /api/v1/connect/addresses/check {id}: does this address answer as the PC, asked live from this PC."""
     return await _addresses_post(request, "connect.addresses.check",
-                                 lambda module, data: module.check(str(data.get("id", ""))[:200]))
+                                 lambda module, data: module.check(str(data.get("id", ""))[:200], qr_svg))
 
 
 async def connect_addresses_custom(request):
@@ -1669,12 +1670,17 @@ async def calls_command(request):
 
 def pairing_link(secret):
     """What the QR code holds: the app opens it, asks the owner to confirm, then redeems the secret (Connect C2).
-    No addresses or certificates: the phone redeems it only at its own server, and learns the home-network
-    details later over its authenticated connection (/app/connect-info)."""
+    With the home-network listener running it also carries that listener's addresses and certificate fingerprint (v=2:
+    scanning it is how the phone learns which certificate to trust there); otherwise it holds only the secret and the
+    phone redeems it at its own server, as before."""
     import platform
-    from urllib.parse import urlencode
 
-    return "jarvis-connect://pair?" + urlencode({"v": 1, "s": secret, "pc": platform.node()[:40]})
+    from jarvis_core import connect_lan, connect_pairing
+
+    lan = connect_lan.status()
+    usable = lan["running"] and lan["fingerprint"] and lan["addresses"]
+    return connect_pairing.link(secret=secret, pc=platform.node()[:40], fingerprint=lan["fingerprint"] if usable else "",
+                                addresses=[f"{ip}:{lan['port']}" for ip in lan["addresses"]] if usable else ())
 
 
 def qr_svg(text):
@@ -1701,9 +1707,14 @@ async def connect_pair_start(request):
     if len(app_devices.devices()) >= app_devices.max_devices():
         return _error(f"{app_devices.max_devices()} devices are already paired. Remove one first.", 409)
     pairing = connect_pairing.start()
-    link = pairing_link(pairing["secret"])
+    link = await anyio.to_thread.run_sync(lambda: pairing_link(pairing["secret"]))
+    from jarvis_core import connect_lan
+
+    lan = connect_lan.status()
     return JSONResponse({"ok": True, "code": pairing["code"], "expires_in": pairing["expires_in"],
-                         "qr_svg": qr_svg(link), "link": link})
+                         "qr_svg": qr_svg(link), "link": link,
+                         # What the phone shows to compare when the code is typed at the home-network address.
+                         "check_code": connect_pairing.check_code(lan["fingerprint"]) if lan["running"] else ""})
 
 
 async def connect_pair_cancel(request):

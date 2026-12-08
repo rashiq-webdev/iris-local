@@ -357,7 +357,13 @@ class MainActivity : Activity() {
     private val probeTask = object : Runnable {
         override fun run() {
             thread(name = "jarvis-pc-probe") {
-                val reachable = try { Jarvis.call("/", timeoutMs = 5_000).status in 200..499 } catch (_: Exception) { false }
+                // The window can only show the saved address (or the home proxy): fallback addresses are for native calls.
+                val pc = Jarvis.base
+                val reachable = try {
+                    if (LanClient.pinFor(pc) != null) { ConnectSync.probe(this@MainActivity); LanClient.current(this@MainActivity) != null }
+                    else Jarvis.call("/", timeoutMs = 5_000, alternates = false).status in 200..499
+                } catch (_: Exception) { false }
+                if (!reachable) SelfHeal.request(this@MainActivity, "the window cannot reach the PC")
                 runOnUiThread { if (reachable) openJarvis() else showReconnecting("") }
             }
         }
@@ -569,9 +575,49 @@ class MainActivity : Activity() {
             android.widget.Toast.makeText(this, "That isn't a valid ${Branding.ASSISTANT} pairing code.", android.widget.Toast.LENGTH_LONG).show()
             return true
         }
+        if (link.isV2) {
+            confirmPairV2(link)
+            return true
+        }
         val pc = Jarvis.base
         confirmPair(link.pc) { redeem(pc, secret = link.secret) }
         return true
+    }
+
+    /** A v=2 link (the QR code of My devices with the home-network listener on, or an address QR of Phone addresses): the
+     *  owner sees the PC, the addresses and the check code, and says yes. The fingerprint came from the owner's own screen,
+     *  so it is what the phone pins: nothing in between can pose as the PC at these addresses. */
+    private fun confirmPairV2(link: PairLink) {
+        val already = Jarvis.deviceKey(this) != null
+        val shown = link.addresses.joinToString("\n") { it.removePrefix("https://") }
+        val canPair = link.secret.isNotEmpty()
+        val pinned = link.fingerprint.isNotEmpty()
+        // Any app or web page can fire this link, so the owner compares the check code with the PC's own screen: a link made
+        // by someone else carries another PC's certificate and the codes differ. (A normal-certificate link has none: the
+        // system store checks that address.)
+        val compare = if (pinned) "\n\nCompare with ${Branding.DESKTOP_APP} on your PC (My devices, Pair a device or Phone addresses). " +
+            "Continue only if the check code there is exactly:\n${PairingProof.checkCode(link.fingerprint)}\n" else "\n"
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Pair with ${link.pc}?")
+            .setMessage((if (canPair) "This phone gets its own key for ${Branding.ASSISTANT} on that PC, at:\n" else
+                "Use this address for your PC, then type the 6-digit code:\n") + shown + compare +
+                (if (already) "\nThis phone is already paired. Pairing here replaces that pairing (remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards). "
+                else "") + "\nOnly pair with your own PC.")
+            .setPositiveButton(if (pinned) "They match" else if (canPair) "Pair" else "Use this address") { _, _ ->
+                val addresses = link.addresses.map { if (it.startsWith("https://")) it else "https://$it" }
+                if (canPair) {
+                    pairAt(addresses.first(), PairingFlow.SECRET, link.secret, link.fingerprint, adopt = true, fallbacks = addresses.drop(1))
+                } else if (already) {
+                    android.widget.Toast.makeText(this, "Change the address in Settings while paired.", android.widget.Toast.LENGTH_LONG).show()
+                } else {
+                    Jarvis.setAddress(this, addresses.first())
+                    if (pinned) LanClient.authorityOf(addresses.first())?.let { LanClient.setPin(this, it, link.fingerprint) }
+                    openJarvis()
+                    askForCode()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** Never pair without the owner saying so, and say plainly when this replaces an existing pairing. */
@@ -621,8 +667,9 @@ class MainActivity : Activity() {
         }
         val dialog = android.app.AlertDialog.Builder(this)
             .setTitle("PC address")
-            .setMessage("Where ${Branding.ASSISTANT} runs. Pair over your Tailscale address (https://<pc>.<tailnet>.ts.net): pairing " +
-                "is closed on the private VPN address.")
+            .setMessage("Where ${Branding.ASSISTANT} runs: your Tailscale address (https://<pc>.<tailnet>.ts.net), or the home " +
+                "Wi-Fi address from ${Branding.DESKTOP_APP} > Phone addresses (like 192.168.1.20:8766). Pairing is closed on the " +
+                "private VPN address.")
             .setView(field)
             .setPositiveButton("Save", null)  // set below, so a wrong address keeps the dialog open
             .setNegativeButton("Cancel") { _, _ -> if (Jarvis.deviceKey(this) == null) askForCode() }
@@ -631,7 +678,7 @@ class MainActivity : Activity() {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 val address = PcAddress.normalize(field.text.toString())
                 when {
-                    address == null -> field.error = "Enter an https address like https://pc.example.ts.net"
+                    address == null -> field.error = "Enter an address like https://pc.example.ts.net or a home address like 192.168.1.20:8766"
                     Jarvis.deviceKey(this) != null -> {  // paired meanwhile: Settings handles this, with its warning
                         dialog.dismiss()
                         android.widget.Toast.makeText(this, "Change the address in Settings while paired.",
@@ -649,48 +696,83 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    /** Redeem at the app's own server only (never an address from a link). Home-network details come later from
-     *  /app/connect-info over this authenticated connection (ConnectSync). */
-    private fun redeem(pc: String, code: String = "", secret: String = "") {
-        if (pc != Jarvis.base) {
-            val message = if (secret.isEmpty()) "The PC address changed while pairing. Pair again." else "This code is for another PC"
+    /** Redeem at the app's own address (a v=1 link or the typed code). Everything else the phone needs to know about the PC
+     *  (its other addresses, the home endpoint) comes later from /app/connect-info over the authenticated connection. */
+    private fun redeem(pc: String, code: String = "", secret: String = "") =
+        pairAt(pc, if (secret.isNotEmpty()) PairingFlow.SECRET else PairingFlow.CODE, secret.ifEmpty { code }, null, false)
+
+    /**
+     * Pair at [address] (PairingFlow has the rules). [pin]: a certificate fingerprint known out of band (a scanned v=2 QR code);
+     * [adopt]: the address may become the app's address (a scanned QR code the owner confirmed). [fallbacks]: other addresses
+     * from the same QR code, tried only when the PC cannot be reached at the first.
+     */
+    private fun pairAt(address: String, kind: String, credential: String, pin: String?, adopt: Boolean,
+                       fallbacks: List<String> = emptyList()) {
+        if (!adopt && address != Jarvis.base) {
+            val message = if (kind == PairingFlow.SECRET) "This code is for another PC" else "The PC address changed while pairing. Pair again."
             android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
             return
         }
         thread {
-            val message = try {
-                val tablet = resources.configuration.smallestScreenWidthDp >= 600
-                val body = JSONObject().put("code", code).put("secret", secret)
-                    .put("name", "${Build.MANUFACTURER} ${Build.MODEL}").put("type", if (tablet) "tablet" else "phone")
-                    .put("public_key", DeviceIdentity.publicKey()).toString().toByteArray()
-                val path = "/connect/pair"
-                val reply = Jarvis.send("$pc$path", "POST", body, "application/json",
-                    null, null, 30_000, null, path, followRedirects = false)
-                val answer = try { JSONObject(reply.body) } catch (_: Exception) { JSONObject() }
-                if (reply.status == 200) {
-                    // The PC address may have changed while this was in flight: a key from the old PC is never kept
-                    // (it would be sent to the new one).
-                    val kept = synchronized(Jarvis) {
-                        if (pc != Jarvis.base) false else {
-                            Jarvis.saveDeviceKey(this, answer.getString("device_key"))
-                            LanClient.update(this) { data ->
-                                data.put("identity", "pinned")
-                                data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")  // a new PC: ask it
-                            }
-                            true
-                        }
-                    }
-                    if (!kept) "The PC address changed while pairing. Pair again."
-                    else {
-                        runOnUiThread { openJarvis() }
-                        "Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}"
-                    }
-                } else answer.optString("error", "Pairing didn't work (${reply.status}).")
-            } catch (_: Exception) {
-                "Couldn't reach the PC. Check that Tailscale or the home Wi-Fi is on, then try again."
+            var used = address
+            var result = PairingFlow.redeem(this, address, kind, credential, pin, adopt)
+            for (next in fallbacks) {
+                if (result.status != PairingFlow.Status.UNREACHABLE) break
+                used = next
+                result = PairingFlow.redeem(this, next, kind, credential, pin, adopt)
             }
-            runOnUiThread { android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show() }
+            runOnUiThread { showPairResult(result, used, kind, credential, adopt) }
         }
+    }
+
+    private fun showPairResult(result: PairingFlow.Result, address: String, kind: String, credential: String, adopt: Boolean) {
+        if (isFinishing || isDestroyed) return
+        val toast = { text: String -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }
+        when (result.status) {
+            PairingFlow.Status.PAIRED -> {
+                openJarvis()
+                toast("Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}")
+            }
+            PairingFlow.Status.CONFIRM_CERT -> confirmCertificate(address, result) {
+                pairAt(address, kind, credential, result.fingerprint, adopt)
+            }
+            PairingFlow.Status.PIN_MISMATCH, PairingFlow.Status.BAD_CERTIFICATE -> {
+                val builder = android.app.AlertDialog.Builder(this).setTitle("Not your PC's certificate")
+                    .setMessage(result.message).setPositiveButton("OK", null)
+                val authority = LanClient.authorityOf(address)
+                if (result.status == PairingFlow.Status.PIN_MISMATCH && authority != null && Jarvis.deviceKey(this) == null) {
+                    // Not paired yet, so there is nothing to protect: the owner may forget the saved certificate and compare again.
+                    builder.setNeutralButton("Forget saved certificate") { _, _ -> LanClient.clearPin(this, authority); askForCode() }
+                }
+                builder.show()
+            }
+            PairingFlow.Status.WRONG_CODE -> toast(result.message.ifBlank { "That pairing code isn't right." })
+            PairingFlow.Status.EXPIRED -> toast(result.message.ifBlank { "The pairing expired. Start a new one on the PC." })
+            PairingFlow.Status.ADDRESS_CHANGED -> toast("The PC address changed while pairing. Pair again.")
+            PairingFlow.Status.UNREACHABLE -> toast(unreachableText(address))
+            PairingFlow.Status.REFUSED -> toast(result.message.ifBlank { "The PC didn't accept the pairing. Try a new code." })
+        }
+    }
+
+    private fun unreachableText(address: String): String {
+        val host = PcAddress.hostAndPort(address)?.first.orEmpty()
+        return if (PairLink.privateIpv4(host))
+            "Couldn't reach the PC at $address. This phone must be on the same Wi-Fi, the PC's network set to Private in Windows, " +
+                "and the local network connection turned on in ${Branding.DESKTOP_APP}."
+        else "Couldn't reach the PC at $address. Check that Tailscale or the home Wi-Fi is on, then try again."
+    }
+
+    /** The certificate at this address isn't from an authority: the owner compares the check code with the PC's screen. */
+    private fun confirmCertificate(address: String, result: PairingFlow.Result, onMatch: () -> Unit) {
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Compare this code with your PC")
+            .setMessage("$address uses its own certificate, not one from an authority. On the PC, ${Branding.DESKTOP_APP} > " +
+                "My devices shows a check code next to the pairing code. Continue only if it is exactly:\n\n${result.checkCode}\n\n" +
+                "If it differs, or the PC shows none, someone may be between this phone and your PC. Scanning the PC's QR code " +
+                "instead avoids this check.")
+            .setPositiveButton("They match") { _, _ -> onMatch() }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     /** A file from the PC's shared folders into the phone's Downloads, with this window's sign-in (Connect C5). */
@@ -722,13 +804,24 @@ class MainActivity : Activity() {
     /** One per call of openJarvis (on the main thread): work started by an older call never acts after a newer one began. */
     @Volatile private var openGeneration = 0
     private var lanCheckedGeneration = -1
+    /** The window wants the home route (the PC screen, or a PC address that is only reachable that way). */
+    @Volatile private var wantsHomeRoute = false
+    /** The last tab opened was the PC screen: when the home route returns, that is what comes back (not the saved address). */
+    @Volatile private var screenWanted = false
+    @Volatile private var lanOpenInFlight = false
 
     private fun openJarvis() {
         val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
         if (pc.isEmpty()) return
         openedPc = pc
         val generation = ++openGeneration
-        if (key != null && pendingTab == "screen" && !LanWeb.disabled()) {
+        // An address pinned to its own certificate (the home address) can't load in this window directly (the window uses the
+        // system certificate store): it goes through the pinned, signed proxy or not at all.
+        val pinnedBase = LanClient.pinFor(pc) != null
+        if (pendingTab != null) screenWanted = pendingTab == "screen"
+        wantsHomeRoute = key != null && (screenWanted || pinnedBase)
+        if (key != null && (pendingTab == "screen" || pinnedBase) && !LanWeb.disabled()) {
+            lanOpenInFlight = true
             // The PC screen is video: over the home network (a signed, pinned connection through a local proxy) when this
             // phone is on the home Wi-Fi and the PC answers there; otherwise the usual address (VPN or Tailscale).
             thread(name = "jarvis-lan-open") {
@@ -740,6 +833,7 @@ class MainActivity : Activity() {
                     }
                 } catch (_: Exception) { null }
                 runOnUiThread {
+                    if (generation == openGeneration) lanOpenInFlight = false
                     if (generation != openGeneration || isFinishing || isDestroyed) return@runOnUiThread  // a newer open owns the window
                     if (url != null) {
                         web.loadUrl(url)
@@ -758,7 +852,10 @@ class MainActivity : Activity() {
     private fun lanFallback(reason: String) {
         if (isFinishing || isDestroyed) return
         if (LanWeb.disabled() && !LanWeb.owns(web.url)) return  // already back on the usual address
-        LanWeb.disableFor(10 * 60_000L)
+        // A network failure pauses the home route only briefly (SelfHeal ends the pause when it works again); a refusal or a page that
+        // did not start keeps the long pause, which a good probe does not end.
+        if (reason.startsWith("the PC did not answer")) LanWeb.disableSoftFor(60_000L) else LanWeb.disableFor(10 * 60_000L)
+        SelfHeal.request(this, "the home route failed in the window")
         val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
         if (pc.isNotEmpty()) openOverPc(pc, key)
     }
@@ -778,6 +875,13 @@ class MainActivity : Activity() {
 
     private fun openOverPc(pc: String, key: String?) {
         LanWeb.stop()
+        if (LanClient.pinFor(pc) != null) {
+            android.widget.Toast.makeText(this, "This window can't show the PC at its home address right now. Join the PC's " +
+                "Wi-Fi, or switch the PC address to the Tailscale one in Settings (no new pairing needed).",
+                android.widget.Toast.LENGTH_LONG).show()
+            if (key != null) startPairedListener()  // notifications and calls still work: they go through the pinned connection
+            return
+        }
         if (key != null) {
             val headers = mutableMapOf("X-Jarvis-Device" to key)
             // Over the VPN the PC wants a fresh signature with the device key (the window then lives on its cookie).
@@ -851,6 +955,18 @@ class MainActivity : Activity() {
         }
         // While this window is open, the HUD itself handles calls: the background listener steps aside.
         sendToService(JarvisService.APP_OPEN)
+        // The app was opened: re-check the route to the PC now (debounced), and come back to the home route if it returns.
+        SelfHeal.watchNetwork(this)
+        SelfHeal.request(this, "app opened")
+        SelfHeal.onHomeRestored = {
+            runOnUiThread {
+                if (wantsHomeRoute && !lanOpenInFlight && !isFinishing && !isDestroyed && !LanWeb.owns(web.url) &&
+                    openedPc == Jarvis.base) {
+                    if (screenWanted) pendingTab = "screen"  // the tab the home route was for, not the saved address's page
+                    openJarvis()
+                }
+            }
+        }
     }
 
     override fun onDestroy() {
@@ -861,6 +977,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        SelfHeal.onHomeRestored = null
         if (::web.isInitialized) sendToService(JarvisService.APP_CLOSED)
     }
 

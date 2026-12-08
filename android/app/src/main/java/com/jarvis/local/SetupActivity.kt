@@ -46,7 +46,7 @@ internal interface SetupHost {
     fun skipAll()
     fun setLanguage(tag: String)
     fun saveAddress(text: String): Boolean
-    fun pair(code: String, onResult: (SetupPairing.Result) -> Unit)
+    fun pair(code: String, confirmedFingerprint: String?, onResult: (SetupPairing.Outcome) -> Unit)
     fun checkPc(onResult: (Boolean) -> Unit)
     fun continueWithoutPc()
     fun requestRuntimePermission(step: Step)
@@ -195,12 +195,12 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
         return true
     }
 
-    override fun pair(code: String, onResult: (SetupPairing.Result) -> Unit) {
+    override fun pair(code: String, confirmedFingerprint: String?, onResult: (SetupPairing.Outcome) -> Unit) {
         val pc = Jarvis.base
         thread(name = "setup-pair") {
-            val result = SetupPairing.redeemCode(applicationContext, pc, code)
+            val result = SetupPairing.redeemCode(applicationContext, pc, code, confirmedFingerprint)
             runOnUiThread {
-                if (result == SetupPairing.Result.PAIRED) {
+                if (result.result == SetupPairing.Result.PAIRED) {
                     update { SetupGuide.withPc(it, SetupGuide.Pc.PAIRED) }
                     refreshFacts()
                 }

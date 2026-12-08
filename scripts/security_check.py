@@ -33,7 +33,7 @@ SECRET_PATTERNS = {
 FAKE = re.compile(r"abcdefgh|0123456|1234567|xxxxxx|example|fake|dummy|placeholder", re.I)
 SKIP_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".ico", ".onnx", ".bin", ".gguf", ".zip", ".jar", ".keystore",
                  ".so", ".dll", ".exe", ".pdf", ".woff", ".woff2", ".ttf", ".mp3", ".wav"}
-SECURITY_TESTS = ("tests.test_permissions", "tests.test_connect_devices", "tests.test_connect_pairing", "tests.test_connect_lan", "tests.test_video_stream", "tests.test_privacy_mode", "tests.test_connect_files", "tests.test_connect_notifications", "tests.test_connect_clipboard", "tests.test_connect_mirror", "tests.test_connect_continuity", "tests.test_connect_calls", "tests.test_models", "tests.test_api_v1", "tests.test_mcp", "tests.test_skill_store", "tests.test_memory", "tests.test_diagnostics",
+SECURITY_TESTS = ("tests.test_permissions", "tests.test_connect_devices", "tests.test_connect_pairing", "tests.test_connect_pairing_proof", "tests.test_connect_lan", "tests.test_video_stream", "tests.test_privacy_mode", "tests.test_connect_files", "tests.test_connect_notifications", "tests.test_connect_clipboard", "tests.test_connect_mirror", "tests.test_connect_continuity", "tests.test_connect_calls", "tests.test_models", "tests.test_api_v1", "tests.test_mcp", "tests.test_skill_store", "tests.test_memory", "tests.test_diagnostics",
                   "tests.test_routing_eval")
 SECURITY_NAMES = re.compile(r"approv|broker|taint|untrusted|sign|secret|pin|private|risk|device|session|redact|"
                             r"cancel|paused|emergency|consent|grant|helper|leak|outbound|unattended|lock", re.I)

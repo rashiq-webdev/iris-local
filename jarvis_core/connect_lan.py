@@ -34,7 +34,7 @@ KEY = FOLDER / "lan-key.pem"
 INSTALL_ID = FOLDER / "install-id"
 # Paths that never answer on the local network: web sign-ins, the desktop app's session and helpers (this PC only).
 CLOSED = ("/login", "/local-login", "/app/login", "/app/register", "/api/v1/session", "/api/v1/events", "/helper/")
-OPEN = {("POST", "/connect/pair"), ("GET", "/api/v1/health")}  # no device key needed
+OPEN = {("POST", "/connect/pair"), ("POST", "/connect/pair/begin"), ("GET", "/api/v1/health")}  # no device key needed
 REFUSED_HEADERS = (b"authorization", b"cookie", b"x-forwarded-for", b"forwarded", b"tailscale-user-login",
                    b"tailscale-user-name", b"x-real-ip")
 # Headers the guard and the app must read the same way (the same list as connect_vpn).

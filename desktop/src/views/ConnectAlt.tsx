@@ -281,11 +281,23 @@ export function OtherWaysPanel({ client }: { client: JarvisClient }) {
   );
 }
 
-const ENTRY_WORDS: Record<PhoneAddress["phone_entry"], string> = {
-  yes: "Type this in the app",
-  after_pairing: "Use after pairing",
-  no: "Not typed in the app",
+const PAIR_WORDS: Record<PhoneAddress["pair_here"], string> = { yes: "Pair here: yes", no: "Pair here: no", check: "Pair here: press Check" };
+
+const MODE_WORDS: Record<Exclude<PhoneAddress["pair_mode"], "">, string> = {
+  ca: "normal certificate",
+  pinned: "this PC's own certificate, pinned by its fingerprint",
 };
+
+/** What the entry says about pairing, with the result of Check applied (a custom address only learns it there). */
+function pairing(item: PhoneAddress, result: AddressCheck | "busy" | undefined) {
+  const live = result && result !== "busy" && result.pair_here ? result : null;
+  return {
+    here: live?.pair_here ?? item.pair_here,
+    mode: live?.pair_mode ?? item.pair_mode,
+    code: live?.check_code ?? item.check_code,
+    qr: live ? live.qr_svg ?? "" : item.qr_svg,
+  };
+}
 
 export function PhoneAddressesPanel({ client }: { client: JarvisClient }) {
   const [list, setList] = useState<PhoneAddresses | null>(null);
@@ -333,29 +345,35 @@ export function PhoneAddressesPanel({ client }: { client: JarvisClient }) {
         <button onClick={() => void load()}>Refresh</button>
       </div>
       <p className="dev-caption">Every address this PC can be reached at, and whether the {BRAND.assistant} app can be given it. The app takes one
-        address and pairs there with the 6-digit code; it needs a normal certificate, so pair at the Tailscale address. After pairing the app
-        finds the home network by itself. Changing to any other address later means pairing again, except to the in-tunnel name.</p>
+        address and pairs there with the 6-digit code, at any address marked Pair here: yes. Scan an address's QR code with the app: it
+        carries the address and this PC's certificate fingerprint (never a code), so nothing in the middle can pose as the PC. If you type
+        the home Wi-Fi address instead, the phone shows a check code to compare with the one in Pair a device. After pairing the phone learns
+        the other addresses by itself, so switching among them keeps the pairing; if the in-tunnel name isn't offered yet, close and reopen {BRAND.assistant}
+        on the phone once.</p>
       {!list && !note && <p className="muted">Loading…</p>}
       <ul className="alt-addresses">
         {list?.addresses.map((item) => {
           const result = checks[item.id];
+          const pair = pairing(item, result);
           return (
             <li key={item.id}>
               <div className="dev-spread">
                 <strong>{item.label}</strong>
-                <span className="alt-badge">{ENTRY_WORDS[item.phone_entry]}</span>
+                <span className="alt-badge">{PAIR_WORDS[pair.here]}</span>
               </div>
+              {pair.here === "yes" && pair.mode && <p className="dev-caption">Trusted by: {MODE_WORDS[pair.mode]}.
+                {pair.code && <> Check code: <strong className="mono">{pair.code}</strong></>}</p>}
               {item.address ? (
                 <div className="dev-actions">
                   <code className="dev-address" aria-label={`${item.label} address`}>{item.address}</code>
                   <CopyButton text={item.address} label={`Copy ${item.label} address`} onNote={setNote} />
-                  {item.qr_svg && <button aria-expanded={shown === item.id} onClick={() => setShown(shown === item.id ? null : item.id)}>QR</button>}
+                  {pair.qr && <button aria-expanded={shown === item.id} onClick={() => setShown(shown === item.id ? null : item.id)}>QR</button>}
                   <button disabled={result === "busy"} onClick={() => void checkOne(item.id)}>Check</button>
                   {item.custom && <button aria-label={`Remove ${item.address}`} onClick={() => void change("remove", item.address)}>Remove</button>}
                 </div>
               ) : <p className="muted small">Not available.</p>}
               <p className="dev-caption">{item.why}</p>
-              {shown === item.id && item.qr_svg && <img className="pair-qr" alt={`QR code for ${item.address}`} src={qrSrc(item.qr_svg)} />}
+              {shown === item.id && pair.qr && <img className="pair-qr" alt={`QR code for ${item.address}`} src={qrSrc(pair.qr)} />}
               <div aria-live="polite">
                 {result === "busy" && <p className="small muted">Checking…</p>}
                 {result && result !== "busy" && <p className="small"><StateBadge state={result.state} /> {result.detail}</p>}

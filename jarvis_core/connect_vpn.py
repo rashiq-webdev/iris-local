@@ -38,7 +38,7 @@ MAIN_PORT = 8765
 RETRY_SECONDS = 15
 # Never answered on the VPN: web sign-ins, the desktop app's session and helpers (this PC only), pairing and
 # registration (pairing is Tailscale / home network only). /app/login is open on purpose: it needs a signed device key.
-CLOSED = ("/login", "/local-login", "/app/register", "/connect/pair", "/api/v1/session", "/api/v1/events", "/helper/")
+CLOSED = ("/login", "/local-login", "/app/register", "/connect/pair", "/connect/pair/begin", "/api/v1/session", "/api/v1/events", "/helper/")
 OPEN = {("GET", "/api/v1/health")}  # no credential needed (answers peers only)
 # Header names that are refused outright, and prefixes of them (X-Forwarded-*, Tailscale-*, anything that looks like a
 # transport marker). The server never reads them for the VPN; refusing them says "someone is trying something".

@@ -937,7 +937,7 @@ def build_app(*, manage_displays=False):
         Route("/app/notifications", phone_app.app_notifications, methods=["POST"]),
         Route("/app/outbox/{token}", phone_app.outbox_download),
         Route("/app/calls", phone_app.app_calls, methods=["POST"]),
-        Route("/connect/pair", phone_app.connect_pair, methods=["POST"]), Route("/app/download", phone_app.app_download), Route("/claude/start", agents.claude_start, methods=["POST"]),
+        Route("/connect/pair", phone_app.connect_pair, methods=["POST"]), Route("/connect/pair/begin", phone_app.connect_pair_begin, methods=["POST"]), Route("/app/download", phone_app.app_download), Route("/claude/start", agents.claude_start, methods=["POST"]),
     ])
 
 

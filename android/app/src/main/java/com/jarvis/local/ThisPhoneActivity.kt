@@ -240,6 +240,8 @@ private fun ThisPhoneScreen(
     var address by rememberSaveable { mutableStateOf("") }
     var addressError by rememberSaveable { mutableStateOf(false) }
     var showPairAgain by rememberSaveable { mutableStateOf(false) }
+    var confirmDrop by rememberSaveable { mutableStateOf<String?>(null) }
+    val addressContext = LocalContext.current
     val context = LocalContext.current
     JarvisTheme {  // the redesign's look, like the rest of the app (2026-12-01)
         Scaffold(
@@ -359,11 +361,22 @@ private fun ThisPhoneScreen(
                         if (normalized == null) {
                             addressError = true
                         } else {
-                            showPairAgain = saveAddress(normalized)
                             editingAddress = false
+                            AddressChange.check(addressContext, normalized) { drops ->
+                                if (drops) confirmDrop = normalized else showPairAgain = saveAddress(normalized)
+                            }
                         }
                     }) { Text("Save") }
                 },
+            )
+        }
+        confirmDrop?.let { target ->
+            AlertDialog(
+                onDismissRequest = { confirmDrop = null },
+                title = { Text("Another PC?") },
+                text = { Text(AddressChange.DROP_MESSAGE) },
+                dismissButton = { TextButton(onClick = { confirmDrop = null }) { Text("Cancel") } },
+                confirmButton = { TextButton(onClick = { confirmDrop = null; showPairAgain = saveAddress(target) }) { Text("Switch and pair again") } },
             )
         }
         if (showPairAgain) {

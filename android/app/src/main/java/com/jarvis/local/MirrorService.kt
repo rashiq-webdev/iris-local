@@ -153,6 +153,7 @@ class MirrorService : Service() {
     private fun openSocket() {
         val key = Jarvis.deviceKey(this) ?: throw IllegalStateException("not paired")
         val url = Jarvis.base.replaceFirst("https://", "wss://") + "/app/mirror"
+        Jarvis.requireSystemTrust(Jarvis.base)
         val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
         val request = Request.Builder().url(url).header("X-Jarvis-Device", key)
         Jarvis.vpnSignature(url, "GET", "/app/mirror")?.let { request.header("X-Jarvis-Sig", it) }  // VPN only

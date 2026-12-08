@@ -34,6 +34,28 @@ object PcAddress {
         vpn.isNotEmpty() && from.isNotEmpty() && vpn != from && isVpnUrl(vpn) &&
             ((old == from && new == vpn) || (old == vpn && new == from))
 
+    /**
+     * Whether switching the PC address from `old` to `new` keeps the pairing, using the addresses this PC itself told the
+     * phone about over its authenticated connection (`known`, from /app/connect-info) and the address the phone paired at:
+     * both must be in that list (or be it). Anything else is another PC: the key goes, and the app says so first.
+     */
+    fun keepsPairingKnown(old: String, new: String, known: Set<String>): Boolean =
+        old != new && old in known && new in known
+
+    /** Names that always have a certificate from a certificate authority (Tailscale, DuckDNS): if one of them shows an
+     *  untrusted certificate something is wrong (or someone is in the middle), so the app never offers the
+     *  "compare the check code" way of pairing there. */
+    fun alwaysHasRealCertificate(host: String): Boolean {
+        val name = host.lowercase().removeSuffix(".")
+        return name.endsWith(".ts.net") || name.endsWith(".duckdns.org")
+    }
+
+    /** host and port of a normalized address ("https://192.168.1.20:8766" -> "192.168.1.20" to 8766), port 443 by default. */
+    fun hostAndPort(address: String): Pair<String, Int>? = try {
+        val uri = java.net.URI(address)
+        uri.host?.let { it to (if (uri.port == -1) 443 else uri.port) }
+    } catch (_: Exception) { null }
+
     private val address = Regex("""(?:https://)?([a-z0-9.-]+)(?::([0-9]+))?/?""")
     private val dnsLabel = Regex("""[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?""")
     private val numericLabel = Regex("""(?:[0-9]+|0x[0-9a-f]+)""")

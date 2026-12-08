@@ -98,6 +98,8 @@ class VideoSocketStatsTests(_VideoBase):
     test_report_and_fifo_ack_while_the_text_write_is_pending = None
     test_setting_limits_capture_without_a_query = None
     test_query_allows_six_frames_before_an_ack = None
+    test_a_viewer_that_never_acknowledges_a_frame_is_moved_to_pictures = None
+    test_one_ack_keeps_the_video_stream_through_later_resets = None
 
     def setUp(self):
         client_stats.clear()

@@ -339,6 +339,7 @@ ROUTES = {
     "/app/status": "device.status", "/api/v1/connect/devices/{device_id}": "connect.device",
     "/api/v1/connect/pair/start": "connect.pair", "/api/v1/connect/pair/cancel": "connect.pair.cancel",
     "/connect/pair": "sign-in",  # redeeming a pairing code: single use, attempt-capped, rate-limited
+    "/connect/pair/begin": "sign-in",  # a one-time nonce for the proof; only while a pairing is open, capped, LAN listener only
     "/app/identity": "device.identity", "/api/v1/connect/lan": "connect.lan",
     "/api/v1/connect/alt/duckdns": "connect.alt.duckdns", "/api/v1/connect/alt/forget": "connect.alt.forget",
     "/api/v1/connect/alt/wireguard": "connect.alt.wireguard", "/api/v1/connect/alt/check": "connect.alt.check",

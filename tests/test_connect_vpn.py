@@ -668,6 +668,12 @@ class SettingsTests(VpnBase):
 
 
 class ConnectInfoTests(VpnBase):
+    def setUp(self):
+        super().setUp()
+        from jarvis_core import phone_addresses
+
+        self.enterContext(mock.patch.object(phone_addresses, "known_for_phone", return_value=[]))
+
     def test_the_phone_learns_the_vpn_name_only_over_its_authenticated_connection(self):
         headers = {"X-Jarvis-Device": self.key, **TAILNET_HEADERS}
         with mock.patch.object(connect_vpn, "status", return_value={"running": False, "domain": DOMAIN, "port": 443}):
@@ -676,6 +682,53 @@ class ConnectInfoTests(VpnBase):
             self.assertEqual(self.tailnet().get("/app/connect-info", headers=headers).json()["vpn"],
                              {"domain": DOMAIN, "port": 443})
             self.assertEqual(self.tailnet().get("/app/connect-info").status_code, 401)
+
+    def test_the_network_generation_changes_only_when_the_pcs_route_changes(self):
+        from jarvis_server import phone_app
+
+        lan = {"running": True, "fingerprint": "AB" * 32, "port": 8766, "addresses": ["192.168.1.7"]}
+        vpn = {"running": False, "domain": "", "port": 443}
+        first = phone_app.net_generation(lan, vpn)
+        self.assertRegex(first, r"^[0-9a-f]{16}$")
+        self.assertEqual(first, phone_app.net_generation(dict(lan), dict(vpn)))          # a plain restart: same value
+        self.assertEqual(first, phone_app.net_generation({**lan, "addresses": ["192.168.1.7"], "error": "x"}, vpn))
+        self.assertNotEqual(first, phone_app.net_generation({**lan, "addresses": ["192.168.1.9"]}, vpn))  # new DHCP address
+        self.assertNotEqual(first, phone_app.net_generation({**lan, "port": 8800}, vpn))
+        self.assertNotEqual(first, phone_app.net_generation({**lan, "fingerprint": "CD" * 32}, vpn))
+        self.assertNotEqual(first, phone_app.net_generation(lan, {"running": True, "domain": DOMAIN, "port": 443}))
+        self.assertNotIn("192.168", first)  # a hash: never the addresses
+
+    def test_the_generation_is_told_only_to_a_paired_phone(self):
+        headers = {"X-Jarvis-Device": self.key, **TAILNET_HEADERS}
+        reply = self.tailnet().get("/app/connect-info", headers=headers).json()
+        self.assertRegex(reply["net_gen"], r"^[0-9a-f]{16}$")
+        self.assertEqual(self.tailnet().get("/app/connect-info").status_code, 401)  # no key: nothing, not even the value
+
+    def test_the_events_feed_carries_the_generation_for_a_device_only(self):
+        from jarvis_core import app_devices
+        from jarvis_server import phone_app
+
+        phone_app._NET_GEN.update(value="", at=0.0)
+        headers = {"X-Jarvis-Device": self.key, **TAILNET_HEADERS}
+        with mock.patch.object(app_devices, "wait", return_value={"events": [], "latest": 0}):
+            feed = self.tailnet().get("/app/events?since=0", headers=headers).json()
+        self.assertRegex(feed["net_gen"], r"^[0-9a-f]{16}$")
+        info = self.tailnet().get("/app/connect-info", headers=headers).json()
+        self.assertEqual(feed["net_gen"], info["net_gen"])  # the same value the baseline holds: no false "changed"
+        # a caller without a device key gets no value (a web session is not a paired phone)
+        with mock.patch.object(app_devices, "wait", return_value={"events": [], "latest": 0}):
+            anonymous = self.tailnet().get("/app/events?since=0", headers=TAILNET_HEADERS)
+        self.assertNotIn("net_gen", anonymous.text)
+
+    def test_the_cached_generation_is_reused_for_a_short_time(self):
+        from jarvis_server import phone_app
+
+        with mock.patch.object(phone_app, "net_generation", side_effect=["a" * 16, "b" * 16]) as compute:
+            phone_app._NET_GEN.update(value="", at=0.0)
+            self.assertEqual(phone_app.net_generation_cached(), "a" * 16)
+            self.assertEqual(phone_app.net_generation_cached(), "a" * 16)
+            self.assertEqual(compute.call_count, 1)
+            self.assertEqual(phone_app.net_generation_cached(max_age=-1), "b" * 16)
 
 
 def local_address():

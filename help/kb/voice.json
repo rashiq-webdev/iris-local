@@ -92,6 +92,36 @@
       "tamil_reviewed": false
     },
     {
+      "id": "voice.test-hey-iris",
+      "title": {"en": "Test Hey {assistant} with your own voice (test builds only)"},
+      "category": "voice",
+      "platform": "android",
+      "app_versions": {"min": "2.0.0", "max": null},
+      "feature_id": "hey_iris",
+      "difficulty": "advanced",
+      "content": {
+        "en": {
+          "summary": "Some test builds of the phone app have a Wake word test screen. It is test only and not active: Hey {assistant} still does not wake the phone.",
+          "body": "This screen exists only in a test build that carries the experimental model, never in a normal install. It measures the model with your voice: two guided rounds of 20 prompts (a normal room, then with TV or music on) and a 5 minute listen-only pass that counts false triggers. It listens only while the screen is open and in front, keeps no recording and sends no audio anywhere. Hey {legacy} keeps working as before, and its listener is not paused. The result is a small sample and is not proof that Hey {assistant} works.",
+          "steps": [
+            "Open Settings, then Wake word test, and allow the microphone.",
+            "Start the normal room round and say Hey {assistant} when asked.",
+            "Turn on a TV or music, then start the second round.",
+            "Start the listen-only pass and carry on as usual for 5 minutes.",
+            "Press Copy results and paste them to whoever is running the test."
+          ]
+        }
+      },
+      "keywords": ["wake word test", "test screen", "measure wake word", "wake test", "test build"],
+      "related_questions": ["How do I test the new wake word?", "What is the Wake word test screen?"],
+      "related": ["voice.hey-iris", "voice.wake-phrase"],
+      "troubleshooting": [],
+      "nav_actions": [],
+      "experimental": true,
+      "last_verified_commit": "72c8d57",
+      "tamil_reviewed": false
+    },
+    {
       "id": "voice.cannot-hear-me",
       "title": {"en": "{assistant} cannot hear me", "ta": "{assistant}-க்கு நான் பேசுவது கேட்கவில்லை"},
       "category": "voice",

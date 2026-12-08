@@ -76,6 +76,11 @@
     <string name="setup_pair_changed">The address changed while pairing. Save the address and try again.</string>
     <string name="setup_pair_unreachable">Couldn\'t reach your computer. Check that it is on and that Tailscale or your home Wi-Fi is connected.</string>
     <string name="setup_pair_refused">Your computer didn\'t accept the pairing. Try a new code.</string>
+    <string name="setup_pair_cert_title">Compare this code with your computer</string>
+    <string name="setup_pair_cert_body">This address uses its own certificate, not one from an authority. Your computer shows a check code next to the pairing code. Continue only if it is exactly:\n\n%1$s\n\nIf it differs, or your computer shows none, someone may be between this phone and your computer.</string>
+    <string name="setup_pair_cert_match">They match</string>
+    <string name="setup_pair_cert_cancel">Cancel</string>
+    <string name="setup_pair_cert_refused">This isn\'t the certificate your computer should show, so pairing stopped and nothing was sent. Try again on another network.</string>
 
     <!-- 5 Connection -->
     <string name="setup_connection_title_paired">Your computer is connected</string>

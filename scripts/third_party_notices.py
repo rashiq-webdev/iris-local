@@ -37,6 +37,7 @@ VENDORED = [
     ("livekit-client 2.25.0 (static/vendor, the phone's Jarvis Live page)", "Apache-2.0",
      "https://github.com/livekit/client-sdk-js"),
     ("livekit-wakeword code ported in LiveKitWake.kt; livekit_hey_jarvis model", "Apache-2.0", "https://github.com/livekit/wakeword"),
+    ("Hey Iris test model hey_iris.onnx (livekit-wakeword 2.1.4; wake word TEST builds only, not shipped; data attributions in docs/branding/HEY_IRIS_DATA_NOTICES.md)", "Apache-2.0 (model); LibriSpeech, FLEURS, MUSAN: CC BY 4.0", "https://github.com/livekit/livekit-wakeword"),
     ("openWakeWord feature pipeline ported in WakeDetector.kt (code only)", "Apache-2.0", "https://github.com/dscripka/openWakeWord"),
     ("Inter typeface 4.1 (android res/font, desktop/src/fonts)", "OFL-1.1", "https://github.com/rsms/inter"),
 ]

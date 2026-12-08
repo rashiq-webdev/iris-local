@@ -124,11 +124,13 @@ class GuardTests(LanBase):
     def test_pairing_works_on_the_home_network(self):
         from jarvis_core import connect_pairing
 
+        from tests.pairing_helpers import FP, lan_pair
+
         connect_pairing._fails.clear()
         code = connect_pairing.start()["code"]
         _, public = new_key()
-        reply = self.lan.post("/connect/pair", json={"code": code, "name": "Tab", "type": "tablet",
-                                                     "public_key": public})
+        with mock.patch.object(connect_lan, "fingerprint", return_value=FP):
+            reply = lan_pair(self.lan, code, public, name="Tab", device_type="tablet")
         self.assertEqual(reply.status_code, 200, reply.text)
 
 

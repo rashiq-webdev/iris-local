@@ -395,12 +395,27 @@ export interface PhoneAddress {
   address: string;
   available: boolean;
   phone_entry: "yes" | "after_pairing" | "no";
+  /** Whether the phone can pair at this address: "check" for a custom address until Check has run. */
+  pair_here: "yes" | "no" | "check";
+  /** How the phone trusts the certificate there: a normal one, or this PC's own (pinned by fingerprint). */
+  pair_mode: "ca" | "pinned" | "";
+  fingerprint: string;
+  check_code: string;
   why: string;
   qr_svg: string;
   custom?: boolean;
 }
 export interface PhoneAddresses { addresses: PhoneAddress[]; notes: string[] }
-export interface AddressCheck { id: string; state: CheckState; detail: string }
+export interface AddressCheck {
+  id: string;
+  state: CheckState;
+  detail: string;
+  pair_here?: PhoneAddress["pair_here"];
+  pair_mode?: PhoneAddress["pair_mode"];
+  fingerprint?: string;
+  check_code?: string;
+  qr_svg?: string;
+}
 
 export interface LanStatus {
   enabled: boolean;
@@ -470,6 +485,8 @@ export interface PairingStart {
   expires_in: number;
   qr_svg: string;
   link: string;
+  /** What the phone shows to compare when the code is typed at the home-network address ("" when that listener is off). */
+  check_code?: string;
 }
 
 export interface ConnectDevices {

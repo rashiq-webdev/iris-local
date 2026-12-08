@@ -194,7 +194,8 @@ class RouteTests(IsolatedState):
         body = started.json()
         self.assertRegex(body["code"], r"^\d{6}$")
         self.assertTrue(body["link"].startswith("jarvis-connect://pair?"))
-        self.assertNotIn("fp=", body["link"])                    # no addresses or certificates in the QR
+        self.assertNotIn("fp=", body["link"])                    # the home-network listener is off: no addresses or certificate in the QR
+        self.assertIn("v=1", body["link"])                       # the link older apps read
         self.assertIn("<svg", body["qr_svg"])
         # Shown as an image from a data: URL, so it must be a namespaced, well-formed SVG document (without the
         # namespace the desktop drew a broken picture, 2026-12-04).
@@ -222,10 +223,16 @@ class RouteTests(IsolatedState):
         self.assertEqual(self.desk.post("/api/v1/connect/pair/cancel", headers=self.auth).status_code, 200)
 
     def test_connect_info_tells_the_app_its_key_state_and_no_lan_while_off(self):
+        from jarvis_core import phone_addresses
+
         key = app_devices.register("Phone")
-        info = self.phone.get("/app/connect-info", headers={"X-Jarvis-Device": key})
-        self.assertEqual(info.json(), {"identity": "none", "local_only_mode": False, "lan": None,
-                                       "grants": sorted(app_devices.DEFAULT_GRANTS)})
+        with mock.patch.object(phone_addresses, "known_for_phone", return_value=[]):
+            info = self.phone.get("/app/connect-info", headers={"X-Jarvis-Device": key})
+        body = info.json()
+        generation = body.pop("net_gen")  # the PC's network generation: 16 hex characters, no address or secret in it
+        self.assertRegex(generation, r"^[0-9a-f]{16}$")
+        self.assertEqual(body, {"identity": "none", "local_only_mode": False, "lan": None,
+                                "grants": sorted(app_devices.DEFAULT_GRANTS), "addresses": []})
         self.assertEqual(self.phone.get("/app/connect-info").status_code, 401)
 
     def test_connect_info_tells_the_app_its_own_grants_and_follows_changes(self):

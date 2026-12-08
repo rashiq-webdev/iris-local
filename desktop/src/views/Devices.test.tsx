@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { JarvisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice } from "../types";
-import Devices from "./Devices";
+import Devices, { PairPanel } from "./Devices";
 import { BRAND } from "../branding";
 
 const phone: ConnectDevice = {
@@ -335,5 +335,25 @@ describe("Devices", () => {
       expect(client.setPcAudio).not.toHaveBeenCalled();
       expect(client.setPcCam).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("the pairing panel", () => {
+  afterEach(() => cleanup());
+
+  it("shows the check code beside the code when the home-network listener is on, and not otherwise", async () => {
+    const started = { ok: true, code: "123456", expires_in: 300, qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>", link: "jarvis-connect://pair?v=2" };
+    const withListener = { startPairing: vi.fn(async () => ({ ...started, check_code: "ABAB-ABAB-ABAB-ABAB-ABAB" })) };
+    const { unmount } = render(<PairPanel client={withListener as unknown as JarvisClient} onPaired={() => {}} count={0} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
+    expect(await screen.findByLabelText("Check code")).toBeTruthy();
+    expect(screen.getByLabelText("Check code").textContent).toBe("ABAB-ABAB-ABAB-ABAB-ABAB");
+    expect(screen.getByText(/If it differs, stop: do not pair/)).toBeTruthy();
+    unmount();
+    const without = { startPairing: vi.fn(async () => ({ ...started, check_code: "" })) };
+    render(<PairPanel client={without as unknown as JarvisClient} onPaired={() => {}} count={0} />);
+    fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
+    await screen.findByLabelText("Pairing code");
+    expect(screen.queryByLabelText("Check code")).toBeNull();
   });
 });

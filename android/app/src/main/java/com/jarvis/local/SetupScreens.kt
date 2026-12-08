@@ -19,6 +19,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
@@ -30,6 +31,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -266,20 +268,34 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
     val saveAddress = {
         if (host.saveAddress(draft)) { invalid = false; editing = false; message = 0 } else invalid = true
     }
-    val pairNow = {
+    // The certificate here isn't from an authority: the owner compares this check code with the PC's screen first.
+    var compare by remember { mutableStateOf<SetupPairing.Outcome?>(null) }
+    val pairNow: (String?) -> Unit = { confirmed ->
         working = true
         message = R.string.setup_pair_working
-        host.pair(code) { result ->
+        host.pair(code, confirmed) { outcome ->
             working = false
-            message = when (result) {
+            message = when (outcome.result) {
                 SetupPairing.Result.PAIRED -> R.string.setup_pair_paired
                 SetupPairing.Result.WRONG_CODE -> R.string.setup_pair_wrong
                 SetupPairing.Result.ADDRESS_CHANGED -> R.string.setup_pair_changed
                 SetupPairing.Result.UNREACHABLE -> R.string.setup_pair_unreachable
                 SetupPairing.Result.REFUSED -> R.string.setup_pair_refused
+                SetupPairing.Result.CERT_REFUSED -> R.string.setup_pair_cert_refused
+                SetupPairing.Result.CONFIRM_CERT -> 0
             }
-            if (result == SetupPairing.Result.PAIRED) code = ""
+            if (outcome.result == SetupPairing.Result.CONFIRM_CERT) compare = outcome
+            if (outcome.result == SetupPairing.Result.PAIRED) code = ""
         }
+    }
+    compare?.let { pending ->
+        AlertDialog(
+            onDismissRequest = { compare = null },
+            title = { Text(t(R.string.setup_pair_cert_title)) },
+            text = { Text(stringResource(R.string.setup_pair_cert_body, pending.checkCode)) },
+            confirmButton = { TextButton(onClick = { compare = null; pairNow(pending.fingerprint) }) { Text(t(R.string.setup_pair_cert_match)) } },
+            dismissButton = { TextButton(onClick = { compare = null; message = 0 }) { Text(t(R.string.setup_pair_cert_cancel)) } },
+        )
     }
     StepScaffold(
         host, Step.CONNECT, t(R.string.setup_connect_title),
@@ -287,7 +303,7 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
             when {
                 paired -> Wide(t(R.string.setup_continue)) { host.advance(Step.CONNECT, skipped = false) }
                 !editing && hasAddress -> {
-                    Wide(t(R.string.setup_connect_pair), enabled = SetupPairing.looksLikeCode(code) && !working) { pairNow() }
+                    Wide(t(R.string.setup_connect_pair), enabled = SetupPairing.looksLikeCode(code) && !working) { pairNow(null) }
                     WideSecondary(t(R.string.setup_connect_none_btn)) { host.continueWithoutPc() }
                 }
                 else -> {

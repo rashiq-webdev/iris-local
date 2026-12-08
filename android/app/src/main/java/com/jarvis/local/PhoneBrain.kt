@@ -119,7 +119,7 @@ Accessibility. Never invent what is on screen: read it. If the user declines an 
             LocalOnly.BrainPath.REFUSED) return LocalOnly.SENTENCE
         // Not over the VPN: the Claude relay's client can't sign each request with the device key, which the VPN needs
         // (the PC's Google key and the phone's own key below still work there).
-        val pcUp = device != null && !PcAddress.isVpnUrl(Jarvis.base) &&
+        val pcUp = device != null && !PcAddress.isVpnUrl(Jarvis.base) && LanClient.pinFor(Jarvis.base) == null &&
             try { Jarvis.call("/", timeoutMs = 3_000).status in 200..499 } catch (_: Exception) { false }
         val path = LocalOnly.choosePath(false, pcUp, Secrets.has(context, Secrets.GOOGLE), Secrets.hasApiKey(context))
         if (path == LocalOnly.BrainPath.PC_CLAUDE) return askClaude(request, AnthropicOkHttpClient.builder()

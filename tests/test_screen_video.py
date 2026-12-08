@@ -27,6 +27,7 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         socket = SimpleNamespace(query_params=query_params or {}, accept=mock.AsyncMock(), close=mock.AsyncMock(),
                                  receive_text=self.receive_text, send_bytes=self.send_bytes,
                                  send_text=self.send_text)
+        self.socket = socket
         for patch in (
             mock.patch.object(screen.web, "authorized", return_value=True),
             mock.patch.object(screen.web, "capability_refused", return_value=None),
@@ -155,6 +156,34 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         for key in ("fps", "ack_p50_ms", "ack_p95_ms"):
             self.assertIn(key, end)
 
+    async def test_a_viewer_that_never_acknowledges_a_frame_is_moved_to_pictures(self):
+        """Owner's phone, 2026-12-08: frames went out, no ack ever came back (lost_ack_resets 5 to 9, ack_p50 null) and
+        the feed stayed blank. A viewer that has not acknowledged a single frame after several resets gets the tile stream."""
+        self.start_video()
+        async with asyncio.timeout(3):
+            await self.full_window()
+            for _ in range(screen._NEVER_ACKED_RESETS):
+                self.now += screen._LOST_ACK_SECONDS + 0.1
+                await asyncio.sleep(0.05)
+            await asyncio.wait_for(self.handler, 2)
+        self.socket.close.assert_awaited_with(code=screen.TILES, reason="tiles")
+        end = [c.args[2] for c in screen.state.audit.call_args_list if c.args[1] == "screen_video_end"][-1]
+        self.assertEqual(end["why"], "viewer never acknowledged a frame")
+        self.assertEqual(end["lost_ack_resets"], screen._NEVER_ACKED_RESETS)
+        self.incoming.put_nowait(None)  # cleanup's stop finds the handler done
+
+    async def test_one_ack_keeps_the_video_stream_through_later_resets(self):
+        self.start_video()
+        async with asyncio.timeout(5):
+            await self.full_window()
+            self.incoming.put_nowait("ack")
+            await self.frames.get()
+            for _ in range(screen._NEVER_ACKED_RESETS + 2):
+                self.now += screen._LOST_ACK_SECONDS + 0.1
+                await asyncio.sleep(0.05)
+            self.assertFalse(self.handler.done())
+        self.socket.close.assert_not_awaited()
+
     def test_the_phone_viewer_never_waits_unbounded_for_its_decoder(self):
         from pathlib import Path
 
@@ -162,6 +191,38 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         start = page.index("if (liveDecoder.decodeQueueSize > 4)")
         block = page[start:start + 300]
         self.assertIn("setTimeout(done, 120)", block)
+
+    def test_the_phone_viewer_gives_up_on_a_silent_decoder(self):
+        """2026-12-08: a decoder that accepts frames and says nothing blocked every ack. Each wait is bounded now."""
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        page = (Path(__file__).resolve().parent.parent / "voice_call.html").read_text(encoding="utf-8")
+        self.assertIn("const check = await withTimeout(VideoDecoder.isConfigSupported(config)", page)
+        self.assertIn("liveChain = Promise.resolve();  // a step that hung", page)
+        self.assertIn("videoWatchdog = setTimeout(", page)
+        self.assertIn("clearTimeout(videoWatchdog); videoWatchdog = null;", page)
+        if not shutil.which("node"):
+            return
+        start = page.index("function withTimeout(")
+        helper = page[start:page.index("function stopDecoder()", start)]
+        script = helper + """
+const never = new Promise(() => {});
+(async () => {
+  const slow = await withTimeout(never, 30, { supported: false });
+  const fast = await withTimeout(Promise.resolve({ supported: true }), 5000, { supported: false });
+  console.log(JSON.stringify([slow, fast]));
+})();
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "t.js")
+            path.write_text(script, encoding="utf-8")
+            done = subprocess.run(["node", str(path)], capture_output=True, text=True, timeout=30,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(json.loads(done.stdout), [{"supported": False}, {"supported": True}])
 
 
 if __name__ == "__main__":

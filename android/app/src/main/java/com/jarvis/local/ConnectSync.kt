@@ -24,10 +24,12 @@ object ConnectSync {
     fun chooseHost(addresses: List<String>, current: String): String? =
         if (current in addresses) current else addresses.firstOrNull { PairLink.privateIpv4(it) }
 
-    fun refresh(context: Context) {
-        val key = Jarvis.deviceKey(context) ?: return
+    /** Sync connect-info now, over whichever route works (Jarvis.call walks them). Runs the network: never on the main thread.
+     *  True when the PC answered. */
+    fun refresh(context: Context): Boolean {
+        val key = Jarvis.deviceKey(context) ?: return false
         val reply = Jarvis.call("/app/connect-info", deviceKey = key, timeoutMs = 15_000)
-        if (reply.status != 200) return
+        if (reply.status != 200) return false
         val info = JSONObject(reply.body)
         LocalOnly.learnFrom(context, reply.body)  // strict local-only mode: only an explicit true/false changes it
         // This phone's own PC permissions, for greying out what the PC would refuse (the PC still decides; see DeviceGrants).
@@ -52,12 +54,15 @@ object ConnectSync {
                 data.remove("vpn_base"); data.remove("vpn_from")  // nothing to go back to
             }
             data.put("identity", identity)
+            info.optString("net_gen").takeIf { it.isNotEmpty() }?.let { data.put("net_gen", it) }  // the baseline SelfHeal compares
+            learnAddresses(data, info.optJSONArray("addresses"), identity == "pinned")
             if (lan == null || identity != "pinned") {  // the PC accepts home-network calls only with a pinned key
                 data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")
             } else {
                 val addresses = (lan.optJSONArray("addresses") ?: JSONArray()).let { array ->
                     (0 until array.length()).map { array.optString(it) }
                 }
+                data.put("lan_candidates", JSONArray(addresses.filter { PairLink.privateIpv4(it) }.take(4)))  // SelfHeal tries each
                 val host = chooseHost(addresses, data.optString("lan_host"))
                 val fp = lan.optString("fingerprint")
                 if (host != null && fp.length == 64) {
@@ -65,6 +70,31 @@ object ConnectSync {
                 }
             }
         }
+        return true
+    }
+
+    /**
+     * The addresses this PC says it can be reached at, told over this authenticated connection: kept as "known" (the app's
+     * address may be switched among them without losing the pairing) and, for the home-network listener's, the certificate
+     * fingerprint to pin. Never from a link or a QR code. An address is kept only if it is one the app itself accepts.
+     */
+    internal fun learnAddresses(data: JSONObject, told: JSONArray?, pinned: Boolean) {
+        if (told == null || !pinned) return
+        val known = linkedSetOf<String>()
+        data.optString("paired_at").takeIf { it.isNotEmpty() }?.let(known::add)
+        val pins = data.optJSONObject("pins") ?: JSONObject()
+        for (i in 0 until minOf(told.length(), 12)) {
+            val item = told.optJSONObject(i) ?: continue
+            val address = PcAddress.normalize(item.optString("address")) ?: continue
+            known.add(address)
+            val fingerprint = item.optString("fingerprint")
+            val authority = LanClient.authorityOf(address)
+            if (item.optString("mode") == "pinned" && authority != null && fingerprint.length == 64 &&
+                fingerprint.all { it in "0123456789ABCDEFabcdef" }
+            ) pins.put(authority, fingerprint.uppercase())
+        }
+        data.put("known", JSONArray(known.toList()))
+        if (pins.length() > 0) data.put("pins", pins)
     }
 
     private fun offerKey(context: Context, key: String, notify: Boolean): String? {
@@ -82,12 +112,11 @@ object ConnectSync {
 
     /** On Wi-Fi with a known endpoint: one signed request to it decides whether calls may use it (a few seconds at
      *  most, here in the background, never in a call). Off Wi-Fi it is simply not used. */
-    fun probe(context: Context) {
-        val endpoint = LanClient.known()
+    fun probe(context: Context, endpoint: LanClient.Endpoint? = LanClient.known()): Boolean {
         val key = Jarvis.deviceKey(context)
         if (endpoint == null || key == null || !onWifi(context)) {
             LanClient.setVerified(false)
-            return
+            return false
         }
         val ok = try {
             val reply = Jarvis.send(endpoint.base + "/app/connect-info", "GET", null, "application/json", key, null,
@@ -95,6 +124,7 @@ object ConnectSync {
             reply.status == 200 && !reply.lanRefused
         } catch (_: Exception) { false }
         if (ok) LanClient.setVerified(true) else LanClient.markDown(5 * 60_000L)  // discovery may find it again
+        return ok
     }
 
     private fun onWifi(context: Context): Boolean {

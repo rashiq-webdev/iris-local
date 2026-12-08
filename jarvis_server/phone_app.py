@@ -180,28 +180,71 @@ async def outbox_download(request):
         "Content-Length": str(size), "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
 
 
-async def connect_pair(request):
-    """A new device redeems a pairing code or QR secret with its public key (Jarvis Connect C2). No sign-in: the
-    code is the proof. Single use, attempt-capped and rate-limited (connect_pairing)."""
-    from jarvis_core import connect_pairing
-
+def _pair_refusal(request):
+    """Who may even try to pair: never over the VPN listener (it closes pairing too), and over Tailscale only the owner's
+    login when one is set. None when allowed."""
     if web.transport(request) == "vpn":  # pairing is Tailscale / home network only (the VPN listener closes it too)
         return JSONResponse({"error": "Pair over Tailscale or the home network."}, status_code=403)
     allowed = srv.settings().get("call_tailscale_login", "")
     login = request.headers.get("tailscale-user-login", "")
     if allowed and web.transport(request) == "tailscale" and login.casefold() != allowed.casefold():
         return web.denied()
+    return None
+
+
+async def connect_pair_begin(request):
+    """Step one of pairing at the home-network address: a one-time nonce for the proof (connect_pairing.begin). Nothing
+    derived from the code or secret is returned, only that a pairing is open (or not)."""
+    from jarvis_core import connect_lan, connect_pairing
+
+    refused = _pair_refusal(request)
+    if refused:
+        return refused
+    if web.transport(request) != "lan":
+        return JSONResponse({"error": "Pair with the code at this address."}, status_code=400)
+    try:
+        reply = connect_pairing.begin()
+    except connect_pairing.PairingError as error:
+        return JSONResponse({"error": str(error)}, status_code=error.status)
+    return JSONResponse({"ok": True, **reply, "label": connect_pairing.PROOF_LABEL,
+                         "fingerprint_check": connect_pairing.check_code(connect_lan.fingerprint())})
+
+
+async def connect_pair(request):
+    """A new device redeems a pairing code or QR secret with its public key (Jarvis Connect C2). No sign-in: the
+    code is the proof. Single use, attempt-capped and rate-limited (connect_pairing).
+
+    Over Tailscale (a certificate the phone checks) the code or secret is sent as before. On the home-network
+    listener (self-signed) it is refused in that form: the phone sends a proof bound to this listener's certificate
+    instead, so a relay in the middle, or a downgraded phone, never gets the code."""
+    from jarvis_core import connect_lan, connect_pairing
+
+    refused = _pair_refusal(request)
+    if refused:
+        return refused
     try:
         data = await web.json_body(request)
     except ValueError:
         data = None
     if not isinstance(data, dict):
         return JSONResponse({"error": "Send JSON."}, status_code=400)
+    on_lan = web.transport(request) == "lan"
     try:
-        paired = await anyio.to_thread.run_sync(lambda: connect_pairing.redeem(
-            code=str(data.get("code", ""))[:12], secret=str(data.get("secret", ""))[:100],
-            name=str(data.get("name", "") or "Android")[:60], kind=str(data.get("type", "phone")),
-            public_key=str(data.get("public_key", ""))[:400]))
+        if data.get("proof") is not None or on_lan:
+            if not on_lan or not data.get("proof"):
+                return JSONResponse({"error": "At this address pairing needs the protected form: update the app."},
+                                    status_code=400)
+            listener = await anyio.to_thread.run_sync(connect_lan.fingerprint)
+            paired = await anyio.to_thread.run_sync(lambda: connect_pairing.redeem_proof(
+                kind=str(data.get("kind", ""))[:10], proof=str(data.get("proof", ""))[:80],
+                nonce=str(data.get("nonce", ""))[:60], listener_fingerprint=listener,
+                name=str(data.get("name", "") or "Android")[:60], device_type=str(data.get("type", "phone")),
+                public_key=str(data.get("public_key", ""))[:400]))
+        else:
+            paired = await anyio.to_thread.run_sync(lambda: connect_pairing.redeem(
+                code=str(data.get("code", ""))[:12], secret=str(data.get("secret", ""))[:100],
+                name=str(data.get("name", "") or "Android")[:60], kind=str(data.get("type", "phone")),
+                public_key=str(data.get("public_key", ""))[:400]))
     except connect_pairing.PairingError as error:
         return JSONResponse({"error": str(error)}, status_code=error.status)
     srv.record_step("done", "Device paired")
@@ -226,6 +269,36 @@ async def app_identity(request):
     except (ValueError, LookupError) as error:
         return JSONResponse({"error": str(error)}, status_code=400)
     return JSONResponse({"ok": True, "identity": result})
+
+
+def net_generation(lan=None, vpn=None):
+    """A short fingerprint of how this PC can be reached on the network right now: the home-network listener (certificate,
+    port, addresses) and the private-VPN name. It changes when the PC's address or listener changes and stays the same across
+    a plain restart, so a paired phone that sees a different value re-learns its route at once instead of waiting for its
+    next scheduled sync. Told only to a paired device over its authenticated connection (connect-info, the events feed);
+    it is a hash, not the addresses."""
+    import hashlib
+
+    from jarvis_core import connect_lan, connect_vpn
+
+    lan = lan if lan is not None else connect_lan.status()
+    vpn = vpn if vpn is not None else connect_vpn.status()
+    usable = lan.get("running") and lan.get("fingerprint") and lan.get("addresses")
+    material = {"lan": [lan.get("fingerprint"), lan.get("port"), sorted(lan.get("addresses") or [])] if usable else None,
+                "vpn": [vpn.get("domain"), vpn.get("port")] if vpn.get("running") and vpn.get("domain") else None}
+    return hashlib.sha256(json.dumps(material, sort_keys=True).encode()).hexdigest()[:16]
+
+
+_NET_GEN = {"at": 0.0, "value": ""}
+
+
+def net_generation_cached(max_age=30.0):
+    """The feed asks every ~25 s per phone: reading the certificate and the address list that often is wasted, so the value
+    is reused for 30 s (connect-info always recomputes it and refreshes this)."""
+    now = time.monotonic()
+    if not _NET_GEN["value"] or now - _NET_GEN["at"] > max_age:
+        _NET_GEN.update(value=net_generation(), at=now)
+    return _NET_GEN["value"]
 
 
 async def app_connect_info(request):
@@ -254,6 +327,13 @@ async def app_connect_info(request):
         # Told to the paired phone over its authenticated connection, so it can keep its pairing when the owner
         # switches its PC address to this one (and back); never from a link or a QR code.
         reply["vpn"] = {"domain": vpn["domain"], "port": vpn["port"]}
+    from jarvis_core import phone_addresses
+
+    # Every address this PC can be reached at, with how to trust its certificate: lets the phone keep its pairing when the
+    # owner switches the PC address among them, and pin the home-network certificate. Same authenticated connection.
+    reply["addresses"] = await anyio.to_thread.run_sync(phone_addresses.known_for_phone)
+    reply["net_gen"] = net_generation(lan, vpn)  # the baseline the phone compares against (see net_generation)
+    _NET_GEN.update(value=reply["net_gen"], at=time.monotonic())
     return JSONResponse(reply)
 
 
@@ -283,6 +363,11 @@ async def app_events(request):
                                             limiter=web.long_poll_limiter())
     if not alerts:
         result["events"] = []
+    if who.device:  # a paired phone: a changed value tells it to re-learn its route now (net_generation)
+        try:
+            result["net_gen"] = await anyio.to_thread.run_sync(net_generation_cached)
+        except Exception:  # noqa: BLE001 - never breaks the feed
+            pass
     result["approvals"] = srv.claude_approvals() if alerts else []  # Claude/Codex requests waiting for a tap
     result["commands"] = ((device_commands.take(who.device) if commands else [])  # each kind's grant re-checked
                           + (connect_clipboard.take_pending(who.device) if clips else []))

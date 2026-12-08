@@ -6,13 +6,15 @@ listener: the addresses come from what already exists (Tailscale Serve, the home
 private-VPN listener in connect_vpn). A custom address is only a name the owner reaches the PC by (for example a name
 their own router or tunnel forwards); Iris does not serve on it, and the check says whether something Iris-like answers.
 
-What the Android app accepts (PcAddress.normalize / Jarvis.send): `https://host[:port]` only, a host name or a plain IPv4,
-trusted with the normal certificate store. So:
-- Tailscale (a real certificate): typed in the app, and the one place a phone pairs.
-- the private-VPN name (a real certificate): typed in the app AFTER pairing (the VPN listener refuses pairing on purpose).
-- the home-network address and a bare tunnel IP: have no certificate the app trusts, so they cannot be typed. The phone
-  reaches the home network by itself once paired (it pins the PC's certificate).
-Pairing itself is untouched: the code is made at this PC only, and is redeemed wherever the phone legitimately reaches it.
+What the Android app accepts (PcAddress.normalize): `https://host[:port]`, a host name or a plain IPv4, optional port. Which of
+them can PAIR, and how the phone trusts the certificate there (docs/security/PAIRING_ANY_ADDRESS.md):
+- "ca": a normal certificate (the Tailscale address, a custom name with a real certificate): the system store checks it.
+- "pinned": the home-network listener's self-signed certificate. The phone pins its fingerprint, which it gets from the QR
+  code shown here (out of band) or by comparing the check code on both screens, then pairs with a proof, never the bare code.
+- not at all: the private-VPN listener (it closes pairing on purpose; the app learns its name after pairing), a bare tunnel
+  address (the home-network listener only answers on networks Windows calls Private), the DuckDNS front door.
+The QR codes here carry the address and, for a pinned one, the certificate fingerprint. They never carry a secret: the 6-digit
+code (or the pairing QR code in My devices) is still made at this PC only.
 """
 import http.client
 import json
@@ -32,10 +34,10 @@ _OCTET = re.compile(r"(?:0|[1-9][0-9]{0,2})")
 
 PUBLIC_NAME_WARNING = ("A DuckDNS (public) name on its own is not the address to type into " + ASSISTANT_NAME + ": it only finds "
                        "your router. With the tunnel on, the phone reaches " + ASSISTANT_NAME + " at the in-tunnel address.")
-PAIRING_NOTE = ("Pair once, with the 6-digit code made at this PC. The phone pairs at the one address typed in the app, and that "
-                "address needs a normal certificate: today that is your Tailscale address. After pairing the app finds the "
-                "home network by itself, and the in-tunnel name can replace the typed address without pairing again. Any other "
-                "address change makes the app treat it as another PC and pair again.")
+PAIRING_NOTE = ("Pair once, with the 6-digit code made at this PC, at any address marked \"Pair here: yes\". Scan its QR code with "
+                "the app (the safest way: it carries this PC's certificate fingerprint), or type the address and compare the check "
+                "code the phone shows with the one here. After pairing the phone learns this PC's other addresses by itself, so "
+                "switching between them keeps the pairing; an address the PC never told it about is treated as another PC.")
 
 
 class AddressError(ValueError):
@@ -99,35 +101,53 @@ def _split(address):
     return host, int(port) if port else 443
 
 
-def _item(item_id, kind, label, address, entry, why, available=True, **extra):
-    """entry: "yes" (type it in the app) | "after_pairing" | "no"."""
+def _item(item_id, kind, label, address, entry, why, available=True, pair="no", mode="", fingerprint="", **extra):
+    """entry: "yes" (type it in the app) | "after_pairing" | "no". pair: whether the phone can PAIR at this address:
+    "yes" | "no" | "check" (a custom address: only the live Check can tell). mode: how the phone trusts the certificate:
+    "ca" (normal certificate) | "pinned" (the home listener's, by fingerprint)."""
+    from . import connect_pairing
+
+    here = pair if available and address else "no"
     return {"id": item_id, "kind": kind, "label": label, "address": address, "available": available,
-            "phone_entry": entry, "why": why, **extra}
+            "phone_entry": entry, "why": why, "pair_here": here,
+            "pair_mode": mode if here in ("yes", "check") else "", "fingerprint": fingerprint,
+            "check_code": connect_pairing.check_code(fingerprint) if fingerprint else "", **extra}
+
+
+def pair_link(item, pc=""):
+    """The QR text for one address: jarvis-connect://pair?v=2&a=<host:port>[&fp=<sha256>]&pc=<name>, with no secret."""
+    from . import connect_pairing
+
+    return connect_pairing.link(addresses=[item["address"]], fingerprint=item.get("fingerprint", ""), pc=pc)
 
 
 def candidates(qr=None):
-    """Every address, in the order a person would try them. `qr` (text -> SVG) adds a QR code to each usable one."""
+    """Every address, in the order a person would try them. `qr` (text -> SVG) adds a QR code to each one the phone can
+    pair at (it holds the address and the fingerprint, never a secret)."""
     from . import connect_lan, connect_vpn, remote_access, remote_alt
 
     out = []
     tailscale = remote_access.status()
     out.append(_item("tailscale", "tailscale", "Tailscale (recommended)", tailscale.get("address", ""), "yes",
-                     "Type this in the app and pair here. Only your own signed-in devices can reach it, never the internet.",
-                     bool(tailscale.get("address")), next=tailscale.get("next", [])[:1]))
+                     "Type this in the app (or scan the QR) and pair here. Only your own signed-in devices can reach it, never the internet.",
+                     bool(tailscale.get("address")), pair="yes", mode="ca", next=tailscale.get("next", [])[:1]))
     lan = connect_lan.status()
     if lan["running"] and lan["addresses"]:
         for ip in lan["addresses"]:
-            out.append(_item(f"lan:{ip}", "lan", "Home Wi-Fi (same network)", f"https://{ip}:{lan['port']}", "no",
-                             "For information: the app uses this by itself at home after pairing (it pins this PC's "
-                             "certificate). It can't be typed in, because the app only trusts addresses with a normal certificate."))
+            out.append(_item(f"lan:{ip}", "lan", "Home Wi-Fi (same network)", f"https://{ip}:{lan['port']}", "yes",
+                             "Pair here: scan the QR (it carries this PC's certificate fingerprint, so nothing in the middle can "
+                             "pose as the PC), or type the address and compare the check code on the phone with the one shown "
+                             "here. Only on a network Windows calls Private.", pair="yes", mode="pinned",
+                             fingerprint=lan["fingerprint"]))
     else:
         out.append(_item("lan", "lan", "Home Wi-Fi (same network)", "", "no",
-                         "Off. Turn on the local network connection in Privacy & network to use it at home after pairing.", False))
+                         "Off. Turn on the local network connection in Privacy & network to pair and use it at home.", False))
     vpn = connect_vpn.status()
     if vpn["running"] and vpn["address"]:
         out.append(_item("tunnel", "tunnel", "WireGuard tunnel (in-tunnel name)", vpn["address"], "after_pairing",
-                         "Pair over Tailscale first (pairing is closed on this route on purpose). Then, with the "
-                         "WireGuard tunnel on, change the app's PC address to this name."))
+                         "Pair here: no. Pairing is closed on this route on purpose (it only answers signed requests from paired "
+                         "phones). Pair at Tailscale or the home Wi-Fi first: the app then learns this name by itself, and "
+                         "you can switch to it without pairing again."))
     else:
         out.append(_item("tunnel", "tunnel", "WireGuard tunnel (in-tunnel name)", "", "after_pairing",
                          vpn.get("error") or "Not running. It needs the private-VPN listener: a second DuckDNS name that "
@@ -135,18 +155,56 @@ def candidates(qr=None):
     if remote_alt.server_conf_path().exists():
         pc_address, _ = remote_alt.tunnel_addresses()
         out.append(_item("tunnel-ip", "tunnel-ip", "Tunnel address (numbers)", f"https://{pc_address}", "no",
-                         "For information: a plain tunnel address has no certificate the app trusts, so it can't be typed "
-                         "in. Use the in-tunnel name above."))
+                         "Pair here: no. The home-network listener only answers on networks Windows calls Private, and the "
+                         "tunnel is not one of them. Pair elsewhere, then switch to the in-tunnel name above."))
     endpoint = remote_alt.endpoint_name()
     if endpoint:
         out.append(_item("endpoint", "endpoint", "Your DuckDNS name (the tunnel's front door)", f"https://{endpoint}", "no",
                          PUBLIC_NAME_WARNING))
     for address in custom_addresses():
         out.append(_item(f"custom:{address}", "custom", "Added by you", address, "yes",
-                         "Type this in the app only if it reaches " + ASSISTANT_NAME + " with a normal certificate (Check "
-                         "shows whether it does). The app pairs at the address you type; changing to another later means pairing again.", custom=True))
+                         "Press Check: it shows whether the phone can pair here (a normal certificate, or this PC's home-network "
+                         "certificate) and then gives the QR code.", pair="check", custom=True))
+    import platform
+
     for item in out:
-        item["qr_svg"] = qr(item["address"]) if qr and item["address"] and item["phone_entry"] != "no" else ""
+        item["qr_svg"] = qr(pair_link(item, platform.node()[:40])) if qr and item["pair_here"] == "yes" else ""
+    return out
+
+
+def known_for_phone():
+    """The addresses this PC tells a PAIRED phone about, over its authenticated connection (/app/connect-info): each with
+    how the phone trusts the certificate there ("ca" = normal certificate, "pinned" = this fingerprint) and whether pairing
+    works there. With these the phone can switch its PC address among them without losing the pairing, and pins the
+    home-network certificate for the home address. Never custom or front-door addresses."""
+    import time
+
+    now = time.monotonic()
+    if _told_cache["at"] and now - _told_cache["at"] < TOLD_CACHE_SECONDS:
+        return [dict(item) for item in _told_cache["items"]]
+    items = _known_for_phone()
+    _told_cache.update(at=now, items=items)
+    return [dict(item) for item in items]
+
+
+_told_cache = {"at": 0.0, "items": []}
+TOLD_CACHE_SECONDS = 20  # the phone asks connect-info as its liveness probe; each uncached answer runs two Tailscale CLI calls
+
+
+def _known_for_phone():
+    from . import connect_lan, connect_vpn, remote_access
+
+    out = []
+    tailscale = remote_access.status().get("address")
+    if tailscale:
+        out.append({"address": tailscale, "mode": "ca", "pair": True})
+    lan = connect_lan.status()
+    if lan.get("running") and lan.get("fingerprint"):
+        out.extend({"address": f"https://{ip}:{lan['port']}", "mode": "pinned", "pair": True,
+                    "fingerprint": lan["fingerprint"]} for ip in lan.get("addresses") or [])
+    vpn = connect_vpn.status()
+    if vpn.get("running") and vpn.get("address"):
+        out.append({"address": vpn["address"], "mode": "ca", "pair": False})
     return out
 
 
@@ -155,37 +213,47 @@ def view(qr=None):
 
 
 # ------------------------------------------------------------------------------------------------ the live check
-def fetch_health(host, port, pin="", timeout=4.0):
-    """Ask /api/v1/health at host:port over https. Returns "ok" or a short reason: dns, refused, timeout, cert, pin,
-    not_iris, other. With `pin` (the home listener's SHA-256) the certificate must be exactly that one instead of a
-    publicly trusted one."""
+def _probe(host, port, verify, timeout=4.0):
+    """One /api/v1/health request. verify=True checks the certificate against the system store and the name; False takes
+    any certificate and returns its SHA-256. Returns (outcome, fingerprint, body)."""
     context = ssl.create_default_context()
-    if pin:
+    if not verify:
         context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
     connection = http.client.HTTPSConnection(host, port, timeout=timeout, context=context)
+    fingerprint, body = "", {}
     try:
         connection.connect()
-        if pin:
+        if not verify:
             import hashlib
 
-            if hashlib.sha256(connection.sock.getpeercert(binary_form=True) or b"").hexdigest().upper() != pin.upper():
-                return "pin"
+            fingerprint = hashlib.sha256(connection.sock.getpeercert(binary_form=True) or b"").hexdigest().upper()
         connection.request("GET", "/api/v1/health")
         reply = connection.getresponse()
         body = json.loads(reply.read(2048) or b"{}")
     except ssl.SSLCertVerificationError:
-        return "cert"
+        return "cert", "", {}
     except ConnectionRefusedError:
-        return "refused"
+        return "refused", "", {}
     except socket.gaierror:
-        return "dns"
+        return "dns", "", {}
     except (TimeoutError, socket.timeout):
-        return "timeout"
+        return "timeout", fingerprint, {}
     except (OSError, ValueError, http.client.HTTPException):
-        return "other"
+        return "other", fingerprint, {}
     finally:
         connection.close()
-    return "ok" if reply.status == 200 and isinstance(body, dict) and body.get("ok") is True and "build" in body else "not_iris"
+    ok = reply.status == 200 and isinstance(body, dict) and body.get("ok") is True and "build" in body
+    return ("ok" if ok else "not_iris"), fingerprint, body if isinstance(body, dict) else {}
+
+
+def fetch_health(host, port, pin="", timeout=4.0):
+    """Ask /api/v1/health at host:port over https. Returns "ok" or a short reason: dns, refused, timeout, cert, pin,
+    not_iris, other. With `pin` (the home listener's SHA-256) the certificate must be exactly that one instead of a
+    publicly trusted one."""
+    outcome, fingerprint, _ = _probe(host, port, verify=not pin, timeout=timeout)
+    if pin and fingerprint and fingerprint != pin.upper() and outcome in ("ok", "not_iris"):
+        return "pin"
+    return outcome
 
 
 REASONS = {
@@ -201,34 +269,81 @@ REASONS = {
 }
 
 
-def check(item_id):
-    """{"id", "state": ok|warn|fail|unknown, "detail"} for one entry of the list, asked live from this PC. States what a
-    check from this PC cannot prove: the phone on another network may still fail, or succeed where this one failed."""
+def check(item_id, qr=None):
+    """{"id", "state": ok|warn|fail|unknown, "detail", "pair_here", "pair_mode", "fingerprint", "check_code", "qr_svg"} for
+    one entry of the list, asked live from this PC. States what a check from this PC cannot prove: the phone on another
+    network may still fail, or succeed where this one failed."""
     found = {item["id"]: item for item in candidates()}
     item = found.get(item_id)
     if not item:
         raise AddressError("That address isn't in the list.")
+    result = _check(item)
+    pair = result.pop("pair", None) or {"pair_here": item["pair_here"], "pair_mode": item["pair_mode"],
+                                         "fingerprint": item["fingerprint"]}
+    from . import connect_pairing
+    import platform
+
+    merged = {**item, **pair}
+    return {"id": item_id, **result, **pair,
+            "check_code": connect_pairing.check_code(pair["fingerprint"]) if pair["fingerprint"] else "",
+            "qr_svg": qr(pair_link(merged, platform.node()[:40])) if qr and pair["pair_here"] == "yes" else ""}
+
+
+def _check(item):
+    item_id = item["id"]
     if not item["address"]:
-        return {"id": item_id, "state": "unknown", "detail": "Nothing to check yet: " + item["why"]}
+        return {"state": "unknown", "detail": "Nothing to check yet: " + item["why"]}
     if item["kind"] == "endpoint":  # the router's front door: nothing of ours answers on it, so it is not probed
-        return {"id": item_id, "state": "unknown", "detail": PUBLIC_NAME_WARNING}
+        return {"state": "unknown", "detail": PUBLIC_NAME_WARNING}
     host, port = _split(item["address"])
-    pin = ""
+    if item["kind"] == "tunnel-ip":
+        outcome = "ok" if _tcp(host, port) else "refused"
+        return {"state": "ok" if outcome == "ok" else "fail",
+                "detail": ("The tunnel address answers on this PC." if outcome == "ok"
+                           else "Nothing listens on the tunnel address: the tunnel is off or the private-VPN listener isn't running.")}
     if item["kind"] == "lan":
         from . import connect_lan
 
-        pin = connect_lan.fingerprint()
-    if item["kind"] == "tunnel-ip":
-        outcome = "ok" if _tcp(host, port) else "refused"
-        return {"id": item_id, "state": "ok" if outcome == "ok" else "fail",
-                "detail": ("The tunnel address answers on this PC." if outcome == "ok"
-                           else "Nothing listens on the tunnel address: the tunnel is off or the private-VPN listener isn't running.")}
-    outcome = fetch_health(host, port, pin)
+        outcome = fetch_health(host, port, connect_lan.fingerprint())
+    elif item["kind"] == "custom":
+        return _check_custom(host, port)
+    else:
+        outcome = fetch_health(host, port)
     if outcome == "ok":
-        return {"id": item_id, "state": "ok", "detail": f"{ASSISTANT_NAME} answers at this address, from this PC. "
+        return {"state": "ok", "detail": f"{ASSISTANT_NAME} answers at this address, from this PC. "
                 "A phone on another network can still fail (router, firewall)."}
     kind, detail = REASONS[outcome]
-    return {"id": item_id, "state": kind, "detail": detail}
+    return {"state": kind, "detail": detail}
+
+
+def _check_custom(host, port):
+    """A custom address: a normal certificate (and the pairing flag on /api/v1/health), or this PC's own home-network
+    certificate (same fingerprint as the listener). Anything else cannot pair."""
+    from . import connect_lan
+
+    no = {"pair_here": "no", "pair_mode": "", "fingerprint": ""}
+    outcome, _, body = _probe(host, port, verify=True)
+    if outcome == "ok":
+        if body.get("pair") is False:
+            return {"state": "warn", "pair": no, "detail": f"{ASSISTANT_NAME} answers here with a normal certificate, but it is "
+                    "the private-VPN listener, which closes pairing on purpose. Pair elsewhere; the app learns this name afterwards."}
+        return {"state": "ok", "pair": {"pair_here": "yes", "pair_mode": "ca", "fingerprint": ""},
+                "detail": f"{ASSISTANT_NAME} answers at this address with a normal certificate: the phone can pair here. "
+                "A phone on another network can still fail (router, firewall)."}
+    if outcome != "cert":
+        kind, detail = REASONS[outcome]
+        return {"state": kind, "detail": detail, "pair": no}
+    own = connect_lan.fingerprint()
+    outcome, fingerprint, body = _probe(host, port, verify=False)
+    if outcome == "ok" and own and fingerprint == own and connect_lan.status()["running"]:
+        return {"state": "ok", "pair": {"pair_here": "yes", "pair_mode": "pinned", "fingerprint": own},
+                "detail": "This PC's home-network connection answers here with its own certificate: the phone can pair here, "
+                          "pinned to the fingerprint in the QR code (or compare the check code)."}
+    if outcome in ("ok", "not_iris"):
+        return {"state": "warn", "pair": no, "detail": "Something answers here, but not with this PC's certificate, so the "
+                "phone cannot pair here. (It may be another device, or something between the phone and the PC.)"}
+    kind, detail = REASONS[outcome]
+    return {"state": kind, "detail": detail, "pair": no}
 
 
 def _tcp(host, port, timeout=2.0):

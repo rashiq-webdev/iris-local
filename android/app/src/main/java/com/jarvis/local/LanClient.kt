@@ -53,6 +53,64 @@ object LanClient {
 
     private fun file(context: Context) = File(context.filesDir, FILE)
 
+    // --- pinned addresses (pairing at any address) ----------------------------------------------------------------
+    // An address whose certificate is not from a certificate authority (the home-network listener's own) is trusted ONLY by
+    // its fingerprint, which the phone learned out of band (the QR code, or the owner comparing check codes) or from the PC
+    // over the authenticated connection. Once an address has a pin, no request to it ever uses the system store again:
+    // a different certificate fails closed (Jarvis.PinMismatch), it never falls back. Kept in connect.json ("pins":
+    // {"192.168.1.20:8766": "<64 hex>"}) because the window and the service run in separate processes.
+    @Volatile private var pinsStamp = Pair(-1L, -1L)
+    @Volatile private var pinsCache: Map<String, String> = emptyMap()
+
+    /** "host:port" (lower case; port 443 when none) of an https/wss URL, or null for anything else. */
+    fun authorityOf(url: String): String? = try {
+        val uri = java.net.URI(url)
+        val host = uri.host?.lowercase()
+        if (host == null || uri.scheme !in listOf("https", "wss")) null else "$host:${if (uri.port == -1) 443 else uri.port}"
+    } catch (_: Exception) { null }
+
+    private fun isFingerprint(text: String) = text.length == 64 && text.all { it in "0123456789ABCDEFabcdef" }
+
+    /** The pins in a connect.json document: only well-formed authority / SHA-256 pairs. */
+    fun pinsFrom(data: JSONObject): Map<String, String> {
+        val pins = data.optJSONObject("pins") ?: return emptyMap()
+        return pins.keys().asSequence().mapNotNull { key ->
+            val value = pins.optString(key)
+            if (isFingerprint(value)) key.lowercase() to value.uppercase() else null
+        }.toMap()
+    }
+
+    /** The certificate fingerprint this URL's address is pinned to, or null (the system store applies). Cheap: re-reads the
+     *  file only when it changed. */
+    fun pinFor(url: String): String? {
+        val authority = authorityOf(url) ?: return null
+        val context = Jarvis.appContext ?: return null
+        val target = file(context)
+        val stamp = Pair(target.lastModified(), target.length())
+        if (stamp != pinsStamp) {
+            pinsCache = pinsFrom(state(context))
+            pinsStamp = stamp
+        }
+        return pinsCache[authority]
+    }
+
+    fun pins(context: Context): Map<String, String> = pinsFrom(state(context))
+
+    /** Forget one address's pin (an unpaired phone, after the owner chose to; a paired phone never does this by itself). */
+    fun clearPin(context: Context, authority: String) {
+        update(context) { data -> data.optJSONObject("pins")?.remove(authority.lowercase()) }
+    }
+
+    /** Pin an address to a fingerprint (only from: a scanned QR code, a pairing the owner confirmed, or the PC's own
+     *  connect-info over an authenticated connection). */
+    fun setPin(context: Context, authority: String, fingerprint: String) {
+        if (!isFingerprint(fingerprint)) return
+        update(context) { data ->
+            val pins = data.optJSONObject("pins") ?: JSONObject().also { data.put("pins", it) }
+            pins.put(authority.lowercase(), fingerprint.uppercase())
+        }
+    }
+
     fun state(context: Context): JSONObject = try {
         JSONObject(file(context).readText())
     } catch (_: Exception) { JSONObject() }
@@ -65,6 +123,7 @@ object LanClient {
         val temp = File(target.parentFile, "$FILE.tmp")
         temp.writeText(data.toString())
         temp.renameTo(target)
+        pinsStamp = Pair(-1L, -1L)
         load(context)
     }
 
@@ -88,7 +147,15 @@ object LanClient {
     /** The endpoint to probe (known, whatever its state). */
     fun known(): Endpoint? = endpoint
 
-    fun setVerified(ok: Boolean) { verified = ok }
+    /** A signed probe's result. A probe that worked also ends any earlier "down" mark: before, a failure seen a moment ago
+     *  (the Wi-Fi was still joining, a refused call) kept the home route off for minutes after the PC answered again. */
+    fun setVerified(ok: Boolean) {
+        verified = ok
+        if (ok) downUntil = 0L
+    }
+
+    /** Test seam: the saved endpoint without a context (the real one is read from connect.json by [load]). */
+    internal fun useEndpointForTest(value: Endpoint?) { endpoint = value; loadedAt = System.currentTimeMillis() }
 
     fun isVerified() = verified
 

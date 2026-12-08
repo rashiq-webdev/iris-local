@@ -29,6 +29,7 @@ PUBLIC = {
     ("GET", "/status"): "answers {authorized: false} to an anonymous caller",
     ("POST", "/hangup"): "returns {ok} and changes nothing",
     ("POST", "/connect/pair"): "pairing code is the credential (single use, rate limited)",
+    ("POST", "/connect/pair/begin"): "a one-time nonce for the pairing proof: only on the home-network listener, only while a pairing is open",
     ("GET", "/app/live"): "static Live page shell",
     ("GET", "/app/live.js"): "static Live page script",
     ("GET", "/app/login"): "device-key sign-in (needs a device key and signature to succeed)",
@@ -36,7 +37,7 @@ PUBLIC = {
     ("GET", "/app/outbox/{token}"): "the unguessable 10 minute token is the permission (design, phase 6 server finding 10)",
 }
 # Reached anonymously but refused with something other than 401/403 because the credential is in the request itself.
-ANON_STATUS = {("POST", "/connect/pair"): {400}, ("GET", "/app/outbox/{token}"): {404}, ("POST", "/app/register"): {400, 401, 403},
+ANON_STATUS = {("POST", "/connect/pair"): {400}, ("POST", "/connect/pair/begin"): {400}, ("GET", "/app/outbox/{token}"): {404}, ("POST", "/app/register"): {400, 401, 403},
                ("GET", "/app/login"): {400, 401, 403}}
 # Open WebSockets must not exist; every WebSocket route has to refuse an anonymous peer.
 BINARY_BODY_READERS = {"jarvis_server/phone_app.py", "jarvis_server/voice.py"}  # bounded audio / zip / relay bodies, each size-checked

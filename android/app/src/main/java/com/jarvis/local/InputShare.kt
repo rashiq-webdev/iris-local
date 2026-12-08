@@ -208,6 +208,7 @@ internal class InputShare(private val context: Context, private val running: () 
     }
 
     private fun openSocket(id: String, key: String) {
+        Jarvis.requireSystemTrust(Jarvis.base)
         val base = Jarvis.base.toHttpUrl()
         require(base.isHttps)
         val url = base.newBuilder().addPathSegments("api/v1/connect/input/ws")

@@ -6,6 +6,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from jarvis_core import app_devices, connect_identity, connect_lan, connect_pairing
 from tests.test_connect_lan import HOME, LanBase
+from tests.pairing_helpers import FP, lan_pair
 from tests.test_connect_pairing import new_key, sign
 
 
@@ -20,23 +21,31 @@ class PairingEdgeTests(LanBase):
         self.enterContext(mock.patch.object(connect_pairing, "_fails", []))
         self.enterContext(mock.patch.object(connect_identity, "_seen", {}))
 
+    def setUp(self):
+        super().setUp()
+        self.enterContext(mock.patch.object(connect_lan, "fingerprint", return_value=FP))
+
     def payload(self, **credential):
         return {"name": "Second phone", "public_key": new_key()[1], **credential}
+
+    def pair_on_lan(self, **credential):
+        """The phone's proof flow at the home-network listener (raw codes are refused there)."""
+        (kind, value), = credential.items()
+        return lan_pair(self.lan, value, new_key()[1], kind="code" if kind == "code" else "secret", name="Second phone")
 
     def test_code_expires_at_the_deadline(self):
         code = connect_pairing.start(now=NOW)["code"]
         with mock.patch.object(connect_pairing, "time") as clock:
             clock.time.return_value = NOW + connect_pairing.CODE_SECONDS
-            reply = self.lan.post("/connect/pair", json=self.payload(code=code))
+            reply = self.pair_on_lan(code=code)
         self.assertEqual(reply.status_code, 410, reply.text)
         self.assertEqual(len(app_devices.devices()), 1)
 
     def test_a_used_code_cannot_pair_another_phone(self):
         code = connect_pairing.start()["code"]
-        payload = self.payload(code=code)
-        paired = self.lan.post("/connect/pair", json=payload)
+        paired = self.pair_on_lan(code=code)
         self.assertEqual(paired.status_code, 200, paired.text)
-        replay = self.lan.post("/connect/pair", json=self.payload(code=code))
+        replay = self.pair_on_lan(code=code)
         self.assertEqual(replay.status_code, 410, replay.text)
         self.assertEqual(len(app_devices.devices()), 2)
 
@@ -50,10 +59,9 @@ class PairingEdgeTests(LanBase):
                                 headers={"Authorization": f"Bearer {session}"})
         self.assertEqual(started.status_code, 200, started.text)
         secret = parse_qs(urlsplit(started.json()["link"]).query)["s"][0]
-        payload = self.payload(secret=secret)
-        paired = self.lan.post("/connect/pair", json=payload)
+        paired = self.pair_on_lan(secret=secret)
         self.assertEqual(paired.status_code, 200, paired.text)
-        replay = self.lan.post("/connect/pair", json=self.payload(secret=secret))
+        replay = self.pair_on_lan(secret=secret)
         self.assertEqual(replay.status_code, 410, replay.text)
         self.assertEqual(len(app_devices.devices()), 2)
 

@@ -87,7 +87,7 @@ class TourData(unittest.TestCase):
         self.assertFalse(any(fnmatch.fnmatchcase("help/kb/tours.json", pattern) for pattern in export_public_repo.PRIVATE))
 
     def test_the_tours_file_is_not_read_as_an_article_file(self):
-        self.assertEqual(len(help_kb.load_kb()), 68)
+        self.assertEqual(len(help_kb.load_kb()), 69)
 
 
 class QuickCheckAndReport(SignedIn):

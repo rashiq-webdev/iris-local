@@ -86,3 +86,10 @@ State of what is merged (commit 6f2886f, then 7d992a6); each item points at its 
 | Supply chain tooling (licence audit, SBOM, checksums, privacy scan) | Merged; release privacy findings for the Tailscale address and a personal path fixed (2b15e02) | `docs/release/RELEASE_CANDIDATE_CHECKLIST.md`, `docs/release/LICENSE_AUDIT.md` |
 
 Still open: no real-phone measurement, no signed APK/AAB, the Windows installer is unsigned, no clean-install test on a VM.
+
+## 2026-12-07: pairing at any address (branch feat/pair-any-address, not merged, not installed)
+
+The phone can pair at the home Wi-Fi address (self-signed listener) and any custom address that answers with a normal certificate or this PC's own,
+not only at the Tailscale name. Design, threat model and residual risks: `docs/security/PAIRING_ANY_ADDRESS.md`. Evidence: unit tests only
+(`tests/test_connect_pairing_proof.py`, Android `PairAnyAddressTest`, `PairingTlsTest` on loopback TLS). Not tested on a real phone or against a
+real man in the middle. The typed-code path needs the owner to compare a check code; scanning the QR code avoids that.

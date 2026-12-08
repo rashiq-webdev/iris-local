@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 
 plugins {
@@ -27,6 +28,46 @@ abstract class SyncHelpKb : DefaultTask() {
         files.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
     }
 }
+// "Hey Iris" wake word TEST build (docs/branding/HEY_IRIS_STATUS.md: not cleared to ship). The model file is not in git.
+// `-PwakeTestModel=<path to hey_iris.onnx>` bundles it (after checking its SHA-256 and size) together with its licence
+// notice (src/wakeTest/assets) and shows Settings > Wake word test. Without the property no build contains the model.
+// HeyIrisModelTest keeps these numbers equal to HeyIrisModel.kt.
+val wakeTestModelPath: String? = (project.findProperty("wakeTestModel") as String?)?.trim()?.ifEmpty { null }
+abstract class SyncWakeTestModel : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val model: RegularFileProperty
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val notice: DirectoryProperty
+
+    @get:OutputDirectory
+    abstract val output: DirectoryProperty
+
+    @TaskAction
+    fun copyModel() {
+        val bytes = model.get().asFile.readBytes()
+        val sha = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02X".format(it) }
+        check(bytes.size == 7_406_175 && sha == "2592FCB2C16136B26E9ABCB64F8DB92A6A4B854AA2C334B94DA64FDAD34CC9B0") {
+            "wakeTestModel is not the Hey Iris model of HEY_IRIS_STATUS.md (size ${bytes.size}, sha256 $sha)"
+        }
+        val target = output.get().asFile.resolve("wakeword")
+        target.deleteRecursively()
+        target.mkdirs()
+        target.resolve("hey_iris.onnx").writeBytes(bytes)
+        notice.get().asFile.resolve("wakeword").listFiles()?.forEach { it.copyTo(target.resolve(it.name), overwrite = true) }
+    }
+}
+val syncWakeTestModel = wakeTestModelPath?.let { path ->
+    tasks.register<SyncWakeTestModel>("syncWakeTestModel") {
+        model.set(File(path))
+        notice.set(layout.projectDirectory.dir("src/wakeTest/assets"))
+        output.set(layout.buildDirectory.dir("generated/wakeTestAssets"))
+    }
+}
+tasks.withType<Test>().configureEach { wakeTestModelPath?.let { environment("JARVIS_WAKE_TEST_MODEL", it) } }
+
 val syncHelpKb = tasks.register<SyncHelpKb>("syncHelpKb") {
     source.set(rootProject.layout.projectDirectory.dir("../help/kb"))
     output.set(layout.buildDirectory.dir("generated/helpKbAssets"))
@@ -132,7 +173,10 @@ android {
 }
 
 androidComponents {
-    onVariants { variant -> variant.sources.assets?.addGeneratedSourceDirectory(syncHelpKb, SyncHelpKb::output) }
+    onVariants { variant ->
+        variant.sources.assets?.addGeneratedSourceDirectory(syncHelpKb, SyncHelpKb::output)
+        syncWakeTestModel?.let { variant.sources.assets?.addGeneratedSourceDirectory(it, SyncWakeTestModel::output) }
+    }
 }
 
 dependencies {

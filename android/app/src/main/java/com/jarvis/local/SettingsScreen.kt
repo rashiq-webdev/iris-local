@@ -66,6 +66,8 @@ internal fun SettingsScreen(
     var address by rememberSaveable { mutableStateOf("") }
     var addressError by rememberSaveable { mutableStateOf(false) }
     var showPairAgain by rememberSaveable { mutableStateOf(false) }
+    var confirmDrop by rememberSaveable { mutableStateOf<String?>(null) }
+    val addressContext = androidx.compose.ui.platform.LocalContext.current
 
     val sections = overview.sections()
     val renderRow: @Composable (PhoneOverview.Row) -> Unit = { row ->
@@ -201,6 +203,18 @@ internal fun SettingsScreen(
             )
         }
 
+        val wakeTestContext = androidx.compose.ui.platform.LocalContext.current
+        if (HeyIrisModel.present(wakeTestContext)) {  // only in a build made with the Hey Iris test model
+            SettingsGroup("Wake word test") {
+                SettingsActionRow(
+                    title = "Wake word test",
+                    detail = "Test only, not active. Measure \"Hey Iris\" with your own voice",
+                    action = "Open",
+                    onClick = { wakeTestContext.startActivity(android.content.Intent(wakeTestContext, WakeTestActivity::class.java)) },
+                )
+            }
+        }
+
         SettingsGroup(aboutSections.firstOrNull()?.title ?: "About") {
             SettingsItem(
                 title = Branding.MOBILE_APP,
@@ -236,11 +250,22 @@ internal fun SettingsScreen(
                     if (normalized == null) {
                         addressError = true
                     } else {
-                        showPairAgain = saveAddress(normalized)
                         editingAddress = false
+                        AddressChange.check(addressContext, normalized) { drops ->
+                            if (drops) confirmDrop = normalized else showPairAgain = saveAddress(normalized)
+                        }
                     }
                 }) { Text("Save") }
             },
+        )
+    }
+    confirmDrop?.let { target ->
+        AlertDialog(
+            onDismissRequest = { confirmDrop = null },
+            title = { Text("Another PC?") },
+            text = { Text(AddressChange.DROP_MESSAGE) },
+            dismissButton = { TextButton(onClick = { confirmDrop = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(onClick = { confirmDrop = null; showPairAgain = saveAddress(target) }) { Text("Switch and pair again") } },
         )
     }
     if (showPairAgain) {

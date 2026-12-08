@@ -11,12 +11,13 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "On the PC open My devices and choose Pair, then scan the QR code or type the six-digit code in the Android app.",
-          "body": "Pairing is started on the PC only, never while {product} is paused. It gives you a six-digit code and a QR code that work once and last 5 minutes. The phone makes its own key in its secure storage and the PC pins it. A new device starts with the usual phone abilities and you choose the rest. The phone must be able to reach the PC: through your own Tailscale network, through the same Wi-Fi if you turned on the local network route, or your own WireGuard (advanced, see the other ways to connect articles). The Android app needs Android 8 or later.",
+          "summary": "On the PC open My devices and choose Pair, then scan the QR code in the Android app, or type the PC's address and the six-digit code.",
+          "body": "Pairing is started on the PC only, never while {product} is paused. It gives you a six-digit code and a QR code that work once and last 5 minutes. The phone makes its own key in its secure storage and the PC pins it. A new device starts with the usual phone abilities and you choose the rest. You can pair at any address marked Pair here: yes in My devices, Phone addresses: your Tailscale address, or your home Wi-Fi address (turn on the local network route first). The easiest and safest way is the QR code: it carries the PC's address and its certificate fingerprint, so the phone knows it is talking to your own PC. If you type the address instead, the home Wi-Fi address uses the PC's own certificate, so the phone shows a check code to compare with the one the PC shows next to the six-digit code. Right after pairing the phone learns the PC's other addresses, so you can switch to the Tailscale or tunnel name later without pairing again. The Android app needs Android 8 or later.",
           "steps": [
             "On the PC open My devices and go to the Pair tab.",
             "Make sure the PC and phone can reach each other (see the network routes article).",
-            "In the Android app enter the PC address shown, then scan the QR code or type the six-digit code.",
+            "In the Android app scan the QR code, or enter the PC address from Phone addresses and then the six-digit code.",
+            "If the phone shows a check code, compare it with the one on the PC and tap They match only if it is exactly the same.",
             "Back on the PC, open the Devices tab and choose what the new device may do."
           ]
         },
@@ -31,11 +32,11 @@
           ]
         }
       },
-      "keywords": ["pair", "pairing", "connect phone", "qr code", "six digit code", "link phone", "add device", "android app"],
+      "keywords": ["add device", "android app", "check code", "connect phone", "fingerprint", "home wifi", "ip address", "lan address", "link phone", "pair", "pairing", "qr code", "six digit code"],
       "keywords_ta": ["இணை", "தொலைபேசி", "QR", "குறியீடு"],
       "related_questions": ["How do I connect my phone to my PC?", "How do I pair my phone?", "Where is the pairing code?"],
       "related": ["con.pairing-failed", "con.phone-cannot-connect", "con.network-routes", "con.device-permissions"],
-      "troubleshooting": [{"en": "If the code is rejected, it may have expired or been used. Start a new pairing on the PC."}],
+      "troubleshooting": [{"en": "If the code is rejected, it may have expired or been used. Start a new pairing on the PC."}, {"en": "If the check code differs, or the PC shows none, stop: something may be between the phone and the PC. Scan the QR code instead, or pair at the Tailscale address."}],
       "nav_actions": [
         {"action": "desktop.open_devices", "params": {"tab": "pair"}, "label": {"en": "Open Pair", "ta": "Pair-ஐத் திற"}},
         {"action": "android.open_tab", "params": {"tab": "devices"}, "label": {"en": "Open Devices (phone)", "ta": "Devices (தொலைபேசி)"}}
@@ -55,10 +56,11 @@
       "content": {
         "en": {
           "summary": "Check that the PC is on and {product} is running, that both devices are online, and that the pairing is still valid.",
-          "body": "A phone can only reach the PC while the PC is awake, {product} is running, and a private route exists between them (your own Tailscale network, the same Wi-Fi if the local route is on, or your own WireGuard). Tailscale must be installed and signed in on both devices; the app says so when it is missing on the PC. A refused connection means nothing is listening at that address. A revoked or expired pairing is a sign-in problem, not a network problem. On the one phone tested, the local-network page sometimes dropped to an offline page; if it repeats, reconnect and report it.",
+          "body": "A phone can only reach the PC while the PC is awake, {product} is running, and a private route exists between them (your own Tailscale network, the same Wi-Fi if the local route is on, or your own WireGuard). Tailscale must be installed and signed in on both devices; the app says so when it is missing on the PC. A refused connection means nothing is listening at that address. A revoked or expired pairing is a sign-in problem, not a network problem. The app re-checks its route by itself, with no pairing again: when the Wi-Fi changes, when you open the app, after a failed request, and when the PC says its address changed. It tries the home Wi-Fi first, then the address saved in Settings, then the PC's other addresses. The Home screen shows which one is in use (Home Wi-Fi, Tunnel, Tailscale or Offline) with a Retry now button. \"Not connected\" means the PC did not answer on any route: it is off or asleep, {product} is not running, the router isolates Wi-Fi devices from each other, or a VPN on the phone blocks local traffic. If the home Wi-Fi shows a certificate message, the PC's certificate is not the one this phone paired with and the app refuses it: leave that network and check My devices.",
           "steps": [
             "Check the PC is on, awake, and {product} is running.",
             "Check the phone has Wi-Fi or mobile data.",
+            "On the phone Home screen, tap Retry now and read the Connection line.",
             "If you use Tailscale, check it is signed in on both devices.",
             "Check the PC address in the phone app is the one shown on the PC.",
             "Open My devices on the PC and check the phone is still listed; pair again if it is not."
@@ -102,10 +104,11 @@
       "content": {
         "en": {
           "summary": "A pairing code works once and lasts 5 minutes. Start a new pairing on the PC and try the new code.",
-          "body": "Each pairing has one six-digit code and one QR secret. After five wrong tries that pairing is cancelled, and after many failures from anywhere all attempts pause for ten minutes, so the code cannot be guessed. Pairing can only be started on the PC, and not while {product} is paused. A 401 error afterwards from the PC means it no longer accepts that device's sign-in (for example it was revoked), which is a permission matter and not a network problem. A 401 from a cloud provider is different: it means that provider refused your API key.",
+          "body": "Each pairing has one six-digit code and one QR secret. After five wrong tries that pairing is cancelled, and after many failures from anywhere all attempts pause for ten minutes, so the code cannot be guessed. Pairing can only be started on the PC, and not while {product} is paused. At the home Wi-Fi address the phone never sends the code itself: it sends a proof tied to the PC's certificate, so a wrong certificate shows as a rejected code. If the phone says the certificate is not your PC's, it did not trust it and sent nothing: leave that network, scan the QR code, or pair at the Tailscale address. A 401 error afterwards from the PC means it no longer accepts that device's sign-in (for example it was revoked), which is a permission matter and not a network problem. A 401 from a cloud provider is different: it means that provider refused your API key.",
           "steps": [
             "On the PC open My devices, Pair, and start a new pairing.",
             "Enter the new code within 5 minutes, or scan the new QR code.",
+            "If the phone reports a different or unexpected certificate, do not continue: scan the QR code or use the Tailscale address.",
             "If {product} is paused, resume it first.",
             "If you see an unauthorised error on an already paired device, remove it in My devices and pair it again."
           ]
@@ -121,7 +124,7 @@
           ]
         }
       },
-      "keywords": ["pairing failed", "code rejected", "invalid code", "code expired", "wrong code", "unauthorized", "401", "cannot pair", "qr not working"],
+      "keywords": ["401", "cannot pair", "certificate", "certificate changed", "check code", "code expired", "code rejected", "fingerprint", "invalid code", "not your pc", "pairing failed", "qr not working", "unauthorized", "wrong code"],
       "keywords_ta": ["இணைப்பு தோல்வி", "குறியீடு", "காலாவதி"],
       "related_questions": ["Pairing failed", "Why is my pairing code not working?", "The code expired"],
       "related": ["con.pair-phone", "con.phone-cannot-connect", "con.device-permissions"],
@@ -370,13 +373,14 @@
       "difficulty": "standard",
       "content": {
         "en": {
-          "summary": "In My devices, Pair, Phone addresses lists every address with Copy, QR and Check. The app accepts only https host names or a plain IPv4 address with a normal certificate.",
-          "body": "My devices, Pair, Phone addresses lists every address the PC can be reached at, each with Copy, QR and Check. The phone app can take only https host names, or a plain IPv4 address, that have a normal certificate. Your Tailscale address works: type it into the app and pair there. The in-tunnel name of the private-VPN listener works after pairing. The home Wi-Fi address and a bare tunnel IP cannot be typed into the app, because they use a self-signed certificate or none; once paired, the phone uses the home network by itself. You can add your own custom https addresses to the list. Check asks the address from this PC, so it cannot prove what the phone sees from another network. Pairing always needs the six-digit code made at this PC.",
+          "summary": "My devices, Pair, Phone addresses lists every address with Pair here: yes or no, Copy, QR and Check. You can pair at the Tailscale address and at the home Wi-Fi address.",
+          "body": "My devices, Pair, Phone addresses lists every address the PC can be reached at, each with Pair here, Copy, QR and Check. Pair here: yes means the phone can pair at that address. The Tailscale address has a normal certificate. The home Wi-Fi address (for example 192.168.1.20:8766, with the local network route on) uses the PC's own certificate: its QR code carries the certificate fingerprint, so scanning it is safe; if you type it instead, the phone shows a check code to compare with the PC. A custom address you add shows Pair here only after you press Check, which tells whether it has a normal certificate or is this PC's own. The in-tunnel name of the private-VPN listener, a bare tunnel address and your public DuckDNS name show Pair here: no (pairing is closed there on purpose); pair elsewhere first and the phone learns the in-tunnel name by itself. The phone learns the PC's addresses right after pairing and every time it connects. If the tunnel name is not offered yet, close and reopen {product} on the phone once so it syncs. Check asks the address from this PC, so it cannot prove what the phone sees from another network. Pairing always needs the six-digit code made at this PC.",
           "steps": [
             "On the PC open My devices and go to the Pair tab.",
-            "Find Phone addresses and pick the address you want. Use Copy or QR to move it to the phone.",
-            "For first pairing, use the Tailscale address in the phone app, then enter the six-digit code made on the PC.",
-            "After pairing, the phone can also use the in-tunnel name or the home network on its own.",
+            "Find Phone addresses and pick an address marked Pair here: yes. Use Copy to type it, or QR to scan it with the app (the QR carries the fingerprint, never a code).",
+            "Start a pairing, then pair in the phone app: scan the pairing QR code, or enter the address and the six-digit code.",
+            "If the phone shows a check code, compare it with the one on the PC.",
+            "After pairing, the phone can switch among the PC's own addresses (Tailscale, home Wi-Fi, tunnel name) without pairing again.",
             "Press Check to test an address from the PC."
           ]
         }
@@ -392,11 +396,19 @@
         "vpn",
         "address",
         "ip",
-        "qr"
+        "qr",
+        "pair here",
+        "check code",
+        "fingerprint",
+        "home wifi",
+        "lan",
+        "192.168",
+        "close and reopen",
+        "tunnel name"
       ],
       "related_questions": [
         "Which address do I type into the phone app?",
-        "Why can't I type my Wi-Fi address?",
+        "Can I pair at my home Wi-Fi address?",
         "What does Check do?"
       ],
       "related": [
@@ -407,7 +419,10 @@
       ],
       "troubleshooting": [
         {
-          "en": "If the app rejects an address, it is probably a bare IP without a normal certificate. Use the Tailscale address to pair."
+          "en": "If the app says an address is not your PC's certificate, it did not trust it: use the QR code or the Tailscale address."
+        },
+        {
+          "en": "If the app says switching address will pair again, the PC has not told it that address yet: cancel, make sure the PC is reachable, and try again, or close and reopen the app once."
         },
         {
           "en": "A passing Check only means this PC can reach the address; test from the phone on its own network too."

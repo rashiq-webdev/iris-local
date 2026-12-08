@@ -98,9 +98,10 @@ it("shows the diagnostics with words, fix hints and what can't be verified", asy
 const LIST: PhoneAddresses = {
   notes: ["A DuckDNS (public) name on its own is not the address to type."],
   addresses: [
-    { id: "tailscale", kind: "tailscale", label: "Tailscale (recommended)", address: "https://pc.example-tailnet.ts.net", available: true, phone_entry: "yes", why: "Type this in the app.", qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>" },
-    { id: "lan:192.168.1.20", kind: "lan", label: "Home Wi-Fi (same network)", address: "https://192.168.1.20:8766", available: true, phone_entry: "no", why: "Used by itself after pairing.", qr_svg: "" },
-    { id: "custom:https://a.example.net", kind: "custom", label: "Added by you", address: "https://a.example.net", available: true, phone_entry: "yes", why: "", qr_svg: "", custom: true },
+    { id: "tailscale", kind: "tailscale", label: "Tailscale (recommended)", address: "https://pc.example-tailnet.ts.net", available: true, phone_entry: "yes", pair_here: "yes", pair_mode: "ca", fingerprint: "", check_code: "", why: "Type this in the app.", qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>" },
+    { id: "lan:192.168.1.20", kind: "lan", label: "Home Wi-Fi (same network)", address: "https://192.168.1.20:8766", available: true, phone_entry: "yes", pair_here: "yes", pair_mode: "pinned", fingerprint: "AB".repeat(32), check_code: "ABAB-ABAB-ABAB-ABAB-ABAB", why: "Scan the QR.", qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>" },
+    { id: "tunnel", kind: "tunnel", label: "WireGuard tunnel (in-tunnel name)", address: "https://app.duckdns.org", available: true, phone_entry: "after_pairing", pair_here: "no", pair_mode: "", fingerprint: "", check_code: "", why: "Pairing is closed here on purpose.", qr_svg: "" },
+    { id: "custom:https://a.example.net", kind: "custom", label: "Added by you", address: "https://a.example.net", available: true, phone_entry: "yes", pair_here: "check", pair_mode: "", fingerprint: "", check_code: "", why: "", qr_svg: "", custom: true },
   ],
 };
 
@@ -109,7 +110,29 @@ it("lists every address with Copy, QR only where the phone can use it, and a liv
   render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress } as unknown as JarvisClient} />);
   expect(await screen.findByLabelText("Tailscale (recommended) address")).toBeTruthy();
   expect(screen.getByLabelText("Home Wi-Fi (same network) address").textContent).toBe("https://192.168.1.20:8766");
-  expect(screen.getAllByRole("button", { name: "QR" })).toHaveLength(1);     // only the entry the phone can use has a QR
+  expect(screen.getAllByRole("button", { name: "QR" })).toHaveLength(2);     // only the entries the phone can pair at have a QR
+});
+
+it("says per address whether the phone can pair there, how it trusts the certificate, and the check code", async () => {
+  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST } as unknown as JarvisClient} />);
+  await screen.findByLabelText("Tailscale (recommended) address");
+  expect(screen.getAllByText("Pair here: yes")).toHaveLength(2);
+  expect(screen.getByText("Pair here: no")).toBeTruthy();                     // the tunnel name: pairing is closed on purpose
+  expect(screen.getByText("Pair here: press Check")).toBeTruthy();            // a custom address only learns it from Check
+  expect(screen.getByText(/this PC's own certificate, pinned by its fingerprint/)).toBeTruthy();
+  expect(screen.getByText("ABAB-ABAB-ABAB-ABAB-ABAB")).toBeTruthy();
+});
+
+it("a custom address gets its Pair here answer and QR from Check", async () => {
+  const checkPhoneAddress = vi.fn(async (id: string) => ({ id, state: "ok" as const, detail: "Iris answers here with this PC's own certificate.",
+    pair_here: "yes" as const, pair_mode: "pinned" as const, fingerprint: "CD".repeat(32), check_code: "CDCD-CDCD-CDCD-CDCD-CDCD", qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>" }));
+  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress } as unknown as JarvisClient} />);
+  await screen.findByLabelText("Tailscale (recommended) address");
+  expect(screen.getAllByRole("button", { name: "QR" })).toHaveLength(2);
+  fireEvent.click(screen.getAllByRole("button", { name: "Check" })[3]);
+  expect(await screen.findByText("CDCD-CDCD-CDCD-CDCD-CDCD")).toBeTruthy();
+  expect(screen.getAllByText("Pair here: yes")).toHaveLength(3);
+  expect(screen.getAllByRole("button", { name: "QR" })).toHaveLength(3);
 });
 
 it("checks one address and adds and removes custom ones", async () => {

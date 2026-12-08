@@ -2,7 +2,7 @@
  "android/app/src/main/java/com/jarvis/local/AiModel.kt": 1,
  "android/app/src/main/java/com/jarvis/local/Jarvis.kt": 1,
  "android/app/src/main/java/com/jarvis/local/JarvisService.kt": 1,
- "android/app/src/main/java/com/jarvis/local/MainActivity.kt": 4,
+ "android/app/src/main/java/com/jarvis/local/MainActivity.kt": 3,
  "android/app/src/main/java/com/jarvis/local/WakeTraining.kt": 1,
  "dashboard.py": 1,
  "desktop/src-tauri/installer-hooks.nsh": 10,

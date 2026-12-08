@@ -71,7 +71,7 @@ class PcClient(private val key: () -> String?, private val http: Http = Http.DEF
     data class Alert(val id: Int, val title: String, val body: String)
 
     data class Feed(val alerts: List<Alert>, val approvals: List<JSONObject>, val latest: Long, val revoked: Boolean = false,
-                    val commands: List<JSONObject> = emptyList()) {
+                    val commands: List<JSONObject> = emptyList(), val netGen: String = "") {
         companion object { val REVOKED = Feed(emptyList(), emptyList(), -1, revoked = true) }
     }
 
@@ -108,7 +108,8 @@ class PcClient(private val key: () -> String?, private val http: Http = Http.DEF
             val approvals = result.optJSONArray("approvals") ?: JSONArray()
             val commands = result.optJSONArray("commands") ?: JSONArray()  // for this phone only (Connect C6)
             return Feed(alerts, (0 until approvals.length()).map { approvals.getJSONObject(it) },
-                result.optLong("latest", since), commands = (0 until commands.length()).map { commands.getJSONObject(it) })
+                result.optLong("latest", since), commands = (0 until commands.length()).map { commands.getJSONObject(it) },
+                netGen = result.optString("net_gen"))
         }
     }
 }

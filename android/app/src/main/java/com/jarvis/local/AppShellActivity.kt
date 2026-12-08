@@ -71,6 +71,26 @@ class AppShellActivity : ComponentActivity() {
     private val handler = Handler(android.os.Looper.getMainLooper())
     @Volatile private var pollGeneration = 0
     private var home by mutableStateOf<HomeState>(HomeState.Loading)
+    private var route by mutableStateOf<RoutePlan.Status?>(null)
+
+    /** Which way this phone reaches the PC now, for the Home line (Home Wi-Fi / Tunnel / Tailscale / Offline). */
+    private fun readRoute(): RoutePlan.Status {
+        val offline = try {
+            val manager = getSystemService(android.net.ConnectivityManager::class.java)
+            manager?.getNetworkCapabilities(manager.activeNetwork) == null
+        } catch (_: Exception) { false }
+        val (kind, at) = RouteMemory.saved(this)
+        return RoutePlan.describe(Jarvis.deviceKey(this) != null, kind, if (offline) RoutePlan.OFFLINE else "online",
+            System.currentTimeMillis() - at)
+    }
+
+    /** "Retry now": re-learn the route (connect-info, home Wi-Fi probe, discovery) and refresh both lines. */
+    private fun retryRoute() {
+        SelfHeal.request(this, "retry now", force = true)
+        refreshStatus()
+        handler.postDelayed({ route = readRoute() }, 4_000)
+        handler.postDelayed({ route = readRoute() }, 12_000)
+    }
     private var ai by mutableStateOf(AiState())
     private var devices by mutableStateOf(DevicesState(emptyList(), emptyList()))
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
@@ -144,6 +164,8 @@ class AppShellActivity : ComponentActivity() {
                                 onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
                                 onRefresh = ::refreshStatus,
                                 modifier = modifier,
+                                route = route,
+                                onRetryRoute = ::retryRoute,
                             )
                             Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline,
                                 onOpenHub = { startActivity(Intent(this, AiHubActivity::class.java)) })
@@ -198,6 +220,9 @@ class AppShellActivity : ComponentActivity() {
         // The orb and live updates live in JarvisService: start it when the app opens and the Companion is on, from any intent.
         if (com.jarvis.local.companion.ui.ServiceStartPolicy.shouldStart(intent.action == Intent.ACTION_MAIN, companionOrbOn(), companionUpdatesOn())) startPairedListener()
         overview.value = readOverview()
+        SelfHeal.watchNetwork(this)
+        SelfHeal.request(this, "app opened")
+        route = readRoute()
         statusPoll.run()
         tasksPoll.run()
     }
@@ -274,6 +299,7 @@ class AppShellActivity : ComponentActivity() {
         }
         status = json?.takeUnless { it.has("error") }
         devices = readDevices()
+        route = readRoute()
         refreshActivity()
         return home is HomeState.Ready
     }

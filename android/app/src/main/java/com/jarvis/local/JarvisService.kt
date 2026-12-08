@@ -717,6 +717,8 @@ class JarvisService : Service() {
             // home address stops answering, look for the PC on the Wi-Fi (checked every minute, at most every 5).
             Jarvis.appContext = applicationContext
             LanClient.load(this)
+            SelfHeal.watchNetwork(this)                 // re-check the route when the Wi-Fi or a VPN comes or goes
+            SelfHeal.request(this, "service started")  // and now: the saved route may have gone stale while stopped
             try { Calls.watchState(this) } catch (_: Exception) { }  // C10: ringing/in call/idle to the PC (switch on)
             work("jarvis-connect") {
                 var lastSync = 0L
@@ -1398,6 +1400,7 @@ class JarvisService : Service() {
             try {
                 val feed = pc.events(since) ?: throw IllegalStateException("no feed")
                 val received = SystemClock.elapsedRealtime()
+                SelfHeal.noteGeneration(this, feed.netGen)  // the PC says its address or listener changed: re-learn now
                 if (feed.revoked) { com.jarvis.local.companion.ui.CompanionSignalHub.shared.setPaired(false); endFeedInput(); Thread.sleep(30_000); continue }
                 for (command in feed.commands) {
                     if (command.optString("type") == "input") {

@@ -146,5 +146,73 @@ class RouteTests(IsolatedState):
         self.assertNotIn('"move_by"', audit)
 
 
+class FailureVisibilityTests(IsolatedState):
+    """Owner's phone, 2026-12-08: Enter reached the PC but no typed text, and nothing said why (a refused or failed input
+    left no trace on the PC and no message in full screen)."""
+
+    def _desk(self):
+        from starlette.testclient import TestClient
+
+        import voice_call_server as server
+
+        token_file = self.root / "local-hud-token"
+        token_file.write_text("t0ken", encoding="utf-8")
+        for patch in (mock.patch.object(server, "LOCAL_TOKEN", token_file),
+                      mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")),
+                      mock.patch.object(server, "pc_locked", return_value=False)):
+            patch.start()
+            self.addCleanup(patch.stop)
+        desk = TestClient(server.build_app(), client=("127.0.0.1", 50123))
+        return desk, {"Authorization": "Bearer " + desk.post("/api/v1/session", json={"token": "t0ken"}).json()["session"]}
+
+    def test_a_busy_screen_is_logged_without_the_typed_text(self):
+        from jarvis_core import state
+        from jarvis_core.screen_lock import ScreenBusy
+
+        desk, auth = self._desk()
+        with mock.patch.object(remote_screen, "do_input", side_effect=ScreenBusy("busy")),              mock.patch("jarvis_core.sessions.delegate", return_value=False):
+            reply = desk.post("/screen/input", json={"action": "type", "text": "secret words"}, headers=auth)
+        if reply.status_code == 404:
+            self.skipTest("/screen/input isn't routed for desktop sessions")
+        self.assertEqual(reply.status_code, 409)
+        audit = state.AUDIT.read_text(encoding="utf-8")
+        self.assertIn("remote_control", audit)
+        self.assertIn("refused", audit)
+        self.assertIn("409", audit)
+        self.assertNotIn("secret words", audit)
+
+    def test_failed_pointer_moves_are_not_logged(self):
+        from jarvis_core import state
+        from jarvis_core.screen_lock import ScreenBusy
+
+        desk, auth = self._desk()
+        with mock.patch.object(remote_screen, "do_input", side_effect=ScreenBusy("busy")),              mock.patch("jarvis_core.sessions.delegate", return_value=False):
+            reply = desk.post("/screen/input", json={"action": "move_by", "dx": 0.01, "dy": 0}, headers=auth)
+        if reply.status_code == 404:
+            self.skipTest("/screen/input isn't routed for desktop sessions")
+        audit = state.AUDIT.read_text(encoding="utf-8") if state.AUDIT.exists() else ""
+        self.assertNotIn("refused", audit)
+
+
+class PageInputFeedbackTests(unittest.TestCase):
+    page = (Path(__file__).resolve().parent.parent / "voice_call.html").read_text(encoding="utf-8")
+
+    def test_control_errors_show_inside_the_full_screen_view(self):
+        self.assertIn('id="controlNotice"', self.page)
+        notice = self.page.index('id="controlNotice"')
+        self.assertGreater(notice, self.page.index('id="screenWrap"'))
+        self.assertLess(notice, self.page.index('id="zoomBar"'))
+        self.assertIn("function controlNotice(", self.page)
+
+    def test_enter_is_only_pressed_when_the_typing_landed(self):
+        line = next(l for l in self.page.splitlines() if 'remote({ action: "type", text: value })' in l and "enter" in l)
+        self.assertIn(".then((ok) => ok && remote(", line)
+
+    def test_the_decoder_is_watched_after_the_first_picture(self):
+        self.assertIn("VIDEO_STALL_MS", self.page)
+        self.assertIn("videoStall = setInterval(", self.page)
+        self.assertIn("clearInterval(videoStall)", self.page)
+
+
 if __name__ == "__main__":
     unittest.main()

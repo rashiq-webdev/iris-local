@@ -20,6 +20,47 @@ object Jarvis {
 
     fun prefs(context: Context): SharedPreferences = context.getSharedPreferences("jarvis", Context.MODE_PRIVATE)
 
+    /** The addresses this PC told the phone about over its authenticated connection, plus the one the phone paired at. */
+    internal fun knownAddresses(saved: org.json.JSONObject): Set<String> {
+        val out = linkedSetOf<String>()
+        saved.optString("paired_at").takeIf { it.isNotEmpty() }?.let(out::add)
+        saved.optJSONArray("known")?.let { array -> for (i in 0 until array.length()) array.optString(i).takeIf { it.isNotEmpty() }?.let(out::add) }
+        return out
+    }
+
+    /** Whether the phone keeps its pairing in changing the PC address from `old` to `new`: the same PC under another of
+     *  its own addresses (told over the authenticated connection: the VPN name, the Tailscale name, the home address). */
+    internal fun keepsPairing(context: Context, old: String, new: String): Boolean {
+        val saved = LanClient.state(context)
+        return old.isNotEmpty() && (PcAddress.keepsPairing(old, new, saved.optString("vpn_base"), saved.optString("vpn_from")) ||
+            PcAddress.keepsPairingKnown(old, new, knownAddresses(saved)))
+    }
+
+    /** True when saving this address would drop the pairing (the owner is warned first, after a quick connect-info sync). */
+    fun wouldDropPairing(context: Context, url: String): Boolean {
+        val address = PcAddress.normalize(url) ?: return false
+        appContext = context.applicationContext
+        return deviceKey(context) != null && address != base && !keepsPairing(context, base, address)
+    }
+
+    /** Drop everything that belonged to the old PC (the key, its home endpoint, pinned certificates, learned addresses). */
+    private fun forgetPc(context: Context) {
+        saveDeviceKey(context, null)
+        LanClient.update(context) { lan ->
+            listOf("lan_host", "lan_port", "lan_fp", "identity", "vpn_base", "vpn_from", "known", "paired_at", "pins", "net_gen", "lan_candidates").forEach(lan::remove)
+        }
+        RouteMemory.forget(context)
+        LanClient.setVerified(false)
+    }
+
+    private fun clearWebCookies() {
+        // WebView has no origin-scoped deletion API that covers every cookie path and domain.
+        val cookies = CookieManager.getInstance()
+        @Suppress("DEPRECATION")
+        cookies.removeAllCookie()
+        cookies.flush()
+    }
+
     @Synchronized
     fun setAddress(context: Context, url: String): Boolean {
         val address = requireNotNull(PcAddress.normalize(url))
@@ -27,32 +68,52 @@ object Jarvis {
         val oldBase = base
         val pairingDropped = if (address != oldBase) {
             val wasPaired = deviceKey(context) != null
-            val saved = LanClient.state(context)
-            // The same PC under its VPN name (told to this phone by the PC itself) keeps the pairing and the
-            // home-network endpoint; any other address is another PC.
-            val samePc = oldBase.isNotEmpty() &&
-                PcAddress.keepsPairing(oldBase, address, saved.optString("vpn_base"), saved.optString("vpn_from"))
-            if (!samePc) {
-                saveDeviceKey(context, null)
-                // The home-network endpoint belonged to the old PC: forget it, so nothing goes there either.
-                LanClient.update(context) { lan ->
-                    listOf("lan_host", "lan_port", "lan_fp", "identity", "vpn_base", "vpn_from").forEach(lan::remove)
-                }
-                LanClient.setVerified(false)
-            }
-            if (oldBase.isNotEmpty()) {
-                // WebView has no origin-scoped deletion API that covers every cookie path and domain.
-                val cookies = CookieManager.getInstance()
-                @Suppress("DEPRECATION")
-                cookies.removeAllCookie()
-                cookies.flush()
-            }
+            // The same PC under another of its own addresses (told to this phone by the PC itself) keeps the pairing and
+            // the home-network endpoint; any other address is another PC.
+            val samePc = keepsPairing(context, oldBase, address)
+            if (!samePc) forgetPc(context)
+            if (oldBase.isNotEmpty()) clearWebCookies()
             wasPaired && !samePc
         } else {
             false
         }
         prefs(context).edit().putString(PC_ADDRESS, address).apply()
         return pairingDropped
+    }
+
+    /**
+     * A pairing just succeeded at `address` (and `startBase` was the app's address when it began): save its key, make it the
+     * app's address and remember how this phone trusts it (a certificate pin) in one step, so an address change cannot slip
+     * in between. False (nothing saved) when the address changed meanwhile.
+     */
+    @Synchronized
+    internal fun adoptPairing(context: Context, startBase: String, address: String, key: String, pin: String?): Boolean {
+        appContext = context.applicationContext
+        if (base != startBase) return false
+        if (address != startBase) {  // pairing at an address other than the current one (a scanned QR code): a new PC for this phone
+            forgetPc(context)
+            clearWebCookies()
+            prefs(context).edit().putString(PC_ADDRESS, address).apply()
+        }
+        saveDeviceKey(context, key)
+        LanClient.update(context) { data ->
+            data.put("identity", "pinned").put("paired_at", address)
+            data.put("known", org.json.JSONArray().put(address))
+            data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")  // a new PC: ask it (connect-info)
+            if (pin != null) {
+                val authority = LanClient.authorityOf(address)
+                if (authority != null) {
+                    val pins = data.optJSONObject("pins") ?: org.json.JSONObject().also { data.put("pins", it) }
+                    pins.put(authority, pin.uppercase())
+                    // A home-network address IS the home endpoint: calls use it directly (PairLink.privateIpv4 literals only).
+                    val (host, port) = PcAddress.hostAndPort(address) ?: ("" to 0)
+                    if (PairLink.privateIpv4(host) && port in 1024..65535) {
+                        data.put("lan_host", host).put("lan_port", port).put("lan_fp", pin.uppercase())
+                    }
+                }
+            }
+        }
+        return true
     }
 
     /**
@@ -117,21 +178,41 @@ object Jarvis {
         cookie: String? = null,
         timeoutMs: Int = 30_000,
         binary: Boolean = false,  // the body is bytes (a picture): Reply.bytes, not Reply.body
+        alternates: Boolean = true,  // may fall back to the PC's other known addresses (RoutePlan) when the saved one fails
     ): Reply {
         val target = captureCallTarget(deviceKey, cookie)
         val lan = target.lan
         if (lan != null) {
             try {
                 val reply = send(lan.base + path, method, body, contentType, target.key, null, timeoutMs, lan, path, binary = binary)
-                if (!reply.lanRefused) return reply
+                if (!reply.lanRefused) { RouteMemory.worked(appContext, RoutePlan.HOME, lan.base); return reply }
                 LanClient.markDown(10 * 60_000L)  // the PC's guard said no (nothing ran): Tailscale for now
             } catch (error: java.io.IOException) {
                 LanClient.markDown()               // not on the home Wi-Fi, or the PC's connection is off
+                SelfHeal.noteFailure(appContext)   // re-check the route soon (debounced), not in this call
                 // Retry over Tailscale only when nothing reached the PC (or it only read): never run a POST twice.
                 if (error !is LanUnreachable && method != "GET") throw error
             }
         }
-        return send(target.pc + path, method, body, contentType, target.key, cookie, timeoutMs, null, path, binary = binary)
+        // Then the saved address, then the PC's other addresses (told over the authenticated connection): a call is only
+        // given up on when every route failed. A pinned address stays pinned on every try (send), so this never trusts
+        // more; a certificate mismatch stops the walk (PinMismatch is not "unreachable").
+        val context = appContext
+        val plan = RoutePlan.planFor(target.pc, target.key, cookie, context?.let { LanClient.state(it) }, alternates,
+            RouteMemory.url, RouteMemory.at, System.currentTimeMillis())
+        try {
+            return RoutePlan.walk(plan, method) { address ->
+                val reply = send(address + path, method, body, contentType, target.key, cookie, timeoutMs, null, path, binary = binary,
+                    connectMs = if (address == target.pc) null else RoutePlan.ALTERNATE_CONNECT_MS)
+                RouteMemory.worked(context, RoutePlan.kindOf(address), address)
+                reply
+            }
+        } catch (error: PinMismatch) {
+            throw error
+        } catch (error: java.io.IOException) {
+            SelfHeal.noteFailure(context)  // every route failed: re-check soon (debounced), not in this call
+            throw error
+        }
     }
 
     /**
@@ -145,28 +226,53 @@ object Jarvis {
     /** The home-network connection didn't open (nothing was sent). */
     class LanUnreachable(cause: Exception) : java.io.IOException(cause)
 
+    /** For code that uses the system certificate store (OkHttp, DownloadManager, the web window): never at an address this phone
+     *  pinned to its own certificate, where a certificate authority's certificate must not be accepted. Throws a clear message. */
+    fun requireSystemTrust(url: String) {
+        if (LanClient.pinFor(url) != null) throw java.io.IOException(
+            "This feature can't use the PC's home-network address, which is trusted by its own certificate. Switch the PC address to the Tailscale one in Settings.")
+    }
+
+    /** An address this phone pinned answered with a DIFFERENT certificate. Never trusted, never falls back to the system
+     *  store: either the PC's certificate was replaced, or something is between the phone and the PC. */
+    class PinMismatch(val authority: String) : java.io.IOException(
+        "The certificate at $authority isn't the one this phone paired with. It was not trusted. If you did not reinstall " +
+            "or reset the PC's connection, someone on this network may be pretending to be your PC: leave this network.")
+
+    internal fun causedByPin(error: Throwable): Boolean =
+        generateSequence(error) { it.cause }.take(8).any { it is java.security.cert.CertificateException && it.message == "not the paired PC" }
+
     internal fun send(url: String, method: String, body: ByteArray?, contentType: String, deviceKey: String?,
                      cookie: String?, timeoutMs: Int, lan: LanClient.Endpoint?, path: String,
-                     followRedirects: Boolean = deviceKey == null, binary: Boolean = false): Reply {
+                     followRedirects: Boolean = deviceKey == null, binary: Boolean = false,
+                     pin: String? = null, connectMs: Int? = null): Reply {
         val connection = URL(url).openConnection() as HttpURLConnection
+        // An address with a pinned certificate (pairing at any address) is trusted by that certificate ONLY: the system
+        // store is never consulted for it, so there is nothing to fall back to. `pin` is the one a pairing in progress
+        // is bound to; otherwise it is the pin saved for this address.
+        val pinned = if (connection is javax.net.ssl.HttpsURLConnection) lan?.fingerprint ?: pin ?: LanClient.pinFor(url) else null
         try {
             if (!followRedirects) connection.instanceFollowRedirects = false
-            if (lan != null && connection is javax.net.ssl.HttpsURLConnection) {
-                connection.sslSocketFactory = LanClient.pinnedFactory(lan.fingerprint)
+            if (pinned != null && connection is javax.net.ssl.HttpsURLConnection) {
+                connection.sslSocketFactory = LanClient.pinnedFactory(pinned)
                 connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }  // the pin decides
+            }
+            if (lan != null) {
                 val signature = try { DeviceIdentity.signRequest(method, path) } catch (error: Exception) {
                     throw LanUnreachable(error)  // no Keystore key: nothing was sent, use Tailscale
                 }
                 connection.setRequestProperty("X-Jarvis-Sig", signature)
             }
-            if (lan == null && deviceKey != null) {  // the VPN: every device request is signed (see vpnSignature)
-                val signature = try { vpnSignature(url, method, path) } catch (error: Exception) {
+            if (lan == null && deviceKey != null) {  // the VPN, and a pinned home address: every device request is signed
+                val signature = try {
+                    if (pinned != null) DeviceIdentity.signRequest(method, path) else vpnSignature(url, method, path)
+                } catch (error: Exception) {
                     throw java.io.IOException("This phone's security key isn't available", error)
                 }
                 if (signature != null) connection.setRequestProperty("X-Jarvis-Sig", signature)
             }
             connection.requestMethod = method
-            connection.connectTimeout = if (lan != null) 2_000 else 15_000
+            connection.connectTimeout = connectMs ?: if (lan != null) 2_000 else 15_000
             connection.readTimeout = timeoutMs
             if (deviceKey != null) connection.setRequestProperty("X-Jarvis-Device", deviceKey)
             if (cookie != null) connection.setRequestProperty("Cookie", cookie)
@@ -192,6 +298,9 @@ object Jarvis {
             // A picture is only kept as bytes when it worked; an error answer is JSON text either way.
             return if (binary && status in 200..299) Reply(status, "", refused, raw)
             else Reply(status, String(raw, Charsets.UTF_8), refused)
+        } catch (error: javax.net.ssl.SSLException) {
+            if (pinned != null && lan == null && causedByPin(error)) throw PinMismatch(LanClient.authorityOf(url) ?: "this address")
+            throw error
         } finally {
             connection.disconnect()
         }

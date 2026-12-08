@@ -241,6 +241,9 @@
     left:env(safe-area-inset-left); right:env(safe-area-inset-right); margin:0;
     max-height:45vh; overflow:auto; padding:8px; background:#050a14; border-top:1px solid var(--edge); }
   #screenWrap.full #padArea { height:clamp(56px, 20vh, 150px); }
+  #controlNotice { position:absolute; z-index:4; left:8px; right:8px; bottom:56px; padding:8px 12px; border-radius:8px;
+    background:rgba(120,20,40,.95); color:#fff; font-size:13px; pointer-events:none; }
+  #screenWrap.full #controlNotice { bottom:calc(env(safe-area-inset-bottom) + 64px); }
   #tapMark { position:absolute; width:26px; height:26px; margin:-13px 0 0 -13px; border-radius:50%;
     border:2px solid #fff; background:rgba(79,134,255,.45); pointer-events:none; opacity:0; transition:opacity .35s; }
   #keyBar { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
@@ -652,6 +655,7 @@
     </div>
     <div id="screenWrap" hidden>
       <div id="screenView"><canvas id="screenImg" role="img" aria-label="The PC screen" width="16" height="9"></canvas><div id="tapMark"></div></div>
+      <div id="controlNotice" role="status" aria-live="polite" hidden></div>
       <div id="zoomBar" role="group" aria-label="Remote desktop toolbar">
         <div role="group" aria-label="View">
           <button id="fullToggle" aria-label="Full screen" title="Full screen">⛶</button>
@@ -1926,7 +1930,19 @@ let liveDecoder = null, videoMonitor = null, videoCodec = "", videoWaitKey = tru
 const videoSubmits = new Map();
 let videoPcMs = null, videoDecodeMs = null, videoStartedAt = 0;
 const PROFILE_NAMES = { high: "SHARP 60", balanced: "BALANCED 30", low: "FAST 720p", saver: "DATA SAVER" };
+let videoWatchdog = null;
+const VIDEO_PROBE_MS = 4000, VIDEO_FIRST_PICTURE_MS = 6000, VIDEO_STALL_MS = 6000;
+let videoStall = null, videoLastOutput = 0;
+// A phone's decoder can go quiet without any error (owner's phone 2026-12-08: the PC sent frames and not one ack came
+// back, so the feed stayed blank for good). Never wait on it for ever: no answer in time means the picture stream.
+function withTimeout(promise, ms, fallback) {
+  let timer;
+  const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve(fallback), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
 function stopDecoder() {
+  clearTimeout(videoWatchdog); videoWatchdog = null;
+  clearInterval(videoStall); videoStall = null;
   if (liveDecoder) { try { liveDecoder.close(); } catch (_) {} }
   videoSubmits.clear();
   videoDecodeMs = null;
@@ -1991,6 +2007,8 @@ function newDecoder(socket) {
     output: (frame) => {
       const outputAt = performance.now();
       if (liveSocket !== socket) { frame.close(); return; }
+      clearTimeout(videoWatchdog); videoWatchdog = null;
+      videoLastOutput = performance.now();
       const submitted = videoSubmits.get(frame.timestamp);
       videoSubmits.delete(frame.timestamp);
       if (submitted !== undefined) videoDecodeMs = outputAt - submitted;
@@ -2015,6 +2033,7 @@ function startVideo(quality) {
   if (measure.on) url.searchParams.set("stats", "1");
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
   const socket = new WebSocket(url); socket.binaryType = "arraybuffer"; liveSocket = socket;
+  liveChain = Promise.resolve();  // a step that hung under an earlier socket must not hold this one's frames back
   measure.begin(socket);
   videoStartedAt = performance.now();
   videoPcMs = null;
@@ -2058,9 +2077,25 @@ function startVideo(quality) {
         const config = { codec: head.codec, codedWidth: head.w, codedHeight: head.h, optimizeForLatency: true };
         const shape = `${head.codec} ${head.w}x${head.h}`;  // a new profile or monitor: configure again
         if (!liveDecoder || liveDecoder.state === "closed" || shape !== videoCodec) {
-          const check = await VideoDecoder.isConfigSupported(config).catch(() => ({ supported: false }));
+          const check = await withTimeout(VideoDecoder.isConfigSupported(config).catch(() => ({ supported: false })),
+            VIDEO_PROBE_MS, { supported: false });
           if (!check.supported) { say("This phone can't play the video stream; using pictures."); fallbackToTiles(); return; }
           stopDecoder(); liveDecoder = newDecoder(socket); liveDecoder.configure(config); videoCodec = shape;
+          videoWatchdog = setTimeout(() => {  // accepted frames but nothing ever reached the screen: use pictures
+            if (liveSocket !== socket) return;
+            say("This phone's video decoder isn't showing the PC; using pictures.");
+            fallbackToTiles();
+          }, VIDEO_FIRST_PICTURE_MS);
+          // After the first picture too: frames going in and nothing coming out for a while is a frozen feed that
+          // keeps acking (the PC would send for ever). Use pictures instead.
+          videoLastOutput = performance.now();
+          videoStall = setInterval(() => {
+            if (liveSocket !== socket) return;
+            if (videoSubmits.size >= 3 && performance.now() - videoLastOutput > VIDEO_STALL_MS) {
+              say("The video froze; using pictures.");
+              fallbackToTiles();
+            }
+          }, 1000);
         }
         videoWaitKey = false;
       }
@@ -2907,12 +2942,19 @@ $("fullToggle").addEventListener("click", () => setFull(!fullOn));
 $("zoomIn").addEventListener("click", () => setZoom(zoom * 1.25));
 $("zoomOut").addEventListener("click", () => setZoom(zoom / 1.25));
 $("zoomFit").addEventListener("click", () => setZoom(1));
-async function remote(body) {
+let controlNoticeTimer = null;
+function controlNotice(message) {  // the status line sits under the picture: in full screen only this is seen
+  say(message);
+  const box = $("controlNotice"); box.textContent = message; box.hidden = false;
+  clearTimeout(controlNoticeTimer); controlNoticeTimer = setTimeout(() => { box.hidden = true; }, 4000);
+}
+async function remote(body) {  // true when the PC played it
   if (videoMonitor !== null && body.x !== undefined) body = { ...body, monitor: videoMonitor };  // the video shows one monitor
   try {
     const r = await post("screen/input", body);
-    if (!r.ok) { let m = "error " + r.status; try { m = (await r.json()).error || m; } catch (_) {} say("Control: " + m); }
-  } catch (err) { say("Control problem: " + err.message); }
+    if (!r.ok) { let m = "error " + r.status; try { m = (await r.json()).error || m; } catch (_) {} controlNotice("Control: " + m); return false; }
+    return true;
+  } catch (err) { controlNotice("Control problem: " + err.message); return false; }
 }
 function spot(clientX, clientY) {  // fraction of the picture (it covers every monitor)
   const box = $("screenImg").getBoundingClientRect();
@@ -3177,7 +3219,7 @@ $("keyBar").addEventListener("click", (e) => {
 $("keyText").addEventListener("keydown", (e) => {
   if (controlOn && e.key === "Enter" && !e.isComposing) {  // Type the text, then press Enter on the PC.
     e.preventDefault(); const value = $("keyText").value; $("keyText").value = "";
-    (value ? remote({ action: "type", text: value }) : Promise.resolve()).then(() => remote({ action: "key", key: "enter" }));
+    (value ? remote({ action: "type", text: value }) : Promise.resolve(true)).then((ok) => ok && remote({ action: "key", key: "enter" }));
   }
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden && liveOn) setLive(false, "Live view paused because the page was in the background."); });

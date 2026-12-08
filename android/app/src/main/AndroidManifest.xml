@@ -74,6 +74,11 @@
             android:name=".AiHubActivity"
             android:exported="false"
             android:label="AI Hub" />
+        <!-- Wake word test (2026-12-07): reachable from Settings only in a build that bundles the test model. -->
+        <activity
+            android:name=".WakeTestActivity"
+            android:exported="false"
+            android:label="Wake word test" />
         <!-- PC lock screen on the phone, with signed tap / keys / typing (docs/connect/LOCK_SCREEN_CONTROL.md). -->
         <activity
             android:name=".LockControlActivity"

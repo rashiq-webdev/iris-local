@@ -19,10 +19,18 @@ object LanWeb {
     /** Whether `url` is a page of the running proxy (exactly its origin: never another loopback port or name). */
     fun owns(url: String?): Boolean = owns(proxy?.origin, url)
 
-    fun disabled(now: Long = System.currentTimeMillis()): Boolean = now < disabledUntil
+    @Volatile private var softUntil = 0L  // the PC did not answer: ends as soon as SelfHeal proves the route again
+
+    fun disabled(now: Long = System.currentTimeMillis()): Boolean = now < disabledUntil || now < softUntil
 
     /** After a failure the window goes back to the VPN and does not try the home route again for a while. */
     fun disableFor(millis: Long) { disabledUntil = System.currentTimeMillis() + millis }
+
+    /** The home route proved itself again (SelfHeal): the window may use it on its next open. */
+    fun clearDisable() { softUntil = 0L }  // not the long one: a good probe says nothing about "the page did not start"
+
+    /** The home route did not answer (a network failure): a short pause that SelfHeal ends when the route works again. */
+    fun disableSoftFor(millis: Long) { softUntil = System.currentTimeMillis() + millis }
 
     /** Start a proxy for the verified home endpoint and return the URL the window should load, or null when the home route
      *  is not usable right now (not on Wi-Fi, not verified by a signed probe, no device key, or recently failed). */

@@ -54,6 +54,8 @@ internal fun HomeScreen(
     onApprove: (id: String, allow: Boolean) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    route: RoutePlan.Status? = null,
+    onRetryRoute: () -> Unit = {},
 ) {
     val ready = state as? HomeState.Ready
     Column(
@@ -73,6 +75,7 @@ internal fun HomeScreen(
         }
 
         HomeStatusCard(state, onTalk, onAsk)
+        route?.let { RouteLine(it, onRetryRoute) }
 
         val actions = listOf(
             HomeAction("PC screen", Icons.Outlined.DesktopWindows, onPcScreen),
@@ -277,5 +280,23 @@ private fun HomeIconWell(icon: ImageVector, enabled: Boolean = true) {
             modifier = Modifier.size(20.dp),
             tint = if (enabled) JColors.TextMuted else JColors.TextFaint,
         )
+    }
+}
+
+/** Which way the phone reaches the PC, so a failure can be told apart (Home Wi-Fi, Tunnel, Tailscale, Offline), with a retry. */
+@Composable
+private fun RouteLine(route: RoutePlan.Status, onRetry: () -> Unit) {
+    JCard(Modifier.fillMaxWidth().semantics { contentDescription = "Connection to the PC: ${route.label}. ${route.detail}" }) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Connection: ${route.label}", style = JType.BodyLg, color = if (route.ok) JColors.Text else JColors.Red)
+                Text(route.detail, style = JType.BodySm, color = JColors.TextMuted)
+            }
+            if (route.label != "Not paired") SecondaryButton("Retry now", onClick = onRetry)
+        }
     }
 }

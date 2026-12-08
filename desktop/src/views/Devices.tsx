@@ -576,6 +576,10 @@ export function PairPanel({ client, onPaired, count }: { client: JarvisClient; o
           <div>
             <p>Scan the QR code with the phone's camera, or open the {BRAND.assistant} app and enter this code:</p>
             <p className="pair-code mono" aria-label="Pairing code">{pairing.code.slice(0, 3)} {pairing.code.slice(3)}</p>
+            {pairing.check_code && (
+              <p className="dev-caption">If the phone asks you to compare a check code (typing the code at the home Wi-Fi address), it must read exactly{" "}
+                <strong className="mono" aria-label="Check code">{pairing.check_code}</strong>. If it differs, stop: do not pair.</p>
+            )}
             <p className="dev-caption">Works once, for about {Math.max(1, Math.ceil((left * 3) / 60))} more minute(s). Only pair devices you own.</p>
           </div>
         </div>

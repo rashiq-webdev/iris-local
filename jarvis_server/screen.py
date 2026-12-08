@@ -234,6 +234,9 @@ _VIDEO_STATS_INTERVAL = 2.0
 # Unacknowledged frames this old count as lost: capture resumes with a keyframe. 10 s turned a viewer that dropped a
 # frame without acking it into ~3 frames per 10 s (owner's phone: 17 frames in 41 s, 2026-12-01).
 _LOST_ACK_SECONDS = 2.0
+# A viewer that has not acknowledged ONE frame after this many resets (about 6 s of frames) cannot play the video:
+# owner's phone 2026-12-08, frames out, no ack ever, a blank feed for good. It gets the tile stream instead.
+_NEVER_ACKED_RESETS = 3
 _VIDEO_WRITE_TIMEOUT = 5.0
 
 
@@ -347,6 +350,7 @@ async def screen_video(websocket):
         monitor = monitor if 0 <= monitor < len(screens) else 0
     level = {"index": 0, "lag": 0.1, "good_since": time.monotonic(), "key": True}
     inflight = deque()
+    acked = 0
     closed = anyio.Event()
     window_since = None
 
@@ -360,6 +364,7 @@ async def screen_video(websocket):
     peer = getattr(getattr(websocket, "client", None), "host", "") or ""
 
     async def receive():
+        nonlocal acked
         try:
             while True:
                 message = await websocket.receive_text()
@@ -375,6 +380,7 @@ async def screen_video(websocket):
                         with anyio.move_on_after(_VIDEO_WRITE_TIMEOUT):
                             await websocket.send_text(reply)
                 elif message == "ack" and inflight:
+                    acked += 1
                     now = time.monotonic()
                     elapsed = now - inflight.popleft()
                     finish_window_wait(now)
@@ -454,6 +460,9 @@ async def screen_video(websocket):
                     stats["lost_ack_resets"] = stats.get("lost_ack_resets", 0) + 1
                     finish_window_wait(time.monotonic())
                     level["key"] = True
+                    if not acked and stats["lost_ack_resets"] >= _NEVER_ACKED_RESETS:
+                        reason, code, stats["why"] = "tiles", TILES, "viewer never acknowledged a frame"
+                        break
                 await anyio.sleep(0.005)
                 continue
             key, level["key"] = level["key"], False
@@ -616,14 +625,21 @@ async def screen_input(request):
 
     from jarvis_core.screen_lock import ScreenBusy
 
+    def refused(status, error):
+        # A refused input used to leave no trace (owner 2026-12-08: Enter landed, the typed text did not, and nothing
+        # said why). Kind and status only: never the text; pointer movement stays unlogged.
+        if payload["action"] not in ("move", "move_by"):
+            state.audit("remote_control", "refused", {"action": payload["action"], "status": status})
+        return JSONResponse({"error": error}, status_code=status)
+
     try:
         result = await anyio.to_thread.run_sync(play)
     except ValueError as error:
-        return JSONResponse({"error": str(error)}, status_code=400)
+        return refused(400, str(error))
     except ScreenBusy as error:  # Jarvis is typing an answer or a retry right now: try again in a moment
-        return JSONResponse({"error": str(error)}, status_code=409)
+        return refused(409, str(error))
     except Exception as error:  # noqa: BLE001 - show the reason on the phone
-        return JSONResponse({"error": f"Control failed: {error}"}, status_code=500)
+        return refused(500, f"Control failed: {error}")
     # Logged by kind only: typed text is not written to the log; pointer movement isn't logged at all (dozens a
     # second in trackpad mode).
     if payload["action"] not in ("move", "move_by"):

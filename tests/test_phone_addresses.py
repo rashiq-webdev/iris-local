@@ -77,11 +77,23 @@ class Candidates(IsolatedState):
         items = self.by_id(qr=lambda text: "<svg>" + text)
         self.assertEqual(items["tailscale"]["phone_entry"], "yes")
         self.assertEqual(items["lan:192.168.1.20"]["address"], "https://192.168.1.20:8766")
-        self.assertEqual(items["lan:192.168.1.20"]["phone_entry"], "no")     # self-signed: pinned after pairing, never typed
+        self.assertEqual(items["lan:192.168.1.20"]["phone_entry"], "yes")    # self-signed: pairs pinned to its fingerprint
+        self.assertEqual((items["lan:192.168.1.20"]["pair_here"], items["lan:192.168.1.20"]["pair_mode"]), ("yes", "pinned"))
+        self.assertEqual(items["lan:192.168.1.20"]["fingerprint"], "AB" * 32)
+        self.assertEqual(items["lan:192.168.1.20"]["check_code"], "ABAB-ABAB-ABAB-ABAB-ABAB")
+        self.assertEqual((items["tailscale"]["pair_here"], items["tailscale"]["pair_mode"]), ("yes", "ca"))
+        self.assertEqual(items["tunnel"]["pair_here"], "no")                 # closed on the VPN listener, on purpose
+        self.assertEqual(items["tunnel"]["pair_mode"], "")
         self.assertEqual(items["tunnel"]["phone_entry"], "after_pairing")    # the VPN listener refuses pairing on purpose
         self.assertEqual(items["tunnel"]["address"], "https://app-name.duckdns.org")
         self.assertTrue(items["tailscale"]["qr_svg"].startswith("<svg"))
-        self.assertEqual(items["lan:192.168.1.20"]["qr_svg"], "")             # no QR for what can't be typed
+        lan_qr = items["lan:192.168.1.20"]["qr_svg"]
+        self.assertTrue(lan_qr.startswith("<svg>jarvis-connect://pair?v=2"))
+        self.assertIn("fp=" + "AB" * 32, lan_qr)                              # the QR carries the certificate fingerprint
+        self.assertIn("a=192.168.1.20%3A8766", lan_qr)
+        self.assertNotIn("&s=", lan_qr)                                        # never a secret: the code is made at the PC
+        self.assertNotIn("fp=", items["tailscale"]["qr_svg"])                  # a normal certificate needs no pin
+        self.assertEqual(items["tunnel"]["qr_svg"], "")
 
     def test_a_listener_that_is_off_is_listed_as_unavailable_with_the_reason(self):
         patches(self, tailscale={"address": "", "next": ["Sign in to Tailscale."]},
@@ -257,8 +269,10 @@ class Routes(SignedIn):
         self.assertIn("tailscale", [item["id"] for item in listing.json()["addresses"]])
         self.assertEqual(self.post("custom", action="add", address="pc.example.net").json()["address"], "https://pc.example.net")
         self.assertEqual(self.post("custom", action="add", address="http://pc.example.net").status_code, 400)
-        with mock.patch.object(phone_addresses, "fetch_health", return_value="ok"):
-            self.assertEqual(self.post("check", id="custom:https://pc.example.net").json()["state"], "ok")
+        with mock.patch.object(phone_addresses, "_probe", return_value=("ok", "", {"ok": True, "pair": True})):
+            checked = self.post("check", id="custom:https://pc.example.net").json()
+        self.assertEqual((checked["state"], checked["pair_here"], checked["pair_mode"]), ("ok", "yes", "ca"))
+        self.assertIn("<svg", checked["qr_svg"])
         self.assertEqual(self.post("check", id="nope").status_code, 400)
         self.assertEqual(self.post("custom", action="remove", address="pc.example.net").status_code, 200)
         self.assertEqual(self.post("custom", action="bogus").status_code, 400)

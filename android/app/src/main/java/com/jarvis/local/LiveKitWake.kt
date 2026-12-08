@@ -22,9 +22,14 @@ import java.nio.LongBuffer
  * "Hey Jarvis" 0.03-0.89 (16/25 at 0.5) but the 4 sounds that falsely woke the phone only 0.01-0.31, with no false
  * wake in 5 minutes of their room sound at 0.5.
  */
-class LiveKitWake(context: Context, private val env: OrtEnvironment) : AutoCloseable {
+class LiveKitWake(
+    context: Context,
+    private val env: OrtEnvironment,
+    /** The model bytes. The default is the Hey Jarvis model; only the wake word test screen passes another. */
+    loadModel: () -> ByteArray = { context.assets.open(DEFAULT_ASSET).use { it.readBytes() } },
+) : AutoCloseable {
     private val session: OrtSession = env.createSession(
-        context.assets.open("wakeword/livekit_hey_jarvis.onnx").use { it.readBytes() },
+        loadModel(),
         OrtSession.SessionOptions().apply { setIntraOpNumThreads(1) })
     private val stateNames = session.inputNames.filter { it != "chunk" }
     private var state: Map<String, Any> = zeroState()
@@ -102,6 +107,7 @@ class LiveKitWake(context: Context, private val env: OrtEnvironment) : AutoClose
     override fun close() = session.close()
 
     companion object {
+        const val DEFAULT_ASSET = "wakeword/livekit_hey_jarvis.onnx"
         const val STEP = 1280
         const val WARMUP = 25
     }
