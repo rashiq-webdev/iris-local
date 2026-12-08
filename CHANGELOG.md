@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes, newest first. Jarvis has not had a public release yet; versions below are internal milestones.
+All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
 ## Unreleased — "Hey Iris" only (2026-12-08)
 

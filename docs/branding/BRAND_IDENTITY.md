@@ -39,7 +39,7 @@ The assistant's spoken name is the product name; greeting text is a constant (`R
 
 An iris is an aperture: a ring that opens and closes. The mark is a ring with a small gap or a single node, drawn with
 the existing cyan. It must work at 16 px (tray), as a monochrome silhouette (Android themed icon) and as a pure outline.
-The Companion orb and the voice orb are the same ring in motion states, which keeps one visual vocabulary. The current
+The voice orb is the ring in motion states; since 2026-12-08 the Companion orb is the Iris eye itself (`COMPANION_EYE.md`), drawn from the same iris ring, which keeps one visual vocabulary. The current
 desktop already shows a ring beside the product name (`Onboarding.tsx:57`, class `ring`), so the concept builds on
 what users already see.
 

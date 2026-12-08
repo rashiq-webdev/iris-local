@@ -5,6 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 
 /**
@@ -89,5 +90,62 @@ class BrandingTest {
         assertTrue(text("src/main/java/com/jarvis/local/DeviceIdentity.kt").contains(Branding.Compat.KEYSTORE_IDENTITY_ALIAS))
         assertTrue(text("src/main/java/com/jarvis/local/Secrets.kt").contains(Branding.Compat.KEYSTORE_BRAIN_ALIAS))
         assertTrue(text("src/main/java/com/jarvis/local/Jarvis.kt").contains(Branding.Compat.DEVICE_HEADER))
+    }
+
+    @Test
+    fun noUserVisibleJarvisInTheCompanionStrings() {
+        val res = module("src/main/res")
+        val xmls = res.walkTopDown().filter { it.isFile && it.extension == "xml" && (it.name.startsWith("companion_") || it.name == "branding.xml" || it.name == "phone_control.xml") }.toList()
+        assertTrue(xmls.isNotEmpty())
+        for (f in xmls) {
+            val body = f.readText().replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+            for (m in Regex(">([^<>@]+)</string>").findAll(body)) {
+                assertFalse("${f.name}: ${m.groupValues[1]}", m.groupValues[1].replace(Branding.WAKE_PHRASE, "").contains(Branding.LEGACY_NAME, ignoreCase = true))
+            }
+            for (m in Regex("""android:(?:label|description|shortcut\w*Label|contentDescription)="([^"@][^"]*)"""").findAll(body)) {
+                assertFalse("${f.name}: ${m.groupValues[1]}", m.groupValues[1].contains(Branding.LEGACY_NAME, ignoreCase = true))
+            }
+        }
+        // Every manifest label that points at a resource resolves to a string without the old name.
+        val manifestText = text("src/main/AndroidManifest.xml")
+        val valuesText = File(res, "values").listFiles().orEmpty().joinToString(" ") { it.readText() }
+        for (m in Regex("""android:label="@string/(\w+)"""").findAll(manifestText)) {
+            val v = Regex("""<string[^>]*name="${m.groupValues[1]}"[^>]*>([^<]*)</string>""").find(valuesText)?.groupValues?.get(1)
+            assertTrue("manifest label ${m.groupValues[1]} is not defined", v != null)
+            assertFalse("manifest label ${m.groupValues[1]}: $v", v!!.contains(Branding.LEGACY_NAME, ignoreCase = true))
+        }
+        // Every shortcut label points at a defined resource.
+        val allValues = File(res, "values").listFiles().orEmpty().joinToString(" ") { it.readText() }
+        val shortcuts = text("src/main/res/xml/companion_shortcuts.xml")
+        for (m in Regex("""Label="@string/(\w+)"""").findAll(shortcuts)) {
+            val name = m.groupValues[1]
+            val defined = allValues.contains("name=\"" + name + "\"")
+            assertTrue("shortcut label $name is not defined", defined)
+        }
+    }
+
+    @Test
+    fun noUserVisibleJarvisInTheCompanionKotlinText() {
+        // A string literal with the old name in it that is not an identifier (a class or log tag) is text a person could see.
+        val root = module("src/main/java/com/jarvis/local/companion")
+        val identifier = Regex("[A-Za-z0-9_.$:/-]+")
+        var scanned = 0
+        for (f in root.walkTopDown().filter { it.isFile && it.extension == "kt" }) {
+            scanned++
+            for ((n, raw) in f.readLines().withIndex()) {
+                val line = raw.trim()
+                if (line.startsWith("//") || line.startsWith("*") || line.startsWith("/*") || line.startsWith("import ")) continue
+                for (m in Regex("\"([^\"]*)\"").findAll(raw.substringBefore(" // "))) {
+                    val lit = m.groupValues[1]
+                    if (lit.contains(Branding.LEGACY_NAME, ignoreCase = true) && (lit.equals(Branding.LEGACY_NAME, ignoreCase = true) || !identifier.matches(lit)) && !lit.contains("jarvis://")) fail("${f.name}:${n + 1} shows the old name: $lit")
+                }
+            }
+        }
+        assertTrue(scanned > 10)
+    }
+
+    @Test
+    fun theOrbWindowTitleIsNotTheOldName() {
+        assertFalse(text("src/main/java/com/jarvis/local/companion/ui/CompanionOverlayController.kt").contains("title = \"JarvisCompanion\""))
     }
 }

@@ -6,10 +6,10 @@ IRIS Local is an open-source, local-first AI assistant for your Windows PC with 
 **Iris**, the assistant: it runs a local model through Ollama, uses 120 tools behind a permission broker and asks before
 anything consequential. Optional Claude and Groq cloud brains are off by default. The code is licensed under Apache-2.0.
 
-> **Renamed from Iris.** The project was called Iris (version 2.0.0). "IRIS Local" and "Iris" are working names that
+> **Renamed.** The project had an earlier name (version 2.0.0). "IRIS Local" and "Iris" are working names that
 > have **not been legally cleared**: nothing here claims a trademark. Internal names (the data folder
-> `OpenJarvisLocal`, the Android application ID, the Android application ID) are unchanged on purpose. The phone wake phrase is now **Hey Iris**; **Hey Jarvis** no longer works. The
-> rename is in progress, so parts of the apps may still say Iris. See [the upgrade guide](docs/release/UPGRADE_FROM_JARVIS.md).
+> `OpenJarvisLocal` and the Android application ID) are unchanged on purpose. The phone wake phrase is now **Hey Iris**; **Hey Jarvis** no longer works. The
+> rename is in progress, so parts of the apps may still show the old name. See [the upgrade guide](docs/release/UPGRADE_FROM_JARVIS.md).
 > The repository moved from `rashiq-webdev/jarvis` to `rashiq-webdev/iris-local`; the old address redirects in a browser (already-installed Iris builds do not follow it in their update check).
 
 ## Install

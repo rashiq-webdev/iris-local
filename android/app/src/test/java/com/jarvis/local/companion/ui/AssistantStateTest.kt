@@ -89,12 +89,20 @@ class AssistantStateTest {
         assertTrue(AnimationPolicy.reducedMotion(1f, true))
         assertFalse(AnimationPolicy.reducedMotion(1f, false))
         val m = AnimationIntensity.MEDIUM
-        assertEquals(OrbMotion.NONE, AnimationPolicy.decide(OrbState.IDLE, true, false, m).motion)       // no idle animation
+        assertEquals(OrbMotion.NONE, AnimationPolicy.decide(OrbState.IDLE, true, false, m).motion)       // no idle frame loop (blink only)
+        assertTrue(AnimationPolicy.decide(OrbState.IDLE, true, false, m).blink)
+        assertFalse(AnimationPolicy.decide(OrbState.IDLE, true, false, m).continuous)
+        for (st in OrbState.values()) {   // hidden, reduced motion or intensity off: no motion in any state
+            assertFalse(AnimationPolicy.decide(st, false, false, m).moving)
+            assertFalse(AnimationPolicy.decide(st, true, true, m).moving)
+            assertFalse(AnimationPolicy.decide(st, true, false, AnimationIntensity.OFF).moving)
+        }
         assertEquals(OrbMotion.NONE, AnimationPolicy.decide(OrbState.THINKING, false, false, m).motion)  // hidden
         assertEquals(OrbMotion.NONE, AnimationPolicy.decide(OrbState.THINKING, true, true, m).motion)    // reduced motion
         assertEquals(OrbMotion.NONE, AnimationPolicy.decide(OrbState.THINKING, true, false, AnimationIntensity.OFF).motion)
         assertEquals(OrbMotion.WAVE, AnimationPolicy.decide(OrbState.LISTENING, true, false, m).motion)
-        assertEquals(OrbMotion.BREATHE, AnimationPolicy.decide(OrbState.THINKING, true, false, m).motion)
+        assertEquals(OrbMotion.GLANCE, AnimationPolicy.decide(OrbState.THINKING, true, false, m).motion)
+        assertEquals(OrbMotion.BREATHE, AnimationPolicy.decide(OrbState.WAITING_APPROVAL, true, false, m).motion)
         assertEquals(OrbMotion.SPIN, AnimationPolicy.decide(OrbState.EXECUTING, true, false, m).motion)
         for (s in listOf(OrbState.COMPLETED, OrbState.ERROR, OrbState.DISCONNECTED, OrbState.SILENT)) {
             assertEquals(OrbMotion.NONE, AnimationPolicy.decide(s, true, false, AnimationIntensity.HIGH).motion)

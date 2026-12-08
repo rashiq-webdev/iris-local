@@ -139,7 +139,7 @@ def update(clone, author=None, python=None):
     paths = changed[:50]
     if len(changed) > 50:
         paths.append(f"... and {len(changed) - 50} more")
-    message = "Jarvis update\n\n" + "\n".join(paths)
+    message = "Iris update\n\n" + "\n".join(paths)
     git("commit", "-q", "--cleanup=verbatim", "-m", message, cwd=clone, env=commit_env(author))
     return 0
 

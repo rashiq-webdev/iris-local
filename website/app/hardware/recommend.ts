@@ -1,5 +1,5 @@
 /**
- * A line-for-line port of jarvis_core/recommend.py (and estimate_gb from jarvis_core/model_catalog.py) so the website
+ * A line-for-line port of the Python recommender (and its model-size estimate) so the website
  * advisor uses the same rules as Iris Desktop. Pure functions, no imports: scripts/check_website_recommend.mjs runs
  * this file in Node against a fixture written by scripts/website_catalog.py from the Python code.
  *

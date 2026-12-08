@@ -3,18 +3,18 @@ export const metadata = { title: "Upgrade from Iris" };
 # Upgrade from Iris
 
 Iris is now **IRIS Local**, and the assistant is called **Iris**. The change is to names and look. The rename is a
-work in progress: parts of the app may still say Iris until a release ships.
+work in progress: parts of the app may still show the old name until a release ships.
 
 ## What stays the same
 
 - Your data stays in `%LOCALAPPDATA%\OpenJarvisLocal`. Nothing is moved or deleted by the rename.
 - Paired phones stay paired, and stored API keys stay in Windows Credential Manager.
 - The Android app keeps its application ID, so it updates in place.
-- The `Jarvis-Server` scheduled task and the `jarvis-connect` pairing link keep their names.
+- The background server task and the pairing link keep their existing names.
 
 ## What changes
 
-- The phone wake phrase is now **Hey Iris**; **Hey Jarvis** no longer works. Voice wake on the phone needs a build with the Iris wake model; without it, tap Talk.
+- The phone wake phrase is now **Hey Iris**; the old wake phrase no longer works. Voice wake on the phone needs a build with the Iris wake model; without it, tap Talk.
 - Window titles, headers, notifications and Help say Iris; the formal name IRIS Local appears in About and the installer.
 - The repository moved to [rashiq-webdev/iris-local](https://github.com/rashiq-webdev/iris-local). The old address redirects in a browser. Update checks in builds that include the new checker follow the redirect; older installed builds do not.
 

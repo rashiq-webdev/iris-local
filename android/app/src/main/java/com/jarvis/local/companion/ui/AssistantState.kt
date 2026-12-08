@@ -80,12 +80,24 @@ object StatusInterpreter {
     }
 }
 
-/** How the orb moves. Continuous motion only while Jarvis is actively doing something and the user allows it. */
-enum class OrbMotion { NONE, BREATHE, SPIN, WAVE }
+/**
+ * How the eye moves. Continuous motion only while Iris is actively doing something and the user allows it.
+ * [OrbAnimation.blink] (idle, done, thinking) is not continuous: the view wakes up only for a ~250 ms blink every 4 to 7 s.
+ * [PULSE] (speaking) gently pulses the pupil, [GLANCE] (thinking) slowly looks left and right, [SPIN] (working) circles the pupil, [BREATHE] (needs your OK) pulses
+ * the iris ring, [WAVE] (listening, speaking) lets the pupil follow the voice level.
+ */
+enum class OrbMotion { NONE, BREATHE, SPIN, WAVE, GLANCE, PULSE }
 
 enum class AnimationIntensity(val label: String, val scale: Float) { OFF("Off", 0f), LOW("Low", 0.5f), MEDIUM("Medium", 1f), HIGH("High", 1.5f) }
 
-data class OrbAnimation(val motion: OrbMotion, val periodMs: Long, val amplitude: Float)
+data class OrbAnimation(val motion: OrbMotion, val periodMs: Long, val amplitude: Float, val blink: Boolean = false) {
+    /** True when anything at all moves (a frame loop, level-driven drawing or blinking). */
+    val moving get() = motion != OrbMotion.NONE || blink
+    /** True when the motion needs a running frame loop (a ValueAnimator), as opposed to level-driven or blink-only. */
+    val continuous get() = motion == OrbMotion.BREATHE || motion == OrbMotion.SPIN || motion == OrbMotion.GLANCE || motion == OrbMotion.PULSE
+    /** True when the eye blinks now and then in this animation (idle, done, thinking). */
+    val blinks get() = blink
+}
 
 object AnimationPolicy {
     /** True when the system animation scale is 0 (Settings > Developer options or "Remove animations") or the in-app switch is on. */
@@ -96,12 +108,13 @@ object AnimationPolicy {
         if (!visible || reducedMotion || intensity == AnimationIntensity.OFF) return none
         val a = intensity.scale
         return when (state) {
-            OrbState.LISTENING -> OrbAnimation(OrbMotion.WAVE, 120, 0.12f * a)     // follows the mic level
-            OrbState.SPEAKING -> OrbAnimation(OrbMotion.WAVE, 120, 0.10f * a)
-            OrbState.THINKING -> OrbAnimation(OrbMotion.BREATHE, 1_400, 0.08f * a)
-            OrbState.EXECUTING -> OrbAnimation(OrbMotion.SPIN, 1_800, 0.06f * a)
+            OrbState.LISTENING -> OrbAnimation(OrbMotion.WAVE, 120, 0.12f * a)     // the pupil breathes with the mic level
+            OrbState.SPEAKING -> OrbAnimation(OrbMotion.PULSE, 1_200, 0.10f * a)   // no voice level is fed while speaking: a gentle pulse
+            OrbState.THINKING -> OrbAnimation(OrbMotion.GLANCE, 3_200, 0.6f * a, blink = true)   // slow look left and right
+            OrbState.EXECUTING -> OrbAnimation(OrbMotion.SPIN, 1_800, 0.35f * a)   // pupil circles
             OrbState.WAITING_APPROVAL -> OrbAnimation(OrbMotion.BREATHE, 1_800, 0.06f * a)
-            else -> none                                                           // idle, done, error, silent, offline: still
+            OrbState.IDLE, OrbState.COMPLETED -> OrbAnimation(OrbMotion.NONE, 0, 0f, blink = true)   // calm eye; blink only
+            else -> none                                                           // error, silent, offline: static (half closed / asleep)
         }
     }
 }

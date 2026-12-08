@@ -6,7 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 enum class OrbAccent(val label: String, val argb: Long) {
-    CYAN("Cyan", 0xFF38BDF8), GREEN("Green", 0xFF52E87C), AMBER("Amber", 0xFFF5B942), VIOLET("Violet", 0xFFA78BFA)
+    CYAN("Cyan", 0xFF22D3EE)   /* the brand accent, as in the icon */, GREEN("Green", 0xFF52E87C), AMBER("Amber", 0xFFF5B942), VIOLET("Violet", 0xFFA78BFA)
 }
 
 enum class OrbSurface(val label: String) { NAVY("Navy"), AMOLED("Black (AMOLED)") }
@@ -68,6 +68,16 @@ data class OrbConfig(
         private val ID = Regex("[a-z0-9_.-]{1,40}")
         val DISABLED = OrbConfig()
 
+        /**
+         * The saved Companion name from before the rename still says "Jarvis" (the default of that time, stored in the
+         * file). A saved name that is empty or equals the legacy default (any case, trimmed) becomes the current
+         * assistant name; a name the user typed themselves is kept as it is.
+         */
+        fun migrateName(saved: String?): String {
+            val t = saved?.trim().orEmpty()
+            return if (t.isEmpty() || t.equals(Branding.LEGACY_NAME, ignoreCase = true)) Branding.ASSISTANT else saved!!
+        }
+
         private fun placementJson(p: OrbPlacement) = JSONObject().put("edge", p.edge.name).put("y", p.yFraction.toDouble())
 
         private fun placementFrom(o: JSONObject?, default: OrbPlacement): OrbPlacement {
@@ -87,7 +97,7 @@ data class OrbConfig(
                 OrbConfig(
                     enabled = o.optBoolean("enabled", false),
                     paused = o.optBoolean("paused", false),
-                    name = o.optString("name", d.name),
+                    name = migrateName(if (o.has("name")) o.optString("name") else null),
                     accent = OrbAccent.values().firstOrNull { it.name == o.optString("accent") } ?: d.accent,
                     surface = OrbSurface.values().firstOrNull { it.name == o.optString("surface") } ?: d.surface,
                     sizeDp = o.optInt("sizeDp", d.sizeDp),

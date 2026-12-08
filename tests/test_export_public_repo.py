@@ -51,7 +51,7 @@ class UpdatePublicRepoTests(unittest.TestCase):
         self.assertEqual(self.git("rev-parse", "HEAD^"), self.initial_head)
         self.assertEqual(
             self.git("log", "-1", "--format=%B").rstrip("\n"),
-            "Jarvis update\n\nold.txt\nstale.txt",
+            "Iris update\n\nold.txt\nstale.txt",
         )
         updated_head = self.git("rev-parse", "HEAD")
         output = io.StringIO()

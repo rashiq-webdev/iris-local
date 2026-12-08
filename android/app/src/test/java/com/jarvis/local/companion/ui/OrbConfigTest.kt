@@ -99,4 +99,27 @@ class OrbConfigTest {
         val emoji = UntrustedText.sanitize("a".repeat(48) + "😀😀", 50)
         assertTrue(emoji.length <= 50 && !Character.isHighSurrogate(emoji[emoji.length - 1]))
     }
+
+    private fun savedName(name: String?) = OrbConfig.fromJson(
+        "{\"enabled\":true" + (if (name != null) ",\"name\":\"$name\"" else "") + "}").name
+
+    @Test fun legacyJarvisNameMigratesToTheAssistantName() {
+        assertEquals(Branding.ASSISTANT, savedName("Jarvis"))
+        assertEquals(Branding.ASSISTANT, savedName("jarvis"))
+        assertEquals(Branding.ASSISTANT, savedName("  JARVIS  "))
+        assertEquals(Branding.ASSISTANT, savedName(""))
+        assertEquals(Branding.ASSISTANT, savedName("   "))
+        assertEquals(Branding.ASSISTANT, savedName(null))
+    }
+
+    @Test fun aNameTheUserTypedIsKept() {
+        assertEquals("Friday", savedName("Friday"))
+        assertEquals("Jarvis Jr", savedName("Jarvis Jr"))   // only the exact legacy default is migrated
+        assertEquals("Ada", OrbConfig.fromJson(OrbConfig(enabled = true, name = "Ada").toJson()).name)
+    }
+
+    @Test fun migratedNameIsWrittenBackAsTheNewName() {
+        val migrated = OrbConfig.fromJson("{\"enabled\":true,\"name\":\"Jarvis\"}")
+        assertTrue(migrated.toJson().contains("\"name\":\"${Branding.ASSISTANT}\""))
+    }
 }

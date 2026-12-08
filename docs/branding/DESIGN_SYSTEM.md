@@ -92,7 +92,7 @@ which is true for body text only. Fix in P2 by adopting the light variants above
 
 ## 4. Motion rules
 
-1. **No idle animation.** Nothing moves unless the user acted or the assistant is actually listening, thinking or
+1. **No idle animation** (owner exception 2026-12-08: the Companion eye blinks every 4 to 7 s, event-driven and off under reduced motion, see `COMPANION_EYE.md`). Nothing else moves unless the user acted or the assistant is actually listening, thinking or
    speaking. Today's Visualizer and orb already follow this in intent; the rule becomes a test.
 2. **Reduced motion everywhere.** Desktop: `prefers-reduced-motion` is honoured in 4 desktop files (`git grep -c` found 5 matches:
    `styles.css` 2, `ui/Visualizer.tsx` 1, `AiHub.css` 1, `Chat.css` 1) and there is an in-app switch (`theme.ts`

@@ -550,7 +550,7 @@ class CompanionOverlayController(
         gravity = Gravity.TOP or Gravity.START
         softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
         if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        title = "JarvisCompanion"
+        title = "${Branding.ASSISTANT} orb"   // read out by screen readers as the overlay window name
     }
 
     private fun flagsFor(t: WindowTraits, forOrb: Boolean, secure: Boolean = false): Int {

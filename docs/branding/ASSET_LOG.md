@@ -203,6 +203,6 @@ reduced-motion mode show the static frame for the current state and let the stat
   so work stays on the compositor. Suggested: idle = still; listening = ripple scale 0.96 to 1.04 with an opacity pulse, 1.6 s;
   thinking = orbit rotate 360 deg over 3 s linear; speaking = wave scale 0.94 to 1.06 following output level in 120 ms steps, core scale at most 1.03.
 - Stop all orb animation when the window is hidden or backgrounded or the call ends. Never animate an idle or closed panel.
-- Companion orb: static by default; a single 200 ms opacity/scale pulse when Iris wants attention, then stop. No looping.
+- Companion orb: since 2026-12-08 (owner request) it is the code-drawn Iris eye, see `COMPANION_EYE.md`: it blinks every 4 to 7 s while idle (timer plus a 250 ms animation, no frame loop), looks around while thinking, and is a static eye under reduced motion. Earlier guidance (static, one 200 ms pulse) is superseded.
 - Splash: fade the symbol in once (opacity 0 to 1, 250 ms); with reduced motion show it immediately.
 - Do not animate stroke widths, blurs or filters. The artwork uses no filters, so it stays cheap to composite.

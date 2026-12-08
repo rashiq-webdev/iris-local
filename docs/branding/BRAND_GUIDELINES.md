@@ -36,7 +36,7 @@ application ID `com.jarvis.local`, Tauri identifier, credential prefix, schedule
 ## Colour and type
 
 Obsidian Cyan: primary accent **#22D3EE**, obsidian surfaces `#080F1D` and `#142133` (dark). On light backgrounds use
-the darkened accent `#0E7490` to keep 3:1 contrast against white (`ASSET_LOG.md`). One accent colour; no idle animation.
+the darkened accent `#0E7490` to keep 3:1 contrast against white (`ASSET_LOG.md`). One accent colour; no idle animation, except the Companion eye's blink (owner request 2026-12-08, `COMPANION_EYE.md`).
 Type: Inter where bundled, Segoe UI Variable as the system fallback.
 
 ## Voice
