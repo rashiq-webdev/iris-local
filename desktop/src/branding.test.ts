@@ -31,7 +31,7 @@ it("leaves the internal identifiers alone", () => {
   expect(config.identifier).toBe("local.jarvis.desktop"); // the WebView data folder holds the onboarding flags
   expect(COMPAT.storagePrefix).toBe("jarvis.");
   const storage = themeSource + appSource + navSource + onboardingSource;
-  for (const key of ["jarvis.reducedMotion", "jarvis.favourites", "jarvis.onboarding"]) expect(storage).toContain(key);
+  for (const key of ["jarvis.reducedMotion", "jarvis.onboarding"]) expect(storage).toContain(key);
 });
 
 it("takes the window titles and the HTML title from the assistant name", () => {

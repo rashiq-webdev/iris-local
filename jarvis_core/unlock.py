@@ -19,6 +19,61 @@ def available():
     return (HOME / "key").exists() and (HOME / "requests").is_dir()
 
 
+TASK = "Iris-Unlocker"
+_helper = {"at": -1e9, "state": "missing"}
+
+
+def helper_state(refresh=False):
+    """"running", "stopped" (installed, not started) or "missing" (no scheduled task: the helper was never installed, or was lost),
+    from the Windows task that starts the SYSTEM helper at boot. Cached for 10 s: the status snapshot asks every few seconds."""
+    if not refresh and time.monotonic() - _helper["at"] < 10:
+        return _helper["state"]
+    import subprocess
+
+    result = "missing"
+    try:
+        out = subprocess.run(["schtasks.exe", "/query", "/tn", TASK, "/fo", "LIST"], capture_output=True, text=True, timeout=8,
+                             creationflags=subprocess.CREATE_NO_WINDOW)
+        if out.returncode == 0:
+            result = "running" if "running" in out.stdout.casefold() else "stopped"
+        elif "access is denied" in (out.stderr + out.stdout).casefold():
+            # A standard user can't read a task owned by SYSTEM, but "denied" proves the task exists (a missing one says "cannot find").
+            result = "running"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    _helper.update(at=time.monotonic(), state=result)
+    return result
+
+
+def ready():
+    """Files in place AND the helper is actually there to answer (a missing task is what "Unlock PC" silently failed on, 2026-12-09)."""
+    return available() and helper_state() != "missing"
+
+
+def launch_setup():
+    """Open the installer with Windows' administrator prompt (scripts/setup-unlock.ps1 elevates itself). First install: it asks for
+    the Windows PIN in its own window; once the PIN is saved, -Update only re-registers and restarts the helper (the PIN is kept).
+    Returns {"ok", "detail"}. Needs a person at the PC to approve: nothing here can skip that prompt."""
+    import subprocess
+    import sys
+
+    script = Path(__file__).resolve().parent.parent / "scripts" / "setup-unlock.ps1"
+    if not script.exists():
+        return {"ok": False, "detail": "The setup script isn't installed with this copy of the app."}
+    arguments = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
+                 "-Caller", os.environ.get("USERNAME", ""), "-Account", os.environ.get("USERNAME", "")]
+    if (HOME / "pin.dat").exists() or any(HOME.glob("pin-*.dat")):
+        arguments.append("-Update")
+    try:
+        # The elevated copy opens its own window for the administrator prompt; this launcher stays hidden.
+        subprocess.Popen(arguments, creationflags=subprocess.CREATE_NO_WINDOW)
+    except OSError as error:
+        return {"ok": False, "detail": f"Couldn't start the setup: {error}"}
+    state.audit("unlock", "setup_started", {"update": "-Update" in arguments})
+    _helper["at"] = -1e9
+    return {"ok": True, "detail": "Approve the Windows administrator prompt on this PC."}
+
+
 def sign(key, nonce, stamp, action="unlock", account="", tile=""):
     """Same as unlock_agent.sign: covers the action, account and click spot too, so none can be swapped in."""
     return hmac.new(key, f"{nonce}|{stamp}|{action}|{account}|{tile}".encode(), hashlib.sha256).hexdigest()

@@ -734,7 +734,7 @@ function LanPanel({ client }: { client: JarvisClient }) {
   async function toggle(enabled: boolean) {
     if (enabled && !await confirmAsk(
       `Turn on the local network connection? Paired devices with a security key can then reach ${BRAND.assistant} directly on this Wi-Fi ` +
-      "(encrypted, every request signed). Windows may ask to allow Python on private networks.", { title: "Local network connection", action: "Turn on" })) return;
+      "(HTTPS with a certificate pinned at pairing, every request signed). Windows may ask to allow Python on private networks.", { title: "Local network connection", action: "Turn on" })) return;
     setBusy(true);
     try {
       setLan(await client.setLan(enabled));

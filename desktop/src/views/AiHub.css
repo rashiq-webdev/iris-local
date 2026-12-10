@@ -171,3 +171,65 @@
 .hub-profile .hub-toolbar, .hub-auto > .small-button { justify-content: flex-start; }
 .hub-profile .hub-wrap { gap: .5rem; flex-wrap: wrap; }
 .hub-profiles .small-button, .hub-auto .small-button { padding: .4rem .95rem; justify-self: start; }
+
+/* IRIS Aurora (08_ai-hub-overview): 24px page rhythm, pill sub-tabs, 12px cards with 24px padding, pill chips. */
+.hub-page { gap: 24px; max-width: 1184px; }
+.hub-page h1 { font-size: 32px; line-height: 40px; letter-spacing: -.4px; }
+.hub-heading p { font-size: 16px; line-height: 24px; margin-top: 4px; }
+.hub-heading .hub-refresh { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; font-weight: 500; }
+.hub-page h2 { font-family: var(--font-display); font-size: 18px; line-height: 26px; letter-spacing: 0; font-weight: 600; }
+.hub-page .tabs { gap: 8px; padding-bottom: 8px; margin-bottom: 8px; overflow-x: auto; }
+.hub-page .tabs .tab {
+  padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-sm);
+  font: 500 14px/20px var(--font); color: var(--muted);
+}
+.hub-page .tabs .tab:hover { background: var(--panel-2); color: var(--text); }
+.hub-page .tabs .tab[aria-selected="true"] {
+  background: var(--accent-container); color: var(--on-accent-container);
+  border-color: var(--accent); border-bottom-color: var(--accent);
+}
+.hub-card, .hub-note { padding: 24px; border-radius: var(--radius); }
+.hub-card { background: var(--panel); }
+.hub-head { padding-bottom: 12px; margin-bottom: 16px; }
+.hub-page h3 { font-family: var(--font-display); font-weight: 600; }
+.hub-chip {
+  padding: 2px 10px; border-radius: 999px; background: var(--accent-container); color: var(--on-accent-container);
+  border-color: var(--line); font-size: 12px; font-weight: 500; line-height: 16px;
+}
+.hub-chip[data-tone=""] { background: var(--panel-2); color: var(--muted); border-radius: var(--radius-sm); }
+.hub-chip[data-tone="accent"] { background: var(--accent-container); color: var(--on-accent-container); }
+.hub-chip[data-tone="ok"] { background: var(--panel-2); color: var(--ok); }
+.hub-chip[data-tone="warn"] { background: var(--warn-tint); color: var(--warn); }
+.hub-chip[data-tone="danger"] { background: var(--danger-tint); color: var(--danger); }
+.hub-tile {
+  display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px;
+  border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); color: var(--accent-text);
+}
+.hub-tile .hub-icon { width: 24px; height: 24px; color: var(--accent-text); }
+.hub-pill {
+  display: inline-flex; align-items: center; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--accent-container); color: var(--on-accent-container); font-size: 12px; font-weight: 500; line-height: 16px;
+}
+.hub-everyday { display: flex; align-items: center; gap: 16px; justify-content: space-between; flex-wrap: wrap; }
+.hub-everyday-copy { flex: 1 1 24rem; display: grid; gap: 4px; min-width: 0; }
+.hub-everyday-copy p { color: var(--muted); }
+.hub-everyday-copy strong { color: var(--text); font-weight: 600; }
+.hub-everyday .hub-tile { align-self: flex-start; }
+.hub-page .hub-configure { padding: 10px 24px; font-weight: 500; background: var(--panel-2); border-color: var(--line); }
+.hub-page .hub-configure:hover:not(:disabled) { border-color: var(--accent); }
+.hub-label { font-family: var(--font-display); font-size: 18px !important; line-height: 26px; color: var(--text) !important;
+  text-transform: none !important; letter-spacing: 0 !important; font-weight: 600 !important; }
+.hub-purposes { gap: 16px; }
+.hub-purpose { gap: 8px; }
+.hub-row[data-active="true"], .hub-purpose:has(.hub-ok) { border-color: var(--accent); }
+.hub-row[data-active="true"]::before { display: none; }
+.hub-page .hub-ok { color: var(--ok); }
+.hub-stats > div, .hub-fit { border-radius: var(--radius-sm); }
+.hub-note { display: flex; gap: 12px; align-items: center; background: var(--panel); color: var(--muted); }
+.hub-note .hub-icon { color: var(--tertiary); }
+.hub-segments { border-radius: var(--radius-sm); }
+.hub-page .hub-segments button[aria-pressed="true"] { background: var(--accent-container); color: var(--on-accent-container); }
+.hub-page table th { font-size: 12px; }
+@container (max-width: 560px) {
+  .hub-everyday { align-items: stretch; }
+}

@@ -155,6 +155,20 @@ function DownloadButton({ model, view, actions, detail, primary }: ContentProps 
   </button>;
 }
 
+function EverydayCard({ view, onConfigure }: { view: HubView; onConfigure: () => void }) {
+  const current = view.models.find(m => tag(m) === view.selected);
+  return <article className="hub-card hub-everyday" aria-label="Everyday profile">
+    <span className="hub-tile"><Icon name="balanced" /></span>
+    <div className="hub-everyday-copy">
+      <div className="hub-wrap"><h2>Everyday</h2><span className="hub-pill" data-tone="accent">Balanced default</span></div>
+      <p>{view.selected
+        ? <>Everyday replies use <strong>{current?.name ?? view.selected}</strong>. Pick other models per profile under Brains.</>
+        : "No everyday model is selected yet. Pick one under Brains."}</p>
+    </div>
+    <button className="hub-configure" onClick={onConfigure}>Configure Everyday</button>
+  </article>;
+}
+
 function Recommendations({ view, actions }: ContentProps) {
   return <section><h2 className="hub-label">Recommended for this PC</h2>
     <div className="hub-purposes">{purposeKeys.map(key => {
@@ -562,15 +576,15 @@ export default function AiHub({ client, requestedTab }: { client: JarvisClient; 
   ];
   return <div className="page hub-page">
     <header className="hub-heading"><div><h1>AI Hub</h1>
-      <p>Free AI models that run on this PC. Nothing is sent to the cloud.</p></div>
-      <button disabled={refreshing || busy} onClick={() => void refresh()}><Icon name="refresh" /> Refresh</button>
+      <p>Manage local models and runtime presets on this PC. Cloud is off unless you add a key.</p></div>
+      <button className="hub-refresh" disabled={refreshing || busy} onClick={() => void refresh()}><Icon name="refresh" /> Refresh</button>
     </header>
     {loadError && <div className="hub-card hub-error" role="alert">{loadError}{" "}
       <button disabled={refreshing} onClick={() => void refresh()}>Retry</button></div>}
     {actions.error("poll")}
     {!view ? !loadError && <p className="hub-card" role="status">Loading AI Hub…</p> :
       <Tabs active={tab} onChange={setTab} tabs={tabs} label="AI Hub navigation">
-        {tab === "overview" && <div className="hub-overview"><HardwareCard view={view} />
+        {tab === "overview" && <div className="hub-overview"><EverydayCard view={view} onConfigure={() => setTab("brains")} /><HardwareCard view={view} />
           <Recommendations view={view} actions={actions} /><div className="hub-bottom">
             <Installed view={view} actions={actions} /><DownloadCard view={view} actions={actions} />
           </div><footer className="hub-note"><Icon name="info" />

@@ -47,6 +47,14 @@ class AccessLaunchActivity : Activity() {
     private fun enableScreen() { if (!CompanionAccess.controller.openEnableScreen(this)) openApp(null) }
 
     private fun openApp(tab: String?) {
+        val screen = when (tab) { "live" -> "iris_live"; "screen" -> "pc_live"; else -> null }
+        if (screen != null) {
+            // The native screens (AppShellActivity is not exported, so this extra can't come from another app).
+            startActivity(Intent(this, com.jarvis.local.AppShellActivity::class.java)
+                .putExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_SCREEN, screen)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            return
+        }
         MainActivity.internalTab = tab  // in memory, never an intent extra: MainActivity is exported
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }

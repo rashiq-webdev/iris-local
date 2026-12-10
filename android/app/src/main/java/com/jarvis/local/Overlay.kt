@@ -362,7 +362,7 @@ class Overlay(
         private var level = 0f
         private var phase = 0f
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        private val colors = intArrayOf(CYAN, 0xFF5CC9F9.toInt(), CYAN_SOFT, 0xFF5CC9F9.toInt(), CYAN)
+        private val colors = intArrayOf(CYAN, 0xFF22D3EE.toInt(), CYAN_SOFT, 0xFF22D3EE.toInt(), CYAN)
         private val shape = floatArrayOf(0.55f, 0.85f, 1f, 0.8f, 0.5f)
 
         fun tick() {
@@ -420,16 +420,16 @@ class Overlay(
 
     private companion object {
         // The redesign's palette (JColors in JarvisDesign.kt), as ints for these classic views.
-        val CARD_BODY = 0xF5121A2B.toInt()
-        val CARD_HIGH = 0xFF19202E.toInt()
-        val LINE = 0xFF1F2A40.toInt()
-        val LINE_STRONG = 0xFF2D3B59.toInt()
-        val TEXT = 0xFFDCE2F6.toInt()
+        val CARD_BODY = 0xF50E1627.toInt()
+        val CARD_HIGH = 0xFF152033.toInt()
+        val LINE = 0xFF1C2842.toInt()
+        val LINE_STRONG = 0xFF2B3C5E.toInt()
+        val TEXT = 0xFFE6EBF7.toInt()
         val TEXT_MUTED = 0xFFBDC8D1.toInt()
-        val CYAN = 0xFF38BDF8.toInt()
-        val CYAN_SOFT = 0xFF8ED5FF.toInt()
-        val CYAN_TINT = 0x2638BDF8
-        val ON_CYAN = 0xFF04202F.toInt()
+        val CYAN = 0xFF22D3EE.toInt()
+        val CYAN_SOFT = 0xFF67E8F9.toInt()
+        val CYAN_TINT = 0x1F22D3EE
+        val ON_CYAN = 0xFF03222B.toInt()
         val AMBER = 0xFFF5B942.toInt()
         val AMBER_TINT = 0x1FF5B942
     }

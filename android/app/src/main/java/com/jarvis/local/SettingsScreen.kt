@@ -1,7 +1,27 @@
 package com.jarvis.local
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.PhoneAndroid
+import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -49,6 +69,8 @@ internal sealed interface SettingsUpdateState {
 
 @Composable
 internal fun SettingsScreen(
+    onOpenActivity: () -> Unit,
+    onOpenHelp: () -> Unit = {},
     overview: PhoneOverview,
     openSettings: (PhoneOverview.Settings) -> Unit,
     changeSwitch: (PhoneSwitch, Boolean) -> Unit,
@@ -77,7 +99,7 @@ internal fun SettingsScreen(
                     SettingsItem(
                         title = row.label,
                         detail = row.value,
-                        singleLineDetail = false,
+                        singleLineDetail = true,
                         leading = {
                             SettingsIconWell {
                                 Icon(
@@ -143,16 +165,118 @@ internal fun SettingsScreen(
         }
     }
 
+    val scrollState = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val groupTops = remember { mutableMapOf<String, Int>() }
+    val scrollTo: (String) -> Unit = { key ->
+        groupTops[key]?.let { top -> scope.launch { scrollState.animateScrollTo(top) } }
+    }
+    val permissionRows = sections.flatMap { it.rows }.filterIsInstance<PhoneOverview.Row.PermissionState>()
+    val pcAddressValue = sections.flatMap { it.rows }.filterIsInstance<PhoneOverview.Row.Status>()
+        .firstOrNull { it.label == "PC address" }?.value
+    val pairedValue = sections.flatMap { it.rows }.filterIsInstance<PhoneOverview.Row.Status>()
+        .firstOrNull { it.label == "Paired with PC" }?.value
+    val wakeModelPresent = HeyIrisModel.present(addressContext)
+    var wakeOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!WakeSetting.isOff(addressContext.filesDir)) }
+    val updateDetail = when (updateState) {
+        SettingsUpdateState.Idle -> "Internal builds only"
+        SettingsUpdateState.Checking -> "Checking for updates..."
+        is SettingsUpdateState.Finished -> when (val finished = updateState.result) {
+            AndroidUpdates.Result.UpToDate -> "${Branding.ASSISTANT} is up to date"
+            AndroidUpdates.Result.Failed -> "Couldn't check for updates"
+            is AndroidUpdates.Result.Available -> "${Branding.ASSISTANT} ${finished.version} is available"
+        }
+    }
+
+    Column(modifier = modifier.fillMaxSize().background(JColors.Ground)) {
+    SettingsHeader()
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
-            .background(JColors.Ground)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ScreenHeader("Settings") {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Settings",
+                style = JType.HeadlineLg,
+                color = JColors.Text,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).semantics { heading() },
+            )
             onBack?.let { SecondaryButton("Back", onClick = it) }
+        }
+
+        // The design's grouped list. Each row opens or jumps to the real setting below.
+        JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsNavRow(
+                    icon = Icons.Outlined.PhoneAndroid,
+                    title = "Companion",
+                    detail = "Floating orb shortcut, optional",
+                    onClick = {
+                        addressContext.startActivity(android.content.Intent(addressContext, com.jarvis.local.companion.ui.CompanionSetupActivity::class.java))
+                    },
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.Devices,
+                    title = "Connected devices",
+                    detail = pcAddressValue ?: "PC address",
+                    value = pairedValue,
+                    onClick = {
+                        address = pcAddressValue.orEmpty()
+                        addressError = false
+                        editingAddress = true
+                    },
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.Mic,
+                    title = "Voice",
+                    badge = "Experimental",
+                    detail = if (!wakeModelPresent) "Needs the Iris wake model"
+                    else if (wakeOn) "\"${Branding.WAKE_PHRASE}\" wakes Iris on this phone" else "Off: tap Talk to speak to Iris",
+                    onClick = null,
+                    switch = if (wakeModelPresent) wakeOn to { on: Boolean ->
+                        wakeOn = on
+                        WakeSetting.setOff(addressContext.filesDir, !on)
+                        androidx.core.content.ContextCompat.startForegroundService(addressContext,
+                            android.content.Intent(addressContext, JarvisService::class.java)
+                                .setAction(if (on) JarvisService.UNMUTE else JarvisService.MUTE))
+                    } else null,
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.Notifications,
+                    title = "Notifications",
+                    detail = "Approval prompts and alerts",
+                    onClick = { openSettings(PhoneOverview.Settings.NOTIFICATIONS) },
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.Security,
+                    title = "Privacy and security",
+                    detail = if (permissionRows.isEmpty()) "Private link and local access"
+                    else "${permissionRows.count { it.allowed }} of ${permissionRows.size} permissions allowed",
+                    onClick = { scrollTo("Android permissions") },
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.Outlined.SystemUpdate,
+                    title = "Updates",
+                    detail = updateDetail,
+                    onClick = { scrollTo("App updates") },
+                )
+                SettingsDivider()
+                SettingsNavRow(
+                    icon = Icons.AutoMirrored.Outlined.HelpOutline,
+                    title = "Help and FAQ",
+                    detail = "Guides and troubleshooting",
+                    onClick = onOpenHelp,
+                )
+            }
         }
 
         val (aboutSections, settingsSections) = sections.partition {
@@ -165,6 +289,7 @@ internal fun SettingsScreen(
             val permissions = section.rows.filterIsInstance<PhoneOverview.Row.PermissionState>()
             SettingsGroup(
                 title = section.title,
+                modifier = Modifier.onGloballyPositioned { groupTops[section.title] = it.positionInParent().y.toInt() },
                 labelEnd = {
                     if (permissions.isNotEmpty() && permissions.size == section.rows.size) {
                         Text(
@@ -185,6 +310,13 @@ internal fun SettingsScreen(
         }
 
         SettingsGroup("App preferences") {
+            SettingsActionRow(
+                title = "Activity",
+                detail = "Approvals, running tasks and what ${Branding.ASSISTANT} did",
+                action = "Open",
+                onClick = onOpenActivity,
+            )
+            SettingsDivider()
             SettingsActionRow(
                 title = "Set up this phone",
                 detail = "A short guide to the permissions ${Branding.ASSISTANT} uses",
@@ -208,7 +340,7 @@ internal fun SettingsScreen(
             SettingsGroup("Wake word check") {
                 SettingsActionRow(
                     title = "Wake word check",
-                    detail = "A short self-check of \"${Branding.WAKE_PHRASE}\" with your own voice (small sample)",
+                    detail = "A short self-check of \"${Branding.WAKE_PHRASE}\" (Experimental) with your own voice (small sample)",
                     action = "Open",
                     onClick = { wakeTestContext.startActivity(android.content.Intent(wakeTestContext, WakeTestActivity::class.java)) },
                 )
@@ -229,6 +361,7 @@ internal fun SettingsScreen(
                 }
             }
         }
+    }
     }
 
     if (editingAddress) {
@@ -296,11 +429,12 @@ internal fun SettingsScreen(
 @Composable
 private fun SettingsGroup(
     title: String,
+    modifier: Modifier = Modifier,
     labelEnd: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         SectionLabel(title, modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
@@ -336,10 +470,12 @@ private fun SettingsItem(
     modifier: Modifier = Modifier,
     singleLineDetail: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
+    titleBadge: String? = null,
+    verticalPadding: Dp = 16.dp,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth().padding(16.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = verticalPadding),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -348,11 +484,25 @@ private fun SettingsItem(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(
-                title,
-                style = JType.BodyLg.copy(fontWeight = FontWeight.Medium),
-                color = JColors.Text,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    title,
+                    style = JType.BodyLg.copy(fontWeight = FontWeight.Medium),
+                    color = JColors.Text,
+                )
+                if (titleBadge != null) {
+                    Text(
+                        titleBadge,
+                        style = JType.Section,
+                        color = JColors.Violet,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(JColors.VioletTint)
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                    )
+                }
+            }
             if (detail != null) {
                 Text(
                     detail,
@@ -365,6 +515,42 @@ private fun SettingsItem(
         }
         trailing?.invoke()
     }
+}
+
+/** A row of the design's grouped list: icon well, title (+ optional badge), one-line detail, optional value, chevron. */
+@Composable
+private fun SettingsNavRow(
+    icon: ImageVector,
+    title: String,
+    detail: String,
+    onClick: (() -> Unit)?,
+    badge: String? = null,
+    value: String? = null,
+    switch: Pair<Boolean, (Boolean) -> Unit>? = null,
+) {
+    SettingsItem(
+        title = title,
+        detail = detail,
+        modifier = if (onClick == null) Modifier else Modifier.clickable(role = Role.Button, onClick = onClick),
+        verticalPadding = 10.dp,
+        leading = {
+            SettingsIconWell {
+                Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = JColors.Cyan)
+            }
+        },
+        titleBadge = badge,
+        trailing = {
+            if (value != null) Text(value, style = JType.BodySm, color = JColors.TextMuted, maxLines = 1)
+            if (switch != null) androidx.compose.material3.Switch(checked = switch.first, onCheckedChange = switch.second)
+            if (onClick != null) SettingsChevron()
+        },
+    )
+}
+
+/** The Iris eye, "IRIS Local", the full tagline, and this phone's name (same header as Home). */
+@Composable
+private fun SettingsHeader() {
+    IrisHeader()
 }
 
 @Composable

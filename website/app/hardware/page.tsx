@@ -21,7 +21,7 @@ export default function Hardware() {
           <li>The local AI works on the processor, slowly. You can also choose an optional cloud brain.</li>
         </ul>
         <h2>Android</h2>
-        <p>Tested on Android 16 (realme). Other phones are being tested. Some phone makers stop background apps to save battery; allowing Iris to run in the background keeps the wake word and connection working.</p>
+        <p>Tested on one Android 16 phone. Other phones are being tested. Some phone makers stop background apps to save battery; allowing Iris to run in the background keeps the wake word (Experimental) and connection working.</p>
       </section>
     </>
   );

@@ -31,3 +31,13 @@
 .alt-unknown { color: var(--muted); background: var(--panel-3); }
 .alt-cert { display: grid; gap: .3rem; padding: .6rem .8rem; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2); }
 .alt-cert > * { margin: 0; }
+
+/* IRIS Aurora route chooser (09_devices "Private link route chooser"): selectable 12px cards, selected = cyan border. */
+.alt-methods { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.alt-method { padding: 16px 20px; border-radius: var(--radius); background: var(--panel); }
+.alt-method.alt-selected { border-color: var(--accent); background: var(--panel); }
+.alt-badge { border-radius: 999px; background: var(--accent-container); color: var(--on-accent-container); font-weight: 500; padding: 2px 10px; }
+.alt-state { border-radius: 999px; font-weight: 500; }
+.alt-addresses > li, .alt-cert { border-radius: var(--radius); padding: 16px 20px; }
+.alt-config { border-radius: var(--radius-sm); }
+.alt-steps h3 { font-family: var(--font-display); font-weight: 600; }

@@ -1,30 +1,55 @@
 @import "tailwindcss";
 
-/* IRIS Obsidian Cyan, read from Stitch project 13663376062958508468 (design system "IRIS Obsidian Cyan"): background #080F1D,
-   raised surface #142133, primary #22D3EE, ice #67E8F9, violet #818CF8 and purple #C084FC (brand moments only), success #22C55E,
-   warning #F59E0B, 12px corners. Stitch headline font is Space Grotesk and body Inter; this site loads no web fonts (no third-party
-   requests), so it falls back to the system stack. */
+/* Aurora look (docs/design/ref, STITCH_PROJECT.md): ground #080F1D, cards #0E1627, cyan #22D3EE, indigo #818CF8, violet #C084FC
+   (brand moments only), 12px corners. Space Grotesk headings and Inter body are self-hosted from /fonts (no third-party requests).
+   Light theme follows prefers-color-scheme with primary #0E7490. */
+@font-face { font-family: "Space Grotesk"; src: url("/fonts/SpaceGrotesk-Variable.woff2") format("woff2"); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-Regular.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-Medium.woff2") format("woff2"); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("/fonts/Inter-SemiBold.woff2") format("woff2"); font-weight: 600 700; font-style: normal; font-display: swap; }
+
 @theme {
   --color-bg: #080f1d;
-  --color-panel: #142133;
-  --color-panel-2: #1b2c43;
-  --color-line: #263a54;
-  --color-text: #dce8f2;
-  --color-muted: #8a9bb0;
+  --color-panel: #0e1627;
+  --color-panel-2: #1e273b;
+  --color-line: #2a3040;
+  --color-text: #edf0ff;
+  --color-muted: #a4abbe;
   --color-accent: #22d3ee;
-  --color-accent-ink: #031a1f;
+  --color-accent-ink: #001f25;
   --color-ice: #67e8f9;
   --color-violet: #818cf8;
   --color-purple: #c084fc;
   --color-ok: #22c55e;
   --color-warn: #f59e0b;
-  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-sans: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-display: "Space Grotesk", "Inter", "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-bg: #f1f5f9;
+    --color-panel: #ffffff;
+    --color-panel-2: #e2e8f0;
+    --color-line: #cbd5e1;
+    --color-text: #0f172a;
+    --color-muted: #475569;
+    --color-accent: #0e7490;
+    --color-accent-ink: #ffffff;
+    --color-ice: #0e7490;
+    --color-violet: #4f46e5;
+    --color-purple: #7e22ce;
+    --color-ok: #15803d;
+    --color-warn: #b45309;
+    color-scheme: light;
+  }
 }
 
 /* Base styles in the base layer, so Tailwind's utility classes (text-*, no-underline...) can override them. */
 @layer base {
   html { background: var(--color-bg); color: var(--color-text); }
   body { font-family: var(--font-sans); line-height: 1.55; }
+  h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; }
   a { color: var(--color-accent); }
   a:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 }
@@ -37,7 +62,7 @@
 .prose ul { list-style: disc; padding-left: 1.4rem; margin: 0.6rem 0; }
 .prose ol { list-style: decimal; padding-left: 1.4rem; margin: 0.6rem 0; }
 .prose code { background: var(--color-panel-2); border: 1px solid var(--color-line); border-radius: 6px; padding: 0.05rem 0.35rem; font-size: 0.9em; }
-.prose pre { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 10px; padding: 0.9rem 1rem; overflow-x: auto; }
+.prose pre { background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 12px; padding: 0.9rem 1rem; overflow-x: auto; }
 .prose pre code { background: none; border: 0; padding: 0; }
 .prose table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: 0.95rem; }
 .prose th, .prose td { border: 1px solid var(--color-line); padding: 0.45rem 0.6rem; text-align: left; }
@@ -52,24 +77,29 @@
   --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
 }
 .eyebrow {
-  display: inline-flex; align-items: center; gap: 0.5rem; border: 1px solid var(--color-line); border-radius: 0.5rem;
-  background: var(--color-panel); padding: 0.2rem 0.65rem; font-size: 0.72rem; letter-spacing: 0.1em;
-  text-transform: uppercase; color: var(--color-muted);
+  display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 500; color: var(--color-accent);
 }
-.eyebrow::before { content: ""; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: var(--color-accent); }
-.chip { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--color-line); border-radius: 0.5rem;
-  padding: 0.1rem 0.55rem; font-size: 0.75rem; line-height: 1.4; white-space: nowrap; color: var(--color-muted); }
+.chip { display: inline-flex; align-items: center; gap: 0.4rem; border: 1px solid var(--color-line); border-radius: 9999px;
+  padding: 0.1rem 0.65rem; font-size: 0.75rem; line-height: 1.4; white-space: nowrap; color: var(--color-muted); }
 .chip::before { content: ""; width: 0.4rem; height: 0.4rem; border-radius: 9999px; background: currentColor; }
 .chip-verified { color: var(--color-ok); border-color: color-mix(in srgb, var(--color-ok) 40%, transparent); background: color-mix(in srgb, var(--color-ok) 8%, transparent); }
 .chip-experimental { color: var(--color-warn); border-color: color-mix(in srgb, var(--color-warn) 40%, transparent); background: color-mix(in srgb, var(--color-warn) 8%, transparent); }
-.chip-coming { color: var(--color-muted); }
-.card { border: 1px solid var(--color-line); border-radius: 0.75rem; background: var(--color-panel); padding: 1.25rem; }
-.btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 0.5rem; padding: 0.7rem 1.25rem; font-weight: 600; text-decoration: none; }
+.chip-coming { color: var(--color-violet); border-color: color-mix(in srgb, var(--color-violet) 40%, transparent); background: color-mix(in srgb, var(--color-violet) 10%, transparent); }
+.card { border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-panel); padding: 1.25rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 12px; padding: 0.7rem 1.25rem; font-weight: 600; text-decoration: none; }
 .btn-primary { background: var(--color-accent); color: var(--color-accent-ink); }
-.btn-ghost { border: 1px solid var(--color-line); background: var(--color-panel-2); color: var(--color-text); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { border: 1px solid var(--color-line); background: var(--color-panel); color: var(--color-text); }
 .btn-disabled { border: 1px solid var(--color-line); color: var(--color-muted); opacity: 0.8; cursor: not-allowed; }
 .navlink { position: relative; padding: 0.35rem 0; color: var(--color-muted); text-decoration: none; font-size: 0.9rem; }
 .navlink:hover { color: var(--color-text); }
 .navlink[aria-current="page"] { color: var(--color-accent); }
 .navlink[aria-current="page"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -2px; height: 2px; background: var(--color-accent); }
 html { overflow-x: hidden; }
+
+/* Aurora ground: a faint cyan-to-violet glow behind the header, dark theme only feels it; light keeps a flat ground. */
+body { background-image: radial-gradient(60rem 22rem at 50% -8rem, color-mix(in srgb, var(--color-violet) 12%, transparent), transparent 70%); background-repeat: no-repeat; }
+.prose h1, .prose h2, .prose h3 { font-family: var(--font-display); }
+.prose a { color: var(--color-accent); }
+a.card:hover, .card-link:hover { border-color: var(--color-accent); }
+header { background: color-mix(in srgb, var(--color-bg) 92%, transparent); }

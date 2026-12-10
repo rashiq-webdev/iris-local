@@ -27,6 +27,7 @@ object LanClient {
     @Volatile private var endpoint: Endpoint? = null
     @Volatile private var downUntil = 0L
     @Volatile private var loadedAt = 0L
+    @Volatile private var homeAllowed = true  // the phone's own choice (Devices > Connection route): false = private link only
     @Volatile private var verified = false  // a signed probe over this Wi-Fi worked (ConnectSync.probe)
 
     fun certFingerprint(der: ByteArray): String =
@@ -134,14 +135,22 @@ object LanClient {
         val port = data.optInt("lan_port")
         val fp = data.optString("lan_fp")
         endpoint = if (PairLink.privateIpv4(host) && port in 1024..65535 && fp.length == 64) Endpoint(host, port, fp) else null
+        homeAllowed = data.optString("route_pref", "home") != "private"
         loadedAt = System.currentTimeMillis()
+    }
+
+    /** Whether this phone may use the home Wi-Fi when the PC offers it (the phone's choice; the PC's own switch stays on the PC). */
+    fun homeAllowed(context: Context): Boolean = state(context).optString("route_pref", "home") != "private"
+
+    fun setHomeAllowed(context: Context, allowed: Boolean) {
+        update(context) { it.put("route_pref", if (allowed) "home" else "private") }
     }
 
     /** The endpoint calls may use now: known, checked by a probe on this Wi-Fi, and not failing. Calls never pay a
      *  connection timeout to find out (the probe in the service does that). */
     fun current(context: Context?): Endpoint? {
         if (context != null && System.currentTimeMillis() - loadedAt > 60_000) load(context)
-        return if (!verified || System.currentTimeMillis() < downUntil) null else endpoint
+        return if (!homeAllowed || !verified || System.currentTimeMillis() < downUntil) null else endpoint
     }
 
     /** The endpoint to probe (known, whatever its state). */

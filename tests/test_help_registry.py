@@ -64,10 +64,10 @@ class RegistryDriftTests(unittest.TestCase):
     @unittest.skipUnless(NAV.is_file(), "desktop sources are not in this checkout")
     def test_desktop_sections_match_nav_tsx(self):
         text = NAV.read_text(encoding="utf-8")
-        union = text[text.index("export type Section"):text.index("export interface SectionInfo")]
+        union = text[text.index("export type Section"):text.index("export type Parent")]
         self.assertEqual(tuple(re.findall(r'"([a-z-]+)"', union)), reg.DESKTOP_SECTIONS)
-        groups = text[text.index("export const GROUPS"):text.index("export const SECTIONS")]
-        labelled = re.findall(r'\{ id: "([a-z-]+)", label: ["`]([^"`]+)["`], icon:', groups)
+        groups = text[text.index("export const SECTIONS"):]
+        labelled = re.findall(r'\{ id: "([a-z-]+)", label: ["`]([^"`]+)["`],', groups)
         self.assertEqual({i for i, _ in labelled} | {"models"}, set(reg.DESKTOP_SECTIONS))  # models: legacy alias, no row
 
     @unittest.skipUnless(NAV.is_file(), "desktop sources are not in this checkout")
@@ -99,6 +99,8 @@ class RegistryDriftTests(unittest.TestCase):
         text = (ANDROID / "CompanionNotifier.kt").read_text(encoding="utf-8")
         screens = re.findall(r'"(\w+)" -> Intent\(context, \w+Activity', text)
         self.assertEqual(tuple(screens), reg.ANDROID_SCREENS)
+        app = re.search(r"APP_SCREENS = setOf\(([^)]*)\)", text).group(1)
+        self.assertEqual(tuple(re.findall(r'"(\w+)"', app)), reg.ANDROID_APP_SCREENS)
         feature_text = (ANDROID / "FeatureRegistry.kt").read_text(encoding="utf-8")
         tabs = re.search(r"Tab: a tab of the native shell.*?: ([a-z, ]+)\.", feature_text).group(1)
         self.assertEqual(tuple(t.strip() for t in tabs.split(",")), reg.ANDROID_TABS)
@@ -110,7 +112,7 @@ class RegistryDriftTests(unittest.TestCase):
             if kind == "tab":
                 self.assertIn(value, reg.ANDROID_TABS, feature_id)
             elif kind == "screen":
-                self.assertIn(value, reg.ANDROID_SCREENS, feature_id)
+                self.assertIn(value, reg.ANDROID_SCREENS + reg.ANDROID_APP_SCREENS, feature_id)
             elif kind == "classic":
                 self.assertIn(value, reg.ANDROID_CLASSIC, feature_id)
             else:

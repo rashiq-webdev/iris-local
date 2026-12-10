@@ -29,13 +29,13 @@ reason = "Made-up Tailscale-range addresses in unit tests (read where used: allo
 [[allow]]
 rule = "tailscale-hostname"
 path = ["tests/*", "desktop/src/*", "android/app/src/*"]
-match = '(?i)^(?:[a-z0-9-]*\.)?(?:example[a-z0-9-]*|your-tailnet|tailnet-0000|tail1234)\.ts\.net$|^another\.ts\.net$'
+match = '(?i)^(?:[a-z0-9-]*\.)?(?:example[a-z0-9-]*|your-tailnet|your-network|tailnet-0000|tail1234)\.ts\.net$|^another\.ts\.net$'
 reason = "Placeholder tailnet names (example, your-tailnet, tailnet-0000, tail1234) in tests, UI fixtures and the phone app's help text."
 
 [[allow]]
 rule = "tailscale-hostname"
 path = ["*.apk!*", "*.aab!*"]
-match = '(?i)^(?:[a-z0-9-]*\.)?(?:example[a-z0-9-]*|your-tailnet)\.ts\.net$'
+match = '(?i)^(?:[a-z0-9-]*\.)?(?:example[a-z0-9-]*|your-tailnet|your-network)\.ts\.net$'
 reason = "The same placeholder names as the phone app's help text above (pc.example.ts.net, your-pc.your-tailnet.ts.net), found as strings in the dex of a built release APK or AAB, where the source path of the entry above cannot match. Checked in the 2026-12-07 release dry run: only these two placeholders were present."
 
 [[allow]]

@@ -334,7 +334,7 @@ internal fun interface SessionSender {
 }
 
 @Composable
-private fun SessionCard(session: ActivityState.Session, sender: SessionSender?) {
+internal fun SessionCard(session: ActivityState.Session, sender: SessionSender?) {
     val (chip, tone) = when {
         session.needsYou -> "Needs you" to Tone.Warn
         session.working -> "Working" to Tone.Info

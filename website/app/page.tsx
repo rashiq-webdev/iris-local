@@ -17,7 +17,7 @@ export default function Home() {
       <section className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div>
           <p className="eyebrow">{BRAND.product} · Windows · Android · open source</p>
-          <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-5xl">{BRAND.tagline}</h1>
+          <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-6xl">{BRAND.tagline}</h1>
           <p className="mt-5 max-w-2xl text-lg text-muted">
             {BRAND.description} Meet {BRAND.assistant}, the assistant you talk to.
           </p>
@@ -92,7 +92,7 @@ export default function Home() {
         <h2 id="principles" className="sr-only">Principles</h2>
         {[
           ["Local first", "Your AI runs on your PC. Cloud brains are optional, off by default, and ask for consent."],
-          ["Free and open", "Apache-2.0. No account, no subscription, no telemetry."],
+          ["Free and open", "Apache-2.0. No account and no subscription."],
           ["You stay in charge", "Every device gets only the permissions you give it, and you can revoke them at once."],
         ].map(([title, text]) => (
           <div key={title} className="card">

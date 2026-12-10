@@ -121,6 +121,8 @@ ACTIONS = {
     # (which only removes ability) may come from a paired phone with the assistant grant, also while paused.
     # (Fail closed: only an explicit {"on": false} is treated as "off", so a request whose body the rule could not read is
     # judged as "on".)
+    # Installing or repairing the PC's unlock helper: a person at this PC, a confirmation, then Windows' own administrator prompt.
+    "settings.unlock_setup": Rule(this_pc_only=True, confirm=True, in_safe_mode=False),
     "settings.secure_screen": Rule(this_pc_only=lambda data: data.get("on") is not False,
                                    confirm=lambda data: data.get("on") is not False,
                                    while_paused=lambda data: data.get("on") is False, capability="assistant"),
@@ -302,7 +304,7 @@ ROUTES = {
     "/api/v1/settings/roots": "settings.roots",
     "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/video-engine": "settings.video_engine",
     "/api/v1/settings/audio-engine": "settings.audio_engine",
-    "/api/v1/settings/secure-screen": "settings.secure_screen",
+    "/api/v1/settings/secure-screen": "settings.secure_screen", "/api/v1/settings/unlock-setup": "settings.unlock_setup",
     "/api/v1/settings/secure-screen-control": "settings.secure_screen_control", "/api/v1/screen/secure/input": "screen.secure.input", "/api/v1/settings/keys": "settings.keys",
     "/api/v1/devices/revoke": "devices.revoke", "/app/devices/revoke": "devices.revoke",
     "/api/v1/models/unload": "models.unload", "/api/v1/models/deep": "models.deep",

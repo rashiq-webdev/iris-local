@@ -62,6 +62,7 @@
 
         <activity
             android:name=".AppShellActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden"
             android:exported="false" />
 
         <!-- This phone (launch brief C5): the first native Compose screen; opened from the app, not the launcher. -->

@@ -1,0 +1,17 @@
+# Design copy rules and real values (corrected 2026-12-09)
+
+These replace the stricter rules used in earlier fix/regen/QA lanes, which were partly wrong. Source: repo files named below.
+
+## Corrected rules
+- Connection routes (docs/connect/NETWORK_ROUTES.md, jarvis_core/connect_lan.py): direct home Wi-Fi is REAL but OFF by default (setting connect_lan_enabled, turned on in My devices; HTTPS, certificate pinned at pairing, Private networks only). Other routes: Tailscale, owner WireGuard, other private network. No mandatory cloud relay. So 'Wi-Fi' may appear only as an opt-in option ('Use home Wi-Fi for more speed'), never as the default or as a blanket claim. Default wording: 'private link'.
+- Wake phrase: 'Hey Iris' is the only wake phrase (CHANGELOG, owner decision), but it is NOT described as supported: measured 18/20 in a quiet room, 8/20 with TV or music, false-trigger run unfinished. Show it with honest wording ('Experimental', phone has voice wake only when built with the model) rather than removing it or promising it.
+- Shortcuts: Ctrl+K command search and Ctrl+Alt+J Quick ask exist (desktop/src/nav.tsx, App.tsx, CHANGELOG). Other shortcuts remain unverified.
+- Still banned (unsupported): 'zero telemetry', 'no cloud accounts', 'nothing leaves your device' as blanket claims (cloud providers are optional and off by default; say 'Cloud is off unless you add a key'), iOS/iPad, invented versions/dates/release notes.
+- Pairing code: always 482 913 in samples. Pairing is QR plus a comparison code (owner decision 2026-12-09).
+
+## Real values
+- Version: VERSION file is 2.0.0 (internal). CHANGELOG: 'Iris has not had a public release yet; versions below are internal milestones.' Do not present a shipped release history. The website Download page takes version/date/channel from a `release` object (website/app/download/page.tsx); check its source before showing numbers.
+- Model sizes (config/model_catalog.json, ollama download_gb; fit depends on the PC, label as examples): Qwen3.5 0.8B 1.3 GB (Q8_0); Qwen3.5 9B 6.6 GB (Q4_K_M, tools, vision, reasoning). Dump the catalog for others. Community catalog (config/community_catalog.json) has abliterated models, e.g. Llama 3.2 3B 2.2 GB, Qwen3 8B 5.0 GB, Gemma 4 12B 7.6 GB.
+- AI Hub tabs today (desktop/src/views/AiHub.tsx): Overview, Explore models, Installed, Downloads, Brains, Community. Windows model search/filter, fit class per PC, GPU/RAM bars.
+- Brain profiles (jarvis_core/brain_profiles.py): reflex (no model, fixed commands), lite, voice, balanced (everyday), coding, deep, community, custom, plus 'auto' router. Mapping for designs: Fast ~ lite, Everyday ~ balanced, Advanced ~ deep; coding, voice, reflex, community and custom must stay reachable under Brains.
+- Security Lab (jarvis_core/security_lab.py): tests a LOCAL model side by side on synthetic data with mock tools, nothing executed. Gating suites: tool_calls, prompt_injection, approval_enforcement, cancellation, session_isolation. Extra: sandbox, benign_refusal, reasoning, hallucination. approval_enforcement and cancellation are 'platform checks' (test Iris's own approval path). Results keep case name, pass/fail and a short reason, never prompts or replies. Passing is evidence for model_trust; the lab grants nothing. The 'GGUF tensor integrity', 'pickle', 'publisher signature' checks drawn on screen 667e8cd5 are NOT these suites; model import/trust (model_import.py, model_trust.py) must be read before showing any hash or scan claim.

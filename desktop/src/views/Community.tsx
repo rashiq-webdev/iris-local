@@ -305,7 +305,7 @@ export default function Community({ client, poll }: Props) {
             <div><dt>Size</dt><dd>{gb(m.download_gb)} · {m.quantization}</dd></div>
             <div><dt>Engines</dt><dd>{m.engines.join(", ")}</dd></div>
             <div><dt>Tool calling</dt><dd>Listing says {yesNo(m.tool_calling.claimed_by_listing)};
-              {" "}Jarvis-verified: {yesNo(m.tool_calling.verified_by_jarvis)}</dd></div>
+              {" "}Verified by Iris: {yesNo(m.tool_calling.verified_by_jarvis)}</dd></div>
           </dl>
           {m.known_limitations.length > 0 && <details className="community-details">
             <summary>Known limitations ({m.known_limitations.length})</summary>

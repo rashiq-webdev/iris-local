@@ -16,3 +16,6 @@
 .cmp-list li { display: flex; justify-content: space-between; gap: 0.6rem; align-items: center; padding: 0.5rem 0.7rem; background: var(--panel-2); border-radius: 8px; }
 .cmp-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 @media (max-width: 640px) { .cmp-page { padding-inline: 0; } }
+.cmp-head h1 { font-size: 32px; line-height: 40px; letter-spacing: -0.4px; }
+.cmp-page { max-width: 1184px; margin-inline: 0; }
+.cmp-list li { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius-sm); }

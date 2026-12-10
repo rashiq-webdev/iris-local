@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // A stand-in JarvisClient: health and sign-in succeed, the event feed reports `status`, and every other call stays
@@ -64,6 +64,16 @@ function go(label: string) {
   fireEvent.click(screen.getByRole("button", { name: label }));
 }
 
+// The left rail (six items + Help) and the sub-navigation at the top of a parent page.
+const rail = () => within(screen.getByRole("navigation", { name: "App navigation" }));
+const sub = () => within(screen.getByRole("navigation", { name: /sections$/ }));
+function openRail(label: string) {
+  fireEvent.click(rail().getByRole("button", { name: label }));
+}
+function railCurrent(label: string) {
+  return rail().getByRole("button", { name: label }).getAttribute("aria-current");
+}
+
 describe("the app shell", () => {
   beforeEach(() => {
     Element.prototype.scrollIntoView = () => undefined;  // not in jsdom
@@ -79,24 +89,54 @@ describe("the app shell", () => {
   });
   afterEach(() => cleanup());
 
-  it("opens every section", async () => {
+  it("shows exactly six items in order and one docked Help, with the full tagline", async () => {
     await start();
-    for (const label of ["Overview", "Chat", "AI Hub", "Tasks", "Developer", "Memory", "My devices", "Files",
-      "Notifications", "Companion", "Phone screen", "Security", "Settings"]) {
-      go(label);
+    const nav = screen.getByRole("navigation", { name: "App navigation" });
+    expect(within(nav).getAllByRole("button").map((button) => button.textContent))
+      .toEqual(["Home", "Ask Iris", "AI Hub", "Devices", "Activity", "Settings"]);
+    expect(screen.getByRole("button", { name: "Help" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Help" })).toHaveLength(1);
+    expect(screen.getByText("Private AI on your computer")).toBeTruthy();
+    expect(within(screen.getByRole("banner")).getByRole("button", { name: "Search Ctrl K" }).textContent).toContain("Search commands, models, or devices");
+    expect(screen.getByText("· Windows PC")).toBeTruthy();
+    expect(railCurrent("Home")).toBe("page");
+    for (const other of ["Ask Iris", "AI Hub", "Devices", "Activity", "Settings"]) expect(railCurrent(other)).toBeNull();
+  });
+
+  it("opens every section under its parent, and the rail highlights only the parent", async () => {
+    await start();
+    const parents: [string, string][] = [
+      ["Home", "Overview"], ["Home", BRAND.live + " (preview)"],
+      ["AI Hub", "Models and brains"], ["AI Hub", "Memory"],
+      ["Devices", "My devices"], ["Devices", "Files"], ["Devices", "Phone screen"], ["Devices", "Notifications"],
+      ["Activity", "Tasks"], ["Activity", "Developer"],
+      ["Settings", "General"], ["Settings", "Security"], ["Settings", "Companion"],
+    ];
+    for (const [parent, label] of parents) {
+      if (railCurrent(parent) !== "page") openRail(parent);
       await act(async () => undefined);
-      expect(screen.getByRole("button", { name: label }).getAttribute("aria-current")).toBe("page");
+      fireEvent.click(sub().getByRole("button", { name: label }));
+      await act(async () => undefined);
+      expect(sub().getByRole("button", { name: label }).getAttribute("aria-current")).toBe("page");
+      expect(railCurrent(parent)).toBe("page");
+      expect(rail().getAllByRole("button").filter((button) => button.getAttribute("aria-current") === "page")).toHaveLength(1);
     }
+    openRail("Ask Iris");
+    expect(railCurrent("Ask Iris")).toBe("page");
+    expect(screen.queryByRole("navigation", { name: /sections$/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Help" }));
+    await act(async () => undefined);
+    expect(screen.getByRole("button", { name: "Help" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("keeps the chat (and a Live call in it) alive while other sections are open", async () => {
     await start();
-    go("Chat");
+    openRail("Ask Iris");
     const box = screen.getByPlaceholderText(new RegExp(`Message ${BRAND.assistant}`)) as HTMLTextAreaElement;
     fireEvent.change(box, { target: { value: "half-typed request" } });
-    go("Overview");
+    openRail("Home");
     await act(async () => undefined);
-    go("Chat");
+    openRail("Ask Iris");
     expect((screen.getByPlaceholderText(new RegExp(`Message ${BRAND.assistant}`)) as HTMLTextAreaElement).value).toBe("half-typed request");
   });
 
@@ -104,11 +144,12 @@ describe("the app shell", () => {
     status.pending = { id: "a1", summary: "Close Notepad" };
     status.claude_approvals = [{ id: "c1", kind: "permission", agent: "claude", action: "Run tests", options: [] }];
     await start();
-    go("Chat");
+    openRail("Ask Iris");
     go("Approval waiting");
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Home")).toBe("page");
     go("Coding agent asking");
-    expect(screen.getByRole("button", { name: "Developer" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Activity")).toBe("page");
+    expect(sub().getByRole("button", { name: "Developer" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("Ctrl+K finds a section by name or by what it does", async () => {
@@ -119,19 +160,20 @@ describe("the app shell", () => {
     fireEvent.change(box, { target: { value: "clipboard" } });  // a keyword of Notifications
     fireEvent.keyDown(box, { key: "Enter" });
     await act(async () => undefined);
-    expect(screen.getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Devices")).toBe("page");
+    expect(sub().getByRole("button", { name: "Notifications" }).getAttribute("aria-current")).toBe("page");
   });
 
-  it("groups collapse (never the open section's) and favourites pin to the top", async () => {
+  it("Ctrl+K also finds a parent's sub-views by the parent's name and opens a section's inner tab", async () => {
     await start();
-    const connect = screen.getByRole("button", { name: /^Connect/ });
-    fireEvent.click(connect);
-    expect(screen.queryByRole("button", { name: "Files" })).toBeNull();
-    expect(connect.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(connect);
-    fireEvent.click(screen.getByRole("button", { name: "Pin Files to favourites" }));
-    expect(screen.getByRole("group", { name: "Favourites" })).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Files" })).toHaveLength(2);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+    await act(async () => undefined);
+    const box = screen.getByRole("textbox", { name: "Search sections and actions" });
+    fireEvent.change(box, { target: { value: "activity developer" } });
+    fireEvent.keyDown(box, { key: "Enter" });
+    await act(async () => undefined);
+    expect(railCurrent("Activity")).toBe("page");
+    expect(sub().getByRole("button", { name: "Developer" }).getAttribute("aria-current")).toBe("page");
   });
 
   it(`says plainly when the connection to ${BRAND.assistant} is lost`, async () => {
@@ -163,13 +205,13 @@ describe("the app shell", () => {
     cleanup();
     await start();
     expect(screen.queryByRole("heading", { name: `Welcome to ${BRAND.assistant}` })).toBeNull();
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Home")).toBe("page");
   });
 
   it("an old WebView flag still means 'done': straight to the app, handed to the server once, no re-onboarding", async () => {
     server.handler = async (path) => path === "/api/v1/setup/update" ? { ...freshStatus(), completed: true, needs_setup: false, resume_at: null } : new Promise(() => undefined);
     await start();
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Home")).toBe("page");
     expect(server.calls[0]).toEqual({ path: "/api/v1/setup/update", body: { op: "import_legacy", model_step: true, live_step: false } });
     expect(window.localStorage.getItem(MODEL_STEP_DONE)).toBe("done");  // the old key is kept, never deleted
   });
@@ -179,7 +221,7 @@ describe("the app shell", () => {
     server.handler = async () => ({ ...freshStatus(), completed: true, needs_setup: false, resume_at: null, source: "existing: conversation" });
     await start();
     expect(screen.queryByRole("heading", { name: `Welcome to ${BRAND.assistant}` })).toBeNull();
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Home")).toBe("page");
   });
 
   it("'Resume setup' in Settings reopens setup even though the old flag says done", async () => {
@@ -187,7 +229,7 @@ describe("the app shell", () => {
     server.handler = async (path) => path === "/api/v1/setup/status" || path === "/api/v1/setup/update"
       ? { ...freshStatus(), completed: !needs, needs_setup: needs, resume_at: needs ? "intent" : null } : new Promise(() => undefined);
     await start();
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Home")).toBe("page");
     needs = true;
     await act(async () => { window.dispatchEvent(new CustomEvent("iris-resume-setup")); });
     await act(async () => undefined);
@@ -216,7 +258,7 @@ describe("the app shell", () => {
     await start();
     expect(screen.getByRole("heading", { name: new RegExp(BRAND.live) })).toBeTruthy();
     go("Skip for now");
-    expect(screen.getByRole("button", { name: "Overview" }).getAttribute("aria-current")).toBe("page");
+    expect(railCurrent("Home")).toBe("page");
   });
 
   it(`opens the ${BRAND.live} step when the app is launched again with --setup-live`, async () => {

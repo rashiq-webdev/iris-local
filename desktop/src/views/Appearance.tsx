@@ -26,7 +26,7 @@ export default function Appearance() {
           </label>
         ))}
       </div>
-      <label className="toggle">
+      <label className="option toggle settings-switch">
         <input
           type="checkbox"
           checked={reduced}
@@ -35,7 +35,7 @@ export default function Appearance() {
             setReducedMotion(event.target.checked);
           }}
         />
-        Reduce motion <span className="muted small">(also follows the Windows animation setting)</span>
+        <span><strong>Reduce motion</strong><span className="muted small"> Also follows the Windows animation setting.</span></span>
       </label>
     </section>
   );

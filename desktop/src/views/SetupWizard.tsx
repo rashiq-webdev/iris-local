@@ -13,6 +13,7 @@ import PrepareStep from "./setup/PrepareStep";
 import VoiceStep, { type Meter } from "./setup/VoiceStep";
 import { ChatStep, CheckStep, IntentStep, PhoneStep, PrivacyStep, ReadyStep, STEP_TITLES, WelcomeStep } from "./setup/Steps";
 import { BRAND } from "../branding";
+import { EyeGlyph } from "../nav";
 
 const LEVEL_NAME: Record<SetupLevel, string> = { easy: "Easy", standard: "Standard", advanced: "Advanced" };
 
@@ -117,17 +118,30 @@ export default function SetupWizard({ client, initial, onFinish, openMeter }: {
   const level = status.level;
   const steps = status.steps;
   return <div className="sw" data-level={level}>
+    <aside className="sw-rail">
+      <div className="sw-brand">
+        <EyeGlyph size={32} />
+        <div className="sw-brand-text">
+          <span className="sw-brand-name">{BRAND.product}</span>
+          <span className="sw-brand-tag">Private AI on your computer</span>
+        </div>
+      </div>
+      <ol className="sw-steps" aria-label="Setup steps">
+        {STEP_IDS.map((id, at) => <li key={id} aria-current={at === index ? "step" : undefined}
+          data-state={at === index ? "current" : steps[id]} title={`${STEP_TITLES[id]}${steps[id] === "skipped" ? " (skipped)" : ""}`}>
+          <span className="sw-sr">{STEP_TITLES[id]}: {at === index ? "current" : steps[id]}</span>
+          <span className="sw-rail-label" aria-hidden="true">{at + 1} {STEP_TITLES[id]}</span>
+          {at !== index && (steps[id] === "done" || steps[id] === "skipped") &&
+            <span className="sw-rail-state" aria-hidden="true">{steps[id] === "done" ? "Done" : "Skipped"}</span>}
+        </li>)}
+      </ol>
+    </aside>
+    <div className="sw-main">
     <header className="sw-head">
       <strong>{BRAND.setup}</strong>
       <span className="muted small" aria-label={`Setup level: ${LEVEL_NAME[level]}`}>{LEVEL_NAME[level]}</span>
       <span className="muted small">Step {index + 1} of {STEP_IDS.length}: {STEP_TITLES[current]}</span>
     </header>
-    <ol className="sw-steps" aria-label="Setup steps">
-      {STEP_IDS.map((id, at) => <li key={id} aria-current={at === index ? "step" : undefined}
-        data-state={at === index ? "current" : steps[id]} title={`${STEP_TITLES[id]}${steps[id] === "skipped" ? " (skipped)" : ""}`}>
-        <span className="sw-sr">{STEP_TITLES[id]}: {at === index ? "current" : steps[id]}</span>
-      </li>)}
-    </ol>
     <div ref={body} tabIndex={-1} className="sw-stage">
       {current === "welcome" && <WelcomeStep level={level} onLevel={setLevel} onStart={() => advance("welcome")} />}
       {current === "intent" && <IntentStep intents={status.intents} onSave={saveIntents} onSkip={() => advance("intent", "skipped")} />}
@@ -157,6 +171,7 @@ export default function SetupWizard({ client, initial, onFinish, openMeter }: {
     </div>
     {saveNote && <p className="muted small" role="status">{saveNote}</p>}
     {index > 0 && current !== "ready" && <div className="sw-nav"><button className="small-button" onClick={back}>Back</button></div>}
-    <p className="fine">Levels: {LEVELS.map(item => LEVEL_NAME[item]).join(", ")} only change how much {BRAND.setup} shows, never what {BRAND.assistant} may do.</p>
+    <p className="fine">Levels: {LEVELS.map(item => LEVEL_NAME[item]).join(", ")} only change how much {BRAND.setup} shows, never what {BRAND.assistant} may do. Cloud is off unless you add a key, and a model download only starts when you confirm it.</p>
+    </div>
   </div>;
 }

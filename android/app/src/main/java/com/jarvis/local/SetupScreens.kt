@@ -1,6 +1,23 @@
 package com.jarvis.local
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -289,13 +306,12 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
         }
     }
     compare?.let { pending ->
-        AlertDialog(
-            onDismissRequest = { compare = null },
-            title = { Text(t(R.string.setup_pair_cert_title)) },
-            text = { Text(stringResource(R.string.setup_pair_cert_body, pending.checkCode)) },
-            confirmButton = { TextButton(onClick = { compare = null; pairNow(pending.fingerprint) }) { Text(t(R.string.setup_pair_cert_match)) } },
-            dismissButton = { TextButton(onClick = { compare = null; message = 0 }) { Text(t(R.string.setup_pair_cert_cancel)) } },
+        PairConfirmScreen(
+            pc = host.address, checkCode = pending.checkCode,
+            onCancel = { compare = null; message = 0 },
+            onConfirm = { compare = null; pairNow(pending.fingerprint) },
         )
+        return
     }
     StepScaffold(
         host, Step.CONNECT, t(R.string.setup_connect_title),
@@ -335,6 +351,7 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
             }
             JCard(Modifier.fillMaxWidth()) {
                 Text(t(R.string.setup_connect_qr_title), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
+                ScanFrame(Modifier.align(Alignment.CenterHorizontally))
                 Text(t(R.string.setup_connect_qr_body), style = JType.BodyMd, color = JColors.TextMuted)
             }
             JCard(Modifier.fillMaxWidth()) {
@@ -354,6 +371,77 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
                 color = if (message == R.string.setup_pair_paired) JColors.Green else JColors.TextMuted,
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             )
+        }
+    }
+}
+
+/** The scan frame of the pairing design: four cyan corner brackets round a QR glyph. Decorative; the camera app does the scanning. */
+@Composable
+private fun ScanFrame(modifier: Modifier = Modifier) {
+    val cyan = JColors.Cyan
+    val ink = JColors.Text
+    Box(modifier.size(176.dp).clearAndSetSemantics { }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val w = 2.dp.toPx(); val arm = 28.dp.toPx(); val e = size.width; val h = size.height
+            fun line(x1: Float, y1: Float, x2: Float, y2: Float) = drawLine(cyan, Offset(x1, y1), Offset(x2, y2), strokeWidth = w)
+            val o = w / 2
+            line(o, o, arm, o); line(o, o, o, arm)
+            line(e - arm, o, e - o, o); line(e - o, o, e - o, arm)
+            line(o, h - o, arm, h - o); line(o, h - arm, o, h - o)
+            line(e - arm, h - o, e - o, h - o); line(e - o, h - arm, e - o, h - o)
+        }
+        Box(Modifier.size(128.dp).clip(RoundedCornerShape(4.dp)).background(JColors.Card).border(1.dp, JColors.Line, RoundedCornerShape(4.dp)),
+            contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(64.dp)) {
+                val u = size.width / 7f
+                fun finder(cx: Int, cy: Int) {
+                    drawRect(ink, Offset(cx * u, cy * u), Size(3 * u, 3 * u))
+                    drawRect(JColors.Card, Offset((cx + 1) * u, (cy + 1) * u), Size(u, u))
+                }
+                finder(0, 0); finder(4, 0); finder(0, 4)
+                for ((x, y) in listOf(4 to 4, 6 to 4, 5 to 5, 4 to 6, 6 to 6)) drawRect(ink, Offset(x * u, y * u), Size(u, u))
+            }
+            Box(Modifier.padding(horizontal = 8.dp).fillMaxWidth().height(2.dp).background(cyan))
+        }
+    }
+}
+
+/** The check-code comparison of the pairing design: the real check code from the flow, then Cancel / Confirm code. */
+@Composable
+private fun PairConfirmScreen(pc: String, checkCode: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        IrisHeader()
+        Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Pair with $pc", style = JType.HeadlineMd.copy(fontSize = 20.sp, lineHeight = 28.sp),
+                    color = JColors.Text, modifier = Modifier.semantics { heading() })
+                Text(t(R.string.setup_pair_cert_title), style = JType.BodyMd, color = JColors.TextMuted)
+            }
+            Surface(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = JColors.Ground,
+                border = BorderStroke(1.dp, JColors.Line)) {
+                Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center) {
+                    ScanFrame()
+                    Spacer(Modifier.height(12.dp))
+                    Surface(shape = CircleShape, color = JColors.Card, border = BorderStroke(1.dp, JColors.Line)) {
+                        Text("Reached $pc", style = JType.BodySm.copy(fontSize = 12.sp), color = JColors.TextMuted, maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    }
+                }
+            }
+            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = JColors.Card, border = BorderStroke(1.dp, JColors.Cyan)) {
+                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Check code", style = JType.Section.copy(fontSize = 12.sp), color = JColors.Cyan)
+                    Text(checkCode, style = JType.HeadlineXl.copy(fontSize = 32.sp, letterSpacing = 0.1.em), color = JColors.Text,
+                        textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                    Text("Confirm this code matches your PC to start the private link. If it differs, or your PC shows none, cancel.",
+                        style = JType.BodyMd, color = JColors.TextMuted, textAlign = TextAlign.Center)
+                }
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SecondaryButton(t(R.string.setup_pair_cert_cancel), onCancel, Modifier.weight(1f))
+                PrimaryButton("Confirm code", onConfirm, Modifier.weight(1f))
+            }
         }
     }
 }

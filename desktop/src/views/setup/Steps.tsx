@@ -145,7 +145,7 @@ export function PhoneStep({ client, wanted, onDone, onSkip }: { client: JarvisCl
 /** Step 8. Explained a little at a time: the first topic is open, the rest open on request. */
 export function PrivacyStep({ level, onDone }: { level: SetupLevel; onDone: () => void }) {
   const topics = [
-    { id: "local", title: "What stays on this PC", body: `${BRAND.assistant} runs on this PC. Your conversations are kept here. Nothing leaves it except a download you confirm, or if you turn on a cloud AI in Settings.` },
+    { id: "local", title: "What stays on this PC", body: `${BRAND.assistant} runs on this PC. Your conversations are kept here. It leaves this PC only for things you turn on or ask for, such as a cloud AI, a web search or a download you confirm.` },
     { id: "ask", title: `What ${BRAND.assistant} can do, and when it asks first`, body: `Windows does not show permission pop-ups for ${BRAND.assistant}. Instead ${BRAND.assistant} has a permission mode that you control in Settings, and it asks before anything consequential. Safe: ${MODE_TEXT.safe} Assistant: ${MODE_TEXT.assistant} Advanced: ${MODE_TEXT.advanced}` },
     ...(level === "easy" ? [] : [{ id: "devices", title: "Your phone and other devices", body: "A phone connects only with a one-time code that you create here. Each device gets its own key, and you choose what it may do. You can remove it any time in My devices." }]),
   ];

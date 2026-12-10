@@ -579,7 +579,7 @@ class CompanionOverlayController(
         val v = android.widget.TextView(service).apply {
             text = "✕"; textSize = 22f; gravity = Gravity.CENTER; setTextColor(0xFFFFB4AB.toInt()); alpha = 0.55f
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xE6121A2B.toInt()); setStroke((2 * density).toInt(), 0xFFFFB4AB.toInt()) }
+            background = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setColor(0xE60E1627.toInt()); setStroke((2 * density).toInt(), 0xFFFFB4AB.toInt()) }
         }
         val params = WindowManager.LayoutParams(size, size, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or

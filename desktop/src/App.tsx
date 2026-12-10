@@ -26,8 +26,7 @@ import {
   type SetupStatus,
 } from "./onboardingApi";
 const Help = lazy(() => import("./views/Help"));
-import JarvisCore from "./ui/JarvisCore";
-import { CommandPalette, Icon, openSearch, Sidebar, type Section } from "./nav";
+import { CommandPalette, Sidebar, SubNav, TitleBar, type Section } from "./nav";
 import { BRAND } from "./branding";
 
 const LiveCall = lazy(() => import("./views/LiveCall"));
@@ -44,7 +43,6 @@ export default function App() {
   const [section, setSection] = useState<Section>("overview");
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [liveCallGeneration, setLiveCallGeneration] = useState(0);
-  const [version, setVersion] = useState("");
   const [helpArticle, setHelpArticle] = useState<string | null>(null);
   // Help can ask for an inner tab (AI Hub, Settings, My devices); the view only accepts ids it really has.
   const [tabRequest, setTabRequest] = useState<TabRequest | null>(null);
@@ -109,15 +107,6 @@ export default function App() {
 
   useEffect(() => {
     void start();
-  }, []);
-
-  useEffect(() => {
-    let alive = true;
-    import("@tauri-apps/api/app")
-      .then(({ getVersion }) => getVersion())
-      .then((value) => { if (alive) setVersion(value); })
-      .catch(() => undefined);
-    return () => { alive = false; };
   }, []);
 
   useEffect(() => {
@@ -188,42 +177,24 @@ export default function App() {
 
   return (
     <div className="shell">
-      <nav className="sidebar" aria-label="Sections">
-        <div className="brand">
-          <JarvisCore />
-          <span>{BRAND.assistant}</span>
-          {version && <span className="app-version" title={`Version ${version}`}>v{version}</span>}
-        </div>
-        <button className="search-button" aria-label="Search Ctrl K" title={`Search ${BRAND.assistant} (Ctrl+K)`} onClick={openSearch}>
-          <Icon path="M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 4 6 6" />
-          <span>Search</span>
-          <kbd>Ctrl+K</kbd>
-        </button>
-        <div className="app-nav-scroll">
-          <Sidebar section={section} onOpen={openSection}>
-            {status?.pending && section !== "overview" && (
-              <button className="nav pending" onClick={() => setSection("overview")}>
-                Approval waiting
-              </button>
-            )}
-            {(status?.claude_approvals?.length ?? 0) > 0 && section !== "developer" && (
-              <button className="nav pending" onClick={() => setSection("developer")}>
-                Coding agent asking
-              </button>
-            )}
-          </Sidebar>
-        </div>
-      </nav>
-
-      <header className="app-bar">
-        <div className={connected ? "app-connection connected" : "app-connection"} role="status">
-          <span className="app-status-dot" aria-hidden="true" />
-          {connected ? `Connected to ${BRAND.assistant}` : "Reconnecting…"}
-        </div>
-        <button type="button" className="small-button help-ask" aria-label="Ask Iris for help (Ctrl+/)" title="Ask Iris (Ctrl+/)" onClick={toggleHelpPanel}>Ask Iris</button>
-      </header>
+      <TitleBar connected={connected} onHelp={toggleHelpPanel} />
+      <aside className="sidebar">
+        <Sidebar section={section} onOpen={openSection}>
+          {status?.pending && section !== "overview" && (
+            <button className="nav pending" onClick={() => setSection("overview")}>
+              Approval waiting
+            </button>
+          )}
+          {(status?.claude_approvals?.length ?? 0) > 0 && section !== "developer" && (
+            <button className="nav pending" onClick={() => setSection("developer")}>
+              Coding agent asking
+            </button>
+          )}
+        </Sidebar>
+      </aside>
       <CommandPalette onOpen={openSection} />
       <main className="content">
+        <SubNav section={section} onOpen={openSection} />
         {!connected && (
           <div className="offline-banner" role="alert">
             Lost the connection to {BRAND.assistant} on this PC. Reconnecting… What you see may be out of date, and actions may not

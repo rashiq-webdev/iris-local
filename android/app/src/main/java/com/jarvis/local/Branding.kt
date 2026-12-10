@@ -16,6 +16,7 @@ object Branding {
     const val LEGACY_NAME = "Jarvis"
     const val TAGLINE = "Your devices. Your intelligence. Your control."
     const val TAGLINE_ALT = "Personal intelligence, beautifully connected."
+    const val WAKE_LABEL = "Hey Iris (Experimental)"   // for text people read; WAKE_PHRASE stays the phrase itself
     const val WAKE_PHRASE = "Hey Iris"            // the wake phrase (HeyIrisModel); "Hey Jarvis" was removed on 2026-12-08
     const val DESKTOP_APP = "$ASSISTANT Desktop"
     const val MOBILE_APP = "$ASSISTANT Mobile for Android"

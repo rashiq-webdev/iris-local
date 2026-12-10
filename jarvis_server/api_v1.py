@@ -398,7 +398,10 @@ async def secure_screen_status(request):
         return web.denied()
     from jarvis_core import secure_screen
 
-    return JSONResponse({"on": secure_screen.enabled(), "installed": secure_screen.available()})
+    from jarvis_core import unlock
+
+    return JSONResponse({"on": secure_screen.enabled(), "installed": secure_screen.available(),
+                         "helper": await anyio.to_thread.run_sync(unlock.helper_state)})
 
 
 async def settings_secure_screen(request):
@@ -419,6 +422,20 @@ async def settings_secure_screen(request):
     state.save_settings(changes)
     state.audit("secure_screen", "on" if data["on"] else "off", {"was": previous, "channel": web.caller(request).channel})
     return JSONResponse({"ok": True, "on": data["on"]})
+
+
+async def settings_unlock_setup(request):
+    """POST /api/v1/settings/unlock-setup {"confirmed": true}: install or repair the unlock helper (Windows' administrator prompt
+    appears on this PC). This PC only: a phone can't start an administrator install."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.unlock_setup")
+    if refused:
+        return refused
+    from jarvis_core import unlock
+
+    result = await anyio.to_thread.run_sync(unlock.launch_setup)
+    return JSONResponse(result, status_code=200 if result.get("ok") else 500)
 
 
 _secure_audit = {"at": 0.0}
@@ -1801,6 +1818,7 @@ ROUTES = [
     Route("/api/v1/settings/secure-screen", web.needs(A, secure_screen_status), methods=["GET"]),
     Route("/api/v1/settings/secure-screen", settings_secure_screen, methods=["POST"]),
     Route("/api/v1/settings/secure-screen-control", settings_secure_screen_control, methods=["POST"]),
+    Route("/api/v1/settings/unlock-setup", settings_unlock_setup, methods=["POST"]),
     Route("/api/v1/screen/secure/input", secure_screen_input, methods=["POST"]),
     Route("/api/v1/screen/secure", web.needs("screen.secure", secure_screen)),
     Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),

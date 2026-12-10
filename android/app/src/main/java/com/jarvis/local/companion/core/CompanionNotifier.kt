@@ -26,6 +26,10 @@ import com.jarvis.local.ThisPhoneActivity
  */
 object FeatureIntents {
     const val EXTRA_TAB = "com.jarvis.local.companion.TAB"
+    /** A native overlay of the main app to open on launch: "pc_live", "iris_live", "pc_tools", "pc_files", "pc_mic" or "pc_sound". */
+    const val EXTRA_SCREEN = "com.jarvis.local.companion.SCREEN"
+    val APP_SCREENS = setOf("pc_live", "iris_live", "pc_tools", "pc_files", "pc_mic", "pc_sound", "pc_cam", "pc_talk", "pc_senses", "claude_codex")
+    private fun appScreen(context: Context, screen: String) = Intent(context, AppShellActivity::class.java).putExtra(EXTRA_SCREEN, screen)
 
     fun intentFor(context: Context, target: FeatureTarget): Intent? {
         val intent = when (target) {
@@ -34,9 +38,15 @@ object FeatureIntents {
                 "ai_hub" -> Intent(context, AiHubActivity::class.java)
                 "this_phone" -> Intent(context, ThisPhoneActivity::class.java)
                 "lock_control" -> Intent(context, LockControlActivity::class.java)
+                in APP_SCREENS -> Intent(context, AppShellActivity::class.java).putExtra(EXTRA_SCREEN, target.screen)
                 else -> return null
             }
-            is FeatureTarget.Classic -> Intent(context, MainActivity::class.java).putExtra(EXTRA_TAB, target.tab)
+            // The old web tabs "live" and "screen" now have native screens; "pc" is now only the web fallback (the PC camera and Talk through PC have native screens "pc_cam", "pc_talk"; "pc_senses" holds all four); the PC microphone and PC sound have native screens ("pc_mic", "pc_sound").
+            is FeatureTarget.Classic -> when (target.tab) {
+                "live" -> appScreen(context, "iris_live")
+                "screen" -> appScreen(context, "pc_live")
+                else -> Intent(context, MainActivity::class.java).putExtra(EXTRA_TAB, target.tab)
+            }
             is FeatureTarget.DeepLink -> {
                 if (!(target.uri.startsWith("https://") || target.uri.startsWith("jarvis://"))) return null
                 Intent(Intent.ACTION_VIEW, android.net.Uri.parse(target.uri)).setPackage(context.packageName)

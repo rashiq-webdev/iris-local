@@ -71,7 +71,9 @@ def control_enabled():
 def status():
     """What the phone needs to decide what to offer (no secrets: three booleans). `control` is only true while viewing is on too."""
     on = enabled()
-    return {"on": on, "installed": available(), "control": on and control_enabled()}
+    from . import unlock
+
+    return {"on": on, "installed": available(), "control": on and control_enabled(), "helper": unlock.helper_state()}
 
 
 def available(home=None):

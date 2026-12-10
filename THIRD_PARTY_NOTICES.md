@@ -12,6 +12,7 @@ Iris's own code is licensed under the Apache License 2.0 (see LICENSE and NOTICE
 | Hey Iris model hey_iris.onnx (livekit-wakeword 2.1.4; supplied at phone build time with -PirisWakeModel, never in the repository or public builds; data attributions in docs/branding/HEY_IRIS_DATA_NOTICES.md) | Apache-2.0 (model); LibriSpeech, FLEURS, MUSAN: CC BY 4.0 | https://github.com/livekit/livekit-wakeword |
 | openWakeWord feature pipeline ported in WakeDetector.kt (code only) | Apache-2.0 | https://github.com/dscripka/openWakeWord |
 | Inter typeface 4.1 (android res/font, desktop/src/fonts) | OFL-1.1 | https://github.com/rsms/inter |
+| Space Grotesk (android res/font, desktop/src/fonts) | OFL-1.1 | https://github.com/floriankarsten/space-grotesk |
 
 ## Android app
 

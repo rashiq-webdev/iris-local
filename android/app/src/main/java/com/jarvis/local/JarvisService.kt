@@ -171,7 +171,7 @@ class JarvisService : Service() {
                     },
                     openApp = { feature -> companionOpenApp(feature) },
                     paired = { pc.paired },
-                    setMuted = { on -> muted = on; companionSilent(); updateStatus() },
+                    setMuted = { on -> muted = on; WakeSetting.setOff(filesDir, on); companionSilent(); updateStatus() },
                     answerAgent = { id, decision, question, answer ->
                         // Exactly what the notification buttons send: ActionReceiver (app process) calls /claude/approve.
                         sendBroadcast(Intent(ActionReceiver.ANSWER).setClass(this, ActionReceiver::class.java)
@@ -649,8 +649,8 @@ class JarvisService : Service() {
                     overlay.speaking(false)
                 }
             }
-            MUTE -> { muted = true; companionSilent() }
-            UNMUTE -> { muted = false; companionSilent() }
+            MUTE -> { muted = true; WakeSetting.setOff(filesDir, true); companionSilent() }
+            UNMUTE -> { muted = false; WakeSetting.setOff(filesDir, false); companionSilent() }
             APP_OPEN -> appOpen = true
             APP_CLOSED -> { appOpen = false; pageMic = false }
             PAGE_MIC_ON -> pageMic = true
@@ -676,6 +676,7 @@ class JarvisService : Service() {
         if (!running) {
             running = true
             noWakeModel = !HeyIrisModel.present(this)
+            muted = WakeSetting.isOff(filesDir)   // the Settings switch (or the notification's Mute) survives a restart
             if (noWakeModel) android.util.Log.w("JarvisWake", "no Hey Iris wake model in this build: voice wake is off, Talk works")
             if (noWakeModel) updateStatus()
             wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)

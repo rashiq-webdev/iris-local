@@ -1,0 +1,377 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Devices &gt; Files — IRIS Local — Private AI on your computer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="0061b931f5ee7104===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#080F1D',
+        'on-background': '#EDF0FF',
+        'surface': '#080F1D',
+        'on-surface': '#EDF0FF',
+        'surface-container-low': '#0F182B',
+        'on-surface-container-low': '#EDF0FF',
+        'surface-container': '#151B2A',
+        'on-surface-container': '#EDF0FF',
+        'surface-container-high': '#1E273B',
+        'on-surface-container-high': '#EDF0FF',
+        'on-surface-variant': '#A4ABBE',
+        'outline': '#404757',
+        'outline-variant': '#2A3040',
+        'primary': '#22D3EE',
+        'on-primary': '#001F25',
+        'primary-container': '#00363E',
+        'on-primary-container': '#A2EEFF',
+        'secondary': '#818CF8',
+        'on-secondary': '#080F1D',
+        'secondary-container': '#131E8C',
+        'on-secondary-container': '#E0E0FF',
+        'tertiary': '#C084FC',
+        'on-tertiary': '#2C0051',
+        'tertiary-container': '#490081',
+        'on-tertiary-container': '#F0DBFF',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'warning': '#FCD34D',
+        'on-warning': '#451A03',
+        'success': '#34D399',
+        'on-success': '#022C22',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-background text-on-background">
+
+    <!-- Windows App Title Bar -->
+    <header class="w-full h-12 border-b border-outline-variant bg-surface-container-low px-gutter-md flex items-center justify-between gap-gutter-md shrink-0">
+      <div class="flex items-center gap-gutter-sm">
+        <!-- Iris Eye Glyph -->
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
+          <path d="M3.5 16C6.4 10.6 10.9 8 16 8C21.1 8 25.6 10.6 28.5 16C25.6 21.4 21.1 24 16 24C10.9 24 6.4 21.4 3.5 16Z" stroke="#22D3EE" stroke-width="2" stroke-linejoin="round" fill="#0F182B"></path>
+          <circle cx="16" cy="16" r="5.25" fill="#22D3EE"></circle>
+          <circle cx="16" cy="16" r="2.25" fill="#080F1D"></circle>
+        </svg>
+        <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">IRIS Local</span>
+        <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">· Living-room PC</span>
+      </div>
+
+      <!-- Dark Command Search Field -->
+      <div class="w-full max-w-md flex items-center gap-gutter-sm px-3 py-1.5 rounded bg-surface-container border border-outline-variant">
+        <span class="material-symbols-outlined text-on-surface-variant text-label-lg shrink-0" aria-hidden="true">search</span>
+        <input type="search" aria-label="Command search" placeholder="Search commands, models, or devices" class="w-full bg-transparent border-0 p-0 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+        <kbd class="px-1.5 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-label text-label-md text-on-surface-variant shrink-0">Ctrl+K</kbd>
+      </div>
+
+      <!-- Window Controls -->
+      <div class="flex items-center gap-1 text-on-surface-variant" aria-hidden="true">
+        <span class="w-8 h-8 rounded-sm flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-md">remove</span>
+        </span>
+        <span class="w-8 h-8 rounded-sm flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-md">check_box_outline_blank</span>
+        </span>
+        <span class="w-8 h-8 rounded-sm flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-md">close</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- App Body: 256px Left Nav + Main Workspace -->
+    <div class="flex-1 flex bg-background">
+
+      <!-- Left Navigation Rail (256px) -->
+      <aside class="w-64 shrink-0 border-r border-outline-variant bg-surface-container-low p-gutter-md flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-lg">
+          <!-- Brand Block with Full Tagline -->
+          <div class="px-gutter-sm pt-gutter-xs flex items-start gap-gutter-sm">
+            <!-- Iris Eye Glyph -->
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0 mt-0.5">
+              <path d="M3.5 16C6.4 10.6 10.9 8 16 8C21.1 8 25.6 10.6 28.5 16C25.6 21.4 21.1 24 16 24C10.9 24 6.4 21.4 3.5 16Z" stroke="#22D3EE" stroke-width="2" stroke-linejoin="round" fill="#0F182B"></path>
+              <circle cx="16" cy="16" r="5.25" fill="#22D3EE"></circle>
+              <circle cx="16" cy="16" r="2.25" fill="#080F1D"></circle>
+            </svg>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">IRIS Local</span>
+              <span class="font-body text-label-md text-on-surface-variant leading-snug" data-design-text-token="label-md">Private AI on your computer</span>
+            </div>
+          </div>
+
+          <!-- Primary Nav: 6 items in exact order -->
+          <nav aria-label="App navigation" class="flex flex-col gap-1">
+            <a href="#home" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Home</span>
+            </a>
+
+            <a href="#ask-iris" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chat_bubble_outline</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Ask Iris</span>
+            </a>
+
+            <a href="#ai-hub" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">hub</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">AI Hub</span>
+            </a>
+
+            <a href="#devices" aria-current="page" class="px-gutter-md py-2.5 rounded bg-primary-container border border-primary flex items-center gap-gutter-sm text-on-primary-container">
+              <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">devices</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Devices</span>
+            </a>
+
+            <a href="#activity" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">history</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Activity</span>
+            </a>
+
+            <a href="#settings" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Settings</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- ONE Docked Help Item at Bottom -->
+        <div class="pt-gutter-md border-t border-outline-variant">
+          <a href="#help" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">help_outline</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Help</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Main Workspace: Devices > Files -->
+      <main class="flex-1 p-gutter-xl flex flex-col gap-gutter-lg max-w-[1184px]">
+
+        <!-- Breadcrumb & Header -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
+          <div class="flex flex-col gap-1">
+            <nav aria-label="Breadcrumb" class="flex items-center gap-gutter-xs font-label text-label-md text-on-surface-variant">
+              <a href="#devices" class="hover:text-on-surface">Devices</a>
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+              <span class="text-on-surface">Priya&#39;s Pixel 8</span>
+              <span class="material-symbols-outlined text-label-lg" aria-hidden="true">chevron_right</span>
+              <span class="text-primary">Files</span>
+            </nav>
+            <h1 class="font-display text-headline-lg text-on-surface" data-design-text-token="headline-lg">Files on Priya&#39;s Pixel 8</h1>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+              Browse and transfer files over the private link to Living-room PC.
+            </p>
+          </div>
+
+          <button type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:border-primary transition-colors duration-state-change ease-state-change self-start sm:self-auto shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">refresh</span>
+            <span data-design-text-token="label-lg">Refresh list</span>
+          </button>
+        </header>
+
+        <!-- 3-Column Browser: Folder Tree | File List + Transfer | Link Status -->
+        <section class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-start">
+
+          <!-- Left: Folder Tree -->
+          <aside aria-label="Folder tree" class="lg:col-span-3 bg-surface-container-low border border-outline-variant rounded p-gutter-md flex flex-col gap-gutter-sm">
+            <span class="px-gutter-sm font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Phone storage</span>
+
+            <div class="flex flex-col gap-1">
+              <div class="px-gutter-sm py-2 rounded-sm flex items-center gap-gutter-sm text-on-surface">
+                <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">smartphone</span>
+                <span class="font-label text-label-lg" data-design-text-token="label-lg">Internal storage</span>
+              </div>
+
+              <div class="pl-gutter-md flex flex-col gap-1">
+                <a href="#documents" aria-current="page" class="px-gutter-sm py-2 rounded-sm bg-primary-container border border-primary flex items-center gap-gutter-sm text-on-primary-container">
+                  <span class="material-symbols-outlined text-title-md text-primary" aria-hidden="true">folder_open</span>
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Documents</span>
+                </a>
+
+                <a href="#dcim" class="px-gutter-sm py-2 rounded-sm flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder</span>
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">DCIM</span>
+                </a>
+
+                <a href="#downloads" class="px-gutter-sm py-2 rounded-sm flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder</span>
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Downloads</span>
+                </a>
+
+                <a href="#recordings" class="px-gutter-sm py-2 rounded-sm flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">folder</span>
+                  <span class="font-label text-label-lg" data-design-text-token="label-lg">Recordings</span>
+                </a>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Center: File List + Transfer Progress Bar -->
+          <section aria-label="File list" class="lg:col-span-5 flex flex-col gap-gutter-md">
+
+            <!-- Transfer Progress Bar -->
+            <article class="bg-surface-container-low border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-sm">
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">downloading</span>
+                  <span class="font-title text-title-md text-on-surface" data-design-text-token="title-md">Copying Project_Brief.pdf</span>
+                </div>
+                <span class="font-label text-label-lg text-primary tabular-nums shrink-0" data-design-text-token="label-lg">68%</span>
+              </div>
+
+              <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden" role="progressbar" aria-valuenow="68" aria-valuemin="0" aria-valuemax="100" aria-label="Transfer progress">
+                <div class="h-full w-[68%] rounded-full bg-primary"></div>
+              </div>
+
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-body text-label-md text-on-surface-variant" data-design-text-token="label-md">To Living-room PC · Documents</span>
+                <span class="font-label text-label-md text-on-surface-variant tabular-nums" data-design-text-token="label-md">14.2 MB / 21.0 MB</span>
+              </div>
+            </article>
+
+            <!-- File List Card -->
+            <article class="bg-surface-container-low border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between gap-gutter-md">
+                <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Documents</h2>
+                <div class="flex items-center gap-gutter-sm px-3 py-1.5 rounded bg-surface-container border border-outline-variant">
+                  <span class="material-symbols-outlined text-on-surface-variant text-label-lg" aria-hidden="true">search</span>
+                  <input type="search" aria-label="Filter files" placeholder="Filter folder" class="w-36 bg-transparent border-0 p-0 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+                </div>
+              </div>
+
+              <ul class="flex flex-col gap-gutter-xs">
+                <li class="p-gutter-md rounded-sm bg-surface-container border border-primary flex items-center justify-between gap-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-primary text-title-lg shrink-0" aria-hidden="true">description</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Project_Brief.pdf</span>
+                  </div>
+                  <span class="font-label text-label-md text-on-surface-variant tabular-nums shrink-0" data-design-text-token="label-md">21.0 MB</span>
+                </li>
+
+                <li class="p-gutter-md rounded-sm bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-secondary text-title-lg shrink-0" aria-hidden="true">article</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Field_Notes.md</span>
+                  </div>
+                  <span class="font-label text-label-md text-on-surface-variant tabular-nums shrink-0" data-design-text-token="label-md">48 KB</span>
+                </li>
+
+                <li class="p-gutter-md rounded-sm bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-tertiary text-title-lg shrink-0" aria-hidden="true">image</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Receipt_Scan.jpg</span>
+                  </div>
+                  <span class="font-label text-label-md text-on-surface-variant tabular-nums shrink-0" data-design-text-token="label-md">1.8 MB</span>
+                </li>
+
+                <li class="p-gutter-md rounded-sm bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-md">
+                  <div class="flex items-center gap-gutter-sm">
+                    <span class="material-symbols-outlined text-secondary text-title-lg shrink-0" aria-hidden="true">notes</span>
+                    <span class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Meeting_Outline.txt</span>
+                  </div>
+                  <span class="font-label text-label-md text-on-surface-variant tabular-nums shrink-0" data-design-text-token="label-md">12 KB</span>
+                </li>
+              </ul>
+            </article>
+
+          </section>
+
+          <!-- Right: Link Status Panel -->
+          <aside aria-label="Link status" class="lg:col-span-4 bg-surface-container-low border border-outline-variant rounded p-gutter-lg flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Link status</h2>
+
+            <span class="inline-flex items-center gap-1.5 self-start px-3 py-1 rounded-full bg-primary-container text-on-primary-container border border-outline-variant font-label text-label-md" data-design-text-token="label-md">
+              <span class="w-2 h-2 rounded-full bg-primary"></span>
+              <span>Connected over private link</span>
+            </span>
+
+            <dl class="flex flex-col gap-gutter-sm pt-gutter-sm border-t border-outline-variant">
+              <div class="flex flex-col gap-0.5">
+                <dt class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Phone</dt>
+                <dd class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Priya&#39;s Pixel 8</dd>
+              </div>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">PC</dt>
+                <dd class="font-body text-body-md text-on-surface" data-design-text-token="body-md">Living-room PC</dd>
+              </div>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Route</dt>
+                <dd class="font-body text-body-md text-primary" data-design-text-token="body-md">Tailscale private link</dd>
+              </div>
+
+              <div class="flex flex-col gap-0.5">
+                <dt class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Home Wi-Fi / LAN</dt>
+                <dd class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Off by default</dd>
+              </div>
+            </dl>
+          </aside>
+
+        </section>
+
+      </main>
+
+    </div>
+
+  </div>
+
+
+</body></html>

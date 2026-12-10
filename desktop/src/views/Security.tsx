@@ -46,7 +46,7 @@ export default function Security({ client }: { client: JarvisClient }) {
         <section className="card">
           <h2>Cloud brain</h2>
           <dl className="facts">
-            <dt>Status</dt><dd>{report.cloud.on ? `${report.cloud.label ?? "on"} (${report.cloud.vendor ?? ""})` : "off: everything stays on this PC"}</dd>
+            <dt>Status</dt><dd>{report.cloud.on ? `${report.cloud.label ?? "on"} (${report.cloud.vendor ?? ""})` : "off: no cloud AI is in use"}</dd>
             <dt>Sees</dt><dd className={report.cloud.scope === "all" ? "warn-text" : ""}>{report.cloud.scope === "all" ? "every request, personal ones included" : "only non-personal requests (privacy guard)"}</dd>
             {report.cloud.consent_since && (<><dt>Your consent</dt><dd>since {report.cloud.consent_since.replace("T", " ").slice(0, 16)}</dd></>)}
           </dl>

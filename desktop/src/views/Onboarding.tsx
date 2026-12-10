@@ -60,13 +60,15 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
   }
 
   return (
-    <div className="onboarding">
-      <div className={chooseModel || liveSetup || wizard ? "card wide onboarding-model" : "card wide"}>
+    <div className={wizard && !checking ? "onboarding onboarding-rail" : "onboarding"}>
+      <div className={wizard && !checking ? "card wide onboarding-model onboarding-wizard" : chooseModel || liveSetup || wizard ? "card wide onboarding-model" : "card wide"}>
+        {!(wizard && !checking) && <>
         <div className="brand big">
           <IrisMark size={56} variant="full" />
           {BRAND.assistant}
         </div>
         <p className="muted">Your private AI agent for work, development and everyday life, running on this PC.</p>
+        </>}
         {checking ? (
           <p role="status">Checking your setup…</p>
         ) : wizard ? (
@@ -156,12 +158,12 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
             )}
           </>
         )}
-        <p className="fine">
+        {!(wizard && !checking) && <p className="fine">
           {BRAND.desktopApp} only talks to {BRAND.assistant} on this PC. Nothing here goes to the internet unless you turned the
           cloud brain on in {BRAND.assistant}'s settings{canSetUp ? ", apart from the setup downloads above" : ""}
           {chooseModel || wizard ? ", apart from a model download you confirm" : ""}
           {liveSetup ? `, apart from the optional ${BRAND.live} download you confirm` : ""}.
-        </p>
+        </p>}
       </div>
     </div>
   );

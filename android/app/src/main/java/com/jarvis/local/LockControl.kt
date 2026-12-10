@@ -112,7 +112,7 @@ object LockControl {
     enum class Problem(val text: String) {
         ViewOff("Viewing the lock screen is off. Turn it on in ${Branding.DESKTOP_APP} > Settings."),
         ControlOff("Controlling the lock screen is off. Turn it on in ${Branding.DESKTOP_APP} > Settings."),
-        NotInstalled("The lock screen helper isn't set up on this PC (run scripts\\setup-unlock.ps1 -Update there)."),
+        NotInstalled("The lock screen helper isn't set up on this PC. On the PC open ${Branding.DESKTOP_APP} > Settings > Lock screen and press Set up unlock."),
         NotLocked("The PC isn't locked and no Windows prompt is showing. Use the normal PC screen."),
         NotEnrolled("This phone isn't enrolled for lock screen control. On the PC run trust-phone.ps1 and type the fingerprint shown above."),
         TooFast("Too fast: wait a moment."),

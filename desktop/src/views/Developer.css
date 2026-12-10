@@ -1,0 +1,23 @@
+/* Developer (Activity > Developer), Aurora: cards, pill states. Scoped under .developer. */
+.developer h1 { font-size: 2rem; line-height: 1.25; letter-spacing: -0.4px; }
+.developer .topbar p { margin: 4px 0 0; }
+.developer .card { border-radius: var(--radius-lg); padding: 20px; }
+.developer .card h2, .developer > section > h2 { font-size: 1.1rem; font-weight: 600; }
+.developer .session {
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--panel-2);
+}
+.developer .state {
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel-3);
+  color: var(--muted);
+  font-size: .75rem;
+  font-weight: 600;
+}
+.developer .state.working { background: var(--accent-container); border-color: var(--accent); color: var(--on-accent-container); }
+.developer .state.needs_you, .developer .state.waiting { background: var(--tertiary-container); color: var(--on-tertiary-container); }
+.developer .prompt { border-color: var(--accent); }

@@ -17,9 +17,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 bg-panel px-3 py-2 rounded">
           Skip to content
         </a>
-        <header className="border-b border-line bg-bg">
+        <header className="sticky top-0 z-40 border-b border-line backdrop-blur">
           <nav className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4" aria-label="Main">
-            <Link href="/" className="flex items-center gap-2.5 text-lg font-semibold tracking-wide text-text no-underline">
+            <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-semibold text-text no-underline">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/iris-mark.svg" alt="" aria-hidden="true" width={32} height={32} className="h-8 w-8" />
               {BRAND.product}
@@ -28,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </nav>
         </header>
         <main id="main" className="mx-auto max-w-6xl px-4 py-10 sm:py-14">{children}</main>
-        <footer className="border-t border-line">
+        <footer className="border-t border-line bg-panel">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-6 text-sm text-muted">
             <span>{BRAND.product} · free and open source (Apache-2.0). The name is a working name and has not been legally cleared.</span>
             <span className="flex gap-x-6">

@@ -6,62 +6,72 @@ export type Section =
   | "overview" | "chat" | "jarvis-live" | "ai-hub" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "companion" | "tasks" | "developer"
   | "security" | "settings" | "help";
 
+export type Parent = "home" | "ask" | "ai-hub" | "devices" | "activity" | "settings" | "help";
+
+/** The six top-level items (Help is docked at the bottom). `open` is the section the item opens; `tour` is its tour anchor. */
+export interface ParentInfo { id: Parent; label: string; icon: string; open: Section; tour?: string; keywords: string }
+
+export const PARENTS: ParentInfo[] = [
+  { id: "home", label: "Home", open: "overview", tour: "nav-overview", keywords: "start status stop",
+    icon: "M3 11 12 3l9 8M5 9.5V20h5v-6h4v6h5V9.5" },
+  { id: "ask", label: "Ask Iris", open: "chat", tour: "nav-chat", keywords: "chat talk ask assistant",
+    icon: "M4 4h16v12H9l-5 4z" },
+  { id: "ai-hub", label: "AI Hub", open: "ai-hub", keywords: "hub",
+    icon: "M12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM12 9.5V4m0 16v-5.5M4.5 8l5.2 3M14.3 13l5.2 3M4.5 16l5.2-3M14.3 11l5.2-3" },
+  { id: "devices", label: "Devices", open: "devices", tour: "nav-devices", keywords: "phone tablet",
+    icon: "M12 16H3V5h15v3M8 16v3m-4 0h8m3-8h6v10h-6z" },
+  { id: "activity", label: "Activity", open: "tasks", keywords: "history reminders jobs",
+    icon: "M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4-1v5l3 2" },
+  { id: "settings", label: "Settings", open: "settings", keywords: "preferences",
+    icon: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z" },
+  { id: "help", label: "Help", open: "help", tour: "nav-help", keywords: "support faq troubleshoot guide",
+    icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-5v.5M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7" },
+];
+/** The six items of the main list, in order; Help is docked below them. */
+export const MAIN_PARENTS = PARENTS.filter((item) => item.id !== "help");
+export const HELP_PARENT = PARENTS.find((item) => item.id === "help")!;
+
 export interface SectionInfo {
   id: Section;
-  label: string;
-  icon: string;
+  label: string;   // the sub-navigation label (and the Ctrl+K entry)
+  title?: string;  // what Help calls the screen, when the label alone would not say it
+  parent: Parent;
   keywords: string;
 }
 
-export const GROUPS: { id: string; label: string; sections: SectionInfo[] }[] = [
-  { id: "home", label: "Home", sections: [
-    { id: "overview", label: "Overview", icon: "M3.5 3.5h7v9h-7zM14 3.5h6.5v5H14zM14 12h6.5v8.5H14zM3.5 16h7v4.5h-7z", keywords: "home status stop activity" },
-  ] },
-  { id: "intelligence", label: "Intelligence", sections: [
-    { id: "chat", label: "Chat", icon: "M3 4h14v10H8l-5 4zM10 17h6l5 4V8", keywords: "ask talk voice live call assistant" },
-    { id: "jarvis-live", label: `${BRAND.live} (preview)`, icon: "M3 10v4m4-8v12m5-15v18m5-15v12m4-8v4", keywords: "jarvis live voice call talk conversation livekit" },
-    { id: "ai-hub", label: "AI Hub", icon: "M7 7h10v10H7zM9 3v4m6-4v4M9 17v4m6-4v4M3 9h4m-4 6h4m10-6h4m-4 6h4", keywords: "models brains download local ollama hardware gpu recommend free qwen gemma colibri cloud unload" },
-    { id: "memory", label: "Memory", icon: "M6 4h12v16l-6-4-6 4z", keywords: "notes remember preferences search" },
-  ] },
-  { id: "connect", label: "Connect", sections: [
-    { id: "devices", label: "My devices", icon: "M12 16H3V5h15v3M8 16v3m-4 0h8m3-8h6v10h-6z", keywords: "phone pair privacy mode network tablet" },
-    { id: "files", label: "Files", icon: "M3 6h7l2 2h9v11H3z", keywords: "share transfer upload download" },
-    { id: "phone", label: "Phone screen", icon: "M8 3h8a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zm3 15h2", keywords: "mirror control" },
-    { id: "companion", label: "Companion", icon: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zm0 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z", keywords: "assistant orb overlay floating briefing monitoring phone personal" },
-    { id: "notifications", label: "Notifications", icon: "M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 20h4", keywords: "clipboard calls reply sms" },
-  ] },
-  { id: "productivity", label: "Productivity", sections: [
-    { id: "tasks", label: "Tasks", icon: "M21 12a9 9 0 1 1-9-9m-4 9 3 3 9-10", keywords: "reminders jobs schedule" },
-    { id: "developer", label: "Developer", icon: "M3 5h18v14H3zm4 4 3 3-3 3m6 0h4", keywords: "claude code codex agents processes" },
-  ] },
-  { id: "system", label: "System", sections: [
-    { id: "security", label: "Security", icon: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z", keywords: "permissions audit lock" },
-    { id: "settings", label: "Settings", icon: "M4 7h8m4 0h4M4 17h3m4 0h9M16 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0zm-5 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0z", keywords: "appearance theme mode brain voice" },
-    { id: "help", label: "Help", icon: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zm0-5v.5M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7", keywords: "help iris support faq troubleshoot guide how question fix" },
-  ] },
+// Every existing section keeps its id and its routing; each now lives under one of the six items.
+export const SECTIONS: SectionInfo[] = [
+  { id: "overview", label: "Overview", title: "Home", parent: "home", keywords: "home status stop activity" },
+  { id: "jarvis-live", label: `${BRAND.live} (preview)`, parent: "home", keywords: "jarvis live voice call talk conversation livekit" },
+  { id: "chat", label: "Ask Iris", title: "Ask Iris", parent: "ask", keywords: "chat ask talk voice live call assistant" },
+  { id: "ai-hub", label: "Models and brains", title: "AI Hub", parent: "ai-hub", keywords: "ai hub models brains download local ollama hardware gpu recommend free qwen gemma colibri cloud unload community" },
+  { id: "memory", label: "Memory", parent: "ai-hub", keywords: "notes remember preferences search" },
+  { id: "devices", label: "My devices", parent: "devices", keywords: "phone pair privacy mode network tablet" },
+  { id: "files", label: "Files", parent: "devices", keywords: "share transfer upload download" },
+  { id: "phone", label: "Phone screen", parent: "devices", keywords: "mirror control" },
+  { id: "notifications", label: "Notifications", parent: "devices", keywords: "clipboard calls reply sms" },
+  { id: "tasks", label: "Tasks", parent: "activity", keywords: "reminders jobs schedule history" },
+  { id: "developer", label: "Developer", parent: "activity", keywords: "claude code codex agents processes" },
+  { id: "settings", label: "General", title: "Settings", parent: "settings", keywords: "settings appearance theme mode brain voice about" },
+  { id: "security", label: "Security", parent: "settings", keywords: "permissions audit lock privacy" },
+  { id: "companion", label: "Companion", parent: "settings", keywords: "assistant orb overlay floating briefing monitoring phone personal" },
+  { id: "help", label: "Help", parent: "help", keywords: "help iris support faq troubleshoot guide how question fix" },
 ];
 
-export const SECTIONS = GROUPS.flatMap((group) => group.sections);
+/** The item a section lives under. "models" is the old Models page, now the AI Hub's Brains tab. */
+export function parentOf(section: Section): Parent {
+  if (section === "models") return "ai-hub";
+  return SECTIONS.find((item) => item.id === section)?.parent ?? "home";
+}
+
+/** The sections shown in the sub-navigation of a parent page (none when the parent has just one view). */
+export function subSections(parent: Parent): SectionInfo[] {
+  const list = SECTIONS.filter((item) => item.parent === parent);
+  return list.length > 1 ? list : [];
+}
 
 export function openSearch() {
   window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
-}
-
-function readList(key: string): string[] {
-  try {
-    const value = JSON.parse(window.localStorage.getItem(key) ?? "[]");
-    return Array.isArray(value) ? value.filter((item) => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeList(key: string, value: string[]) {
-  try {
-    window.localStorage.setItem(key, JSON.stringify(value));
-  } catch {
-    // The choice lasts until the window closes.
-  }
 }
 
 export function Icon({ path }: { path: string }) {
@@ -73,78 +83,108 @@ export function Icon({ path }: { path: string }) {
   );
 }
 
-function NavItem({ item, active, pinned, onOpen, onPin }: {
-  item: SectionInfo; active: boolean; pinned: boolean; onOpen: () => void; onPin: () => void;
-}) {
+function NavItem({ item, active, onOpen }: { item: ParentInfo; active: boolean; onOpen: () => void }) {
   return (
-    <div className={active ? "nav-row active" : "nav-row"}>
-      <button className={active ? "nav active" : "nav"} aria-current={active ? "page" : undefined}
-              title={item.label} onClick={onOpen} data-tour={`nav-${item.id}`}>
-        <Icon path={item.icon} />
-        <span>{item.label}</span>
-      </button>
-      <button
-        className={pinned ? "pin on" : "pin"}
-        aria-label={pinned ? `Unpin ${item.label}` : `Pin ${item.label} to favourites`}
-        aria-pressed={pinned}
-        title={pinned ? "Unpin" : "Pin to favourites"}
-        onClick={onPin}
-      >
-        <Icon path="m12 3 2.8 5.7 6.3.9-4.6 4.5 1.1 6.3-5.6-3-5.6 3 1.1-6.3-4.6-4.5 6.3-.9z" />
-      </button>
-    </div>
+    <button className={active ? "nav active" : "nav"} aria-current={active ? "page" : undefined}
+            title={item.label} onClick={onOpen} data-tour={item.tour}>
+      <Icon path={item.icon} />
+      <span>{item.label}</span>
+    </button>
   );
 }
 
+/** The Iris eye glyph of the Aurora design (title bar 20 px, left rail 32 px). */
+export function EyeGlyph({ size = 20 }: { size?: number }) {
+  return (
+    <svg className="eye-glyph" width={size} height={size} viewBox="0 0 32 32" fill="none" aria-hidden="true" focusable="false">
+      <path d="M3.5 16C6.4 10.6 10.9 8 16 8C21.1 8 25.6 10.6 28.5 16C25.6 21.4 21.1 24 16 24C10.9 24 6.4 21.4 3.5 16Z"
+            stroke="var(--accent)" strokeWidth="2" strokeLinejoin="round" fill="var(--panel)" />
+      <circle cx="16" cy="16" r="5.25" fill="var(--accent)" />
+      <circle cx="16" cy="16" r="2.25" fill="var(--bg)" />
+    </svg>
+  );
+}
+
+/** The left rail: brand, the six items, any waiting-approval notices (children), then the one docked Help item. */
 export function Sidebar({ section, onOpen, children }: {
   section: Section; onOpen: (section: Section) => void; children?: React.ReactNode;
 }) {
-  const [collapsed, setCollapsed] = useState<string[]>(() => readList("jarvis.navCollapsed"));
-  const [favourites, setFavourites] = useState<string[]>(() => readList("jarvis.favourites"));
-
-  function toggleGroup(id: string) {
-    const next = collapsed.includes(id) ? collapsed.filter((item) => item !== id) : [...collapsed, id];
-    setCollapsed(next);
-    writeList("jarvis.navCollapsed", next);
-  }
-
-  function togglePin(id: string) {
-    const next = favourites.includes(id) ? favourites.filter((item) => item !== id) : [...favourites, id];
-    setFavourites(next);
-    writeList("jarvis.favourites", next);
-  }
-
-  const pinned = SECTIONS.filter((item) => favourites.includes(item.id));
+  const current = parentOf(section);
+  const open = (item: ParentInfo) => () => { if (current !== item.id) onOpen(item.open); };
   return (
     <>
-      {pinned.length > 0 && (
-        <div className="nav-group" role="group" aria-label="Favourites">
-          <div className="nav-heading static">Favourites</div>
-          {pinned.map((item) => (
-            <NavItem key={`fav-${item.id}`} item={item} active={false} pinned onOpen={() => onOpen(item.id)}
-                     onPin={() => togglePin(item.id)} />
-          ))}
-        </div>
-      )}
-      {GROUPS.map((group) => {
-        const closed = collapsed.includes(group.id) && !group.sections.some((item) => item.id === section);
-        return (
-          <div key={group.id} className="nav-group" role="group" aria-label={group.label}>
-            <button className="nav-heading" aria-expanded={!closed} onClick={() => toggleGroup(group.id)}>
-              {group.label}
-              <Icon path={closed ? "m9 6 6 6-6 6" : "m6 9 6 6 6-6"} />
-            </button>
-            {!closed && group.sections.map((item) => (
-              <NavItem key={item.id} item={item} active={item.id === section} pinned={favourites.includes(item.id)}
-                       onOpen={() => onOpen(item.id)} onPin={() => togglePin(item.id)} />
-            ))}
+      <div className="sidebar-main">
+        <div className="brand">
+          <EyeGlyph size={32} />
+          <div className="brand-text">
+            <span className="brand-name">{BRAND.product}</span>
+            <span className="brand-tagline">Private AI on your computer</span>
           </div>
-        );
-      })}
-      {children}
+        </div>
+        <nav aria-label="App navigation" className="nav-list">
+          {MAIN_PARENTS.map((item) => (
+            <NavItem key={item.id} item={item} active={item.id === current} onOpen={open(item)} />
+          ))}
+        </nav>
+        {children}
+      </div>
+      <div className="sidebar-foot">
+        <NavItem item={HELP_PARENT} active={current === "help"} onOpen={open(HELP_PARENT)} />
+      </div>
     </>
   );
 }
+
+/** Title bar: the eye, "IRIS Local · <PC>", the centred command-search pill, and the connection state. */
+export function TitleBar({ pcName, connected, onHelp }: { pcName?: string; connected: boolean; onHelp: () => void }) {
+  return (
+    <header className="app-bar">
+      <div className="app-title">
+        <EyeGlyph size={20} />
+        <span className="app-title-name">{BRAND.product}</span>
+        <span className="app-title-pc">· {pcName || "Windows PC"}</span>
+      </div>
+      <button type="button" className="search-pill" aria-label="Search Ctrl K" title={`Search ${BRAND.assistant} (Ctrl+K)`} onClick={openSearch}>
+        <Icon path="M16 10a6 6 0 1 1-12 0 6 6 0 0 1 12 0zm-2 4 6 6" />
+        <span className="search-pill-text">Search commands, models, or devices</span>
+        <kbd>Ctrl+K</kbd>
+      </button>
+      <div className="app-bar-end">
+        <div className={connected ? "app-connection connected" : "app-connection"} role="status">
+          <span className="app-status-dot" aria-hidden="true" />
+          {connected ? `Connected to ${BRAND.assistant}` : "Reconnecting…"}
+        </div>
+        <button type="button" className="small-button help-ask" aria-label="Ask Iris for help (Ctrl+/)" title="Ask Iris for help (Ctrl+/)" onClick={onHelp}>Help me</button>
+      </div>
+    </header>
+  );
+}
+
+/** Sub-views of the open item (e.g. Devices: My devices, Files, Phone screen, Notifications). Shown only when there are several. */
+export function SubNav({ section, onOpen }: { section: Section; onOpen: (section: Section) => void }) {
+  const parent = parentOf(section);
+  const list = subSections(parent);
+  if (list.length === 0) return null;
+  const here: Section = section === "models" ? "ai-hub" : section;  // "models" is the Hub under its old id
+  return (
+    <nav className="tabs subnav" aria-label={`${PARENTS.find((item) => item.id === parent)?.label ?? ""} sections`}>
+      {list.map((item) => (
+        <button key={item.id} type="button" className="tab" aria-current={item.id === here ? "page" : undefined}
+                onClick={() => { if (item.id !== here) onOpen(item.id); }}>
+          {item.label}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+// Inner tabs a person may look for by name (ids the views really have).
+const INNER: { section: Section; tab: string; label: string; hint: string; words: string }[] = [
+  { section: "settings", tab: "general", label: "Appearance", hint: "Settings", words: "theme dark light amoled motion" },
+  { section: "settings", tab: "about", label: "About", hint: "Settings", words: "version setup update" },
+  { section: "ai-hub", tab: "brains", label: "Brains", hint: "AI Hub", words: "brain profiles fast everyday advanced" },
+  { section: "ai-hub", tab: "community", label: "Community models", hint: "AI Hub", words: "community security lab import" },
+];
 
 interface Command {
   id: string;
@@ -154,7 +194,7 @@ interface Command {
   words: string;
 }
 
-export function CommandPalette({ onOpen }: { onOpen: (section: Section) => void }) {
+export function CommandPalette({ onOpen }: { onOpen: (section: Section, tab?: string) => void }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -186,8 +226,13 @@ export function CommandPalette({ onOpen }: { onOpen: (section: Section) => void 
   }, [open]);
 
   const commands: Command[] = useMemo(() => [
-    ...SECTIONS.map((item) => ({ id: item.id, label: item.label, hint: "Go to", words: `${item.label} ${item.keywords}`,
-                                 run: () => onOpen(item.id) })),
+    ...SECTIONS.map((item) => {
+      const parent = PARENTS.find((entry) => entry.id === item.parent)!;
+      return { id: item.id, label: item.label, hint: `Go to · ${parent.label}`,
+               words: `${item.label} ${parent.label} ${parent.keywords} ${item.keywords}`, run: () => onOpen(item.id) };
+    }),
+    ...INNER.map((item) => ({ id: `${item.section}-${item.tab}`, label: item.label, hint: `Go to · ${item.hint}`,
+                              words: `${item.label} ${item.hint} ${item.words}`, run: () => onOpen(item.section, item.tab) })),
     ...THEMES.map((theme) => ({ id: `theme-${theme.id}`, label: `Theme: ${theme.label}`, hint: "Appearance",
                                 words: `theme appearance ${theme.label} dark light`, run: () => setTheme(theme.id) })),
   ], [onOpen]);

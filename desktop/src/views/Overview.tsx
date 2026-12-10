@@ -4,7 +4,6 @@ import type { JarvisClient } from "../api";
 import { Icon, openSearch, type Section } from "../nav";
 import type { ConnectDevice, Status, Step } from "../types";
 import { confirmAsk } from "../ui/ask";
-import JarvisCore from "../ui/JarvisCore";
 import { BRAND } from "../branding";
 
 const KEYS_NOTE_DISMISSED = "jarvis.keysNoteDismissed";
@@ -149,7 +148,7 @@ export default function Overview({ client, status, onOpen }: {
   return (
     <div className="ov-page">
       <div className="ov-heading">
-        <h1>Overview</h1>
+        <h1>Welcome back</h1>
         <div className="ov-chips">
           <span className={`ov-chip ov-${state.toLowerCase()}`}>
             <span className="ov-dot" aria-hidden="true" />{state}
@@ -172,21 +171,35 @@ export default function Overview({ client, status, onOpen }: {
         </p>
       </div>
 
-      <section className="ov-prompt">
-        <button className="ov-ask" data-tour="overview-ask" onClick={() => open("chat")} aria-label={`Ask ${BRAND.assistant}`}>
-          <JarvisCore />
-          {/* Looks like the Stitch input; opens Chat, where the conversation happens (2026-12-01). */}
-          <span className="ov-placeholder">Ask {BRAND.assistant} or type a command…</span>
-          <span className="ov-mic" aria-hidden="true">
-            <Icon path="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" />
-          </span>
-          <span className="ov-enter" aria-hidden="true">
-            Enter <Icon path="M20 5v8H5m5-5-5 5 5 5" />
-          </span>
-        </button>
-        <div className="ov-shortcuts" data-tour="overview-quick">
-          <h2>Quick actions</h2>
-          <button onClick={() => open("devices")}>Pair a device</button>
+      <section className="ov-prompt" data-tour="overview-quick" aria-label="Quick actions">
+        <h2 className="ov-section-title">Quick actions</h2>
+        <div className="ov-actions">
+          <button className="ov-action" data-tour="overview-ask" onClick={() => open("chat")} aria-label={`Ask ${BRAND.assistant}`}>
+            <span className="ov-action-top">
+              <span className="ov-action-icon"><Icon path="M4 5h16v11H9l-5 4z" /></span>
+              <kbd>Ctrl+Alt+J</kbd>
+            </span>
+            <strong>Ask {BRAND.assistant}</strong>
+            <span className="ov-action-text">Start a new conversation or press Ctrl+Alt+J for Quick ask.</span>
+          </button>
+          <button className="ov-action" onClick={() => open("chat")}>
+            <span className="ov-action-top">
+              <span className="ov-action-icon"><Icon path="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></span>
+              <span className="ov-badge ov-badge-exp">Experimental</span>
+            </span>
+            <strong>Voice</strong>
+            <span className="ov-action-text">Talk to {BRAND.assistant} with this microphone.</span>
+          </button>
+          <button className="ov-action" onClick={() => open("devices")}>
+            <span className="ov-action-top">
+              <span className="ov-action-icon"><Icon path="M8 3h8v18H8zm3 15h2" /></span>
+              <span className="ov-action-tag">Private link</span>
+            </span>
+            <strong>Connect phone</strong>
+            <span className="ov-action-text">Pair an Android phone with a QR code and a comparison code.</span>
+          </button>
+        </div>
+        <div className="ov-shortcuts">
           <button onClick={() => open("devices")}>Privacy Mode</button>
           <button onClick={() => open("files")}>Send a file</button>
           <button onClick={openSearch} aria-label="Search Ctrl K">Search <kbd>Ctrl+K</kbd></button>
@@ -199,7 +212,7 @@ export default function Overview({ client, status, onOpen }: {
             <Icon path="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zm-4 8 3 3 5-6" />
           </span>
           <div className="ov-proposal">
-            <h2>Needs your OK</h2>
+            <h2>Approval needed <span className="ov-badge ov-badge-approval">Needs approval</span></h2>
             <pre>{pending.summary}</pre>
           </div>
           <div className="ov-decisions">

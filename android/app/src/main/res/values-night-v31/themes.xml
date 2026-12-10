@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12+: the launch splash on the redesign's navy with the Jarvis core (it showed white, 2026-12-02). -->
+    <style name="JarvisTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#080F1D</item>
+        <item name="android:statusBarColor">#080F1D</item>
+        <item name="android:navigationBarColor">#080F1D</item>
+        <item name="android:alertDialogTheme">@style/JarvisDialog</item>
+        <item name="android:windowSplashScreenBackground">#080F1D</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+    <!-- The pairing dialog and other system-style dialogs in the redesign's look (2026-12-02). -->
+    <style name="JarvisDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:colorAccent">#22D3EE</item>
+        <item name="android:textColorPrimary">#E6EBF7</item>
+        <item name="android:textColorSecondary">#BDC8D1</item>
+        <item name="android:colorBackground">#0E1627</item>
+    </style>
+</resources>

@@ -34,7 +34,7 @@ describe("Iris Setup", () => {
     expect(screen.getByText(BRAND.setup)).toBeTruthy();
     expect((screen.getByRole("radio", { name: /Standard/ }) as HTMLInputElement).checked).toBe(true);
     expect(screen.getByText(/Step 1 of 10: Welcome/)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Hey Iris/);
+    expect(document.body.textContent).not.toMatch(/Hey Jarvis/);
   });
 
   it("the level is saved on the server and is not the permission mode", async () => {
@@ -329,7 +329,7 @@ describe("voice", () => {
   it("mentions the real wake phrase only and never offers a different one", () => {
     at(async () => ({ level: () => 0, stop: vi.fn() }));
     expect(screen.getByText(new RegExp(`wake phrase is .${BRAND.wakePhrase}.`))).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/Hey Iris/);
+    expect(document.body.textContent).not.toMatch(/Hey Jarvis/);
   });
 });
 

@@ -88,7 +88,7 @@ internal fun LazyListScope.communityItems(
         }
         item(key = "community-note") {
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF070E1C)).padding(12.dp),
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(JColors.Well).padding(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Icon(Icons.Outlined.Computer, contentDescription = null, tint = JColors.TextFaint,

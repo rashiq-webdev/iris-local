@@ -38,6 +38,7 @@ const iconPaths = {
   send: "M12 20V4m-7 7 7-7 7 7",
   call: "M7 3H4a1 1 0 0 0-1 1c0 9.4 7.6 17 17 17a1 1 0 0 0 1-1v-3l-5-2-2 2a15 15 0 0 1-7-7l2-2z",
   prompt: "m9 6 6 6-6 6",
+  shield: "m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zm-4 8 3 3 5-6",
 };
 
 function ChatIcon({ name }: { name: keyof typeof iconPaths }) {
@@ -529,8 +530,12 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
   return (
     <div className="chat-view">
       <header className="chat-header">
-        <h1>Chat</h1>
+        <div className="chat-title">
+          <h1>Ask {BRAND.assistant}</h1>
+          <p>{status?.cloud?.on ? `Cloud brain on: ${status.cloud.label ?? status.cloud.vendor ?? "provider"}` : "Running on this PC"}{status?.mode ? ` · ${status.mode} mode` : ""}</p>
+        </div>
         <div className="chat-header-actions">
+          <span className="chat-quick-pill">Quick ask: Ctrl+Alt+J</span>
           <button type="button" className="chat-small-button" onClick={newChat} disabled={waiting || recording || inCall}>New chat</button>
           <button type="button" className="chat-small-button" aria-expanded={historyOpen} onClick={toggleHistory}>History</button>
         </div>
@@ -586,6 +591,11 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                   )}
                   {status?.pending ? (
                     <div className="chat-approval">
+                      <div className="chat-approval-head">
+                        <ChatIcon name="shield" />
+                        <strong>Needs approval</strong>
+                        <span className="chat-badge">Waiting</span>
+                      </div>
                       <div className="chat-text">
                         {BRAND.assistant} needs your approval: {status.pending.summary.split("\n")[0]}
                         {inCall ? " (say yes or no, or tap)" : ""}
@@ -662,6 +672,7 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                 disabled={!text.trim() || waiting || stoppingReply || recording}
               >
                 <ChatIcon name="send" />
+                <span className="chat-send-label" aria-hidden="true">Send</span>
               </button>
             </div>
           </form>

@@ -109,7 +109,7 @@ export default function VoiceStep({ client, wanted, onDone, onSkip, open = openM
       {phase === "silent" && "I didn't hear anything. Check that the right microphone is selected in Windows and not muted, and that microphone access is on in Windows Settings, Privacy & security, Microphone, then test again."}
       {phase === "failed" && `The microphone couldn't be opened: ${error}`}
     </p>
-    <p className="muted small">The wake phrase is “{BRAND.wakePhrase}”. You can turn it on later in Settings, Voice.</p>
+    <p className="muted small">The wake phrase is “{BRAND.wakePhrase}” (Experimental). You can turn it on later in Settings, Voice.</p>
     <button className="small-button" aria-expanded={live} onClick={() => setLive(v => !v)}>
       Optional: set up {BRAND.live} (voice calls with {BRAND.assistant})</button>
     {live && <LiveSetup client={client} />}

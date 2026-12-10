@@ -380,6 +380,87 @@ class Routes(IsolatedState):
             self.assertEqual(self.client.post(self.SETTING, json=bad).status_code, 400, bad)
 
 
+class UnlockSetup(Routes):
+    """Install / repair the unlock helper from the app (2026-12-09: the Windows task was lost and Unlock PC silently did nothing)."""
+    URL = "/api/v1/settings/unlock-setup"
+
+    def test_a_phone_cannot_start_an_administrator_install(self):
+        self.assertEqual(self.client.post(self.URL, json={"confirmed": True}, headers=self.PHONE).status_code, 403)
+
+    def test_it_needs_a_confirmation_and_this_pc(self):
+        self.desktop(this_pc=True)
+        with mock.patch("jarvis_core.unlock.launch_setup", return_value={"ok": True, "detail": "x"}) as launched:
+            self.assertEqual(self.client.post(self.URL, json={}).status_code, 400)
+            launched.assert_not_called()
+            reply = self.client.post(self.URL, json={"confirmed": True})
+        self.assertEqual(reply.status_code, 200)
+        launched.assert_called_once()
+
+    def test_a_failed_launch_is_reported(self):
+        self.desktop(this_pc=True)
+        with mock.patch("jarvis_core.unlock.launch_setup", return_value={"ok": False, "detail": "no script"}):
+            reply = self.client.post(self.URL, json={"confirmed": True})
+        self.assertEqual(reply.status_code, 500)
+        self.assertEqual(reply.json()["detail"], "no script")
+
+    def test_the_status_route_reports_the_helper(self):
+        self.desktop(this_pc=True)
+        with mock.patch("jarvis_core.unlock.helper_state", return_value="missing"):
+            self.assertEqual(self.client.get(self.SETTING).json()["helper"], "missing")
+
+
+class HelperState(unittest.TestCase):
+    def run_with(self, returncode, stdout="", error=None, stderr=""):
+        from jarvis_core import unlock
+
+        unlock._helper["at"] = -1e9
+        patch = mock.patch("subprocess.run", side_effect=error) if error else mock.patch(
+            "subprocess.run", return_value=mock.Mock(returncode=returncode, stdout=stdout, stderr=stderr))
+        with patch:
+            return unlock.helper_state()
+
+    def test_missing_stopped_running(self):
+        self.assertEqual(self.run_with(1), "missing")
+        self.assertEqual(self.run_with(0, "TaskName: x\nStatus: Ready"), "stopped")
+        self.assertEqual(self.run_with(0, "TaskName: x\nStatus: Running"), "running")
+
+    def test_access_denied_for_a_standard_user_means_the_system_task_exists(self):
+        self.assertEqual(self.run_with(1, stderr="ERROR: Access is denied."), "running")
+        self.assertEqual(self.run_with(1, stderr="ERROR: The system cannot find the file specified."), "missing")
+
+    def test_an_unreadable_task_list_counts_as_missing_never_as_running(self):
+        self.assertEqual(self.run_with(0, error=OSError("no schtasks")), "missing")
+
+    def test_the_answer_is_cached_so_the_snapshot_does_not_spawn_a_process_every_poll(self):
+        from jarvis_core import unlock
+
+        unlock._helper["at"] = -1e9
+        with mock.patch("subprocess.run", return_value=mock.Mock(returncode=0, stdout="Status: Running")) as run:
+            unlock.helper_state(); unlock.helper_state(); unlock.helper_state()
+        self.assertEqual(run.call_count, 1)
+
+    def test_ready_needs_the_files_and_the_task(self):
+        from jarvis_core import unlock
+
+        with mock.patch.object(unlock, "available", return_value=True), mock.patch.object(unlock, "helper_state", return_value="missing"):
+            self.assertFalse(unlock.ready())
+        with mock.patch.object(unlock, "available", return_value=True), mock.patch.object(unlock, "helper_state", return_value="stopped"):
+            self.assertTrue(unlock.ready())
+
+    @unittest.skipUnless((Path(__file__).resolve().parents[1] / "scripts" / "setup-unlock.ps1").is_file(),
+                         "the unlock setup script stays out of the public repository")
+    def test_setup_uses_update_only_when_a_pin_is_already_saved(self):
+        from jarvis_core import unlock
+
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(unlock, "HOME", Path(folder)), \
+                mock.patch("subprocess.Popen") as popen:
+            self.assertTrue(unlock.launch_setup()["ok"])
+            self.assertNotIn("-Update", popen.call_args.args[0])
+            (Path(folder) / "pin.dat").write_text("x")
+            unlock.launch_setup()
+            self.assertIn("-Update", popen.call_args.args[0])
+
+
 class NeverPublic(unittest.TestCase):
     def test_the_helper_and_probe_stay_out_of_the_public_repo_and_the_installer(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -399,7 +480,7 @@ class PhoneViewWiring(IsolatedState):
     """The phone page's 'View lock screen' button: what the server tells it, and that the page asks only the one route."""
 
     def test_status_is_two_booleans_and_follows_the_setting(self):
-        self.assertEqual(set(secure_screen.status()), {"on", "installed", "control"})
+        self.assertEqual(set(secure_screen.status()), {"on", "installed", "control", "helper"})
         self.assertFalse(secure_screen.status()["on"])
         state.save_settings({"secure_screen_view": True})
         self.assertTrue(secure_screen.status()["on"])
@@ -407,7 +488,7 @@ class PhoneViewWiring(IsolatedState):
     def test_the_live_snapshot_carries_it(self):
         from jarvis_server import live
 
-        self.assertEqual(set(live.snapshot()["secure_screen"]), {"on", "installed", "control"})
+        self.assertEqual(set(live.snapshot()["secure_screen"]), {"on", "installed", "control", "helper"})
         with mock.patch.object(secure_screen, "status", side_effect=RuntimeError("boom")):
             self.assertEqual(live.snapshot()["secure_screen"], {"on": False, "installed": False, "control": False})  # never breaks the snapshot
 

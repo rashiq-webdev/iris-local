@@ -408,7 +408,7 @@ AUTO_SIGN_IN = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "JarvisU
 def _unlock_ready():
     from jarvis_core import unlock
 
-    return unlock.available()
+    return unlock.ready()
 
 
 def _switch_info():

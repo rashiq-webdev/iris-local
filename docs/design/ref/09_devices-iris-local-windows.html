@@ -1,0 +1,381 @@
+<!DOCTYPE html><html lang="en" class="dark"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Devices — IRIS Local — Private AI on your computer</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="0061b931f5ee7104===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'background': '#080F1D',
+        'on-background': '#EDF0FF',
+        'surface': '#080F1D',
+        'on-surface': '#EDF0FF',
+        'surface-container-low': '#0F182B',
+        'on-surface-container-low': '#EDF0FF',
+        'surface-container': '#151B2A',
+        'on-surface-container': '#EDF0FF',
+        'surface-container-high': '#1E273B',
+        'on-surface-container-high': '#EDF0FF',
+        'on-surface-variant': '#A4ABBE',
+        'outline': '#404757',
+        'outline-variant': '#2A3040',
+        'primary': '#22D3EE',
+        'on-primary': '#001F25',
+        'primary-container': '#00363E',
+        'on-primary-container': '#A2EEFF',
+        'secondary': '#818CF8',
+        'on-secondary': '#080F1D',
+        'secondary-container': '#131E8C',
+        'on-secondary-container': '#E0E0FF',
+        'tertiary': '#C084FC',
+        'on-tertiary': '#2C0051',
+        'tertiary-container': '#490081',
+        'on-tertiary-container': '#F0DBFF',
+        'error': '#FFB4AB',
+        'on-error': '#690005',
+        'warning': '#FCD34D',
+        'on-warning': '#451A03',
+        'success': '#34D399',
+        'on-success': '#022C22',
+      },
+      borderRadius: {
+        'sm': '8px',
+        'DEFAULT': '12px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'section-lg': '64px',
+        'page-margin': '32px',
+      },
+      fontFamily: {
+        'display': ['"Space Grotesk"', 'sans-serif'],
+        'headline': ['"Space Grotesk"', 'sans-serif'],
+        'title': ['"Inter"', 'sans-serif'],
+        'body': ['"Inter"', 'sans-serif'],
+        'label': ['"Inter"', 'sans-serif'],
+      },
+      fontSize: {
+        'display-lg': ['48px', { lineHeight: '56px', letterSpacing: '-0.75px', fontWeight: '700' }],
+        'display-lg-mobile': ['32px', { lineHeight: '38px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.4px', fontWeight: '600' }],
+        'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '600' }],
+        'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-background text-on-background font-body antialiased selection:bg-primary selection:text-on-primary">
+  <div class="min-h-screen flex flex-col bg-background text-on-background">
+
+    <!-- Windows App Title Bar -->
+    <header class="w-full h-12 border-b border-outline-variant bg-surface-container-low px-gutter-md flex items-center justify-between gap-gutter-md shrink-0">
+      <div class="flex items-center gap-gutter-sm">
+        <!-- Iris Eye Glyph -->
+        <svg width="20" height="20" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0">
+          <path d="M3.5 16C6.4 10.6 10.9 8 16 8C21.1 8 25.6 10.6 28.5 16C25.6 21.4 21.1 24 16 24C10.9 24 6.4 21.4 3.5 16Z" stroke="#22D3EE" stroke-width="2" stroke-linejoin="round" fill="#0F182B"></path>
+          <circle cx="16" cy="16" r="5.25" fill="#22D3EE"></circle>
+          <circle cx="16" cy="16" r="2.25" fill="#080F1D"></circle>
+        </svg>
+        <span class="font-label text-label-md text-on-surface" data-design-text-token="label-md">IRIS Local</span>
+        <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">· Living-room PC</span>
+      </div>
+
+      <!-- Dark Command Search Field -->
+      <div class="w-full max-w-md flex items-center gap-gutter-sm px-3 py-1.5 rounded bg-surface-container border border-outline-variant">
+        <span class="material-symbols-outlined text-on-surface-variant text-label-lg shrink-0" aria-hidden="true">search</span>
+        <input type="search" aria-label="Command search" placeholder="Search commands, models, or devices" class="w-full bg-transparent border-0 p-0 text-body-md text-on-surface placeholder:text-on-surface-variant focus:ring-0">
+        <kbd class="px-1.5 py-0.5 rounded-sm bg-surface-container-high border border-outline-variant font-label text-label-md text-on-surface-variant shrink-0">Ctrl+K</kbd>
+      </div>
+
+      <!-- Window Controls -->
+      <div class="flex items-center gap-1 text-on-surface-variant" aria-hidden="true">
+        <span class="w-8 h-8 rounded-sm flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-md">remove</span>
+        </span>
+        <span class="w-8 h-8 rounded-sm flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-md">check_box_outline_blank</span>
+        </span>
+        <span class="w-8 h-8 rounded-sm flex items-center justify-center hover:bg-surface-container">
+          <span class="material-symbols-outlined text-title-md">close</span>
+        </span>
+      </div>
+    </header>
+
+    <!-- App Body: 256px Left Nav + Main Workspace -->
+    <div class="flex-1 flex bg-background">
+
+      <!-- Left Navigation Rail (256px) -->
+      <aside class="w-64 shrink-0 border-r border-outline-variant bg-surface-container-low p-gutter-md flex flex-col justify-between gap-gutter-lg">
+        <div class="flex flex-col gap-gutter-lg">
+          <!-- Brand Block with Full Tagline -->
+          <div class="px-gutter-sm pt-gutter-xs flex items-start gap-gutter-sm">
+            <!-- Iris Eye Glyph -->
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="shrink-0 mt-0.5">
+              <path d="M3.5 16C6.4 10.6 10.9 8 16 8C21.1 8 25.6 10.6 28.5 16C25.6 21.4 21.1 24 16 24C10.9 24 6.4 21.4 3.5 16Z" stroke="#22D3EE" stroke-width="2" stroke-linejoin="round" fill="#0F182B"></path>
+              <circle cx="16" cy="16" r="5.25" fill="#22D3EE"></circle>
+              <circle cx="16" cy="16" r="2.25" fill="#080F1D"></circle>
+            </svg>
+            <div class="flex flex-col gap-0.5">
+              <span class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">IRIS Local</span>
+              <span class="font-body text-label-md text-on-surface-variant leading-snug" data-design-text-token="label-md">Private AI on your computer</span>
+            </div>
+          </div>
+
+          <!-- Primary Nav: 6 items in exact order -->
+          <nav aria-label="App navigation" class="flex flex-col gap-1">
+            <a href="#home" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">home</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Home</span>
+            </a>
+
+            <a href="#ask-iris" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">chat_bubble_outline</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Ask Iris</span>
+            </a>
+
+            <a href="#ai-hub" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">hub</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">AI Hub</span>
+            </a>
+
+            <a href="#devices" aria-current="page" class="px-gutter-md py-2.5 rounded bg-primary-container border border-primary flex items-center gap-gutter-sm text-on-primary-container">
+              <span class="material-symbols-outlined text-title-lg text-primary" aria-hidden="true">devices</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Devices</span>
+            </a>
+
+            <a href="#activity" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">history</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Activity</span>
+            </a>
+
+            <a href="#settings" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">settings</span>
+              <span class="font-label text-label-lg" data-design-text-token="label-lg">Settings</span>
+            </a>
+          </nav>
+        </div>
+
+        <!-- ONE Docked Help Item at Bottom -->
+        <div class="pt-gutter-md border-t border-outline-variant">
+          <a href="#help" class="px-gutter-md py-2.5 rounded flex items-center gap-gutter-sm text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-state-change ease-state-change">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">help_outline</span>
+            <span class="font-label text-label-lg" data-design-text-token="label-lg">Help</span>
+          </a>
+        </div>
+      </aside>
+
+      <!-- Main Workspace: Devices -->
+      <main class="flex-1 p-gutter-xl flex flex-col gap-gutter-xl max-w-[1184px]">
+
+        <!-- Header with Single-Plus Add Another Phone Button -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-1">
+            <h1 class="font-display text-headline-lg text-on-surface" data-design-text-token="headline-lg">Devices</h1>
+            <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+              Pair and manage Android phones connected to Living-room PC over a private link.
+            </p>
+          </div>
+
+          <button type="button" class="inline-flex items-center gap-gutter-sm px-gutter-lg py-2.5 rounded bg-primary text-on-primary font-label text-label-lg hover:opacity-90 transition-opacity duration-state-change ease-state-change self-start sm:self-auto shrink-0">
+            <span class="material-symbols-outlined text-title-lg" aria-hidden="true">add</span>
+            <span data-design-text-token="label-lg">Add another phone</span>
+          </button>
+        </header>
+
+        <!-- Paired Device: Priya's Pixel 8 -->
+        <section aria-labelledby="paired-devices-heading" class="flex flex-col gap-gutter-md">
+          <h2 id="paired-devices-heading" class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Paired devices</h2>
+
+          <article class="bg-surface-container-low border border-outline-variant rounded p-gutter-xl flex flex-col md:flex-row md:items-center justify-between gap-gutter-lg">
+            <div class="flex items-center gap-gutter-md">
+              <div class="w-12 h-12 rounded bg-surface-container border border-outline-variant flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-primary text-headline-md" aria-hidden="true">smartphone</span>
+              </div>
+              <div class="flex flex-col gap-1">
+                <div class="flex flex-wrap items-center gap-gutter-sm">
+                  <h3 class="font-headline text-headline-sm text-on-surface" data-design-text-token="headline-sm">Priya&#39;s Pixel 8</h3>
+                  <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-primary-container text-on-primary-container border border-outline-variant font-label text-label-md" data-design-text-token="label-md">
+                    <span class="w-2 h-2 rounded-full bg-primary"></span>
+                    <span>Connected over private link</span>
+                  </span>
+                </div>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                  Android Companion · Route: Tailscale private link to Living-room PC
+                </p>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-gutter-sm shrink-0">
+              <button type="button" class="px-gutter-lg py-2 rounded bg-surface-container text-on-surface border border-outline-variant font-label text-label-lg hover:border-primary transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">Test private link</span>
+              </button>
+              <button type="button" class="px-gutter-lg py-2 rounded bg-surface-container text-error border border-outline-variant font-label text-label-lg hover:border-error transition-colors duration-state-change ease-state-change">
+                <span data-design-text-token="label-lg">Disconnect</span>
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- QR + Comparison Code 482 913 -->
+        <section aria-labelledby="pairing-section-heading" class="flex flex-col gap-gutter-md">
+          <h2 id="pairing-section-heading" class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Pair a phone</h2>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-gutter-lg items-stretch">
+            <!-- QR Panel -->
+            <article class="h-full bg-surface-container-low border border-outline-variant rounded p-gutter-xl flex flex-col sm:flex-row items-center gap-gutter-lg">
+              <div class="p-3 rounded bg-on-surface shrink-0">
+                <svg width="128" height="128" viewBox="0 0 136 136" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pairing QR code for Living-room PC">
+                  <rect width="136" height="136" fill="#EDF0FF"></rect>
+                  <rect x="8" y="8" width="36" height="36" stroke="#080F1D" stroke-width="6"></rect>
+                  <rect x="19" y="19" width="14" height="14" fill="#080F1D"></rect>
+                  <rect x="92" y="8" width="36" height="36" stroke="#080F1D" stroke-width="6"></rect>
+                  <rect x="103" y="19" width="14" height="14" fill="#080F1D"></rect>
+                  <rect x="8" y="92" width="36" height="36" stroke="#080F1D" stroke-width="6"></rect>
+                  <rect x="19" y="103" width="14" height="14" fill="#080F1D"></rect>
+                  <rect x="54" y="10" width="8" height="8" fill="#080F1D"></rect>
+                  <rect x="70" y="10" width="8" height="8" fill="#080F1D"></rect>
+                  <rect x="62" y="22" width="10" height="8" fill="#080F1D"></rect>
+                  <rect x="54" y="34" width="8" height="10" fill="#080F1D"></rect>
+                  <rect x="74" y="34" width="8" height="8" fill="#080F1D"></rect>
+                  <rect x="10" y="54" width="10" height="8" fill="#080F1D"></rect>
+                  <rect x="28" y="54" width="12" height="8" fill="#080F1D"></rect>
+                  <rect x="10" y="70" width="8" height="10" fill="#080F1D"></rect>
+                  <rect x="24" y="70" width="10" height="8" fill="#080F1D"></rect>
+                  <rect x="54" y="54" width="12" height="12" fill="#080F1D"></rect>
+                  <rect x="74" y="54" width="8" height="8" fill="#080F1D"></rect>
+                  <rect x="92" y="54" width="12" height="8" fill="#080F1D"></rect>
+                  <rect x="112" y="54" width="14" height="10" fill="#080F1D"></rect>
+                  <rect x="54" y="74" width="8" height="10" fill="#080F1D"></rect>
+                  <rect x="70" y="70" width="12" height="12" fill="#080F1D"></rect>
+                  <rect x="92" y="72" width="10" height="8" fill="#080F1D"></rect>
+                  <rect x="110" y="72" width="8" height="10" fill="#080F1D"></rect>
+                  <rect x="54" y="92" width="10" height="8" fill="#080F1D"></rect>
+                  <rect x="72" y="92" width="10" height="10" fill="#080F1D"></rect>
+                  <rect x="92" y="92" width="14" height="12" fill="#080F1D"></rect>
+                  <rect x="114" y="92" width="12" height="8" fill="#080F1D"></rect>
+                  <rect x="54" y="110" width="8" height="16" fill="#080F1D"></rect>
+                  <rect x="70" y="114" width="12" height="12" fill="#080F1D"></rect>
+                  <rect x="92" y="114" width="10" height="12" fill="#080F1D"></rect>
+                  <rect x="110" y="110" width="16" height="16" fill="#080F1D"></rect>
+                </svg>
+              </div>
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-primary" data-design-text-token="label-md">Scan QR code</span>
+                <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Android Companion</h3>
+                <p class="font-body text-body-md text-on-surface-variant text-pretty" data-design-text-token="body-md">
+                  Scan from Android Companion to link your phone to Living-room PC.
+                </p>
+              </div>
+            </article>
+
+            <!-- Comparison Code Panel -->
+            <article class="h-full bg-surface-container-low border border-outline-variant rounded p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+              <div class="flex flex-col gap-gutter-xs">
+                <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">Comparison code</span>
+                <h3 class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Confirm on both devices</h3>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">
+                  Verify this code matches on your phone before accepting the private link.
+                </p>
+              </div>
+
+              <div class="p-gutter-lg rounded bg-surface-container border border-outline-variant flex items-center justify-between gap-gutter-md">
+                <span class="font-display text-display-lg text-primary tabular-nums tracking-widest" data-design-text-token="display-lg">482 913</span>
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Waiting</span>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Route Chooser (Home Wi-Fi off by default) -->
+        <section aria-labelledby="route-chooser-heading" class="flex flex-col gap-gutter-md">
+          <h2 id="route-chooser-heading" class="font-headline text-title-lg text-on-surface" data-design-text-token="title-lg">Private link route chooser</h2>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-gutter-md items-stretch">
+            <article class="h-full bg-surface-container border border-primary rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-primary" data-design-text-token="label-md">Selected default</span>
+                <h3 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Tailscale</h3>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Private link across your tailnet.</p>
+              </div>
+              <span class="font-label text-label-md text-primary" data-design-text-token="label-md">Active</span>
+            </article>
+
+            <article class="h-full bg-surface-container-low border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">Private link</span>
+                <h3 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">WireGuard</h3>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Use your own WireGuard tunnel.</p>
+              </div>
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Available</span>
+            </article>
+
+            <article class="h-full bg-surface-container-low border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-secondary" data-design-text-token="label-md">Private link</span>
+                <h3 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Private network</h3>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Dedicated private subnet route.</p>
+              </div>
+              <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Available</span>
+            </article>
+
+            <article class="h-full bg-surface-container-low border border-outline-variant rounded p-gutter-lg flex flex-col justify-between gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Optional · Off by default</span>
+                <h3 class="font-headline text-title-md text-on-surface" data-design-text-token="title-md">Home Wi-Fi / LAN</h3>
+                <p class="font-body text-body-md text-on-surface-variant" data-design-text-token="body-md">Private networks only.</p>
+              </div>
+              <div class="flex items-center justify-between gap-gutter-sm">
+                <span class="font-label text-label-md text-on-surface-variant" data-design-text-token="label-md">Off</span>
+                <button type="button" role="switch" aria-checked="false" aria-label="Enable optional Home Wi-Fi / LAN on private networks only" class="w-11 h-6 rounded-full bg-surface-container-high border border-outline-variant p-0.5 flex items-center justify-start shrink-0">
+                  <span class="w-4 h-4 rounded-full bg-on-surface-variant block"></span>
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+      </main>
+
+    </div>
+
+  </div>
+
+
+</body></html>

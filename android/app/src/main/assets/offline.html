@@ -64,13 +64,13 @@
       <button class="primary" id="getGoogle">Use the PC's Google key</button>
       <button class="danger" id="forgetGoogle" hidden>Remove Google key</button>
     </div>
-    <p class="hint" id="googleHint">Copied once from your PC over Tailscale (the PC must be on). Stored encrypted on this phone only.</p>
+    <p class="hint" id="googleHint">Copied once from your PC over Tailscale (the PC must be on). Saved on this phone only.</p>
     <details style="margin-top:12px"><summary class="hint" style="cursor:pointer">Optional: an Anthropic API key instead</summary>
     <div style="margin-top:8px">Claude API key: <span class="pill" id="keyState"></span></div>
     <div id="keyEntry">
       <input id="key" type="password" autocomplete="off" placeholder="Paste your Claude API key (sk-ant-…)">
       <div class="row"><button class="primary" id="saveKey">Save key</button></div>
-      <p class="hint">Only needed when the PC is off. An Anthropic API key bills that account. Stored encrypted on this phone only (Android Keystore) and sent only to Claude's API.</p>
+      <p class="hint">Only needed when the PC is off. An Anthropic API key bills that account. Saved on this phone only (Android Keystore) and used only to call Claude's API.</p>
     </div>
     <div class="row" id="keySaved" hidden><button class="danger" id="forgetKey">Remove key</button></div>
     </details>

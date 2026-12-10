@@ -208,6 +208,8 @@ dependencies {
     implementation("com.anthropic:anthropic-java:3.3.0")
     // WebSocket for mirroring the screen (Connect C8); already pulled in by anthropic-java, declared on purpose
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Iris Live (WebRTC call with the PC's voice agent): the owner chose the LiveKit SDK on 2026-12-09 (adds ~15-20 MB).
+    implementation("io.livekit:livekit-android:2.23.0")
     // Deferred, Doze-friendly sync for the optional Jarvis Companion (pinned; already in the Gradle cache)
     implementation("androidx.work:work-runtime-ktx:2.10.3")
     // Plain JVM unit tests for the app's pure logic (Jarvis 2.0 milestone 3.8): gradlew testDebugUnitTest

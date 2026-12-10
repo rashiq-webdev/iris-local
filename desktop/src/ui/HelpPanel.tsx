@@ -24,7 +24,8 @@ export default function HelpPanel({ client, section, onNavigate, onOpenArticle, 
   const titleId = useId();
   const lang = savedLang();
   const words = WORDS[lang];
-  const here = SECTIONS.find((item) => item.id === section)?.label ?? section;
+  const found = SECTIONS.find((item) => item.id === section);
+  const here = found?.title ?? found?.label ?? section;
   const last = [...turns].reverse().find((turn) => turn.result)?.result;
 
   useEffect(() => {

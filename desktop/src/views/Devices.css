@@ -325,3 +325,57 @@
   .dev-privacy-track { display: none; }
   .dev-summary[aria-pressed="true"] { outline: 2px solid Highlight; }
 }
+
+/* IRIS Aurora (09_devices, 10_devices-files): 32px display titles, 12px cards with 24px padding, pill status, big mono code. */
+.dev-page { gap: 24px; max-width: 1184px; }
+.dev-heading { align-items: flex-end; padding-block: 0; }
+.dev-heading h1 { font-size: 32px; line-height: 40px; letter-spacing: -.4px; }
+.dev-heading p { margin-top: 4px; font-size: 16px; line-height: 24px; max-width: none; }
+.dev-breadcrumb { font: 500 12px/16px var(--font); letter-spacing: .1px; text-transform: none; }
+.dev-breadcrumb b { color: var(--accent-text); }
+.dev-count { font: 500 12px/16px var(--font); border-radius: 999px; background: var(--accent-container); color: var(--on-accent-container); padding: 2px 10px; }
+.dev-panel, .dev-summary { padding: 24px; border-radius: var(--radius); }
+.dev-group { border-radius: var(--radius); }
+.dev-panel h2, .dev-section-title { font-family: var(--font-display); font-size: 18px; line-height: 26px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.dev-section-title { margin: 0 0 8px; }
+.dev-summary { background: var(--panel); }
+.dev-summary[aria-pressed="true"] { border-color: var(--accent); }
+.dev-name-row strong { font: 600 20px/28px var(--font-display); letter-spacing: 0; }
+.dev-tile { width: 48px; height: 48px; border: 1px solid var(--line); background: var(--panel-2); color: var(--accent-text); }
+.dev-accent, .dev-summary[aria-pressed="true"] .dev-tile { background: var(--panel-2); }
+.dev-status { background: var(--panel-2); border: 1px solid var(--line); font: 500 12px/16px var(--font); }
+.dev-online, .dev-tags .dev-trusted { background: var(--accent-container); color: var(--on-accent-container); border-color: var(--line); }
+.dev-facts { background: var(--panel-2); border: 1px solid var(--line); }
+.dev-kicker, .dev-group h5, .dev-selected { font: 500 12px/16px var(--font); letter-spacing: .1px; text-transform: none; }
+.dev-kicker { color: var(--secondary); }
+.dev-value { font: 500 14px/20px var(--font); }
+.dev-heading .primary, .dev-heading button { border-radius: var(--radius); min-height: 40px; }
+.dev-remove { background: transparent; border-color: var(--line); color: var(--danger); }
+.dev-switch { background: var(--panel-3); }
+
+/* Pairing: QR on a white tile, the comparison code in a large inset field. */
+.pair-panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; }
+.pair-qr { width: 152px; height: 152px; padding: 12px; border-radius: var(--radius); background: #fff; }
+.pair-code {
+  display: block; margin: 12px 0; padding: 16px 24px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--panel-2); color: var(--accent-text); font: 600 40px/48px var(--font-display); letter-spacing: .08em;
+}
+@media (max-width: 760px) { .pair-panel { grid-template-columns: minmax(0, 1fr); } }
+
+/* Files / Phone screen / Notifications share the Devices rhythm (10_devices-files). */
+.dev-sub { display: grid; align-content: start; gap: 24px; max-width: 1184px; }
+.dev-sub .topbar { align-items: flex-end; padding-bottom: 16px; border-bottom: 1px solid var(--line); margin: 0; }
+.dev-sub .topbar h1 { font-size: 32px; line-height: 40px; letter-spacing: -.4px; }
+.dev-sub .topbar p { margin: 4px 0 0; font-size: 16px; line-height: 24px; }
+.dev-sub .card { padding: 24px; border-radius: var(--radius); background: var(--panel); }
+.dev-sub .card h2 { font-family: var(--font-display); font-size: 18px; line-height: 26px; font-weight: 600; }
+.dev-sub .note-row { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
+.dev-sub .phone-mirror { background: var(--panel); }
+
+/* Aurora: the section tabs inside My devices are pill sub-tabs, so they don't read as a second page-level tab row. */
+.dev-page .tabs { gap: 8px; padding-bottom: 8px; margin-bottom: 8px; overflow-x: auto; }
+.dev-page .tabs .tab { padding: 8px 16px; border: 1px solid transparent; border-radius: var(--radius-sm); }
+.dev-page .tabs .tab:hover { background: var(--panel-2); color: var(--text); }
+.dev-page .tabs .tab[aria-selected="true"] {
+  background: var(--accent-container); color: var(--on-accent-container); border-color: var(--accent);
+}

@@ -1,31 +1,36 @@
+/* Aurora Settings (12_settings): header with rule, a category list on the left (4/12), the open panel on the right (8/12). */
 .settings-page {
   display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+  grid-auto-rows: min-content;
   align-content: start;
-  gap: 1rem;
+  align-items: start;
+  gap: 24px;
   min-width: 0;
+  max-width: 1184px;
 }
+.settings-page > .settings-header,
+.settings-page > .settings-message,
+.settings-page > .settings-loading { grid-column: 1 / -1; }
+.settings-page > .tab-panel { grid-column: 2; grid-row: 3; }
+.settings-page > .tabs { grid-column: 1; grid-row: 3; }
 
 .settings-header {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 1rem;
-  padding-bottom: 1rem;
+  gap: 16px;
+  padding-bottom: 16px;
   border-bottom: 1px solid var(--line);
 }
-
-.settings-header h1 {
-  font-size: 1.8rem;
-  letter-spacing: -0.035em;
-}
-
+.settings-header h1 { font-size: 32px; line-height: 40px; letter-spacing: -0.4px; }
 .settings-header p,
-.settings-loading { color: var(--muted); margin: 0.3rem 0 0; }
-.settings-header button { font-size: 0.88rem; }
+.settings-loading { color: var(--muted); margin: 4px 0 0; font-size: 14px; line-height: 22px; }
+.settings-header button { font-size: 14px; }
 .settings-message {
   margin: 0;
-  padding: 0.65rem 0.9rem;
+  padding: 10px 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   background: var(--panel-2);
@@ -33,35 +38,40 @@
   overflow-wrap: anywhere;
 }
 
+/* The category list: a card of left-aligned rows; the open one is the primary-container pill. */
 .settings-page .tabs {
+  flex-direction: column;
   align-self: start;
-  gap: 0.2rem;
-  padding: 0.28rem;
+  gap: 2px;
+  padding: 8px;
+  overflow: visible;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
-
 .settings-page .tabs .tab {
-  padding: 0.48rem 0.85rem;
-  border: 0;
+  width: 100%;
+  padding: 8px 16px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
-  font-size: 0.88rem;
+  font: 500 14px/20px var(--font);
+  text-align: left;
+  white-space: normal;
   transition: background var(--motion), color var(--motion);
 }
-
-.settings-page .tabs .tab:hover { background: var(--panel-2); }
+.settings-page .tabs .tab:hover { background: var(--panel-2); color: var(--text); }
 .settings-page .tabs .tab[aria-selected="true"] {
-  background: var(--panel-3);
-  color: var(--accent-soft);
-  font-weight: 600;
+  background: var(--accent-container);
+  border-color: var(--accent);
+  color: var(--on-accent-container);
+  font-weight: 500;
 }
 
 .settings-page .settings-sections:not([hidden]) {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 1rem;
+  gap: 24px;
 }
 
 .settings-column,
@@ -69,13 +79,14 @@
   display: grid;
   align-content: start;
   min-width: 0;
-  gap: 1rem;
+  gap: 24px;
 }
 
-.settings-options { gap: 0.55rem; }
+.settings-options { gap: 16px; }
+/* A panel (article): surface-container-low, 1px hairline, 12px corners. */
 .settings-page .card {
   min-width: 0;
-  padding: 1.1rem;
+  padding: 24px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--panel);
@@ -83,10 +94,9 @@
 }
 
 .settings-page .card h2:first-child {
-  margin: 0 -1.1rem 0.9rem;
-  padding: 0 1.1rem 0.85rem;
-  border-bottom: 1px solid var(--line);
-  letter-spacing: -0.015em;
+  margin: 0 0 16px;
+  font: 600 18px/26px var(--font-display);
+  letter-spacing: 0;
 }
 
 .settings-section-title {
@@ -108,11 +118,13 @@
   font-size: 0.88rem;
 }
 
+/* A setting row: surface-container fill, hairline, 8px corners, 16px padding (title-md over body-md). */
 .settings-page .option {
   align-items: flex-start;
-  gap: 0.7rem;
-  padding: 0.7rem 0.8rem;
-  background: var(--bg);
+  gap: 16px;
+  padding: 16px;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   transition: border-color var(--motion), background var(--motion);
 }
@@ -124,17 +136,52 @@
   display: block;
   margin: 0;
   color: var(--text);
-  font-size: 0.9rem;
-  font-weight: 600;
+  font: 500 16px/24px var(--font);
   text-transform: none;
 }
 
 .settings-options input[name="mode"] + span strong { text-transform: capitalize; }
-.settings-page .option .small { display: block; margin-top: 0.12rem; }
+.settings-page .option .small { display: block; margin-top: 2px; font-size: 14px; line-height: 22px; }
 .settings-page .settings-switch {
   flex-direction: row-reverse;
   justify-content: space-between;
   align-items: center;
+}
+/* Switch: the stock checkbox drawn as a 44x24 pill (still a checkbox for keyboard and tests). */
+.settings-page .settings-switch input[type="checkbox"] {
+  appearance: none;
+  position: relative;
+  width: 44px;
+  height: 24px;
+  margin: 0;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--panel-3);
+  cursor: pointer;
+  transition: background var(--motion), border-color var(--motion);
+}
+.settings-page .settings-switch input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  transition: transform var(--motion), background var(--motion);
+}
+.settings-page .settings-switch input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+.settings-page .settings-switch input[type="checkbox"]:checked::after { transform: translateX(20px); background: var(--accent-ink); }
+.settings-page .settings-switch input[type="checkbox"]:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.settings-badge {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--tertiary-container);
+  color: var(--on-tertiary-container);
+  font: 500 12px/16px var(--font);
 }
 
 .settings-actions,
@@ -227,5 +274,8 @@
 }
 
 @media (max-width: 1099px) {
-  .settings-page .settings-sections:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  .settings-page { grid-template-columns: minmax(0, 1fr); }
+  .settings-page > .tabs, .settings-page > .tab-panel { grid-column: 1; grid-row: auto; }
+  .settings-page .tabs { flex-direction: row; overflow-x: auto; }
+  .settings-page .tabs .tab { width: auto; white-space: nowrap; }
 }

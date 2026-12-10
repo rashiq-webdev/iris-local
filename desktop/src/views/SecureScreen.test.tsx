@@ -58,7 +58,7 @@ describe("SecureScreen", () => {
     render(<SecureScreen client={client({ on: false, installed: false })} />);
     const box = (await screen.findAllByRole("checkbox"))[0] as HTMLInputElement;
     expect(box.disabled).toBe(true);
-    expect(explain({ on: false, installed: false })).toMatch(/setup-unlock\.ps1 -Update/);
+    expect(explain({ on: false, installed: false })).toMatch(/Set up unlock/);
   });
   it("the control switch is separate, off by default, and cannot be turned on before viewing is on", async () => {
     render(<SecureScreen client={client({ on: false, installed: true, control: false })} />);

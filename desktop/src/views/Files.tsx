@@ -43,7 +43,7 @@ export default function Files({ client }: { client: JarvisClient }) {
   }, []);
 
   return (
-    <div className="page">
+    <div className="page dev-sub">
       <header className="topbar">
         <div>
           <h1>Files</h1>

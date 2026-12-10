@@ -16,8 +16,13 @@
 
 .chat-header {
   flex: none;
-  padding-bottom: 0.75rem;
+  padding-bottom: 1rem;
   border-bottom: 1px solid var(--line);
+}
+.chat-title p { margin: 4px 0 0; color: var(--muted); font-size: .9rem; }
+.chat-quick-pill {
+  padding: 4px 14px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--panel); color: var(--muted); font-size: .78rem; white-space: nowrap;
 }
 
 .chat-layout {
@@ -116,13 +121,17 @@
   max-width: 100%;
   padding: 1rem 1.15rem;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--panel);
 }
 
 .chat-bubble.chat-bubble-you {
-  background: var(--panel-3);
+  background: var(--panel);
 }
+.chat-turn-you .chat-author { color: var(--accent-text); font-weight: 500; }
+.chat-turn-you { align-self: stretch; max-width: 100%; justify-items: stretch; }
+.chat-turn-jarvis { margin-right: 0; }
+.chat-byline strong { color: var(--secondary); font-size: .78rem; font-weight: 500; }
 
 .chat-bubble.chat-bubble-note {
   padding: 0.65rem 0.9rem;
@@ -243,12 +252,21 @@
 .chat-approval {
   display: grid;
   justify-self: stretch;
-  gap: 0.6rem;
-  padding: 0.75rem;
-  border-inline-start: 2px solid var(--warn);
-  border-radius: var(--radius-sm);
-  background: var(--warn-tint);
+  gap: 0.8rem;
+  padding: 1.25rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
 }
+.chat-approval-head { display: flex; align-items: center; gap: 0.6rem; }
+.chat-approval-head > .chat-icon { color: var(--tertiary); }
+.chat-approval-head strong { font: 600 1.05rem var(--font-display); }
+.chat-badge {
+  margin-left: auto; padding: 2px 10px; border-radius: 999px; font-size: .75rem; font-weight: 600;
+  background: var(--secondary-container); color: var(--on-secondary-container);
+}
+.chat-approval .chat-actions .primary { padding: 0.5rem 1.6rem; border-radius: var(--radius); }
+.chat-approval .chat-actions button { padding: 0.5rem 1.6rem; border-radius: var(--radius); }
 
 .chat-actions {
   display: flex;
@@ -286,7 +304,7 @@
 .chat-context {
   min-width: 0;
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   background: var(--panel);
 }
 
@@ -367,6 +385,11 @@
 }
 
 .chat-send {
+  grid-auto-flow: column;
+  gap: 0.35rem;
+  width: auto;
+  padding-inline: 1rem;
+  font-weight: 600;
   border-color: var(--accent);
   background: var(--accent);
   color: var(--accent-ink);
@@ -504,3 +527,7 @@
 .chat-history-open strong { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chat-history-current .chat-history-open { outline: 1px solid var(--accent, currentColor); }
 .chat-history-note { margin: 0; font-size: 0.8rem; opacity: 0.8; }
+
+/* The Deep chip, its hint and the Open Models button wrap as separate lines instead of running into one sentence. */
+.chat-context-inset:has(> span[title]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chat-context-inset:has(> span[title]) > span:not([title]) { flex: 1 1 100%; color: var(--muted); font-size: 13px; line-height: 18px; }

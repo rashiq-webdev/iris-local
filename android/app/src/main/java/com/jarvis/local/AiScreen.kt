@@ -1,6 +1,9 @@
 package com.jarvis.local
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,6 +11,9 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -16,15 +22,18 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,10 +46,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import java.util.Locale
 
 internal val HomeState.pcOffline: Boolean
@@ -67,25 +79,41 @@ internal fun AiScreen(
         modifier = modifier
             .fillMaxSize()
             .background(JColors.Ground)
-            .imePadding()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .imePadding(),
     ) {
-        ScreenHeader(title = "AI", trailing = onOpenHub?.let { open ->
-            {
+        AiHeader()
+
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Ask ${Branding.ASSISTANT}", style = JType.HeadlineLg.copy(fontSize = 20.sp, lineHeight = 28.sp),
+                color = JColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
+            onOpenHub?.let { open ->
                 // The PC's local models (AI Hub, 2026-12-02).
-                SecondaryButton("AI Hub", onClick = open, icon = {
-                    Icon(Icons.Outlined.Memory, contentDescription = null,
+                Row(
+                    Modifier
+                        .clip(CircleShape)
+                        .background(JColors.Card)
+                        .border(1.dp, JColors.Line, CircleShape)
+                        .clickable(role = Role.Button, onClick = open)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Outlined.Memory, contentDescription = null, tint = JColors.CyanSoft,
                         modifier = Modifier.size(18.dp))
-                })
+                    Text("AI Hub", style = JType.Label, color = JColors.Text, maxLines = 1)
+                }
             }
-        })
+        }
 
         if (pcOffline) {
             Text(
                 "PC offline. You can keep writing while ${Branding.ASSISTANT} reconnects.",
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
                 style = JType.BodySm,
                 color = JColors.Red,
             )
@@ -94,11 +122,14 @@ internal fun AiScreen(
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             state = listState,
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.Bottom),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
         ) {
             if (state.messages.isEmpty()) {
                 item {
-                    Text("No messages yet", style = JType.BodyMd, color = JColors.TextMuted)
+                    Box(Modifier.fillParentMaxHeight(), contentAlignment = Alignment.Center) {
+                        Text("No messages yet", style = JType.BodyMd, color = JColors.TextMuted)
+                    }
                 }
             }
             items(state.messages) { message -> AiBubble(message) }
@@ -106,14 +137,15 @@ internal fun AiScreen(
 
         if (state.sending) {
             LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 color = JColors.Cyan,
                 trackColor = JColors.CardHigh,
             )
         }
 
         state.error?.let { error ->
-            JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(12.dp)) {
+            JCard(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                padding = PaddingValues(12.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -132,6 +164,7 @@ internal fun AiScreen(
             }
         }
 
+        HorizontalDivider(color = JColors.Line)
         AiComposer(
             draft = draft,
             onDraftChange = { draft = it },
@@ -147,48 +180,38 @@ internal fun AiScreen(
     }
 }
 
+/** Same header as Home: the Iris eye, "IRIS Local", the full tagline, this phone's name, and a hairline. */
+@Composable
+private fun AiHeader() {
+    IrisHeader()
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AiBubble(message: AiMessage) {
     when (message) {
         is AiMessage.User -> {
-            Box(
-                modifier = Modifier.fillMaxWidth().padding(start = 40.dp),
-                contentAlignment = Alignment.TopEnd,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .background(
-                            JColors.CardHigh,
-                            RoundedCornerShape(topStart = 12.dp, topEnd = 0.dp, bottomEnd = 12.dp, bottomStart = 12.dp),
-                        )
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text("You", style = JType.Label, color = JColors.TextMuted)
-                    Text(message.text, style = JType.BodyMd, color = JColors.Text)
+            JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("You \u00b7 ${android.os.Build.MODEL}", style = JType.Section, color = JColors.CyanSoft,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(message.text, style = JType.BodyLg, color = JColors.Text)
                 }
             }
         }
 
         is AiMessage.Jarvis -> {
-            JCard(
-                modifier = Modifier.fillMaxWidth().padding(end = 12.dp),
-                padding = PaddingValues(14.dp),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    JarvisCore(size = 24.dp)
-                    Text(Branding.ASSISTANT, style = JType.Label, color = JColors.CyanSoft)
+            JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    val header = listOfNotNull("IRIS Local", message.brainLabel).joinToString(" \u00b7 ")
+                    Text(header, style = JType.Section, color = JColors.Indigo, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(message.text, style = JType.BodyLg, color = JColors.TextMuted)
                 }
-                Text(message.text, style = JType.BodyMd, color = JColors.Text)
 
                 val elapsed = message.seconds?.let { String.format(Locale.getDefault(), "%.2f s", it) }
-                val metadata = listOfNotNull(message.brainLabel, elapsed).joinToString(" · ")
-                if (metadata.isNotEmpty()) {
-                    Text(metadata, style = JType.Section, color = JColors.TextFaint)
+                if (elapsed != null) {
+                    Text(elapsed, style = JType.Section, color = JColors.TextFaint)
                 }
                 if (message.tools.isNotEmpty()) {
                     FlowRow(
@@ -221,54 +244,58 @@ private fun AiComposer(
     onTalk: () -> Unit,
     onSend: () -> Unit,
 ) {
-    JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            IconButton(onClick = onTalk, enabled = !sending, modifier = Modifier.size(48.dp)) {
-                Icon(
-                    Icons.Outlined.Mic,
-                    contentDescription = "Talk",
-                    tint = if (sending) JColors.TextFaint else JColors.TextMuted,
-                )
-            }
-
-            BasicTextField(
-                value = draft,
-                onValueChange = onDraftChange,
-                modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
-                textStyle = JType.BodyMd.copy(color = JColors.Text),
-                cursorBrush = SolidColor(JColors.Cyan),
-                maxLines = 4,
-                decorationBox = { innerTextField ->
-                    Box(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp),
-                        contentAlignment = Alignment.CenterStart,
-                    ) {
-                        if (draft.isEmpty()) {
-                            Text("Message ${Branding.ASSISTANT}…", style = JType.BodyMd, color = JColors.TextFaint)
-                        }
-                        innerTextField()
-                    }
-                },
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(JColors.Card)
+            .border(1.dp, JColors.Line, RoundedCornerShape(12.dp))
+            .padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        IconButton(onClick = onTalk, enabled = !sending, modifier = Modifier.size(48.dp)) {
+            Icon(
+                Icons.Outlined.Mic,
+                contentDescription = "Talk",
+                tint = if (sending) JColors.TextFaint else JColors.TextMuted,
             )
+        }
 
-            IconButton(
-                onClick = onSend,
-                enabled = canSend,
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(if (canSend) JColors.Cyan else JColors.CardHighest),
-            ) {
-                Icon(
-                    Icons.Outlined.ArrowUpward,
-                    contentDescription = if (sending) "Sending…" else "Send",
-                    tint = if (canSend) JColors.OnCyan else JColors.TextFaint,
-                )
-            }
+        BasicTextField(
+            value = draft,
+            onValueChange = onDraftChange,
+            modifier = Modifier.weight(1f).semantics { contentDescription = "Message" },
+            textStyle = JType.BodyMd.copy(color = JColors.Text),
+            cursorBrush = SolidColor(JColors.Cyan),
+            maxLines = 4,
+            decorationBox = { innerTextField ->
+                Box(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 14.dp),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (draft.isEmpty()) {
+                        Text("Ask ${Branding.ASSISTANT}\u2026", style = JType.BodyMd, color = JColors.TextFaint)
+                    }
+                    innerTextField()
+                }
+            },
+        )
+
+        IconButton(
+            onClick = onSend,
+            enabled = canSend,
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(if (canSend) JColors.Cyan else JColors.CardHighest),
+        ) {
+            Icon(
+                Icons.Outlined.ArrowUpward,
+                contentDescription = if (sending) "Sending\u2026" else "Send",
+                tint = if (canSend) JColors.OnCyan else JColors.TextFaint,
+            )
         }
     }
 }

@@ -20,9 +20,9 @@ export interface Feature {
 
 export const FEATURES: Feature[] = [
   { area: "Intelligence", state: "verified", title: "Local AI on your PC",
-    text: "Chat and give tasks to an AI that runs on your own PC with Ollama. Nothing leaves your machine unless you turn a cloud brain on.", evidence: ["Fast brain: Ollama (qwen3.5:9b)"] },
+    text: "Chat and give tasks to an AI that runs on your own PC with Ollama. Cloud brains are off until you turn one on.", evidence: ["Fast brain: Ollama (qwen3.5:9b)"] },
   { area: "Intelligence", state: "verified", title: "Voice assistant",
-    text: "Talk to Iris on the PC or say “Hey Iris” to your phone (with the Iris wake model). “Talk to Iris” on the phone now finishes on the words it hears. English is verified; Tamil is supported and still being tuned.", evidence: ["Voice: English", "Phone wake word (\"Hey Iris\", needs the Iris wake model)"] },
+    text: "Talk to Iris on the PC or say “Hey Iris” (Experimental) to your phone, with the Iris wake model. “Talk to Iris” on the phone now finishes on the words it hears. English is verified; Tamil is supported and still being tuned.", evidence: ["Voice: English", "Phone wake word (Experimental: \"Hey Iris\", needs the Iris wake model)"] },
   { area: "Intelligence", state: "verified", title: "Asks before it acts",
     text: "Anything consequential waits for your approval: a click, or a spoken yes in a live call.", evidence: ["Tools (120, counted at runtime) behind the permission broker", "Desktop Live call + spoken approvals"] },
   { area: "Intelligence", state: "experimental", title: "Deep brain (Colibri)",

@@ -416,7 +416,7 @@ internal class InputShare(private val context: Context, private val running: () 
             if (SystemClock.elapsedRealtime() < ringUntil) {
                 paint.style = Paint.Style.STROKE
                 paint.strokeWidth = 4 * d
-                paint.color = Color.argb(200, 79, 134, 255)
+                paint.color = Color.argb(200, 34, 211, 238)
                 canvas.drawCircle(px, py, 40 * d, paint)  // a "pointer here" ring for the first two seconds
                 postInvalidateDelayed(100)
                 paint.style = Paint.Style.FILL
@@ -425,7 +425,7 @@ internal class InputShare(private val context: Context, private val running: () 
             canvas.drawCircle(px, py, 14 * d, paint)
             paint.color = Color.WHITE
             canvas.drawCircle(px, py, 10 * d, paint)
-            paint.color = Color.rgb(79, 134, 255)
+            paint.color = Color.rgb(34, 211, 238)
             canvas.drawCircle(px, py, 5 * d, paint)
         }
     }

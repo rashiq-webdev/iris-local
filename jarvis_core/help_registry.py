@@ -42,18 +42,20 @@ TOUR_ANCHORS = {
 # --- Android ------------------------------------------------------------------------------------------------------
 ANDROID_TABS = ("home", "ai", "devices", "activity", "settings")
 ANDROID_SCREENS = ("ai_hub", "this_phone", "lock_control")
+# Native overlays of the main app (FeatureIntents.APP_SCREENS in CompanionNotifier.kt): opened inside AppShellActivity.
+ANDROID_APP_SCREENS = ("pc_live", "iris_live", "pc_tools", "pc_files", "pc_mic", "pc_sound", "pc_cam", "pc_talk", "pc_senses", "claude_codex")
 ANDROID_CLASSIC = ("live", "screen", "pc", "home")
 
 # id -> (stable, target kind, target value). Kind "local" is an in-app action and is never a navigation target.
 ANDROID_FEATURES = {
     "ask_jarvis": (True, "tab", "ai"), "voice_assistant": (True, "local", "talk"),
-    "jarvis_live": (True, "classic", "live"), "chat_history": (True, "tab", "ai"),
+    "jarvis_live": (True, "screen", "iris_live"), "chat_history": (True, "tab", "ai"),
     "ai_hub": (True, "screen", "ai_hub"), "model_selection": (True, "screen", "ai_hub"),
     "brain_profiles": (False, "screen", "ai_hub"), "ai_security_lab": (False, "screen", "ai_hub"),
-    "remote_desktop": (True, "classic", "screen"), "privacy_mode": (True, "classic", "pc"),
-    "pc_files": (True, "tab", "devices"), "pc_camera": (False, "classic", "pc"),
-    "pc_microphone": (False, "classic", "pc"), "pc_system_sound": (False, "classic", "pc"),
-    "talk_through_pc": (False, "classic", "pc"), "pc_keyboard_trackpad": (True, "classic", "screen"),
+    "remote_desktop": (True, "screen", "pc_live"), "privacy_mode": (True, "screen", "pc_live"),
+    "pc_files": (True, "tab", "devices"), "pc_camera": (False, "screen", "pc_cam"),
+    "pc_microphone": (False, "screen", "pc_mic"), "pc_system_sound": (False, "screen", "pc_sound"),
+    "talk_through_pc": (False, "screen", "pc_talk"), "pc_keyboard_trackpad": (True, "screen", "pc_live"),
     "pc_status": (True, "tab", "devices"), "power_controls": (True, "screen", "lock_control"),
     "paired_devices": (True, "tab", "devices"), "phone_mirroring": (True, "tab", "devices"),
     "file_transfer": (True, "tab", "devices"), "clipboard_sharing": (True, "tab", "devices"),
@@ -133,7 +135,7 @@ ACTIONS = {spec.id: spec for spec in (
     ActionSpec("desktop.open_devices", "windows", "Open My devices", (("tab", DEVICES_TABS, False),)),
     ActionSpec("android.open_tab", "android", "Open a tab of the Android app", (("tab", ANDROID_TABS, True),)),
     ActionSpec("android.open_screen", "android", "Open a screen of the Android app",
-               (("screen", ANDROID_SCREENS, True),)),
+               (("screen", ANDROID_SCREENS + ANDROID_APP_SCREENS, True),)),
     ActionSpec("android.open_classic", "android", "Open a tab of the classic Android view",
                (("tab", ANDROID_CLASSIC, True),)),
     ActionSpec("android.open_feature", "android", "Open the screen of an Android feature",

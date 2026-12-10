@@ -9,3 +9,5 @@
 .live-progress li[data-state="done"] { color: var(--ok); }
 .live-progress li[data-state="failed"] { color: var(--danger); }
 .live-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1rem; }
+.live-setup h2 { font-family: var(--font-display); }
+.live-parts li { border-bottom-color: var(--line); }

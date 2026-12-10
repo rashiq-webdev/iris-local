@@ -20,3 +20,6 @@
 .ms-advanced-body .hub-label { margin: 0 0 .5rem; color: var(--muted); font-size: .69rem; text-transform: uppercase; letter-spacing: .055em; font-weight: 600; }
 @media (max-width: 520px) { .ms-actions button { flex: 1 1 100%; } }
 .ms-badges { display: flex; flex-wrap: wrap; gap: .35rem; }
+.ms-option { padding: 24px; border-radius: var(--radius); background: var(--panel); }
+.ms-option[data-checked="true"] { background: var(--panel); box-shadow: 0 0 0 1px var(--accent); }
+.ms-step h2 { font: 600 32px/40px var(--font-display); letter-spacing: -0.4px; }

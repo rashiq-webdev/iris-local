@@ -146,7 +146,7 @@ export default function Tasks({ client, visible }: { client: JarvisClient; visib
     <div className="tasks-page">
       <header className="tasks-heading">
         <div className="tasks-title-line">
-          <h1>Tasks</h1>
+          <h1>Activity</h1>
           {active !== undefined && <span className="tasks-total">{active} active</span>}
         </div>
         <p>

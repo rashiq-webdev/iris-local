@@ -68,12 +68,14 @@ class ThemeContrast(unittest.TestCase):
                     background = over(tokens[tint], tokens[surface])
                     self.assertGreaterEqual(ratio(tokens[text], background), MIN, f"{name}: {text} on {tint} over {surface}")
 
-    def test_the_accent_is_iris_cyan_with_dark_ink_in_every_theme(self):
+    def test_the_accent_is_iris_cyan_on_dark_and_deep_cyan_on_light_with_readable_ink(self):
         for name, tokens in themes().items():
-            self.assertEqual(tokens["--accent"].lower(), "#22d3ee", name)
+            light = name in ("light", "system-light")
+            self.assertEqual(tokens["--accent"].lower(), "#0e7490" if light else "#22d3ee", name)
             self.assertGreaterEqual(ratio(tokens["--accent-ink"], tokens["--accent"]), MIN, name)
             self.assertGreaterEqual(ratio(tokens["--accent-ink"], tokens["--accent-hover"]), MIN, name)
-            self.assertLess(luminance(tokens["--accent-ink"]), 0.05, f"{name}: ink on the accent must be dark")
+            if not light:
+                self.assertLess(luminance(tokens["--accent-ink"]), 0.05, f"{name}: ink on the accent must be dark")
 
     def test_white_text_on_the_danger_fill_reaches_aa(self):
         for name in ("light", "system-light"):

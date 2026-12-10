@@ -292,7 +292,7 @@ class OrbView(context: Context, private val callbacks: Callbacks) : View(context
 
         // The dark disc behind the eye (the icon's near-black navy, or pure black on AMOLED).
         paint.style = Paint.Style.FILL; paint.shader = null
-        paint.color = if (amoled) 0xFF000000.toInt() else 0xF50A1322.toInt()
+        paint.color = if (amoled) 0xFF000000.toInt() else 0xF5080F1D.toInt()
         canvas.drawCircle(cx, cy, r, paint)
 
         val s = r * 0.93f / 229f                                 // the almond (458 units wide) fits inside the disc
@@ -346,7 +346,7 @@ class OrbView(context: Context, private val callbacks: Callbacks) : View(context
             val br = badgeRadius()
             paint.color = 0xFFF5B942.toInt()
             canvas.drawCircle(badgeCx(), badgeCy(), br, paint)
-            paint.color = 0xFF04202F.toInt(); paint.textAlign = Paint.Align.CENTER; paint.textSize = br * 1.25f
+            paint.color = 0xFF03222B.toInt(); paint.textAlign = Paint.Align.CENTER; paint.textSize = br * 1.25f
             paint.isFakeBoldText = true
             canvas.drawText(if (unread > 9) "9+" else unread.toString(), badgeCx(), badgeCy() + br * 0.42f, paint)
             paint.isFakeBoldText = false

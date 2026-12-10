@@ -71,7 +71,7 @@ export default function Notifications({ client }: { client: JarvisClient }) {
   const total = data?.devices.reduce((sum, d) => sum + d.items.length, 0) ?? 0;
   const name = (id: string) => devices.find((d) => d.id === id)?.name ?? (id === "this-pc" ? "This PC" : "Phone");
   return (
-    <div className="page">
+    <div className="page dev-sub">
       <header className="topbar">
         <div>
           <h1>Phone notifications</h1>

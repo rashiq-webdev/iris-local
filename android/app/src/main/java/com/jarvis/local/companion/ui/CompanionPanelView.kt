@@ -399,17 +399,17 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
 
     private companion object {
         // The design system's palette (JColors) as ints for classic Views; same values as Overlay.kt.
-        val CARD_BODY = 0xFA121A2B.toInt()
-        val CARD_HIGH = 0xFF19202E.toInt()
-        val LINE = 0xFF1F2A40.toInt()
-        val LINE_STRONG = 0xFF2D3B59.toInt()
-        val TEXT = 0xFFDCE2F6.toInt()
+        val CARD_BODY = 0xFA0E1627.toInt()
+        val CARD_HIGH = 0xFF152033.toInt()
+        val LINE = 0xFF1C2842.toInt()
+        val LINE_STRONG = 0xFF2B3C5E.toInt()
+        val TEXT = 0xFFE6EBF7.toInt()
         val TEXT_MUTED = 0xFFBDC8D1.toInt()
         val TEXT_FAINT = 0xFF87929A.toInt()
-        val CYAN = 0xFF38BDF8.toInt()
-        val CYAN_SOFT = 0xFF8ED5FF.toInt()
-        val CYAN_TINT = 0x3338BDF8
-        val ON_CYAN = 0xFF04202F.toInt()
+        val CYAN = 0xFF22D3EE.toInt()
+        val CYAN_SOFT = 0xFF67E8F9.toInt()
+        val CYAN_TINT = 0x1F22D3EE
+        val ON_CYAN = 0xFF03222B.toInt()
         val AMBER = 0xFFF5B942.toInt()
         val AMBER_TINT = 0x1FF5B942
         val RED = 0xFFFFB4AB.toInt()

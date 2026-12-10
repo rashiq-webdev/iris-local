@@ -4,11 +4,11 @@ import { confirmAsk } from "../ui/ask";
 import type { JarvisClient } from "../api";
 import { BRAND } from "../branding";
 
-export type SecureScreenStatus = { on: boolean; installed: boolean; control?: boolean };
+export type SecureScreenStatus = { on: boolean; installed: boolean; control?: boolean; helper?: "running" | "stopped" | "missing" };
 
 export function describe(status: SecureScreenStatus) {
-  if (!status.installed) {
-    const how = "The PC's unlock helper is not set up for this yet. Run scripts\\setup-unlock.ps1 -Update once (it asks for administrator approval).";
+  if (!status.installed || status.helper === "missing") {
+    const how = "The PC's unlock helper is not set up (or was lost). Press Set up unlock below: Windows asks for administrator approval once.";
     return status.on ? "The switch is on, but nothing is shown. " + how : how;
   }
   return status.on
@@ -27,6 +27,24 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
   const [status, setStatus] = useState<SecureScreenStatus | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+
+  async function setupHelper() {
+    if (!await confirmAsk(
+      `${BRAND.assistant} installs a small helper that runs as the Windows system account, so it can type your saved PIN on the lock screen and show it to your paired phone. ` +
+      "Windows will ask for administrator approval. The first time, you also type your Windows PIN in the window that opens (it is stored encrypted for the helper only, never shown, logged or sent anywhere).",
+      { title: "Set up unlock", action: "Continue" },
+    )) return;
+    setBusy(true);
+    try {
+      const result = await client.setupUnlock();
+      setMessage(result.detail);
+      window.setTimeout(() => { void load(); }, 15000);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function load() {
     try {
@@ -92,6 +110,10 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
           <span className="muted small"> View only, one picture a second, only while the PC is locked or Windows is asking for permission.</span></span>
       </label>
       <p className="muted small">{describe(status)}</p>
+      {(!status.installed || status.helper !== "running") && (
+        <p><button type="button" className="button" disabled={busy} onClick={() => { void setupHelper(); }}>
+          {status.installed && status.helper ? "Repair unlock" : "Set up unlock"}</button></p>
+      )}
       <label className="option toggle settings-switch">
         <input type="checkbox" checked={status.control === true} disabled={busy || (!status.on && status.control !== true)}
           onChange={(event) => { const on = event.target.checked; void changeControl(on); }} />

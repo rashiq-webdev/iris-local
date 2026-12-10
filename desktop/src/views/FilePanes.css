@@ -46,3 +46,9 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Aurora: folder and file rows are rounded, selection is the cyan-bordered container (10_devices-files). */
+.file-pane [role="listbox"] { display: grid; gap: 8px; }
+.file-pane [role="option"] { padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); }
+.file-pane [aria-selected="true"] { background: var(--accent-container); color: var(--on-accent-container); border-color: var(--accent); }
+.file-pane-columns { color: var(--muted); font-size: 12px; font-weight: 500; }

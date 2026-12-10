@@ -17,7 +17,7 @@ class FeatureRegistryTest {
             when (val t = f.target) {
                 is FeatureTarget.LocalAction -> assertTrue(f.id, t.actionId in LocalActions.ALL)
                 is FeatureTarget.Tab -> assertTrue(t.tab in setOf("home", "ai", "devices", "activity", "settings"))
-                is FeatureTarget.Screen -> assertTrue(t.screen in setOf("ai_hub", "this_phone", "lock_control"))
+                is FeatureTarget.Screen -> assertTrue(t.screen in setOf("ai_hub", "this_phone", "lock_control", "pc_live", "iris_live", "pc_tools", "pc_files", "pc_mic", "pc_sound", "pc_cam", "pc_talk", "pc_senses", "claude_codex"))
                 is FeatureTarget.Classic -> assertTrue(t.tab in setOf("live", "screen", "pc", "home"))
                 is FeatureTarget.DeepLink -> assertTrue(t.uri.startsWith("https://") || t.uri.startsWith("jarvis://"))
             }

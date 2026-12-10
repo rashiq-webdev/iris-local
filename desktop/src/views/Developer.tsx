@@ -1,3 +1,4 @@
+import "./Developer.css";
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { AgentPrompt, ClaudeSession, CodexSession, DevProcess, Status } from "../types";

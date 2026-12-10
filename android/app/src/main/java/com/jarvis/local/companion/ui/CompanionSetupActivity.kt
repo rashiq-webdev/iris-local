@@ -13,34 +13,45 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.jarvis.local.Branding
 import com.jarvis.local.JColors
 import com.jarvis.local.JType
+import com.jarvis.local.IrisHeader
+import com.jarvis.local.JCard
+import com.jarvis.local.PrimaryButton
+import com.jarvis.local.SecondaryButton
 import com.jarvis.local.Jarvis
 import com.jarvis.local.JarvisTheme
 import com.jarvis.local.startPairedListener
@@ -71,8 +82,8 @@ class CompanionSetupActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Android 15 draws apps edge to edge: without this the title sat under the status bar (real phone, 2026-12-07).
         enableEdgeToEdge(
-            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         setContent { JarvisTheme { Screen() } }
     }
@@ -124,22 +135,40 @@ class CompanionSetupActivity : ComponentActivity() {
 
     @Composable
     private fun Screen() {
-        Column(
-            Modifier.fillMaxSize().background(JColors.Ground).systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text("Floating orb", style = JType.HeadlineLg, color = JColors.Text)
-            if (!config.enabled) Explanation() else Controls()
-            OutlinedButton(onClick = { finish() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Back") }
+        Column(Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding()) {
+            IrisHeader(onBack = { finish() })
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Column {
+                    Text("Companion settings", Modifier.semantics { heading() }, style = JType.HeadlineLg, color = JColors.Text)
+                    Text("Settings > Companion > Floating orb", style = JType.BodySm, color = JColors.TextMuted)
+                }
+                if (!config.enabled) Explanation() else Controls()
+            }
+            // The one action for the current state stays at the bottom, like the design.
+            Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (!config.enabled) PrimaryButton("Turn on", onClick = { turnOn() }, modifier = Modifier.fillMaxWidth())
+                else SecondaryButton("Turn off the orb", onClick = { update { it.copy(enabled = false) } }, modifier = Modifier.fillMaxWidth(), danger = true)
+            }
         }
     }
 
     @Composable
     private fun Card(content: @Composable () -> Unit) {
-        Column(
-            Modifier.fillMaxWidth().background(JColors.Card, RoundedCornerShape(12.dp)).border(1.dp, JColors.Line, RoundedCornerShape(12.dp)).padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) { content() }
+        JCard(Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) { content() }
+    }
+
+    /** A label on the left, the real value on the right, over a hairline: the design's summary card rows. */
+    @Composable
+    private fun InfoRow(label: String, value: String, valueColor: androidx.compose.ui.graphics.Color = JColors.Text, divider: Boolean = true) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Text(label, style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.weight(1f))
+            Text(value, style = JType.BodyLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = valueColor)
+        }
+        if (divider) HorizontalDivider(color = JColors.Line)
     }
 
     @Composable
@@ -166,15 +195,17 @@ class CompanionSetupActivity : ComponentActivity() {
                 else "Tapping Turn on opens Android's \"Display over other apps\" screen. Allow it for ${Branding.ASSISTANT}, then come back.",
                 style = JType.BodyMd, color = JColors.TextMuted,
             )
-            Button(
-                onClick = { turnOn() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = JColors.Cyan, contentColor = JColors.OnCyan),
-            ) { Text("Turn on") }
         }
     }
 
     @Composable
     private fun Controls() {
+        JCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
+            InfoRow("Orb", when { !permitted -> "Hidden"; config.paused -> "Paused"; else -> "Showing" },
+                if (!permitted) JColors.Amber else if (config.paused) JColors.TextMuted else JColors.CyanSoft)
+            InfoRow("Display over other apps", if (permitted) "Allowed" else "Off", if (permitted) JColors.Text else JColors.Amber)
+            InfoRow("Companion updates", if (updatesOn) "On" else "Off", if (updatesOn) JColors.CyanSoft else JColors.TextMuted, divider = false)
+        }
         Card {
             Text(
                 when {
@@ -184,33 +215,42 @@ class CompanionSetupActivity : ComponentActivity() {
                 },
                 style = JType.BodyMd, color = if (permitted) JColors.TextMuted else JColors.Amber,
             )
-            if (!permitted) Button(onClick = { turnOn() }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Allow display over other apps") }
-            SwitchRow("Show Companion updates from my PC", updatesOn) { setUpdates(it) }
-            Text("Separate from the orb: this turns on the Companion's update sync and its notifications. Without it the orb's badge and Updates panel stay empty.", style = JType.BodySm, color = JColors.TextFaint)
-            SwitchRow("Show the orb", !config.paused) { update { c -> c.copy(paused = !it) } }
-            SwitchRow("Reduce motion", config.reducedMotion) { update { c -> c.copy(reducedMotion = it) } }
-            Text("The system's animation scale also applies: with animations removed, the orb never moves.", style = JType.BodySm, color = JColors.TextFaint)
+            if (!permitted) PrimaryButton("Allow display over other apps", onClick = { turnOn() }, modifier = Modifier.fillMaxWidth())
+        }
+        JCard(Modifier.fillMaxWidth(), padding = PaddingValues(0.dp)) {
+            SwitchRow("Show Companion updates from my PC", updatesOn,
+                "Separate from the orb: this turns on the Companion's update sync and its notifications. Without it the orb's badge and Updates panel stay empty.") { setUpdates(it) }
+            HorizontalDivider(color = JColors.Line)
+            SwitchRow("Show the orb", !config.paused, null) { update { c -> c.copy(paused = !it) } }
+            HorizontalDivider(color = JColors.Line)
+            SwitchRow("Reduce motion", config.reducedMotion,
+                "The system's animation scale also applies: with animations removed, the orb never moves.") { update { c -> c.copy(reducedMotion = it) } }
         }
         Card {
             Text("Look", style = JType.HeadlineMd, color = JColors.Text)
             OutlinedTextField(
                 value = nameDraft ?: config.name, onValueChange = { v -> nameDraft = v; update { it.copy(name = v) } }, singleLine = true,
-                label = { Text("Name") }, modifier = Modifier.fillMaxWidth(),
+                label = { Text("Name") }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = JColors.Cyan, unfocusedBorderColor = JColors.Line,
+                    focusedContainerColor = JColors.CardHigh, unfocusedContainerColor = JColors.CardHigh,
+                    focusedLabelColor = JColors.CyanSoft, unfocusedLabelColor = JColors.TextMuted,
+                    focusedTextColor = JColors.Text, unfocusedTextColor = JColors.Text, cursorColor = JColors.Cyan),
             )
             Choice("Accent", OrbAccent.values().toList(), config.accent, { it.label }) { v -> update { it.copy(accent = v) } }
             Text("Size: ${(sizeDraft ?: config.sizeDp.toFloat()).toInt()} dp", style = JType.BodyMd, color = JColors.TextMuted)
             Slider(value = sizeDraft ?: config.sizeDp.toFloat(), onValueChange = { v -> sizeDraft = v },
                 onValueChangeFinished = { sizeDraft?.let { v -> update { it.copy(sizeDp = v.toInt()) } }; sizeDraft = null },
                 valueRange = OrbConfig.SIZE_MIN.toFloat()..OrbConfig.SIZE_MAX.toFloat(),
-                modifier = Modifier.semantics { contentDescription = "Orb size" })
+                colors = sliderColors(), modifier = Modifier.semantics { contentDescription = "Orb size" })
             Text("Opacity: ${(opacityDraft ?: config.opacityPercent.toFloat()).toInt()}%", style = JType.BodyMd, color = JColors.TextMuted)
             Slider(value = opacityDraft ?: config.opacityPercent.toFloat(), onValueChange = { v -> opacityDraft = v },
                 onValueChangeFinished = { opacityDraft?.let { v -> update { it.copy(opacityPercent = v.toInt()) } }; opacityDraft = null },
-                valueRange = OrbConfig.OPACITY_MIN.toFloat()..100f, modifier = Modifier.semantics { contentDescription = "Orb opacity" })
+                valueRange = OrbConfig.OPACITY_MIN.toFloat()..100f, colors = sliderColors(), modifier = Modifier.semantics { contentDescription = "Orb opacity" })
             Choice("Animation", AnimationIntensity.values().toList(), config.intensity, { it.label }) { v -> update { it.copy(intensity = v) } }
             Choice("New updates", UpdateStyle.values().toList(), config.updateStyle, { it.label }) { v -> update { it.copy(updateStyle = v) } }
-            OutlinedButton(onClick = { update { it.copy(portrait = OrbConfig().portrait, landscape = OrbConfig().landscape) } },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Reset position") }
+            SecondaryButton("Reset position", onClick = { update { it.copy(portrait = OrbConfig().portrait, landscape = OrbConfig().landscape) } },
+                modifier = Modifier.fillMaxWidth())
         }
         Card {
             Text("Gestures", style = JType.HeadlineMd, color = JColors.Text)
@@ -225,15 +265,15 @@ class CompanionSetupActivity : ComponentActivity() {
             val pinned = config.pinned
             FeatureRegistry.ALL.filter { it.stable }.forEach { f ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Checkbox) { toggle(f.id) }, verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Checkbox(checked = f.id in pinned, onCheckedChange = { toggle(f.id) })
+                    Checkbox(checked = f.id in pinned, onCheckedChange = { toggle(f.id) },
+                        colors = CheckboxDefaults.colors(checkedColor = JColors.Cyan, checkmarkColor = JColors.OnCyan, uncheckedColor = JColors.TextFaint))
                     Text(f.title, style = JType.BodyMd, color = JColors.Text)
                 }
             }
         }
         Card {
             Text("Turn off", style = JType.HeadlineMd, color = JColors.Text)
-            Text("Removes the orb immediately. Nothing is deleted; turn it on again whenever you like.", style = JType.BodySm, color = JColors.TextFaint)
-            OutlinedButton(onClick = { update { it.copy(enabled = false) } }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Turn off the orb") }
+            Text("Removes the orb immediately. Nothing is deleted; turn it on again whenever you like. The Turn off button is at the bottom of the screen.", style = JType.BodySm, color = JColors.TextFaint)
         }
     }
 
@@ -253,10 +293,20 @@ class CompanionSetupActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Text(label, style = JType.BodyLg, color = JColors.Text, modifier = Modifier.weight(1f))
-            Switch(checked = checked, onCheckedChange = onChange)
+    private fun sliderColors() = SliderDefaults.colors(
+        thumbColor = JColors.Cyan, activeTrackColor = JColors.Cyan, inactiveTrackColor = JColors.CardHighest)
+
+    @Composable
+    private fun SwitchRow(label: String, checked: Boolean, description: String?, onChange: (Boolean) -> Unit) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(label, style = JType.BodyLg.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Medium), color = JColors.Text)
+                if (description != null) Text(description, style = JType.BodySm.copy(fontSize = 12.sp), color = JColors.TextMuted)
+            }
+            Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(
+                checkedTrackColor = JColors.Cyan, checkedThumbColor = JColors.OnCyan, checkedBorderColor = JColors.Cyan,
+                uncheckedTrackColor = JColors.CardHighest, uncheckedThumbColor = JColors.TextMuted, uncheckedBorderColor = JColors.LineStrong))
         }
     }
 
@@ -272,7 +322,8 @@ class CompanionSetupActivity : ComponentActivity() {
                         Text(
                             name(o), style = JType.Label, color = if (on) JColors.OnCyan else JColors.Text,
                             modifier = Modifier.weight(1f).heightIn(min = 48.dp)
-                                .background(if (on) JColors.Cyan else JColors.CardHigh, RoundedCornerShape(10.dp))
+                                .background(if (on) JColors.Cyan else JColors.CardHigh, RoundedCornerShape(8.dp))
+                                .border(1.dp, if (on) JColors.Cyan else JColors.Line, RoundedCornerShape(8.dp))
                                 .clickable(role = Role.RadioButton) { onPick(o) }.padding(horizontal = 8.dp, vertical = 14.dp),
                         )
                     }

@@ -103,7 +103,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
       <header className="settings-header">
         <div>
           <h1>Settings</h1>
-          <p>Changes apply at once, here, in the HUD and on your phone.</p>
+          <p>Changes apply at once, here and on your phone.</p>
         </div>
         {report.paused ? (
           <button className="primary" onClick={() => void run(() => client.control("resume"), "Resumed.")}>
@@ -158,7 +158,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
                     if (confirmed) void run(() => client.setLocalOnly(on, !on), on ? "Strict local-only mode is on." : "Strict local-only mode is off.");
                   }}
                 />
-                <span><strong>Strict local-only mode</strong><span className="muted small"> Nothing you say, type or show leaves this PC for a cloud AI or speech service: cloud brains, cloud voices and sending to Claude Code or Codex are all refused, and your phone follows. {BRAND.assistant} says &ldquo;Local-only mode is on: this stays on your PC.&rdquo; Web searches you ask for still use the internet. Turning it off needs this PC.</span></span>
+                <span><strong>Strict local-only mode</strong><span className="muted small"> Nothing you say, type or show is sent to a cloud AI or speech service: cloud brains, cloud voices and sending to Claude Code or Codex are all refused, and your phone follows. {BRAND.assistant} says &ldquo;Local-only mode is on: this stays on your PC.&rdquo; Web searches you ask for still use the internet. Turning it off needs this PC.</span></span>
               </label>
             </section>
             <VideoEngine client={client} />
@@ -180,7 +180,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
                   />
                   <span>
                     <strong>{option.label}</strong>
-                    {option.id === "local" && <span className="muted small"> Nothing leaves this PC.</span>}
+                    {option.id === "local" && <span className="muted small"> Runs on this PC. Cloud is off unless you add a key.</span>}
                     {option.note && <span className="muted small"> {option.note}</span>}
                     {option.chat_only && <span className="muted small"> Chat only: no tools.</span>}
                   </span>
@@ -253,7 +253,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
                   void run(() => client.control("wake_set", { on }), on ? `Say “${BRAND.wakePhrase}” first.` : "Wake word off.");
                 }}
               />
-              <span><strong>Wake word</strong><span className="muted small"> Voice requests start with “{BRAND.wakePhrase}”.</span></span>
+              <span><strong>Wake word<span className="settings-badge">Experimental</span></strong><span className="muted small"> Voice requests start with “{BRAND.wakePhrase}”.</span></span>
             </label>
           </section>
         </div>

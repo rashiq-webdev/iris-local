@@ -68,7 +68,7 @@ export default function PhoneScreen({ client }: { client: JarvisClient }) {
   }
 
   return (
-    <div className="page">
+    <div className="page dev-sub">
       <header className="topbar">
         <div>
           <h1>Phone screen</h1>

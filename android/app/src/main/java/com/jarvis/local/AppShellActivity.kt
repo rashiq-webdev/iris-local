@@ -16,6 +16,16 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.background
+import androidx.compose.ui.Alignment
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
@@ -23,8 +33,8 @@ import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.Devices
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.Tune
@@ -62,11 +72,17 @@ internal fun tasksPollData(json: JSONObject?): JSONObject? =
 class AppShellActivity : ComponentActivity() {
     private enum class Tab(val icon: ImageVector) {
         Home(Icons.Outlined.Home),
+        Ask(Icons.Outlined.ChatBubbleOutline),
         AI(Icons.Outlined.Psychology),
         Devices(Icons.Outlined.Devices),
-        Activity(Icons.Outlined.History),
         Settings(Icons.Outlined.Tune),
     }
+
+    /** The shell tab name used by Help and the Companion's intents (home, ai, devices, activity, settings). */
+    private fun Tab.helpKey() = if (this == Tab.Ask) "ai" else name.lowercase()
+
+    private val hubHost by lazy { AiHubHost(this) { !isDestroyed && !isFinishing } }
+    private var hubVisible = false
 
     private val handler = Handler(android.os.Looper.getMainLooper())
     @Volatile private var pollGeneration = 0
@@ -96,15 +112,22 @@ class AppShellActivity : ComponentActivity() {
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
     private lateinit var overview: androidx.compose.runtime.MutableState<PhoneOverview>
     private var updateState by mutableStateOf<SettingsUpdateState>(SettingsUpdateState.Idle)
-    private var status: JSONObject? = null
+    private var status by mutableStateOf<JSONObject?>(null)
     private var tasks: JSONObject? = null
 
     private val statusPoll = Poll("/api/v1/status", 3_000, ::applyStatus)
     private val tasksPoll = Poll("/api/v1/tasks", 10_000, ::applyTasks)
 
-    private fun startTab(): Tab {
-        val wanted = intent?.getStringExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_TAB)?.lowercase()
-        return Tab.values().firstOrNull { it.name.lowercase() == wanted } ?: Tab.Home
+    private fun wantedScreen(): String? = intent?.getStringExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_SCREEN)
+
+    private fun wantedTab(): String? = intent?.getStringExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_TAB)?.lowercase()
+
+    /** Intents from before the redesign: "ai" meant the chat tab (now Ask); "activity" is now a screen under Settings. */
+    private fun startTab(): Tab = when (val wanted = wantedTab()) {
+        "ai" -> Tab.Ask
+        "aihub" -> Tab.AI
+        "activity" -> Tab.Settings
+        else -> Tab.values().firstOrNull { it.name.lowercase() == wanted } ?: Tab.Home
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -118,20 +141,91 @@ class AppShellActivity : ComponentActivity() {
         }
         // The app is dark: light status and navigation bar icons (they were dark on the navy canvas, 2026-12-01).
         enableEdgeToEdge(
-            statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
         overview = mutableStateOf(readOverview())
         devices = readDevices()
         setContent {
             // The Companion's notification and shortcut intents name a tab (this activity is not exported, so only this app sends it).
             var tab by rememberSaveable { mutableStateOf(startTab()) }
+            var activityOpen by rememberSaveable { mutableStateOf(wantedTab() == "activity") }
+            var privacyOpen by rememberSaveable { mutableStateOf(false) }
+            var pcToolsOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_tools") }
+            var pcFilesOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_files") }
+            var pcLiveOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_live") }
+            var pcMicOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_mic") }
+            var pcSoundOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_sound") }
+            var pcCamOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_cam") }
+            var pcTalkOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_talk") }
+            var pcSensesOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_senses") }
+            var claudeCodexOpen by rememberSaveable { mutableStateOf(wantedScreen() == "claude_codex") }
+            var irisLiveOpen by rememberSaveable { mutableStateOf(wantedScreen() == "iris_live") }
             var helpOpen by rememberSaveable { mutableStateOf(false) }   // the in-app Help sheet (no overlay permission)
             val savedTabs = rememberSaveableStateHolder()
+            androidx.compose.runtime.LaunchedEffect(tab) {
+                hubVisible = tab == Tab.AI
+                if (hubVisible) hubHost.resume() else hubHost.pause()
+            }
+            // Back, lowest priority first (a later-registered handler wins, so a screen's own handler, such as Files'
+            // folder-up or Iris Live's end-call, runs before these): another tab goes Home and only Home exits; then
+            // the Activity section; then this fallback closes the topmost open overlay when its screen has no handler enabled.
+            val openLayers = setOfNotNull(
+                BackLayer.IrisLive.takeIf { irisLiveOpen }, BackLayer.PcLive.takeIf { pcLiveOpen },
+                BackLayer.PcMic.takeIf { pcMicOpen }, BackLayer.PcSound.takeIf { pcSoundOpen },
+                BackLayer.PcCam.takeIf { pcCamOpen }, BackLayer.PcTalk.takeIf { pcTalkOpen },
+                BackLayer.ClaudeCodex.takeIf { claudeCodexOpen }, BackLayer.PcSenses.takeIf { pcSensesOpen },
+                BackLayer.PcFiles.takeIf { pcFilesOpen }, BackLayer.PcTools.takeIf { pcToolsOpen },
+                BackLayer.Privacy.takeIf { privacyOpen }, BackLayer.Help.takeIf { helpOpen },
+            )
+            androidx.activity.compose.BackHandler(enabled = tab != Tab.Home || activityOpen) {
+                when (BackNav.decide(emptySet(), activityOpen, tab == Tab.Home)) {
+                    BackAction.CloseActivity -> activityOpen = false
+                    BackAction.GoHome -> tab = Tab.Home
+                    else -> {}
+                }
+            }
+            androidx.activity.compose.BackHandler(enabled = openLayers.isNotEmpty()) {
+                val action = BackNav.decide(openLayers, activityOpen, tab == Tab.Home)
+                if (action is BackAction.CloseOverlay) when (action.layer) {
+                    BackLayer.IrisLive -> irisLiveOpen = false
+                    BackLayer.PcLive -> pcLiveOpen = false
+                    BackLayer.PcMic -> pcMicOpen = false
+                    BackLayer.PcSound -> pcSoundOpen = false
+                    BackLayer.PcCam -> pcCamOpen = false
+                    BackLayer.PcTalk -> pcTalkOpen = false
+                    BackLayer.ClaudeCodex -> claudeCodexOpen = false
+                    BackLayer.PcSenses -> pcSensesOpen = false
+                    BackLayer.PcFiles -> pcFilesOpen = false
+                    BackLayer.PcTools -> pcToolsOpen = false
+                    BackLayer.Privacy -> privacyOpen = false
+                    BackLayer.Help -> helpOpen = false
+                }
+            }
             JarvisTheme {
-                Scaffold(modifier = Modifier.fillMaxSize(), containerColor = JColors.Ground,
-                    floatingActionButton = { com.jarvis.local.help.HelpFloatingButton(onClick = { helpOpen = true }) },
-                    bottomBar = {
+                // 600 dp and wider (tablets, a phone turned sideways): the tabs move to a side rail and the content keeps a readable width.
+                val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                Row(Modifier.fillMaxSize().background(JColors.Ground)) {
+                if (wide) androidx.compose.material3.NavigationRail(containerColor = JColors.Ground, modifier = Modifier.fillMaxHeight().statusBarsPadding()) {
+                    Spacer(Modifier.weight(1f))
+                    Tab.entries.forEach { item ->
+                        androidx.compose.material3.NavigationRailItem(
+                            selected = tab == item,
+                            onClick = { tab = item; activityOpen = false },
+                            icon = { Icon(item.icon, contentDescription = null) },
+                            label = { Text(item.name, style = JType.Label) },
+                            colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
+                                selectedIconColor = JColors.Cyan, selectedTextColor = JColors.Cyan, indicatorColor = JColors.CyanTint,
+                                unselectedIconColor = JColors.TextFaint, unselectedTextColor = JColors.TextFaint,
+                            ),
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                }
+                if (wide) VerticalDivider(color = JColors.Line)
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Scaffold(modifier = Modifier.widthIn(max = 880.dp).fillMaxSize(), containerColor = JColors.Ground,
+                    bottomBar = { if (!wide) {
                     // The Stitch bottom bar: the canvas colour under a hairline, cyan for the open tab (2026-12-01).
                     Column {
                         HorizontalDivider(color = JColors.Line)
@@ -139,7 +233,7 @@ class AppShellActivity : ComponentActivity() {
                             Tab.entries.forEach { item ->
                                 NavigationBarItem(
                                     selected = tab == item,
-                                    onClick = { tab = item },
+                                    onClick = { tab = item; activityOpen = false },
                                     icon = { Icon(item.icon, contentDescription = null) },
                                     label = { Text(item.name, style = JType.Label) },
                                     colors = NavigationBarItemDefaults.colors(
@@ -150,16 +244,17 @@ class AppShellActivity : ComponentActivity() {
                                 )
                             }
                         }
-                    }
+                    } }
                 }) { padding ->
                     val modifier = Modifier.padding(padding).consumeWindowInsets(padding)
                     savedTabs.SaveableStateProvider(tab.name) {
                         when (tab) {
                             Tab.Home -> HomeScreen(
                                 state = home, onTalk = ::talk,
-                                onAsk = { tab = Tab.AI },
-                                onLive = { openClassic("live") },
-                                onPcScreen = { openClassic("screen") },
+                                onAsk = { tab = Tab.Ask },
+                                onConnect = { tab = Tab.Devices },
+                                onLive = { irisLiveOpen = true },
+                                onPcScreen = { pcLiveOpen = true },
                                 onSetPaused = { post("/api/v1/control", JSONObject().put("action", if (it) "pause" else "resume")) },
                                 onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
                                 onRefresh = ::refreshStatus,
@@ -167,19 +262,26 @@ class AppShellActivity : ComponentActivity() {
                                 route = route,
                                 onRetryRoute = ::retryRoute,
                             )
-                            Tab.AI -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline,
-                                onOpenHub = { startActivity(Intent(this, AiHubActivity::class.java)) })
+                            Tab.Ask -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline,
+                                onOpenHub = { tab = Tab.AI })
+                            Tab.AI -> AiHubContent(hubHost, onBack = null, modifier = modifier)
                             Tab.Devices -> DevicesScreen(
                                 state = devices,
                                 pcLoad = statusPoll.state,
                                 onPhoneScreen = ::sharePhoneScreen,
-                                onPcScreen = { openClassic("screen") },
-                                onPcTools = { openClassic("pc") },
+                                onPcScreen = { pcLiveOpen = true },
+                                onPcTools = { pcToolsOpen = true },
+                                onPcClipboard = { pcToolsOpen = true },
+                                onPcFiles = { pcFilesOpen = true },
+                                pcLocked = status?.optBoolean("locked") == true,
+                                unlockReady = status?.optBoolean("unlock_ready") == true,
+                                onUnlock = ::unlockPc,
                                 onRetry = ::refreshStatus,
                                 modifier = modifier,
-                                onLockScreen = { startActivity(Intent(this, LockControlActivity::class.java)) },
+                                onLockScreen = { startActivity(Intent(this@AppShellActivity, LockControlActivity::class.java)) },
+                                onClaudeCodex = { claudeCodexOpen = true },
                             )
-                            Tab.Activity -> ActivityScreen(
+                            Tab.Settings -> if (activityOpen) ActivityScreen(
                                 state = activity,
                                 tasksLoad = tasksPoll.state,
                                 statusLoad = statusPoll.state,
@@ -187,13 +289,14 @@ class AppShellActivity : ComponentActivity() {
                                 onRetryStatus = ::refreshStatus,
                                 modifier = modifier,
                                 sender = ::sendToSession,
-                            )
-                            Tab.Settings -> SettingsScreen(
+                            ) else SettingsScreen(
+                                onOpenActivity = { activityOpen = true },
+                                onOpenHelp = { helpOpen = true },
                                 overview = overview.value,
                                 openSettings = ::openSettings,
                                 changeSwitch = ::changeSwitch,
                                 saveAddress = ::saveAddress,
-                                onSetup = { startActivity(Intent(this, SetupActivity::class.java)) },
+                                onSetup = { startActivity(Intent(this@AppShellActivity, SetupActivity::class.java)) },
                                 updateState = updateState,
                                 onCheckForUpdates = ::checkForUpdates,
                                 onOpenRelease = ::openRelease,
@@ -203,12 +306,92 @@ class AppShellActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (helpOpen) com.jarvis.local.help.HelpSheet(tab = tab.name.lowercase(), onDismiss = { helpOpen = false }, onNavigate = { target ->
+                }   // Box
+                }   // Row
+                if (irisLiveOpen) {
+                    IrisLiveScreen(
+                        onBack = { irisLiveOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
+                    )
+                }
+                if (pcLiveOpen) {
+                    PcLiveScreen(
+                        onBack = { pcLiveOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
+                    )
+                }
+                if (pcMicOpen) {
+                    PcAudioScreen(PcAudioKind.MIC, onBack = { pcMicOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
+                }
+                if (pcSoundOpen) {
+                    PcAudioScreen(PcAudioKind.SOUND, onBack = { pcSoundOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
+                }
+                if (pcCamOpen) {
+                    PcCamScreen(onBack = { pcCamOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
+                }
+                if (pcTalkOpen) {
+                    PcTalkScreen(onBack = { pcTalkOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
+                }
+                if (claudeCodexOpen) {
+                    ClaudeCodexScreen(
+                        sessions = ClaudeCodexModel.ordered(activity.sessions),
+                        prompts = ClaudeCodexModel.parseApprovals(status),
+                        statusLoad = statusPoll.state,
+                        onBack = { claudeCodexOpen = false },
+                        onRetry = ::refreshStatus,
+                        sender = ::sendToSession,
+                        onStart = ::startClaudeTask,
+                        onAnswer = ::answerAgentPrompt,
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
+                    )
+                }
+                if (pcSensesOpen) {
+                    PcSensesScreen(onBack = { pcSensesOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
+                }
+                if (pcFilesOpen) {
+                    PcFilesScreen(
+                        onBack = { pcFilesOpen = false },
+                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
+                    )
+                }
+                if (pcToolsOpen) {
+                    androidx.activity.compose.BackHandler { pcToolsOpen = false }
+                    PcToolsScreen(
+                        onBack = { pcToolsOpen = false },
+                        onControl = { action -> post("/api/v1/control", JSONObject().put("action", action)) },
+                        onSendClipboard = ::sendClipboardToPc,
+                        onGetClipboard = ::getClipboardFromPc,
+                        locked = status?.optBoolean("locked") == true,
+                        unlockReady = status?.optBoolean("unlock_ready") == true,
+                        onUnlock = ::unlockPc,
+                        accounts = status?.optJSONObject("switch")?.optJSONArray("accounts")?.let { list -> (0 until list.length()).map { list.optString(it) } }.orEmpty(),
+                        onScreenAccount = status?.optJSONObject("switch")?.optString("on_screen").orEmpty(),
+                        onSwitch = ::switchPcUser,
+                        onFiles = { pcToolsOpen = false; pcFilesOpen = true },
+                        onPcMic = { pcToolsOpen = false; pcMicOpen = true },
+                        onPcSound = { pcToolsOpen = false; pcSoundOpen = true },
+                        onPcCamera = { pcToolsOpen = false; pcCamOpen = true },
+                        onPcTalk = { pcToolsOpen = false; pcTalkOpen = true },
+                        onPcSenses = { pcToolsOpen = false; pcSensesOpen = true },
+                        modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
+                    )
+                }
+                if (privacyOpen) { androidx.activity.compose.BackHandler { privacyOpen = false }; PrivacyScreen(onBack = { privacyOpen = false }, modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding()) }
+                if (helpOpen) com.jarvis.local.help.HelpSheet(onPrivacy = { helpOpen = false; privacyOpen = true }, tab = if (tab == Tab.Settings && activityOpen) "activity" else tab.helpKey(), onDismiss = { helpOpen = false }, onNavigate = { target ->
                     helpOpen = false
                     // Only a target the Help registry resolved (a tab, screen or classic tab). A tab opens in place.
                     val wanted = (target as? com.jarvis.local.companion.FeatureTarget.Tab)?.tab
-                    val inPlace = Tab.entries.firstOrNull { it.name.lowercase() == wanted }
-                    if (inPlace != null) tab = inPlace
+                    val inPlace = when (wanted) {
+                        "ai" -> Tab.Ask
+                        "activity" -> { activityOpen = true; Tab.Settings }
+                        else -> Tab.entries.firstOrNull { it.name.lowercase() == wanted }
+                    }
+                    if (inPlace != null) { tab = inPlace; if (wanted != "activity") activityOpen = false }
                     else com.jarvis.local.companion.FeatureIntents.intentFor(this@AppShellActivity, target)?.let { startActivity(it) }
                 })
             }
@@ -225,6 +408,7 @@ class AppShellActivity : ComponentActivity() {
         route = readRoute()
         statusPoll.run()
         tasksPoll.run()
+        if (hubVisible) hubHost.resume()
     }
 
     private fun companionOrbOn() = try {
@@ -238,10 +422,22 @@ class AppShellActivity : ComponentActivity() {
         if (requestCode == 1 && intent.action == Intent.ACTION_MAIN) startPairedListener()
     }
 
+    override fun onStop() {
+        // The PC camera, microphone, sound and Talk through PC only run while the app is in front.
+        PcSenses.stopAll()
+        super.onStop()
+    }
+
+    override fun onDestroy() {
+        PcSenses.stopAll()
+        super.onDestroy()
+    }
+
     override fun onPause() {
         pollGeneration++
         handler.removeCallbacks(statusPoll)
         handler.removeCallbacks(tasksPoll)
+        hubHost.pause()
         super.onPause()
     }
 
@@ -364,6 +560,28 @@ class AppShellActivity : ComponentActivity() {
         }
     }
 
+    /** A new Claude Code task on the PC (the dialog showing the task was the confirm; the body is never logged). */
+    private fun startClaudeTask(task: String, done: (SendOutcome) -> Unit) {
+        request("/api/v1/claude/start", ClaudeCodexModel.startBody(task), timeoutMs = 120_000) { reply ->
+            done(ClaudeCodexModel.startOutcome(reply?.status, reply?.body))
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
+        }
+    }
+
+    /** The owner's answer to a waiting Claude Code or Codex prompt, the same POST /claude/approve the notification buttons make. */
+    private fun answerAgentPrompt(body: JSONObject, done: (SendOutcome) -> Unit) {
+        request("/claude/approve", body) { reply ->
+            val json = try { reply?.body?.let { JSONObject(it) } } catch (_: JSONException) { null }
+            done(when {
+                reply == null -> SendOutcome(false, message = "Couldn't reach the PC.")
+                reply.status in 200..299 && json?.optBoolean("ok") == true -> SendOutcome(true, message = "Sent to the PC.")
+                else -> SendOutcome(false, message = json?.optString("error")?.takeIf { it.isNotBlank() }?.take(300)
+                    ?: "The PC couldn't take the answer (${reply.status}).")
+            })
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
+        }
+    }
+
     private fun post(path: String, body: JSONObject) {
         request(path, body) { reply ->
             if (reply == null || reply.status !in 200..299 || reply.json()?.has("error") == true) toast("The PC couldn't apply the change")
@@ -411,9 +629,58 @@ class AppShellActivity : ComponentActivity() {
         ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction("talk"))
     }
 
-    private fun openClassic(tab: String) {
-        MainActivity.internalTab = tab
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+    /** Signs in with the PIN saved on the PC (the PC checks the grant and that its helper is set up); says what happened. */
+    private fun unlockPc() {
+        toast("Unlocking the PC\u2026")
+        request("/api/v1/control", JSONObject().put("action", "unlock").put("confirmed", true), timeoutMs = 60_000) { reply ->
+            val json = reply.json()
+            val detail = json?.optString("detail").orEmpty().ifBlank { json?.optString("error").orEmpty() }
+            runOnUiThread {
+                toast(when {
+                    reply == null -> "Couldn't reach the PC."
+                    reply.status in 200..299 && json?.optBoolean("ok", true) != false -> "PC unlocked."
+                    else -> "Unlock failed: " + detail.ifBlank { "the PC said ${reply.status}." }.take(160)
+                })
+            }
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
+        }
+    }
+
+    private fun switchPcUser(account: String) {
+        toast("Switching to $account\u2026")
+        request("/api/v1/control", JSONObject().put("action", "switch").put("account", account).put("confirmed", true), timeoutMs = 90_000) { reply ->
+            val json = reply.json()
+            val detail = json?.optString("detail").orEmpty().ifBlank { json?.optString("error").orEmpty() }
+            runOnUiThread {
+                toast(when {
+                    reply == null -> "Couldn't reach the PC."
+                    reply.status in 200..299 && json?.optBoolean("ok", true) != false -> "Switched to $account."
+                    else -> "Switch failed: " + detail.ifBlank { "the PC said ${reply.status}." }.take(160)
+                })
+            }
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
+        }
+    }
+
+    /** PC tools > Clipboard: the phone's text to the PC, only when tapped (the same native path the old web page used). */
+    private fun sendClipboardToPc() {
+        val text = PhoneClipboard.read(this)
+        if (text == null) { toast("The phone's clipboard is empty."); return }
+        Thread {
+            val status = try { PhoneClipboard.sendToPc(this, text) }
+                catch (e: java.io.IOException) { "Couldn't reach the PC." }
+                catch (e: Exception) { "Couldn't send the clipboard: ${e.message ?: "unknown error"}" }
+            runOnUiThread { toast(status) }
+        }.start()
+    }
+
+    private fun getClipboardFromPc() {
+        Thread {
+            val status = try { PhoneClipboard.getFromPc(this) }
+                catch (e: java.io.IOException) { "Couldn't reach the PC." }
+                catch (e: Exception) { "Couldn't get the PC's clipboard: ${e.message ?: "unknown error"}" }
+            runOnUiThread { toast(status) }
+        }.start()
     }
 
     private val capturePhoneScreen = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { result ->

@@ -324,6 +324,14 @@ export class JarvisClient {
     });
   }
 
+  /** Install or repair the PC's unlock helper: Windows' administrator prompt opens on this PC. */
+  setupUnlock() {
+    return this.request<{ ok: boolean; detail: string }>("/api/v1/settings/unlock-setup", {
+      method: "POST",
+      body: JSON.stringify({ confirmed: true }),
+    });
+  }
+
   setSecureScreen(on: boolean, confirmed = false) {
     return this.request<{ ok: boolean; on: boolean }>("/api/v1/settings/secure-screen", {
       method: "POST",

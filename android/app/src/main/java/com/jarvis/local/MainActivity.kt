@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         web = WebView(this)
         // Android 15 draws apps edge to edge: keep the HUD clear of the status bar, the camera notch and the
         // navigation bar by padding a dark container by exactly those areas.
-        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF0B1220.toInt()) }
+        val frame = android.widget.FrameLayout(this).apply { setBackgroundColor(if ((resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES) 0xFF080F1D.toInt() else 0xFFF1F5F9.toInt()) }
         frame.addView(web, android.widget.FrameLayout.LayoutParams(
             android.widget.FrameLayout.LayoutParams.MATCH_PARENT, android.widget.FrameLayout.LayoutParams.MATCH_PARENT))
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(frame) { view, insets ->

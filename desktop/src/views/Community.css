@@ -49,3 +49,17 @@
 .community-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
 .community-table :is(th,td) { text-align: left; padding: .4rem .6rem; border-bottom: 1px solid var(--line); }
 .community-reminder { margin-top: .5rem; }
+
+/* IRIS Aurora (04_community cards): 24px padding, display headings, pill badges, hairline footers. */
+.community { gap: 24px; }
+.community h2, .community h3 { font-family: var(--font-display); font-weight: 600; }
+.community h3 { font-size: 18px; line-height: 26px; }
+.community-grid { gap: 16px; margin-top: 16px; }
+.community-card { padding: 24px; gap: 12px; border-left: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.community-card[data-active="true"] { border-color: var(--accent); }
+.community-card footer { padding-top: 12px; border-top: 1px solid var(--line); }
+.community-badge { border-radius: 999px; background: var(--warn-tint); text-transform: none; letter-spacing: 0; font-size: 12px; }
+.community-banner { border-radius: var(--radius); padding: 16px 24px; }
+.community-forms form { padding: 24px; background: var(--panel); border-radius: var(--radius); }
+.community-forms button, .community-panel > button { background: var(--panel-2); }
+.community-suites, .community-imports li { border-color: var(--line); }
