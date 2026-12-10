@@ -3,9 +3,9 @@ param(
     [string]$Action = 'Status'
 )
 $ErrorActionPreference = 'Stop'
-$task = 'Iris-LocalDashboard'
-$legacyTask = 'OpenJarvis-LocalDashboard'   # the name before the 2026-12 rename
-$app = (Resolve-Path (Join-Path $PSScriptRoot '../dashboard.py')).Path
+$task = 'Iris-Server'   # the windowless server (voice_call_server.py): the old HUD window (dashboard.py) is not started
+$legacyTask = 'Iris-LocalDashboard'   # the earlier dashboard task; OpenJarvis-LocalDashboard is the pre-2026-12 name
+$app = (Resolve-Path (Join-Path $PSScriptRoot '../voice_call_server.py')).Path
 $command = '"{0}"' -f $app
 $pythonw = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts/pythonw.exe'
 $existing = Get-ScheduledTask -TaskName $task -ErrorAction SilentlyContinue
@@ -20,15 +20,17 @@ switch ($Action) {
             Enable-ScheduledTask -TaskName $task | Out-Null
         } else {
             $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
-            $launch = New-ScheduledTaskAction -Execute $pythonw -Argument $command
+            $launch = New-ScheduledTaskAction -Execute $pythonw -Argument $command -WorkingDirectory (Split-Path $app)
             $trigger = New-ScheduledTaskTrigger -AtLogOn -User $user
             $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
             $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
             Register-ScheduledTask -TaskName $task -Action $launch -Trigger $trigger -Principal $principal -Settings $settings | Out-Null
         }
-        $old = Get-ScheduledTask -TaskName $legacyTask -ErrorAction SilentlyContinue
-        if ($old -and $old.Actions.Count -eq 1 -and $old.Actions[0].Arguments -eq $command) {
-            try { Unregister-ScheduledTask -TaskName $legacyTask -Confirm:$false -ErrorAction Stop } catch { }
+        foreach ($name in $legacyTask, 'OpenJarvis-LocalDashboard') {
+            $old = Get-ScheduledTask -TaskName $name -ErrorAction SilentlyContinue
+            if ($old -and $old.Actions.Count -eq 1 -and $old.Actions[0].Arguments -match 'dashboard\.py') {
+                try { Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction Stop } catch { }
+            }
         }
     }
     'Disable' { if ($existing) { Disable-ScheduledTask -TaskName $task | Out-Null } }

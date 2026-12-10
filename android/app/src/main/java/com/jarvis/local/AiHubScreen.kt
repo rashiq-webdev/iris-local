@@ -61,6 +61,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -146,12 +149,7 @@ internal fun AiHubScreen(
             when {
                 hub != null -> HubContent(hub, state, onRefresh, onGet, onCancelDownload, onRetryDownload, onDelete,
                     onChoose, onUseCommunity, onOpenLink)
-                state.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(
-                        color = JColors.Cyan,
-                        modifier = Modifier.semantics { contentDescription = "Loading the AI Hub" },
-                    )
-                }
+                state.loading -> LoadingState(onRefresh)
                 else -> FailedState(state.error ?: "Couldn't reach your PC", onRefresh)
             }
         }
@@ -195,6 +193,29 @@ private fun ErrorLine(error: String) {
     ) {
         Icon(Icons.Outlined.ErrorOutline, contentDescription = null, tint = JColors.Red, modifier = Modifier.size(18.dp))
         Text(error, style = JType.BodySm, color = JColors.Red)
+    }
+}
+
+/** The spinner while the first answer is on its way. After a few seconds it says so and offers Try again, so an
+ *  unreachable PC never looks like an endless load. */
+@Composable
+private fun LoadingState(onRetry: () -> Unit) {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(8_000); slow = true }
+    Column(
+        Modifier.fillMaxSize().padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        CircularProgressIndicator(
+            color = JColors.Cyan,
+            modifier = Modifier.semantics { contentDescription = "Loading the AI Hub" },
+        )
+        if (slow) {
+            Text("Taking longer than usual. Your PC may be off or out of reach.", style = JType.BodyLg, color = JColors.Text, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            PrimaryButton("Try again", onRetry)
+        }
     }
 }
 

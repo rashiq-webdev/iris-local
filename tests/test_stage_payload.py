@@ -110,3 +110,17 @@ class NativeWorkerStaging(unittest.TestCase):
             with patch.object(stage_payload, "ROOT", Path(root)), patch.dict(os.environ, {stage_payload.NATIVE_ENV: "1"}):
                 with self.assertRaises(SystemExit):
                     stage_payload.stage_native(out)
+
+
+class BuildStampTests(unittest.TestCase):
+    def test_stamp_changes_with_content_and_ignores_itself(self):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as out:
+            folder = Path(out)
+            (folder / "a.py").write_text("one", encoding="utf-8")
+            first = stage_payload.build_stamp(folder)
+            (folder / stage_payload.BUILD_FILE).write_text(first, encoding="ascii")
+            self.assertEqual(stage_payload.build_stamp(folder), first)
+            (folder / "a.py").write_text("two", encoding="utf-8")
+            self.assertNotEqual(stage_payload.build_stamp(folder), first)

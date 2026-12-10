@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
-import { runSetup, setupState, type SetupState } from "./setup";
+import { runSetup, setupState, startServer, updateServer, type SetupState } from "./setup";
 import { launchFlags, onSetupLiveRequest } from "./liveSetup";
 import Overview from "./views/Overview";
 import Chat from "./views/Chat";
@@ -72,7 +72,7 @@ export default function App() {
     if (open) setSection(open);
   }
 
-  async function start() {
+  async function start(tryStarting = true, tryUpdating = true) {
     setReady(false);
     const result: Check[] = [];
     const show = () => setChecks([...result]);
@@ -82,6 +82,16 @@ export default function App() {
     } catch {
       const found = await setupState();
       setSetup(found);
+      // Set up but not answering (stopped or crashed): start it through its sign-in task and wait for it.
+      if (tryStarting && (found?.installed || found?.other_setup)) {
+        setChecks([{ label: `Starting ${BRAND.assistant}…`, ok: true, detail: "" }]);
+        if (await startServer()) {
+          for (let i = 0; i < 45; i++) {
+            await new Promise((done) => setTimeout(done, 1000));
+            if (await client.health().then(() => true, () => false)) return start(false, tryUpdating);
+          }
+        }
+      }
       result.push({
         label: `${BRAND.assistant} is running on this PC`,
         ok: false,
@@ -90,6 +100,20 @@ export default function App() {
           : `${BRAND.assistant} isn't answering on 127.0.0.1:8765. Start the ${BRAND.assistant} server on this PC, then try again.`,
       });
       return show();
+    }
+    // The app was updated but the installed server is still the old version: update it (it restarts), then check again.
+    if (tryUpdating) {
+      const found = await setupState();
+      if (found?.installed && found.outdated) {
+        setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: "" }]);
+        const lines: string[] = [];
+        const updated = await updateServer((line) => {
+          lines.push(line);
+          setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: line }]);
+        }).then(() => true, () => false);
+        if (updated) return start(true, false);
+        // A failed update keeps the old server working (the installer swaps only after a good copy): carry on with it.
+      }
     }
     setSetup(null);
     show();

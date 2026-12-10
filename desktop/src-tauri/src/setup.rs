@@ -36,6 +36,8 @@ pub struct SetupState {
     nvidia: bool,
     /// Ollama is present in its per-user install folder or on PATH.
     ollama_installed: bool,
+    /// Set up by the installer, but the installed server isn't the version this app ships (the app was updated).
+    outdated: bool,
 }
 
 fn data_folder() -> Result<PathBuf, String> {
@@ -70,6 +72,15 @@ fn has_ollama() -> bool {
         })
 }
 
+/// True when this app ships a server payload with a BUILD stamp and the installed server's stamp is missing or
+/// different. A payload without a stamp (a development build) never reports outdated.
+fn server_outdated(app: &AppHandle, data: &PathBuf) -> bool {
+    let Some(shipped) = app.path().resource_dir().ok()
+        .and_then(|dir| std::fs::read_to_string(dir.join("payload").join("BUILD")).ok()) else { return false };
+    let installed = std::fs::read_to_string(data.join("server").join("BUILD")).unwrap_or_default();
+    !shipped.trim().is_empty() && shipped.trim() != installed.trim()
+}
+
 fn state(app: &AppHandle) -> Result<SetupState, String> {
     let data = data_folder()?;
     let installed = data.join("install.json").is_file();
@@ -79,12 +90,58 @@ fn state(app: &AppHandle) -> Result<SetupState, String> {
         available: installer(app).is_some(),
         nvidia: has_nvidia_driver(),
         ollama_installed: has_ollama(),
+        outdated: installed && server_outdated(app, &data),
     })
 }
 
 #[tauri::command]
 pub fn setup_state(app: AppHandle) -> Result<SetupState, String> {
     state(&app)
+}
+
+/// Starts the Iris server through its own sign-in task, for when the app opens and nothing answers (the server was
+/// stopped or crashed). Runs only the fixed task names this app's setup registers; never a path the page supplies.
+#[tauri::command]
+pub async fn start_server() -> Result<(), String> {
+    use std::os::windows::process::CommandExt;
+    tauri::async_runtime::spawn_blocking(|| {
+        for task in ["Iris-Server", "Iris-LocalDashboard"] {
+            let started = Command::new("schtasks.exe")
+                .args(["/run", "/tn", task])
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .creation_flags(CREATE_NO_WINDOW)
+                .status()
+                .is_ok_and(|status| status.success());
+            if started {
+                return Ok(());
+            }
+        }
+        Err("Iris has no start-up task on this PC.".to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// Updates the installed server to the version this app ships (the same installer script, which swaps the code,
+/// restarts the server and keeps the Python environment). Streams "setup-progress" lines like run_setup.
+#[tauri::command]
+pub async fn update_server(app: AppHandle) -> Result<(), String> {
+    if RUNNING.swap(true, Ordering::SeqCst) {
+        return Err("Setup is already running.".into());
+    }
+    let running = RunningSetup;
+    let now = state(&app)?;
+    if !now.installed || !now.outdated {
+        return Err(format!("{} is already up to date.", crate::branding::ASSISTANT_NAME));
+    }
+    let script = installer(&app).ok_or_else(|| format!("This copy of {} doesn't include the {} server files.", crate::branding::DESKTOP_APP_NAME, crate::branding::ASSISTANT_NAME))?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let _running = running;
+        run(&app, &script, false, false, false)
+    })
+    .await
+    .map_err(|error| error.to_string())?
 }
 
 /// Runs the bundled installer for this Windows user and streams its lines as "setup-progress" events. Returns

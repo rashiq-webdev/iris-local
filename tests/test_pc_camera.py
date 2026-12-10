@@ -242,9 +242,10 @@ class CameraTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(cam_stream.CAM_LIMIT_SECONDS, 30 * 60)
         with patch.object(cam_stream, "CAM_LIMIT_SECONDS", 1.5):
             # Do not wait for frames first: the limit starts when the camera starts, and on a loaded PC the first frames
-            # can arrive later than 1.5 s, which ended the stream before this test had seen one (a flaky TimeoutError).
+            # can arrive later than 1.5 s, which ended the stream before this test had seen one (a flaky TimeoutError). The wait is 60 s for the same reason: the public sync's full run on a busy PC
+            # timed out at 15 s although the test passes alone in under 2 s.
             task = await self.watching(frames=0)
-            await asyncio.wait_for(task, 15)
+            await asyncio.wait_for(task, 60)
         self.assertEqual(self.phone.reason, camera.LIMIT)
         self.assertTrue(self.worker.closed)
 

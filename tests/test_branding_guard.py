@@ -281,7 +281,7 @@ class RenamedSurfaces(unittest.TestCase):
         for script, new, old in (("scripts/install.ps1", "Iris-Server", "Jarvis-Server"),
                                  ("scripts/remote-call.ps1", "Iris-VoiceCallServer", "OpenJarvis-VoiceCallServer"),
                                  ("scripts/monitor.ps1", "Iris-BackgroundMonitor", "OpenJarvis-BackgroundMonitor"),
-                                 ("scripts/startup.ps1", "Iris-LocalDashboard", "OpenJarvis-LocalDashboard"),
+                                 ("scripts/startup.ps1", "Iris-Server", "OpenJarvis-LocalDashboard"),
                                  ("scripts/setup-boot-start.ps1", "Iris-VoiceCallServer-Boot", "OpenJarvis-VoiceCallServer-Boot"),
                                  ("scripts/setup-unlock.ps1", "Iris-Unlocker", "OpenJarvis-Unlocker"),
                                  ("scripts/run-secure-desktop-probe.ps1", "Iris-SecureProbe", "OpenJarvis-SecureProbe")):

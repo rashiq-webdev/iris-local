@@ -70,6 +70,19 @@ def checked_source(path):
 
 
 MARKER = ".jarvis-payload"
+BUILD_FILE = "BUILD"  # the desktop app compares it with the installed server's copy to know the server needs updating
+
+
+def build_stamp(out):
+    """One SHA-256 over every staged file's path and bytes (BUILD and the marker excluded)."""
+    import hashlib
+
+    out = Path(out)
+    digest = hashlib.sha256()
+    for path in sorted(p for p in out.rglob("*") if p.is_file() and p.name not in (BUILD_FILE, MARKER)):
+        digest.update(path.relative_to(out).as_posix().encode() + b"\0")
+        digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest() + "\n"
 
 
 def stage(out, replace=False):
@@ -81,12 +94,20 @@ def stage(out, replace=False):
     if out.exists() and any(out.iterdir()):
         if not (replace and (out / MARKER).is_file()):
             raise SystemExit(f"{out} isn't empty (and isn't an earlier payload).")
-        shutil.rmtree(out)
+        try:
+            shutil.rmtree(out)
+        except PermissionError:
+            # A folder under OneDrive can carry flags that make Python's rmdir fail; the shell's rmdir handles them.
+            subprocess.run(["cmd", "/c", "rmdir", "/s", "/q", str(out)], check=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            if out.exists():
+                raise
     for path, source in zip(files, sources):
         target = out / path
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
     stage_native(out)
+    (out / BUILD_FILE).write_text(build_stamp(out), encoding="ascii")
     (out / MARKER).write_text("Staged by scripts/stage_payload.py; safe to delete.\n", encoding="utf-8")
     return files
 

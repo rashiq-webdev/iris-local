@@ -247,7 +247,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, setup::setup_state, setup::run_setup])
+        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
         .build(tauri::generate_context!())
         .expect("the desktop app failed to start")
         .run(|_, event| {

@@ -8,14 +8,38 @@ export interface SetupState {
   available: boolean;
   nvidia: boolean;
   ollama_installed: boolean;
+  outdated?: boolean;
 }
 
 export async function setupState(): Promise<SetupState | null> {
+  if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return null;  // not inside the desktop app
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<SetupState>("setup_state");
   } catch {
     return null;
+  }
+}
+
+/** Starts the Iris server through its sign-in task; false when the app can't (not in Tauri, or no task). */
+export async function startServer(): Promise<boolean> {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("start_server");
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Updates the installed server to the version this app ships; `onLine` gets each progress line. */
+export async function updateServer(onLine: (line: string) => void): Promise<void> {
+  const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
+  const stop = await listen<string>("setup-progress", (event) => onLine(event.payload));
+  try {
+    await invoke("update_server");
+  } finally {
+    stop();
   }
 }
 
