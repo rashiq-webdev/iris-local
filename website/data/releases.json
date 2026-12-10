@@ -1,4 +1,31 @@
 {
   "_comment": "Written by the release pipeline from published GitHub Releases only (version, date, assets with size and SHA-256). Never edit by hand; never add links that don't exist.",
-  "releases": []
+  "releases": [
+    {
+      "version": "2.0.0-beta.1",
+      "date": "2026-12-10",
+      "channel": "beta",
+      "notes_url": "https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.1",
+      "assets": [
+        {
+          "platform": "android",
+          "kind": "APK",
+          "name": "app-release.apk",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/app-release.apk",
+          "size_bytes": 66250190,
+          "sha256": "07ed0935382ea8557288f48348953f66156b47708da7848949a89d44d3f5e013",
+          "requires": "Android 8.0+"
+        },
+        {
+          "platform": "windows",
+          "kind": "EXE installer",
+          "name": "Iris_2.0.0_x64-setup.exe",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/Iris_2.0.0_x64-setup.exe",
+          "size_bytes": 3763163,
+          "sha256": "e2b48e94eb52cfae031f04eca8a7a3678ebf90483115696b492e3dc4fb9f5617",
+          "requires": "Windows 10 22H2 or 11, x64"
+        }
+      ]
+    }
+  ]
 }

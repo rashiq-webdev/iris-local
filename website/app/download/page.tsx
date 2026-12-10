@@ -79,7 +79,7 @@ export default function Download() {
     <>
       <h1 className="text-4xl font-bold">Download {BRAND.product}</h1>
       <p className="mt-3 max-w-2xl text-lg text-muted">
-        There has been no public release yet. This page lists only real, verified builds. Iris is free; see{" "}
+        {latest ? `The latest build is ${latest.version}, a beta.` : "There has been no public release yet."} This page lists only real, verified builds. Iris is free; see{" "}
         <Link href="/hardware/">Hardware</Link> for what your PC needs.
       </p>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
