@@ -2,9 +2,11 @@
 
 Updated 2026-12-12. Local HEAD is 53+ commits ahead of origin; nothing is pushed, published, merged or tagged.
 
-## Approvals (nothing happens without them)
-- [ ] Push `feat/aurora-android-ui` to the private origin (it fast-forwards onto `origin/main`: 0 behind, no conflicts).
-- [ ] Public-repo sync (needs the `rashiq-webdev` GitHub account), release edits, final merge, any tag.
+## Approvals
+- [x] 2026-12-12 (owner approved): pushed `feat/aurora-android-ui` to the private origin and fast-forwarded `origin/main` onto it (no merge commit, no conflicts). Local `main` moved to the same commit.
+- [x] 2026-12-12: public repository updated (fresh-history export, privacy check 0 findings, one "Iris update" commit pushed to `rashiq-webdev/iris-local` main). The check caught a phone model number in a doc first; removed.
+- [x] 2026-12-12: Beta 1 release v2.0.0-beta.1 edited: SHA256SUMS.txt no longer lists the AAB that was never attached (installer and APK hashes unchanged), and the notes now say the clean-machine test found defects in that installer. The unlock wording was already correct.
+- [ ] Any tag, a new release, code signing (needs a SignPath account; not possible from here).
 - [ ] Installing a new release on your devices (done only on request: the phone has today's build with your wake model).
 - [ ] History rewrite for commit f3586a6 (`testing/lab/run_asr_norm.sh` has machine paths): offered, not answered.
 
@@ -14,8 +16,6 @@ Updated 2026-12-12. Local HEAD is 53+ commits ahead of origin; nothing is pushed
 
 ## Decisions
 - [ ] Code signing (SignPath application, `docs/release/SIGNING_RUNBOOK.md`); Beta 2 is unsigned until then.
-- [ ] Beta 1 release notes still advertise PC lock/unlock/switch user; unlock cannot work in a public build. Correct or remove (BETA2_SECURITY_REVIEW_PHASE1.md, finding 1).
-- [ ] `SHA256SUMS.txt` lists `app-release.aab`, which is not attached: attach it or regenerate the list (finding 2).
 - [ ] What a CPU-only PC should show during the first answer, which took about 5.6 minutes in the clean-VM test.
 - [ ] Hey Iris v4 in the public APK: currently not bundled; public builds have no wake word.
 - [ ] Encoder provenance for the bundled wake-word encoder models.
