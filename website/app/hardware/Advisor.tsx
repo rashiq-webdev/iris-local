@@ -136,10 +136,10 @@ function ModelCard({ fit, rank }: { fit: Fit; rank: number }) {
   return (
     <li className="card">
       <p className="text-xs uppercase tracking-wider text-muted">{rank === 0 ? "Best match" : `Option ${rank + 1}`}</p>
-      <h4 className="mt-1 text-lg font-semibold">
+      <h3 className="mt-1 text-lg font-semibold">
         {entry.name}{" "}
         <span className="break-all font-mono text-sm font-normal text-muted">{ollama.tag}</span>
-      </h4>
+      </h3>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
         <div><dt className="text-muted">Runs on</dt><dd className="font-semibold">{PLACEMENT[fit.placement!]}</dd></div>
         <div><dt className="text-muted">Memory (estimate)</dt><dd className="font-semibold">~{gb(fit.need_gb)}</dd></div>

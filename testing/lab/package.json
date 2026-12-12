@@ -1,0 +1,9 @@
+{
+  "name": "iris-testing-lab",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pinned tooling for the IRIS automated testing lab (see docs/testing/AUTOMATED_TESTING_LAB.md)",
+  "dependencies": {
+    "@playwright/mcp": "0.0.86"
+  }
+}

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -21,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Call
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Mic
@@ -62,6 +64,7 @@ internal fun HomeScreen(
     onApprove: (id: String, allow: Boolean) -> Unit,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    onStopAll: () -> Unit = {},
     route: RoutePlan.Status? = null,
     onRetryRoute: () -> Unit = {},
     onConnect: () -> Unit = {},
@@ -75,7 +78,7 @@ internal fun HomeScreen(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("Welcome back", style = JType.HeadlineXl, color = JColors.Text)
-                Text(greetingLine(state), style = JType.BodyLg, color = JColors.TextMuted)
+                Text(greetingLine(state, route), style = JType.BodyLg, color = JColors.TextMuted)
             }
 
             PcCard(state, route, onRetryRoute)
@@ -92,6 +95,8 @@ internal fun HomeScreen(
             ready?.pending?.let { pending -> ApprovalCard(pending, onApprove) }
 
             RecentCard(ready)
+
+            // Stop Iris moved to Settings (owner, 2026-12-11).
 
             if (ready != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,9 +117,13 @@ private fun HomeHeader() {
     IrisHeader()
 }
 
-private fun greetingLine(state: HomeState): String = when (state) {
+private fun greetingLine(state: HomeState, route: RoutePlan.Status? = null): String = when (state) {
     HomeState.Loading -> "Checking your PC…"
-    is HomeState.Failed -> state.label
+    is HomeState.Failed -> when {
+        route?.label == "Not paired" -> "This phone isn't paired with a PC yet."
+        state == HomeState.Failed.UNREACHABLE -> "Can't reach your PC right now."
+        else -> state.label
+    }
     is HomeState.Ready -> when {
         state.busy -> "Iris is working on a request."
         state.paused -> "Iris is paused."
@@ -125,7 +134,7 @@ private fun greetingLine(state: HomeState): String = when (state) {
 /** "Connected over private link" for Tailscale / tunnel; home Wi-Fi is only ever named as the optional route. */
 private fun routeLine(route: RoutePlan.Status?): String? = when {
     route == null -> null
-    !route.ok -> route.label
+    !route.ok -> route.detail  // the reason, not a second status word
     route.label == "Home Wi-Fi" -> "Connected over home Wi-Fi (optional)"
     else -> "Connected over private link (${route.label})"
 }
@@ -135,7 +144,7 @@ private fun PcCard(state: HomeState, route: RoutePlan.Status?, onRetryRoute: () 
     val (chip, tone) = when (state) {
         HomeState.Loading -> "Checking" to Tone.Neutral
         is HomeState.Ready -> "Online" to Tone.Ok
-        is HomeState.Failed -> (if (state == HomeState.Failed.UNREACHABLE) "Offline" else "Unavailable") to Tone.Danger
+        is HomeState.Failed -> (if (state == HomeState.Failed.UNREACHABLE) "Not connected" else "Unavailable") to Tone.Danger
     }
     JCard(
         Modifier.fillMaxWidth().semantics {
@@ -220,6 +229,25 @@ private fun RecentCard(ready: HomeState.Ready?) {
                 Text("Waiting for your approval above.", style = JType.BodySm, color = JColors.TextMuted)
             }
         }
+    }
+}
+
+/** The emergency stop: a clearly visible red outlined button (usability finding: it was a faint grey link). */
+@Composable
+private fun StopIrisButton(stopped: Boolean, onClick: () -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Surface(
+            onClick = onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(12.dp),
+            color = JColors.RedTint, border = BorderStroke(1.dp, JColors.Red),
+        ) {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Outlined.StopCircle, null, Modifier.size(22.dp), tint = JColors.Red)
+                Spacer(Modifier.width(8.dp))
+                Text("Stop Iris", style = JType.Label, color = JColors.Red, maxLines = 1)
+            }
+        }
+        if (stopped) Text("Stopped. Iris is not listening or watching until you start it again.", style = JType.BodySm,
+            color = JColors.TextMuted, modifier = Modifier.padding(horizontal = 4.dp))
     }
 }
 

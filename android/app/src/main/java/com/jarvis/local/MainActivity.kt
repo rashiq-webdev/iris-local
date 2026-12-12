@@ -618,25 +618,59 @@ class MainActivity : Activity() {
     /** Not paired yet: the 6-digit code from Jarvis Desktop (or the PIN sign-in in the window, as before). */
     private fun askForCode() {
         val pc = Jarvis.base
+        val teal = 0xFF0E7490.toInt(); val ink = 0xFF0F172A.toInt(); val muted = 0xFF475569.toInt()
+        fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+        fun label(text: String, size: Float, color: Int, bold: Boolean = false) = android.widget.TextView(this).apply {
+            this.text = text; textSize = size; setTextColor(color)
+            if (bold) typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
         val field = android.widget.EditText(this).apply {
             inputType = android.text.InputType.TYPE_CLASS_NUMBER
             filters = arrayOf(android.text.InputFilter.LengthFilter(6))
-            hint = "6-digit code"
-        }
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Pair with ${Branding.ASSISTANT}")
-            .setMessage("On the PC, open ${Branding.ASSISTANT} > My devices > Pair a new device. Scan its QR code with the camera, " +
-                "or enter the code here. You can also sign in with the PIN instead.\n\nPC address: $pc")
-            .setView(field)
-            .setPositiveButton("Pair") { _, _ ->
-                val code = field.text.toString().trim()
-                if (code.length == 6) redeem(pc, code = code)
+            hint = "000000"; textSize = 28f; gravity = android.view.Gravity.CENTER; letterSpacing = 0.3f
+            setTextColor(ink); setHintTextColor(0xFFCBD5E1.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat(); setColor(0xFFF1F5F9.toInt()); setStroke(dp(1), 0xFFCBD5E1.toInt())
             }
-            .setNegativeButton("Use the PIN", null)
-            // A phone stuck on an address that can't pair (e.g. the VPN name, where pairing is closed by design)
-            // had no way out from here (2026-12-03). Only offered while unpaired, so it never drops a pairing.
-            .setNeutralButton("Change address") { _, _ -> askForAddress() }
-            .show()
+            setPadding(dp(12), dp(14), dp(12), dp(14))
+            contentDescription = "6-digit pairing code"
+        }
+        fun button(text: String, filled: Boolean, onClick: () -> Unit) = android.widget.Button(this).apply {
+            this.text = text; isAllCaps = false; textSize = 15f; minHeight = dp(48)
+            setTextColor(if (filled) 0xFFFFFFFF.toInt() else teal)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                if (filled) setColor(teal) else { setColor(0x00000000); setStroke(dp(1), teal) }
+            }
+            setOnClickListener { onClick() }
+        }
+        var dialog: android.app.AlertDialog? = null
+        val column = android.widget.LinearLayout(this).apply {
+            orientation = android.widget.LinearLayout.VERTICAL
+            setPadding(dp(24), dp(24), dp(24), dp(16))
+            addView(label("Pair with ${Branding.ASSISTANT}", 22f, ink, bold = true))
+            addView(label("Connect this phone to your PC", 14f, muted).apply { setPadding(0, dp(2), 0, dp(14)) })
+            addView(label("1.  On the PC open ${Branding.ASSISTANT} > My devices > Pair a new device.", 15f, ink).apply { setPadding(0, 0, 0, dp(6)) })
+            addView(label("2.  Scan its QR code with the camera, or type the 6-digit code below.", 15f, ink).apply { setPadding(0, 0, 0, dp(14)) })
+            addView(field, android.widget.LinearLayout.LayoutParams(-1, -2))
+            addView(label("PC address: $pc", 12f, muted).apply { setPadding(0, dp(10), 0, dp(14)) })
+            addView(button("Pair", true) {
+                val code = field.text.toString().trim()
+                if (code.length == 6) { dialog?.dismiss(); redeem(pc, code = code) } else field.error = "Enter the 6 digits shown on your PC"
+            }, android.widget.LinearLayout.LayoutParams(-1, -2))
+            addView(android.widget.LinearLayout(this@MainActivity).apply {
+                orientation = android.widget.LinearLayout.HORIZONTAL
+                setPadding(0, dp(10), 0, 0)
+                // Use the PIN: sign in with the PIN in the window instead. Change address: a phone stuck on an address that can't
+                // pair (e.g. the VPN name, where pairing is closed by design) needs a way out; only offered while unpaired.
+                addView(button("Use the PIN", false) { dialog?.dismiss() }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+                addView(button("Change address", false) { dialog?.dismiss(); askForAddress() }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+            })
+        }
+        dialog = android.app.AlertDialog.Builder(this).setView(android.widget.ScrollView(this).apply { addView(column) }).create().also {
+            it.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xFFFFFFFF.toInt()) })
+            it.show()
+        }
     }
 
     /** Unpaired only: type the PC's address (the same check as Settings), save it and offer the code again. */

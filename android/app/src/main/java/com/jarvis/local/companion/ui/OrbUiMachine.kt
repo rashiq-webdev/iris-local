@@ -22,6 +22,7 @@ sealed interface UiEvent {
     data object Hide : UiEvent              // the user paused / dismissed the orb
     data object Show : UiEvent
     data object Back : UiEvent
+    data object Defer : UiEvent             // "Not now" on an approval: shrink to the orb, the question stays pending
 }
 
 /** Window flags as plain facts; the Android layer maps them to WindowManager flags. */
@@ -69,6 +70,7 @@ object OrbUiMachine {
                 UiState(UiMode.COLLAPSED)
             else -> s
         }
+        UiEvent.Defer -> if (s.mode == UiMode.APPROVAL) UiState(UiMode.COLLAPSED, false, UiMode.COLLAPSED) else s
         UiEvent.Hide, UiEvent.Show -> s
     }
 

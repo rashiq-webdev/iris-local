@@ -53,6 +53,14 @@ object Jarvis {
         LanClient.setVerified(false)
     }
 
+    /** The owner chose "Forget this PC": drops the key and everything learned about the PC; the typed address stays. */
+    @Synchronized
+    fun forgetPairedPc(context: Context) {
+        appContext = context.applicationContext
+        forgetPc(context)
+        clearWebCookies()
+    }
+
     private fun clearWebCookies() {
         // WebView has no origin-scoped deletion API that covers every cookie path and domain.
         val cookies = CookieManager.getInstance()
@@ -141,7 +149,7 @@ object Jarvis {
             (pc.isNotEmpty() && (url == pc || url.startsWith("$pc/") || url.startsWith("$pc?")))
     }
 
-    class Reply(val status: Int, val body: String, val lanRefused: Boolean = false, val bytes: ByteArray? = null)
+    class Reply(val status: Int, val body: String, val lanRefused: Boolean = false, val bytes: ByteArray? = null, val handledMs: Int? = null)
 
     internal class CallTarget(val pc: String, val key: String?, val lan: LanClient.Endpoint?)
 
@@ -247,6 +255,7 @@ object Jarvis {
                      followRedirects: Boolean = deviceKey == null, binary: Boolean = false,
                      pin: String? = null, connectMs: Int? = null): Reply {
         val connection = URL(url).openConnection() as HttpURLConnection
+        var reuse = false
         // An address with a pinned certificate (pairing at any address) is trusted by that certificate ONLY: the system
         // store is never consulted for it, so there is nothing to fall back to. `pin` is the one a pairing in progress
         // is bound to; otherwise it is the pin saved for this address.
@@ -295,14 +304,17 @@ object Jarvis {
                 out.toByteArray()
             } ?: ByteArray(0)
             val refused = lan != null && connection.getHeaderField("X-Jarvis-Lan-Refused") == "1"
+            val handled = connection.getHeaderField("X-Handled-Ms")?.toIntOrNull()  // how long the PC itself took (screen input)
+            reuse = true  // the answer was read to the end: leave the connection open for the next call (a tap needs no new handshake)
             // A picture is only kept as bytes when it worked; an error answer is JSON text either way.
-            return if (binary && status in 200..299) Reply(status, "", refused, raw)
-            else Reply(status, String(raw, Charsets.UTF_8), refused)
+            return if (binary && status in 200..299) Reply(status, "", refused, raw, handled)
+            else Reply(status, String(raw, Charsets.UTF_8), refused, null, handled)
         } catch (error: javax.net.ssl.SSLException) {
             if (pinned != null && lan == null && causedByPin(error)) throw PinMismatch(LanClient.authorityOf(url) ?: "this address")
             throw error
         } finally {
-            connection.disconnect()
+            // disconnect() closes the socket, so every call paid for a new connection; only do it when the call did not finish cleanly.
+            if (!reuse) connection.disconnect()
         }
     }
 }

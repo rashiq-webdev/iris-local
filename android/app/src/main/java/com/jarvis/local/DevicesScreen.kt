@@ -98,7 +98,7 @@ internal fun DevicesScreen(
                 System.currentTimeMillis() - at)
         } catch (_: Exception) { null }
     }
-    val addPc = onAddPc ?: { context.startActivity(android.content.Intent(context, SetupActivity::class.java)) }
+    val addPc = onAddPc ?: { SetupActivity.launch(context, SetupGuide.Step.CONNECT) }  // the pairing steps, not the setup status page
 
     Column(modifier.fillMaxSize().background(JColors.Ground)) {
         DevicesHeader()
@@ -112,8 +112,12 @@ internal fun DevicesScreen(
                     Column(Modifier.weight(1f)) {
                         Text("Devices", Modifier.semantics { heading() }, style = JType.HeadlineLg,
                             color = JColors.Text, maxLines = 1)
-                        Text(if (paired) "Paired with your PC" else "Not paired yet",
-                            style = JType.BodySm, color = JColors.TextMuted, maxLines = 1,
+                        Text(when {
+                            !paired -> "Not paired yet"
+                            route != null && !route.ok -> "Paired, but the PC is not reachable right now"
+                            else -> "Paired with your PC"
+                        },
+                            style = JType.BodySm, color = JColors.TextMuted, maxLines = 2,
                             overflow = TextOverflow.Ellipsis)
                     }
                     Spacer(Modifier.width(8.dp))
@@ -234,8 +238,8 @@ private fun PcRouteCard(route: RoutePlan.Status?, onTest: () -> Unit, onFiles: (
                 val (line, ok) = when {
                     route == null -> "Checking the connection…" to false
                     !route.ok -> route.label to false
-                    isHomeRoute(route) -> "Connected over home Wi-Fi (optional)" to true
-                    else -> "Connected over private link" to true
+                    isHomeRoute(route) -> "Last reached over home Wi-Fi (optional)" to true
+                    else -> "Last reached over private link" to true
                 }
                 Text(line, style = JType.BodySm, color = if (ok) JColors.CyanSoft else JColors.Amber)
             }

@@ -1,0 +1,5 @@
+node_modules/
+.playwright-mcp/
+*.jsonl
+run_asr.sh
+run_asr_norm.sh

@@ -22,15 +22,15 @@ internal class PhoneOverview(
         ),
     }
 
-    enum class Permission(val label: String, val settings: Settings) {
-        MICROPHONE("Microphone", Settings.APP),
-        NOTIFICATIONS("Show notifications", Settings.NOTIFICATIONS),
-        NOTIFICATION_LISTENER("Read phone notifications", Settings.NOTIFICATION_LISTENER),
-        PHONE_CONTROL("Accessibility access for phone control", Settings.ACCESSIBILITY),
-        MAKE_CALLS("Make calls", Settings.APP),
-        ANSWER_CALLS("Answer calls", Settings.APP),
-        PHONE_STATE("Read call status", Settings.APP),
-        OVERLAY("Display over other apps", Settings.OVERLAY),
+    enum class Permission(val label: String, val settings: Settings, val why: String) {
+        MICROPHONE("Microphone", Settings.APP, "Lets Iris hear you when you talk to it."),
+        NOTIFICATIONS("Show notifications", Settings.NOTIFICATIONS, "Lets Iris show approval prompts and alerts on this phone."),
+        NOTIFICATION_LISTENER("Read phone notifications", Settings.NOTIFICATION_LISTENER, "Lets Iris read this phone’s notifications so your PC can show them, only if you turn that on."),
+        PHONE_CONTROL("Accessibility access for phone control", Settings.ACCESSIBILITY, "Lets Iris tap, type and scroll on this phone, only when you ask. Android calls this accessibility access."),
+        MAKE_CALLS("Make calls", Settings.APP, "Lets Iris place a phone call when you ask it to."),
+        ANSWER_CALLS("Answer calls", Settings.APP, "Lets Iris answer a call when you tell it to."),
+        PHONE_STATE("Read call status", Settings.APP, "Lets Iris know when a call is ringing or in progress."),
+        OVERLAY("Display over other apps", Settings.OVERLAY, "Lets the floating shortcut appear above other apps."),
     }
 
     sealed interface Row {

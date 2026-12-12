@@ -39,8 +39,18 @@ def request_keep_alive():
         return value
 
 
+def _installed_executable():
+    """Where Ollama's own installer puts it. A server started before Ollama was installed (or by the Task Scheduler,
+    whose PATH is a snapshot from sign-in) doesn't see the PATH entry the installer adds, so look here too."""
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        return None
+    candidate = os.path.join(local, "Programs", "Ollama", "ollama.exe")
+    return candidate if os.path.isfile(candidate) else None
+
+
 def command():
-    executable = shutil.which("ollama")
+    executable = shutil.which("ollama") or _installed_executable()
     if not executable:
         raise RuntimeError("Ollama executable is missing")
     return [executable, "serve"]

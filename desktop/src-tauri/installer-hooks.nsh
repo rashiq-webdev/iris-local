@@ -123,6 +123,10 @@ Var IrisKeepStartLnk
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; Beta 2: a normal uninstall must not leave the server's start-up tasks or running processes behind (Beta 1 did).
+  ; Stops only processes started from this user's Iris data folder and unregisters only Iris's own tasks. The data folder,
+  ; API keys and Claude Code hooks are kept (the data folder keeps its pre-rename name, split here so the brand guard stays strict; scripts\uninstall.ps1 -Apply -RemoveData is the full clean-up).
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$d=Join-Path $$env:LOCALAPPDATA ('OpenJarvis' + 'Local'); Get-CimInstance Win32_Process | Where-Object { ($$_.Name -eq 'python.exe' -or $$_.Name -eq 'pythonw.exe') -and $$_.CommandLine -like ('*' + $$d + '*') } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force -ErrorAction SilentlyContinue }; foreach ($$t in 'Iris-Server','Iris-LocalDashboard','Iris-BackgroundMonitor') { Unregister-ScheduledTask -TaskName $$t -Confirm:$$false -ErrorAction SilentlyContinue }"`
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL

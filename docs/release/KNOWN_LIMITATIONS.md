@@ -25,7 +25,14 @@ State of 2026-12-07. Nothing is published. This list is the honest short version
 ## Platforms and hardware
 
 - Verified on one Windows 11 PC (8 GB RTX 4070 laptop) and one Android 16 phone. Windows 10, other GPUs, CPU-only PCs,
-  other phones and clean-machine installs are untested. English speech is verified; Tamil speech is not.
+  other phones are untested. English speech is verified; Tamil speech is not.
+- Clean-machine installs: the installer, set-up script, update, Ollama install, model download and a first answer were run on a hosted
+  Windows Server 2019 VM (2 vCPUs, 5.9 GB RAM, no GPU) on 2026-12-12 and pass for the Beta 2 candidate (`docs/testing/WINDOWS_SANDBOX_REPORT.md`).
+  That is not a real PC: the on-screen wizard, the offline Help Center display, a GPU and a microphone were not tested on a clean machine.
+- **CPU-only PCs are slow.** On that VM the first answer from the recommended small model (qwen3.5:4b) took about 5.6 minutes (cold start),
+  and installing Ollama plus the model took about 7 minutes with a fast link. Expect a long wait the first time on a PC without a graphics card.
+- Beta 1 as published has four install defects (model catalogs missing from the installer, so no model can be downloaded; uninstall leaves the
+  start-up task; slow Ollama download; unreliable server update). They are fixed in Beta 2 code, not in the published Beta 1 installer.
 - Privacy Mode needs a virtual display driver you install yourself; multi-monitor setups are not verified.
 - Remote desktop reaches about 30 fps on the tested phone; 60 fps is not claimed.
 

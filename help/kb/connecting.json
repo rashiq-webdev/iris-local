@@ -12,7 +12,7 @@
       "content": {
         "en": {
           "summary": "On the PC open My devices and choose Pair, then scan the QR code in the Android app, or type the PC's address and the six-digit code.",
-          "body": "Pairing is started on the PC only, never while {product} is paused. It gives you a six-digit code and a QR code that work once and last 5 minutes. The phone makes its own key in its secure storage and the PC pins it. A new device starts with the usual phone abilities and you choose the rest. You can pair at any address marked Pair here: yes in My devices, Phone addresses: your Tailscale address, or your home Wi-Fi address (turn on the local network route first). The easiest and safest way is the QR code: it carries the PC's address and its certificate fingerprint, so the phone knows it is talking to your own PC. If you type the address instead, the home Wi-Fi address uses the PC's own certificate, so the phone shows a check code to compare with the one the PC shows next to the six-digit code. Right after pairing the phone learns the PC's other addresses, so you can switch to the Tailscale or tunnel name later without pairing again. The Android app needs Android 8 or later.",
+          "body": "Pairing starts on your PC, never on the phone. The PC shows a QR code and a six-digit code. Each works once and lasts 5 minutes. The easiest way is to scan the QR code in the Android app: it also tells the phone it is talking to your own PC. If you type the code instead, the phone may show a check code. Compare it with the one on the PC and tap They match only if they are exactly the same. After pairing, you can choose what the phone is allowed to do from the PC. Your phone and PC must be able to reach each other, either over your private link or on the same home Wi-Fi once you switch that on at the PC. The Android app needs Android 8 or later.",
           "steps": [
             "On the PC open My devices and go to the Pair tab.",
             "Make sure the PC and phone can reach each other (see the network routes article).",
@@ -32,7 +32,7 @@
           ]
         }
       },
-      "keywords": ["add device", "android app", "check code", "connect phone", "fingerprint", "home wifi", "ip address", "lan address", "link phone", "pair", "pairing", "qr code", "six digit code"],
+      "keywords": ["add device", "add pc", "add computer", "android app", "check code", "connect computer", "connect pc", "connect phone", "fingerprint", "home wifi", "ip address", "lan address", "link phone", "pair", "pairing", "qr code", "six digit code"],
       "keywords_ta": ["இணை", "தொலைபேசி", "QR", "குறியீடு"],
       "related_questions": ["How do I connect my phone to my PC?", "How do I pair my phone?", "Where is the pairing code?"],
       "related": ["con.pairing-failed", "con.phone-cannot-connect", "con.network-routes", "con.device-permissions"],

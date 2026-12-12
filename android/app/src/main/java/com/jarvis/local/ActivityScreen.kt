@@ -454,6 +454,19 @@ private fun EmptyCard(message: String) {
     }
 }
 
+/** After 8 s of loading, say why it may be slow and offer Try again (an unreachable PC otherwise looks like an endless spinner). */
+@Composable
+private fun SlowLoadHint(onRetry: () -> Unit) {
+    var slow by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(8_000); slow = true }
+    if (slow) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Taking longer than usual. Your PC may be off or out of reach.", style = JType.BodyMd, color = JColors.Text)
+            SecondaryButton(text = "Try again", onClick = onRetry)
+        }
+    }
+}
+
 internal fun LazyListScope.shellLoadItem(
     state: ShellLoadState,
     empty: Boolean,
@@ -476,6 +489,7 @@ internal fun LazyListScope.shellLoadItem(
                     )
                     Text(loadingText, style = JType.BodyMd, color = JColors.TextMuted)
                 }
+                SlowLoadHint(onRetry)
             }
         }
         ShellLoadState.Failed -> item {

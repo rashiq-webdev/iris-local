@@ -120,6 +120,28 @@ class RouteTests(IsolatedState):
         listed = self.desk.get("/api/v1/chat/sessions", headers=self.auth).json()
         self.assertEqual((listed["enabled"], listed["sessions"][0]["id"], listed["sessions"][0]["count"]), (True, "aaaabbbb", 4))
 
+    def test_the_phone_web_search_needs_a_sign_in_a_query_and_searches_in_the_background(self):
+        self.assertEqual(self.desk.get("/api/v1/web/search?q=weather").status_code, 401)
+        self.assertEqual(self.desk.get("/api/v1/web/search", headers=self.auth).status_code, 400)
+        from jarvis_core import tools_misc
+        with mock.patch.object(tools_misc, "web_search", return_value={"results": "- A | https://a.example\n  text"}) as search:
+            reply = self.desk.get("/api/v1/web/search?q=best%20pizza", headers=self.auth)
+        self.assertEqual(reply.status_code, 200)
+        self.assertIn("a.example", reply.json()["results"])
+        search.assert_called_once_with("best pizza", 5)
+
+    def test_the_net_check_needs_a_sign_in_and_reports_the_pcs_internet_time(self):
+        self.assertEqual(self.desk.get("/api/v1/net/check").status_code, 401)
+        import jarvis_server.api_v1 as api
+        api._net_check.update(at=0.0, ms=None)
+        with mock.patch("socket.create_connection", side_effect=OSError("offline")):
+            offline = self.desk.get("/api/v1/net/check", headers=self.auth).json()
+        self.assertIsNone(offline["internet_ms"])
+        api._net_check.update(at=0.0, ms=None)
+        with mock.patch("socket.create_connection"):
+            online = self.desk.get("/api/v1/net/check", headers=self.auth).json()
+        self.assertIsInstance(online["internet_ms"], int)
+
     def test_reads_need_a_sign_in_and_unknown_chats_are_404(self):
         self.assertEqual(self.desk.get("/api/v1/chat/sessions").status_code, 401)
         self.assertEqual(self.desk.get("/api/v1/chat/sessions/aaaabbbb").status_code, 401)

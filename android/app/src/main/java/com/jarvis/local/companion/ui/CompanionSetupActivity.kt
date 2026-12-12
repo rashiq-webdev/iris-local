@@ -189,7 +189,7 @@ class CompanionSetupActivity : ComponentActivity() {
             )) Text("•  $line", style = JType.BodyMd, color = JColors.TextMuted)
         }
         Card {
-            Text("Android needs your permission first", style = JType.HeadlineMd, color = JColors.Text)
+            Text(if (permitted) "Android permission: allowed" else "Android needs your permission first", style = JType.HeadlineMd, color = JColors.Text)
             Text(
                 if (permitted) "\"Display over other apps\" is already allowed for ${Branding.ASSISTANT}."
                 else "Tapping Turn on opens Android's \"Display over other apps\" screen. Allow it for ${Branding.ASSISTANT}, then come back.",
@@ -201,7 +201,7 @@ class CompanionSetupActivity : ComponentActivity() {
     @Composable
     private fun Controls() {
         JCard(Modifier.fillMaxWidth(), padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)) {
-            InfoRow("Orb", when { !permitted -> "Hidden"; config.paused -> "Paused"; else -> "Showing" },
+            InfoRow("Orb", when { !permitted -> "Hidden"; config.paused -> "Hidden by you"; else -> "Showing" },
                 if (!permitted) JColors.Amber else if (config.paused) JColors.TextMuted else JColors.CyanSoft)
             InfoRow("Display over other apps", if (permitted) "Allowed" else "Off", if (permitted) JColors.Text else JColors.Amber)
             InfoRow("Companion updates", if (updatesOn) "On" else "Off", if (updatesOn) JColors.CyanSoft else JColors.TextMuted, divider = false)
@@ -210,7 +210,7 @@ class CompanionSetupActivity : ComponentActivity() {
             Text(
                 when {
                     !permitted -> "On, but Android's \"Display over other apps\" permission is off, so the orb is hidden."
-                    config.paused -> "On, but hidden. Show it again below."
+                    config.paused -> "The orb is hidden because \"Show the orb\" is off. Turn it on below to see it again."
                     else -> "On. The orb shows while ${Branding.ASSISTANT} is running."
                 },
                 style = JType.BodyMd, color = if (permitted) JColors.TextMuted else JColors.Amber,

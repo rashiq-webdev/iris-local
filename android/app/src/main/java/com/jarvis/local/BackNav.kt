@@ -1,7 +1,7 @@
 package com.jarvis.local
 
 /** The full-screen layers AppShellActivity can stack over the tabs, bottom to top (the order they are drawn in). */
-internal enum class BackLayer { IrisLive, PcLive, PcMic, PcSound, PcCam, PcTalk, ClaudeCodex, PcSenses, PcFiles, PcTools, Privacy, Help }
+internal enum class BackLayer { IrisLive, PcLive, PcMic, PcSound, PcCam, PcTalk, ClaudeCodex, PcSenses, PcFiles, PcTools, Privacy, History, Help }
 
 /** What the system Back button does when no screen handles it itself. */
 internal sealed interface BackAction {

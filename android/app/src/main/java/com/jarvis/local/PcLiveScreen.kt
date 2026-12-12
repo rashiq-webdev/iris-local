@@ -49,7 +49,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -96,7 +98,12 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
     @Volatile private var fps = 0
     @Volatile private var convertMs = 0L
 
-    fun restart() = start(lastQuality, video, monitor)
+    fun restart() { reconnects = 0; start(lastQuality, video, monitor) }
+
+    /** Automatic reconnects since the last good frame: a dropped connection (network change, brief Wi-Fi/VPN loss, PC send
+     *  timeout) after the view was working comes back by itself, up to [MAX_RECONNECTS] times, before it says it ended. */
+    private var reconnects = 0
+    private val MAX_RECONNECTS = 3
 
     fun start(quality: String, useVideo: Boolean = false, monitorIndex: Int = 0) {
         stop()
@@ -121,7 +128,7 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
                     // Decode on this network thread; hand only the result to the main thread.
                     val ok = try { paint(bytes.toByteArray()) } catch (_: Exception) { false }
                     if (!ok) { webSocket.send("full") } else webSocket.send("ack")
-                    main.post { if (generation == mine) { frames++; onChange() } }
+                    main.post { if (generation == mine) { frames++; reconnects = 0; onChange() } }
                 }
 
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -141,6 +148,15 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
 
     private fun finish(mine: Int, code: Int, reason: String) = main.post {
         if (generation != mine) return@post
+        val final = code == 4000 || code == 4401 || code == 4403 || code == 401 || code == 403 || code == 4010
+        if (!final && (frames > 0 || reconnects > 0) && reconnects < MAX_RECONNECTS) {
+            reconnects++
+            info = "Reconnecting… ($reconnects of $MAX_RECONNECTS)"
+            onChange()
+            val again = generation
+            main.postDelayed({ if (generation == again && ended == null) start(lastQuality, video, monitor) }, 1_500L * reconnects)
+            return@post
+        }
         // No video from the PC (older PC, 4010, never got a frame): use pictures instead.
         if (video && (code == 4010 || (frames == 0 && code != 4000 && code != 4401 && code != 4403))) { fallBack("The PC can't send video; showing pictures."); return@post }
         ended = when {
@@ -301,7 +317,7 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
         val decoded = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return
         spare = bitmap
         bitmap = decoded
-        frames++
+        frames++; reconnects = 0
         val now = android.os.SystemClock.elapsedRealtime()
         convertMs = now - began
         fpsCount++
@@ -335,6 +351,18 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var note by remember { mutableStateOf<String?>(null) }
+    // Which side is slow: re-checked every 8 seconds while the view is open (phone internet, PC internet, phone-to-PC).
+    var netText by remember { mutableStateOf<String?>(null) }
+    // Where the finger just tapped: a ring drawn at once, so a tap feels answered before the PC's screen has changed.
+    var tapMark by remember { mutableStateOf<Pair<androidx.compose.ui.geometry.Offset, Long>?>(null) }
+    androidx.compose.runtime.LaunchedEffect(tapMark) { if (tapMark != null) { kotlinx.coroutines.delay(450); tapMark = null } }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val reading = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { LiveNetCheck.measure(context) }
+            netText = LiveNetCheck.verdict(reading)
+            kotlinx.coroutines.delay(8_000)
+        }
+    }
     var control by rememberSaveable { mutableStateOf(false) }
     var trackpad by rememberSaveable { mutableStateOf(false) }
     var drag by remember { mutableStateOf(false) }
@@ -343,6 +371,12 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var typed by remember { mutableStateOf("") }
     var zoom by rememberSaveable { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    var viewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }  // the picture area, for keeping the zoomed picture inside it
+    fun keepInside(p: androidx.compose.ui.geometry.Offset, z: Float): androidx.compose.ui.geometry.Offset {
+        val b = stream.bitmap ?: return p
+        val (x, y) = PcPan.clamp(p.x, p.y, viewSize.width.toFloat(), viewSize.height.toFloat(), b.width, b.height, z)
+        return androidx.compose.ui.geometry.Offset(x, y)
+    }
     var full by rememberSaveable { mutableStateOf(false) }
     var panelDp by rememberSaveable { mutableStateOf(300f) }  // width of the full-screen control column; drag the divider to change it
     var privacy by remember { mutableStateOf<Pair<Boolean, Boolean>?>(null) }  // (supported, on)
@@ -414,7 +448,11 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Box(boxModifier.padding(horizontal = 4.dp), contentAlignment = Alignment.Center) {
             val bitmap = stream.bitmap
             if (bitmap != null && stream.ended == null) {
-                androidx.compose.foundation.Canvas(Modifier.fillMaxSize().pointerInput(control, trackpad, drag) {
+                androidx.compose.foundation.Canvas(Modifier.fillMaxSize()
+                    // Without this the zoomed picture was drawn over the tool rows above and below it, and a tap on what looked like the PC
+                    // screen hit a tool button instead.
+                    .clipToBounds().onSizeChanged { viewSize = it; pan = keepInside(pan, zoom) }
+                    .pointerInput(control, trackpad, drag) {
                     // Where the picture is drawn now (fit, then zoom and pan), so a touch lands on the right PC pixel.
                     fun at(o: androidx.compose.ui.geometry.Offset): Pair<Double, Double>? {
                         val b = stream.bitmap ?: return null
@@ -425,33 +463,55 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                         return if (fx < 0f || fx > 1f || fy < 0f || fy > 1f) null else fx.toDouble() to fy.toDouble()
                     }
                     if (control && !trackpad) {
+                        // No onDoubleTap: with it, Compose holds every tap back (about 0.3 s) to see whether a second one follows. Each tap is
+                        // sent at once; two quick taps are two clicks, which Windows itself counts as a double-click.
                         detectTapGestures(
-                            onTap = { o -> at(o)?.let { if (drag) play("action" to "move", "x" to it.first, "y" to it.second) else play("action" to "click", "x" to it.first, "y" to it.second) } },
-                            onDoubleTap = { o -> at(o)?.let { play("action" to "double", "x" to it.first, "y" to it.second) } },
+                            onTap = { o -> tapMark = o to android.os.SystemClock.elapsedRealtime(); at(o)?.let { if (drag) play("action" to "move", "x" to it.first, "y" to it.second) else play("action" to "click", "x" to it.first, "y" to it.second) } },
                             onLongPress = { o -> at(o)?.let { play("action" to "right", "x" to it.first, "y" to it.second) } },
                         )
                     }
-                }.pointerInput(control) {
-                    // Two fingers always zoom and pan (in every mode, around the pinch point); one finger pans only
-                    // when Control is off. Consuming here also cancels the tap gestures underneath.
+                }.pointerInput(control, trackpad, drag) {
+                    // Two fingers always zoom and pan (in every mode, around the pinch point). One finger, in every mode except Drag:
+                    // zoomed in, it pans the picture (sideways and up/down); at normal size with Control on, an up/down slide scrolls the PC.
+                    // Nothing is taken until the finger has moved past the touch slop, so a plain tap still clicks.
+                    val slop = viewConfiguration.touchSlop
                     awaitEachGesture {
                         awaitFirstDown(requireUnconsumed = false)
+                        var travelled = androidx.compose.ui.geometry.Offset.Zero
+                        var moved = false
+                        var lastScroll = 0L
                         do {
                             val event = awaitPointerEvent()
                             val pressed = event.changes.count { it.pressed }
-                            if (pressed >= 2 || (!control && zoom > 1f && pressed == 1)) {
-                                val z = if (pressed >= 2) event.calculateZoom() else 1f
+                            if (pressed >= 2) {
+                                moved = true
+                                val z = event.calculateZoom()
                                 val panChange = event.calculatePan()
                                 val centroid = event.calculateCentroid(useCurrent = false)
                                 val centre = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                                 val newZoom = (zoom * z).coerceIn(1f, 5f)
                                 val ratio = newZoom / zoom
-                                if (centroid.isSpecified) {
-                                    pan = (centroid - centre) - ((centroid - centre) - pan) * ratio + panChange
-                                } else pan += panChange
+                                val next = if (centroid.isSpecified) (centroid - centre) - ((centroid - centre) - pan) * ratio + panChange else pan + panChange
                                 zoom = newZoom
-                                if (zoom == 1f) pan = androidx.compose.ui.geometry.Offset.Zero
+                                pan = if (zoom == 1f) androidx.compose.ui.geometry.Offset.Zero else keepInside(next, zoom)
                                 event.changes.forEach { it.consume() }
+                            } else if (pressed == 1 && !drag) {
+                                val delta = event.calculatePan()
+                                travelled += delta
+                                if (!moved && travelled.getDistance() > slop) moved = true
+                                if (moved) {
+                                    if (zoom > 1f) {
+                                        pan = keepInside(pan + delta, zoom)
+                                        event.changes.forEach { it.consume() }
+                                    } else if (control) {
+                                        val now = android.os.SystemClock.uptimeMillis()
+                                        if (now - lastScroll > 60 && delta.y != 0f) {
+                                            lastScroll = now
+                                            play("action" to "scroll", "amount" to (-delta.y / 4f).toInt().coerceIn(-15, 15))
+                                        }
+                                        event.changes.forEach { it.consume() }
+                                    }
+                                }
                             }
                         } while (event.changes.any { it.pressed })
                     }
@@ -461,6 +521,9 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     val w = bitmap.width * fit * zoom; val h = bitmap.height * fit * zoom
                     val left = size.width / 2f + pan.x - w / 2f; val top = size.height / 2f + pan.y - h / 2f
                     drawIntoCanvas { it.nativeCanvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + w, top + h), null) }
+                    tapMark?.let { (point, _) ->
+                        drawCircle(androidx.compose.ui.graphics.Color(0xFF22D3EE), radius = 26.dp.toPx(), center = point, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3.dp.toPx()))
+                    }
                 }
             } else if (stream.ended != null) {
                 Text(stream.ended!!, style = JType.BodyMd, color = JColors.TextMuted, modifier = Modifier.padding(24.dp))
@@ -472,8 +535,8 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             TextButton({ control = !control }) { Text(if (control) "Control: on" else "Control: off", color = if (control) JColors.Cyan else JColors.TextMuted) }
             if (control) TextButton({ trackpad = !trackpad }) { Text(if (trackpad) "Mode: Trackpad" else "Mode: Touch", color = JColors.Text) }
             TextButton({ showKeys = !showKeys }) { Text("Keyboard", color = if (showKeys) JColors.Cyan else JColors.Text) }
-            TextButton({ zoom = (zoom * 1.5f).coerceAtMost(5f) }) { Text("+", color = JColors.Text) }
-            TextButton({ zoom = (zoom / 1.5f).coerceAtLeast(1f); if (zoom == 1f) pan = androidx.compose.ui.geometry.Offset.Zero }) { Text("\u2212", color = JColors.Text) }
+            TextButton({ zoom = (zoom * 1.5f).coerceAtMost(5f); pan = keepInside(pan, zoom) }) { Text("+", color = JColors.Text) }
+            TextButton({ zoom = (zoom / 1.5f).coerceAtLeast(1f); pan = if (zoom == 1f) androidx.compose.ui.geometry.Offset.Zero else keepInside(pan, zoom) }) { Text("\u2212", color = JColors.Text) }
             TextButton({ zoom = 1f; pan = androidx.compose.ui.geometry.Offset.Zero }) { Text("Fit", color = JColors.Text) }
             TextButton({ full = !full }) { Text(if (full) "Exit full screen" else "Full screen", color = JColors.Text) }
             privacy?.let { (supported, on) ->
@@ -590,6 +653,7 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
         Column(Modifier.width(panelDp.coerceAtMost(maxPanel).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             Text(stream.ended ?: note ?: stream.info, style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.padding(horizontal = 16.dp))
+            netText?.let { Text(it, style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.padding(horizontal = 16.dp)) }
             topBar(true)
             bottomBar(true)
         }
@@ -598,6 +662,7 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
             Text("PC live screen", style = JType.HeadlineXl, color = JColors.Text, modifier = Modifier.semantics { heading() })
             Text(stream.ended ?: note ?: stream.info, style = JType.BodyMd, color = JColors.TextMuted)
+            netText?.let { Text(it, style = JType.BodySm, color = JColors.TextMuted) }
         }
         topBar(false)
         pictureBox(Modifier.weight(1f).fillMaxWidth())
@@ -618,9 +683,12 @@ internal object PcInput {
     /** Returns null when it worked, else one sentence for the owner. Call off the main thread. */
     fun send(context: Context, body: JSONObject): String? {
         val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired with a PC."
+        val began = android.os.SystemClock.elapsedRealtime()
         val reply = try {
             Jarvis.call("/screen/input", "POST", body.toString().toByteArray(Charsets.UTF_8), deviceKey = key, timeoutMs = 15_000)
         } catch (_: java.io.IOException) { return "Couldn't reach your PC." }
+        // Round trip of one gesture (action name and milliseconds only), so a slow tap can be told apart from a slow stream.
+        android.util.Log.i("PcInput", "${body.optString("action")} ${android.os.SystemClock.elapsedRealtime() - began} ms (PC ${reply.handledMs ?: -1} ms) status=${reply.status}")
         if (reply.status in 200..299) return null
         val error = try { JSONObject(reply.body).optString("error") } catch (_: Exception) { "" }
         return when {
@@ -641,6 +709,17 @@ internal object PcInput {
     }
 }
 
+
+/** Keeps a zoomed picture covering the view: it can be panned to its edges and no further. */
+internal object PcPan {
+    fun clamp(panX: Float, panY: Float, viewW: Float, viewH: Float, frameW: Int, frameH: Int, zoom: Float): Pair<Float, Float> {
+        if (viewW <= 0f || viewH <= 0f || frameW <= 0 || frameH <= 0 || zoom <= 1f) return 0f to 0f
+        val fit = minOf(viewW / frameW, viewH / frameH)
+        val maxX = maxOf(0f, (frameW * fit * zoom - viewW) / 2f)
+        val maxY = maxOf(0f, (frameH * fit * zoom - viewH) / 2f)
+        return panX.coerceIn(-maxX, maxX) to panY.coerceIn(-maxY, maxY)
+    }
+}
 
 /** A row of tool buttons: one scrolling line on the phone's portrait screen, wrapping lines in the full-screen side panel. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)

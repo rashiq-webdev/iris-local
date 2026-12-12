@@ -101,13 +101,28 @@ class AppShellActivity : ComponentActivity() {
     }
 
     /** "Retry now": re-learn the route (connect-info, home Wi-Fi probe, discovery) and refresh both lines. */
+    /** Works with or without the PC: end every live stream from this phone first, then pause the PC's listening. */
+    private fun stopIris() {
+        PcSenses.stopAll()
+        if ((home as? HomeState.Ready) != null) post("/api/v1/control", JSONObject().put("action", "pause"))
+        toast("Stopped. Iris is not listening or watching until you start it again.")
+    }
+
     private fun retryRoute() {
         SelfHeal.request(this, "retry now", force = true)
         refreshStatus()
-        handler.postDelayed({ route = readRoute() }, 4_000)
+        android.widget.Toast.makeText(this, "Checking the connection to your PC…", android.widget.Toast.LENGTH_SHORT).show()
+        handler.postDelayed({
+            route = readRoute()
+            val r = route
+            val msg = if (r == null) "Could not check the connection."
+                else if (r.ok) "Connected: ${r.label}." else "Still can't reach your PC. ${r.detail}"
+            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+        }, 4_000)
         handler.postDelayed({ route = readRoute() }, 12_000)
     }
     private var ai by mutableStateOf(AiState())
+    private var micHelp by mutableStateOf(false)  // the microphone is off: a dialog (not a toast) so it cannot be missed
     private var devices by mutableStateOf(DevicesState(emptyList(), emptyList()))
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
     private lateinit var overview: androidx.compose.runtime.MutableState<PhoneOverview>
@@ -151,6 +166,7 @@ class AppShellActivity : ComponentActivity() {
             var tab by rememberSaveable { mutableStateOf(startTab()) }
             var activityOpen by rememberSaveable { mutableStateOf(wantedTab() == "activity") }
             var privacyOpen by rememberSaveable { mutableStateOf(false) }
+            var historyOpen by rememberSaveable { mutableStateOf(false) }
             var pcToolsOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_tools") }
             var pcFilesOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_files") }
             var pcLiveOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_live") }
@@ -176,7 +192,7 @@ class AppShellActivity : ComponentActivity() {
                 BackLayer.PcCam.takeIf { pcCamOpen }, BackLayer.PcTalk.takeIf { pcTalkOpen },
                 BackLayer.ClaudeCodex.takeIf { claudeCodexOpen }, BackLayer.PcSenses.takeIf { pcSensesOpen },
                 BackLayer.PcFiles.takeIf { pcFilesOpen }, BackLayer.PcTools.takeIf { pcToolsOpen },
-                BackLayer.Privacy.takeIf { privacyOpen }, BackLayer.Help.takeIf { helpOpen },
+                BackLayer.Privacy.takeIf { privacyOpen }, BackLayer.History.takeIf { historyOpen }, BackLayer.Help.takeIf { helpOpen },
             )
             androidx.activity.compose.BackHandler(enabled = tab != Tab.Home || activityOpen) {
                 when (BackNav.decide(emptySet(), activityOpen, tab == Tab.Home)) {
@@ -199,6 +215,7 @@ class AppShellActivity : ComponentActivity() {
                     BackLayer.PcFiles -> pcFilesOpen = false
                     BackLayer.PcTools -> pcToolsOpen = false
                     BackLayer.Privacy -> privacyOpen = false
+                    BackLayer.History -> historyOpen = false
                     BackLayer.Help -> helpOpen = false
                 }
             }
@@ -229,13 +246,20 @@ class AppShellActivity : ComponentActivity() {
                     // The Stitch bottom bar: the canvas colour under a hairline, cyan for the open tab (2026-12-01).
                     Column {
                         HorizontalDivider(color = JColors.Line)
+                        // The bar has a fixed height, so cap its text scale (1.15x) to stop labels breaking mid-word.
+                        val barDensity = androidx.compose.ui.platform.LocalDensity.current
+                        androidx.compose.runtime.CompositionLocalProvider(
+                            androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(
+                                barDensity.density, minOf(barDensity.fontScale, 1.15f)),
+                        ) {
                         NavigationBar(containerColor = JColors.Ground, tonalElevation = 0.dp) {
                             Tab.entries.forEach { item ->
                                 NavigationBarItem(
                                     selected = tab == item,
                                     onClick = { tab = item; activityOpen = false },
                                     icon = { Icon(item.icon, contentDescription = null) },
-                                    label = { Text(item.name, style = JType.Label) },
+                                    label = { Text(item.name, style = JType.Label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip) },
+                                    alwaysShowLabel = true,
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = JColors.Cyan, selectedTextColor = JColors.Cyan,
                                         indicatorColor = JColors.CyanTint,
@@ -243,6 +267,7 @@ class AppShellActivity : ComponentActivity() {
                                     ),
                                 )
                             }
+                        }
                         }
                     } }
                 }) { padding ->
@@ -252,17 +277,22 @@ class AppShellActivity : ComponentActivity() {
                             Tab.Home -> HomeScreen(
                                 state = home, onTalk = ::talk,
                                 onAsk = { tab = Tab.Ask },
-                                onConnect = { tab = Tab.Devices },
+                                onConnect = {
+                                    // Not paired yet: go straight to the pairing steps. Paired: Devices shows the connection.
+                                    if (Jarvis.deviceKey(this@AppShellActivity) == null) SetupActivity.launch(this@AppShellActivity, SetupGuide.Step.CONNECT)
+                                    else tab = Tab.Devices
+                                },
                                 onLive = { irisLiveOpen = true },
                                 onPcScreen = { pcLiveOpen = true },
                                 onSetPaused = { post("/api/v1/control", JSONObject().put("action", if (it) "pause" else "resume")) },
+                                onStopAll = ::stopIris,
                                 onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
                                 onRefresh = ::refreshStatus,
                                 modifier = modifier,
                                 route = route,
                                 onRetryRoute = ::retryRoute,
                             )
-                            Tab.Ask -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, pcOffline = home.pcOffline,
+                            Tab.Ask -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, onHistory = { historyOpen = true }, pcOffline = home.pcOffline,
                                 onOpenHub = { tab = Tab.AI })
                             Tab.AI -> AiHubContent(hubHost, onBack = null, modifier = modifier)
                             Tab.Devices -> DevicesScreen(
@@ -276,7 +306,7 @@ class AppShellActivity : ComponentActivity() {
                                 pcLocked = status?.optBoolean("locked") == true,
                                 unlockReady = status?.optBoolean("unlock_ready") == true,
                                 onUnlock = ::unlockPc,
-                                onRetry = ::refreshStatus,
+                                onRetry = ::retryRoute,
                                 modifier = modifier,
                                 onLockScreen = { startActivity(Intent(this@AppShellActivity, LockControlActivity::class.java)) },
                                 onClaudeCodex = { claudeCodexOpen = true },
@@ -290,6 +320,9 @@ class AppShellActivity : ComponentActivity() {
                                 modifier = modifier,
                                 sender = ::sendToSession,
                             ) else SettingsScreen(
+                                onOpenPrivacy = { privacyOpen = true },
+                                onOpenHistory = { historyOpen = true },
+                                onStopIris = ::stopIris,
                                 onOpenActivity = { activityOpen = true },
                                 onOpenHelp = { helpOpen = true },
                                 overview = overview.value,
@@ -381,7 +414,32 @@ class AppShellActivity : ComponentActivity() {
                         modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
                     )
                 }
-                if (privacyOpen) { androidx.activity.compose.BackHandler { privacyOpen = false }; PrivacyScreen(onBack = { privacyOpen = false }, modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding()) }
+                if (micHelp) androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { micHelp = false },
+                    title = { Text("Microphone is off") },
+                    text = { Text("Voice can't hear you because the microphone is turned off for ${Branding.ASSISTANT}. Turn it on in Android settings > Permissions > Microphone.") },
+                    confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                        micHelp = false
+                        startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
+                    }) { Text("Open settings") } },
+                    dismissButton = { androidx.compose.material3.TextButton(onClick = { micHelp = false }) { Text("Not now") } },
+                )
+                if (historyOpen) ChatHistoryScreen(
+                    onBack = { historyOpen = false },
+                    load = { path, done -> request(path, timeoutMs = 8_000) { reply -> done(reply.json()) } },
+                    modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
+                )
+                if (privacyOpen) { androidx.activity.compose.BackHandler { privacyOpen = false }; PrivacyScreen(onBack = { privacyOpen = false }, modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
+                    hasConversation = ai.messages.isNotEmpty(),
+                    onClearConversation = { ai = AiState(); toast("Conversation cleared.") },
+                    paired = Jarvis.deviceKey(this@AppShellActivity) != null,
+                    onForgetPc = {
+                        Jarvis.forgetPairedPc(this@AppShellActivity)
+                        overview.value = readOverview()  // Settings must stop saying "Paired"
+                        privacyOpen = false
+                        toast("This phone no longer remembers your PC.")
+                        refreshStatus()
+                    }) }
                 if (helpOpen) com.jarvis.local.help.HelpSheet(onPrivacy = { helpOpen = false; privacyOpen = true }, tab = if (tab == Tab.Settings && activityOpen) "activity" else tab.helpKey(), onDismiss = { helpOpen = false }, onNavigate = { target ->
                     helpOpen = false
                     // Only a target the Help registry resolved (a tab, screen or classic tab). A tab opens in place.
@@ -419,6 +477,11 @@ class AppShellActivity : ComponentActivity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 2) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) talk()
+            else micHelp = true
+            return
+        }
         if (requestCode == 1 && intent.action == Intent.ACTION_MAIN) startPairedListener()
     }
 
@@ -623,9 +686,11 @@ class AppShellActivity : ComponentActivity() {
 
     private fun talk() {
         if (!hasPermission(Manifest.permission.RECORD_AUDIO)) {
-            toast("Allow microphone access in Settings")
+            // Ask now (a real Android prompt); onRequestPermissionsResult explains if it stays off.
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 2)
             return
         }
+        if (home.pcOffline) toast("Can't reach your PC right now, so Iris may not be able to answer.")
         ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction("talk"))
     }
 

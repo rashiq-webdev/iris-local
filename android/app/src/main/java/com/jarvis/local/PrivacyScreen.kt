@@ -18,13 +18,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.Computer
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.NetworkCheck
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.VerifiedUser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -54,8 +60,25 @@ internal fun PrivacyScreen(
     modifier: Modifier = Modifier,
     pcName: String? = null,
     onTestLink: (() -> Unit)? = null,
+    hasConversation: Boolean = false,
+    onClearConversation: (() -> Unit)? = null,
+    paired: Boolean = false,
+    onForgetPc: (() -> Unit)? = null,
 ) {
     val pc = pcName?.takeIf { it.isNotBlank() } ?: "your computer"
+    var confirmForget by rememberSaveable { mutableStateOf(false) }
+    if (confirmForget && onForgetPc != null) {
+        AlertDialog(
+            onDismissRequest = { confirmForget = false },
+            title = { Text("Forget this PC?") },
+            text = {
+                Text("This phone will delete its pairing key and the saved connection details for $pc, and stop working with it until you pair again. " +
+                    "${pc.replaceFirstChar { it.uppercase() }} will still list this phone: to remove it there, open ${Branding.DESKTOP_APP} > My devices.")
+            },
+            confirmButton = { TextButton(onClick = { confirmForget = false; onForgetPc() }) { Text("Forget this PC") } },
+            dismissButton = { TextButton(onClick = { confirmForget = false }) { Text("Keep it") } },
+        )
+    }
     Column(modifier.fillMaxSize().background(JColors.Ground)) {
         IrisHeader(onBack = onBack)
         Column(
@@ -69,7 +92,7 @@ internal fun PrivacyScreen(
                 Fact(Icons.Outlined.Computer, "Models run on your PC", "$pc runs your prompts and files; this phone sends requests to it.")
                 Fact(Icons.Outlined.VerifiedUser, "Approval before action", "${Branding.ASSISTANT} asks before risky actions.")
                 Fact(Icons.Outlined.Hub, "How your phone connects",
-                    "Private link over Tailscale, WireGuard, or a private network; home Wi-Fi is optional, off by default and private networks only.")
+                    "Private link over Tailscale, WireGuard, or a private network. Home Wi-Fi is optional: it works only after you switch it on at the PC, and only on private networks.")
                 Fact(Icons.Outlined.Folder, "Your data folder", "It is on your PC, not on this phone.")
                 Row(
                     Modifier.fillMaxWidth().background(JColors.CardHigh, RoundedCornerShape(6.dp)).padding(horizontal = 12.dp, vertical = 8.dp),
@@ -78,6 +101,23 @@ internal fun PrivacyScreen(
                     Icon(Icons.Outlined.Science, contentDescription = null, tint = JColors.Violet, modifier = Modifier.size(20.dp))
                     Spacer(Modifier.width(12.dp))
                     Text("Hey ${Branding.ASSISTANT} is experimental", style = JType.Section.copy(fontSize = 12.sp, letterSpacing = 0.sp), color = JColors.TextMuted)
+                }
+            }
+            JCard {
+                Text("Your data", style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
+                Fact(Icons.Outlined.PhoneAndroid, "On this phone",
+                    "The key that pairs it with $pc (in Android's secure storage), $pc's address and your settings. " +
+                        "Your Ask conversation is not saved on the phone.")
+                Fact(Icons.Outlined.Computer, "On your PC", "Your prompts, your files and the record of what ${Branding.ASSISTANT} did stay in the data folder on the PC.")
+                Fact(Icons.Outlined.Cloud, "Cloud AI",
+                    "Used only if you set up a cloud model. When the PC can't be reached, the phone offers it for text you share to ${Branding.ASSISTANT}, and asks first.")
+                if (onClearConversation != null && hasConversation) {
+                    SecondaryButton("Clear this conversation", onClearConversation, Modifier.fillMaxWidth(),
+                        icon = { Icon(Icons.Outlined.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp)) })
+                }
+                if (onForgetPc != null && paired) {
+                    SecondaryButton("Forget this PC", { confirmForget = true }, Modifier.fillMaxWidth(),
+                        icon = { Icon(Icons.Outlined.LinkOff, contentDescription = null, modifier = Modifier.size(18.dp)) })
                 }
             }
             Text("Troubleshooting", style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })

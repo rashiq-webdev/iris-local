@@ -39,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,8 +68,10 @@ internal fun AiScreen(
     modifier: Modifier = Modifier,
     pcOffline: Boolean = false,
     onOpenHub: (() -> Unit)? = null,
+    onHistory: (() -> Unit)? = null,
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
+    var notSent by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(state.messages) {
@@ -109,9 +112,11 @@ internal fun AiScreen(
             }
         }
 
+        if (!pcOffline && notSent) notSent = false
         if (pcOffline) {
             Text(
-                "PC offline. You can keep writing while ${Branding.ASSISTANT} reconnects.",
+                if (notSent) "Not sent. ${Branding.ASSISTANT} can't reach your PC. Your message is still in the box: tap Send again once the PC is connected."
+                else "Can't reach your PC, so ${Branding.ASSISTANT} can't answer yet. You can write now; Send needs the PC.",
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 style = JType.BodySm,
@@ -128,7 +133,13 @@ internal fun AiScreen(
             if (state.messages.isEmpty()) {
                 item {
                     Box(Modifier.fillParentMaxHeight(), contentAlignment = Alignment.Center) {
-                        Text("No messages yet", style = JType.BodyMd, color = JColors.TextMuted)
+                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("No messages yet. Try one of these:", style = JType.BodyMd, color = JColors.TextMuted)
+                            for (example in listOf("What can you do?", "Remind me in 30 minutes to stand up", "What is on my PC screen right now?")) {
+                                SecondaryButton(example, { draft = example })
+                            }
+                            if (onHistory != null) SecondaryButton("Chat history", onHistory)
+                        }
                     }
                 }
             }
@@ -169,12 +180,16 @@ internal fun AiScreen(
             draft = draft,
             onDraftChange = { draft = it },
             sending = state.sending,
-            canSend = !pcOffline && !state.sending && draft.isNotBlank(),
+            canSend = !state.sending && draft.isNotBlank(),
             onTalk = onTalk,
             onSend = {
-                val text = draft.trim()
-                draft = ""
-                onSend(text)
+                if (pcOffline) {
+                    notSent = true  // keep the draft; say why nothing was sent
+                } else {
+                    val text = draft.trim()
+                    draft = ""
+                    onSend(text)
+                }
             },
         )
     }

@@ -35,6 +35,9 @@ param(
     [switch]$DownloadPython
 )
 $ErrorActionPreference = 'Stop'
+# Windows PowerShell 5.1 draws a progress bar for Invoke-WebRequest and slows large downloads about 7x
+# (measured: 37 MB vs 244 MB in 30 s on the 1.95 GB Ollama installer). Turn it off for this script.
+$ProgressPreference = 'SilentlyContinue'
 if ($GpuSpeech -and -not $Speech) { throw '-GpuSpeech adds to the voice step: use it together with -Speech.' }
 if ($GpuSpeech -and -not (Test-Path (Join-Path $env:SystemRoot 'System32\nvidia-smi.exe'))) {
     throw 'No NVIDIA driver on this PC (nvidia-smi.exe is missing), so the GPU voice libraries would not be used.'
@@ -173,7 +176,10 @@ if ($Ollama) {
             -Path $setup -Publisher 'Ollama Inc.'
         if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $setup -Force; throw "Ollama's installer was not run: $check" }
         Step "Installing Ollama ($check)"
-        $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -Wait -PassThru
+        # Not -Wait: Ollama's installer starts the Ollama tray app and server when it finishes, and -Wait also waits for those
+        # children, which never exit (the set-up step hung for 25+ minutes on a clean VM). Wait for the installer process only.
+        $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru
+        if (-not $process.WaitForExit(900000)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue; throw "Ollama's installer did not finish within 15 minutes." }
         Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue
         if ($process.ExitCode -ne 0) { throw "Ollama's installer stopped (exit $($process.ExitCode))." }
     }
@@ -185,17 +191,32 @@ $next = "$server.new"
 $old = "$server.old"
 if (Test-Path -LiteralPath $next) { Remove-Item -LiteralPath $next -Recurse -Force }
 Copy-Item -LiteralPath $Source -Destination $next -Recurse
-$mainPath = (Join-Path $server 'voice_call_server.py').ToLowerInvariant()
-Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
-    Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($mainPath) } |
-    ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+# Stop every Iris server process that runs from the server folder (the server and its helpers), then WAIT until they have exited:
+# Stop-Process returns before Windows releases the files, and moving the folder straight away failed with "in use" (found by the
+# Beta 2 update test on a clean VM, which also left the stopped server down).
+$serverKey = $server.ToLowerInvariant()
+$stopped = @(Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" |
+    Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($serverKey) })
+$stopped | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+if ($stopped.Count) { Wait-Process -Id ($stopped | ForEach-Object { $_.ProcessId }) -Timeout 30 -ErrorAction SilentlyContinue }
+function Restart-OldServer { if ($stopped.Count -and -not $NoTask -and -not $NoStart) { Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } }
 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
-if (Test-Path -LiteralPath $server) { Move-Item -LiteralPath $server -Destination $old }
 try {
-    Move-Item -LiteralPath $next -Destination $server
+    if (Test-Path -LiteralPath $server) {
+        for ($try = 1; ; $try++) {
+            try { Move-Item -LiteralPath $server -Destination $old -ErrorAction Stop; break }
+            catch { if ($try -ge 15) { throw }; Start-Sleep -Seconds 2 }  # a file still held open for a moment
+        }
+    }
+    try {
+        Move-Item -LiteralPath $next -Destination $server
+    } catch {
+        if (Test-Path -LiteralPath $old) { Move-Item -LiteralPath $old -Destination $server }
+        throw "The new version couldn't be put in place, so the previous one was kept: $($_.Exception.Message)"
+    }
 } catch {
-    if (Test-Path -LiteralPath $old) { Move-Item -LiteralPath $old -Destination $server }
-    throw "The new version couldn't be put in place, so the previous one was kept: $($_.Exception.Message)"
+    Restart-OldServer  # never leave the PC with the server stopped because an update failed
+    throw
 }
 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
 

@@ -59,3 +59,22 @@ jobs:
         run: npx tsc --noEmit
       - name: Tests
         run: npx vitest run
+
+  android:
+    # Android unit tests (added 2026-12-12; NOT yet run on GitHub: the first run may need a fix, for example the NDK/CMake
+    # version the runner image ships). Build output goes to the runner's temp folder (android/build.gradle.kts falls back
+    # to java.io.tmpdir when LOCALAPPDATA is missing).
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests
+        run: ./gradlew --console=plain :app:testDebugUnitTest

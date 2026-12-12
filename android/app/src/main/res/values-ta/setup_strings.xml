@@ -34,7 +34,7 @@
     <string name="setup_language_system">என் ஃபோனின் மொழியைப் பயன்படுத்து</string>
     <string name="setup_language_en">English</string>
     <string name="setup_language_ta">தமிழ் (Tamil)</string>
-    <string name="setup_language_note">தற்போது தமிழ் அமைப்புத் திரைகளுக்கு மட்டுமே. செயலியின் மற்ற பகுதிகள் ஆங்கிலத்திலேயே இருக்கும்.</string>
+    <string name="setup_language_note">தற்போது தமிழ் அமைப்புத் திரைகளுக்கு மட்டுமே. ஆப்பின் மற்ற பகுதிகள் ஆங்கிலத்திலேயே இருக்கும்.</string>
 
     <!-- 3 Goals -->
     <string name="setup_goals_title">%1$s உங்களுக்கு எதில் உதவ வேண்டும்?</string>

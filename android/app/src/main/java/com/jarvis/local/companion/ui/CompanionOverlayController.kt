@@ -271,7 +271,8 @@ class CompanionOverlayController(
             }
             OrbAction.MINIMIZE -> { apply(UiEvent.Open(action)); placeOrb(animate = true) }
             else -> {
-                apply(UiEvent.Open(action))
+                // A question is still waiting (you chose "Not now"): tapping the orb brings it back.
+                if (ui.mode == UiMode.COLLAPSED && hub.anyApproval) apply(UiEvent.ApprovalChanged(true)) else apply(UiEvent.Open(action))
                 if (ui.mode == UiMode.UPDATES) refreshUnread(nudge = false)
             }
         }
@@ -421,6 +422,7 @@ class CompanionOverlayController(
 
     override fun onBack() { apply(UiEvent.Back); if (ui.mode == UiMode.COLLAPSED) placeOrb(animate = false) }
     override fun onClose() { apply(UiEvent.Collapse) }
+    override fun onApprovalLater() { apply(UiEvent.Defer); placeOrb(animate = false); toast("Still waiting for your OK. Tap the orb to answer.") }
     override fun onSend(text: String) { rememberChat("You", text); bridge.sendText(text.take(2000)) }
     override fun onApproval(allow: Boolean) { if (!hub.answerApproval(allow)) panelView?.setStatusMessage("That question was already answered.") }
     override fun onStop() { bridge.stopAll(); panelView?.setStatusMessage("Stopped.") }

@@ -903,11 +903,18 @@ def start_pull(model):
     models.install rule requires confirmed: true)."""
     import httpx
 
+    import ollama_runtime
+
     from . import model_downloads
 
     try:
+        # Iris's own Ollama listener (port 11436) is started on demand; on a fresh install nothing else starts it before the
+        # first download (found by the Beta 2 clean-machine test: "The local model server isn't answering").
+        ollama_runtime.ensure_running()
         return model_downloads.start(model, confirmed=True)
-    except httpx.HTTPError as error:
+    except (httpx.HTTPError, RuntimeError) as error:
+        if isinstance(error, RuntimeError) and not str(error).startswith(("Ollama executable", "Dedicated Ollama")):
+            raise
         raise RuntimeError("The local model server isn't answering.") from error
 
 

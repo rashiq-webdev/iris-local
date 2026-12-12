@@ -571,6 +571,18 @@ def monitor_point(x, y, monitor, screens, virtual):
 
 
 async def screen_input(request):
+    """screen_input_inner, with how long the PC took in the X-Handled-Ms header (so a slow tap on the phone can be split into network
+    time and PC time; no content is recorded)."""
+    began = time.monotonic()
+    response = await _screen_input_inner(request)
+    try:
+        response.headers["X-Handled-Ms"] = str(int((time.monotonic() - began) * 1000))
+    except Exception:  # noqa: BLE001 - a header is a nicety, never a failure
+        pass
+    return response
+
+
+async def _screen_input_inner(request):
     """A tap, scroll, key or typed text from the phone's live view, played on the PC (Control mode)."""
     if not web.authorized(request):
         return web.denied()

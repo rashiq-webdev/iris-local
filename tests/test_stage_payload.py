@@ -20,6 +20,12 @@ class StagePayloadTests(unittest.TestCase):
         self.assertFalse([path for path in chosen if path.startswith(("tests/", "backup/", "docs/", "android/",
                                                                        "desktop/", "website/"))])
 
+    def test_the_catalogs_read_at_run_time_are_staged(self):
+        # Beta 1 shipped without these: on a clean install model install failed with "Could not read catalog ...model_catalog.json".
+        chosen = stage_payload.selected(stage_payload.tracked())
+        for needed in ("config/model_catalog.json", "config/community_catalog.json"):
+            self.assertIn(needed, chosen)
+
     def test_the_install_check_is_staged(self):
         chosen = stage_payload.selected(stage_payload.tracked())
         self.assertIn("scripts/check_install.py", chosen)

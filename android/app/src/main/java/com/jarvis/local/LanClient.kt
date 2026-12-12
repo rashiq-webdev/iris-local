@@ -40,7 +40,13 @@ object LanClient {
     }
 
     /** Trust exactly the pinned certificate (hostname checks are replaced by the pin). */
-    fun pinnedFactory(pin: String): SSLSocketFactory {
+    // One factory per pin: a new SSLContext for every request meant a new TLS handshake for every request (a tap on the live PC
+    // screen took a full handshake each time) because connections and TLS sessions are only reused per factory.
+    private val factories = java.util.concurrent.ConcurrentHashMap<String, SSLSocketFactory>()
+
+    fun pinnedFactory(pin: String): SSLSocketFactory = factories.getOrPut(pin) { buildPinnedFactory(pin) }
+
+    private fun buildPinnedFactory(pin: String): SSLSocketFactory {
         val trust = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) =
                 throw CertificateException("not a server")

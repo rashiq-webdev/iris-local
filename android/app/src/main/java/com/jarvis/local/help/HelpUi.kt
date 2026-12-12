@@ -106,8 +106,9 @@ fun HelpSheet(tab: String?, onDismiss: () -> Unit, onNavigate: (FeatureTarget) -
     val index by produceState<HelpSearchIndex?>(null) { value = withContext(Dispatchers.Default) { HelpKbLoader.load(context) } }
     var session by remember { mutableStateOf(HelpSession()) }
     var query by rememberSaveable { mutableStateOf("") }
-    BackHandler(enabled = session.canGoBack) { session = session.back() }
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState, containerColor = JColors.Ground, contentColor = JColors.Text) {
+        // Inside the sheet: it is its own window and handles Back itself, so a handler outside never ran (usability finding).
+        BackHandler(enabled = session.canGoBack) { session = session.back() }
         Column(Modifier.fillMaxHeight(0.92f).navigationBarsPadding().padding(horizontal = 16.dp)) {
             HelpHeader(session, onBack = { session = session.back() }, onLang = { session = session.withLang(it) }, onClose = onDismiss)
             Spacer(Modifier.size(8.dp))
@@ -151,7 +152,7 @@ private fun HelpHeader(session: HelpSession, onBack: () -> Unit, onLang: (String
     }
     // The state and language chips get their own row so the title and its breadcrumb are never squeezed.
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        StatusChip("Offline", Tone.Info, dot = false)
+        StatusChip("Works offline", Tone.Info, dot = false)
         Spacer(Modifier.weight(1f))
         LangChip("EN", session.lang == "en") { onLang("en") }
         Spacer(Modifier.width(4.dp))
@@ -203,6 +204,11 @@ private fun HelpBody(index: HelpSearchIndex, tab: String?, session: HelpSession,
 private fun HomePage(index: HelpSearchIndex, tab: String?, lang: String, open: (String) -> Unit, onCheck: (String) -> Unit, onCategory: (String) -> Unit) {
     val suggestions = remember(index, tab, lang) { HelpHome.suggestions(index, tab, lang) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Found by the usability personas: nothing on Help home said how to connect the phone in the first place.
+        if (index.kb["con.pair-phone"] != null) {
+            item { SectionLabel("Start here") }
+            item { Group { RowCard("Connect your phone to your PC", "Step by step", onClick = { open("con.pair-phone") }) } }
+        }
         item { SectionLabel("On this screen") }
         item { Group { suggestions.forEachIndexed { i, h -> if (i > 0) RowDivider(); HitCard(h, open) } } }
         item { SectionLabel("Fix a problem") }

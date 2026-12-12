@@ -168,7 +168,7 @@
     <string name="setup_health_needs_pc">Needs your computer</string>
     <string name="setup_health_off">Not chosen</string>
     <string name="setup_status_connect_none">Not connected yet</string>
-    <string name="setup_status_connect_paired">Connected</string>
+    <string name="setup_status_connect_paired">Paired</string>
     <string name="setup_status_connect_todo">Not connected</string>
     <string name="setup_status_open_android">Android settings</string>
 </resources>

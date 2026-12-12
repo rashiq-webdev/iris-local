@@ -1,0 +1,28 @@
+version: "iris-beta1-clean-install-{build}"
+image: Visual Studio 2022
+clone_depth: 1
+build: off
+environment:
+  TAG: v2.0.0-beta.1
+  INSTALLER: Iris_2.0.0_x64-setup.exe
+test_script:
+  - ps: |
+      $ErrorActionPreference='Continue'; $out="$env:APPVEYOR_BUILD_FOLDER\results"; New-Item -ItemType Directory -Force $out | Out-Null
+      $res=New-Object System.Collections.ArrayList
+      function Step($name,[scriptblock]$b){ $sw=[Diagnostics.Stopwatch]::StartNew(); $st='pass'; $d=''; try{$d=& $b}catch{$st='fail';$d=$_.Exception.Message}; [void]$res.Add([pscustomobject]@{step=$name;status=$st;seconds=[math]::Round($sw.Elapsed.TotalSeconds,1);detail="$d"}); Write-Host ("{0,-6} {1,6}s  {2} :: {3}" -f $st,[math]::Round($sw.Elapsed.TotalSeconds,1),$name,$d) }
+      function Shot($n){ Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[Windows.Forms.SystemInformation]::VirtualScreen; $bmp=New-Object Drawing.Bitmap $b.Width,$b.Height; [Drawing.Graphics]::FromImage($bmp).CopyFromScreen($b.Location,[Drawing.Point]::Empty,$b.Size); $bmp.Save("$out\$n.png") }
+      $base="https://github.com/rashiq-webdev/iris-local/releases/download/$env:TAG"; $dir="$env:LOCALAPPDATA\Iris"
+      Step 'machine info' { $os=Get-CimInstance Win32_OperatingSystem; $g=(Get-CimInstance Win32_VideoController|%{$_.Name}) -join ';'; "$($os.Caption) $($os.BuildNumber); RAM $([math]::Round($os.TotalVisibleMemorySize/1MB,1)) GB; GPU: $g; Iris present before: $(Test-Path $dir)" }
+      Step 'download installer + manifest' { Invoke-WebRequest "$base/SHA256SUMS.txt" -OutFile SHA256SUMS.txt; Invoke-WebRequest "$base/$env:INSTALLER" -OutFile $env:INSTALLER; 'downloaded' }
+      Step 'sha256 matches manifest' { $want=((Get-Content SHA256SUMS.txt)|?{$_ -match [regex]::Escape($env:INSTALLER)}) -split '\s+'|select -First 1; $got=(Get-FileHash $env:INSTALLER).Hash; if($want -ine $got){throw "want $want got $got"}; $got }
+      Step 'authenticode signature (expected unsigned)' { (Get-AuthenticodeSignature $env:INSTALLER).Status.ToString() }
+      Step 'silent install' { $p=Start-Process ".\$env:INSTALLER" '/S' -PassThru -Wait; if($p.ExitCode -ne 0){throw "exit $($p.ExitCode)"}; if(-not(Test-Path "$dir\iris-desktop.exe")){throw 'iris-desktop.exe missing'}; $n=(Get-ChildItem $dir -Recurse -File|measure).Count; "exit 0, $n files, $([math]::Round((Get-ChildItem $dir -Recurse -File|measure Length -Sum).Sum/1MB,1)) MB" }
+      Step 'first launch (20 s)' { $p=Start-Process "$dir\iris-desktop.exe" -PassThru; Start-Sleep 20; Shot 'first-launch'; if($p.HasExited){throw "exited $($p.ExitCode)"}; "running pid $($p.Id)" }
+      Step 'windows listed after launch' { (Get-Process iris-desktop,msedgewebview2 -EA SilentlyContinue|?{$_.MainWindowTitle}|%{$_.MainWindowTitle}) -join ' | ' }
+      Step 'server answers on 8765 (90 s)' { $end=(Get-Date).AddSeconds(90); $ok=$false; [Net.ServicePointManager]::ServerCertificateValidationCallback={$true}; while((Get-Date) -lt $end -and -not $ok){ try{ $r=Invoke-WebRequest https://127.0.0.1:8765/ -UseBasicParsing -TimeoutSec 5; $ok=$true }catch{ if($_.Exception.Response){$ok=$true}else{Start-Sleep 10} } }; if(-not $ok){throw 'no server before wizard set-up (expected: server needs the setup wizard)'}; 'answered' }
+      Step 'restart app' { Get-Process iris-desktop -EA SilentlyContinue|Stop-Process -Force; Start-Sleep 3; $p=Start-Process "$dir\iris-desktop.exe" -PassThru; Start-Sleep 12; Shot 'after-restart'; "alive=$(-not $p.HasExited)" }
+      Step 'uninstall' { Get-Process iris-desktop -EA SilentlyContinue|Stop-Process -Force; $u=Get-ChildItem $dir -Filter 'uninstall*.exe'|select -First 1; if(-not $u){throw 'no uninstaller'}; Start-Process $u.FullName '/S' -Wait; Start-Sleep 5; if(Test-Path "$dir\iris-desktop.exe"){throw 'binary remains'}; "removed; leftovers: $(if(Test-Path $dir){(Get-ChildItem $dir -Recurse -File|measure).Count}else{0}) files" }
+      Step 'reinstall' { Start-Process ".\$env:INSTALLER" '/S' -Wait; if(-not(Test-Path "$dir\iris-desktop.exe")){throw 'missing'}; 'ok' }
+      $res|ConvertTo-Json|Set-Content "$out\clean-install-result.json"
+      Push-AppveyorArtifact "$out\clean-install-result.json"; Get-ChildItem $out -Filter *.png|%{Push-AppveyorArtifact $_.FullName}
+      if(($res|?{$_.status -eq 'fail'}|measure).Count -gt 0){Write-Host 'NOTE: some steps failed - see table above (results are evidence, not a build error)'}

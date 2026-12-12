@@ -8,10 +8,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Devices
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.StopCircle
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.remember
@@ -71,6 +74,9 @@ internal sealed interface SettingsUpdateState {
 internal fun SettingsScreen(
     onOpenActivity: () -> Unit,
     onOpenHelp: () -> Unit = {},
+    onOpenPrivacy: (() -> Unit)? = null,
+    onOpenHistory: (() -> Unit)? = null,
+    onStopIris: (() -> Unit)? = null,
     overview: PhoneOverview,
     openSettings: (PhoneOverview.Settings) -> Unit,
     changeSwitch: (PhoneSwitch, Boolean) -> Unit,
@@ -142,7 +148,8 @@ internal fun SettingsScreen(
                 val destination = row.settings
                 SettingsItem(
                     title = row.permission.label,
-                    detail = if (destination != null) "Open settings" else null,
+                    detail = row.permission.why + if (destination != null) " Tap to open Android settings." else "",
+                    singleLineDetail = false,
                     modifier = if (destination == null) Modifier else Modifier.clickable(
                         role = Role.Button,
                         onClickLabel = "Open settings",
@@ -165,7 +172,7 @@ internal fun SettingsScreen(
         }
     }
 
-    val scrollState = rememberScrollState()
+    val scrollState = remember { androidx.compose.foundation.ScrollState(0) }
     val scope = rememberCoroutineScope()
     val groupTops = remember { mutableMapOf<String, Int>() }
     val scrollTo: (String) -> Unit = { key ->
@@ -177,6 +184,7 @@ internal fun SettingsScreen(
     val pairedValue = sections.flatMap { it.rows }.filterIsInstance<PhoneOverview.Row.Status>()
         .firstOrNull { it.label == "Paired with PC" }?.value
     val wakeModelPresent = HeyIrisModel.present(addressContext)
+    val micAllowed = permissionRows.firstOrNull { it.permission == PhoneOverview.Permission.MICROPHONE }?.allowed
     var wakeOn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(!WakeSetting.isOff(addressContext.filesDir)) }
     val updateDetail = when (updateState) {
         SettingsUpdateState.Idle -> "Internal builds only"
@@ -237,6 +245,7 @@ internal fun SettingsScreen(
                     title = "Voice",
                     badge = "Experimental",
                     detail = if (!wakeModelPresent) "Needs the Iris wake model"
+                    else if (wakeOn && micAllowed == false) "On, but the microphone is not allowed, so Iris can't hear you. See Privacy and security."
                     else if (wakeOn) "\"${Branding.WAKE_PHRASE}\" wakes Iris on this phone" else "Off: tap Talk to speak to Iris",
                     onClick = null,
                     switch = if (wakeModelPresent) wakeOn to { on: Boolean ->
@@ -255,11 +264,38 @@ internal fun SettingsScreen(
                     onClick = { openSettings(PhoneOverview.Settings.NOTIFICATIONS) },
                 )
                 SettingsDivider()
+                if (onStopIris != null) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.StopCircle,
+                        title = "Stop Iris",
+                        detail = "Stop listening, watching and any PC stream now",
+                        onClick = onStopIris,
+                    )
+                    SettingsDivider()
+                }
+                if (onOpenHistory != null) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.History,
+                        title = "Chat history",
+                        detail = "Your earlier chats with Iris",
+                        onClick = onOpenHistory,
+                    )
+                    SettingsDivider()
+                }
+                if (onOpenPrivacy != null) {
+                    SettingsNavRow(
+                        icon = Icons.Outlined.VerifiedUser,
+                        title = "Your data and privacy",
+                        detail = "What stays on your PC, clear history, forget this PC",
+                        onClick = onOpenPrivacy,
+                    )
+                    SettingsDivider()
+                }
                 SettingsNavRow(
                     icon = Icons.Outlined.Security,
                     title = "Privacy and security",
                     detail = if (permissionRows.isEmpty()) "Private link and local access"
-                    else "${permissionRows.count { it.allowed }} of ${permissionRows.size} permissions allowed",
+                    else "Android permissions: ${permissionRows.count { it.allowed }} of ${permissionRows.size} allowed",
                     onClick = { scrollTo("Android permissions") },
                 )
                 SettingsDivider()

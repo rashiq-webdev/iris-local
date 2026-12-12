@@ -1,0 +1,724 @@
+
+------------------------------------------------------------
+Project ':app'
+------------------------------------------------------------
+
+releaseRuntimeClasspath - Runtime classpath of '/release'.
++--- org.jetbrains.kotlin:kotlin-stdlib:2.0.21 -> 2.1.21
+|    +--- org.jetbrains:annotations:13.0 -> 23.0.0
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-common:2.1.21 (c)
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.8.0 -> 1.9.25 (c)
+|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.0 -> 1.9.10 (c)
++--- androidx.compose:compose-bom:2024.10.01
+|    +--- androidx.compose.material:material-icons-extended:1.7.5 (c)
+|    +--- androidx.compose.material3:material3:1.3.1 (c)
+|    +--- androidx.compose.ui:ui:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    +--- androidx.compose.runtime:runtime:1.7.5 (c)
+|    +--- androidx.compose.runtime:runtime-saveable:1.7.5 (c)
+|    +--- androidx.compose.material:material-icons-extended-android:1.7.5 (c)
+|    +--- androidx.compose.material3:material3-android:1.3.1 (c)
+|    +--- androidx.compose.ui:ui-android:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-tooling-preview-android:1.7.5 (c)
+|    +--- androidx.compose.runtime:runtime-android:1.7.5 (c)
+|    +--- androidx.compose.runtime:runtime-saveable-android:1.7.5 (c)
+|    +--- androidx.compose.material:material-icons-core:1.7.5 (c)
+|    +--- androidx.compose.animation:animation-core:1.7.5 (c)
+|    +--- androidx.compose.foundation:foundation:1.7.5 (c)
+|    +--- androidx.compose.foundation:foundation-layout:1.7.5 (c)
+|    +--- androidx.compose.material:material-ripple:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-util:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|    +--- androidx.compose.material:material-icons-core-android:1.7.5 (c)
+|    +--- androidx.compose.animation:animation-core-android:1.7.5 (c)
+|    +--- androidx.compose.foundation:foundation-android:1.7.5 (c)
+|    +--- androidx.compose.foundation:foundation-layout-android:1.7.5 (c)
+|    +--- androidx.compose.material:material-ripple-android:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-text-android:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-util-android:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-geometry-android:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-graphics-android:1.7.5 (c)
+|    +--- androidx.compose.ui:ui-unit-android:1.7.5 (c)
+|    +--- androidx.compose.animation:animation:1.7.5 (c)
+|    \--- androidx.compose.animation:animation-android:1.7.5 (c)
++--- androidx.activity:activity-compose:1.9.3
+|    +--- androidx.activity:activity-ktx:1.9.3
+|    |    +--- androidx.activity:activity:1.9.3
+|    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1
+|    |    |    |    \--- androidx.annotation:annotation-jvm:1.8.1
+|    |    |    |         \--- org.jetbrains.kotlin:kotlin-stdlib:1.7.10 -> 2.1.21 (*)
+|    |    |    +--- androidx.collection:collection:1.0.0 -> 1.4.4
+|    |    |    |    \--- androidx.collection:collection-jvm:1.4.4
+|    |    |    |         +--- androidx.annotation:annotation:1.8.1 (*)
+|    |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |         +--- androidx.collection:collection-ktx:1.4.4 (c)
+|    |    |    |         \--- androidx.collection:collection-ktx:1.3.0 -> 1.4.4 (c)
+|    |    |    +--- androidx.core:core:1.13.0 -> 1.13.1
+|    |    |    |    +--- androidx.annotation:annotation:1.6.0 -> 1.8.1 (*)
+|    |    |    |    +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1
+|    |    |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.7.10 -> 2.1.21 (*)
+|    |    |    |    +--- androidx.collection:collection:1.0.0 -> 1.4.4 (*)
+|    |    |    |    +--- androidx.concurrent:concurrent-futures:1.0.0 -> 1.1.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |    \--- com.google.guava:listenablefuture:1.0
+|    |    |    |    +--- androidx.interpolator:interpolator:1.0.0
+|    |    |    |    |    \--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.2 -> 2.8.3
+|    |    |    |    |    \--- androidx.lifecycle:lifecycle-runtime-android:2.8.3
+|    |    |    |    |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |    |    |    |         +--- androidx.arch.core:core-common:2.2.0
+|    |    |    |    |         |    \--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |         +--- androidx.arch.core:core-runtime:2.2.0
+|    |    |    |    |         |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |         |    \--- androidx.arch.core:core-common:2.2.0 (*)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-common:2.8.3
+|    |    |    |    |         |    \--- androidx.lifecycle:lifecycle-common-jvm:2.8.3
+|    |    |    |    |         |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |    |    |    |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    |         |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0
+|    |    |    |    |         |         |    \--- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0
+|    |    |    |    |         |         |         +--- org.jetbrains:annotations:23.0.0
+|    |    |    |    |         |         |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.9.0
+|    |    |    |    |         |         |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0 (c)
+|    |    |    |    |         |         |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0 (c)
+|    |    |    |    |         |         |         |    \--- org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.9.0 (c)
+|    |    |    |    |         |         |         \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.21 (*)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    |    |         |         +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    |    |         |         \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    |    |    |         +--- androidx.profileinstaller:profileinstaller:1.3.1
+|    |    |    |    |         |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |    |    |    |         |    +--- androidx.concurrent:concurrent-futures:1.1.0 (*)
+|    |    |    |    |         |    +--- androidx.startup:startup-runtime:1.1.1
+|    |    |    |    |         |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |         |    |    \--- androidx.tracing:tracing:1.0.0 -> 1.2.0
+|    |    |    |    |         |    |         +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |    |    |    |         |    |         \--- androidx.tracing:tracing-ktx:1.2.0 (c)
+|    |    |    |    |         |    \--- com.google.guava:listenablefuture:1.0
+|    |    |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0
+|    |    |    |    |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0 (*)
+|    |    |    |    |         |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-bom:1.9.0 (*)
+|    |    |    |    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.0.0 -> 2.1.21 (*)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    |    |         +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    |    |         \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    |    |    +--- androidx.versionedparcelable:versionedparcelable:1.1.1
+|    |    |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |    \--- androidx.collection:collection:1.0.0 -> 1.4.4 (*)
+|    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    \--- androidx.core:core-ktx:1.13.1 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.6.1 -> 2.8.3 (*)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.1 -> 2.8.3
+|    |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-android:2.8.3
+|    |    |    |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |    |    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0 (*)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    |         +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    |         \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.6.1 -> 2.8.3
+|    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    +--- androidx.core:core-ktx:1.2.0 -> 1.13.1
+|    |    |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |    +--- androidx.core:core:1.13.1 (*)
+|    |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    |    \--- androidx.core:core:1.13.1 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3
+|    |    |    |    |    +--- androidx.arch.core:core-common:2.2.0 (*)
+|    |    |    |    |    +--- androidx.arch.core:core-runtime:2.2.0 (*)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (*)
+|    |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (*)
+|    |    |    |    +--- androidx.savedstate:savedstate:1.2.1
+|    |    |    |    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    |    |    |    +--- androidx.arch.core:core-common:2.1.0 -> 2.2.0 (*)
+|    |    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.6.1 -> 2.8.3 (*)
+|    |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.21 (*)
+|    |    |    |    |    \--- androidx.savedstate:savedstate-ktx:1.2.1 (c)
+|    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    +--- androidx.profileinstaller:profileinstaller:1.3.1 (*)
+|    |    |    +--- androidx.savedstate:savedstate:1.2.1 (*)
+|    |    |    +--- androidx.tracing:tracing:1.0.0 -> 1.2.0 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    +--- androidx.activity:activity-compose:1.9.3 (c)
+|    |    |    \--- androidx.activity:activity-ktx:1.9.3 (c)
+|    |    +--- androidx.core:core-ktx:1.13.0 -> 1.13.1 (*)
+|    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.6.1 -> 2.8.3
+|    |    |    \--- androidx.lifecycle:lifecycle-runtime-ktx-android:2.8.3
+|    |    |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |    |         +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (*)
+|    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |    |         +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |         +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |         \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.6.1 -> 2.8.3
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    +--- androidx.savedstate:savedstate-ktx:1.2.1
+|    |    |    +--- androidx.savedstate:savedstate:1.2.1 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.21 (*)
+|    |    |    \--- androidx.savedstate:savedstate:1.2.1 (c)
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    +--- androidx.activity:activity:1.9.3 (c)
+|    |    \--- androidx.activity:activity-compose:1.9.3 (c)
+|    +--- androidx.compose.runtime:runtime:1.0.1 -> 1.7.5
+|    |    \--- androidx.compose.runtime:runtime-android:1.7.5
+|    |         +--- androidx.annotation:annotation-experimental:1.4.1 (*)
+|    |         +--- androidx.collection:collection:1.4.4 (*)
+|    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0 (*)
+|    |         \--- androidx.compose.runtime:runtime-saveable:1.7.5 (c)
+|    +--- androidx.compose.runtime:runtime-saveable:1.0.1 -> 1.7.5
+|    |    \--- androidx.compose.runtime:runtime-saveable-android:1.7.5
+|    |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|    |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         \--- androidx.compose.runtime:runtime:1.7.5 (c)
+|    +--- androidx.compose.ui:ui:1.0.1 -> 1.7.5
+|    |    \--- androidx.compose.ui:ui-android:1.7.5
+|    |         +--- androidx.activity:activity-ktx:1.7.0 -> 1.9.3 (*)
+|    |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|    |         +--- androidx.autofill:autofill:1.0.0
+|    |         |    \--- androidx.core:core:1.1.0 -> 1.13.1 (*)
+|    |         +--- androidx.collection:collection:1.0.0 -> 1.4.4 (*)
+|    |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|    |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|    |         +--- androidx.compose.runtime:runtime-saveable:1.7.5 (*)
+|    |         +--- androidx.compose.ui:ui-geometry:1.7.5
+|    |         |    \--- androidx.compose.ui:ui-geometry-android:1.7.5
+|    |         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|    |         |         +--- androidx.compose.ui:ui-util:1.7.5
+|    |         |         |    \--- androidx.compose.ui:ui-util-android:1.7.5
+|    |         |         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|    |         |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         |         +--- androidx.compose.ui:ui:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    |         |         |         \--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|    |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         +--- androidx.compose.ui:ui:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|    |         |         \--- androidx.compose.ui:ui-util:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-graphics:1.7.5
+|    |         |    \--- androidx.compose.ui:ui-graphics-android:1.7.5
+|    |         |         +--- androidx.annotation:annotation:1.7.0 -> 1.8.1 (*)
+|    |         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|    |         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|    |         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|    |         |         +--- androidx.compose.ui:ui-unit:1.7.5
+|    |         |         |    \--- androidx.compose.ui:ui-unit-android:1.7.5
+|    |         |         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |         |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |         |         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|    |         |         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|    |         |         |         +--- androidx.collection:collection-ktx:1.2.0 -> 1.4.4
+|    |         |         |         |    +--- androidx.collection:collection:1.4.4 (*)
+|    |         |         |         |    \--- androidx.collection:collection:1.4.4 (c)
+|    |         |         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|    |         |         |         +--- androidx.compose.ui:ui-geometry:1.7.5 (*)
+|    |         |         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|    |         |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         |         +--- androidx.compose.ui:ui:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|    |         |         |         +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    |         |         |         \--- androidx.compose.ui:ui-util:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|    |         |         +--- androidx.core:core:1.12.0 -> 1.13.1 (*)
+|    |         |         +--- androidx.graphics:graphics-path:1.0.1
+|    |         |         |    +--- androidx.core:core:1.12.0 -> 1.13.1 (*)
+|    |         |         |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         +--- androidx.compose.ui:ui:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|    |         |         \--- androidx.compose.ui:ui-util:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-text:1.7.5
+|    |         |    \--- androidx.compose.ui:ui-text-android:1.7.5
+|    |         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|    |         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|    |         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|    |         |         +--- androidx.compose.runtime:runtime-saveable:1.7.5 (*)
+|    |         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (*)
+|    |         |         +--- androidx.compose.ui:ui-unit:1.7.5 (*)
+|    |         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|    |         |         +--- androidx.core:core:1.7.0 -> 1.13.1 (*)
+|    |         |         +--- androidx.emoji2:emoji2:1.2.0 -> 1.3.0
+|    |         |         |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |         |    +--- androidx.collection:collection:1.1.0 -> 1.4.4 (*)
+|    |         |         |    +--- androidx.core:core:1.3.0 -> 1.13.1 (*)
+|    |         |         |    +--- androidx.lifecycle:lifecycle-process:2.4.1 -> 2.8.3
+|    |         |         |    |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (*)
+|    |         |         |    |    +--- androidx.startup:startup-runtime:1.1.1 (*)
+|    |         |         |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |         |         |    |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |         |         |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |         |         |    \--- androidx.startup:startup-runtime:1.0.0 -> 1.1.1 (*)
+|    |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0 (*)
+|    |         |         +--- androidx.compose.ui:ui:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    |         |         +--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|    |         |         \--- androidx.compose.ui:ui-util:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-unit:1.7.5 (*)
+|    |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|    |         +--- androidx.core:core:1.12.0 -> 1.13.1 (*)
+|    |         +--- androidx.customview:customview-poolingcontainer:1.0.0
+|    |         |    +--- androidx.core:core-ktx:1.5.0 -> 1.13.1 (*)
+|    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.6.21 -> 2.1.21 (*)
+|    |         +--- androidx.emoji2:emoji2:1.2.0 -> 1.3.0 (*)
+|    |         +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3
+|    |         |    \--- androidx.lifecycle:lifecycle-runtime-compose-android:2.8.3
+|    |         |         +--- androidx.annotation:annotation:1.8.0 -> 1.8.1 (*)
+|    |         |         +--- androidx.compose.runtime:runtime:1.6.5 -> 1.7.5 (*)
+|    |         |         +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (*)
+|    |         |         +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (*)
+|    |         |         +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |         |         +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |         |         \--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |         +--- androidx.lifecycle:lifecycle-viewmodel:2.6.1 -> 2.8.3 (*)
+|    |         +--- androidx.profileinstaller:profileinstaller:1.3.1 (*)
+|    |         +--- androidx.savedstate:savedstate-ktx:1.2.1 (*)
+|    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0 (*)
+|    |         +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-tooling-preview:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|    |         +--- androidx.compose.ui:ui-util:1.7.5 (c)
+|    |         \--- androidx.compose.foundation:foundation:1.7.5 (c)
+|    +--- androidx.lifecycle:lifecycle-viewmodel:2.6.1 -> 2.8.3 (*)
+|    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    +--- androidx.activity:activity-ktx:1.9.3 (c)
+|    \--- androidx.activity:activity:1.9.3 (c)
++--- androidx.compose.material3:material3 -> 1.3.1
+|    \--- androidx.compose.material3:material3-android:1.3.1
+|         +--- androidx.activity:activity-compose:1.8.2 -> 1.9.3 (*)
+|         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|         +--- androidx.compose.animation:animation-core:1.6.0 -> 1.7.5
+|         |    \--- androidx.compose.animation:animation-core-android:1.7.5
+|         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui-unit:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|         |         +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0 (*)
+|         |         \--- androidx.compose.animation:animation:1.7.5 (c)
+|         +--- androidx.compose.foundation:foundation:1.7.0 -> 1.7.5
+|         |    \--- androidx.compose.foundation:foundation-android:1.7.5
+|         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|         |         +--- androidx.compose.animation:animation:1.7.5
+|         |         |    \--- androidx.compose.animation:animation-android:1.7.5
+|         |         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|         |         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|         |         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|         |         |         +--- androidx.compose.animation:animation-core:1.7.5 (*)
+|         |         |         +--- androidx.compose.foundation:foundation-layout:1.7.5
+|         |         |         |    \--- androidx.compose.foundation:foundation-layout-android:1.7.5
+|         |         |         |         +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|         |         |         |         +--- androidx.annotation:annotation-experimental:1.4.0 -> 1.4.1 (*)
+|         |         |         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|         |         |         |         +--- androidx.compose.animation:animation-core:1.2.1 -> 1.7.5 (*)
+|         |         |         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|         |         |         |         +--- androidx.compose.ui:ui:1.7.5 (*)
+|         |         |         |         +--- androidx.compose.ui:ui-unit:1.7.5 (*)
+|         |         |         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|         |         |         |         +--- androidx.core:core:1.7.0 -> 1.13.1 (*)
+|         |         |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|         |         |         |         \--- androidx.compose.foundation:foundation:1.7.5 (c)
+|         |         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|         |         |         +--- androidx.compose.ui:ui:1.7.5 (*)
+|         |         |         +--- androidx.compose.ui:ui-geometry:1.7.5 (*)
+|         |         |         +--- androidx.compose.ui:ui-graphics:1.7.5 (*)
+|         |         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|         |         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|         |         |         \--- androidx.compose.animation:animation-core:1.7.5 (c)
+|         |         +--- androidx.compose.foundation:foundation-layout:1.7.5 (*)
+|         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui-text:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|         |         +--- androidx.core:core:1.13.1 (*)
+|         |         +--- androidx.emoji2:emoji2:1.3.0 (*)
+|         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|         |         \--- androidx.compose.foundation:foundation-layout:1.7.5 (c)
+|         +--- androidx.compose.foundation:foundation-layout:1.7.0 -> 1.7.5 (*)
+|         +--- androidx.compose.material:material-icons-core:1.6.0 -> 1.7.5
+|         |    \--- androidx.compose.material:material-icons-core-android:1.7.5
+|         |         +--- androidx.compose.ui:ui:1.6.0 -> 1.7.5 (*)
+|         |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|         |         \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 -> 2.1.21
+|         |              \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.21 (*)
+|         +--- androidx.compose.material:material-ripple:1.7.0 -> 1.7.5
+|         |    \--- androidx.compose.material:material-ripple-android:1.7.5
+|         |         +--- androidx.collection:collection:1.4.0 -> 1.4.4 (*)
+|         |         +--- androidx.compose.animation:animation:1.7.5 (*)
+|         |         +--- androidx.compose.foundation:foundation:1.7.5 (*)
+|         |         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|         |         +--- androidx.compose.ui:ui-util:1.7.5 (*)
+|         |         \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|         +--- androidx.compose.runtime:runtime:1.7.0 -> 1.7.5 (*)
+|         +--- androidx.compose.ui:ui:1.6.0 -> 1.7.5 (*)
+|         +--- androidx.compose.ui:ui-text:1.6.0 -> 1.7.5 (*)
+|         +--- androidx.compose.ui:ui-util:1.6.0 -> 1.7.5 (*)
+|         +--- androidx.lifecycle:lifecycle-common-java8:2.6.1 -> 2.8.3
+|         |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|         |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (*)
+|         |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|         |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|         |    \--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|         \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 -> 2.1.21 (*)
++--- androidx.compose.material:material-icons-extended -> 1.7.5
+|    \--- androidx.compose.material:material-icons-extended-android:1.7.5
+|         +--- androidx.compose.material:material-icons-core:1.7.5 (*)
+|         \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 -> 2.1.21 (*)
++--- androidx.compose.ui:ui -> 1.7.5 (*)
++--- androidx.compose.ui:ui-tooling-preview -> 1.7.5
+|    \--- androidx.compose.ui:ui-tooling-preview-android:1.7.5
+|         +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|         +--- androidx.compose.runtime:runtime:1.7.5 (*)
+|         +--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.22 -> 2.1.21 (*)
+|         +--- androidx.compose.ui:ui:1.7.5 (c)
+|         +--- androidx.compose.ui:ui-geometry:1.7.5 (c)
+|         +--- androidx.compose.ui:ui-graphics:1.7.5 (c)
+|         +--- androidx.compose.ui:ui-text:1.7.5 (c)
+|         +--- androidx.compose.ui:ui-unit:1.7.5 (c)
+|         \--- androidx.compose.ui:ui-util:1.7.5 (c)
++--- androidx.core:core-ktx:1.13.1 (*)
++--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0 (*)
++--- com.microsoft.onnxruntime:onnxruntime-android:1.20.0
++--- com.anthropic:anthropic-java:3.3.0
+|    +--- com.anthropic:anthropic-java-client-okhttp:3.3.0
+|    |    +--- com.squareup.okhttp3:okhttp:4.12.0
+|    |    |    +--- com.squareup.okio:okio:3.6.0
+|    |    |    |    \--- com.squareup.okio:okio-jvm:3.6.0
+|    |    |    |         +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.10
+|    |    |    |         |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.9.10 -> 2.1.21 (*)
+|    |    |    |         |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.10 -> 1.9.25
+|    |    |    |         |         \--- org.jetbrains.kotlin:kotlin-stdlib:1.9.25 -> 2.1.21 (*)
+|    |    |    |         \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.9.10 -> 2.1.21 (*)
+|    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.21 -> 1.9.10 (*)
+|    |    +--- com.anthropic:anthropic-java-core:3.3.0
+|    |    |    +--- com.fasterxml.jackson.core:jackson-annotations:2.19.4 -> 2.21
+|    |    |    +--- com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.19.4 -> 2.21.7
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-core:2.21.7
+|    |    |    |    |    \--- com.fasterxml.jackson:jackson-bom:2.21.7
+|    |    |    |    |         +--- com.fasterxml.jackson.core:jackson-annotations:2.21 (c)
+|    |    |    |    |         +--- com.fasterxml.jackson.datatype:jackson-datatype-jdk8:2.21.7 (c)
+|    |    |    |    |         +--- com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.21.7 (c)
+|    |    |    |    |         +--- com.fasterxml.jackson.module:jackson-module-kotlin:2.21.7 (c)
+|    |    |    |    |         +--- com.fasterxml.jackson.core:jackson-core:2.21.7 (c)
+|    |    |    |    |         \--- com.fasterxml.jackson.core:jackson-databind:2.21.7 (c)
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-databind:2.21.7
+|    |    |    |    |    +--- com.fasterxml.jackson.core:jackson-annotations:2.21
+|    |    |    |    |    +--- com.fasterxml.jackson.core:jackson-core:2.21.7 (*)
+|    |    |    |    |    \--- com.fasterxml.jackson:jackson-bom:2.21.7 (*)
+|    |    |    |    \--- com.fasterxml.jackson:jackson-bom:2.21.7 (*)
+|    |    |    +--- com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.19.4 -> 2.21.7
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-annotations:2.21
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-core:2.21.7 (*)
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-databind:2.21.7 (*)
+|    |    |    |    \--- com.fasterxml.jackson:jackson-bom:2.21.7 (*)
+|    |    |    +--- com.fasterxml.jackson.module:jackson-module-kotlin:2.19.4 -> 2.21.7
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-databind:2.21.7 (*)
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-annotations:2.21
+|    |    |    |    +--- org.jetbrains.kotlin:kotlin-reflect:2.1.21
+|    |    |    |    |    \--- org.jetbrains.kotlin:kotlin-stdlib:2.1.21 (*)
+|    |    |    |    \--- com.fasterxml.jackson:jackson-bom:2.21.7 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-reflect -> 2.1.21 (*)
+|    |    |    +--- com.github.victools:jsonschema-generator:4.38.0
+|    |    |    |    +--- com.fasterxml:classmate:1.7.0
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-core:2.17.2 -> 2.21.7 (*)
+|    |    |    |    +--- com.fasterxml.jackson.core:jackson-databind:2.17.2 -> 2.21.7 (*)
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.16
+|    |    |    +--- com.github.victools:jsonschema-module-jackson:4.38.0
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.16
+|    |    |    +--- com.github.victools:jsonschema-module-swagger-2:4.38.0
+|    |    |    |    \--- org.slf4j:slf4j-api:2.0.16
+|    |    |    +--- com.fasterxml.jackson.core:jackson-core:2.19.4 -> 2.21.7 (*)
+|    |    |    +--- com.fasterxml.jackson.core:jackson-databind:2.19.4 -> 2.21.7 (*)
+|    |    |    +--- com.google.errorprone:error_prone_annotations:2.50.0
+|    |    |    +--- com.standardwebhooks:standardwebhooks:1.2.0
+|    |    |    +--- io.swagger.core.v3:swagger-annotations:2.2.50
+|    |    |    +--- io.opentelemetry:opentelemetry-api:1.62.0 -> 1.67.0
+|    |    |    |    \--- io.opentelemetry:opentelemetry-context:1.67.0
+|    |    |    |         \--- io.opentelemetry:opentelemetry-common:1.67.0
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0 -> 1.9.10 (*)
+|    |    |    \--- org.jetbrains.kotlin:kotlin-reflect:1.9.0 -> 2.1.21 (c)
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0 -> 1.9.10 (*)
+|    \--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.9.0 -> 1.9.10 (*)
++--- com.fasterxml.jackson:jackson-bom:2.21.7 (*)
++--- io.opentelemetry:opentelemetry-bom:1.67.0
+|    +--- io.opentelemetry:opentelemetry-api:1.67.0 (c)
+|    +--- io.opentelemetry:opentelemetry-context:1.67.0 (c)
+|    \--- io.opentelemetry:opentelemetry-common:1.67.0 (c)
++--- com.squareup.okhttp3:okhttp:4.12.0 (*)
++--- io.livekit:livekit-android:2.23.0
+|    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk7:1.9.25 (*)
+|    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.6.0 -> 1.9.0 (*)
+|    +--- org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.0
+|    |    \--- org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.5.0
+|    |         +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.21 (*)
+|    |         +--- org.jetbrains.kotlinx:kotlinx-serialization-bom:1.5.0
+|    |         |    +--- org.jetbrains.kotlinx:kotlinx-serialization-core:1.5.0 (c)
+|    |         |    +--- org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.5.0 (c)
+|    |         |    +--- org.jetbrains.kotlinx:kotlinx-serialization-json:1.5.0 (c)
+|    |         |    \--- org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.5.0 (c)
+|    |         +--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.10 -> 2.1.21 (*)
+|    |         \--- org.jetbrains.kotlinx:kotlinx-serialization-core:1.5.0
+|    |              \--- org.jetbrains.kotlinx:kotlinx-serialization-core-jvm:1.5.0
+|    |                   +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.10 -> 2.1.21 (*)
+|    |                   +--- org.jetbrains.kotlinx:kotlinx-serialization-bom:1.5.0 (*)
+|    |                   \--- org.jetbrains.kotlin:kotlin-stdlib-common:1.8.10 -> 2.1.21 (*)
+|    +--- com.squareup.okhttp3:okhttp:4.12.0 (*)
+|    +--- com.beust:klaxon:5.5
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.4.31 -> 2.1.21 (*)
+|    |    \--- org.jetbrains.kotlin:kotlin-reflect:1.4.31 -> 2.1.21 (*)
+|    +--- com.auth0.android:jwtdecode:2.0.2
+|    |    +--- androidx.annotation:annotation:1.1.0 -> 1.8.1 (*)
+|    |    \--- com.google.code.gson:gson:2.8.9
+|    +--- androidx.annotation:annotation:1.7.1 -> 1.8.1 (*)
+|    +--- androidx.core:core:1.13.1 (*)
+|    +--- com.google.protobuf:protobuf-javalite:3.22.0 -> 3.25.5
+|    +--- javax.sip:android-jain-sip-ri:1.3.0-91
+|    +--- com.google.dagger:dagger:2.46
+|    |    \--- javax.inject:javax.inject:1
+|    +--- com.github.ajalt:timberkt:1.5.1
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.2.50 -> 2.1.21 (*)
+|    |    \--- com.jakewharton.timber:timber:4.7.0
+|    +--- io.github.webrtc-sdk:android-prefixed:137.7151.04
+|    +--- com.github.davidliu:audioswitch:89582c47c9a04c62f90aa5e57251af4800a62c9a
+|    |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.4.21 -> 2.1.21 (*)
+|    \--- com.vdurmont:semver4j:3.1.0
++--- androidx.work:work-runtime-ktx:2.10.3
+|    +--- androidx.work:work-runtime:2.10.3
+|    |    +--- androidx.annotation:annotation-experimental:1.4.1 (*)
+|    |    +--- androidx.concurrent:concurrent-futures-ktx:1.1.0
+|    |    |    +--- androidx.concurrent:concurrent-futures:1.1.0 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.3.71 -> 2.1.21 (*)
+|    |    |    \--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.3.4 -> 1.9.0 (*)
+|    |    +--- androidx.core:core:1.12.0 -> 1.13.1 (*)
+|    |    +--- androidx.lifecycle:lifecycle-livedata:2.6.2 -> 2.8.3
+|    |    |    +--- androidx.arch.core:core-common:2.2.0 (*)
+|    |    |    +--- androidx.arch.core:core-runtime:2.2.0 (*)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (*)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (*)
+|    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-core:1.7.3 -> 1.9.0 (*)
+|    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-service:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    +--- androidx.lifecycle:lifecycle-service:2.6.2 -> 2.8.3
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    +--- androidx.lifecycle:lifecycle-common:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-common-java8:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-livedata-core-ktx:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-process:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime-compose:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-runtime-ktx:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel:2.8.3 (c)
+|    |    |    +--- androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.3 (c)
+|    |    |    \--- androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3 (c)
+|    |    +--- androidx.room:room-ktx:2.6.1
+|    |    |    +--- androidx.room:room-common:2.6.1
+|    |    |    |    +--- androidx.annotation:annotation:1.3.0 -> 1.8.1 (*)
+|    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib-jdk8:1.8.22 -> 1.9.10 (*)
+|    |    |    |    +--- androidx.room:room-ktx:2.6.1 (c)
+|    |    |    |    \--- androidx.room:room-runtime:2.6.1 (c)
+|    |    |    +--- androidx.room:room-runtime:2.6.1
+|    |    |    |    +--- androidx.annotation:annotation-experimental:1.1.0-rc01 -> 1.4.1 (*)
+|    |    |    |    +--- androidx.arch.core:core-runtime:2.2.0 (*)
+|    |    |    |    +--- androidx.room:room-common:2.6.1 (*)
+|    |    |    |    +--- androidx.sqlite:sqlite:2.4.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.0.0 -> 1.8.1 (*)
+|    |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    |    \--- androidx.sqlite:sqlite-framework:2.4.0 (c)
+|    |    |    |    +--- androidx.sqlite:sqlite-framework:2.4.0
+|    |    |    |    |    +--- androidx.annotation:annotation:1.2.0 -> 1.8.1 (*)
+|    |    |    |    |    +--- androidx.sqlite:sqlite:2.4.0 (*)
+|    |    |    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    |    |    \--- androidx.sqlite:sqlite:2.4.0 (c)
+|    |    |    |    +--- androidx.room:room-common:2.6.1 (c)
+|    |    |    |    \--- androidx.room:room-ktx:2.6.1 (c)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (*)
+|    |    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.1 -> 1.9.0 (*)
+|    |    |    +--- androidx.room:room-common:2.6.1 (c)
+|    |    |    \--- androidx.room:room-runtime:2.6.1 (c)
+|    |    +--- androidx.startup:startup-runtime:1.1.1 (*)
+|    |    +--- androidx.tracing:tracing-ktx:1.2.0
+|    |    |    +--- androidx.tracing:tracing:1.2.0 (*)
+|    |    |    +--- org.jetbrains.kotlin:kotlin-stdlib:1.8.21 -> 2.1.21 (*)
+|    |    |    \--- androidx.tracing:tracing:1.2.0 (c)
+|    |    +--- com.google.guava:listenablefuture:1.0
+|    |    +--- org.jetbrains.kotlin:kotlin-stdlib -> 2.1.21 (*)
+|    |    +--- org.jetbrains.kotlinx:kotlinx-coroutines-android:1.7.3 -> 1.9.0 (*)
+|    |    +--- androidx.work:work-runtime-ktx:2.10.3 (c)
+|    |    \--- org.jetbrains.kotlin:kotlin-stdlib:1.8.22 -> 2.1.21 (c)
+|    \--- androidx.work:work-runtime:2.10.3 (c)
+\--- com.google.protobuf:protobuf-javalite:3.25.5 (c)
+
+(c) - A dependency constraint, not a dependency. The dependency affected by the constraint occurs elsewhere in the tree.
+(*) - Indicates repeated occurrences of a transitive dependency subtree. Gradle expands transitive dependency subtrees only once per project; repeat occurrences only display the root of the subtree, followed by this annotation.
+
+A web-based, searchable dependency report is available by adding the --scan option.

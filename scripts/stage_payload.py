@@ -25,7 +25,8 @@ INCLUDE = [
     "jarvis_server/live_page_files/*", "jarvis_live/*.py",  # Jarvis Live: the phone's call page and the agent
     "skills/*/SKILL.md", "skills/*/README.md", "skills/*/scripts/*.py", "skills/*/*.example.json",
     "help/kb/*.json",  # the offline Help Center knowledge base (jarvis_core/help_kb.py loads it at run time)
-    "static/*", "static/**/*", "config/config.example.toml", "VERSION", "requirements/*.txt", "requirements/*.json", "requirements.lock",
+    "static/*", "static/**/*", "config/config.example.toml", "config/model_catalog.json", "config/community_catalog.json",  # read at run time by model_catalog.py and community_catalog.py
+    "VERSION", "requirements/*.txt", "requirements/*.json", "requirements.lock",
     "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "SECURITY.md", "README.md",
     # The scripts a user runs after installing
     "scripts/install.ps1", "scripts/iris-settings.ps1", "scripts/iris.ps1", "scripts/jarvis-settings.ps1", "scripts/jarvis.ps1", "scripts/remote-call.ps1",

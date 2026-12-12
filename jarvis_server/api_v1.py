@@ -956,6 +956,52 @@ async def chat_session_get(request):
     return JSONResponse(session, headers={"Cache-Control": "no-store"})
 
 
+_net_check = {"at": 0.0, "ms": None}
+
+
+async def net_check_get(request):
+    """GET /api/v1/net/check: how long this PC takes to open a connection to a public address (its internet), for the phone's live-screen
+    lag diagnosis. The address is a well-known public resolver; nothing is sent. Cached for 8 seconds so a phone cannot make the PC probe in a loop."""
+    if not web.authorized(request):
+        return web.denied()
+    started = time.monotonic()
+    if started - _net_check["at"] > 8:
+        def probe():
+            import socket
+
+            best = None
+            for host in ("1.1.1.1", "8.8.8.8"):
+                t0 = time.monotonic()
+                try:
+                    with socket.create_connection((host, 443), timeout=2.5):
+                        ms = int((time.monotonic() - t0) * 1000)
+                    best = ms if best is None else min(best, ms)
+                except OSError:
+                    continue
+            return best
+
+        _net_check["ms"] = await anyio.to_thread.run_sync(probe)
+        _net_check["at"] = time.monotonic()
+    return JSONResponse({"internet_ms": _net_check["ms"], "handled_ms": int((time.monotonic() - started) * 1000)},
+                        headers={"Cache-Control": "no-store"})
+
+
+async def web_search_get(request):
+    """GET /api/v1/web/search?q=...: a public web search run on this PC for a paired phone (its voice assistant has no search of its
+    own). Read-only; the results are untrusted text. Refused while paused; the query is capped; nothing is opened on either device."""
+    if not web.authorized(request):
+        return web.denied()
+    if state.paused():
+        return _error(f"{ASSISTANT_NAME} is paused.", 409)
+    query = (request.query_params.get("q") or "").strip()[:300]
+    if not query:
+        return _error("Say what to search for.", 400)
+    from jarvis_core import tools_misc
+
+    result = await anyio.to_thread.run_sync(lambda: tools_misc.web_search(query, 5))
+    return JSONResponse(result, headers={"Cache-Control": "no-store"})
+
+
 async def chat_session_resume(request):
     """POST /api/v1/chat/sessions/{session_id}/resume: make Jarvis remember that chat's last exchanges, so the next message
     carries on from it. Refused while a request is running."""
@@ -1791,6 +1837,8 @@ ROUTES = [
     Route("/api/v1/chat/sessions", web.needs(A, chat_sessions_list), methods=["GET"]),
     Route("/api/v1/chat/sessions/delete-all", chat_sessions_delete_all, methods=["POST"]),
     Route("/api/v1/chat/sessions/{session_id}", web.needs(A, chat_session_get), methods=["GET"]),
+    Route("/api/v1/web/search", web.needs(A, web_search_get), methods=["GET"]),
+    Route("/api/v1/net/check", web.needs(A, net_check_get), methods=["GET"]),
     Route("/api/v1/chat/sessions/{session_id}/resume", chat_session_resume, methods=["POST"]),
     Route("/api/v1/chat/sessions/{session_id}/delete", chat_session_delete, methods=["POST"]),
     Route("/api/v1/voice", speak, methods=["POST"]), Route("/api/v1/voice/more", web.needs(A, speak_more)),

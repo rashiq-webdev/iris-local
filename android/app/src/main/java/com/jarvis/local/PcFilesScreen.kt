@@ -108,6 +108,10 @@ internal fun PcFilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 },
                 style = JType.BodyMd, color = JColors.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
+            if (share == null) Text(
+                "To send a file to the PC: open it in another app, tap Share, and choose ${Branding.ASSISTANT}.",
+                style = JType.BodyMd, color = JColors.TextMuted,
+            )
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val sharesNow = shares

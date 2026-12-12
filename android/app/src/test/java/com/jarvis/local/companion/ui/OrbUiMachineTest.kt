@@ -84,4 +84,11 @@ class OrbUiMachineTest {
             assertTrue(m.name, OrbUiMachine.traits(UiState(m)).watchOutside)
         }
     }
+
+    @Test fun notNowShrinksAnApprovalToTheOrb() {
+        val s = run(UiState(), UiEvent.OpenPanel, UiEvent.ApprovalChanged(true), UiEvent.Defer)
+        assertEquals(UiMode.COLLAPSED, s.mode)
+        // Defer does nothing outside an approval.
+        assertEquals(UiMode.PANEL, run(UiState(), UiEvent.OpenPanel, UiEvent.Defer).mode)
+    }
 }

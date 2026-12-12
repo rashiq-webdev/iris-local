@@ -31,6 +31,7 @@ interface PanelCallbacks {
     fun onClose()
     fun onSend(text: String)
     fun onApproval(allow: Boolean)
+    fun onApprovalLater()
     fun onAgentOption(item: AgentApproval, option: Pair<String, String>)
     fun onOpenApp()
     fun onStop()
@@ -143,7 +144,8 @@ class CompanionPanelView(context: Context, private val cb: PanelCallbacks) : Lin
         approvalBox.addView(text("Your Windows PC's permission broker decides what is allowed; this only answers the question.", 11f, TEXT_FAINT, R.font.inter_regular)
             .apply { setPadding(0, 0, 0, dp(10f)) })
         val choices = LinearLayout(context).apply { gravity = Gravity.END }
-        choices.addView(pill("Deny", CARD_HIGH, TEXT, outline = true) { cb.onApproval(false) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)))
+        choices.addView(pill("Not now", CARD_HIGH, TEXT, outline = true) { cb.onApprovalLater() }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)))
+        choices.addView(pill("Deny", CARD_HIGH, TEXT, outline = true) { cb.onApproval(false) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)).apply { leftMargin = dp(10f) })
         choices.addView(pill("Allow", CYAN, ON_CYAN) { cb.onApproval(true) }, LayoutParams(LayoutParams.WRAP_CONTENT, dp(48f)).apply { leftMargin = dp(10f) })
         approvalBox.addView(choices)
         approvalHolder.addView(approvalBox, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8f) })

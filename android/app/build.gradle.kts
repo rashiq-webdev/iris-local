@@ -117,6 +117,12 @@ android {
         }
     }
 
+    // The old "Hey Jarvis" wake-word classifier is not loaded by any code (only hey_iris.onnx is), but a stale copy in the
+    // working tree was packaged into Beta 1's APK. Keep it out of every build (the shared mel/embedding models stay).
+    androidResources {
+        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!hey_jarvis*"
+    }
+
     defaultConfig {
         ndk { abiFilters += listOf("arm64-v8a") }  // phones only: keeps ONNX Runtime from adding ~60 MB
         applicationId = "com.jarvis.local"
@@ -206,6 +212,12 @@ dependencies {
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
     // The phone's own brain when the PC can't be reached: Claude, called directly from the phone (PhoneBrain.kt).
     implementation("com.anthropic:anthropic-java:3.3.0")
+    // Security pins (OSV scan 2026-12-12): anthropic-java brings Jackson 2.19.4 (4 advisories in jackson-core, 12 in jackson-databind,
+    // fixed in 2.21.7); LiveKit brings protobuf-javalite 3.22.0 (GHSA-735f-pc8j-v9w8, fixed in 3.25.5) and OpenTelemetry 1.62.0
+    // (GHSA-ccrj-gw8r-854m, fixed in 1.67.0). Newer patch/minor versions of the same libraries, so nothing else changes.
+    implementation(platform("com.fasterxml.jackson:jackson-bom:2.21.7"))
+    implementation(platform("io.opentelemetry:opentelemetry-bom:1.67.0"))
+    constraints { implementation("com.google.protobuf:protobuf-javalite:3.25.5") { because("GHSA-735f-pc8j-v9w8") } }
     // WebSocket for mirroring the screen (Connect C8); already pulled in by anthropic-java, declared on purpose
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Iris Live (WebRTC call with the PC's voice agent): the owner chose the LiveKit SDK on 2026-12-09 (adds ~15-20 MB).

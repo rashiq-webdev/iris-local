@@ -232,9 +232,16 @@ def warm_tamil_async():
     return True
 
 
-def _believable(segment):
+# Whisper's repetition test (gzip ratio of the text) was tuned on English. Tamil script is 3 bytes a letter with endings that
+# repeat, so real, confident Tamil sentences compress to 2.4-3.9: all 24 clips the benchmark returned empty were correct
+# transcripts (avg log-prob >= -0.05, no-speech 0.0) thrown out by the English limit (2026-12-11, docs/testing/VOICE_BENCHMARK_REPORT.md).
+# A true loop compresses far past 5, and WORD_LOOP still catches the short ones.
+COMPRESSION_MAX = {"en": 2.4, "ta": 5.0}
+
+
+def _believable(segment, language="en"):
     """Whisper's own signals for text made up from noise: repetitive loops ("Cade, Cade, Cade") or no real speech."""
-    if segment.compression_ratio > 2.4:
+    if segment.compression_ratio > COMPRESSION_MAX.get(language, 2.4):
         return False
     return not (segment.no_speech_prob > 0.6 and segment.avg_logprob < -1.0) and segment.avg_logprob > -1.5
 
@@ -256,7 +263,7 @@ def _decode(model, audio, language, hotwords=None):
     """(text, confidence, problem): confidence is the mean log-probability per character, problem why it's unusable."""
     options = dict(OPTIONS, hotwords=hotwords) if hotwords else OPTIONS
     segments = [segment for segment in model.transcribe(audio, language=language, **options)[0]]
-    kept = [segment for segment in segments if _believable(segment)]
+    kept = [segment for segment in segments if _believable(segment, language)]
     text = " ".join(segment.text.strip() for segment in kept).strip()
     if not text:
         return "", None, "no believable speech"

@@ -929,6 +929,41 @@ class OllamaOwnerTests(unittest.TestCase):
             self.assertEqual(len(started), 1)
 
 
+class OllamaFreshInstallTests(unittest.TestCase):
+    # (tools_misc is imported lazily in the tests)
+    """Found by the Beta 2 clean-machine test: after Ollama's installer ran, nothing started Iris's own listener (11436)."""
+
+    def test_the_installed_executable_is_found_when_path_is_stale(self):
+        import tempfile
+
+        import ollama_runtime
+
+        with tempfile.TemporaryDirectory() as local:
+            exe = Path(local, "Programs", "Ollama", "ollama.exe")
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b"")
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": local}), \
+                    mock.patch.object(ollama_runtime.shutil, "which", return_value=None):
+                self.assertEqual(ollama_runtime.command(), [str(exe), "serve"])
+            with mock.patch.dict(os.environ, {"LOCALAPPDATA": local + "-none"}), \
+                    mock.patch.object(ollama_runtime.shutil, "which", return_value=None):
+                with self.assertRaises(RuntimeError):
+                    ollama_runtime.command()
+
+    def test_the_first_download_starts_the_listener_first(self):
+        import ollama_runtime
+        from jarvis_core import tools_misc
+
+        order = []
+        with mock.patch.object(ollama_runtime, "ensure_running", side_effect=lambda: order.append("listener")), \
+                mock.patch("jarvis_core.model_downloads.start", side_effect=lambda *a, **k: order.append("pull") or {}):
+            tools_misc.start_pull("qwen3.5:4b")
+        self.assertEqual(order, ["listener", "pull"])
+        with mock.patch.object(ollama_runtime, "ensure_running", side_effect=RuntimeError("Dedicated Ollama failed to start")):
+            with self.assertRaisesRegex(RuntimeError, "isn't answering"):
+                tools_misc.start_pull("qwen3.5:4b")
+
+
 class TerminalTests(unittest.TestCase):
     def test_command_classes(self):
         level = tools_terminal.command_class

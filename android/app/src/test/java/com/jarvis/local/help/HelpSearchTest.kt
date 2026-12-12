@@ -39,6 +39,12 @@ class HelpSearchTest {
         assertEquals("ai.engine-unavailable", index.lookupErrorCode("econnrefused").first().id)
     }
 
+    @Test fun plainHowToConnectQueriesFindThePairingGuide() {
+        // Found by the usability personas: "connect" and similar searches gave only problem fixes.
+        for (q in listOf("connect", "connect my phone", "how to connect my phone to my PC", "pair my phone", "add my PC", "link phone to computer"))
+            assertTrue(q + " -> " + top(q), "con.pair-phone" in top(q))
+    }
+
     @Test fun caseAndPunctuationDoNotMatter() {
         for (v in listOf("PHONE CANNOT CONNECT!!!", "  my   phone, cannot  connect?  ", "my phone can't connect")) assertTrue(v, "con.phone-cannot-connect" in top(v))
     }
