@@ -16,7 +16,7 @@
           "steps": [
             "Download the installer only from the official release page.",
             "Compare its SHA-256 with the published checksum list.",
-            "Run it, then choose Set up {legacy} on this PC.",
+            "Run it, then choose Set up {assistant} on this PC.",
             "Open the AI Hub and install a model."
           ]
         }

@@ -50,9 +50,9 @@
       "content": {
         "en": {
           "summary": "Set up the PC, install one model, then optionally pair your phone.",
-          "body": "On a PC that does not have {product} yet, the first screen offers Set up {legacy} on this PC. Setup installs Python 3.11 if it is missing and downloads the dependencies. It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. {product} then starts when you sign in to Windows. Nothing downloads a model by itself: you choose one in the AI Hub and confirm. No public release has been published yet, so check the project's release page before expecting a download.",
+          "body": "On a PC that does not have {product} yet, the first screen offers Set up {assistant} on this PC. Setup installs Python 3.11 if it is missing and downloads the dependencies. It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. {product} then starts when you sign in to Windows. Nothing downloads a model by itself: you choose one in the AI Hub and confirm. No public release has been published yet, so check the project's release page before expecting a download.",
           "steps": [
-            "Run the installer (per-user, no administrator needed) and choose Set up {legacy} on this PC.",
+            "Run the installer (per-user, no administrator needed) and choose Set up {assistant} on this PC.",
             "Open the AI Hub, go to Explore, and install the model recommended for your PC.",
             "To use your phone, open My devices, choose Pair, and follow the steps.",
             "Optional: add your own cloud key in Settings if you want a cloud brain. It is off until you turn it on."
@@ -60,9 +60,9 @@
         },
         "ta": {
           "summary": "கணினியை அமைக்கவும், ஒரு மாடலை நிறுவவும், பிறகு விருப்பப்பட்டால் தொலைபேசியை இணைக்கவும்.",
-          "body": "{product} இல்லாத கணினியில் முதல் திரையில் 'Set up {legacy} on this PC' என்ற பொத்தான் வரும். அமைப்பு Python 3.11 இல்லாவிட்டால் அதை நிறுவி, தேவையானவற்றைப் பதிவிறக்கும். குரல் ஆதரவு, NVIDIA இயக்கி உள்ள கணினிகளுக்கு GPU குரல் நூலகங்கள், Ollama ஆகியவற்றையும் விருப்பமாகக் கேட்கும். அதன் பிறகு Windows-இல் உள்நுழையும்போது {product} தானாகத் தொடங்கும். மாடலை எதுவும் தானாகப் பதிவிறக்காது: AI Hub-இல் நீங்களே தேர்ந்தெடுத்து உறுதிப்படுத்த வேண்டும். பொது வெளியீடு இன்னும் வெளியிடப்படவில்லை.",
+          "body": "{product} இல்லாத கணினியில் முதல் திரையில் 'Set up {assistant} on this PC' என்ற பொத்தான் வரும். அமைப்பு Python 3.11 இல்லாவிட்டால் அதை நிறுவி, தேவையானவற்றைப் பதிவிறக்கும். குரல் ஆதரவு, NVIDIA இயக்கி உள்ள கணினிகளுக்கு GPU குரல் நூலகங்கள், Ollama ஆகியவற்றையும் விருப்பமாகக் கேட்கும். அதன் பிறகு Windows-இல் உள்நுழையும்போது {product} தானாகத் தொடங்கும். மாடலை எதுவும் தானாகப் பதிவிறக்காது: AI Hub-இல் நீங்களே தேர்ந்தெடுத்து உறுதிப்படுத்த வேண்டும். பொது வெளியீடு இன்னும் வெளியிடப்படவில்லை.",
           "steps": [
-            "நிறுவியை இயக்கி (நிர்வாகி அனுமதி தேவையில்லை) Set up {legacy} on this PC-ஐத் தேர்ந்தெடுக்கவும்.",
+            "நிறுவியை இயக்கி (நிர்வாகி அனுமதி தேவையில்லை) Set up {assistant} on this PC-ஐத் தேர்ந்தெடுக்கவும்.",
             "AI Hub > Explore-இல் உங்கள் கணினிக்குப் பரிந்துரைக்கப்பட்ட மாடலை நிறுவவும்.",
             "தொலைபேசிக்கு: My devices > Pair என்பதில் உள்ள படிகளைப் பின்பற்றவும்.",
             "விருப்பம்: கிளவுட் மூளை வேண்டுமானால் உங்கள் சொந்த key-ஐச் சேர்க்கவும். நீங்கள் இயக்கும்வரை அது அணைந்தே இருக்கும்."

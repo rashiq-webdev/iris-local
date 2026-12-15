@@ -238,7 +238,7 @@
           "steps": [
             "Open Settings, Voice, and find Live setup.",
             "Read what it will download, then confirm.",
-            "Use {legacy} Live (preview) on the phone."
+            "Use {assistant} Live (preview) on the phone."
           ]
         }
       },
@@ -246,7 +246,7 @@
       "related_questions": ["What is Live?", "How do I make a voice call to my assistant?"],
       "related": ["voice.talk", "voice.tamil"],
       "troubleshooting": [],
-      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "jarvis-live"}, "label": {"en": "Open {legacy} Live (preview)"}}],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "jarvis-live"}, "label": {"en": "Open {assistant} Live (preview)"}}],
       "experimental": true,
       "last_verified_commit": "4864226",
       "tamil_reviewed": false

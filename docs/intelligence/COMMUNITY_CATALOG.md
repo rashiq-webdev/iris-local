@@ -2,7 +2,7 @@
 
 Community catalog version **2026.12.04**, read from live Ollama pages on 2026-12-04. Generated from `config/community_catalog.json` by `scripts/model_catalog_docs.py`; edit the catalog, not this page.
 
-These models are optional and experimental. Jarvis never downloads, recommends or selects one automatically, never ships their weights, and starts each in chat-only mode. Tools need Jarvis's own tests to pass and the user's confirmation on the PC (see [Community models and permissions](COMMUNITY_MODELS.md)). Nothing in this list has been benchmarked by Jarvis yet: the speed, memory and quality of each model on a given PC are measured on that PC, never assumed. The first stable release does not depend on any of them.
+These models are optional and experimental. Iris never downloads, recommends or selects one automatically, never ships their weights, and starts each in chat-only mode. Tools need Iris's own tests to pass and the user's confirmation on the PC (see [Community models and permissions](COMMUNITY_MODELS.md)). Nothing in this list has been benchmarked by Iris yet: the speed, memory and quality of each model on a given PC are measured on that PC, never assumed. The first stable release does not depend on any of them.
 
 EXPERIMENTAL community models, kept apart from the official catalog. Nothing here is downloaded, recommended or selected automatically; a model is used only when the user picks it, and it starts chat-only. Facts (publisher, upstream model, tag, quantization, size, listing digest, license text) were read from live Ollama pages on the date shown; fields the page did not show are null. license.commercial is set only where the license is Apache-2.0, MIT or stated on the page; Llama, Gemma and BigCode licenses are null until read in full. Tool-calling badges are the listing's claim: Iris verifies with its own test. Hugging Face cards for huihui-ai repos were not readable (HTTP 401), so hf_repo is null for them.
 
@@ -29,7 +29,7 @@ EXPERIMENTAL community models, kept apart from the official catalog. Nothing her
 
 ## What is not verified
 
-- The tool badge is the listing's claim. Jarvis counts a model's tool use only after its own tests.
+- The tool badge is the listing's claim. Iris counts a model's tool use only after its own tests.
 - Memory use and speed are measured on each PC; none are listed here.
 - Commercial use was not checked for 7 model(s) whose licence text was not read in full (Llama, Gemma and BigCode terms). Read the licence before any commercial use.
 - Each model keeps its own licence and any acceptable-use terms of its upstream model; modified weights may add the publisher's own conditions.

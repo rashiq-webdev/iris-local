@@ -7,10 +7,8 @@ State of 2026-12-07. Nothing is published. This list is the honest short version
 
 - "IRIS Local" and "Iris" are working names and have **not been legally cleared** (`docs/branding/NAME_AVAILABILITY.md`).
   No trademark claim is made anywhere.
-- **"Hey Iris" does not exist.** Only the phrase the models were trained on, "Hey Jarvis", works. A "Hey Iris" model is
-  being explored on branch iris-wake (training tools only; no model has passed evaluation, and the setting stays off).
-- The rename is partial. Prompts and spoken text, onboarding and Help are being migrated on branches (see below), so
-  some screens, spoken replies and the installer file name (`Jarvis_2.0.0_x64-setup.exe`) may still say Jarvis.
+- **Hey Iris is the only wake phrase.** "Hey Jarvis" no longer wakes anything. The "Hey Iris" wake model is built from the owner's own voice and is not part of public downloads, so a build without it has no phone wake word and you tap Talk instead. It was measured on one phone with one speaker only; a real-room test with other voices is still open.
+- The rename is mostly done. Some internal names are unchanged on purpose so installed copies and paired phones keep working: the data folder `OpenJarvisLocal`, the Android application ID `com.jarvis.local`, and a few internal file and setting names. The Beta 1 installer as published is named `Jarvis_2.0.0_x64-setup.exe`; Beta 2 builds are named `Iris_2.0.0_x64-setup.exe`.
 - The website domain (`jarvis-local-ai.duckdns.org`) and host are unchanged until the owner decides (gate G3).
 
 ## Distribution

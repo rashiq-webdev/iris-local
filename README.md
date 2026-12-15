@@ -200,11 +200,11 @@ For a manual install, run `.\scripts\install.ps1`. It accepts `-Speech`, `-GpuSp
 ```powershell
 .\scripts\setup.ps1 -DownloadModel
 .\scripts\desktop-shortcut.ps1
-.\scripts\jarvis.ps1
-.\scripts\jarvis.ps1 "Open VS Code"
-.\scripts\jarvis.ps1 --json "Is Claude Code working?"
-.\scripts\jarvis.ps1 --voice
-.\scripts\jarvis.ps1 --voice --wake-word --language ta
+.\scripts\iris.ps1
+.\scripts\iris.ps1 "Open VS Code"
+.\scripts\iris.ps1 --json "Is Claude Code working?"
+.\scripts\iris.ps1 --voice
+.\scripts\iris.ps1 --voice --wake-word --language ta
 .\scripts\startup.ps1 Enable
 ```
 
@@ -251,7 +251,7 @@ py -3.11 reminders.py watch url_down --target http://localhost:3000/health
 
 ```powershell
 .\scripts\model.ps1 List | Loaded | Details | Unload | Gpu
-.\scripts\jarvis.ps1 --model qwen3.5:4b "…"      # after: ollama pull qwen3.5:4b (with OLLAMA_HOST=127.0.0.1:11436)
+.\scripts\iris.ps1 --model qwen3.5:4b "…"      # after: ollama pull qwen3.5:4b (with OLLAMA_HOST=127.0.0.1:11436)
 py -3.11 benchmark_ollama.py
 ```
 
@@ -274,7 +274,7 @@ Install Python 3.11, Node 22, Rust, the Android SDK and JDK 17. Run `.\scripts\b
 ### Troubleshooting
 
 - *No connection could be made… 11436*: open the dashboard or run `serve-local-ollama.ps1`.
-- *needs confirmation from the dashboard or an interactive terminal*: use the dashboard or `jarvis.ps1` without
+- *needs confirmation from the dashboard or an interactive terminal*: use the dashboard or `iris.ps1` without
   `--json`; voice and JSON runs cannot approve.
 - *outside your approved folders*: add the folder in the Security tab.
 - Phone `unauthorized`: unlock the phone and accept the USB debugging prompt.

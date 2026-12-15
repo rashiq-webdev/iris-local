@@ -1,6 +1,6 @@
 # Model licences
 
-Every model keeps its own licence. Jarvis never ships model weights: each one is downloaded by the user, from the Ollama library, when they choose it. Generated from `config/model_catalog.json`.
+Every model keeps its own licence. Iris never ships model weights: each one is downloaded by the user, from the Ollama library, when they choose it. Generated from `config/model_catalog.json`.
 
 - **Free local inference**: every model here runs on your PC without a subscription or cloud service.
 - **Open-weight** is not the same as open source: the weights are published under the licence shown.
@@ -39,6 +39,6 @@ Every model keeps its own licence. Jarvis never ships model weights: each one is
 
 | Engine | Licence | Notes |
 |---|---|---|
-| Ollama | MIT | Jarvis's default local engine; runs its own copy on 127.0.0.1:11436. |
+| Ollama | MIT | Iris's default local engine; runs its own copy on 127.0.0.1:11436. |
 | llama.cpp | MIT | Optional: an existing local llama.cpp server (127.0.0.1 only). |
 | Colibri | Apache-2.0 | Optional deep brain for very large mixture-of-experts models (experts stream from disk). Each model keeps its own licence. |

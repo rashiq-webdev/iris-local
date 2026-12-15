@@ -4,7 +4,7 @@ Catalog version **2026.12.02**, verified 2026-12-02. Generated from `config/mode
 
 Verified against the Ollama library on the date shown. Memory figures are ESTIMATES (weights + context cache + overhead; Qwen3.5/3.6 calibrated on one measured load); Iris measures real use on each PC and prefers that. Cloud-only tags are excluded. listing_digest is the short hash on the library page (it can differ from the installed digest for tags that ship two builds); Ollama verifies each layer's sha256 when it downloads.
 
-Memory is an **estimate** at Jarvis's default 4,096-token context (weights + context cache + overhead). Jarvis measures the real figure the first time a model runs fully on the GPU and uses that from then on.
+Memory is an **estimate** at Iris's default 4,096-token context (weights + context cache + overhead). Iris measures the real figure the first time a model runs fully on the GPU and uses that from then on.
 
 | Model | Ollama tag | Download | Est. memory (4k) | Params (active) | Context | Capabilities | Purposes | Status |
 |---|---|---|---|---|---|---|---|---|
@@ -35,4 +35,4 @@ Memory is an **estimate** at Jarvis's default 4,096-token context (weights + con
 | GPT-OSS 20B (MoE) | `gpt-oss:20b` | 14 GB MXFP4 | ~13.4 GB | 20.9B | 128k | tools, reasoning | deep | candidate |
 | GPT-OSS 120B (MoE) | `gpt-oss:120b` | 65 GB MXFP4 | ~60.3 GB | 117B | 128k | tools, reasoning | deep | candidate |
 
-Status: **supported** = tested with Jarvis (tools included); **candidate** = verified to exist and fit the catalog, not yet tested with Jarvis's tools; **experimental** = optional, benchmark first.
+Status: **supported** = tested with Iris (tools included); **candidate** = verified to exist and fit the catalog, not yet tested with Iris's tools; **experimental** = optional, benchmark first.

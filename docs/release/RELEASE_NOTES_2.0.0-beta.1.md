@@ -1,5 +1,7 @@
 # Jarvis 2.0.0-beta.1: release notes (release candidate, NOT PUBLISHED)
 
+> **Name note:** this document describes Beta 1 as it shipped, under its former name Jarvis. The product is now called Iris (IRIS Local); the phone wake phrase is now "Hey Iris". See `UPGRADE_FROM_JARVIS.md`. The text below is kept unchanged as the record of Beta 1.
+
 This is the first public beta candidate. It has not been published, and nothing here has been tested on a clean PC.
 Every statement below comes from `docs/product/IMPLEMENTATION_STATUS.md`, `docs/intelligence/IMPLEMENTATION_STATUS.md`
 and the website's feature list (`website/app/features.ts`). "Works today" means it was tried on real hardware (one

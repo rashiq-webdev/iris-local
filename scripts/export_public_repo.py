@@ -63,7 +63,7 @@ def export(out, author=None):
     copy_files(files, ROOT, out)
     git("init", "-q", "-b", "main", cwd=out)
     git("add", "-A", cwd=out)
-    git("commit", "-q", "-m", "Jarvis: first public release", cwd=out, env=commit_env(author))
+    git("commit", "-q", "-m", "Iris: first public release", cwd=out, env=commit_env(author))
     return files
 
 
