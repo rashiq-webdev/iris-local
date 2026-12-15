@@ -17,21 +17,27 @@ install:
 test_script:
   - sh: |
       set -eux
+      cd "$APPVEYOR_BUILD_FOLDER"
       # 1. Linux test suite with a managed Python 3.11 (the project requires 3.11).
+      mkdir -p "$HOME/uvbin"; cd "$HOME/uvbin"
       curl -fsSL -o uv.tgz https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz
       curl -fsSL -o uv.sha https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz.sha256
       [ "$(sha256sum uv.tgz | cut -d' ' -f1)" = "$(cut -d' ' -f1 uv.sha)" ]
-      tar xzf uv.tgz && export PATH="$PWD/uv-x86_64-unknown-linux-gnu:$PATH"
+      tar xzf uv.tgz && export PATH="$HOME/uvbin/uv-x86_64-unknown-linux-gnu:$PATH"
+      cd "$APPVEYOR_BUILD_FOLDER"
       uv venv --python 3.11 /tmp/venv
       uv pip install --python /tmp/venv/bin/python "OpenJarvis[server]==1.0.4" "starlette>=1.10,<2" "uvicorn>=0.54,<1" \
         "anyio>=4.16,<5" "httpx>=0.28,<0.29" "psutil>=7.2,<8" "pillow>=13,<14" "numpy>=2.4,<3" "cryptography>=50,<51" \
         "pywebpush>=2.5,<3" "py-vapid>=1.9,<2" "segno>=1.6,<2" "keyring>=25,<26" "anthropic>=2.12,<3" av
       export IRIS_DATA_DIR="$(mktemp -d)"
-      /tmp/venv/bin/python -m unittest discover -s tests 2>&1 | tee linux-tests.log | tail -15
+      set +e; /tmp/venv/bin/python -m unittest discover -s tests > linux-tests.log 2>&1; rc=$?; set -e
+      grep -E "^(Ran|OK|FAILED)" linux-tests.log
+      [ "$rc" -eq 0 ]  # a failing test fails the build
       # 2. The installer for real, in a temporary home, without systemd or Ollama.
       mkdir -p "$HOME_TEST" && HOME="$HOME_TEST" bash scripts/linux/install.sh --yes --no-systemd
   - sh: |
       set -eux
+      cd "$APPVEYOR_BUILD_FOLDER"
       # 3. The desktop app: .deb and AppImage.
       curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
       . "$HOME/.cargo/env"
@@ -41,4 +47,5 @@ test_script:
       (cd dist && sha256sum * > SHA256SUMS.txt && cat SHA256SUMS.txt)
 on_finish:
   - sh: |
+      cd "$APPVEYOR_BUILD_FOLDER"
       for f in linux-tests.log dist/*; do [ -f "$f" ] && appveyor PushArtifact "$f" || true; done
