@@ -14,9 +14,10 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 
 ## Install
 
-There is **no public release yet**. Builds will appear under [GitHub Releases](https://github.com/rashiq-webdev/iris-local/releases)
-when the first beta is published, listed with their SHA-256 checksums. There is no Microsoft Store or Google Play
-listing. Until then, [build from source](#build-from-source).
+The first public **beta** is [2.0.0 beta 1](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.1) (a pre-release), with
+SHA-256 checksums in `SHA256SUMS.txt`. There is no Microsoft Store or Google Play listing. Known problems in that installer (a clean-machine test
+found that AI model downloads fail from it, among others) are listed in the release notes and fixed in the next build; you can also
+[build from source](#build-from-source) for the current code.
 
 - **Windows 11 x64** (Windows 10 22H2 should work but is untested). Iris Desktop uses a per-user installer and needs no
   administrator access. The installer is not code-signed, so Windows may warn about an unknown publisher.

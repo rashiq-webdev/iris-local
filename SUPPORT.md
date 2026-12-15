@@ -4,7 +4,7 @@ IRIS Local (formerly Jarvis) is a free, open-source project maintained in spare 
 support desk.
 
 - **Start with the docs:** the website help page and FAQ, `docs/release/KNOWN_LIMITATIONS.md` and
-  `docs/release/UPGRADE_FROM_JARVIS.md`. In-app Iris Help is in progress and not released yet.
+  `docs/release/UPGRADE_FROM_JARVIS.md`. The in-app Iris Help Center ships with the apps and works offline.
 - **Questions and ideas:** GitHub Discussions on the [iris-local repository](https://github.com/rashiq-webdev/iris-local)
   (the old `rashiq-webdev/jarvis` address redirects there).
 - **Bugs:** open an issue with the "Bug report" template. Include your Windows and Android versions, what you did, what
