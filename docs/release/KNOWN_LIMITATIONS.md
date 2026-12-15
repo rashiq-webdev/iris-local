@@ -1,6 +1,6 @@
 # Known limitations (IRIS Local, formerly Jarvis)
 
-State of 2026-12-07. Nothing is published. This list is the honest short version; the long one with test evidence is
+State of 2026-12-15. Beta 1 is published as a GitHub pre-release (`v2.0.0-beta.1`); Beta 2 is not released yet. This list is the honest short version; the long one with test evidence is
 `RELEASE_NOTES_2.0.0-beta.1.md` ("Known issues and limits") and `docs/product/IMPLEMENTATION_STATUS.md`.
 
 ## Name and brand
@@ -13,7 +13,7 @@ State of 2026-12-07. Nothing is published. This list is the honest short version
 
 ## Distribution
 
-- No public release, no store listing (Microsoft Store, Google Play) and no automatic updates.
+- Only the Beta 1 pre-release is published; there is no store listing (Microsoft Store, Google Play) and no automatic updates. Linux is source-only (see `docs/linux/LINUX_SUPPORT.md`).
 - The Windows installer is **not code-signed**; SmartScreen will likely warn. Check the SHA-256 listed with the release.
 - Update checks look at `rashiq-webdev/iris-local` and follow GitHub's redirect from the old `jarvis` name; they run only
   when you press **Check for updates** and never install anything. **Builds installed before this change cannot follow the
