@@ -29,12 +29,13 @@ class ChildJobTests(unittest.TestCase):
         job = mock.Mock()
         flags, child, _ = self.spawn(job)
         self.assertTrue(flags & lk._Job._CREATE_SUSPENDED)
-        self.assertTrue(flags & subprocess.CREATE_NO_WINDOW)
+        if sys.platform == "win32":  # the flag is 0 elsewhere
+            self.assertTrue(flags & subprocess.CREATE_NO_WINDOW)
         job.adopt.assert_called_once_with(child)
 
     def test_without_a_job_children_start_normally(self):
         flags, _, logged = self.spawn(None)
-        self.assertEqual(flags, subprocess.CREATE_NO_WINDOW)
+        self.assertEqual(flags, getattr(subprocess, "CREATE_NO_WINDOW", 0))
         self.assertIsNotNone(logged)
 
     def test_a_child_that_cannot_be_adopted_is_not_kept(self):
@@ -50,7 +51,7 @@ class RealJobTests(unittest.TestCase):
                   "c = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
                   "print(c.pid, flush=True); time.sleep(60)")
         parent = subprocess.Popen([sys.executable, "-c", script], stdout=subprocess.PIPE, text=True,
-                                  creationflags=subprocess.CREATE_NO_WINDOW | lk._Job._CREATE_SUSPENDED)
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | lk._Job._CREATE_SUSPENDED)
         try:
             self.assertTrue(job.adopt(parent))
             grandchild = int(parent.stdout.readline())
@@ -68,7 +69,7 @@ class RealJobTests(unittest.TestCase):
     @staticmethod
     def alive(pid):
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
-                             creationflags=subprocess.CREATE_NO_WINDOW).stdout
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         return str(pid) in out
 
 

@@ -213,7 +213,7 @@ class InternalIdentifiersAreUntouched(unittest.TestCase):
         self.assertIn('applicationId = "com.jarvis.local"', gradle)
 
     def test_data_folder_credentials_and_distribution(self):
-        self.assertIn('Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"', self.read("jarvis_core/state.py"))
+        self.assertIn('WINDOWS_DIR_NAME = "OpenJarvisLocal"', self.read("jarvis_core/data_root.py"))
         self.assertIn('PREFIX = "iris/"', self.read("jarvis_core/secret_store.py"))
         self.assertIn('LEGACY_PREFIX = "local-jarvis/"', self.read("jarvis_core/secret_store.py"))
         self.assertIn('name = "local-jarvis"', self.read("pyproject.toml"))

@@ -100,7 +100,7 @@ class EngineTests(unittest.TestCase):
 
         def slow(ctx):
             status, _, _, _ = tools_terminal.run_stoppable(
-                ["powershell.exe", "-NoProfile", "-Command", "Start-Sleep -Seconds 30"], self.temp.name, 60)
+                [sys.executable, "-c", "import time; time.sleep(30)"], self.temp.name, 60)
             ctx.check()
             return status
 

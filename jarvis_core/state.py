@@ -4,6 +4,7 @@ Everything lives under %LOCALAPPDATA%/OpenJarvisLocal, outside the source tree.
 Only trusted user interfaces (dashboard, terminal, settings CLI) write the
 settings file; no model-facing tool can change mode, roots or grants.
 """
+from .data_root import data_root
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -14,7 +15,7 @@ import re
 import tempfile
 import threading
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
+ROOT = data_root()
 SETTINGS = ROOT / "settings.json"
 AUDIT = ROOT / "audit.jsonl"
 IST = timezone(timedelta(hours=5, minutes=30), "IST")

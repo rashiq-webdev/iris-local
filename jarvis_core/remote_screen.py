@@ -13,10 +13,11 @@ import re
 import time
 
 from . import state
+from . import winapi
 from . import screen_lock
 from .branding import ASSISTANT_NAME
 
-user32 = ctypes.windll.user32
+user32 = winapi.load("user32")
 
 # Mouse and keyboard events (SendInput / mouse_event flags).
 LEFT_DOWN, LEFT_UP, RIGHT_DOWN, RIGHT_UP, WHEEL = 0x0002, 0x0004, 0x0008, 0x0010, 0x0800

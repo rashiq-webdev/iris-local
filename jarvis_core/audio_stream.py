@@ -167,7 +167,7 @@ class AudioSession:
             worker = (["jarvis_core.audio_worker"] if self.microphone is None else ["jarvis_core.mic_worker", self.microphone])
             argv = [console_python(), "-m", *worker]
         return subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                                creationflags=subprocess.CREATE_NO_WINDOW)
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     def _fall_back(self, kind, reason):
         """Replace a native worker that failed before delivering its hello with the Python worker (once per session). Nothing

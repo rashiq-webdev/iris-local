@@ -8,3 +8,8 @@
 pub const PRODUCT_NAME: &str = "IRIS Local";
 pub const ASSISTANT_NAME: &str = "Iris";
 pub const DESKTOP_APP_NAME: &str = "Iris Desktop";
+/// What the signed-in operating system account is called in messages.
+#[cfg(windows)]
+pub const OS_ACCOUNT: &str = "Windows";
+#[cfg(not(windows))]
+pub const OS_ACCOUNT: &str = "Linux";

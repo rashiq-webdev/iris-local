@@ -17,6 +17,7 @@ import ctypes
 import json
 import os
 import subprocess
+import sys
 import threading
 import time
 from contextlib import ExitStack, contextmanager
@@ -37,9 +38,19 @@ _audio_thread = None
 
 @contextmanager
 def _operation_lock(filename="privacy.lock", *, wait=True):
+    FOLDER.mkdir(parents=True, exist_ok=True)
+    if sys.platform != "win32":  # Linux: a plain advisory file lock (Privacy Mode itself is Windows-only)
+        import fcntl
+
+        with (FOLDER / filename).open("a+b") as lock_file:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX if wait else fcntl.LOCK_EX | fcntl.LOCK_NB)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+        return
     import msvcrt
 
-    FOLDER.mkdir(parents=True, exist_ok=True)
     with (FOLDER / filename).open("a+b") as lock_file:
         lock_file.seek(0)
         msvcrt.locking(lock_file.fileno(), msvcrt.LK_LOCK if wait else msvcrt.LK_NBLCK, 1)

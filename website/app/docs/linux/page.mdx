@@ -1,0 +1,66 @@
+# Install on Linux (Ubuntu, beta)
+
+Linux support is a **beta** for the PC side of Iris. There is no downloadable Linux release yet. For now you install from source with
+`scripts/linux/install.sh` in the [IRIS Local repository](https://github.com/rashiq-webdev/iris-local); a release tarball is coming.
+
+## Tested so far
+
+The Linux server was tested in **WSL Ubuntu**, with no GPU, no microphone and no desktop. It has **not** been tested on a real Ubuntu
+desktop with a microphone or a GPU. Expect rough edges, and please report them.
+
+## You need
+
+- Ubuntu 22.04 or newer, x86_64.
+- Python 3.11 (the installer checks for it).
+- See [Hardware](/hardware/) for local AI hardware guidance.
+
+## Steps
+
+From a copy of the repository, run the installer:
+
+```bash
+bash scripts/linux/install.sh --dry-run
+bash scripts/linux/install.sh
+```
+
+Start with `--dry-run`: it shows what the installer would do and changes nothing. The installer accepts these flags.
+
+- `--dry-run` shows the steps without making any change.
+- `--yes` answers the setup questions with their defaults, so nothing waits for you.
+- `--install-ollama` also installs Ollama for local models.
+- `--with-cloud` also installs the optional cloud-provider packages. Cloud AI stays off until you turn it on and add your own key.
+- `--source PATH` installs from that source folder or release tarball instead of the checkout the script is in.
+- `--no-systemd` writes the service files but does not enable or start anything.
+- `--no-start` enables the service but does not start it yet.
+
+The installer does not need `sudo` for Iris itself. If a system package is missing it prints the exact `sudo apt install` command and stops; it never runs `sudo` for you.
+
+## Where your data lives
+
+Iris keeps its data in `~/.local/share/iris-local` (or `$XDG_DATA_HOME/iris-local`). Set `IRIS_DATA_DIR` to use another folder.
+API keys are kept in the desktop's Secret Service (GNOME Keyring), never in a plain file. With no keyring, such as on a
+headless server, saving a key fails and the features that need one stay off.
+
+## Pair a phone
+
+Pairing works the same way as on Windows. Connect the PC and phone over a private connection such as your own
+[Tailscale](https://tailscale.com) network, then follow [Install on Android and pair](/docs/android/).
+Pairing from a real phone to a Linux PC has not been tested yet.
+
+## What does not work on Linux yet
+
+These are switched off on purpose, so they fail safely instead of half working.
+
+- The desktop approval box. It answers **No**; approve from the phone or a terminal.
+- The shell tool.
+- Sharing PC files with a phone.
+- Privacy mode.
+- Remote screen control and remote input.
+- Lock-screen unlock.
+- Clipboard sync.
+- The Linux desktop app (`.deb` and AppImage). It is not released yet.
+
+## Uninstall
+
+Run `bash scripts/linux/uninstall.sh --dry-run` to preview the removal, then run it without `--dry-run`. Your data folder is
+listed in the preview. Check the script exists in your copy before relying on it.

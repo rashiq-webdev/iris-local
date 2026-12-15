@@ -1,5 +1,10 @@
 """Unlocking from the phone right after Privacy Mode locked the PC: never type the PIN before the PIN box is there
 (2026-12-01: the PIN went into an undrawn sign-in screen, counted as wrong, and three taps locked unlocking out)."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import importlib.util
 import time as real_time
 import types

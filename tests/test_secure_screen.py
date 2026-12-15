@@ -1,4 +1,9 @@
 """View-only lock screen / UAC access: the helper's policy, the server's client, and the routes."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import importlib.util
 import json
 import sys

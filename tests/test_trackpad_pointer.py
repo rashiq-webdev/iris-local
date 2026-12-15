@@ -1,6 +1,11 @@
 """The phone's Trackpad mode: Windows keeps the pointer hidden ("suppressed") after touch or pen input and while typing, and
 SetCursorPos does not bring it back, so the phone moved a pointer nobody could see (on the PC or in the video). remote_screen now
 follows every pointer move with a real absolute mouse move. The Windows calls are faked: the real pointer never moves."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import sys
 import unittest
 from pathlib import Path

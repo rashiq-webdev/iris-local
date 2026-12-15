@@ -1,6 +1,7 @@
 """Jarvis Live worker supervision with fake children and a simulated clock."""
 import io
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -12,6 +13,7 @@ from jarvis_core import livekit_server as lk
 
 class AgentSupervisor(unittest.TestCase):
     def setUp(self):
+        self.terminated = []
         root = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.folder = root / "livekit"
         self.folder.mkdir()
@@ -30,10 +32,10 @@ class AgentSupervisor(unittest.TestCase):
         self.enterContext(patch.object(lk, "time", SimpleNamespace(monotonic=lambda: self.now)))
         self.wait = self.enterContext(patch.object(self.supervisor._stop, "wait"))
 
-    @staticmethod
-    def child(pid, log):
+    def child(self, pid, log):
         child = Mock(pid=pid, stdout=io.StringIO(log + "\n"))
         child.poll.return_value = None
+        child.terminate.side_effect = lambda: self.terminated.append(pid)  # how a child is stopped off Windows
         return child
 
     def install_voice_environment(self):
@@ -41,6 +43,8 @@ class AgentSupervisor(unittest.TestCase):
         self.python.touch()
 
     def signaled_pids(self):
+        if sys.platform != "win32":  # Windows: a Ctrl+C helper per child; elsewhere: SIGTERM (terminate), same order
+            return list(self.terminated)
         return [int(call.args[0][-1]) for call in self.signal.call_args_list]
 
     def test_waits_for_health_and_stops_worker_first_when_disabled(self):
@@ -65,9 +69,13 @@ class AgentSupervisor(unittest.TestCase):
         agent = self.spawn.call_args
         self.assertEqual(agent.args[0], [str(self.python), "-m", "jarvis_live.agent", "start"])
         self.assertEqual(agent.kwargs["cwd"], Path(lk.__file__).resolve().parent.parent)
-        self.assertTrue(agent.kwargs["creationflags"] & subprocess.CREATE_NO_WINDOW)
-        self.assertTrue(agent.kwargs["creationflags"] & subprocess.CREATE_NEW_CONSOLE)
-        self.assertEqual(agent.kwargs["startupinfo"].wShowWindow, subprocess.SW_HIDE)
+        if sys.platform == "win32":  # a hidden private console, so Ctrl+C can be delivered
+            self.assertTrue(agent.kwargs["creationflags"] & subprocess.CREATE_NO_WINDOW)
+            self.assertTrue(agent.kwargs["creationflags"] & subprocess.CREATE_NEW_CONSOLE)
+            self.assertEqual(agent.kwargs["startupinfo"].wShowWindow, subprocess.SW_HIDE)
+        else:
+            self.assertEqual(agent.kwargs["creationflags"], 0)
+            self.assertIsNone(agent.kwargs["startupinfo"])
         self.assertEqual((self.folder / "agent.log").read_text(encoding="utf-8"), "worker started\n")
         self.assertEqual(self.signaled_pids(), [201, 101])
 

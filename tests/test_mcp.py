@@ -155,8 +155,13 @@ class McpTests(unittest.TestCase):
         # npx is npx.cmd: cmd.exe starts node. Stop/timeout must end the real server too, and not hang.
         import psutil
 
-        wrapper = Path(self.temp.name) / "server.cmd"
-        wrapper.write_text(f'@"{sys.executable}" "{FAKE}" normal' + chr(13) + chr(10), encoding="utf-8")
+        if sys.platform == "win32":
+            wrapper = Path(self.temp.name) / "server.cmd"
+            wrapper.write_text(f'@"{sys.executable}" "{FAKE}" normal' + chr(13) + chr(10), encoding="utf-8")
+        else:  # a shell script that starts the server as its child (no exec), the Linux shape of the same problem
+            wrapper = Path(self.temp.name) / "server.sh"
+            wrapper.write_text(f'#!/bin/sh\n"{sys.executable}" "{FAKE}" normal\n', encoding="utf-8")
+            wrapper.chmod(0o700)
         listing = mcp_client.probe("wrapped", [str(wrapper)])
         mcp_client.approve("wrapped", [str(wrapper)], {}, listing, True)
         tools = self.defs()

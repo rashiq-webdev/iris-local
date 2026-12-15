@@ -1,0 +1,66 @@
+# Iris desktop on Ubuntu (Phase 4)
+
+State of 2026-12-15, branch `linux/desktop`. The packages have **not been built or run**: see "Unverified".
+
+## What is built
+
+The same Tauri app as on Windows (window, tray, quick-ask window, emergency-stop hotkey, "open at sign-in"), packaged as
+a `.deb` and an AppImage. The Windows `nsis` target and its config are unchanged; Linux settings live in
+`desktop/src-tauri/tauri.linux.conf.json`, which Tauri merges over `tauri.conf.json` only when building on Linux
+(targets `deb` and `appimage`, no Windows payload, deb dependencies `libwebkit2gtk-4.1-0`, `libgtk-3-0`,
+`libayatana-appindicator3-1`).
+
+How it differs from Windows:
+
+- **Data folder**: `$IRIS_DATA_DIR`, else `$XDG_DATA_HOME/iris-local`, else `~/.local/share/iris-local` (same rule as
+  `jarvis_core/data_root.py`). The pause/microphone flag files, the emergency-hotkey report and the local sign-in token are
+  read and written there.
+- **Server**: the app does not ship it. `install.sh` (separate stream) installs the server into the data folder
+  (`venv/`, `server/`). When Iris is installed but not answering on `127.0.0.1:8765`, the app runs
+  `systemctl --user start iris-server`; if that fails it starts `venv/bin/python server/voice_call_server.py`
+  directly, detached (its own process group, so closing the app does not stop it). Same port and API as Windows.
+- **Set up**: on Linux the "Set up Iris on this PC" screen (which runs PowerShell on Windows) shows the `bash install.sh`
+  instructions instead. `run_setup` and `update_server` refuse on Linux. The state reports `platform: "linux"`.
+- **Tray**: the Tauri tray icon needs `libayatana-appindicator3` (a dependency of the .deb). GNOME needs the
+  "AppIndicator" extension to show it.
+- **Open at sign-in**: the existing autostart plugin writes an XDG autostart `.desktop` file
+  (`~/.config/autostart`) with `--minimized`. From an AppImage it points at the AppImage file, so moving it breaks it.
+- **Hotkeys**: Ctrl+Alt+Shift+J (emergency stop) and Ctrl+Alt+J (quick ask) are global shortcuts that work on X11 only.
+  On Wayland registration fails and the app logs it and carries on; use the tray's Pause instead.
+- **Microphone**: only the app's own page is allowed, as on Windows (camera and location refused).
+
+## Build it on Ubuntu 22.04 or newer
+
+```
+sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf build-essential curl
+# Node 22 and Rust (rustup) installed
+cd desktop
+npm ci
+npx tauri build          # picks up tauri.linux.conf.json: deb + appimage
+```
+
+Output: `desktop/src-tauri/target/release/bundle/deb/*.deb` and `.../appimage/*.AppImage`.
+Install with `sudo apt install ./Iris_*.deb`, then set up the server with `install.sh`.
+
+## CI
+
+`.github/workflows/linux-desktop.yml` builds on `ubuntu-22.04`, runs the frontend tests, and uploads the `.deb`, the
+AppImage and `SHA256SUMS` as workflow artifacts. It publishes nothing and uses no secrets. **GitHub Actions is currently
+locked by a billing issue, so it will not run** and has never run.
+
+## Verified (Windows machine)
+
+- `cargo check` and `cargo test` in `desktop/src-tauri` for the default Windows target: pass, no warnings.
+- Frontend: `vitest run` (44 files, 309 tests, including a new Linux onboarding test) and `tsc --noEmit` pass.
+
+## Unverified
+
+- The Linux target was not compiled (no `x86_64-unknown-linux-gnu` target here, and WSL has no webkit2gtk without sudo).
+  The `cfg(not(windows))` Rust code (data folder, `start_server`, `spawn_direct`, Linux setup state) was only read, not built.
+- No `.deb` or AppImage was built, installed or launched. The tray, autostart file, hotkeys, microphone permission and
+  the systemd/direct server start were never run on a real Ubuntu desktop.
+- `tauri.linux.conf.json` merging (including `"resources": null` removing the Windows payload) is expected Tauri v2
+  behaviour but untested.
+- The `iris-server` unit name and the `venv/bin/python` + `server/voice_call_server.py` layout mirror the Windows layout
+  and the plan; they must match what `install.sh` actually creates.
+- The Windows installer's `Iris-Server` task, `install.ps1` and NSIS hooks were not touched or re-tested.

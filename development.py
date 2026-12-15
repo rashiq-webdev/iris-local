@@ -26,7 +26,7 @@ def inspect_repository(action, name):
     env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
     env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
     options = dict(stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8",
-                   errors="replace", timeout=10, check=False, env=env, creationflags=subprocess.CREATE_NO_WINDOW)
+                   errors="replace", timeout=10, check=False, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     filters = subprocess.run([*command, "config", "--name-only", "--get-regexp", r"^filter\."], **options)
     if filters.returncode != 1:
         raise RuntimeError("Git inspection requires readable configuration without configured worktree filters.")

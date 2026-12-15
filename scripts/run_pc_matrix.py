@@ -54,7 +54,7 @@ def main():
             for engine in ("python", "rust"):
                 target = out / f"pc_{engine}_{profile}.json"
                 done = subprocess.run([sys.executable, str(HERE / "measure_native_worker.py"), engine, profile, seconds, str(target)],
-                                      capture_output=True, text=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                                      capture_output=True, text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 try:  # a run that asked for rust but was served by python (no worker exe found) is not a rust run
                     import json
                     got = json.loads(target.read_text(encoding="utf-8")).get("backend")

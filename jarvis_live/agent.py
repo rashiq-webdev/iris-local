@@ -1,5 +1,6 @@
 """Local LiveKit worker. The helper functions can be imported without LiveKit."""
 
+from jarvis_core.data_root import data_root
 import asyncio
 import json
 import logging
@@ -150,7 +151,7 @@ class ReplyDraft:
 
 
 def runtime_dir():
-    return Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal" / "livekit"
+    return data_root() / "livekit"
 
 
 def chat_body(text, lang):

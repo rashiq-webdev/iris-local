@@ -54,7 +54,9 @@ class VpnBase(IsolatedState):
 
         for patch in (mock.patch.object(app_devices, "FILE", self.root / "app-devices.json"),
                       mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")),
-                      mock.patch.object(server, "pc_locked", return_value=False)):
+                      mock.patch.object(server, "pc_locked", return_value=False),
+                      # route sweeps read the model list: never ask a real Ollama (absent on a Linux test box)
+                      mock.patch("jarvis_core.tools_misc.local_models", return_value={"installed": [], "loaded": []})):
             patch.start()
             self.addCleanup(patch.stop)
         connect_identity._seen.clear()

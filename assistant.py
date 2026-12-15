@@ -59,7 +59,7 @@ def voice(action, message=None):
     command = [str(shell), "-NoProfile", "-NonInteractive", "-File", str(script), action]
     result = subprocess.run(command, input=message or "", capture_output=True,
                             encoding="utf-8", timeout=40 if action == "Wake" else 25, check=False,
-                            creationflags=subprocess.CREATE_NO_WINDOW)
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if result.returncode:
         raise RuntimeError(result.stderr.strip() or "Windows speech failed.")
     return result.stdout.strip()

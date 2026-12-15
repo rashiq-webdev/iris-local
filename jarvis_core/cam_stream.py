@@ -73,7 +73,7 @@ class CamSession:
             [console_python(), "-m", "jarvis_core.cam_worker", camera, name],
             cwd=Path(__file__).resolve().parents[1], stdin=subprocess.PIPE,
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
 
     def hello(self):

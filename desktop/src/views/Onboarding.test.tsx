@@ -134,3 +134,17 @@ it("shows the installer's reason when setup fails", async () => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` })); });
   expect(screen.getByText(`${BRAND.assistant} needs Python 3.11.`).className).toBe("error");
 });
+
+it("on Linux shows the install.sh instructions instead of the Windows setup", () => {
+  const onSetup = vi.fn();
+  const onRetry = vi.fn();
+  render(<Onboarding checks={missing} onRetry={onRetry}
+    setup={{ installed: false, other_setup: false, available: false, nvidia: false, ollama_installed: false, platform: "linux" }}
+    onSetup={onSetup} />);
+  expect(screen.getByText("bash install.sh")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: `Set up ${BRAND.assistant}` })).toBeNull();
+  expect(screen.queryByText(/PowerShell|Windows/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "I ran it, check again" }));
+  expect(onRetry).toHaveBeenCalled();
+  expect(onSetup).not.toHaveBeenCalled();
+});

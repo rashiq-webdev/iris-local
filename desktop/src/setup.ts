@@ -9,6 +9,21 @@ export interface SetupState {
   nvidia: boolean;
   ollama_installed: boolean;
   outdated?: boolean;
+  /** "windows" (the PowerShell setup) or "linux" (install.sh). Missing = an older build = Windows. */
+  platform?: "windows" | "linux";
+}
+
+/** What `install.sh` setup looks like for a Linux PC: shown instead of the Windows setup (the app can't run it). */
+export const LINUX_INSTALL = {
+  command: "bash install.sh",
+  data: "~/.local/share/iris-local",
+  service: "systemctl --user status iris-server",
+};
+
+/** True when the page runs on Linux (not Android): used for wording only; the Rust side decides what actually happens. */
+export function onLinux(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /Linux|X11/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent);
 }
 
 export async function setupState(): Promise<SetupState | null> {

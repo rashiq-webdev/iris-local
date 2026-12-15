@@ -7,6 +7,8 @@ import base64
 import json
 import socket
 import struct
+import sys
+import unittest
 from unittest import mock
 
 from jarvis_core import connect_vpn, permissions, remote_alt, state
@@ -140,6 +142,7 @@ class Keys(Base):
 class RealLockDown(IsolatedState):
     """The one test that runs the real icacls, on a temp folder: the ACL is read back, and a failure refuses the write."""
 
+    @unittest.skipUnless(sys.platform == "win32", "runs the real Windows icacls")
     def test_the_folder_ends_up_user_only(self):
         import subprocess
         folder = self.root / "locked"

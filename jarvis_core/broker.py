@@ -53,6 +53,8 @@ def audit_args(name, args):
 
 def dialog_confirm(summary):
     """Native Windows message box owned by the Jarvis process. Defaults to No."""
+    if sys.platform != "win32":
+        return False  # no native approval box off Windows: the answer is No (approve from the phone or the terminal)
     flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000  # YESNO | WARNING | DEFBUTTON2 | TOPMOST | SETFOREGROUND
     text = f"{summary}\n\nAllow {ASSISTANT_NAME} to do this?"
     if len(text) > DIALOG_MAX:  # never approve what the owner can't see in full

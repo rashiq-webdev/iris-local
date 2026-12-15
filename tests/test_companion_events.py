@@ -489,7 +489,8 @@ class SourceTests(On):
 
         reminders.record(state.ROOT, "reminder", "#1: old one")  # present before the watcher starts: not replayed
         watcher = jarvis_push.Watcher()
-        with mock.patch.object(jarvis_push, "send"), mock.patch("jarvis_core.tools_misc.claude_code_sessions", return_value=[]):
+        with mock.patch.object(jarvis_push, "send"), mock.patch("jarvis_core.tools_misc.claude_code_sessions", return_value=[]), \
+                mock.patch("jarvis_core.companion_sources._overview", return_value={}):  # not this machine's real disks
             watcher.check()
             reminders.record(state.ROOT, "reminder", "#2: pay the rent")
             reminders.record(state.ROOT, "watch", "#3: Battery is at 9% (below 20%).")

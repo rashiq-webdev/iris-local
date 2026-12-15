@@ -8,7 +8,7 @@
 // Pause and the microphone switch write the same flag files the server reads (%LOCALAPPDATA%\OpenJarvisLocal\paused,
 // \microphone-muted), so they work even when the window isn't signed in; the page is also told, so it can call
 // /api/v1/stop to end running work.
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+#![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 mod branding;
 mod setup;
@@ -42,9 +42,26 @@ fn launch_flags() -> LaunchFlags {
     LaunchFlags { setup_live: SETUP_LIVE.swap(false, Ordering::SeqCst) }
 }
 
-fn data_folder() -> Result<PathBuf, String> {
+/// The data folder the Iris server uses: %LOCALAPPDATA%\OpenJarvisLocal on Windows (unchanged); on Linux
+/// $IRIS_DATA_DIR, else $XDG_DATA_HOME/iris-local, else ~/.local/share/iris-local (the same rule as
+/// jarvis_core/data_root.py).
+#[cfg(windows)]
+pub(crate) fn data_folder() -> Result<PathBuf, String> {
     let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
     Ok(PathBuf::from(base).join("OpenJarvisLocal"))
+}
+
+#[cfg(not(windows))]
+pub(crate) fn data_folder() -> Result<PathBuf, String> {
+    let absolute = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
+    if let Some(folder) = absolute("IRIS_DATA_DIR") {
+        return Ok(folder);
+    }
+    if let Some(base) = absolute("XDG_DATA_HOME") {
+        return Ok(base.join("iris-local"));
+    }
+    let home = absolute("HOME").ok_or_else(|| "HOME is not set".to_string())?;
+    Ok(home.join(".local").join("share").join("iris-local"))
 }
 
 fn publish_hotkey(ok: bool) {
@@ -84,7 +101,7 @@ fn report_hotkey(app: &AppHandle, ok: bool) {
 fn local_token() -> Result<String, String> {
     std::fs::read_to_string(data_folder()?.join("local-hud-token"))
         .map(|token| token.trim().to_string())
-        .map_err(|_| format!("{} isn't set up for this Windows account yet (no local sign-in token).", branding::ASSISTANT_NAME))
+        .map_err(|_| format!("{} isn't set up for this {} account yet (no local sign-in token).", branding::ASSISTANT_NAME, branding::OS_ACCOUNT))
 }
 
 /// Only the app's own page may use the microphone (for talking to Jarvis); camera and location are always refused.

@@ -16,6 +16,7 @@ import os
 from pathlib import Path
 import secrets
 import shutil
+import sys
 import threading
 import time
 import uuid
@@ -50,12 +51,17 @@ _agents = {}  # session id -> {"user", "seen", "locked", "queue": [commands]}
 _results = {}  # command id -> {"ok", "value", "error"}
 _issued = {}  # command id -> session it was sent to (only that session's helper may answer it)
 
-kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
-kernel32.WTSGetActiveConsoleSessionId.restype = ctypes.c_ulong
+WINDOWS = sys.platform == "win32"
+if WINDOWS:
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.WTSGetActiveConsoleSessionId.restype = ctypes.c_ulong
+# Off Windows there is one session (id 0) and no multi-account helper: the Windows session functions below answer for it.
 NO_SESSION = 0xFFFFFFFF
 
 
 def own_session():
+    if not WINDOWS:
+        return 0
     session = ctypes.c_ulong()
     kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session))
     return session.value
@@ -63,12 +69,16 @@ def own_session():
 
 def active_session():
     """The session on the physical console (what the screen shows), or None while switching."""
+    if not WINDOWS:
+        return 0
     session = kernel32.WTSGetActiveConsoleSessionId()
     return None if session == NO_SESSION else session
 
 
 def session_user(session):
     """The Windows account signed in to a session ("" for the sign-in screen or an unknown session)."""
+    if not WINDOWS:
+        return ""
     wts = ctypes.windll.wtsapi32
     wts.WTSQuerySessionInformationW.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int,
                                                 ctypes.POINTER(ctypes.c_void_p), ctypes.POINTER(ctypes.c_ulong)]
@@ -84,6 +94,9 @@ def session_user(session):
 
 def sessions_of(user):
     """Ids of the Windows sessions (signed in, on screen or in the background) belonging to `user`."""
+
+    if not WINDOWS:
+        return set()
 
     class SessionInfo(ctypes.Structure):
         _fields_ = [("SessionId", ctypes.c_ulong), ("WinStationName", ctypes.c_wchar_p), ("State", ctypes.c_int)]

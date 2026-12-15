@@ -66,7 +66,7 @@ def save(data):
 
 def gpu_used_mb():
     out = subprocess.run(["nvidia-smi", "--query-gpu=memory.used", "--format=csv,noheader,nounits"], capture_output=True,
-                         text=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                         text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         return int(out.stdout.strip().splitlines()[0])
     except (ValueError, IndexError):
@@ -130,7 +130,7 @@ def models_part():
 
 def live_call(question, language):
     out = subprocess.run([str(LIVEKIT_PYTHON), str(PROJECT / "scripts" / "jarvis_live_call_test.py"), question, language],
-                         capture_output=True, text=True, timeout=240, creationflags=subprocess.CREATE_NO_WINDOW)
+                         capture_output=True, text=True, timeout=240, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     try:
         return json.loads(out.stdout[out.stdout.index("{"):])
     except ValueError:

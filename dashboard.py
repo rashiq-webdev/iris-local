@@ -60,8 +60,8 @@ def server_up():
 def ensure_server():
     if server_up():
         return
-    subprocess.Popen([pythonw(), str(SERVER)], cwd=str(HERE), creationflags=subprocess.CREATE_NO_WINDOW
-                     | subprocess.DETACHED_PROCESS, close_fds=True)
+    subprocess.Popen([pythonw(), str(SERVER)], cwd=str(HERE), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)
+                     | getattr(subprocess, "DETACHED_PROCESS", 0), close_fds=True)
     deadline = time.monotonic() + 40
     while time.monotonic() < deadline:
         if server_up():
@@ -144,7 +144,7 @@ class Desktop:
         def desktop_app():
             app = next((path for path in DESKTOP_APP if path.is_file()), None)
             if app is not None:
-                subprocess.Popen([str(app)], creationflags=subprocess.CREATE_NO_WINDOW)
+                subprocess.Popen([str(app)], creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             elif DESKTOP_INSTALLER.is_dir():
                 os.startfile(str(DESKTOP_INSTALLER))  # not installed yet: show the installer
 

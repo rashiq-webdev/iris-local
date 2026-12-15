@@ -50,7 +50,7 @@ def live_claude_sessions(max_age=15.0):
     try:
         result = subprocess.run([*_claude_command(), "agents", "--json"], capture_output=True, text=True, encoding="utf-8",
                                 errors="replace", timeout=15, stdin=subprocess.DEVNULL,
-                                creationflags=subprocess.CREATE_NO_WINDOW)
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         for item in json.loads(result.stdout or "[]"):
             if isinstance(item, dict) and item.get("sessionId"):
                 live[item["sessionId"]] = {"name": item.get("name", ""), "status": item.get("status", ""),
@@ -263,7 +263,7 @@ def open_claude_code_window(folder=""):
     banner = (f"Write-Host ('{ASSISTANT_NAME} opened Claude Code in ' + (Get-Location).Path + '. If it asks whether you trust "
               "this folder, the choice is yours. Type /exit when done.') -ForegroundColor Cyan; claude")
     subprocess.Popen([str(shell), "-NoExit", "-Command", banner], cwd=str(target),
-                     creationflags=subprocess.CREATE_NEW_CONSOLE)
+                     creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
     return {"ok": True, "opened": str(target), "trusted_now": folder_trusted(target),
             "note": f"A PowerShell window with Claude Code is open on the PC. {ASSISTANT_NAME} does not answer its prompts."}
 
@@ -460,7 +460,7 @@ def claude_code_start(task, folder="jarvis"):
     prompt = TASK_PREFIX.format(task=task, extra=JARVIS_EXTRA if target == PROJECT else "")
     result = subprocess.run([*_claude_command(), "--bg", prompt], cwd=str(target), capture_output=True, text=True,
                             encoding="utf-8", errors="replace", timeout=90, stdin=subprocess.DEVNULL,
-                            creationflags=subprocess.CREATE_NO_WINDOW)
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     output = (result.stdout + result.stderr).strip()
     if result.returncode:
         raise RuntimeError(f"Claude Code could not start the task: {output[-400:]}")
@@ -527,7 +527,7 @@ def claude_code_send(message, session="", idle_action=""):
                 "error": TRUST_HELP.format(folder=folder)}
     result = subprocess.run([*_claude_command(), "--bg", "--resume", row["session_id"], message], cwd=str(folder),
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
-                            stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+                            stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     output = (result.stdout + result.stderr).strip()
     if result.returncode:
         raise RuntimeError(f"Claude Code could not start the continuation: {output[-400:]}")

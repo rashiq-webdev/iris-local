@@ -92,6 +92,7 @@ class BudgetTests(unittest.TestCase):
             gpu.optional("tamil_whisper", lambda: released.append("again"))
             self.assertEqual(gpu.make_room(6000), [])                           # enough room: nothing released
 
+    @unittest.skipUnless(__import__("importlib.util").util.find_spec("faster_whisper"), "optional package faster_whisper is not installed")
     def test_tamil_whisper_loads_on_demand_where_the_budget_says(self):
         from jarvis_core import speech
 

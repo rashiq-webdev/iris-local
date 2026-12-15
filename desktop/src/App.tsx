@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
-import { runSetup, setupState, startServer, updateServer, type SetupState } from "./setup";
+import { onLinux, runSetup, setupState, startServer, updateServer, type SetupState } from "./setup";
 import { launchFlags, onSetupLiveRequest } from "./liveSetup";
 import Overview from "./views/Overview";
 import Chat from "./views/Chat";
@@ -95,7 +95,9 @@ export default function App() {
       result.push({
         label: `${BRAND.assistant} is running on this PC`,
         ok: false,
-        detail: found?.installed
+        detail: found?.installed && found.platform === "linux"
+          ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It runs as the iris-server user service: try systemctl --user start iris-server (logs: journalctl --user -u iris-server), then try again.`
+          : found?.installed
           ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It starts when you sign in to Windows. Close ${BRAND.desktopApp} and open it again, or sign out of Windows and back in, then try again.`
           : `${BRAND.assistant} isn't answering on 127.0.0.1:8765. Start the ${BRAND.assistant} server on this PC, then try again.`,
       });
@@ -117,12 +119,13 @@ export default function App() {
     }
     setSetup(null);
     show();
+    const account = onLinux() ? "Linux" : "Windows";
     try {
       await client.signIn();
-      result.push({ label: "Signed in as this Windows account", ok: true, detail: "" });
+      result.push({ label: `Signed in as this ${account} account`, ok: true, detail: "" });
     } catch (error) {
       const why = error instanceof ApiError || error instanceof Error ? error.message : String(error);
-      result.push({ label: "Signed in as this Windows account", ok: false, detail: why });
+      result.push({ label: `Signed in as this ${account} account`, ok: false, detail: why });
       return show();
     }
     show();

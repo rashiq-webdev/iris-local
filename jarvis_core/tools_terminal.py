@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 from urllib.parse import urlsplit
@@ -142,7 +143,8 @@ def run_stoppable(argv, cwd, timeout_seconds, env=None):
 
     process = subprocess.Popen(argv, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", env=env,
-                               creationflags=subprocess.CREATE_NO_WINDOW)
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+                               start_new_session=sys.platform != "win32")  # its own process group, for the stop button
     try:
         tree = ProcessTree(process)
     except OSError:
@@ -251,7 +253,7 @@ def start_process(program, args=None, cwd="", name=""):
     log = LOGS / f"{key}.log"
     stream = log.open("w", encoding="utf-8")
     process = subprocess.Popen(command, cwd=folder, stdout=stream, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-                               creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
     stream.close()
     registry[key] = {"pid": process.pid, "created": psutil.Process(process.pid).create_time(),
                      "command": " ".join([program, *args]), "cwd": str(folder), "log": str(log)}
@@ -326,6 +328,8 @@ def run_shell(command, shell="powershell", cwd="", timeout_seconds=120):
     from .tools_files import resolve_path
 
     folder = resolve_path(cwd) if cwd else resolve_path("workspace")
+    if sys.platform != "win32":
+        return {"ok": False, "error": "The PowerShell and cmd shell tool is Windows-only; there is no shell tool on Linux yet."}
     if shell == "powershell":
         exe = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
         argv = [str(exe), "-NoProfile", "-NonInteractive", "-Command", command]

@@ -5,6 +5,7 @@ export const metadata: Metadata = { title: "Documentation" };
 
 const DOCS = [
   { href: "/docs/windows/", title: "Install on Windows", text: "Today's setup, step by step (an installer comes with the public beta)." },
+  { href: "/docs/linux/", title: "Install on Linux (beta)", text: "Ubuntu 22.04+: install from source with scripts/linux/install.sh. Release tarball coming." },
   { href: "/docs/android/", title: "Install on Android and pair", text: "Get the app, pair it with your PC, and choose what it may do." },
   { href: "/docs/ai-hub/", title: "AI Hub", text: "Choose, install and test local models; community models and the AI Security Lab." },
   { href: "/docs/privacy-mode/", title: "Privacy Mode", text: "Hide your PC's screens while you work on it from your phone." },

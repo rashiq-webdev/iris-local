@@ -36,7 +36,7 @@ FILES = ("settings.json", "prompts.json", "voiceprint.json", "wake-personal.json
 FOLDERS = ("skills", "mcp")  # wakeword/ holds downloadable models; the personal one is wake-personal.json
 RECORDINGS = ("wake-training",)
 SKIP_IN_FOLDERS = ("work",)  # mcp/work: servers' scratch folders
-CREATE_NO_WINDOW = 0x08000000
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 PROJECT = Path(__file__).resolve().parents[1]
 
 

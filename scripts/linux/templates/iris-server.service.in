@@ -1,0 +1,17 @@
+[Unit]
+Description=Iris server (private AI agent, listens on 127.0.0.1 only)
+Documentation=file://@APP@/docs/linux/INSTALL_UBUNTU.md
+After=network.target iris-ollama.service
+
+[Service]
+Type=simple
+WorkingDirectory=@APP@
+ExecStart="@VENV@/bin/python" "@APP@/scripts/linux/iris_server.py"
+Environment=PYTHONUNBUFFERED=1
+Environment=PATH=@TOOLS@/ollama/bin:@VENV@/bin:/usr/local/bin:/usr/bin:/bin
+@DATA_ENV@
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,4 +1,9 @@
 """Jarvis Connect C5: shared folders and transfers (real files in a temporary folder; a real junction)."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import hashlib
 import os
 from pathlib import Path

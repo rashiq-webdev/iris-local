@@ -5,6 +5,7 @@ import hmac
 import io
 import json
 import subprocess
+import sys
 import tempfile
 import threading
 import unittest
@@ -54,9 +55,14 @@ class Lifecycle(unittest.TestCase):
             self.assertIn("127.0.0.1", config)
             self.assertEqual((folder / "agent-token").read_text().strip(), first.agent)
             self.assertNotEqual(first.agent, first.secret)
-            grants = [c.args[0] for c in run.call_args_list if "/grant:r" in c.args[0]]
-            self.assertEqual(len(grants), 4)
-            self.assertTrue(all("/inheritance:r" in cmd and cmd[-1] == "*S-1-5-21-1:F" for cmd in grants))
+            if sys.platform == "win32":
+                grants = [c.args[0] for c in run.call_args_list if "/grant:r" in c.args[0]]
+                self.assertEqual(len(grants), 4)
+                self.assertTrue(all("/inheritance:r" in cmd and cmd[-1] == "*S-1-5-21-1:F" for cmd in grants))
+            else:  # Linux: owner-only file mode instead of an ACL, and no icacls call
+                self.assertEqual([c for c in run.call_args_list if "/grant:r" in c.args[0]], [])
+                for name in ("livekit.yaml", "agent-token"):
+                    self.assertEqual((folder / name).stat().st_mode & 0o777, 0o600, name)
 
     def test_node_address(self):
         with patch.object(lk, "_run", return_value=SimpleNamespace(stdout="100.64.1.2\n")):
@@ -88,6 +94,7 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(set(result), {"url", "token"})
         self.assertEqual(result["url"], "ws://100.64.1.2:7880")
 
+    @unittest.skipUnless(sys.platform == "win32", "delivers Ctrl+C through a console helper")
     def test_graceful_stop_and_timeout(self):
         child = Mock()
         child.poll.return_value = None
@@ -99,6 +106,22 @@ class Lifecycle(unittest.TestCase):
         with patch.object(lk, "_run"):
             lk._stop_child(child)
         child.terminate.assert_called_once()
+
+    @unittest.skipIf(sys.platform == "win32", "the Linux way: SIGTERM, then SIGKILL after the timeout")
+    def test_graceful_stop_and_timeout_off_windows(self):
+        child = Mock()
+        child.poll.return_value = None
+        with patch.object(lk, "_run") as signal:
+            lk._stop_child(child)
+        signal.assert_not_called()
+        child.terminate.assert_called_once()
+        child.kill.assert_not_called()
+        child = Mock()
+        child.poll.return_value = None
+        child.wait.side_effect = [subprocess.TimeoutExpired("livekit", 8), None]
+        lk._stop_child(child)
+        child.terminate.assert_called_once()
+        child.kill.assert_called_once()
 
     def test_spawn_health_log_and_exit(self):
         child = Mock(stdout=io.StringIO("server started\n"))
@@ -113,7 +136,7 @@ class Lifecycle(unittest.TestCase):
                     patch.object(lk.subprocess, "Popen", return_value=child) as spawn,                     patch.object(lk, "_children_job", return_value=None), patch.object(lk, "warm_up"), \
                     patch.object(supervisor, "_publish", wraps=supervisor._publish) as publish:
                 self.assertFalse(supervisor._serve())
-            self.assertEqual(spawn.call_args.kwargs["creationflags"], subprocess.CREATE_NO_WINDOW)
+            self.assertEqual(spawn.call_args.kwargs["creationflags"], getattr(subprocess, "CREATE_NO_WINDOW", 0))
             self.assertEqual([c.args[0] for c in publish.call_args_list], [config, None])
             self.assertIsNone(supervisor.snapshot())
             self.assertIn("server started", (folder / "server.log").read_text())

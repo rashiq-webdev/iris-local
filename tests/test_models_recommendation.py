@@ -80,6 +80,11 @@ class ModelInstallTests(SignedIn):
             patcher = mock.patch.object(model_downloads, name, return_value=value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        import ollama_runtime
+
+        runtime = mock.patch.object(ollama_runtime, "ensure_running")  # never start (or need) a real Ollama listener
+        runtime.start()
+        self.addCleanup(runtime.stop)
         client = mock.patch.object(model_downloads, "_client", return_value=mock.MagicMock())
         client.start()
         self.addCleanup(client.stop)

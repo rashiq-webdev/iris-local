@@ -1,7 +1,7 @@
 import IrisMark from "../ui/IrisMark";
 import { useState } from "react";
 import type { JarvisClient } from "../api";
-import { DOWNLOADS, type SetupOptions, type SetupState } from "../setup";
+import { DOWNLOADS, LINUX_INSTALL, type SetupOptions, type SetupState } from "../setup";
 import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
 import SetupWizard from "./SetupWizard";
@@ -32,6 +32,7 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
   checking?: boolean;
 }) {
   const failed = checks.some((check) => !check.ok);
+  const linuxSetup = Boolean(setup && setup.platform === "linux" && !setup.installed && !setup.other_setup);
   const canSetUp = Boolean(setup && setup.available && !setup.installed && !setup.other_setup && onSetup);
   const [speech, setSpeech] = useState(false);
   const [gpu, setGpu] = useState(false);
@@ -77,6 +78,18 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
           <LiveSetup client={liveSetup.client} onboarding onDone={liveSetup.onDone} />
         ) : chooseModel ? (
           <ModelStep client={chooseModel.client} onDone={chooseModel.onDone} />
+        ) : linuxSetup ? (
+          <section aria-label={`Set up ${BRAND.assistant}`}>
+            <h2>Set up {BRAND.assistant} on this PC</h2>
+            <p>{BRAND.desktopApp} is the window and tray. {BRAND.assistant}'s server is installed separately with the install script
+              from the {BRAND.assistant} download. Open a terminal in that folder and run:</p>
+            <pre className="setup-log">{LINUX_INSTALL.command}</pre>
+            <p className="muted small">
+              No administrator rights are needed for your own files. {BRAND.assistant} keeps its data in {LINUX_INSTALL.data} and
+              runs as a user service you can check with <code>{LINUX_INSTALL.service}</code>. Secrets go into your desktop keyring.
+            </p>
+            <button className="primary" onClick={onRetry}>I ran it, check again</button>
+          </section>
         ) : canSetUp ? (
           <section aria-label={`Set up ${BRAND.assistant}`}>
             <h2>Set up {BRAND.assistant} on this PC</h2>

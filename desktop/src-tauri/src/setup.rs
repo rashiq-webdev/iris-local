@@ -5,15 +5,19 @@
 // "-GpuSpeech" and "-Ollama" flags and see the progress lines. Setup runs one at a time and refuses to run when any Jarvis
 // setup is already in the data folder (an install of ours, or one made by hand).
 
+#[cfg(windows)]
 use std::io::{BufRead, BufReader};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Manager};
+#[cfg(windows)]
+use tauri::Emitter;
 
 static RUNNING: AtomicBool = AtomicBool::new(false);
+#[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 struct RunningSetup;
@@ -38,18 +42,47 @@ pub struct SetupState {
     ollama_installed: bool,
     /// Set up by the installer, but the installed server isn't the version this app ships (the app was updated).
     outdated: bool,
+    /// "windows" or "linux": the page shows the Windows setup flow or the install.sh instructions.
+    platform: &'static str,
 }
 
-fn data_folder() -> Result<PathBuf, String> {
-    let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
-    Ok(PathBuf::from(base).join("OpenJarvisLocal"))
-}
+#[cfg(windows)]
+const PLATFORM: &str = "windows";
+#[cfg(not(windows))]
+const PLATFORM: &str = "linux";
 
+use crate::data_folder;
+
+#[cfg(windows)]
 fn installer(app: &AppHandle) -> Option<PathBuf> {
     let script = app.path().resource_dir().ok()?.join("payload").join("scripts").join("install.ps1");
     script.is_file().then_some(script)
 }
 
+/// Linux: the app does not ship the server; `install.sh` (docs/linux) sets it up, so the app has no installer to run.
+#[cfg(not(windows))]
+fn installer(_app: &AppHandle) -> Option<PathBuf> {
+    None
+}
+
+#[cfg(not(windows))]
+fn on_path(name: &str) -> bool {
+    std::env::var_os("PATH")
+        .as_deref()
+        .is_some_and(|path| std::env::split_paths(path).any(|folder| folder.join(name).is_file()))
+}
+
+#[cfg(not(windows))]
+fn has_nvidia_driver() -> bool {
+    on_path("nvidia-smi")
+}
+
+#[cfg(not(windows))]
+fn has_ollama() -> bool {
+    on_path("ollama") || ["/usr/local/bin/ollama", "/usr/bin/ollama"].iter().any(|path| PathBuf::from(path).is_file())
+}
+
+#[cfg(windows)]
 fn has_nvidia_driver() -> bool {
     let system_root = std::env::var_os("SystemRoot").unwrap_or_else(|| r"C:\Windows".into());
     PathBuf::from(system_root)
@@ -58,6 +91,7 @@ fn has_nvidia_driver() -> bool {
         .is_file()
 }
 
+#[cfg(windows)]
 fn has_ollama() -> bool {
     let per_user = std::env::var_os("LOCALAPPDATA")
         .is_some_and(|base| {
@@ -91,6 +125,7 @@ fn state(app: &AppHandle) -> Result<SetupState, String> {
         nvidia: has_nvidia_driver(),
         ollama_installed: has_ollama(),
         outdated: installed && server_outdated(app, &data),
+        platform: PLATFORM,
     })
 }
 
@@ -101,6 +136,7 @@ pub fn setup_state(app: AppHandle) -> Result<SetupState, String> {
 
 /// Starts the Iris server through its own sign-in task, for when the app opens and nothing answers (the server was
 /// stopped or crashed). Runs only the fixed task names this app's setup registers; never a path the page supplies.
+#[cfg(windows)]
 #[tauri::command]
 pub async fn start_server() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
@@ -121,6 +157,50 @@ pub async fn start_server() -> Result<(), String> {
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+/// Linux: starts the server through its systemd user service `iris-server` (what install.sh sets up); if the service
+/// is missing, runs the installed venv's python on the installed scripts/linux/iris_server.py (the same launcher) directly, detached, the way
+/// the Windows sign-in task does. Both paths are fixed locations under the data folder; the page supplies nothing.
+#[cfg(not(windows))]
+#[tauri::command]
+pub async fn start_server() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let by_service = Command::new("systemctl")
+            .args(["--user", "start", "iris-server"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success());
+        if by_service {
+            return Ok(());
+        }
+        spawn_direct(&data_folder()?)
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+#[cfg(not(windows))]
+fn spawn_direct(data: &std::path::Path) -> Result<(), String> {
+    use std::os::unix::process::CommandExt;
+
+    let python = data.join("venv").join("bin").join("python");
+    let server = data.join("app"); // install.sh puts the source here
+    let main = server.join("scripts").join("linux").join("iris_server.py"); // the Linux launcher install.sh's service runs
+    if !python.is_file() || !main.is_file() {
+        return Err("Iris has no server installed for this account (run install.sh).".to_string());
+    }
+    Command::new(python)
+        .arg(main)
+        .current_dir(server)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .process_group(0) // its own group: closing this app must not stop the server
+        .spawn()
+        .map(|_| ())
+        .map_err(|error| format!("Couldn't start the Iris server: {error}"))
 }
 
 /// Updates the installed server to the version this app ships (the same installer script, which swaps the code,
@@ -167,6 +247,7 @@ pub async fn run_setup(app: AppHandle, speech: bool, gpu: bool, ollama: bool) ->
     .map_err(|error| error.to_string())?
 }
 
+#[cfg(windows)]
 fn read_line_lossy(reader: &mut impl BufRead, buffer: &mut Vec<u8>) -> Option<String> {
     buffer.clear();
     match reader.read_until(b'\n', buffer) {
@@ -179,6 +260,12 @@ fn read_line_lossy(reader: &mut impl BufRead, buffer: &mut Vec<u8>) -> Option<St
     }
 }
 
+#[cfg(not(windows))]
+fn run(_app: &AppHandle, _script: &PathBuf, _speech: bool, _gpu_speech: bool, _install_ollama: bool) -> Result<(), String> {
+    Err("On Linux, set up Iris with install.sh (see docs/linux).".to_string())
+}
+
+#[cfg(windows)]
 fn run(app: &AppHandle, script: &PathBuf, speech: bool, gpu_speech: bool, install_ollama: bool) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 

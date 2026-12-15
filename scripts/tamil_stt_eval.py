@@ -55,7 +55,7 @@ def make_environment(with_voiceprint):
     for name in LINKED:
         if (REAL_ROOT / name).exists():
             subprocess.run(["cmd", "/c", "mklink", "/J", str(root / name), str(REAL_ROOT / name)], check=True,
-                           capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                           capture_output=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if with_voiceprint and (REAL_ROOT / "voiceprint.json").is_file():
         shutil.copy(REAL_ROOT / "voiceprint.json", root / "voiceprint.json")
         (root / "settings.json").write_text(json.dumps({"voice_lock": True}), encoding="utf-8")

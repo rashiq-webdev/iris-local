@@ -87,7 +87,7 @@ class UrlTests(unittest.TestCase):
     def test_opening_is_rate_limited_and_never_through_a_shell(self):
         cc._opened.clear()  # noqa: SLF001
         public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
-        with mock.patch.object(cc.os, "startfile") as start, \
+        with mock.patch.object(cc.os, "startfile", create=True) as start, \
                 mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
                 mock.patch.object(cc.time, "sleep"):
             for _ in range(cc.OPEN_PER_MINUTE):
@@ -100,8 +100,9 @@ class UrlTests(unittest.TestCase):
     def test_media_keys_are_a_fixed_set(self):
         import ctypes
 
-        with mock.patch.object(ctypes.windll.user32, "keybd_event") as key:
+        with mock.patch.object(ctypes, "windll", create=True) as windll:  # absent on Linux
             cc.press_media("play_pause")
+        key = windll.user32.keybd_event
         self.assertEqual(key.call_args_list[0][0][0], 0xB3)
         with self.assertRaises(ValueError):
             cc.press_media("shutdown")
@@ -152,8 +153,11 @@ class OutboxTests(Base):
         real = outside / "Docs"
         real.mkdir()
         (real / "report.pdf").write_bytes(b"%PDF-1.4 test")
-        subprocess.run(["cmd", "/c", "mklink", "/J", str(outside / "jump"), str(real)], check=True, capture_output=True,
-                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        if sys.platform == "win32":
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(outside / "jump"), str(real)], check=True, capture_output=True,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        else:  # a symbolic link is the Linux way to redirect a path
+            os.symlink(real, outside / "jump", target_is_directory=True)
         with self.assertRaises(PermissionError):
             cc.outbox_add("dev1", str(outside / "jump" / "report.pdf"))
         sent = cc.outbox_add("dev1", str(real / "report.pdf"))
@@ -236,7 +240,7 @@ class RouteTests(Base):
         app_devices.update(self.device, grants=["continuity"])
         lines = []
         public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
-        with mock.patch.object(cc.os, "startfile") as start, \
+        with mock.patch.object(cc.os, "startfile", create=True) as start, \
                 mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
                 mock.patch.object(cc.time, "sleep"), \
                 mock.patch.object(state, "audit", side_effect=lambda *a, **k: lines.append(json.dumps(a))):

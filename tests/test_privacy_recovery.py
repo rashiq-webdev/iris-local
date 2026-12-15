@@ -1,4 +1,9 @@
 """Privacy Mode recovery with fake displays, audio, and process liveness."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import unittest
 from unittest import mock
 

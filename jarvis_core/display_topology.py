@@ -10,6 +10,8 @@ turns a monitor's power off: detached displays simply get no picture.
 import ctypes
 from ctypes import wintypes
 
+from . import winapi
+
 QDC_ALL_PATHS = 0x1
 QDC_ONLY_ACTIVE_PATHS = 0x2
 SDC_TOPOLOGY_EXTEND = 0x4
@@ -83,7 +85,7 @@ class SOURCE_NAME(ctypes.Structure):
     _fields_ = [("header", DEVICE_INFO_HEADER), ("viewGdiDeviceName", wintypes.WCHAR * 32)]
 
 
-_user32 = ctypes.WinDLL("user32", use_last_error=True)
+_user32 = winapi.load("user32")
 
 
 def query(flags=QDC_ONLY_ACTIVE_PATHS):

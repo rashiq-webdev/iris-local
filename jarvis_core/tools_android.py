@@ -174,7 +174,7 @@ def screenshot(serial=""):
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / f"phone-{datetime.now():%Y%m%d-%H%M%S}.png"
     result = subprocess.run([adb(), "-P", make_call.ADB_PORT, "-s", serial, "exec-out", "screencap", "-p"],
-                            capture_output=True, timeout=20, check=False, creationflags=subprocess.CREATE_NO_WINDOW)
+                            capture_output=True, timeout=20, check=False, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     if result.returncode or not result.stdout.startswith(b"\x89PNG"):
         raise RuntimeError("The phone did not return a screenshot (it may be locked or protected)")
     target.write_bytes(result.stdout)
@@ -249,7 +249,7 @@ def mirror(serial=""):
         raise FileNotFoundError("scrcpy is not installed. Run setup.ps1 -InstallScrcpy.")
     env = {**os.environ, "ADB": adb(), "ANDROID_ADB_SERVER_PORT": make_call.ADB_PORT}
     subprocess.Popen([str(scrcpy), "-s", serial, "--window-title", f"{ASSISTANT_NAME} phone mirror"], env=env,
-                     creationflags=subprocess.CREATE_NO_WINDOW)
+                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     return {"ok": True, "mirroring": serial}
 
 

@@ -3,6 +3,7 @@
 The background monitor imports this module with the system Python, so it must
 not depend on third-party packages.
 """
+from jarvis_core.data_root import data_root
 import argparse
 import calendar
 from contextlib import closing
@@ -16,7 +17,7 @@ import sqlite3
 import time
 from jarvis_core.branding import ASSISTANT_NAME
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
+ROOT = data_root()
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
 REPEATS = ("none", "daily", "weekdays", "weekly", "monthly")
 WATCH_KINDS = ("battery_below", "disk_below", "url_down", "process_exit", "claude_recovers")

@@ -39,10 +39,19 @@ def _scrub(text):
     text = str(text)
     for pattern, replacement in SCRUB:
         text = pattern.sub(replacement, text)
-    user = os.environ.get("USERNAME", "")
-    if len(user) >= 3:
+    for user in _user_names():
         text = re.sub(re.escape(user), "<user>", text, flags=re.I)
     return text
+
+
+def _user_names():
+    """The account name as this system spells it: USERNAME on Windows, USER/LOGNAME on Linux, and the home folder's name."""
+    names = {os.environ.get(key, "") for key in ("USERNAME", "USER", "LOGNAME")}
+    try:
+        names.add(os.path.basename(os.path.expanduser("~")))
+    except (OSError, RuntimeError):
+        pass
+    return sorted((name for name in names if len(name) >= 3), key=len, reverse=True)
 
 
 def _run(command, timeout=10):

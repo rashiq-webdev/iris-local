@@ -55,7 +55,7 @@ class GpuSampler(threading.Thread):
         while not self.stop.is_set():
             try:
                 out = subprocess.run(["nvidia-smi", "--query-gpu=utilization.gpu,memory.used", "--format=csv,noheader,nounits"],
-                                     capture_output=True, text=True, timeout=5, creationflags=subprocess.CREATE_NO_WINDOW)
+                                     capture_output=True, text=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
                 util, mem = [int(part) for part in out.stdout.strip().splitlines()[0].split(",")]
                 self.util.append(util)
                 self.mem.append(mem)
@@ -125,7 +125,7 @@ def environment():
     import psutil
 
     gpu = subprocess.run(["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"], capture_output=True,
-                         text=True, creationflags=subprocess.CREATE_NO_WINDOW).stdout.strip()
+                         text=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
     return {"when": datetime.now(timezone.utc).isoformat(timespec="seconds"), "os": platform.platform(),
             "cpu_logical_cores": psutil.cpu_count(), "ram_gb": round(psutil.virtual_memory().total / 2**30, 1),
             "gpu": gpu, "pyav": av.__version__, "python": sys.version.split()[0]}

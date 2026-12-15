@@ -1,5 +1,6 @@
 """Exercise the Live TTS response at the ASGI body boundary with a delayed Kokoro batch."""
 import asyncio
+import importlib.util
 import json
 import threading
 import unittest
@@ -19,6 +20,7 @@ def request(data):
     return Request(scope, AsyncMock(return_value=event))
 
 
+@unittest.skipUnless(importlib.util.find_spec("kokoro_onnx"), "optional package kokoro_onnx (local speech) is not installed")
 class StreamingSpeech(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.enterContext(patch.object(live, "_access", new=AsyncMock(return_value=(("agent", "room"), None, None))))

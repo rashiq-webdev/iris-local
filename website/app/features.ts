@@ -53,4 +53,6 @@ export const FEATURES: Feature[] = [
     text: "Watch and answer Claude Code and Codex sessions, run tasks, and keep an eye on your projects.", evidence: ["Autonomous tasks, retries"] },
   { area: "Connect", state: "coming", title: "Keyboard and mouse sharing, extended display",
     text: "Use your PC's keyboard and mouse on your phone, and a tablet as a second screen.", evidence: ["C11 Keyboard/mouse sharing", "C12 Screen extension"] },
+  { area: "Productivity", state: "experimental", title: "Linux PC server (Ubuntu, beta)",
+    text: "The PC side runs on Ubuntu 22.04+ (x86_64). Install from source; some features are off on Linux. Tested in WSL Ubuntu only, not on a desktop with a microphone or GPU.", evidence: ["Automated tests in WSL Ubuntu"] },
 ];

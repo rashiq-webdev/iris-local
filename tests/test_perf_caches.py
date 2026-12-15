@@ -97,11 +97,13 @@ class SecretPresenceCache(unittest.TestCase):
             self.assertFalse(secret_store.has_secret("k"))
             self.assertFalse(secret_store.has_secret("k"))
             self.assertEqual(getter.call_count, 1)
-        with mock.patch.object(secret_store.win32cred, "CredWrite"):
+        with mock.patch.object(secret_store, "_write"):  # the vault itself (Credential Manager / Secret Service) is not touched
             secret_store.set_secret("k", "abcdef")
         with mock.patch.object(secret_store, "get_secret", return_value="abcdef"):
             self.assertTrue(secret_store.has_secret("k"))
-        with mock.patch.object(secret_store.win32cred, "CredDelete"):
+        vault = (mock.patch.object(secret_store.win32cred, "CredDelete") if secret_store.win32cred is not None
+                 else mock.patch.object(secret_store, "_vault"))
+        with vault:
             secret_store.delete_secret("k")
         with mock.patch.object(secret_store, "get_secret", return_value=None):
             self.assertFalse(secret_store.has_secret("k"))

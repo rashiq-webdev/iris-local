@@ -1,4 +1,5 @@
 """Live progress across the observer, NDJSON stream, speech draft and call-page poll."""
+import asyncio
 import json
 import threading
 import unittest
@@ -90,7 +91,12 @@ class LiveProgress(unittest.IsolatedAsyncioTestCase):
             response = await voice.text_stream_for_caller(
                 request(b'{"text":"do the task","spoken":true,"brain":"live"}', token="test"),
                 session=key, stream_key=key)
-            return [json.loads(line) async for line in response.body_iterator]
+            events = [json.loads(line) async for line in response.body_iterator]
+        for _ in range(300):  # the server releases its turn lock just after it sends "done": wait, or the next turn sees "busy"
+            if not self.srv._turn_lock.locked():
+                break
+            await asyncio.sleep(0.01)
+        return events
 
     async def test_only_live_turns_speak_and_each_turn_has_its_own_limit(self):
         for key in ("live:room", "live:room", "session:typed", "device:phone"):

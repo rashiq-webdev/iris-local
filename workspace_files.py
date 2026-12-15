@@ -1,4 +1,5 @@
 """Manage small text files inside the dedicated Jarvis workspace."""
+from jarvis_core.data_root import data_root
 import argparse
 import hashlib
 import json
@@ -9,7 +10,7 @@ import stat
 import tempfile
 from jarvis_core.branding import ASSISTANT_NAME
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal" / "workspace"
+ROOT = data_root() / "workspace"
 LIMIT = 65_536
 FILE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 _-]{0,58}\.(?:txt|md|csv|json)", re.I)
 RESERVED = re.compile(r"(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])\.", re.I)

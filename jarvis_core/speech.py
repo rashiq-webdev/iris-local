@@ -597,14 +597,14 @@ def _legacy_wav(text, language):
             executable = portable / "espeak-ng.exe"
             command = [str(executable), f"--path={portable}"] if executable.is_file() else ["espeak-ng"]
             subprocess.run([*command, "-v", "ta", "-b", "1", "--stdin", "-w", str(target)], input=text.encode("utf-8"),
-                           capture_output=True, timeout=30, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                           capture_output=True, timeout=30, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         else:
             shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
             script = ("Add-Type -AssemblyName System.Speech; $s = New-Object System.Speech.Synthesis.SpeechSynthesizer;"
                       "$s.SetOutputToWaveFile($env:JARVIS_WAV); $s.Speak([Console]::In.ReadToEnd()); $s.Dispose()")
             subprocess.run([str(shell), "-NoProfile", "-NonInteractive", "-Command", script], input=text, text=True,
                            encoding="utf-8", capture_output=True, timeout=60, check=True,
-                           env={**os.environ, "JARVIS_WAV": str(target)}, creationflags=subprocess.CREATE_NO_WINDOW)
+                           env={**os.environ, "JARVIS_WAV": str(target)}, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         return target.read_bytes()
 
 

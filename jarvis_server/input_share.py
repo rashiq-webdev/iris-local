@@ -224,7 +224,7 @@ def _run_capture(session):
         process = subprocess.Popen(
             [sys.executable, "-m", "jarvis_core.input_capture_win", session.edge, session.device],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            bufsize=0, creationflags=subprocess.CREATE_NO_WINDOW,
+            bufsize=0, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
         with _guard:
             if session is not _active:

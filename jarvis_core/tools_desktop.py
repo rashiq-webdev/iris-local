@@ -6,14 +6,16 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 
 from . import state
+from . import winapi
 from . import screen_lock
 from .tooling import Assessment, ToolDef
 from .branding import ASSISTANT_NAME
 
-user32 = ctypes.WinDLL("user32", use_last_error=True)
+user32 = winapi.load("user32")
 user32.GetWindowTextLengthW.argtypes = (wintypes.HWND,)
 user32.GetWindowTextW.argtypes = (wintypes.HWND, wintypes.LPWSTR, ctypes.c_int)
 user32.GetWindowThreadProcessId.argtypes = (wintypes.HWND, ctypes.POINTER(wintypes.DWORD))
@@ -74,6 +76,8 @@ def _process_name(pid):
 
 
 def windows():
+    if sys.platform != "win32":
+        return []  # the window list is a Windows feature
     found = []
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -186,13 +190,15 @@ _start_apps_cache = {}
 
 def start_apps():
     if not _start_apps_cache.get("apps") or time.monotonic() - _start_apps_cache["time"] > 600:
+        if sys.platform != "win32":
+            raise RuntimeError("Listing apps is not available on Linux yet.")
         shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
         # Windows PowerShell writes in the console's legacy code page unless told otherwise; app names such as
         # "…©…" then broke UTF-8 decoding, the reader thread died, and the app list came back empty.
         script = ("[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false); "
                   "Get-StartApps | Select-Object Name,AppID | ConvertTo-Json -Compress")
         result = subprocess.run([str(shell), "-NoProfile", "-NonInteractive", "-Command", script],
-                                capture_output=True, timeout=20, check=True, creationflags=subprocess.CREATE_NO_WINDOW)
+                                capture_output=True, timeout=20, check=True, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         text = result.stdout.decode("utf-8", errors="replace").strip()
         data = json.loads(text) if text else []
         apps = [data] if isinstance(data, dict) else data
@@ -252,9 +258,11 @@ def open_path(path):
     target = resolve_path(path)
     if target.is_file() and target.suffix.casefold() not in OPENABLE_EXTENSIONS:
         raise ValueError(f"{ASSISTANT_NAME} opens documents, media and plain-text files only, not {target.suffix or 'files without an extension'}")
+    if not hasattr(os, "startfile"):
+        raise OSError("Opening files and folders on the PC is not available on Linux yet.")
     if target.is_dir():
         subprocess.Popen([str(Path(os.environ["SystemRoot"]) / "explorer.exe"), str(target)],
-                         creationflags=subprocess.CREATE_NO_WINDOW)  # Explorer still shows its own window
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # Explorer still shows its own window
     else:
         os.startfile(str(target))
     return {"ok": True, "opened": str(target)}

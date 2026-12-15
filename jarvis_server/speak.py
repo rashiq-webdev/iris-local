@@ -58,7 +58,7 @@ def _spawn(name):
     return subprocess.Popen([console_python(), "-m", "jarvis_core.speak_worker", name],
                             cwd=Path(__file__).resolve().parents[1], stdin=subprocess.PIPE,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                            creationflags=subprocess.CREATE_NO_WINDOW)
+                            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 def _valid_config(text):

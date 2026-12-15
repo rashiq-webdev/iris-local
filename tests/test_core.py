@@ -291,7 +291,7 @@ class BrokerTests(IsolatedState):
         def work(name, token):
             state.bind_request(token)
             results[name] = tools_terminal.run_stoppable(
-                ["powershell.exe", "-NoProfile", "-Command", "Start-Sleep -Seconds 4"], str(self.root), 30)[0]
+                [sys.executable, "-c", "import time; time.sleep(4)"], str(self.root), 30)[0]
 
         threads = [threading.Thread(target=work, args=item) for item in (("phone", phone), ("desk", desk))]
         for thread in threads:
@@ -498,7 +498,7 @@ class FilePolicyTests(unittest.TestCase):
 
         for name in ("evil.py", "evil.pyw", "evil.js", "evil.ps1", "evil.exe", "noext"):
             (self.base / name).write_text("x", encoding="utf-8")
-            with mock.patch.object(tools_desktop.os, "startfile") as start, self.assertRaises(ValueError, msg=name):
+            with mock.patch.object(tools_desktop.os, "startfile", create=True) as start, self.assertRaises(ValueError, msg=name):
                 tools_desktop.open_path(f"workspace/{name}")
             start.assert_not_called()
 
@@ -683,6 +683,7 @@ class HardeningTests(IsolatedState):
         self.assertIn("direct_action", audit)
         self.assertIn("dev1", audit)  # which device asked
 
+    @unittest.skipUnless(sys.platform == "win32", "types into the Claude app / Windows Terminal through pywinauto (Windows UI Automation)")
     def test_one_way_to_type_into_a_claude_tab_with_every_check(self):
         # v2 3.5 (B7) + 2026-11-27: one way into a Claude Code tab, wherever it's open (the Claude app or Windows
         # Terminal); exact title, every key checked, Enter only after the text shows, the user's tab restored.
@@ -850,7 +851,7 @@ class StorageTests(unittest.TestCase):
     def run_python(self, code):
         import subprocess
 
-        env = {**os.environ, "LOCALAPPDATA": str(self.home)}
+        env = {**os.environ, "LOCALAPPDATA": str(self.home), "IRIS_DATA_DIR": str(self.root)}  # same folder either way
         return subprocess.Popen([sys.executable, "-c", code], cwd=str(PROJECT), env=env,
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
@@ -1734,7 +1735,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
         started = time.monotonic()
         threading.Timer(1.0, assistant.emergency_stop).start()
         status, _, _, _ = tools_terminal.run_stoppable(
-            ["powershell.exe", "-NoProfile", "-Command", "Start-Sleep -Seconds 30"], str(self.root), 60)
+            [sys.executable, "-c", "import time; time.sleep(30)"], str(self.root), 60)
         self.assertEqual(status, "stopped")
         self.assertLess(time.monotonic() - started, 10)
         self.assertEqual(tools_terminal._running, set())
@@ -2331,6 +2332,7 @@ class CloudBrainGuardTests(IsolatedState):
 
 
 class ContinuityAndBrowserFixTests(IsolatedState):
+    @unittest.skipUnless(sys.platform == "win32", "reads Windows PowerShell's Get-StartApps output")
     def test_start_apps_survives_non_ascii_names_and_never_caches_empty(self):
         from jarvis_core import tools_desktop
 
@@ -3086,6 +3088,7 @@ class WebSessionTests(unittest.TestCase):
             self.assertIsNone(voice_call_server._SessionStore(path).get("token-old"))
 
 
+@unittest.skipUnless(sys.platform == "win32", "the unlock helper is a Windows SYSTEM service (DPAPI, lock-screen desktop)")
 @unittest.skipUnless(importlib.util.find_spec("unlock_agent"), "the unlock helper is in the owner's private build only")
 class UnlockTests(unittest.TestCase):
     def test_signed_requests_are_accepted_once_and_forgeries_never(self):

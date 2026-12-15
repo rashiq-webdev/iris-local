@@ -9,7 +9,10 @@ import shutil
 import subprocess
 import sys
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from jarvis_core.data_root import data_root  # noqa: E402
+
+ROOT = data_root()
 CONTACTS = ROOT / "contacts.json"
 EXAMPLE = Path(__file__).resolve().parents[1] / "contacts.example.json"
 ADB_PORT = "5038"

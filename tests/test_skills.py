@@ -14,7 +14,10 @@ sys.path[:0] = [str(SKILLS / skill / "scripts") for skill in ("claude-status", "
 import check_claude
 import browser_launch
 import make_call
-import monitor_claude
+try:
+    import monitor_claude  # Windows-only (msvcrt, winsound, toasts)
+except ImportError:
+    monitor_claude = None
 import personal_memory
 from process_tree import ProcessTree
 import reminders
@@ -63,6 +66,7 @@ class StatusTests(unittest.TestCase):
             path.write_text("{invalid", encoding="utf-8")
             self.assertFalse(check_claude.check(path)["ok"])
 
+    @unittest.skipUnless(monitor_claude, "the Claude status monitor is a Windows-only tool (msvcrt, winsound, toasts)")
     def test_monitor_outage_and_recovery(self):
         healthy = check_claude.parse_summary(summary())
         outage = check_claude.parse_summary(summary("major_outage"))
@@ -112,18 +116,19 @@ class WindowsAppTests(unittest.TestCase):
         self.assertIsNone(windows_apps.requested_app("Open PowerShell."))
 
     def test_pause_denies_desktop_action(self):
-        with patch.object(windows_apps.os, "startfile") as start:
+        with patch.object(windows_apps.os, "startfile", create=True) as start:
             with self.assertRaisesRegex(ValueError, "paused"):
                 windows_apps.open_app("calculator", lambda: True)
             start.assert_not_called()
 
     def test_dashboard_can_stop_managed_request(self):
-        process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(15)"])
+        process = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(15)"],
+                                   start_new_session=sys.platform != "win32")  # its own process group off Windows
         try:
             tree = ProcessTree(process)
             try:
                 tree.cancel()
-                self.assertEqual(process.wait(timeout=5), 1)
+                self.assertEqual(process.wait(timeout=5), 1 if sys.platform == "win32" else -9)  # exit 1 / SIGKILL
             finally:
                 tree.close()
         finally:
@@ -181,8 +186,11 @@ class WorkspaceTests(unittest.TestCase):
             run = lambda action, *args: workspace_files.run(action, *args, root=root)
             run("create", "a.txt", "Hello Jarvis")
             self.assertEqual(run("read", "a.txt")["content"], "Hello Jarvis")
+            if sys.platform == "win32":  # Windows file names ignore case; on Linux "A.txt" is a different file
+                with self.assertRaises(FileExistsError):
+                    run("create", "A.txt", "Overwriting is denied")
             with self.assertRaises(FileExistsError):
-                run("create", "A.txt", "Overwriting is denied")
+                run("create", "a.txt", "Overwriting is denied")
             run("copy", "a.txt", "b.txt")
             self.assertEqual(run("duplicates")["duplicates"], [["a.txt", "b.txt"]])
             run("rename", "b.txt", "c.txt")
@@ -196,7 +204,7 @@ class WorkspaceTests(unittest.TestCase):
 
 class BrowserLaunchTests(unittest.TestCase):
     def test_only_explicit_https_urls(self):
-        with patch.object(browser_launch.os, "startfile") as launch:
+        with patch.object(browser_launch.os, "startfile", create=True) as launch:
             self.assertIn("accepted", browser_launch.open_url("https://example.com/"))
             launch.assert_called_once_with("https://example.com/")
             launch.reset_mock()

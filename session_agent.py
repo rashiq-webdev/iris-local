@@ -53,7 +53,7 @@ def already_running():
 def open_hud():
     edge = next((path for path in EDGE if path.exists()), None)
     command = [str(edge), f"--app={HUD_URL}"] if edge else ["cmd", "/c", "start", "", HUD_URL]
-    subprocess.Popen(command, creationflags=subprocess.CREATE_NO_WINDOW)
+    subprocess.Popen(command, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
 
 class Tools:
@@ -180,7 +180,7 @@ def restart(reason):
         kernel32.CloseHandle(already_running.handle)  # let the new copy take the one-per-session lock
     pythonw = Path(sys.executable).with_name("pythonw.exe")
     subprocess.Popen([str(pythonw if pythonw.exists() else sys.executable), str(Path(__file__).resolve())],
-                     cwd=str(APP_DIR), creationflags=subprocess.CREATE_NO_WINDOW)
+                     cwd=str(APP_DIR), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     raise SystemExit(0)
 
 

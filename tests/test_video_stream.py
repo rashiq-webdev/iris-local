@@ -1,5 +1,10 @@
 """Jarvis Connect C3: remote desktop v2 (H.264 video). The encoder round trip, the worker process protocol, and the
 WebSocket route's rules, using a synthetic picture (libx264), so they run on any PC."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 from pathlib import Path
 import sys
 import unittest

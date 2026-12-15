@@ -1,5 +1,10 @@
 """Mouse control from the phone (remote_screen.do_input): drag, trackpad movement, clicks where the pointer is, and the
 held button that lets go by itself. The Windows calls are faked: the real pointer never moves."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 from pathlib import Path
 import sys
 import time

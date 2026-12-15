@@ -16,6 +16,8 @@ from pathlib import Path, PureWindowsPath
 import re
 import shutil
 import stat
+import subprocess
+import sys
 import time
 import uuid
 import zipfile
@@ -109,7 +111,31 @@ class _GUID(ctypes.Structure):
                 ("Data4", ctypes.c_ubyte * 8)]
 
 
+_XDG_NAMES = {"desktop": "DESKTOP", "documents": "DOCUMENTS", "downloads": "DOWNLOAD", "pictures": "PICTURES",
+              "music": "MUSIC", "videos": "VIDEOS"}
+
+
+def _linux_known_folder(name):
+    """The user's folder from ~/.config/user-dirs.dirs (the XDG standard), else ~/<Name>. Only folders inside the
+    home directory count: an entry pointing anywhere else falls back to ~/<Name>."""
+    home = Path.home()
+    fallback = home / name.capitalize()
+    try:
+        config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config") / "user-dirs.dirs"
+        for line in config.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.strip().partition("=")
+            if key == f"XDG_{_XDG_NAMES[name]}_DIR":
+                path = Path(value.strip().strip('"').replace("$HOME", str(home)))
+                if path.is_absolute() and path != home and home in path.parents:
+                    return path
+    except (OSError, UnicodeDecodeError):
+        pass
+    return fallback
+
+
 def known_folder(name):
+    if sys.platform != "win32":
+        return _linux_known_folder(name)
     value = uuid.UUID(_FOLDER_IDS[name])
     guid = _GUID(value.fields[0], value.fields[1], value.fields[2], (ctypes.c_ubyte * 8)(*value.bytes[8:]))
     pointer = ctypes.c_wchar_p()
@@ -368,6 +394,15 @@ def recycle(path):
     target = check_writable(resolve_path(path))
     if target in roots().values():
         raise PermissionError(f"{ASSISTANT_NAME} does not delete an approved root folder")
+    if sys.platform != "win32":
+        # Only the desktop Trash (never a permanent delete): without gio the tool says so and does nothing.
+        gio = shutil.which("gio")
+        if not gio:
+            raise OSError("Moving to the Trash needs the gio tool (package libglib2.0-bin); nothing was deleted")
+        result = subprocess.run([gio, "trash", "--", str(target)], capture_output=True, text=True, timeout=30)
+        if result.returncode:
+            raise OSError("The Trash did not accept the item; nothing was deleted")
+        return {"ok": not target.exists(), "moved_to_trash": str(target)}
     operation = _SHFILEOPSTRUCTW(wFunc=3, pFrom=str(target) + "\0", fFlags=0x40 | 0x10 | 0x4 | 0x400)
     if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(operation)) or operation.fAnyOperationsAborted:
         raise OSError("Windows did not move the item to the Recycle Bin")

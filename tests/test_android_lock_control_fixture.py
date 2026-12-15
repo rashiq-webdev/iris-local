@@ -18,7 +18,7 @@ FIXTURES = ROOT / "android" / "app" / "src" / "test" / "resources" / "lock_contr
 
 try:
     import unlock_agent
-except ImportError:  # the helper is in the owner's private build only
+except (ImportError, AttributeError):  # private build only; and it needs the Windows DLLs, so it does not load on Linux
     unlock_agent = None
 
 

@@ -33,7 +33,7 @@ def helper_state(refresh=False):
     result = "missing"
     try:
         out = subprocess.run(["schtasks.exe", "/query", "/tn", TASK, "/fo", "LIST"], capture_output=True, text=True, timeout=8,
-                             creationflags=subprocess.CREATE_NO_WINDOW)
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if out.returncode == 0:
             result = "running" if "running" in out.stdout.casefold() else "stopped"
         elif "access is denied" in (out.stderr + out.stdout).casefold():
@@ -66,7 +66,7 @@ def launch_setup():
         arguments.append("-Update")
     try:
         # The elevated copy opens its own window for the administrator prompt; this launcher stays hidden.
-        subprocess.Popen(arguments, creationflags=subprocess.CREATE_NO_WINDOW)
+        subprocess.Popen(arguments, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as error:
         return {"ok": False, "detail": f"Couldn't start the setup: {error}"}
     state.audit("unlock", "setup_started", {"update": "-Update" in arguments})

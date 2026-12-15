@@ -137,6 +137,8 @@ def open_on_pc(raw, now=None):
         if len(_opened) >= OPEN_PER_MINUTE:
             raise ValueError("Too many links in a minute. Wait a moment.")
         _opened.append(now)
+    if not hasattr(os, "startfile"):
+        raise OSError("Opening links on the PC is not available on Linux yet.")
     os.startfile(url)  # the default browser; no shell, so nothing in the link is run as a command
     return host
 
@@ -148,6 +150,8 @@ def press_media(action):
     code = MEDIA_KEYS.get(action)
     if code is None:
         raise ValueError(f"Unknown media action. Use one of: {', '.join(MEDIA_KEYS)}.")
+    if not hasattr(ctypes, "windll"):
+        raise OSError("The PC's media keys are not available on Linux yet.")
     user32 = ctypes.windll.user32
     user32.keybd_event(code, 0, 0, 0)
     user32.keybd_event(code, 0, 2, 0)  # KEYEVENTF_KEYUP

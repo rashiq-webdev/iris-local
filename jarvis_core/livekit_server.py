@@ -27,7 +27,7 @@ def enabled():
 
 def _run(command, **kwargs):
     return subprocess.run(command, check=True, capture_output=True, text=True, timeout=5,
-                          creationflags=subprocess.CREATE_NO_WINDOW, **kwargs)
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), **kwargs)
 
 
 def node_ip():
@@ -54,6 +54,8 @@ def live_address():
 
 
 def _owner_sid():
+    if sys.platform != "win32":
+        return None  # Linux: the files are mode 0600 instead (see _private_write)
     system = Path(os.environ["SystemRoot"]) / "System32"
     row = _run([str(system / "whoami.exe"), "/user", "/fo", "csv", "/nh"]).stdout
     sid = next(csv.reader([row.strip()]))[-1]
@@ -66,9 +68,12 @@ def _private_write(path, value, sid):
     fd, temporary = tempfile.mkstemp(dir=path.parent, prefix=".livekit-")
     try:
         with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as out:
-            icacls = str(Path(os.environ["SystemRoot"]) / "System32" / "icacls.exe")
-            _run([icacls, temporary, "/reset"])
-            _run([icacls, temporary, "/inheritance:r", "/grant:r", "*" + sid + ":F"])
+            if sys.platform == "win32":
+                icacls = str(Path(os.environ["SystemRoot"]) / "System32" / "icacls.exe")
+                _run([icacls, temporary, "/reset"])
+                _run([icacls, temporary, "/inheritance:r", "/grant:r", "*" + sid + ":F"])
+            else:
+                os.chmod(temporary, 0o600)  # owner only (mkstemp already makes it so; stated so it cannot drift)
             out.write(value)
             out.flush()
         os.replace(temporary, path)
@@ -292,6 +297,14 @@ _SIGNAL_CHILD = (
 def _stop_child(child):
     if child.poll() is not None:
         return
+    if sys.platform != "win32":  # no consoles to attach to: SIGTERM, then SIGKILL
+        child.terminate()
+        try:
+            child.wait(timeout=8)
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+        return
     try:
         _run([sys.executable, "-I", "-c", _SIGNAL_CHILD, str(child.pid)])
         child.wait(timeout=8)
@@ -381,6 +394,9 @@ def _children_job():
     stopped by the supervisor, as before)."""
     with _job_lock:
         if "job" not in _job_state:
+            if sys.platform != "win32":
+                _job_state["job"] = None  # a Windows job object; nothing to create elsewhere
+                return None
             try:
                 _job_state["job"] = _Job()
             except Exception:  # noqa: BLE001 - containment is best effort
@@ -392,12 +408,12 @@ def _children_job():
 class _LoggedChild:
     def __init__(self, command, cwd, log_path, *, console=False):
         job = _children_job()
-        flags = subprocess.CREATE_NO_WINDOW | (_Job._CREATE_SUSPENDED if job else 0)
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | (_Job._CREATE_SUSPENDED if job else 0)
         startupinfo = None
-        if console:
+        if console and sys.platform == "win32":
             # Windows gives CREATE_NEW_CONSOLE precedence over CREATE_NO_WINDOW.
             # Hide the private console so _stop_child can deliver Ctrl+C.
-            flags |= subprocess.CREATE_NEW_CONSOLE
+            flags |= getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
             startupinfo = subprocess.STARTUPINFO()
             startupinfo.dwFlags |= subprocess.STARTF_USESHOWWINDOW
             startupinfo.wShowWindow = subprocess.SW_HIDE

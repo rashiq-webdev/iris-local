@@ -266,6 +266,14 @@ class BenchLock:
 
     @staticmethod
     def _alive(pid):
+        if sys.platform != "win32":
+            try:
+                os.kill(pid, 0)  # signal 0 only checks that the process exists
+            except ProcessLookupError:
+                return False
+            except PermissionError:
+                return True
+            return True
         out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
         return str(pid) in out
 

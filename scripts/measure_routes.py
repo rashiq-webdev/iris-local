@@ -24,7 +24,7 @@ def local_addresses():
     for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
         found[info[4][0]] = route_of(info[4][0])
     try:  # the hostname lookup misses some adapters; ipconfig lists them all
-        text = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=10, creationflags=subprocess.CREATE_NO_WINDOW).stdout
+        text = subprocess.run(["ipconfig"], capture_output=True, text=True, timeout=10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         for address in re.findall(r"IPv4 Address[ .]*: ([0-9.]+)", text):
             found[address] = route_of(address)
     except (OSError, subprocess.SubprocessError):
@@ -48,7 +48,7 @@ def parse_ping(text):
 def ping(address, count):
     try:
         done = subprocess.run(["ping", "-n", str(count), "-w", "1500", address], capture_output=True, text=True,
-                              timeout=count * 2 + 10, creationflags=subprocess.CREATE_NO_WINDOW)
+                              timeout=count * 2 + 10, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except (OSError, subprocess.SubprocessError) as error:
         return {"reachable": False, "error": type(error).__name__}
     result = parse_ping(done.stdout) or {}

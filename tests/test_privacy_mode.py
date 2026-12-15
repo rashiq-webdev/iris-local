@@ -1,5 +1,10 @@
 """Jarvis Connect C4: Privacy Mode, with a fake display layer (the real one was checked on the PC with the owner
 watching: scripts/privacy_hardware_test.py)."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 from pathlib import Path
 import sys
 import time

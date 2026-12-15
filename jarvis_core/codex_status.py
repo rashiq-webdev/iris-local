@@ -8,7 +8,7 @@ user's request, the current step (a command or tool name) and the final message'
 from datetime import datetime, timezone
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import time
 from .branding import ASSISTANT_NAME
 
@@ -92,7 +92,7 @@ def _parse(path, size):
         payload = event.get("payload") if isinstance(event.get("payload"), dict) else {}
         kind, sub = event.get("type"), payload.get("type")
         if kind == "turn_context" and payload.get("cwd"):
-            info["project"] = Path(payload["cwd"]).name or payload["cwd"]
+            info["project"] = PureWindowsPath(payload["cwd"]).name or payload["cwd"]  # reads "C:\\dev\\x" and "/home/x" alike
         elif kind == "event_msg" and sub == "thread_settings_applied":
             info["model"] = (payload.get("thread_settings") or {}).get("model", "") or info["model"]
         elif sub == "task_started":
@@ -220,7 +220,7 @@ def send(thread, message):
         raise ValueError("Type a message of up to 4000 characters")
     result = subprocess.run([codex_executable(), "queue", "--thread", thread, "--message", message, "--resume"],
                             capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90,
-                            stdin=subprocess.DEVNULL, creationflags=subprocess.CREATE_NO_WINDOW)
+                            stdin=subprocess.DEVNULL, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     output = (result.stdout + result.stderr).strip()
     if result.returncode:
         raise RuntimeError(f"Codex couldn't take the message: {output[-300:] or result.returncode}")

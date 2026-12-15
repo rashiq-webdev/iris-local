@@ -1,5 +1,10 @@
 """Jarvis Connect C8: the phone screen on the PC. A fake phone (C3's synthetic picture encoded with x264) goes through
 the real routes; the viewer decodes what it gets with PyAV."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import asyncio
 import json
 from pathlib import Path

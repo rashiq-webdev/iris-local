@@ -1,4 +1,9 @@
 """Viewer-selected 720p60 video quality."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 from pathlib import Path
 import unittest
 

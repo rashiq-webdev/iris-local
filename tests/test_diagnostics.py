@@ -30,7 +30,7 @@ class BundleTests(unittest.TestCase):
 
     def test_no_pin_key_email_user_name_or_typed_text_in_the_bundle(self):
         state.save_settings({"call_pin": "482916", "mode": "advanced"})
-        user = os.environ.get("USERNAME", "someone")
+        user = os.environ.get("USERNAME") or __import__("getpass").getuser()  # USERNAME is a Windows variable
         # An old audit line from before redaction (v2 2.5) with a command and a key in it.
         with state.AUDIT.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps({"time": "2026-11-20T10:00:00+05:30", "kind": "approval", "outcome": "allowed",

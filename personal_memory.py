@@ -1,4 +1,5 @@
 """Manage explicitly saved personal preferences in a local SQLite database."""
+from jarvis_core.data_root import data_root
 import argparse
 from contextlib import closing
 import json
@@ -7,7 +8,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
+ROOT = data_root()
 SECRET_KEY = re.compile(r"\b(password|passphrase|pin|secret|credential|token|private key|api key)\b", re.I)
 SECRET_VALUE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-\S{16,}|gh[pousr]_\w{20,}|AKIA[A-Z0-9]{16})\b", re.I)
 

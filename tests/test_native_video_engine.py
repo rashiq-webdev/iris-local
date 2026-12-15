@@ -1,6 +1,11 @@
 """The native (Rust) video worker behind the `video_engine` setting: engine selection, the one-time fallback to the
 Python worker, and (where the exe, Desktop Duplication and a hardware encoder exist) protocol conformance of the real
 exe through VideoSession. Nothing here touches the owner's real data (IsolatedState) or restarts anything."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import json
 from pathlib import Path
 import subprocess

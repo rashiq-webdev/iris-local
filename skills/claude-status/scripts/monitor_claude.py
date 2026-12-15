@@ -17,7 +17,9 @@ from notify import toast
 from jarvis_core.branding import ASSISTANT_NAME
 from reminders import deliver, evaluate_watches, record
 
-ROOT = Path(os.environ["LOCALAPPDATA"]) / "OpenJarvisLocal"
+from jarvis_core.data_root import data_root
+
+ROOT = data_root()
 LOG = logging.getLogger("claude-monitor")
 
 

@@ -4,16 +4,17 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import time
 
 from . import state
 from .tooling import Assessment, ToolDef
 from .branding import ASSISTANT_NAME
 
-SYSTEM32 = Path(os.environ["SystemRoot"]) / "System32"
+SYSTEM32 = Path(os.environ.get("SystemRoot", "")) / "System32"  # Windows only; on Linux these tools report "not available"
 # Jarvis often runs without a console (pythonw, the call server, the dashboard). Without this flag every
 # console tool it starts opens a visible Windows Terminal window.
-HIDDEN = subprocess.CREATE_NO_WINDOW
+HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SETTINGS_PAGES = {
     "display": "ms-settings:display", "sound": "ms-settings:sound", "bluetooth": "ms-settings:bluetooth",
     "wifi": "ms-settings:network-wifi", "network": "ms-settings:network-status", "battery": "ms-settings:batterysaver",
@@ -177,6 +178,8 @@ def session_lock_flag():
 def lock_app_in_front():
     """Is Windows 11's lock curtain (LockApp.exe) the window in front? (It stays running after unlocking, and the
     session lock flag above read "locked" both before and after unlocking on this PC, so neither works alone.)"""
+    if sys.platform != "win32":
+        return False
     from ctypes import wintypes
 
     user32, kernel32 = ctypes.windll.user32, ctypes.windll.kernel32
@@ -203,6 +206,10 @@ def lock_app_in_front():
 def is_locked():
     """True while the Windows lock screen is showing: the curtain (LockApp in front) or the sign-in box (the
     secure desktop). Read-only check."""
+    if sys.platform != "win32":
+        # Not known on Linux yet. An OSError is "unknown": callers that need the answer (typing into a window) refuse,
+        # and pc_locked() turns it into None, which the microphone route treats as "not safe".
+        raise OSError("Lock detection is not available on Linux yet")
     try:
         if lock_app_in_front():
             return True

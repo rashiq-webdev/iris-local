@@ -16,7 +16,7 @@ from contextlib import closing  # noqa: E402
 
 from jarvis_core import maintenance, state, storage  # noqa: E402
 
-NO_WINDOW = 0x08000000
+NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)  # 0x08000000 on Windows
 
 
 def git(cwd, *args):

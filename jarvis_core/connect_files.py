@@ -22,6 +22,7 @@ import ctypes
 import hashlib
 import json
 import os
+import sys
 from pathlib import Path, PureWindowsPath
 import re
 import secrets
@@ -137,12 +138,19 @@ def _private(path, fence=None):
 
 
 def _inside(path, folder):
-    path, folder = str(path).casefold(), str(folder).casefold().rstrip("\\")
-    return path == folder or path.startswith(folder + "\\")
+    sep = os.sep  # "\\" on Windows (unchanged); "/" on Linux, where a hard-coded "\\" never matched and failed open
+    path, folder = str(path), str(folder).rstrip("\\/")
+    if sys.platform == "win32":
+        path, folder = path.casefold(), folder.casefold()
+    return path == folder or path.startswith(folder + sep)
 
 
 def check_share_root(path):
     """The absolute folder the owner wants to share, or ValueError/PermissionError with the reason."""
+    if sys.platform != "win32":
+        # The lists of private and system folders below describe Windows. Until Linux has its own (home dotfiles, keys,
+        # /etc, /proc ...), sharing PC files with a phone stays off rather than running with a list that does not fit.
+        raise PermissionError("Sharing PC files with a phone is not available on Linux yet.")
     raw = str(path or "").strip().strip('"')
     if raw.startswith("known:"):  # Windows' own Downloads, Pictures, Documents, Desktop (wherever OneDrive keeps them)
         name = raw[6:]

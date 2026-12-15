@@ -30,6 +30,7 @@ from pathlib import Path
 import queue
 import re
 import shutil
+import signal
 import subprocess
 import threading
 import time
@@ -48,7 +49,7 @@ MAX_RESULT = 20000
 ENV_KEEP = ("SYSTEMROOT", "WINDIR", "PATH", "PATHEXT", "TEMP", "TMP", "USERPROFILE", "APPDATA", "LOCALAPPDATA",
             "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "COMMONPROGRAMFILES", "COMSPEC", "HOMEDRIVE",
             "HOMEPATH", "USERNAME", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "OS", "SYSTEMDRIVE")
-CREATE_NO_WINDOW = 0x08000000
+CREATE_NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 
 # ---------- registry ----------
@@ -191,7 +192,8 @@ class Connection:
         self.approved = approved  # the registry stamp this connection was opened under
         self.process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                         stderr=subprocess.PIPE, env=env, cwd=str(cwd),
-                                        creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0)
+                                        creationflags=CREATE_NO_WINDOW if os.name == "nt" else 0,
+                                        start_new_session=os.name != "nt")  # POSIX: its own process group, so close() reaches npx's node
         self.inbox = queue.Queue()
         self.stderr_tail = ""
         self.next_id = 0
@@ -291,6 +293,11 @@ class Connection:
                     subprocess.run(["taskkill", "/T", "/F", "/PID", str(self.process.pid)], capture_output=True,
                                    timeout=10, creationflags=CREATE_NO_WINDOW)
                 except (OSError, subprocess.SubprocessError):
+                    pass
+            else:
+                try:
+                    os.killpg(self.process.pid, signal.SIGKILL)  # the server and everything it started
+                except (OSError, AttributeError):
                     pass
             try:
                 self.process.kill()

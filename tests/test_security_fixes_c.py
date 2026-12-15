@@ -1,6 +1,8 @@
 """Fixes for the batch C security review (2026-11-29): Connect tools after untrusted content, the audit log, the
 confirmation length, Pause and queued phone actions, Deep on /api/v1/chat, per-caller stream keys, Ollama shapes."""
 import json
+import sys
+import unittest
 from unittest import mock
 
 from starlette.applications import Starlette
@@ -45,6 +47,7 @@ class AuditAndDialogTests(IsolatedState):
         self.assertEqual(args["url"], "https://example.com/reset?token=abc123")  # the call itself is unchanged
         self.assertEqual(broker.audit_args("open_website", {"url": "https://a.b/c"}), {"url": "https://a.b/c"})
 
+    @unittest.skipUnless(sys.platform == "win32", "checks the Windows message box; off Windows the confirmation box answers No")
     def test_text_longer_than_the_confirmation_shows_is_refused(self):
         with mock.patch("ctypes.windll") as windll:
             self.assertFalse(broker.dialog_confirm("x" * broker.DIALOG_MAX))

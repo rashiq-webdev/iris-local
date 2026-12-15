@@ -78,7 +78,7 @@ def ensure_running(timeout=30.0):
         return None
     process = subprocess.Popen(command(), env={**os.environ, **SETTINGS}, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-                               creationflags=subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP)
+                               creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
     deadline = time.monotonic() + timeout
     while not listening():
         if process.poll() is not None:

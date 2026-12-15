@@ -1,5 +1,10 @@
 """Jarvis Connect C7: the clipboard between the phone and the PC. A fake Windows clipboard stands in for the real
 one, so running the tests never touches the owner's clipboard."""
+import sys as _sys
+import unittest as _unittest
+
+if _sys.platform != "win32":
+    raise _unittest.SkipTest("Windows-only feature: not available on Linux yet (see docs/linux/LINUX_SUPPORT.md)")
 import json
 from pathlib import Path
 import struct

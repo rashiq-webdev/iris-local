@@ -86,6 +86,16 @@ export default function Download() {
         <Platform id="windows" title="Windows" release={latest} />
         <Platform id="android" title="Android" release={latest} />
       </div>
+      <section id="linux" aria-labelledby="linux-title" className="card mt-6 scroll-mt-6 p-6">
+        <div className="flex items-center justify-between border-b border-line pb-4">
+          <h2 id="linux-title" className="text-xl font-semibold">Linux (Ubuntu) · beta</h2>
+          <span className="text-xs uppercase tracking-wider text-muted">PC</span>
+        </div>
+        <p className="mt-4 font-medium">Ubuntu 22.04+, x86_64</p>
+        <p className="mt-1 text-muted">The PC side of Iris, tested in WSL Ubuntu only. Some features are off on Linux.</p>
+        <p className="mt-5 rounded-lg border border-line bg-bg px-4 py-3 text-center">No download yet. Install from source with scripts/linux/install.sh; a release tarball is coming.</p>
+        <p className="mt-3 text-sm"><Link href="/docs/linux/">Install on Linux</Link></p>
+      </section>
       <section aria-labelledby="verify" className="card mt-6 p-6">
         <h2 id="verify" className="border-b border-line pb-4 text-xl font-semibold">How verification works</h2>
         <p className="mt-4 max-w-3xl text-muted">

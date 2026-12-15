@@ -3,6 +3,7 @@ files, platform-check labels, private-text routing, a pinned local choice, nativ
 import json
 import os
 import tempfile
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -210,7 +211,9 @@ class ProtectedStateFiles(IsolatedState):
         names = ["model-trust.json", "model-imports.json", "security_lab.json", "app-devices.json", "settings.json",
                  "model-trust.json.unverified.bak"]
         for name in names:
-            for variant in (name, name.upper(), name.title()):
+            # Windows file names ignore case, so every spelling is the same file there. On Linux a different spelling is a
+            # different file that Iris never reads, so only the exact name is protected.
+            for variant in ((name, name.upper(), name.title()) if sys.platform == "win32" else (name,)):
                 with self.subTest(variant), self.assertRaises(PermissionError):
                     tools_files.check_writable(state.ROOT / variant)
         for name in ("workspace/notes.txt", "file-backups/x.txt", "other.json"):  # not the whole folder

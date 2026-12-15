@@ -16,13 +16,14 @@ export default function Home() {
     <>
       <section className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div>
-          <p className="eyebrow">{BRAND.product} · Windows · Android · open source</p>
+          <p className="eyebrow">{BRAND.product} · Windows · Linux (beta) · Android · open source</p>
           <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-6xl">{BRAND.tagline}</h1>
           <p className="mt-5 max-w-2xl text-lg text-muted">
             {BRAND.description} Meet {BRAND.assistant}, the assistant you talk to.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/download/#windows" className="btn btn-primary">Download for Windows</Link>
+            <Link href="/download/#linux" className="btn btn-ghost">Linux (beta)</Link>
             <Link href="/download/#android" className="btn btn-ghost">Download for Android</Link>
             <span className="btn btn-ghost font-normal text-muted" title="The repository opens with the public beta">
               Source code: with the public beta

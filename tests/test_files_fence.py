@@ -4,6 +4,7 @@ the ways a fence leaks: short 8.3 names, case, a trailing dot, the other account
 import ctypes
 import os
 from pathlib import Path
+import sys
 import unittest
 
 from jarvis_core import connect_files, tools_files
@@ -58,6 +59,7 @@ class OwnListTests(IsolatedState):
         self.assertTrue(connect_files._private(extra / "x.txt"))  # noqa: SLF001
 
 
+@unittest.skipUnless(sys.platform == "win32", "shares of C:\\ are Windows-only")
 class WholeDriveTests(IsolatedState):
     """A share of C:\\ on the real disk (settings are isolated; nothing is written)."""
 
