@@ -8,6 +8,7 @@ sees or controls the confirmer, and no tool can change mode, roots or grants.
 """
 import ctypes
 import json
+import re
 import sys
 import threading
 
@@ -62,8 +63,19 @@ def dialog_confirm(summary):
     return ctypes.windll.user32.MessageBoxW(None, text, f"{ASSISTANT_NAME} approval", flags) == 6
 
 
+DRY_RUN_PREFIX = "Dry run, nothing was done: "
+
+
+def split_dry_run(prompt):
+    """("the request without the words", True) when the user asked for a dry run: "dry run: close the tab",
+    "dry-run mode, open Spotify". Otherwise (prompt, False)."""
+    found = re.match(r"^\s*(?:(?:hey )?iris[,.!]?\s+)?dry[- ]?run(?: mode)?\s*[:,\-]?\s*(\S.*)$", prompt or "",
+                     re.I | re.S)
+    return (found.group(1).strip(), True) if found else (prompt, False)
+
+
 class Broker:
-    def __init__(self, tools, channel, *, confirmer=None, mode=None, cancel=None, grants=None):
+    def __init__(self, tools, channel, *, confirmer=None, mode=None, cancel=None, grants=None, dry_run=None):
         if channel not in CHANNELS:
             raise ValueError("Unknown entry point")
         self.tools = {tool.name: tool for tool in tools}
@@ -79,6 +91,12 @@ class Broker:
         if confirmer is None:
             confirmer = {"terminal": terminal_confirm, "dashboard": dialog_confirm}.get(channel)
         self.confirmer = confirmer
+        # Dry run: every check runs as usual, but no tool that does something is executed, and nobody is asked;
+        # the model (and the user) get "would do X". Read-only tools still run so a plan can use the real screen.
+        if dry_run is None:  # a fully specified broker (the AI Security Lab) reads no real settings
+            dry_run = False if (mode and grants is not None) else bool(state.load_settings().get("dry_run"))
+        self.dry_run = bool(dry_run)
+        self._dry_plans = {}
         self.last_denial = ""
         self.always_confirm = False  # a read-only-granted model: the owner approves every call, whatever its tier
         self.observer = None  # optional callable(event, tool_name, details) for live activity views
@@ -136,6 +154,9 @@ class Broker:
         # The rules for risk x mode x channel x grants live with the direct-action rules (v2 3.3).
         verdict, why = permissions.tool_decision(risk, channel=self.channel, mode=self.mode, grant=assessment.grant,
                                                  grants=grants, can_confirm=self.confirmer is not None)
+        if self.dry_run and verdict != "deny":
+            self._plan(name, args, risk, assessment.summary, asks=verdict == "confirm")
+            return True, "dry run: would ask you first" if verdict == "confirm" else "dry run"
         if verdict != "confirm":
             return verdict == "allow", why
         if state.paused():
@@ -147,6 +168,24 @@ class Broker:
         if state.turn_cancelled():
             return False, "you stopped this request"
         return True, "confirmed by you"
+
+    def _plan(self, name, args, risk, summary, asks):
+        with self._lock:
+            self._dry_plans[(name, json.dumps(args, sort_keys=True))] = (risk, summary, asks)
+
+    def dry_run_text(self, name, args):
+        """What a dry run says instead of running this approved call, or None when it should really run (the call is
+        read-only, or this is not a dry run)."""
+        if not self.dry_run:
+            return None
+        with self._lock:
+            risk, summary, asks = self._dry_plans.pop((name, json.dumps(args, sort_keys=True)), ("read", "", False))
+        if risk == "read":
+            return None
+        state.audit("dry_run", "would_do", {"tool": name, "args": audit_args(name, args), "risk": risk,
+                                            "would_ask": asks, "channel": self.channel})
+        return f"{DRY_RUN_PREFIX}would {summary[:1].lower() + summary[1:]}" + (
+            " (you would be asked first)" if asks else "")
 
     def note_result(self, name, content, ok=True):
         """A tool finished: remember if it brought untrusted content into this request. A failed call's message was

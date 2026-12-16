@@ -2,6 +2,13 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — dry run (2026-12-16)
+
+- **Added:** *Dry run.* Say "dry run: <request>" and Iris plans and checks it as usual but does nothing and asks nobody;
+  every step comes back as "would do X". Read-only tools still run so the plan uses the real screen. Setting
+  `dry_run` does it for every request. All rules (pause, Stop, modes, channels, untrusted-content gate) still apply and
+  each simulated step is audited. See `docs/security/DRY_RUN.md`.
+
 ## Unreleased — safer, faster screen control (2026-12-16)
 
 Ideas from Freefall (MIT, github.com/walidboulanouar/freefall), written fresh for Iris. Windows PC. Not released.

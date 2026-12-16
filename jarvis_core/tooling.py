@@ -132,6 +132,10 @@ def to_openjarvis(tool, broker):
                 return ToolResult(tool_name=tool.name, content="You stopped this request.", success=False)
             if not broker.consume_approval(tool.name, params):
                 return ToolResult(tool_name=tool.name, content="Call was not approved by the broker.", success=False)
+            planned = broker.dry_run_text(tool.name, params) if getattr(broker, "dry_run", False) is True else None
+            if planned is not None:  # a dry run: say what would happen, do nothing
+                broker.emit("done", tool.name, "dry run")
+                return ToolResult(tool_name=tool.name, content=planned, success=True)
             broker.emit("running", tool.name)
             try:
                 from . import sessions

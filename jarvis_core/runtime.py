@@ -335,7 +335,7 @@ def acknowledge_live_command(command, language):
 
 def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, language="en", observer=None,
           context="", cloud_context="", prior=None, last_brain=None, spoken=False, cancel=None, deep=False,
-          local_only=False):
+          local_only=False, dry_run=None):
     """Return (agent, engine, broker, groups) for one request.
 
     An explicit deep request uses Colibri. Otherwise the user's own words guide brain selection. `context`
@@ -356,7 +356,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         return make_engine(model, profile), model
 
     tools = all_tools(vision_engine)
-    broker = Broker(tools, channel, confirmer=confirmer, mode=mode, cancel=cancel)
+    broker = Broker(tools, channel, confirmer=confirmer, mode=mode, cancel=cancel, dry_run=dry_run)
     broker.observer = observer
     lean = False
     reusable = followup_groups(prior.get("groups") or []) if prior else []
@@ -488,6 +488,10 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     system, full_prompt = turn_prompts(prompt, context, active_skills, language, spoken,
                                        ollama=ollama, now=datetime.now(state.IST), lean=lean,
                                        no_tools=brain == "local" and not deep and not chosen)
+    if broker.dry_run:
+        system += ("\n\nDRY RUN: nothing you do is carried out. A tool result that starts with 'Dry run, nothing was done' "
+                   "is what would have happened. Treat that step as done, do not repeat it, continue the plan, and "
+                   "finish by telling the user, step by step, what you would do.")
     agent = JarvisAgent(
         engine, run_model, tools=[to_openjarvis(tool, broker) for tool in chosen], max_turns=MAX_TURNS,
         temperature=0.3, max_tokens=(max_tokens if selection is not None else PROFILES[profile]["max_tokens"])

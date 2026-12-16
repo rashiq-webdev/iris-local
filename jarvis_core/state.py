@@ -31,6 +31,9 @@ DEFAULTS = {
     "emergency_hotkey": "ctrl+alt+shift+j",
     # Esc twice, or touching the keyboard or mouse while Iris is acting on the screen, stops the running request.
     "input_guard": True,
+    # Dry run for every request: Iris checks and plans as usual but does nothing and asks nobody ("would do X").
+    # Say "dry run: <request>" to do it for one request only.
+    "dry_run": False,
     "performance_profile": "balanced",
     "speech_rate": 0,
     # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): nothing goes to a cloud AI or speech service. Off by default.

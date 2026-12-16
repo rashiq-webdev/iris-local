@@ -117,7 +117,12 @@ def run_request(prompt, model, channel, *, cancel=None, **options):
 
 def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", confirmer=None, observer=None,
                  context="", cloud_context="", info=None, spoken=False, deep=False, local_only=False, _continuations=0,
-                 _task=None, _prior=None, _tainted=()):
+                 _task=None, _prior=None, _tainted=(), dry_run=None):
+    from jarvis_core.broker import split_dry_run
+
+    prompt, asked = split_dry_run(prompt)
+    if asked:  # "dry run: ..." : the same request, but nothing is done (see Broker.dry_run)
+        dry_run = True
     if prompt.strip(" .!").casefold() in STOP_PHRASES:
         stopped = emergency_stop()
         return f"Emergency stop engaged. {ASSISTANT_NAME} is paused" + (f"; stopped {', '.join(stopped)}" if stopped else "") \
@@ -134,7 +139,8 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
     if not deep and not context and not cloud_context:  # simple commands in a fresh default request need no model
         from jarvis_core import router
 
-        routed = router.handle(prompt, channel, confirmer=confirmer, mode=mode, observer=observer, cancel=cancel)
+        routed = router.handle(prompt, channel, confirmer=confirmer, mode=mode, observer=observer, cancel=cancel,
+                               dry_run=dry_run)
         if routed is not None:
             reply, trace = routed
             if remember:
@@ -161,7 +167,8 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
         agent, engine, broker, groups = runtime.build(prompt, model, channel, confirmer=confirmer, mode=mode,
                                                       language=language, observer=observer, context=context,
                                                       cloud_context=cloud_context, prior=prior, last_brain=last_brain,
-                                                      spoken=spoken, cancel=cancel, **({"deep": True} if deep else {}),
+                                                      spoken=spoken, cancel=cancel, dry_run=dry_run,
+                                                      **({"deep": True} if deep else {}),
                                                       **({"local_only": local_only} if local_only else {}))
     except brain_profiles.ReflexOnly as only:  # the Reflex profile is active: fixed commands only
         if info is not None:
@@ -213,7 +220,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
             observer=observer, context=f"{context}\n{attempt}".strip(),
             cloud_context=f"{cloud_context}\n{attempt}".strip() if was_cloud else "", info=retry_info,
             spoken=spoken, cancel=cancel, _continuations=_continuations + 1, _task=_task or prompt,
-            _tainted=set(read_untrusted), deep=deep, local_only=local_only,
+            _tainted=set(read_untrusted), deep=deep, local_only=local_only, dry_run=dry_run,
             _prior={"groups": groups, "brain": agent.jarvis_brain["brain"], "user": _task or prompt})
         if info is not None:
             info.update(retry_info)

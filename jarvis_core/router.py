@@ -11,6 +11,8 @@ import json
 import re
 import time
 
+from .broker import DRY_RUN_PREFIX
+
 # (pattern, tool, arguments from the match, spoken reply from the tool's result)
 WORDS = r"(?:please\s+)?(?:can you\s+|could you\s+)?"
 CHECK = r"(?:check|show(?: me)?|tell me|what(?:'s| is))? ?(?:the |my )?"
@@ -162,7 +164,7 @@ def match(prompt):
     return None
 
 
-def handle(prompt, channel, *, confirmer=None, mode=None, observer=None, cancel=None, tools=None):
+def handle(prompt, channel, *, confirmer=None, mode=None, observer=None, cancel=None, tools=None, dry_run=None):
     """Run a simple command through the broker. (reply, trace) when it was handled here; None to let the model
     handle it (not a simple command, the tool isn't available, or it couldn't do it: e.g. no app by that name)."""
     from . import runtime, state
@@ -179,7 +181,7 @@ def handle(prompt, channel, *, confirmer=None, mode=None, observer=None, cancel=
     tool = by_name.get(name)
     if tool is None:
         return None
-    broker = Broker(list(by_name.values()), channel, confirmer=confirmer, mode=mode, cancel=cancel)
+    broker = Broker(list(by_name.values()), channel, confirmer=confirmer, mode=mode, cancel=cancel, dry_run=dry_run)
     broker.observer = observer
     broker.request_text = prompt
     if not broker.before_tool_call(name, args):
@@ -190,6 +192,8 @@ def handle(prompt, channel, *, confirmer=None, mode=None, observer=None, cancel=
     trace = [{"name": name, "success": result.success, "content": result.content}]
     if not result.success:
         return None if "Error:" in str(result.content) else (f"That didn't work: {result.content[:200]}", trace)
+    if str(result.content).startswith(DRY_RUN_PREFIX):  # a dry run: say what would have happened
+        return result.content, trace
     try:
         data = json.loads(result.content)
     except ValueError:
