@@ -954,12 +954,19 @@ def _encode(image, max_side, kind, quality=82):
     return buffer.getvalue()
 
 
+def _platform_grab():
+    """The screen through the platform layer (jarvis_core/desktop_platform): on Windows this is grab_screen() itself."""
+    from .desktop_platform import get_platform
+
+    return get_platform().capture.grab()
+
+
 def capture_png(max_side=1280):
     """Base64 PNG of the screen for the local vision model."""
     remote = _remote_capture("png", max_side)
     if remote is not None:
         return base64.b64encode(remote).decode("ascii")
-    return base64.b64encode(_encode(grab_screen(), max_side, "png")).decode("ascii")
+    return base64.b64encode(_encode(_platform_grab(), max_side, "png")).decode("ascii")
 
 
 def _remote_capture(kind, max_side, quality=82):

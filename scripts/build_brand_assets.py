@@ -304,7 +304,8 @@ def edge_version() -> str:
     if not e:
         return "Edge not found"
     try:
-        return subprocess.run([e, "--version"], capture_output=True, text=True, timeout=30).stdout.strip()
+        return subprocess.run([e, "--version"], capture_output=True, text=True, timeout=30,
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.strip()
     except Exception:
         return "Edge (version unknown)"
 

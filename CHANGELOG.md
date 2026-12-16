@@ -2,6 +2,24 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — parity and Linux groundwork (2026-12-17)
+
+Eight parallel lanes merged; unit-tested only, nothing hardware-verified. See `docs/product/MASTER_ROADMAP.md`.
+
+- **Added (experimental, all off by default):** Guide mode and a click-through overlay window (`guide_mode`, `overlay_companion`);
+  an Iris MCP server for Claude Code and Codex (`mcp_server`, `mcp_server_live_actions`); per-app notes (`app_memory`) and
+  display facts for the model; a platform layer for desktop automation with fail-closed Linux stubs (`linux_capture`,
+  `linux_input`, `linux_a11y`).
+- **Added:** a local per-request action timeline (durations, tool names and risk tiers only; `IRIS_TIMELINE=0` turns it off),
+  `assistant.py --replay`, `scripts/bench_request_latency.py`, `scripts/bench_voice_offline.py`, and the audits
+  `docs/linux/CONNECT_LINUX_AUDIT.md` and `docs/voice/OFFLINE_VOICE_AUDIT.md`.
+- **Security:** `type_text` refuses a focused password box; every helper subprocess is windowless; the pinned-fingerprint
+  probe is allow-listed in `security_check`.
+- **Fixed:** streaming routes (camera, mic, audio, input sharing, live relay) could hang when stopping on Python 3.11
+  (`wait_for` swallowing a cancel); the MCP HTTP server refused requests without reading the body.
+- **Linux:** Iris Connect refuses clipboard sync, shared-folder serving and delete, input sharing and Windows network
+  detection with clear messages instead of errors.
+
 ## Unreleased — dry run (2026-12-16)
 
 - **Added:** *Dry run.* Say "dry run: <request>" and Iris plans and checks it as usual but does nothing and asks nobody;

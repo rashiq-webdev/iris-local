@@ -178,6 +178,8 @@ def check_share_root(path):
 
 
 def shares():
+    if sys.platform != "win32":
+        return []  # the private-folder fence describes Windows: a share record on Linux is never served (fail closed)
     items = state.load_settings().get(SETTING) or []
     return [s for s in items if isinstance(s, dict) and s.get("id") and s.get("path")]
 
@@ -653,6 +655,8 @@ def _recycle(path):
 
 def delete(share_id, rel):
     """Move a file or folder to the Recycle Bin (fixed drives only, so it can be restored)."""
+    if sys.platform != "win32":
+        raise PermissionError("Deleting shared files is not available on Linux yet.")
     entry, path = _writable(share_id, rel)
     if not _clean_rel(rel):
         raise PermissionError("The shared folder itself can't be deleted.")

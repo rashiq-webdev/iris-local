@@ -80,7 +80,8 @@ def gpu_sampler(pid, stop, rows, samples):
     counter = r"\GPU Engine(pid_%d*)\Utilization Percentage" % pid
     path = os.path.join(tempfile.gettempdir(), "jarvis-gpu-%d-%d.csv" % (pid, time.time_ns()))
     try:
-        proc = subprocess.Popen(["typeperf", counter, "-si", "1", "-sc", str(samples), "-f", "CSV", "-o", path, "-y"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        proc = subprocess.Popen(["typeperf", counter, "-si", "1", "-sc", str(samples), "-f", "CSV", "-o", path, "-y"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
         return
     try:
@@ -274,7 +275,8 @@ class BenchLock:
             except PermissionError:
                 return True
             return True
-        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True).stdout
+        out = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH"], capture_output=True, text=True,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
         return str(pid) in out
 
     def _stale(self):

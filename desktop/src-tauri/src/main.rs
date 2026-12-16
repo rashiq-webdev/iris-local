@@ -11,6 +11,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 mod branding;
+mod overlay;
 mod setup;
 
 use std::path::PathBuf;
@@ -244,6 +245,7 @@ fn main() {
         })
         .setup(move |app| {
             tray(app.handle())?;
+            overlay::watch(app.handle().clone()); // the guide overlay exists only while overlay_companion is on
             // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Jarvis
             // Desktop still starts; the tray's Pause works either way.
             let emergency = app.global_shortcut().register(hotkey);
@@ -264,7 +266,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
+        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, overlay::overlay_info, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
         .build(tauri::generate_context!())
         .expect("the desktop app failed to start")
         .run(|_, event| {

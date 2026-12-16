@@ -75,7 +75,8 @@ def main():
             import subprocess
 
             exe = ROOT / "native" / "target" / "release" / "jarvis-audio.exe"
-            done = subprocess.run([str(exe), "bench-encode", str(args.seconds)], capture_output=True, text=True, check=True)
+            done = subprocess.run([str(exe), "bench-encode", str(args.seconds)], capture_output=True, text=True, check=True,
+                                  creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             result = {"engine": "rust", "time": time.strftime("%Y-%m-%d %H:%M:%S"), **json.loads(done.stdout)}
         else:
             result = {"engine": "python", "time": time.strftime("%Y-%m-%d %H:%M:%S"), **run(args.seconds)}

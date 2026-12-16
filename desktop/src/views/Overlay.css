@@ -1,0 +1,78 @@
+/* The overlay is transparent: nothing here may paint a page background. Original Iris look: a teal ring with a
+   soft glow and a small companion dot. */
+html.overlay-root,
+html.overlay-root body,
+html.overlay-root #root {
+  background: transparent !important;
+  margin: 0;
+  overflow: hidden;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  --iris-ring: #2dd4bf;
+  --iris-ink: #06201c;
+}
+
+.overlay-svg {
+  position: absolute;
+  inset: 0;
+}
+
+.overlay-shape {
+  animation: overlay-in 220ms ease-out;
+  filter: drop-shadow(0 0 6px rgba(45, 212, 191, 0.7));
+}
+
+.overlay-stroke {
+  fill: none;
+  stroke: var(--iris-ring);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.overlay-core {
+  fill: var(--iris-ring);
+}
+
+.overlay-fill {
+  fill: rgba(45, 212, 191, 0.22);
+  stroke: var(--iris-ring);
+  stroke-width: 3;
+}
+
+.overlay-label {
+  font: 600 15px "Segoe UI", system-ui, sans-serif;
+  fill: #ffffff;
+  paint-order: stroke;
+  stroke: var(--iris-ink);
+  stroke-width: 4px;
+}
+
+.overlay-dot {
+  position: fixed;
+  right: 28px;
+  bottom: 28px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #64748b;
+  box-shadow: 0 0 0 3px rgba(6, 32, 28, 0.55);
+  transition: background 200ms;
+}
+
+.overlay-dot-listening { background: #38bdf8; animation: overlay-pulse 1.1s ease-in-out infinite; }
+.overlay-dot-working { background: #fbbf24; animation: overlay-pulse 0.7s ease-in-out infinite; }
+.overlay-dot-done { background: #34d399; }
+
+@keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes overlay-pulse { 50% { transform: scale(1.35); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay-shape, .overlay-dot { animation: none !important; }
+}

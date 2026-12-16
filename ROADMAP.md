@@ -1,7 +1,8 @@
 # Roadmap
 
-Iris targets **Windows** (desktop app) and **Android** (phone and tablet app), plus an official website. macOS,
-Linux and iOS are not planned for now; the code stays open to them later.
+Iris targets **Windows** (desktop app) and **Android** (phone and tablet app), plus an official website. **Ubuntu Linux**
+is in development (beta, source install). macOS and iOS are not planned for now. The working plan, with the Linux and
+Freefall-parity workstreams and the assigned tasks, is `docs/product/MASTER_ROADMAP.md`.
 
 | Milestone | What | State |
 |---|---|---|

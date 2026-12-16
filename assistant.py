@@ -107,9 +107,15 @@ def run_request(prompt, model, channel, *, cancel=None, **options):
     token = state.start_request(channel) if own else cancel
     previous = state.current_request()
     state.bind_request(token)
+    from jarvis_core import timeline
+
+    line, outcome = timeline.start(channel, token), "error"
     try:
-        return _run_request(prompt, model, channel, cancel=token, **options)
+        result = _run_request(prompt, model, channel, cancel=token, **options)
+        outcome = "stopped" if token.cancelled else "ok"
+        return result
     finally:
+        timeline.finish(line, token, outcome)
         state.bind_request(previous)
         if own:
             state.finish_request(token)
@@ -119,6 +125,7 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                  context="", cloud_context="", info=None, spoken=False, deep=False, local_only=False, _continuations=0,
                  _task=None, _prior=None, _tainted=(), dry_run=None):
     from jarvis_core.broker import split_dry_run
+    from jarvis_core import timeline
 
     prompt, asked = split_dry_run(prompt)
     if asked:  # "dry run: ..." : the same request, but nothing is done (see Broker.dry_run)
@@ -139,8 +146,12 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
     if not deep and not context and not cloud_context:  # simple commands in a fresh default request need no model
         from jarvis_core import router
 
-        routed = router.handle(prompt, channel, confirmer=confirmer, mode=mode, observer=observer, cancel=cancel,
-                               dry_run=dry_run)
+        timeline.begin_stage("routing", cancel)
+        try:
+            routed = router.handle(prompt, channel, confirmer=confirmer, mode=mode, observer=observer, cancel=cancel,
+                                   dry_run=dry_run)
+        finally:
+            timeline.end_stage("routing", cancel)
         if routed is not None:
             reply, trace = routed
             if remember:
@@ -184,9 +195,11 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
         info.update(agent.jarvis_brain)
     state.audit("request", "started", {"channel": channel, "groups": groups, "chars": len(prompt),
                                        "brain": agent.jarvis_brain["brain"]})
+    timeline.begin_stage("model", cancel)
     try:
         result = agent.run(agent.jarvis_input)
     finally:
+        timeline.end_stage("model", cancel)
         models.release_engine(engine)
     trace = [{"name": item.tool_name, "success": item.success, "content": item.content}
              for item in result.tool_results]
@@ -317,6 +330,8 @@ def main():
     state_group.add_argument("--mute", action="store_true")
     state_group.add_argument("--unmute", action="store_true")
     state_group.add_argument("--status", action="store_true", help="Show mode, pause and microphone state.")
+    parser.add_argument("--replay", nargs="?", const="latest", metavar="ID",
+                        help="Print the stage timings of one recorded request (an id, or latest) and exit.")
     parser.add_argument("--json", action="store_true", help="Return a single response and tool execution evidence.")
     parser.add_argument("prompt", nargs="?")
     args = parser.parse_args()
@@ -328,6 +343,10 @@ def main():
         args.prompt = sys.stdin.read(12_001).strip()
         if not args.prompt or len(args.prompt) > 12_000:
             parser.error("Provide a prompt between 1 and 12000 characters.")
+    if args.replay:
+        from jarvis_core import timeline
+
+        return timeline.replay_main(args.replay)
     ROOT.mkdir(exist_ok=True)
     if args.pause:
         stopped = emergency_stop()

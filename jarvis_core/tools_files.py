@@ -399,7 +399,8 @@ def recycle(path):
         gio = shutil.which("gio")
         if not gio:
             raise OSError("Moving to the Trash needs the gio tool (package libglib2.0-bin); nothing was deleted")
-        result = subprocess.run([gio, "trash", "--", str(target)], capture_output=True, text=True, timeout=30)
+        result = subprocess.run([gio, "trash", "--", str(target)], capture_output=True, text=True, timeout=30,
+                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
         if result.returncode:
             raise OSError("The Trash did not accept the item; nothing was deleted")
         return {"ok": not target.exists(), "moved_to_trash": str(target)}

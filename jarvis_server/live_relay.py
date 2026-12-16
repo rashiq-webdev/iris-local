@@ -7,6 +7,7 @@ goes straight to LiveKit over Tailscale (WebRTC). Only a signed-in caller may op
 checks the room token the client sends.
 """
 import asyncio
+from jarvis_server.taskutil import cancel_all
 import http.client
 from urllib.parse import urlencode
 
@@ -100,9 +101,7 @@ async def _relay(websocket, upstream):
     except (WebSocketDisconnect, ConnectionClosed):
         pass
     finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await cancel_all(tasks)
         await upstream.close()
         try:
             await websocket.close()

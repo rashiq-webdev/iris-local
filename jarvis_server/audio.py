@@ -9,6 +9,7 @@ from starlette.responses import JSONResponse
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import app_devices, audio_stream, permissions, sessions, state
+from jarvis_server.taskutil import cancel_all
 from jarvis_server import web
 import voice_call_server as srv
 from jarvis_core.branding import ASSISTANT_NAME
@@ -117,9 +118,7 @@ async def _stream(ws, session, who):
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         return next(task for task in tasks if task in done).result()
     finally:
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await cancel_all(tasks)
 
 
 async def pc_audio(ws):

@@ -59,7 +59,7 @@ from starlette.routing import Route, WebSocketRoute
 
 import voice_call_server as srv
 from jarvis_core import state
-from jarvis_server import agents, companion, companion_personal, control as control_module, live, phone_app, voice, web
+from jarvis_server import agents, companion, companion_personal, control as control_module, guide as guide_routes, live, phone_app, voice, web
 from jarvis_core.branding import ASSISTANT_NAME
 
 API_VERSION = 1
@@ -1921,5 +1921,6 @@ ROUTES = [
     Route("/api/v1/settings/grants", settings_grants, methods=["POST"]),
     *companion.ROUTES,
     *companion_personal.ROUTES,
+    *guide_routes.ROUTES,
     WebSocketRoute("/api/v1/events", events),
 ]

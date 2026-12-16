@@ -12,6 +12,7 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import app_devices, connect_input, device_commands, permissions, state
+from jarvis_server.taskutil import cancel_all
 from jarvis_server import web
 from jarvis_core.branding import ASSISTANT_NAME
 
@@ -285,9 +286,15 @@ def _error(message, status):
     return JSONResponse({"error": message}, status_code=status)
 
 
+def _supported():
+    return sys.platform == "win32"  # the capture helper uses Windows hooks; Linux (X11/Wayland) has none yet
+
+
 async def start(request):
     if not web.authorized(request):
         return web.denied()
+    if not _supported():
+        return _error("Sharing keyboard and mouse is not available on Linux yet.", 409)
     refused = await web.check(request, "connect.input.start")  # the shared rules first (this PC only, not safe mode)
     if refused:
         return refused
@@ -460,9 +467,7 @@ async def input_ws(ws):
     finally:
         with _guard:
             _finish(session, reason)
-        for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+        await cancel_all(tasks)
         with suppress(WebSocketDisconnect, RuntimeError, OSError, TimeoutError):
             await asyncio.wait_for(ws.close(code=code), 1)
 

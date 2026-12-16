@@ -34,6 +34,18 @@ DEFAULTS = {
     # Dry run for every request: Iris checks and plans as usual but does nothing and asks nobody ("would do X").
     # Say "dry run: <request>" to do it for one request only.
     "dry_run": False,
+    # Per-application notes the user asked Iris to keep (jarvis_core/app_notes.py); the notes for the app in front
+    # join local desktop/screen plans. Off by default.
+    "app_memory": False,
+    # Iris as an MCP server for Claude Code and Codex (jarvis_core/mcp_server.py, docs/connect/MCP_SERVER.md). Off: the
+    # server refuses to start. On: read-only tools run; action tools only plan ("would do X") unless
+    # mcp_server_live_actions is also on, and nothing that needs approval ever runs (an MCP client cannot approve).
+    "mcp_server": False,
+    "mcp_server_live_actions": False,
+    # Guide mode: Iris shows where to look (ring, arrow, highlight) and never acts; every acting tool is refused.
+    "guide_mode": False,
+    # The floating overlay window (companion dot and guide drawings) in the desktop app. Experimental; off by default.
+    "overlay_companion": False,
     "performance_profile": "balanced",
     "speech_rate": 0,
     # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): nothing goes to a cloud AI or speech service. Off by default.
@@ -98,6 +110,11 @@ DEFAULTS = {
     "audio_engine_native_accepted": False,
     # Jarvis Companion (the optional floating assistant on a paired phone): off until the owner turns it on at this PC.
     "companion_enabled": False,
+    # Experimental Linux desktop backends (jarvis_core/desktop_platform/, docs/linux/PLATFORM_LAYER.md). Off: they refuse with a clear
+    # message. On: still refuse until a real X11/Wayland backend exists.
+    "linux_capture": False,
+    "linux_input": False,
+    "linux_a11y": False,
 }
 _lock = threading.Lock()
 

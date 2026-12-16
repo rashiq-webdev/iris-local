@@ -23,6 +23,35 @@ class Fake:
 
 
 class PasswordTests(unittest.TestCase):
+    def _type(self, focused_password):
+        typed = []
+        with mock.patch.object(td, "find_window", return_value=1), mock.patch.object(td, "_guard", return_value="x.exe"), \
+                mock.patch.object(td, "_focus", return_value=True), mock.patch.object(td, "_title", return_value="Login"), \
+                mock.patch.object(td, "_focused_is_password", return_value=focused_password), \
+                mock.patch.object(td, "unicode_type", side_effect=typed.append), mock.patch.object(td.time, "sleep"):
+            try:
+                return typed, td.type_text("Login", "hunter2")
+            except PermissionError as error:
+                return typed, error
+
+    def test_typing_into_a_focused_password_box_is_refused(self):
+        typed, outcome = self._type(True)
+        self.assertIsInstance(outcome, PermissionError)
+        self.assertEqual(typed, [])
+
+    def test_typing_into_an_ordinary_focused_control_still_works(self):
+        typed, outcome = self._type(False)
+        self.assertEqual(typed, ["hunter2"])
+        self.assertTrue(outcome["ok"])
+
+    def test_focused_password_lookup(self):
+        import pywinauto.uia_defines as ud
+        with mock.patch.object(ud, "IUIA") as iuia:
+            iuia.return_value.get_focused_element.return_value = mock.Mock(CurrentIsPassword=True)
+            self.assertTrue(td._focused_is_password())
+            iuia.return_value.get_focused_element.side_effect = OSError
+            self.assertFalse(td._focused_is_password())
+
     def test_password_property(self):
         self.assertTrue(td._is_password(Fake("Edit", "Password", password=True)))
         self.assertFalse(td._is_password(Fake("Edit", "Search")))

@@ -143,8 +143,15 @@ def home_addresses(max_age=60):
 def refresh_home_addresses():
     """Ask Windows which networks are Private (a few hundred ms to seconds: call it off the event loop)."""
     import subprocess
+    import sys
     import time
 
+    if sys.platform != "win32":
+        # Never run powershell.exe from Linux (WSL interop would answer with the Windows host's networks). No answer
+        # means no "home" address: the home-network listener stays closed until Linux has its own check.
+        with _profile_lock:
+            _profile_cache.update(at=time.monotonic(), addresses=[], busy=False)
+        return []
     script = ("Get-NetIPAddress -AddressFamily IPv4 | Where-Object { (Get-NetConnectionProfile -InterfaceIndex "
               "$_.InterfaceIndex -ErrorAction SilentlyContinue).NetworkCategory -eq 'Private' } | "
               "Select-Object -ExpandProperty IPAddress")

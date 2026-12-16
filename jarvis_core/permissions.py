@@ -227,6 +227,9 @@ ACTIONS = {
     "preferences.enabled": Rule(while_paused=lambda data: data.get("on") is False),
     "reminders.add": Rule(),
     "companion.clear": Rule(this_pc_only=True, while_paused=True),  # the Windows dashboard empties the Companion feed
+    "guide.read": Rule(this_pc_only=True, while_paused=True),  # the desktop overlay's feed of guide drawings
+    "guide.state": Rule(this_pc_only=True, while_paused=True),
+    "guide.clear": Rule(this_pc_only=True, while_paused=True),
     "reminders.change": Rule(while_paused=lambda data: data.get("action") in ("delete", "pause")),
     "watches.delete": Rule(while_paused=True),
     "phone.wake_samples": Rule(capability="assistant"),
@@ -357,6 +360,7 @@ ROUTES = {
     "/api/v1/connect/calls": "connect.calls", "/app/calls": "device.calls",
     "/api/v1/companion/events/read": "assistant", "/api/v1/companion/events/snooze": "assistant",
     "/api/v1/companion/events/dismiss": "assistant", "/api/v1/companion/events/clear": "companion.clear",
+    "/api/v1/guide/state": "guide.state", "/api/v1/guide/clear": "guide.clear",
 }
 
 CODE_ACTIONS_LABEL = f"Safe mode is on: {ASSISTANT_NAME} doesn't control the PC or message coding agents. Change the mode at the PC."
@@ -417,6 +421,8 @@ def tool_decision(risk, *, channel, mode, grant=None, grants=(), can_confirm=Fal
         return "deny", "background jobs may only use read-only tools"
     if mode == "safe" and risk != "read":
         return "deny", "safe mode allows read-only tools only"
+    if channel == "mcp" and risk not in ("read", "routine"):  # an MCP client can never approve anything
+        return "deny", "needs approval on the PC: an MCP client cannot approve this action"
     if risk == "advanced" and mode != "advanced":
         return "deny", "this action needs advanced mode, which only you can enable in the dashboard"
     if risk in ("read", "routine"):

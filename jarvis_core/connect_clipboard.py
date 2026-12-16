@@ -15,6 +15,7 @@
 """
 from collections import deque
 import re
+import sys
 import threading
 import time
 
@@ -83,7 +84,15 @@ def _open(clipboard):
     raise OSError("The clipboard is busy.")
 
 
+def _require_windows():
+    """Clipboard sync reads and writes the Windows clipboard (pywin32, history/cloud opt-out formats). On Linux it is off
+    on purpose: a Wayland/X11 clipboard has no sequence number or per-item privacy flags, so it fails closed."""
+    if sys.platform != "win32":
+        raise OSError("Clipboard sync is not available on Linux yet.")
+
+
 def sequence():
+    _require_windows()
     import win32clipboard
 
     return win32clipboard.GetClipboardSequenceNumber()
@@ -91,6 +100,7 @@ def sequence():
 
 def read_pc():
     """{"text"} from the PC's clipboard, or {"held": why}, or {"empty": True}."""
+    _require_windows()
     import win32clipboard
     import win32con
 
@@ -126,6 +136,7 @@ def write_pc(text):
     """Put text from a device on the PC's clipboard, kept out of clipboard history and cloud clipboard."""
     import struct
 
+    _require_windows()
     import win32clipboard
     import win32con
 
@@ -252,6 +263,8 @@ def _watch_loop(stop):
 
 def start_watch():
     """Watch the PC's clipboard (once a second, by sequence number) while some device has auto-send on."""
+    if sys.platform != "win32":
+        return  # no clipboard to watch on Linux yet
     if _watch["thread"] is not None and _watch["thread"].is_alive():
         return
     if not auto_devices():

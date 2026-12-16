@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App";
 import ErrorBoundary from "./ErrorBoundary";
 import Compact from "./views/Compact";
+import Overlay from "./views/Overlay";
 import "./styles.css";
 import { applyAppearance } from "./theme";
 
@@ -11,7 +12,7 @@ applyAppearance();  // the saved theme, before the first paint
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <ErrorBoundary>
-      {location.hash === "#compact" ? <Compact /> : <App />}
+      {location.hash === "#overlay" ? <Overlay /> : location.hash === "#compact" ? <Compact /> : <App />}
     </ErrorBoundary>
   </StrictMode>,
 );

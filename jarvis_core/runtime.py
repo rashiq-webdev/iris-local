@@ -153,6 +153,8 @@ KEYWORDS = {
              r"tell me when",
     "models": r"\bmodel|ollama|qwen|unload",
     "vision": r"screen|what(?:'s| is) (?:on|visible)|look at|see my|screenshot",
+    "guide": r"\bpoint (?:at|to|out)\b|show me where|where (?:is|do i|can i)|circle|highlight|guide me|walk me through|"
+             r"which (?:button|icon|menu)",
     "shell": r"powershell|\bcmd\b|shell command|terminal command|run the command|terminal|command prompt|"
              r"\brun\b.*\bcommand|execute|install|winget|\bpip\b",
 }
@@ -207,11 +209,13 @@ def all_tools(engine_factory):
                    tools_misc,
                    tools_skills, tools_system, tools_terminal)
 
-    from . import mcp_client
+    from . import guide, mcp_client
 
     built_in = [*tools_misc.tools(engine_factory), *tools_system.TOOLS, *tools_desktop.TOOLS, *tools_files.TOOLS,
                 *tools_terminal.TOOLS, *tools_android.TOOLS, *tools_calls.TOOLS, *tools_browser.TOOLS,
-                *tools_skills.TOOLS, *tools_memory.TOOLS, *tools_connect.TOOLS]
+                *tools_skills.TOOLS, *tools_memory.TOOLS, *tools_connect.TOOLS, *guide.TOOLS]
+    if state.load_settings().get("app_memory"):  # the app-notes tools exist only while the feature is on
+        built_in += tools_memory.APP_NOTE_TOOLS
     # MCP tools the user approved (v2 7.2), built from the approved snapshot: this starts no server.
     return built_in + mcp_client.tool_defs(taken={tool.name for tool in built_in})
 
@@ -305,6 +309,23 @@ def turn_prompts(prompt, context, active_skills, language, spoken, *, ollama, no
     if spoken:
         system += SPOKEN_STYLE
     return system, f"{context}\n{prompt}".strip() if context else prompt
+
+
+def foreground_notes(groups, brain, deep, settings):
+    """The user's notes for the app in front (app_memory on, local brain, desktop/screen request), else ""."""
+    if not settings.get("app_memory") or brain == "cloud" or cloud_for_all(settings):
+        return ""
+    from . import app_notes
+
+    if not app_notes.PROMPT_GROUPS.intersection(groups or ()):
+        return ""
+    try:
+        from . import tools_desktop
+
+        process = tools_desktop.active_window().get("process", "")
+    except Exception:  # noqa: BLE001 - no foreground window, or not Windows: just no notes
+        return ""
+    return app_notes.prompt_block(process, groups, brain, settings)
 
 
 def followup_groups(groups):
@@ -488,6 +509,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     system, full_prompt = turn_prompts(prompt, context, active_skills, language, spoken,
                                        ollama=ollama, now=datetime.now(state.IST), lean=lean,
                                        no_tools=brain == "local" and not deep and not chosen)
+    system += foreground_notes(groups, brain, deep, settings)
     if broker.dry_run:
         system += ("\n\nDRY RUN: nothing you do is carried out. A tool result that starts with 'Dry run, nothing was done' "
                    "is what would have happened. Treat that step as done, do not repeat it, continue the plan, and "

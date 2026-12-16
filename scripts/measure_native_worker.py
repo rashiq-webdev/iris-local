@@ -33,7 +33,8 @@ def pct(values, q):
     return round(values[max(0, math.ceil(len(values) * q) - 1)], 2) if values else None
 
 
-motion = subprocess.Popen([sys.executable, str(PROJECT / "scripts" / "motion_window.py"), str(seconds + 8)])
+motion = subprocess.Popen([sys.executable, str(PROJECT / "scripts" / "motion_window.py"), str(seconds + 8)],
+                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 time.sleep(2.5)
 session = video_stream.VideoSession(0, profile)
 me = psutil.Process()

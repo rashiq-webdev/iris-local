@@ -18,7 +18,8 @@ from .branding import ASSISTANT_NAME
 
 # phone: requests from the PIN-protected call page. Approval needs a tap on that page showing the exact action;
 # the spoken words themselves never approve anything.
-CHANNELS = ("terminal", "dashboard", "json", "voice", "unattended", "phone")
+# mcp: Claude Code / Codex through Iris's MCP server (mcp_server.py). It has no confirmer: whatever needs approval is refused.
+CHANNELS = ("terminal", "dashboard", "json", "voice", "unattended", "phone", "mcp")
 
 
 def terminal_confirm(summary):
@@ -75,7 +76,7 @@ def split_dry_run(prompt):
 
 
 class Broker:
-    def __init__(self, tools, channel, *, confirmer=None, mode=None, cancel=None, grants=None, dry_run=None):
+    def __init__(self, tools, channel, *, confirmer=None, mode=None, cancel=None, grants=None, dry_run=None, guide=None):
         if channel not in CHANNELS:
             raise ValueError("Unknown entry point")
         self.tools = {tool.name: tool for tool in tools}
@@ -96,6 +97,10 @@ class Broker:
         if dry_run is None:  # a fully specified broker (the AI Security Lab) reads no real settings
             dry_run = False if (mode and grants is not None) else bool(state.load_settings().get("dry_run"))
         self.dry_run = bool(dry_run)
+        # Guide mode: only guide events and read-only tools run; every tool that acts is refused (jarvis_core/guide.py).
+        if guide is None:
+            guide = False if (mode and grants is not None) else bool(state.load_settings().get("guide_mode"))
+        self.guide = bool(guide)
         self._dry_plans = {}
         self.last_denial = ""
         self.always_confirm = False  # a read-only-granted model: the owner approves every call, whatever its tier
@@ -127,6 +132,12 @@ class Broker:
         except (ValueError, OSError, LookupError) as error:
             return False, str(error)
         risk = assessment.risk
+        if self.guide:
+            from . import guide as guide_mode
+
+            refusal = guide_mode.guide_refusal(name, risk)
+            if refusal:
+                return False, refusal
         from . import taint
 
         why = taint.needs_approval(name, args, self.request_text, self.tainted, self.seen_urls)
@@ -143,6 +154,7 @@ class Broker:
                 risk = "consequential"
             assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: this model has "
                                           "read-only access that you approve call by call", None)
+        self.last_risk = risk  # for the action timeline (tier only)
         from . import permissions
 
         grants = self.grants
@@ -198,7 +210,14 @@ class Broker:
 
     def before_tool_call(self, name, args):
         state.bind_request(self.cancel)  # this thread works for the broker's request (it may be a worker thread)
-        allowed, reason = self.decide(name, args)
+        from . import timeline
+
+        timeline.begin_stage("tool_dispatch")
+        self.last_risk = "unknown"
+        try:
+            allowed, reason = self.decide(name, args)
+        finally:
+            timeline.end_stage("tool_dispatch", tool=name, risk=getattr(self, "last_risk", "unknown"))
         if isinstance(reason, _UnattendedTaintDenial):
             audit_reason = "untrusted_content_unattended"
             logged_args = {"url": _audit_host(args["url"])} if "url" in args else {}

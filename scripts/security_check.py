@@ -39,6 +39,14 @@ SECURITY_NAMES = re.compile(r"approv|broker|taint|untrusted|sign|secret|pin|priv
                             r"cancel|paused|emergency|consent|grant|helper|leak|outbound|unattended|lock", re.I)
 
 
+# Reviewed exceptions to the code rules: (file, message prefix) -> why it is safe. Add one only with a reason.
+ALLOWED = {
+    ("jarvis_core/phone_addresses.py", "TLS verification turned off"):
+        "_probe(verify=False) only reads the certificate fingerprint of Iris's own listener and accepts it only when "
+        "it equals connect_lan.fingerprint() (a pin); it sends no secrets",
+}
+
+
 def tracked(pattern=None):
     args = ["git", "ls-files"] + ([pattern] if pattern else [])
     return [PROJECT / name for name in subprocess.run(args, cwd=PROJECT, capture_output=True, text=True, check=True,
@@ -89,7 +97,7 @@ def check_code():
                 findings.append(f"{where}: yaml.load without a safe loader")
             if keywords.get("verify") == "False":
                 findings.append(f"{where}: TLS verification turned off")
-    return findings
+    return [f for f in findings if not any(f.startswith(file + ":") and message in f for (file, message) in ALLOWED)]
 
 
 def run_security_tests():

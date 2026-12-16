@@ -116,7 +116,8 @@ def main():
 
     profile = sys.argv[1] if len(sys.argv) > 1 else "balanced"
     out_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else None
-    window = subprocess.Popen([sys.executable, __file__, "--window", "75"])
+    window = subprocess.Popen([sys.executable, __file__, "--window", "75"],
+                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     pointer = Pointer()
     report = {"profile": profile, "pointer_start": pointer.start, "targets": [], "checks": {}}
     session = None

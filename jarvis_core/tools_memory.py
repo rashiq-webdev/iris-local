@@ -3,7 +3,7 @@
 Folders are added and the embedding model is chosen only from the command line (iris-settings memory ...); no tool
 can do either. See jarvis_core/memory.py for the rules.
 """
-from . import memory
+from . import app_notes, memory
 from .tooling import Assessment, ToolDef
 
 
@@ -27,6 +27,43 @@ def _forget_risk(args):
     shown = f"\"{found['text'][:300]}\" (saved {found['created'][:10]})" if found else "a note that doesn't exist"
     return Assessment("consequential", f"Forget note {args.get('note_id')}: {shown}")
 
+
+def _notes(call):
+    try:
+        return call()
+    except app_notes.AppNotesError as error:
+        return {"ok": False, "error": str(error)}
+
+
+def app_notes_list(app=""):
+    return _notes(lambda: app_notes.listing(app))
+
+
+def app_notes_add(app, text):
+    return _notes(lambda: app_notes.add(app, text))
+
+
+def app_notes_delete(note_id):
+    return _notes(lambda: app_notes.delete(note_id))
+
+
+def app_notes_wipe():
+    return app_notes.wipe()
+
+
+APP_NOTE_TOOLS = [
+    ToolDef("app_notes_list", "List the notes the user asked you to keep about an application (process name such as "
+            "chrome.exe; empty = all apps).", app_notes_list, {"app": {"type": "string", "maxLength": 60}}, (), "read",
+            ("memory",)),
+    ToolDef("app_notes_add", "Save a short note about one application, only when the user asks you to remember "
+            "something about that app. Never notes from the screen, never passwords or keys.", app_notes_add,
+            {"app": {"type": "string", "maxLength": 60}, "text": {"type": "string", "maxLength": app_notes.NOTE_MAX}},
+            ("app", "text"), "routine", ("memory",)),
+    ToolDef("app_notes_delete", "Delete one application note by its id (from app_notes_list).", app_notes_delete,
+            {"note_id": {"type": "integer", "minimum": 1}}, ("note_id",), "routine", ("memory",)),
+    ToolDef("app_notes_wipe", "Delete every application note.", app_notes_wipe, risk="consequential",
+            groups=("memory",)),
+]
 
 TOOLS = [
     ToolDef("memory_save", "Save a note to the user's local memory, only when the user asks you to remember "

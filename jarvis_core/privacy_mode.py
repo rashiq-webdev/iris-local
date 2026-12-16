@@ -72,6 +72,8 @@ def _check_hresult(result):
 
 def _endpoint_mute(endpoint=None, muted=None):
     """Read the default playback endpoint's ID and mute state, or set mute on a recorded endpoint."""
+    if not hasattr(ctypes, "windll"):
+        raise OSError("Audio muting for Privacy Mode is Windows-only.")
     ole = ctypes.windll.ole32
     with ExitStack() as cleanup:
         result = ole.CoInitializeEx(None, 0)

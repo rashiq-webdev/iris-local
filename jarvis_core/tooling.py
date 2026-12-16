@@ -137,6 +137,9 @@ def to_openjarvis(tool, broker):
                 broker.emit("done", tool.name, "dry run")
                 return ToolResult(tool_name=tool.name, content=planned, success=True)
             broker.emit("running", tool.name)
+            from . import timeline
+
+            timeline.begin_stage("tool_run")
             try:
                 from . import sessions
 
@@ -144,10 +147,12 @@ def to_openjarvis(tool, broker):
                 result = sessions.run(tool, params) if sessions.delegate(tool.name) else tool.handler(**params)
             except (OSError, ValueError, RuntimeError, LookupError, TimeoutError) as error:
                 state.audit("tool", "error", {"tool": tool.name, "error": str(error)})
+                timeline.end_stage("tool_run", tool=tool.name, ok=False)
                 broker.emit("failed", tool.name, str(error)[:200])
                 return ToolResult(tool_name=tool.name, content=f"Error: {error}", success=False)
             ok = not (isinstance(result, dict) and result.get("ok") is False)
             state.audit("tool", "done" if ok else "failed", {"tool": tool.name})
+            timeline.end_stage("tool_run", tool=tool.name, ok=ok)
             broker.emit("done" if ok else "failed", tool.name)
             text = result if isinstance(result, str) else json.dumps(result, ensure_ascii=False, default=str)
             # Keep observations small: the 9B model runs with a 4096-token context.

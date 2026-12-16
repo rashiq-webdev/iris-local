@@ -156,9 +156,17 @@ async def _stream(ws, session, device, epochs, started):
         done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
         return next(task for task in tasks if task in done).result()
     finally:
+        # Cancel until every task is really gone. On Python 3.11 asyncio.wait_for can swallow a cancel that arrives at the
+        # instant its inner call finishes; the task then loops on, and a single cancel plus gather() waited for it forever
+        # (the 30-minute limit and every other ending hung in teardown).
+        pending = set(tasks)
+        while pending:
+            for task in pending:
+                task.cancel()
+            _, pending = await asyncio.wait(pending, timeout=0.5)
         for task in tasks:
-            task.cancel()
-        await asyncio.gather(*tasks, return_exceptions=True)
+            if not task.cancelled():
+                task.exception()  # mark retrieved
 
 
 async def pc_camera(ws):
