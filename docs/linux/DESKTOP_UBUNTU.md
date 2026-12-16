@@ -48,6 +48,24 @@ Install with `sudo apt install ./Iris_*.deb`, then set up the server with `insta
 AppImage and `SHA256SUMS` as workflow artifacts. It publishes nothing and uses no secrets. **GitHub Actions is currently
 locked by a billing issue, so it will not run** and has never run.
 
+## Verified on Linux (WSL Ubuntu 26.04 with WSLg, AppVeyor Ubuntu 22.04)
+
+- AppVeyor built the `.deb` and AppImage (Tauri, vitest 44 files / 309 tests). Checksums of the downloaded files matched `SHA256SUMS`.
+- Both launch under WSLg (use `GDK_BACKEND=x11 DISPLAY=:0`): window "Iris" 1240x820 and a tray icon. The installed `.deb`
+  provides `/usr/bin/iris-desktop`, `Iris.desktop` and icons. Removing the package with `apt remove iris` works.
+- With no server installed the app shows the Linux "Set up Iris on this PC" screen (run `install.sh`). With the server
+  installed it opens the setup wizard at step 1 of 10. Steps 2 to 10 were not walked through.
+- `install.sh --yes --install-ollama`: Ollama checksum verified, `iris-ollama` and `iris-server` active, health 200.
+- First chat worked end to end (reply "ready"): 102 s cold model load, 1 s warm. It was answered by `qwen3.5:4b`.
+  Selecting `qwen3.5:0.8b` is refused with "Choose an approved local model" (not on the approved list).
+- "Open at sign-in" is a Settings toggle (same as Windows), so no autostart file exists until it is switched on. The toggle was not tested on Linux.
+
+## Known Linux findings
+
+- User services stop when the last login session ends (no linger). Run `loginctl enable-linger $USER` for a server that stays up.
+- One GTK warning about the tray (`gtk_widget_get_scale_factor`) appears under WSLg; not investigated.
+- Not tested: real microphone, GPU, hotkeys, tray menu actions, voice calls on a physical Ubuntu desktop.
+
 ## Verified (Windows machine)
 
 - `cargo check` and `cargo test` in `desktop/src-tauri` for the default Windows target: pass, no warnings.
@@ -57,7 +75,7 @@ locked by a billing issue, so it will not run** and has never run.
 
 - The Linux target was not compiled (no `x86_64-unknown-linux-gnu` target here, and WSL has no webkit2gtk without sudo).
   The `cfg(not(windows))` Rust code (data folder, `start_server`, `spawn_direct`, Linux setup state) was only read, not built.
-- No `.deb` or AppImage was built, installed or launched. The tray, autostart file, hotkeys, microphone permission and
+- (Superseded by the section above: the .deb and AppImage were built, installed and launched.) Still untested: hotkeys, microphone permission and
   the systemd/direct server start were never run on a real Ubuntu desktop.
 - `tauri.linux.conf.json` merging (including `"resources": null` removing the Windows payload) is expected Tauri v2
   behaviour but untested.

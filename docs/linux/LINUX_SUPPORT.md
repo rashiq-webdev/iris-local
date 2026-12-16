@@ -6,6 +6,7 @@ the PC server first, then the desktop app.
 ## What works now (tested in WSL Ubuntu, no GPU, no microphone, no desktop)
 
 - The server and most of its test suite load and run on Linux with Python 3.11.
+- Verified in WSL: `install.sh` with systemd and Ollama, the desktop `.deb`/AppImage launching, and a first chat (see `DESKTOP_UBUNTU.md`).
 - Data lives in `~/.local/share/iris-local` (`$XDG_DATA_HOME/iris-local`); `IRIS_DATA_DIR` overrides it.
   Windows keeps `%LOCALAPPDATA%\OpenJarvisLocal`. The Linux folder name is permanent once anyone installs.
 - Secrets (API keys, the key that seals trust records) use the Secret Service (GNOME Keyring) through `keyring`.
