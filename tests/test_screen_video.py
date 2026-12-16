@@ -162,9 +162,13 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         self.start_video()
         async with asyncio.timeout(3):
             await self.full_window()
-            for _ in range(screen._NEVER_ACKED_RESETS):
+            # Keep the fake clock moving until the handler gives up. A fixed number of steps raced the handler
+            # (each reset refills the window through a worker thread); under load it needed more than three.
+            for _ in range(400):
+                if self.handler.done():
+                    break
                 self.now += screen._LOST_ACK_SECONDS + 0.1
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(0.01)
             await asyncio.wait_for(self.handler, 2)
         self.socket.close.assert_awaited_with(code=screen.TILES, reason="tiles")
         end = [c.args[2] for c in screen.state.audit.call_args_list if c.args[1] == "screen_video_end"][-1]

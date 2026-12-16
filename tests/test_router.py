@@ -153,3 +153,72 @@ class AssistantTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InstantScreenCommandTests(unittest.TestCase):
+    """Scroll, tabs, zoom, shortcuts and "again" run without a model on the window in front."""
+
+    def setUp(self):
+        patches = (mock.patch.object(router, "_front_window", return_value="4242"),
+                   mock.patch.object(router, "_last_scroll", None))
+        for patch in patches:
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.clock = [1000.0]
+        patch = mock.patch.object(router, "_now", lambda: self.clock[0])
+        patch.start()
+        self.addCleanup(patch.stop)
+
+    def test_scroll_press_and_zoom_phrases(self):
+        cases = {
+            "scroll down": ("scroll_window", {"window": "4242", "direction": "down", "amount": 3}),
+            "Scroll up 7 please": ("scroll_window", {"window": "4242", "direction": "up", "amount": 7}),
+            "scroll down a bit": ("scroll_window", {"window": "4242", "direction": "down", "amount": 2}),
+            "hey iris scroll down a lot": ("scroll_window", {"window": "4242", "direction": "down", "amount": 8}),
+            "page down": ("press_shortcut", {"window": "4242", "keys": "pagedown"}),
+            "next tab": ("press_shortcut", {"window": "4242", "keys": "ctrl+tab"}),
+            "previous tab": ("press_shortcut", {"window": "4242", "keys": "ctrl+shift+tab"}),
+            "zoom in": ("press_shortcut", {"window": "4242", "keys": "ctrl+plus"}),
+            "zoom out": ("press_shortcut", {"window": "4242", "keys": "ctrl+minus"}),
+            "press ctrl+t": ("press_shortcut", {"window": "4242", "keys": "ctrl+t"}),
+            "press Control + L": ("press_shortcut", {"window": "4242", "keys": "ctrl+l"}),
+        }
+        for text, expected in cases.items():
+            found = router.match(text)
+            self.assertIsNotNone(found, text)
+            self.assertEqual((found[0], found[1]), expected, text)
+
+    def test_media_next_is_not_taken_by_next_tab(self):
+        self.assertEqual(router.match("next")[0], "media_key")
+        self.assertEqual(router.match("next tab")[0], "press_shortcut")
+
+    def test_only_allowed_keys_and_whole_simple_requests(self):
+        for text in ("press alt+f4", "press delete", "press win+r", "press play", "scroll down and click login",
+                     "scroll down the page to the pricing section", "zoom in on the chart and tell me the value"):
+            self.assertIsNone(router.match(text), text)
+
+    def test_no_window_in_front_goes_to_the_model(self):
+        with mock.patch.object(router, "_front_window", return_value=None):
+            for text in ("scroll down", "next tab", "press ctrl+t"):
+                self.assertIsNone(router.match(text), text)
+
+    def test_again_repeats_the_last_scroll_for_fifteen_seconds(self):
+        self.assertIsNone(router.match("again"))                       # nothing to repeat: the normal "continue" path
+        found = router.match("scroll down 6")
+        self.assertEqual(found[2]({"ok": True, "scrolled": "down", "amount": 6}), "Scrolled.")
+        self.clock[0] += 10
+        again = router.match("again")
+        self.assertEqual(again[:2], ("scroll_window", {"window": "4242", "direction": "down", "amount": 6}))
+        self.assertEqual(router.match("a little more")[1]["amount"], 3)
+        self.clock[0] += 6                                             # 16 s after the scroll
+        self.assertIsNone(router.match("again"))
+        self.assertIsNone(router.match("a little more"))
+
+    def test_a_failed_scroll_is_not_remembered(self):
+        found = router.match("scroll up")
+        self.assertIsNone(found[2]({"ok": False}))
+        self.assertIsNone(router.match("again"))
+
+    def test_repeat_keeps_direction(self):
+        router.match("scroll up 4")[2]({"ok": True, "scrolled": "up", "amount": 4})
+        self.assertEqual(router.match("once more")[1], {"window": "4242", "direction": "up", "amount": 4})

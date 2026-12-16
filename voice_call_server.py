@@ -1170,6 +1170,12 @@ def main():
         threading.Thread(target=gpu_loop, daemon=True, name="jarvis-gpu").start()
         threading.Thread(target=preload_speech, daemon=True, name="jarvis-speech-preload").start()
         threading.Thread(target=jarvis_push.Watcher().run_forever, daemon=True, name="jarvis-push-watch").start()
+        try:  # Esc twice / touching the keyboard or mouse stops what Iris is doing on the screen (input_watch.py)
+            from jarvis_core import input_watch
+
+            input_watch.start()
+        except Exception as error:  # noqa: BLE001 - a missing guard must not keep the server from starting
+            print(f"Input guard not started: {error}", file=sys.stderr)
         server = uvicorn.Server(uvicorn.Config(build_app(manage_displays=True), host=HOST, port=PORT, log_level="warning",
                                                proxy_headers=False, server_header=False, log_config=None,
                                                timeout_graceful_shutdown=3))

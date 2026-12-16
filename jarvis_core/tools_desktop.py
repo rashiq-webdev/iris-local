@@ -290,7 +290,7 @@ def read_window(window, max_items=60):
         info = element.element_info
         kind = info.control_type
         name = (info.name or "").strip()
-        if kind in {"Edit", "Document"}:
+        if kind in {"Edit", "Document"} and not _is_password(element):
             try:
                 value = element.iface_value.CurrentValue if kind == "Edit" else element.window_text()
             except Exception:  # noqa: BLE001 - UIA providers raise COM errors freely
@@ -506,6 +506,21 @@ ACTIONABLE = {"Button", "Hyperlink", "Edit", "ComboBox", "CheckBox", "RadioButto
 _SEEN = {"hwnd": None, "elements": [], "rows": []}
 
 
+def _is_password(element):
+    """A password box (UI Automation IsPassword). Never listed, read or acted on."""
+    try:
+        return bool(element.element_info.element.CurrentIsPassword)
+    except Exception:  # noqa: BLE001 - providers without the property are treated as ordinary controls
+        return False
+
+
+def _label(element):
+    """(control type, shown name) the way screen_elements lists a control; used to see that it is still the same."""
+    info = element.element_info
+    name = " ".join((info.name or "").split())
+    return info.control_type, name[:100] or f"({info.control_type.lower()} box)"
+
+
 def screen_elements(window="", contains=""):
     """The clickable and typeable controls visible in a window (default: the one in front), numbered for
     screen_act. Read-only."""
@@ -520,7 +535,7 @@ def screen_elements(window="", contains=""):
     for element in root.descendants()[:2000]:
         info = element.element_info
         kind = info.control_type
-        if kind not in ACTIONABLE:
+        if kind not in ACTIONABLE or _is_password(element):
             continue
         try:
             box = element.rectangle()
@@ -561,6 +576,11 @@ def screen_act(number, action="click", text="", submit=False):
     if not user32.IsWindow(hwnd):
         raise LookupError("That window has closed; call screen_elements again")
     _guard(hwnd)
+    if _is_password(element):
+        raise PermissionError("That is a password box; Iris does not touch those")
+    if _label(element) != (row["type"], row["name"]):
+        # The window changed since screen_elements listed it: acting now could press something else.
+        raise LookupError("That control has changed; call screen_elements again")
     if not _focus(hwnd):
         raise RuntimeError("Could not bring the window to the foreground")
     box = element.rectangle()  # where it is now (it may have moved)

@@ -9,6 +9,7 @@ Turn off with the setting "fast_commands": false.
 """
 import json
 import re
+import time
 
 # (pattern, tool, arguments from the match, spoken reply from the tool's result)
 WORDS = r"(?:please\s+)?(?:can you\s+|could you\s+)?"
@@ -40,7 +41,80 @@ def _gpu_reply(result):
             f"using {first.get('vram_used_mib', '?')} of {first.get('vram_total_mib', '?')} MB.")
 
 
+REPEAT_WINDOW_S = 15.0
+_last_scroll = None  # (time, direction, amount): "again" and "a little more" repeat it for a short while
+_now = time.monotonic
+
+
+def _front_window():
+    """The window in front (as the id the desktop tools take), or None when there is none or this isn't Windows.
+    Instant screen commands act on it; a protected window (a shell, a password prompt) is refused by the tool."""
+    try:
+        from . import tools_desktop
+
+        found = tools_desktop.active_window()
+        return str(found["window_id"]) if "window_id" in found else None
+    except (OSError, ImportError, LookupError, KeyError):
+        return None
+
+
+def _scroll_args(direction, amount):
+    window = _front_window()
+    if window is None:
+        return None
+    return {"window": window, "direction": direction, "amount": max(1, min(30, int(amount)))}
+
+
+def _scrolled(result):
+    """Spoken reply for a scroll; it also remembers the scroll so "again" can repeat it."""
+    global _last_scroll
+    if not isinstance(result, dict) or not result.get("ok", True):
+        return None
+    _last_scroll = (_now(), result.get("scrolled", "down"), int(result.get("amount", 3)))
+    return "Scrolled."
+
+
+def _scroll_rule(match):
+    amount = _times(match.group(2)) if match.group(2) else 3
+    return _scroll_args(match.group(1).casefold(), amount)
+
+
+def _repeat_args(match):
+    """Repeat the last scroll ("again", "once more", "a little more" = half) if it was a moment ago."""
+    if _last_scroll is None or not 0 <= _now() - _last_scroll[0] <= REPEAT_WINDOW_S:
+        return None
+    half = bool(match.group(1))
+    amount = max(1, _last_scroll[2] // 2) if half else _last_scroll[2]
+    return _scroll_args(_last_scroll[1], amount)
+
+
+def _chord(keys):
+    """A press_shortcut argument for 'ctrl+t' style text, or None for a key the tool does not allow."""
+    from .tools_desktop import HOTKEYS
+
+    keys = re.sub(r"\s+", "", keys.casefold()).replace("control", "ctrl")
+    window = _front_window()
+    return {"window": window, "keys": keys} if window and keys in HOTKEYS else None
+
+
+def _fixed(keys):
+    return lambda m: (lambda window: {"window": window, "keys": keys} if window else None)(_front_window())
+
+
 RULES = [
+    (rf"^{WORDS}scroll (up|down)(?: (?:by )?(\d{{1,2}}|a bit|a little|a lot))?{END}",
+     "scroll_window", _scroll_rule, _scrolled),
+    (rf"^{WORDS}(?:scroll )?(?:(a little|a bit) more|(?:once )?more|again|keep going|scroll more){END}",
+     "scroll_window", _repeat_args, _scrolled),
+    (rf"^{WORDS}page (up|down){END}", "press_shortcut", lambda m: _fixed("pageup" if m.group(1).casefold() == "up"
+                                                                          else "pagedown")(m), lambda r: "Done."),
+    (rf"^{WORDS}(?:go to (?:the )?)?next tab{END}", "press_shortcut", _fixed("ctrl+tab"), lambda r: "Next tab."),
+    (rf"^{WORDS}(?:go to (?:the )?)?(?:previous|last) tab{END}", "press_shortcut", _fixed("ctrl+shift+tab"),
+     lambda r: "Previous tab."),
+    (rf"^{WORDS}zoom in{END}", "press_shortcut", _fixed("ctrl+plus"), lambda r: "Zoomed in."),
+    (rf"^{WORDS}zoom out{END}", "press_shortcut", _fixed("ctrl+minus"), lambda r: "Zoomed out."),
+    (rf"^{WORDS}press ([a-z0-9+ ]{{1,24}}){END}", "press_shortcut", lambda m: _chord(m.group(1)),
+     lambda r: "Done."),
     (rf"^{WORDS}(?:turn (?:the )?)?volume up(?: by (\w+(?: \w+)?))?{END}|^{WORDS}(?:turn it|make it) louder{END}",
      "media_key", lambda m: {"key": "volume_up", "times": _times(m.group(1))}, lambda r: "Volume up."),
     (rf"^{WORDS}(?:turn (?:the )?)?volume down(?: by (\w+(?: \w+)?))?{END}|^{WORDS}(?:turn it|make it) (?:quieter|softer){END}",

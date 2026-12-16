@@ -13,6 +13,13 @@ import threading
 from .branding import ASSISTANT_NAME
 
 LOCK = threading.RLock()
+_acting = 0
+_acting_lock = threading.Lock()
+
+
+def acting():
+    """True while one of Iris's own actions is typing or clicking (the input guard watches only then)."""
+    return _acting > 0
 
 
 class ScreenBusy(RuntimeError):
@@ -26,9 +33,14 @@ def exclusive(wait=20.0, what="the screen"):
         def run(*args, **kwargs):
             if not LOCK.acquire(timeout=wait):
                 raise ScreenBusy(f"{ASSISTANT_NAME} is already typing or clicking on {what}; try again in a moment")
+            global _acting
+            with _acting_lock:
+                _acting += 1
             try:
                 return function(*args, **kwargs)
             finally:
+                with _acting_lock:
+                    _acting -= 1
                 LOCK.release()
         return run
     return wrap

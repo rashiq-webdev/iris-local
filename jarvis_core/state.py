@@ -29,6 +29,8 @@ DEFAULTS = {
     "approved_roots": [],
     "grants": [],
     "emergency_hotkey": "ctrl+alt+shift+j",
+    # Esc twice, or touching the keyboard or mouse while Iris is acting on the screen, stops the running request.
+    "input_guard": True,
     "performance_profile": "balanced",
     "speech_rate": 0,
     # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): nothing goes to a cloud AI or speech service. Off by default.
@@ -152,6 +154,12 @@ def bind_request(token):
 
 def current_request():
     return getattr(_thread, "request", None)
+
+
+def active_requests():
+    """How many requests are running right now."""
+    with _requests_lock:
+        return len(_requests)
 
 
 def cancel_requests(channel=None):

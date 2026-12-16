@@ -2,6 +2,22 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — safer, faster screen control (2026-12-16)
+
+Ideas from Freefall (MIT, github.com/walidboulanouar/freefall), written fresh for Iris. Windows PC. Not released.
+
+- **Added:** *Input guard.* Pressing Esc twice within a second stops the running request, and touching the keyboard or
+  mouse while Iris is typing or clicking stops it too, so Iris never types over you. Only physical input counts:
+  Iris's own input and the phone's remote control are ignored. It stops the request (like the phone's Stop), it does
+  not pause Iris. Setting `input_guard` (on by default). See `docs/security/INPUT_GUARD.md`.
+- **Added:** instant screen commands without a model: "scroll down/up [N | a bit | a lot]", "page up/down", "next/previous
+  tab", "zoom in/out", "press ctrl+t" (only the allowed shortcuts), and "again" / "a little more" within 15 seconds of
+  a scroll. They run on the window in front through the same broker, approvals, pause and audit as every tool call.
+- **Fixed:** password boxes are no longer listed by `screen_elements`, their text is not read by `read_window`, and
+  `screen_act` refuses them.
+- **Fixed:** `screen_act` checks that the numbered control is still the same one (type and name) right before it clicks,
+  and asks for a fresh `screen_elements` if the window changed.
+
 ## Unreleased — "Hey Iris" only (2026-12-08)
 
 - **Changed:** "Hey Iris" is the only wake phrase, on the phone and the PC. "Hey Jarvis" no longer wakes anything. This is
