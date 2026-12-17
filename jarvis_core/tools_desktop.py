@@ -578,7 +578,8 @@ def _routine_unprotected(args):
         title = _title(hwnd)[:80] if hwnd else args["window"]
         return Assessment("consequential", f"Press Enter in '{title}' ({process or 'unknown app'})",
                           grant="desktop_input")
-    return Assessment("routine", f"{args.get('keys') or 'scroll'} in {args['window']}")
+    where = (_title(hwnd)[:80] if hwnd else "") or args["window"]  # the window's name, not its number, when known
+    return Assessment("routine", f"{args.get('keys') or 'scroll'} in {where}")
 
 
 # ---- see, then act: numbered controls of the window on screen, and acting on one of them by its number -------------

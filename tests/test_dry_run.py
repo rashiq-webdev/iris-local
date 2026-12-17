@@ -156,3 +156,64 @@ class RouterDryRunTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EmptyModelAnswerTests(unittest.TestCase):
+    """A dry run whose model says nothing still answers, from the steps the broker recorded."""
+
+    def trace(self, *texts):
+        return [{"name": "t", "success": True, "content": text} for text in texts]
+
+    def test_one_step(self):
+        from jarvis_core.broker import dry_run_summary
+        self.assertEqual(dry_run_summary(self.trace(DRY_RUN_PREFIX + "would open Notepad")),
+                         DRY_RUN_PREFIX + "would open Notepad")
+
+    def test_several_steps_are_numbered_in_order(self):
+        from jarvis_core.broker import dry_run_summary
+        text = dry_run_summary(self.trace(DRY_RUN_PREFIX + "would open Notepad", "a read result",
+                                          DRY_RUN_PREFIX + "would type hello"))
+        self.assertIn("1. would open Notepad", text)
+        self.assertIn("2. would type hello", text)
+        self.assertTrue(text.startswith("Dry run, nothing was done"))
+        self.assertNotIn("a read result", text)
+
+    def test_nothing_recorded_gives_nothing(self):
+        from jarvis_core.broker import dry_run_summary
+        self.assertEqual(dry_run_summary(self.trace("plain text")), "")
+        self.assertEqual(dry_run_summary(None), "")
+
+    def test_request_with_blank_model_answer_reports_the_steps(self):
+        import assistant
+        steps = [mock.Mock(tool_name="open_app", success=True, content=DRY_RUN_PREFIX + "would open Notepad"),
+                 mock.Mock(tool_name="type_text", success=True, content=DRY_RUN_PREFIX + "would type hello")]
+        result = mock.Mock(content="", tool_results=steps, turns=2)
+        agent = mock.Mock(jarvis_brain={"brain": "local", "model": "m", "label": "m", "provider": "x"},
+                          jarvis_input="x", _max_turns=12)
+        agent.run.return_value = result
+        broker = mock.Mock(dry_run=True, tainted=set())
+        with mock.patch.object(assistant.runtime, "build", return_value=(agent, object(), broker, [])), \
+                mock.patch.object(assistant.models, "release_engine"), \
+                mock.patch.object(router, "handle", return_value=None), \
+                mock.patch.object(assistant.state, "audit"):
+            reply, trace, _ = assistant._run_request("dry run: open Notepad and type hello", "m", "json",
+                                                  cancel=state.CancelToken(), context="x")
+        self.assertIn("1. would open Notepad", reply)
+        self.assertIn("2. would type hello", reply)
+        agent.run.assert_called_once()  # no retry round for the blank answer
+
+
+class WindowNameTests(unittest.TestCase):
+    def test_scroll_summary_names_the_window_not_its_number(self):
+        from jarvis_core import tools_desktop
+        with mock.patch.object(tools_desktop, "_target_process", return_value=(263710, "chrome")), \
+                mock.patch.object(tools_desktop, "_title", return_value="Inbox - Mail"):
+            assessment = tools_desktop._routine_unprotected({"window": "263710"})
+        self.assertIn("Inbox - Mail", assessment.summary)
+        self.assertNotIn("263710", assessment.summary)
+
+    def test_unknown_window_keeps_the_given_text(self):
+        from jarvis_core import tools_desktop
+        with mock.patch.object(tools_desktop, "_target_process", side_effect=LookupError("gone")):
+            assessment = tools_desktop._routine_unprotected({"window": "263710"})
+        self.assertIn("263710", assessment.summary)

@@ -204,6 +204,10 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
     trace = [{"name": item.tool_name, "success": item.success, "content": item.content}
              for item in result.tool_results]
     content = result.content
+    if getattr(broker, "dry_run", False) is True and not (content or "").strip():
+        from jarvis_core.broker import dry_run_summary
+
+        content = dry_run_summary(trace)  # the model said nothing: report what the broker recorded
     if "research-writer" in agent.jarvis_brain.get("skills", []):
         content = add_sources(content, trace)
     unfinished = getattr(result, "turns", 0) >= agent._max_turns

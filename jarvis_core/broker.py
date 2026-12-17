@@ -67,6 +67,21 @@ def dialog_confirm(summary):
 DRY_RUN_PREFIX = "Dry run, nothing was done: "
 
 
+def dry_run_summary(trace):
+    """The answer for a dry run whose model gave none: the steps the broker recorded, in order, as "would ..." lines.
+    Empty when nothing was recorded (the caller keeps whatever the model said)."""
+    steps = []
+    for item in trace or ():
+        text = str(item.get("content", "")) if isinstance(item, dict) else ""
+        if text.startswith(DRY_RUN_PREFIX):
+            steps.append(text[len(DRY_RUN_PREFIX):].strip())
+    if not steps:
+        return ""
+    if len(steps) == 1:
+        return f"{DRY_RUN_PREFIX}{steps[0]}"
+    return DRY_RUN_PREFIX.rstrip(" :,") + ". In order, I would:\n" + "\n".join(f"{n}. {text}" for n, text in enumerate(steps, 1))
+
+
 def split_dry_run(prompt):
     """("the request without the words", True) when the user asked for a dry run: "dry run: close the tab",
     "dry-run mode, open Spotify". Otherwise (prompt, False)."""
