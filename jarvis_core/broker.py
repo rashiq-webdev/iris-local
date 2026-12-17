@@ -81,6 +81,7 @@ class Broker:
             raise ValueError("Unknown entry point")
         self.tools = {tool.name: tool for tool in tools}
         self.channel = channel
+        self._fully_specified = bool(mode and grants is not None)
         self._live_grants = False  # True when the grants came from the settings file: a revoke then reaches this request
         if mode and grants is not None:  # fully specified by the caller (the AI Security Lab): read no real settings
             self.mode, self.grants = mode, set(grants)
@@ -92,15 +93,20 @@ class Broker:
         if confirmer is None:
             confirmer = {"terminal": terminal_confirm, "dashboard": dialog_confirm}.get(channel)
         self.confirmer = confirmer
-        # Dry run: every check runs as usual, but no tool that does something is executed, and nobody is asked;
-        # the model (and the user) get "would do X". Read-only tools still run so a plan can use the real screen.
-        if dry_run is None:  # a fully specified broker (the AI Security Lab) reads no real settings
-            dry_run = False if (mode and grants is not None) else bool(state.load_settings().get("dry_run"))
-        self.dry_run = bool(dry_run)
-        # Guide mode: only guide events and read-only tools run; every tool that acts is refused (jarvis_core/guide.py).
-        if guide is None:
-            guide = False if (mode and grants is not None) else bool(state.load_settings().get("guide_mode"))
-        self.guide = bool(guide)
+        # Acting mode (jarvis_core/act_modes.py): drive | background | guide | dry_run, one setting `act_mode`, with the older
+        # `dry_run` and `guide_mode` settings still honoured (the strictest wins).
+        #   Dry run: every check runs as usual, but no tool that does something is executed, and nobody is asked; the
+        #   model (and the user) get "would do X". Read-only tools still run so a plan can use the real screen.
+        #   Guide: only guide events and read-only tools run; every tool that acts is refused (jarvis_core/guide.py).
+        # A fully specified broker (the AI Security Lab) reads no real settings and always acts as Drive.
+        self._fixed = bool(mode and grants is not None)
+        self._dry_arg = False if (dry_run is None and self._fixed) else dry_run
+        self._guide_arg = False if (guide is None and self._fixed) else guide
+        self._grants_arg = grants
+        self.act_mode, self.act_note = self._resolve_act()
+        self._start_act_mode = self.act_mode
+        self.dry_run = self.act_mode == "dry_run"
+        self.guide = self.act_mode == "guide"
         self._dry_plans = {}
         self.last_denial = ""
         self.always_confirm = False  # a read-only-granted model: the owner approves every call, whatever its tier
@@ -111,6 +117,18 @@ class Broker:
         self.request_text = ""  # the user's own words for this request (destinations they gave are allowed)
         self.tainted = set()  # untrusted tools whose output this request has read (v2 2.10, see taint.py)
         self.seen_urls = set()  # links exactly as they appeared in that output
+
+    def _resolve_act(self):
+        """(mode, note) in force now. Drive's one-time consent is read live, so a revoke reaches a running request."""
+        from . import act_modes
+
+        if self._fixed:
+            return act_modes.strictest("guide" if self._guide_arg else "drive", "dry_run" if self._dry_arg else "drive"), ""
+        try:
+            return act_modes.resolve(state.load_settings(), guide=self._guide_arg, dry=self._dry_arg,
+                                     grants=self.grants if self._grants_arg is not None else None)
+        except Exception:  # noqa: BLE001 - unreadable settings: the careful mode
+            return "background", "settings could not be read"
 
     def decide(self, name, args):
         """Return (allowed, reason). Runs confirmation when needed."""
@@ -132,12 +150,14 @@ class Broker:
         except (ValueError, OSError, LookupError) as error:
             return False, str(error)
         risk = assessment.risk
-        if self.guide:
-            from . import guide as guide_mode
+        from . import act_modes
 
-            refusal = guide_mode.guide_refusal(name, risk)
-            if refusal:
-                return False, refusal
+        live, self.act_note = self._resolve_act()  # tighten live; never loosen a request that already started
+        self.act_mode = act_modes.strictest(self._start_act_mode, live)
+        self.dry_run, self.guide = self.act_mode == "dry_run", self.act_mode == "guide"
+        refusal = act_modes.policy(self.act_mode, name, args, risk)
+        if refusal:
+            return False, refusal
         from . import taint
 
         why = taint.needs_approval(name, args, self.request_text, self.tainted, self.seen_urls)
@@ -154,6 +174,16 @@ class Broker:
                 risk = "consequential"
             assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: this model has "
                                           "read-only access that you approve call by call", None)
+        if risk in ("routine", "consequential") and not self._fully_specified:
+            # Fast decision model (flag decision_model, off by default): an ADDITIONAL signal. It can only raise the
+            # call to "ask" (and a standing grant does not stand in for it); it never lowers a tier.
+            from . import decision
+
+            signal = decision.risk_signal(name, args, assessment.summary)
+            if signal is not None and signal >= decision.HIGH_RISK:
+                risk = "consequential"
+                assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: the risk check rated "
+                                              "this action high", None)
         self.last_risk = risk  # for the action timeline (tier only)
         from . import permissions
 
@@ -226,7 +256,7 @@ class Broker:
             logged_args = audit_args(name, args)
         state.audit("approval", "allowed" if allowed else "denied",
                     {"tool": name, "args": logged_args, "reason": audit_reason, "channel": self.channel,
-                     "mode": self.mode})
+                     "mode": self.mode, "act_mode": self.act_mode})
         if allowed:
             with self._lock:
                 self._approved.append((name, json.dumps(args, sort_keys=True)))

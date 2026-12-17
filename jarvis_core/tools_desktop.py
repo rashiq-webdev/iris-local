@@ -9,6 +9,7 @@ import subprocess
 import sys
 import time
 
+from . import act_modes
 from . import state
 from . import winapi
 from . import screen_lock
@@ -358,6 +359,8 @@ def type_text(window, text, submit=False):
 
     hwnd = find_window(window)
     process = _guard(hwnd)
+    if act_modes.current() == "background":
+        return _background_type(hwnd, text, submit)
     if not _focus(hwnd):
         raise RuntimeError("Could not bring the window to the foreground")
     if process in EDITORS:
@@ -389,6 +392,78 @@ def type_text(window, text, submit=False):
             landed = None
     return {"ok": landed is not False, "typed_characters": len(text), "pressed_enter": bool(submit),
             "verified_in_window": landed, "window": _title(hwnd)[:120]}
+
+
+# ---- Background mode: UI Automation patterns only; no pointer, no focus (jarvis_core/act_modes.py) ----------------
+def _enabled(element):
+    try:
+        return bool(element.is_enabled())
+    except Exception:  # noqa: BLE001 - providers without IsEnabled: assume usable
+        return True
+
+
+def _background_click(element, name, hwnd):
+    method = act_modes.plan_click(element, element.element_info.control_type, _enabled(element))
+    if method is None:
+        return act_modes.refuse_fallback(f"click '{name}' (it has no accessibility action)")
+    with screen_lock.not_acting():
+        act_modes.perform(element, method)
+    state.audit("act_mode", "background_action", {"method": method, "tool": "click_element"})
+    return {"ok": True, "clicked": name, "method": f"background ({method} pattern)",
+            "window": _title(hwnd)[:120] if user32.IsWindow(hwnd) else "closed"}
+
+
+def _background_act(element, row, action, text, submit):
+    target = f"{row['type']} '{row['name']}'"
+    if action in ("double", "right"):
+        return act_modes.refuse_fallback(f"{action}-click {target}")
+    if action == "type":
+        if not text:
+            raise ValueError("Give the text to type")
+        method, detail = act_modes.plan_type(element, text, submit)
+        if method is None:
+            return act_modes.refuse_fallback(f"type into {target} ({detail})")
+        with screen_lock.not_acting():
+            act_modes.perform(element, method, detail)
+            landed = act_modes.verified_value(element, detail)
+        state.audit("act_mode", "background_action", {"method": method, "tool": "screen_act"})
+        return {"ok": landed is not False, "did": f"type into {target} (background, added to the end of the field)",
+                "verified_in_field": landed, "typed_characters": len(text),
+                "note": "Check the result with screen_elements or describe_screen before the next step."}
+    method = act_modes.plan_click(element, row["type"], _enabled(element))
+    if method is None:
+        return act_modes.refuse_fallback(f"click {target} (it has no accessibility action)")
+    with screen_lock.not_acting():
+        act_modes.perform(element, method)
+    state.audit("act_mode", "background_action", {"method": method, "tool": "screen_act"})
+    return {"ok": True, "did": f"click on {target} (background, {method} pattern)",
+            "note": "Check the result with screen_elements or describe_screen before the next step."}
+
+
+def _background_type(hwnd, text, submit):
+    """type_text with no focus: only into the one editable, non-password field the window has."""
+    if submit:
+        return act_modes.refuse_fallback("press Enter")
+    root = _uia(hwnd)
+    fields = []
+    for kind in ("Edit", "Document"):
+        for element in root.descendants(control_type=kind)[:200]:
+            if _is_password(element):
+                continue
+            method, detail = act_modes.plan_type(element, text)
+            if method:
+                fields.append((element, detail))
+    if len(fields) != 1:
+        return act_modes.refuse_fallback("type into this window (it has "
+                                         + ("no writable field" if not fields else "several fields")
+                                         + "; use screen_elements then screen_act on one, or Drive mode)")
+    element, value = fields[0]
+    with screen_lock.not_acting():
+        act_modes.perform(element, "set_value", value)
+        landed = act_modes.verified_value(element, value)
+    state.audit("act_mode", "background_action", {"method": "set_value", "tool": "type_text"})
+    return {"ok": landed is not False, "typed_characters": len(text), "pressed_enter": False,
+            "verified_in_window": landed, "window": _title(hwnd)[:120], "method": "background (added to the end of the field)"}
 
 
 SHELL_APPS = re.compile(r"powershell|command prompt|\bcmd\b|terminal|registry|regedit|group policy|wsl|ubuntu|"
@@ -441,6 +516,8 @@ def click_element(window, name, control_type=""):
     if len(matches) != 1:
         raise LookupError(f"Need exactly one '{name}' element; found {len(matches)}. Use read_window to inspect.")
     element = matches[0]
+    if act_modes.current() == "background":
+        return _background_click(element, name, hwnd)
     _focus(hwnd)
     try:
         element.invoke()
@@ -595,6 +672,8 @@ def screen_act(number, action="click", text="", submit=False):
     if _label(element) != (row["type"], row["name"]):
         # The window changed since screen_elements listed it: acting now could press something else.
         raise LookupError("That control has changed; call screen_elements again")
+    if act_modes.current() == "background":
+        return _background_act(element, row, action, text, submit)
     if not _focus(hwnd):
         raise RuntimeError("Could not bring the window to the foreground")
     box = element.rectangle()  # where it is now (it may have moved)
@@ -629,6 +708,46 @@ def assess_screen_act(args):
     if SENSITIVE_WORDS.search(row["name"]):
         return Assessment("consequential", summary, grant="desktop_click_sensitive")
     return Assessment("routine", summary)
+
+
+def _under_pointer():
+    """(window, process, title) of the top-level window under the mouse pointer; PermissionError for a protected one."""
+    from . import remote_screen
+
+    user32.WindowFromPoint.argtypes = (wintypes.POINT,)
+    user32.WindowFromPoint.restype = wintypes.HWND
+    user32.GetAncestor.argtypes = (wintypes.HWND, wintypes.UINT)
+    user32.GetAncestor.restype = wintypes.HWND
+    x, y = remote_screen._cursor()
+    with remote_screen._DpiAware():
+        hwnd = user32.WindowFromPoint(wintypes.POINT(x, y))
+    root = user32.GetAncestor(hwnd, 2) if hwnd else None  # GA_ROOT
+    if not root:
+        raise LookupError("There is no window under the pointer")
+    return root, _guard(root), _title(root)
+
+
+@screen_lock.exclusive(wait=20.0)
+def pointer_click(action="click"):
+    """Click, double-click or right-click exactly where the mouse pointer is (the instant commands "click",
+    "double click", "right click"). Not offered to the model: only the router uses it."""
+    from . import remote_screen
+
+    _under_pointer()  # refuses a protected window (a shell, a password prompt app)
+    remote_screen.do_input(action)  # no x, y: where the pointer already is
+    time.sleep(0.2)
+    return {"ok": True, "did": f"{action} at the pointer"}
+
+
+def assess_pointer_click(args):
+    try:
+        _, process, title = _under_pointer()
+    except LookupError:
+        return Assessment("consequential", "Click at the pointer, where no window could be identified",
+                          grant="desktop_input")
+    # The pointer may rest on anything (a Send or Delete button): a click here always asks unless pre-approved.
+    return Assessment("consequential", f"{args.get('action', 'click').capitalize()} at the pointer in "
+                      f"'{title[:80]}' ({process})", grant="desktop_input")
 
 
 WINDOW = {"window": {"type": "string", "maxLength": 120,
@@ -675,6 +794,9 @@ TOOLS = [
              "action": {"type": "string", "enum": ["click", "double", "right", "type"]},
              "text": {"type": "string", "maxLength": 2000}, "submit": {"type": "boolean"}},
             ("number",), assess_screen_act, ("desktop", "vision"), timeout=40),
+    ToolDef("pointer_click", "Click where the pointer is (router only).", pointer_click,
+            {"action": {"type": "string", "enum": ["click", "double", "right"]}}, (), assess_pointer_click,
+            ("pointer",), timeout=30),
     ToolDef("press_shortcut", "Press an allowed key or shortcut in a window (enter, ctrl+l = browser address bar, "
             "ctrl+t, f5, ...).", hotkey,
             {**WINDOW, "keys": {"type": "string", "enum": sorted(HOTKEYS)}}, ("window", "keys"), _routine_unprotected,

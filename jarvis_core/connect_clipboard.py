@@ -98,8 +98,22 @@ def sequence():
     return win32clipboard.GetClipboardSequenceNumber()
 
 
+def _linux(call, *args):
+    """Linux clipboard (flag linux_input, wl-clipboard/xclip/xsel): fail closed with the same message when off."""
+    from . import linux_system
+    if not linux_system.flag_on():
+        raise OSError("Clipboard sync is not available on Linux yet.")
+    return call(linux_system, *args)
+
+
 def read_pc():
     """{"text"} from the PC's clipboard, or {"held": why}, or {"empty": True}."""
+    if sys.platform != "win32":
+        found = _linux(lambda m: m.clipboard_read())
+        if "text" in found:
+            why = sensitive(found["text"])
+            return {"held": why} if why else found
+        return found
     _require_windows()
     import win32clipboard
     import win32con
@@ -136,6 +150,9 @@ def write_pc(text):
     """Put text from a device on the PC's clipboard, kept out of clipboard history and cloud clipboard."""
     import struct
 
+    if sys.platform != "win32":
+        _linux(lambda m: m.clipboard_write(str(text or "")[:TEXT_MAX]))
+        return
     _require_windows()
     import win32clipboard
     import win32con

@@ -84,6 +84,7 @@ def _control_paused(data):
     return False
 
 
+_CAREFUL_MODES = ("background", "guide", "dry_run")  # act modes that never use the real pointer: no confirmation needed
 ACTIONS = {
     # Coding agents and the PC (these drive things: refused in safe mode, always confirmed)
     "claude.start": Rule(confirm=True, in_safe_mode=False, capability="agents"),
@@ -114,6 +115,9 @@ ACTIONS = {
                                 while_paused=lambda data: data.get("on") is True, capability="assistant"),
     # Which video worker streams this PC's screen: this PC only, and any engine other than the default needs a confirmation
     # (choosing "auto" is the owner's acceptance of the native worker).
+    # The acting mode (jarvis_core/act_modes.py): this PC only; Drive is confirmed, and while paused only a stricter mode.
+    "settings.act_mode": Rule(this_pc_only=True, in_safe_mode=False, confirm=lambda data: data.get("act_mode") not in _CAREFUL_MODES,
+                              while_paused=lambda data: data.get("act_mode") in _CAREFUL_MODES),
     "settings.video_engine": Rule(this_pc_only=True, in_safe_mode=False, confirm=lambda data: data.get("engine") != "python"),
     # Same for the PC-sound worker (jarvis-audio): this PC only, anything but "python" needs a confirmation.
     "settings.audio_engine": Rule(this_pc_only=True, in_safe_mode=False, confirm=lambda data: data.get("engine") != "python"),
@@ -229,6 +233,7 @@ ACTIONS = {
     "companion.clear": Rule(this_pc_only=True, while_paused=True),  # the Windows dashboard empties the Companion feed
     "guide.read": Rule(this_pc_only=True, while_paused=True),  # the desktop overlay's feed of guide drawings
     "guide.state": Rule(this_pc_only=True, while_paused=True),
+    "guide.pill": Rule(this_pc_only=True, while_paused=True),  # Cancel / Now on the confirmation pill (jarvis_core/pill.py)
     "guide.clear": Rule(this_pc_only=True, while_paused=True),
     "reminders.change": Rule(while_paused=lambda data: data.get("action") in ("delete", "pause")),
     "watches.delete": Rule(while_paused=True),
@@ -306,6 +311,7 @@ ROUTES = {
     "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
     "/api/v1/settings/roots": "settings.roots",
     "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/video-engine": "settings.video_engine",
+    "/api/v1/settings/act-mode": "settings.act_mode", "/api/v1/guide/pill/result": "guide.pill",
     "/api/v1/settings/audio-engine": "settings.audio_engine",
     "/api/v1/settings/secure-screen": "settings.secure_screen", "/api/v1/settings/unlock-setup": "settings.unlock_setup",
     "/api/v1/settings/secure-screen-control": "settings.secure_screen_control", "/api/v1/screen/secure/input": "screen.secure.input", "/api/v1/settings/keys": "settings.keys",

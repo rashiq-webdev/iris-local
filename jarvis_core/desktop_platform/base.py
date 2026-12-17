@@ -26,6 +26,10 @@ class Elements:
         """Numbered, clickable/typeable controls of a window (default: the one in front). Read-only."""
         raise NotImplementedError
 
+    def act(self, number, action="click", text="", submit=False):
+        """Press (or focus and type into) the control numbered by the last elements() call."""
+        raise NotImplementedError
+
 
 class Input:
     def pointer(self, action, x=None, y=None, **options):

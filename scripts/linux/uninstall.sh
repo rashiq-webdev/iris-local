@@ -51,7 +51,7 @@ done
 [ "$SYSTEMD" = 1 ] && run systemctl --user daemon-reload
 
 say "Removing the program files"
-for part in app app.new app.old venv tools install.json; do
+for part in app app.new app.old app.prev app.swap updates venv tools install.json; do
   run rm -rf "$DATA/$part"
 done
 

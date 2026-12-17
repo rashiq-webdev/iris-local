@@ -1170,6 +1170,12 @@ def main():
         threading.Thread(target=gpu_loop, daemon=True, name="jarvis-gpu").start()
         threading.Thread(target=preload_speech, daemon=True, name="jarvis-speech-preload").start()
         threading.Thread(target=jarvis_push.Watcher().run_forever, daemon=True, name="jarvis-push-watch").start()
+        try:  # one-time Drive consent marker (jarvis_core/act_modes.py): existing installs keep working, new ones ask
+            from jarvis_core import act_modes
+
+            act_modes.migrate()
+        except Exception as error:  # noqa: BLE001 - never keep the server from starting
+            print(f"Acting-mode migration skipped: {error}", file=sys.stderr)
         try:  # Esc twice / touching the keyboard or mouse stops what Iris is doing on the screen (input_watch.py)
             from jarvis_core import input_watch
 

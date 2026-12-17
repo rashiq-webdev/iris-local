@@ -216,6 +216,9 @@ def all_tools(engine_factory):
                 *tools_skills.TOOLS, *tools_memory.TOOLS, *tools_connect.TOOLS, *guide.TOOLS]
     if state.load_settings().get("app_memory"):  # the app-notes tools exist only while the feature is on
         built_in += tools_memory.APP_NOTE_TOOLS
+    from . import tools_screen_stream  # screen_look / screen_point_click exist only while their experimental flags are on
+
+    built_in += tools_screen_stream.tools(engine_factory)
     # MCP tools the user approved (v2 7.2), built from the approved snapshot: this starts no server.
     return built_in + mcp_client.tool_defs(taken={tool.name for tool in built_in})
 

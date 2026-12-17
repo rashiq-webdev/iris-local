@@ -24,14 +24,15 @@ def _flags():
         return {name: False for name in LINUX_FLAGS}
 
 
-def get_platform(platform=None, flags=None):
-    """The adapter for `platform` (default sys.platform). `flags` (default: the saved settings) only matters on Linux."""
+def get_platform(platform=None, flags=None, env=None, server_factory=None):
+    """The adapter for `platform` (default sys.platform). `flags` (default: the saved settings), `env` (default: os.environ)
+    and `server_factory` (tests) only matter on Linux."""
     platform = sys.platform if platform is None else platform
     if platform == "win32":
         from . import windows
         return windows.build()
     if platform.startswith("linux"):
         from . import linux
-        return linux.build(_flags() if flags is None else flags)
+        return linux.build(_flags() if flags is None else flags, env, server_factory)
     from . import unsupported
     return unsupported.build()

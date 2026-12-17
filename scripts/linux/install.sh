@@ -4,6 +4,8 @@
 #
 #   scripts/linux/install.sh [--dry-run] [--yes] [--with-cloud] [--install-ollama] [--source DIR|FILE.tar.gz]
 #                            [--no-systemd] [--no-start]
+#   scripts/linux/install.sh --update (--source FILE.tar.gz | --manifest URL)   update, keeping the old app for rollback
+#   scripts/linux/install.sh --rollback                                          go back to the kept previous app
 #
 # Layout (DATA = $IRIS_DATA_DIR, else ${XDG_DATA_HOME:-~/.local/share}/iris-local, the folder the server itself uses):
 #   DATA/app      the Iris server source      DATA/venv   its Python environment
@@ -19,7 +21,7 @@ OLLAMA_VERSION="${IRIS_OLLAMA_VERSION:-v0.40.22}"
 SERVER_PORT=8765
 OLLAMA_PORT=11436
 
-DRY=0; YES=0; WITH_CLOUD=0; INSTALL_OLLAMA=0; NO_SYSTEMD=0; NO_START=0; SOURCE=""
+DRY=0; YES=0; WITH_CLOUD=0; INSTALL_OLLAMA=0; NO_SYSTEMD=0; NO_START=0; SOURCE=""; UPDATE=0; ROLLBACK=0; MANIFEST=""
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TMP=""
 
@@ -36,6 +38,9 @@ Usage: install.sh [options]
   --yes              do not ask for confirmation
   --with-cloud       also install the optional cloud brain (anthropic package)
   --install-ollama   download the official Ollama release (checksum verified) and run a listener on 127.0.0.1:11436
+  --update           update an existing install; the previous app is kept in DATA/app.prev (needs --source or --manifest)
+  --manifest URL     with --update: fetch the release manifest, download the archive, verify its SHA-256 (refuses on mismatch)
+  --rollback         swap DATA/app and DATA/app.prev (the version before the last --update) and restart the service
   --source PATH      install from this source folder or release tarball (default: the checkout this script is in)
   --no-systemd       write the unit files but do not enable or start anything
   --no-start         enable the service but do not start it now
@@ -52,6 +57,9 @@ while [ $# -gt 0 ]; do
     --install-ollama) INSTALL_OLLAMA=1 ;;
     --no-systemd) NO_SYSTEMD=1 ;;
     --no-start) NO_START=1 ;;
+    --update) UPDATE=1 ;;
+    --rollback) ROLLBACK=1 ;;
+    --manifest) [ $# -ge 2 ] || die "--manifest needs a URL"; MANIFEST="$2"; shift ;;
     --source) [ $# -ge 2 ] || die "--source needs a folder or tarball"; SOURCE="$2"; shift ;;
     -h|--help) usage; exit 0 ;;
     *) usage >&2; die "unknown option: $1" ;;
@@ -245,7 +253,41 @@ copy_app() {
       --exclude=./node_modules --exclude='__pycache__' --exclude='*.apk' --exclude='*.aab' -cf - .) | (cd "$APP.new" && tar -xf -)
   [ -f "$APP.new/voice_call_server.py" ] || die "The copy is incomplete."
   rm -rf "$APP.old"; [ -d "$APP" ] && mv "$APP" "$APP.old"
-  mv "$APP.new" "$APP"; rm -rf "$APP.old"
+  mv "$APP.new" "$APP"
+  if [ "$UPDATE" = 1 ] && [ -d "$APP.old" ]; then
+    rm -rf "$DATA/app.prev"; mv "$APP.old" "$DATA/app.prev"
+    note "previous version kept in $DATA/app.prev (undo with: install.sh --rollback)"
+  else
+    rm -rf "$APP.old"
+  fi
+}
+
+# ---- update and rollback (never automatic: only when you run this with --update or --rollback) ---------------------
+fetch_update() { # --manifest URL: download and verify the archive, set SOURCE
+  local py="$VENV/bin/python"; [ -x "$py" ] || py="$(command -v python3 || true)"
+  [ -n "$py" ] || die "Python 3 is needed to read the manifest."
+  local checker="$HERE/check_update.py"
+  say "Fetching the release manifest"
+  if [ "$DRY" = 1 ]; then
+    note "[dry-run] $checker download --manifest $MANIFEST --dest $DATA/updates (verifies SHA-256, refuses on mismatch)"
+    SOURCE="$DATA/updates/<verified archive>"; return 0
+  fi
+  local output
+  output="$("$py" "$checker" download --manifest "$MANIFEST" --dest "$DATA/updates" --force)" || die "Update download refused: see the message above."
+  printf '%s\n' "$output" | sed 's/^/   /'
+  SOURCE="$(printf '%s\n' "$output" | sed -n 's/^downloaded and verified (SHA-256 ok): //p' | head -n 1)"
+  [ -f "$SOURCE" ] || die "The verified archive was not found."
+}
+
+do_rollback() {
+  say "Rollback"
+  [ -d "$DATA/app.prev" ] || die "There is no previous version to go back to ($DATA/app.prev is missing)."
+  if [ "$DRY" = 1 ]; then note "[dry-run] stop iris-server, swap $APP and $DATA/app.prev, start iris-server"; return 0; fi
+  systemd_usable && systemctl --user stop iris-server.service 2>/dev/null || true
+  rm -rf "$DATA/app.swap"; mv "$APP" "$DATA/app.swap"; mv "$DATA/app.prev" "$APP"; mv "$DATA/app.swap" "$DATA/app.prev"
+  note "now running the previous version; the newer one is kept in $DATA/app.prev"
+  note "Python packages are not rolled back: if the older version fails to start, run install.sh --update --source <its tarball>."
+  systemd_usable && systemctl --user start iris-server.service 2>/dev/null || note "start the server by hand (see the install summary)"
 }
 
 # ---- 8. Ollama (only when asked for) ------------------------------------------------------------------------------
@@ -373,6 +415,12 @@ summary() {
 SERVICE_STATE="not applicable"; HEALTH="not checked"
 check_platform
 set_paths
+if [ "$ROLLBACK" = 1 ]; then do_rollback; exit 0; fi
+if [ "$UPDATE" = 1 ]; then
+  [ -d "$APP" ] || [ "$DRY" = 1 ] || die "Nothing is installed at $APP: run install.sh without --update first."
+  if [ -n "$MANIFEST" ] && [ -z "$SOURCE" ]; then fetch_update
+  elif [ -z "$SOURCE" ]; then die "--update needs --source FILE.tar.gz or --manifest URL (nothing is fetched by itself)."; fi
+elif [ -n "$MANIFEST" ]; then die "--manifest only goes with --update."; fi
 need_commands
 resolve_source
 show_plan

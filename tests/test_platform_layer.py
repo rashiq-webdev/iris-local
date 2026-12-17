@@ -39,22 +39,24 @@ class FlagsAndSelector(unittest.TestCase):
 
     def test_linux_reads_saved_flags(self):
         with mock.patch.object(state, "load_settings", return_value={"linux_capture": True}):
-            platform = desktop.get_platform("linux")
+            platform = desktop.get_platform("linux", env={})
         with self.assertRaises(NotAvailableHere) as caught:
             platform.capture.grab()
-        self.assertIn("not implemented yet", str(caught.exception))
+        self.assertIn("No display", str(caught.exception))
 
     def test_linux_unreadable_settings_stay_off(self):
         with mock.patch.object(state, "load_settings", side_effect=OSError("boom")):
-            platform = desktop.get_platform("linux")
+            platform = desktop.get_platform("linux", env={})
         with self.assertRaises(NotAvailableHere) as caught:
             platform.capture.grab()
         self.assertIn("turned off", str(caught.exception))
 
 
 class FailClosed(unittest.TestCase):
-    def check(self, platform):
+    def check(self, platform, skip=()):
         for group, names in GROUPS.items():
+            if group in skip:
+                continue
             for name in names:
                 with self.subTest(group=group, name=name):
                     with self.assertRaises(NotAvailableHere):
@@ -64,7 +66,11 @@ class FailClosed(unittest.TestCase):
         self.check(desktop.get_platform("linux", flags={}))
 
     def test_linux_flags_on_still_closed(self):
-        self.check(desktop.get_platform("linux", flags={"linux_capture": True, "linux_input": True, "linux_a11y": True}))
+        from jarvis_core.desktop_platform import atspi_dbus
+        # linux_a11y has a real backend (tests/test_linux_atspi.py); with no accessibility bus it still fails closed.
+        with mock.patch.object(atspi_dbus, "open_source", side_effect=NotAvailableHere("no bus")):
+            self.check(desktop.get_platform("linux", flags={"linux_capture": True, "linux_input": True, "linux_a11y": True},
+                                            env={}), skip=("clipboard", "system"))
 
     def test_message_names_flag(self):
         platform = desktop.get_platform("linux", flags={})

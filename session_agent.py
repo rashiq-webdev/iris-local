@@ -107,7 +107,11 @@ class Tools:
             result = tool.assess(args)
             return {"risk": result.risk, "summary": result.summary, "grant": result.grant}
         if kind == "run":
-            return tool.handler(**args)
+            from jarvis_core import act_modes
+
+            # The server's decision; an older server sends none, which keeps today's behaviour (Drive).
+            with act_modes.scope(payload.get("act_mode") or "drive"):
+                return tool.handler(**args)
         raise ValueError(f"Unknown command: {kind}")
 
 

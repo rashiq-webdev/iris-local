@@ -2,6 +2,25 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — round two: Linux backends, act modes, screen stream (2026-12-16)
+
+Eight more lanes merged. Everything is behind a flag and off by default; unit-tested (Linux X11 also under Xvfb in WSL), nothing
+hardware-verified on a real Ubuntu desktop or with a physical keyboard. Full suite on the integration branch: see TEST evidence.
+
+- **Linux (experimental):** X11 screen capture (RandR multi-monitor) and pointer/keyboard input over ctypes, refusing while the
+  user is on the keyboard or mouse (`linux_capture`, `linux_input`); Wayland refuses honestly pending portal support
+  (`docs/linux/WAYLAND_DESIGN.md`); AT-SPI accessibility backend (`linux_a11y`, passwords never touched); volume, media keys,
+  lock, power, disk space and clipboard through fixed argv tools; `check_update.py` and `install.sh --update`/`--rollback`
+  with SHA-256 verification and no default source.
+- **Acting modes:** one `act_mode` setting (Drive, Background, Guide, Dry run) with a Settings switch. Background acts through
+  accessibility patterns without moving the mouse or taking focus. Drive now has a one-time revocable consent (`drive_mode`).
+  Non-modal confirmation pill event store.
+- **Screen awareness (off):** `screen_look` and `screen_point_click`; change-gated in-memory frames with Private mode.
+- **Fast decisions (off):** decision model for an extra risk signal; streaming-action library (not wired); instant click,
+  double click, right click and `type <text>`.
+- **Voice (off):** PC hold-to-talk logic (`ptt`) and early endpointing; microphone capture is not wired yet.
+- **Owner tools:** `scripts/verify_live.py`, a guided live-verification kit that records owner-judged evidence.
+
 ## Unreleased — parity and Linux groundwork (2026-12-17)
 
 Eight parallel lanes merged; unit-tested only, nothing hardware-verified. See `docs/product/MASTER_ROADMAP.md`.

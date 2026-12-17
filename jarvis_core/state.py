@@ -23,7 +23,7 @@ MODES = ("safe", "assistant", "advanced")
 # Consequential tools a user may pre-approve. Calls, messages, shell, deletion,
 # power actions and installs are deliberately absent and always ask.
 GRANTABLE = ("file_write_overwrite", "android_input", "desktop_click_sensitive", "desktop_input", "screen_capture",
-             "dev_execute", "android_files", "connect_send", "connect_ring", "connect_media")
+             "dev_execute", "android_files", "connect_send", "connect_ring", "connect_media", "drive_mode")
 DEFAULTS = {
     "mode": "assistant",
     "approved_roots": [],
@@ -31,12 +31,24 @@ DEFAULTS = {
     "emergency_hotkey": "ctrl+alt+shift+j",
     # Esc twice, or touching the keyboard or mouse while Iris is acting on the screen, stops the running request.
     "input_guard": True,
+    # PC hold-to-talk (jarvis_core/ptt.py, docs/voice/HOLD_TO_TALK.md). Experimental; off by default. ptt_hotkey is the
+    # chord (default Ctrl+Space, see the doc for the IME conflict); ptt_early_stt starts transcribing in a 250 ms pause
+    # (only with speech-to-text that stays on this PC).
+    "ptt": False,
+    "ptt_hotkey": "ctrl+space",
+    "ptt_early_stt": False,
     # Dry run for every request: Iris checks and plans as usual but does nothing and asks nobody ("would do X").
     # Say "dry run: <request>" to do it for one request only.
     "dry_run": False,
     # Per-application notes the user asked Iris to keep (jarvis_core/app_notes.py); the notes for the app in front
     # join local desktop/screen plans. Off by default.
     "app_memory": False,
+    # Fast local decision model for risk (an extra signal that can only raise a call to "ask") and step-done
+    # (jarvis_core/decision.py). Off: offline rules only. Experimental.
+    "decision_model": False,
+    "decision_model_name": "",
+    # Run planner output line by line while the model is still writing (jarvis_core/stream_actions.py). Experimental.
+    "stream_actions": False,
     # Iris as an MCP server for Claude Code and Codex (jarvis_core/mcp_server.py, docs/connect/MCP_SERVER.md). Off: the
     # server refuses to start. On: read-only tools run; action tools only plan ("would do X") unless
     # mcp_server_live_actions is also on, and nothing that needs approval ever runs (an MCP client cannot approve).
@@ -44,6 +56,13 @@ DEFAULTS = {
     "mcp_server_live_actions": False,
     # Guide mode: Iris shows where to look (ring, arrow, highlight) and never acts; every acting tool is refused.
     "guide_mode": False,
+    # The acting mode (jarvis_core/act_modes.py, docs/product/ACT_MODES.md): drive (real mouse and keyboard, today's
+    # behaviour), background (UI Automation patterns only, pointer and focus untouched), guide, dry_run. The legacy
+    # dry_run and guide_mode settings above still work; the strictest of the three wins.
+    "act_mode": "drive",
+    # "" = not migrated yet (Drive needs no grant); "required" once act_modes.migrate() ran: Drive then needs the
+    # standing grant drive_mode (existing installs get it automatically, new installs ask).
+    "drive_consent": "",
     # The floating overlay window (companion dot and guide drawings) in the desktop app. Experimental; off by default.
     "overlay_companion": False,
     "performance_profile": "balanced",
@@ -115,6 +134,16 @@ DEFAULTS = {
     "linux_capture": False,
     "linux_input": False,
     "linux_a11y": False,
+    # Model-facing screen frames and pixel-grounded clicks (jarvis_core/frame_stream.py, tools_screen_stream.py,
+    # docs/intelligence/SCREEN_STREAM.md). Experimental; off. screen_stream adds screen_look (local vision, asks);
+    # visual_grounding (also needs screen_stream) adds screen_point_click (always asks). Private mode: set
+    # screen_stream_private_app to a program name (for example "chrome.exe") and only that app's window is ever shown.
+    "screen_stream": False,
+    "visual_grounding": False,
+    "screen_stream_private_app": "",
+    "screen_stream_fps": 2.0,
+    "screen_stream_max_minutes": 10.0,
+    "screen_stream_background": False,
 }
 _lock = threading.Lock()
 
@@ -220,6 +249,8 @@ def load_settings():
     if settings["mode"] not in MODES:
         settings["mode"] = "safe"
     settings["grants"] = [item for item in settings.get("grants", []) if item in GRANTABLE]
+    if settings.get("act_mode") not in ("drive", "background", "guide", "dry_run"):
+        settings["act_mode"] = "drive"
     settings["approved_roots"] = [str(item) for item in settings.get("approved_roots", []) if isinstance(item, str)]
     return settings
 

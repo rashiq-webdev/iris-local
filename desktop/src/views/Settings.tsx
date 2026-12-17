@@ -5,6 +5,7 @@ import type { JarvisClient } from "../api";
 import type { SecurityReport, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
 import SecureScreen from "./SecureScreen";
+import ActMode from "./ActMode";
 import VideoEngine from "./VideoEngine";
 import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
 import About from "./About";
@@ -145,6 +146,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
                 ))}
               </div>
             </section>
+            <ActMode client={client} />
             <section className="card">
               <SectionTitle icon="shield">Privacy</SectionTitle>
               <label className="option toggle settings-switch">

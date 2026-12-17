@@ -269,7 +269,10 @@ def assess(tool, args):
 
 
 def run(tool, args):
-    return call("run", {"tool": tool.name, "args": args}, timeout=max(CALL_TIMEOUT, tool.timeout + 10))
+    from . import act_modes
+
+    # The helper may run in another Windows account with its own settings: carry the mode the broker decided.
+    return call("run", {"tool": tool.name, "args": args, "act_mode": act_modes.current()}, timeout=max(CALL_TIMEOUT, tool.timeout + 10))
 
 
 def remote_frame(max_side=1280, quality=60, only_if_changed=False):

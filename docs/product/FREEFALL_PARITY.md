@@ -73,5 +73,25 @@ and this notice applies:
 > subject to the following conditions: The above copyright notice and this permission notice shall be included in all
 > copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
 
+## Round two status (2026-12-16)
+
+Updates from the second round of lanes (all unit tested only unless stated; none hardware verified):
+
+| Rows | Update |
+|---|---|
+| 1, 2 | Partial: hold-to-talk state machine, exact-chord hook and early endpointing done and tested with fakes; microphone capture and hardware checks pending |
+| 6, 8, 22, 34 | Implemented behind `screen_stream` / `visual_grounding`, unit tested; no real vision model run |
+| 9 | Library and tests only (`stream_actions.py`); runtime wiring missing |
+| 11 | Unit tested: click, double click, right click, `type <text>` |
+| 12 | Partial: offline rules plus a fail-closed model interface behind `decision_model`; latency not measured |
+| 14 | Also via `act_mode=dry_run` |
+| 16, 17 | Implemented, unit tested with UI Automation fakes (Background and Drive modes) |
+| 19 | Partial: pill event model and routes done; overlay rendering pending |
+| Linux capture/input | X11 implemented, verified under Xvfb in WSL; Wayland design only |
+| Linux accessibility | AT-SPI backend, fake-registry tests; real bus connected but no app was available |
+| Linux system, clipboard, updates | Unit tested with fake tools; off by default |
+
+The live-verification kit (`scripts/verify_live.py`) is how a row moves to Hardware verified.
+
 If any Freefall source file is copied (for example the Rust AT-SPI or X11 code for Linux), it goes in with its licence
 header intact, and `THIRD_PARTY_NOTICES.md` gets an entry in the same change.

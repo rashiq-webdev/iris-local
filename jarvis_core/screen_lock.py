@@ -8,6 +8,7 @@ little, then reports that the screen is busy instead of typing into someone else
 Reentrant: a locked function may call another locked one in the same thread. Per process: a session helper in
 another Windows account has its own (it acts on its own desktop).
 """
+import contextlib
 import functools
 import threading
 from .branding import ASSISTANT_NAME
@@ -20,6 +21,21 @@ _acting_lock = threading.Lock()
 def acting():
     """True while one of Iris's own actions is typing or clicking (the input guard watches only then)."""
     return _acting > 0
+
+
+@contextlib.contextmanager
+def not_acting():
+    """Inside an exclusive() function: stop counting as "typing or clicking" for the input guard. Background mode acts
+    through UI Automation patterns and never touches the user's input, so the user working at the same time must not
+    stop the request (docs/security/INPUT_GUARD.md). The screen lock itself stays held."""
+    global _acting
+    with _acting_lock:
+        _acting -= 1
+    try:
+        yield
+    finally:
+        with _acting_lock:
+            _acting += 1
 
 
 class ScreenBusy(RuntimeError):

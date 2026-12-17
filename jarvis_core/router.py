@@ -103,7 +103,41 @@ def _fixed(keys):
     return lambda m: (lambda window: {"window": window, "keys": keys} if window else None)(_front_window())
 
 
+# "type hello world" / 'type "hello, and goodbye"'. Quoted text is typed as given; plain text only when it is short and
+# not a task ("type a message to Sam", "type up the report", "type it out" go to the model).
+TYPE_QUOTED = re.compile(rf"^{WORDS}type\s+(?:\"([^\"]{{1,200}})\"|\u201c([^\u201d]{{1,200}})\u201d|'([^']{{1,200}})')" + END, re.I)
+TYPE_PLAIN = re.compile(rf"^{WORDS}type\s+(.{{1,60}}?){END}", re.I)
+TASK_LIKE = re.compile(r"^(?:out|up|in|into|on|a|an|the|my|me|it|this|that|something|anything|them|your|for|to|"
+                       r"some|out the|how|what|why)\b|\b(?:for me|into the|in the|on the|to (?:the|my|him|her|them|"
+                       r"sam|me|you)|an? (?:e-?mail|message|note|report|letter|reply|document|essay|summary|"
+                       r"response)|and (?:send|press|click|open|then))\b", re.I)
+
+
+def _type_args(text):
+    window = _front_window()
+    return {"window": window, "text": text} if window and text.strip() else None
+
+
+def _type_rule(text):
+    """Arguments for an instant "type ..." command, or None (not one, or it looks like a task for the model)."""
+    quoted = TYPE_QUOTED.match(text)
+    if quoted:
+        return _type_args(next(group for group in quoted.groups() if group))
+    plain = TYPE_PLAIN.match(text)
+    if plain and not SECOND_CLAUSE.search(text) and not TASK_LIKE.search(plain.group(1)):
+        return _type_args(plain.group(1))
+    return None
+
+
+def _click_args(match_):
+    kind = (match_.group(1) or "").casefold()
+    return {"action": {"double": "double", "right": "right"}.get(kind, "click")}
+
+
 RULES = [
+    (rf"^{WORDS}(?:(double|right|left)[- ]?)?click(?: (?:here|there|now))?"
+     rf"(?: (?:at|on|with) (?:the |my )?(?:pointer|cursor|mouse)(?: position)?)?{END}",
+     "pointer_click", _click_args, lambda r: "Clicked."),
     (rf"^{WORDS}scroll (up|down)(?: (?:by )?(\d{{1,2}}|a bit|a little|a lot))?{END}",
      "scroll_window", _scroll_rule, _scrolled),
     (rf"^{WORDS}(?:scroll )?(?:(a little|a bit) more|(?:once )?more|again|keep going|scroll more){END}",
@@ -152,6 +186,9 @@ def match(prompt):
     """(tool name, arguments, reply function) for a simple command, or None for anything else."""
     text = " ".join(str(prompt or "").split())
     text = re.sub(r"^(?:hey |ok |okay )?iris[,.!]?\s+", "", text, flags=re.I)
+    typed = _type_rule(text) if re.match(rf"^{WORDS}type\s", text, re.I) and len(text) <= 260 else None
+    if typed is not None:
+        return "type_text", typed, lambda r: "Typed."
     if not text or len(text) > 80 or SECOND_CLAUSE.search(text):
         return None
     for pattern, tool, make_args, reply in COMPILED:

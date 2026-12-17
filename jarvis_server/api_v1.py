@@ -337,6 +337,36 @@ async def video_engine_status(request):
     return JSONResponse(video_stream.engine_status())
 
 
+async def act_mode_status(request):
+    """GET /api/v1/settings/act-mode: the chosen acting mode, the one in force and the Drive consent (this PC only)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import act_modes
+
+    return JSONResponse(act_modes.status(), headers={"Cache-Control": "no-store"})
+
+
+async def settings_act_mode(request):
+    """POST /api/v1/settings/act-mode {"act_mode": "drive"|"background"|"guide"|"dry_run", "confirmed"?}: this PC only. Drive
+    needs confirmed (and records the one-time drive_mode grant on a migrated install). Writes the legacy dry_run and guide_mode
+    settings in step. While paused only a stricter mode is accepted."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import act_modes
+
+    refused = await web.check(request, "settings.act_mode")
+    if refused:
+        return refused
+    data = await web.json_body(request)
+    if not isinstance(data, dict) or data.get("act_mode") not in act_modes.MODES:
+        return _error("Send {\"act_mode\": \"drive\"}, \"background\", \"guide\" or \"dry_run\".")
+    try:
+        result = act_modes.choose(data["act_mode"], confirmed=data.get("confirmed") is True)
+    except ValueError as error:
+        return _error(error)
+    return JSONResponse({"ok": True, **result})
+
+
 async def settings_video_engine(request):
     """POST /api/v1/settings/video-engine {"engine": "python"|"auto"|"rust", "confirmed"?}: this PC only; auto or rust need
     confirmed. Choosing "auto" records the owner's acceptance of the native worker; "python" is always the safe way back. The
@@ -1861,6 +1891,8 @@ ROUTES = [
     Route("/api/v1/settings/local-only", settings_local_only, methods=["POST"]),
     Route("/api/v1/settings/video-engine", web.needs(A, video_engine_status), methods=["GET"]),
     Route("/api/v1/settings/video-engine", settings_video_engine, methods=["POST"]),
+    Route("/api/v1/settings/act-mode", web.needs(A, act_mode_status), methods=["GET"]),
+    Route("/api/v1/settings/act-mode", settings_act_mode, methods=["POST"]),
     Route("/api/v1/settings/audio-engine", web.needs(A, audio_engine_status), methods=["GET"]),
     Route("/api/v1/settings/audio-engine", settings_audio_engine, methods=["POST"]),
     Route("/api/v1/settings/secure-screen", web.needs(A, secure_screen_status), methods=["GET"]),

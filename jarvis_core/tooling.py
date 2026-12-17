@@ -9,6 +9,7 @@ A tool may compute its tier from the actual arguments (for example, writing to
 an existing file is consequential while creating a new one is routine).
 """
 from dataclasses import dataclass, field
+import contextlib
 import json
 from typing import Any, Callable
 
@@ -144,7 +145,11 @@ def to_openjarvis(tool, broker):
                 from . import sessions
 
                 # Screen and desktop tools run in the Windows account that's on screen (see sessions.py).
-                result = sessions.run(tool, params) if sessions.delegate(tool.name) else tool.handler(**params)
+                from . import act_modes
+
+                mode = getattr(broker, "act_mode", None)  # the mode the broker decided on (act_modes.py); None: live settings
+                with act_modes.scope(mode) if mode else contextlib.nullcontext():
+                    result = sessions.run(tool, params) if sessions.delegate(tool.name) else tool.handler(**params)
             except (OSError, ValueError, RuntimeError, LookupError, TimeoutError) as error:
                 state.audit("tool", "error", {"tool": tool.name, "error": str(error)})
                 timeline.end_stage("tool_run", tool=tool.name, ok=False)

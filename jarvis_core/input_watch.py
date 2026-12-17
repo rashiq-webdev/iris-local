@@ -9,6 +9,9 @@ clicking, and the phone's remote control, never count as "the user".
 * While Iris itself is typing or clicking (screen_lock.acting()), any key, mouse button, wheel turn or a real mouse
   movement by the user stops the request, so Iris never types over what the person is doing.
 
+Hold-to-talk (flag `ptt`, jarvis_core/ptt.py) shares this keyboard hook: `Watcher(arbiter, chord=ChordTracker)` also sees
+key-ups and swallows the push-to-talk chord, and only that exact chord, nothing else. Docs: docs/voice/HOLD_TO_TALK.md.
+
 The decision logic is `Arbiter` (no operating system code, tested directly); `start()` installs the hooks.
 """
 import ctypes
@@ -85,8 +88,9 @@ def make_arbiter(stop=None):
 class Watcher:
     """The Windows hooks on their own thread. `stop()` removes them."""
 
-    def __init__(self, arbiter):
-        self.arbiter = arbiter
+    def __init__(self, arbiter, chord=None):
+        self.arbiter = arbiter  # may be None when only hold-to-talk is on
+        self.chord = chord      # a ptt.ChordTracker, or None
         self.ok = False
         self._thread_id = None
         self._ready = threading.Event()
@@ -131,9 +135,14 @@ class Watcher:
 
         def keyboard(code, w, l):
             try:
-                if code == 0 and w in (0x100, 0x104):
+                if code == 0 and w in (0x100, 0x101, 0x104, 0x105):
                     event = ctypes.cast(l, ctypes.POINTER(Keyboard)).contents
-                    self.arbiter.key(event.vk, bool(event.flags & 0x10))  # LLKHF_INJECTED
+                    injected = bool(event.flags & 0x10)  # LLKHF_INJECTED
+                    down = w in (0x100, 0x104)
+                    if down and self.arbiter:
+                        self.arbiter.key(event.vk, injected)
+                    if self.chord and self.chord.key(event.vk, down, injected):
+                        return 1  # the exact push-to-talk chord: eaten so Space is not typed
             except Exception:  # noqa: BLE001 - a hook must never raise into Windows
                 pass
             return user32.CallNextHookEx(None, code, w, l)
@@ -154,7 +163,8 @@ class Watcher:
         self._callbacks = (proc(keyboard), proc(mouse))  # kept alive for as long as the hooks are installed
         module = kernel32.GetModuleHandleW(None)
         hooks.append(user32.SetWindowsHookExW(13, self._callbacks[0], module, 0))
-        hooks.append(user32.SetWindowsHookExW(14, self._callbacks[1], module, 0))
+        if self.arbiter:
+            hooks.append(user32.SetWindowsHookExW(14, self._callbacks[1], module, 0))
         self.ok = all(hooks)
         self._thread_id = kernel32.GetCurrentThreadId()
         self._ready.set()
@@ -170,13 +180,27 @@ class Watcher:
 _watcher = None
 
 
-def start():
-    """Install the guard unless the setting is off or it is already running. Returns the Watcher, or None."""
-    global _watcher
-    from . import state
+def start(ptt_sink=None):
+    """Install the hooks unless both the guard setting and hold-to-talk are off, or they are already running.
 
-    if _watcher is not None or not state.load_settings().get("input_guard", True):
+    `ptt_sink` (a callable taking "down", "up" or "cancel") turns on the push-to-talk chord from the `ptt_hotkey`
+    setting, only while the `ptt` setting is on. Returns the Watcher, or None."""
+    global _watcher
+    from . import ptt, state
+
+    if _watcher is not None:
         return _watcher
-    watcher = Watcher(make_arbiter())
+    settings = state.load_settings()
+    guard = settings.get("input_guard", True)
+    chord = None
+    if ptt_sink is not None and settings.get("ptt"):
+        chord = ptt.ChordTracker(ptt.hotkey_or_default(settings.get("ptt_hotkey")), ptt_sink, _async_key_down)
+    if not guard and chord is None:
+        return None
+    watcher = Watcher(make_arbiter() if guard else None, chord)
     _watcher = watcher if watcher.start() else None
     return _watcher
+
+
+def _async_key_down(vk):
+    return bool(ctypes.windll.user32.GetAsyncKeyState(vk) & 0x8000)

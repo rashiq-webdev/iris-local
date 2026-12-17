@@ -350,6 +350,17 @@ export class JarvisClient {
     });
   }
 
+  actMode() {
+    return this.request<import("./views/ActMode").ActModeStatus>("/api/v1/settings/act-mode");
+  }
+
+  setActMode(actMode: "drive" | "background" | "guide" | "dry_run", confirmed = false) {
+    return this.request<import("./views/ActMode").ActModeStatus>("/api/v1/settings/act-mode", {
+      method: "POST",
+      body: JSON.stringify({ act_mode: actMode, confirmed }),
+    });
+  }
+
   setLocalOnly(on: boolean, confirmed = false) {
     return this.request<{ ok: boolean; local_only_mode: boolean }>("/api/v1/settings/local-only", {
       method: "POST",

@@ -128,7 +128,17 @@ def network():
     return result
 
 
+def _linux_system():
+    """The Linux system controls from the platform layer (flag linux_input, off by default: they refuse with a message)."""
+    from . import desktop_platform
+    return desktop_platform.get_platform().system
+
+
 def press_media(key, times=1):
+    if sys.platform != "win32":
+        if state.paused():
+            raise RuntimeError(f"{ASSISTANT_NAME} is paused")
+        return _linux_system().press_media(key, times)
     user = ctypes.windll.user32
     code = MEDIA_KEYS[key]
     for _ in range(times):
@@ -269,12 +279,16 @@ class KeepAwake:
 
 
 def lock_computer():
+    if sys.platform != "win32":
+        return _linux_system().lock()
     if not ctypes.windll.user32.LockWorkStation():
         raise OSError("Windows refused to lock the session")
     return {"ok": True, "locked": True}
 
 
 def power(action, delay_seconds=60):
+    if sys.platform != "win32":
+        return _linux_system().power(action, delay_seconds)
     flag = {"shutdown": "/s", "restart": "/r"}[action]
     result = subprocess.run([str(SYSTEM32 / "shutdown.exe"), flag, "/t", str(delay_seconds)],
                             capture_output=True, text=True, timeout=10, check=False, creationflags=HIDDEN)
@@ -284,12 +298,17 @@ def power(action, delay_seconds=60):
 
 
 def cancel_shutdown():
+    if sys.platform != "win32":
+        return _linux_system().cancel_power()
     result = subprocess.run([str(SYSTEM32 / "shutdown.exe"), "/a"], capture_output=True, text=True, timeout=10,
                             check=False, creationflags=HIDDEN)
     return {"ok": result.returncode == 0, "detail": (result.stderr or result.stdout).strip() or "cancelled"}
 
 
 def disk_space():
+    if sys.platform != "win32":
+        from . import linux_system
+        return linux_system.disk_space()
     usage = shutil.disk_usage(Path.home().anchor)
     return {"drive": Path.home().anchor, "total_gib": round(usage.total / 2**30, 2), "free_gib": round(usage.free / 2**30, 2)}
 
