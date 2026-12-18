@@ -42,6 +42,12 @@ def emergency_stop():
         input_share.emergency_stop()
     except Exception as error:  # noqa: BLE001 - never let this keep the rest of the stop from running
         print(f"Could not end input sharing: {error}", file=sys.stderr)
+    try:  # hold-to-talk: close the microphone and drop a transcript in flight (no-op when the `ptt` flag is off)
+        from jarvis_core import ptt_wiring
+
+        ptt_wiring.stop("emergency stop")
+    except Exception as error:  # noqa: BLE001
+        print(f"Could not stop hold-to-talk: {error}", file=sys.stderr)
     stopped = []
     try:
         from jarvis_core.tools_terminal import stop_all_managed
@@ -49,6 +55,12 @@ def emergency_stop():
         stopped = stop_all_managed()
     except (OSError, ValueError, LookupError, ImportError) as error:
         print(f"Could not stop every managed process: {error}", file=sys.stderr)
+    try:  # an open confirmation pill ends as "cancelled" at once (its request also notices the pause by itself)
+        from jarvis_core import pill
+
+        pill.STORE.cancel_all()
+    except Exception as error:  # noqa: BLE001 - never let this keep the rest of the stop from running
+        print(f"Could not cancel the confirmation pill: {error}", file=sys.stderr)
     state.audit("emergency_stop", "paused", {"stopped_processes": stopped})
     return stopped
 

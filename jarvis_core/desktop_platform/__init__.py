@@ -12,7 +12,7 @@ from .base import (Capture, Clipboard, Elements, Input, NotAvailableHere, Platfo
 
 __all__ = ["get_platform", "NotAvailableHere", "Platform", "Capture", "Elements", "Input", "Clipboard", "SystemControls"]
 
-LINUX_FLAGS = ("linux_capture", "linux_input", "linux_a11y")
+LINUX_FLAGS = ("linux_capture", "linux_input", "linux_a11y", "linux_wayland")
 
 
 def _flags():

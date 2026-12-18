@@ -64,7 +64,19 @@ def check_url(url):
     raise UpdateError(f"Refusing {parts.scheme or 'this'} URL: use https (or file://, or http to localhost for tests).")
 
 
-def fetch(url, limit, opener=urllib.request.urlopen):
+class _CheckedRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is a new URL: it must pass the same scheme rules (no https to http downgrade, no other host schemes)."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        check_url(urllib.parse.urljoin(req.full_url, newurl))
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def safe_urlopen(url, timeout=None):
+    return urllib.request.build_opener(_CheckedRedirects).open(url, timeout=timeout)
+
+
+def fetch(url, limit, opener=safe_urlopen):
     check_url(url)
     with opener(url, timeout=TIMEOUT) as response:
         data = response.read(limit + 1)
@@ -89,7 +101,7 @@ def current_version():
     return ""
 
 
-def load_manifest(url, opener=urllib.request.urlopen):
+def load_manifest(url, opener=safe_urlopen):
     try:
         manifest = json.loads(fetch(url, MAX_MANIFEST, opener).decode("utf-8"))
     except (ValueError, UnicodeDecodeError) as error:
@@ -114,7 +126,7 @@ def newer(candidate, current):
         return True  # current unknown: offer it, the owner decides
 
 
-def download(manifest, dest, opener=urllib.request.urlopen):
+def download(manifest, dest, opener=safe_urlopen):
     """Fetch the archive into dest, verify SHA-256, return its path. A mismatch deletes it and raises Mismatch."""
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
@@ -144,7 +156,7 @@ def download(manifest, dest, opener=urllib.request.urlopen):
     return target
 
 
-def main(argv=None, out=sys.stdout, err=sys.stderr, opener=urllib.request.urlopen):
+def main(argv=None, out=sys.stdout, err=sys.stderr, opener=safe_urlopen):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("command", choices=("check", "download"))
     parser.add_argument("--manifest")

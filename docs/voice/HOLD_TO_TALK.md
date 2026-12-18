@@ -66,3 +66,36 @@ whole clip as usual. A failed or empty early run also returns None.
 
 Owner steps: wire the capture adapter (sounddevice, 16 kHz mono int16) to `PttController`, check the chord on the real
 keyboard against the IME and editors, measure release-to-transcript latency with and without `ptt_early_stt`.
+
+## Wiring (branch feat/ptt-wiring) and what is still unverified
+
+Built, unit-tested with fakes only (`tests/test_ptt_wiring.py`; no audio device opened): `jarvis_core/ptt_wiring.py`
+(`MicCapture`, `PttRuntime`), start-up in `voice_call_server.py` (only when `ptt` is on; otherwise the old
+`input_watch.start()` path is unchanged), the emergency stop hook in `assistant.emergency_stop`, and the HUD indicator
+(`guide.STORE.set_mic`: `off / listening / transcribing / done`, in the guide feed as `mic`; `guide.STORE.mic_in_use()`
+is True only while the device is open, for the privacy indicator to read).
+
+* Capture is `sounddevice.RawInputStream` (16 kHz, mono, int16), the same stack as `local_speech.py`. Opened on chord
+  down, closed on key-up, Stop/emergency stop, pause, mute, a capture error or a 30 s stuck key (polled every 0.1 s).
+* **No 300 ms pre-roll.** A pre-roll ring needs the microphone open before the key goes down, which contradicts
+  "never listens otherwise". Not built; the first words spoken before the stream starts are lost (the device takes a
+  moment to open). Owner decision: keep it that way, or allow an always-open ring (not recommended).
+* Transcript goes through `speech.transcribe` (local Whisper) and `assistant.run_request(..., "voice", ...)`; the voice
+  channel cannot approve consequential actions. The reply is not spoken back; it shows in the HUD. Text is never logged
+  or audited (only its length). `ptt_early_stt` is only honoured because this engine is local.
+* Barge-in (`interrupt_speech`) is not wired: there is no PC-wide "stop speaking" call.
+
+### Manual verification (owner, real keyboard and microphone)
+
+1. In Settings set `ptt` to true (and optionally `ptt_hotkey`), restart the Iris server. Nothing is listening yet:
+   Windows' microphone-in-use icon must NOT appear.
+2. Hold Ctrl+Space: the icon appears at once and `guide` feed `mic` is `listening`
+   (`GET /api/v1/guide/feed` with the local token). Say "dry run: open notepad", release: the icon disappears
+   immediately, `mic` shows `transcribing` then `done`, and a request is run (audit log `ptt submitted`, chars only).
+3. Tap Ctrl+Space (under 0.2 s): nothing is sent. Hold over 30 s: capture closes by itself.
+4. While holding, press Stop or Ctrl+Alt+Shift+J, or pause or mute Iris: the microphone icon disappears within a moment
+   and nothing is submitted.
+5. Press the chord while a request runs: ignored. Ctrl+Shift+Space or Space alone must still type normally.
+6. Try a voice request that needs approval ("delete ..."): it must be refused (voice cannot approve).
+7. Set `ptt_early_stt` true and compare release-to-request time with it off (stopwatch; record the numbers yourself).
+8. Check the IME / editor clash described above before leaving `ptt` on.

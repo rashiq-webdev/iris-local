@@ -728,13 +728,19 @@ def _under_pointer():
     return root, _guard(root), _title(root)
 
 
+_POINTER_PENDING = {}  # action -> window the user was shown when the click was assessed (the approval is for that window)
+
+
 @screen_lock.exclusive(wait=20.0)
 def pointer_click(action="click"):
     """Click, double-click or right-click exactly where the mouse pointer is (the instant commands "click",
     "double click", "right click"). Not offered to the model: only the router uses it."""
     from . import remote_screen
 
-    _under_pointer()  # refuses a protected window (a shell, a password prompt app)
+    root, _process, _title_text = _under_pointer()  # refuses a protected window (a shell, a password prompt app)
+    expected = _POINTER_PENDING.pop(action, None)
+    if expected is not None and expected != root:  # the pointer moved (for example to the approval box's button)
+        raise LookupError("The pointer is over a different window than the one you approved; try again")
     remote_screen.do_input(action)  # no x, y: where the pointer already is
     time.sleep(0.2)
     return {"ok": True, "did": f"{action} at the pointer"}
@@ -742,10 +748,12 @@ def pointer_click(action="click"):
 
 def assess_pointer_click(args):
     try:
-        _, process, title = _under_pointer()
+        root, process, title = _under_pointer()
     except LookupError:
+        _POINTER_PENDING.pop(args.get("action", "click"), None)
         return Assessment("consequential", "Click at the pointer, where no window could be identified",
                           grant="desktop_input")
+    _POINTER_PENDING[args.get("action", "click")] = root
     # The pointer may rest on anything (a Send or Delete button): a click here always asks unless pre-approved.
     return Assessment("consequential", f"{args.get('action', 'click').capitalize()} at the pointer in "
                       f"'{title[:80]}' ({process})", grant="desktop_input")

@@ -6,8 +6,8 @@ import data from "../../data/releases.json";
 export const metadata: Metadata = { title: "Download" };
 
 interface Asset {
-  platform: "windows" | "android";
-  kind: string;          // "EXE installer", "MSI", "APK"
+  platform: "windows" | "android" | "linux";
+  kind: string;          // "EXE installer", "MSI", "APK", "tar.gz"
   name: string;
   url: string;           // a GitHub Release asset URL
   size_bytes: number;
@@ -75,6 +75,8 @@ function Platform({ id, title, release }: { id: "windows" | "android"; title: st
 
 export default function Download() {
   const latest = releases[0];
+  const found = releases.find((release) => release.assets.some((asset) => asset.platform === "linux"));
+  const linux = found ? { release: found, asset: found.assets.find((asset) => asset.platform === "linux") as Asset } : null;
   return (
     <>
       <h1 className="text-4xl font-bold">Download {BRAND.product}</h1>
@@ -93,8 +95,27 @@ export default function Download() {
         </div>
         <p className="mt-4 font-medium">Ubuntu 22.04+, x86_64</p>
         <p className="mt-1 text-muted">The PC side of Iris, tested in WSL Ubuntu only. Some features are off on Linux.</p>
-        <p className="mt-5 rounded-lg border border-line bg-bg px-4 py-3 text-center">No download yet. Install from source with scripts/linux/install.sh; a release tarball is coming.</p>
-        <p className="mt-3 text-sm"><Link href="/docs/linux/">Install on Linux</Link></p>
+        {linux ? (
+          <>
+            <p className="mt-1 text-sm text-muted">Version {linux.release.version} · {linux.release.date} · {linux.release.channel}</p>
+            <div className="mt-4 rounded-lg border border-line p-4">
+              <a href={linux.asset.url} className="font-semibold">Server tarball: {linux.asset.name}</a>
+              <p className="text-sm text-muted">{size(linux.asset.size_bytes)} · {linux.asset.requires}</p>
+              <p className="mt-1 break-all font-mono text-xs text-muted">SHA-256 {linux.asset.sha256}</p>
+            </div>
+            <p className="mt-3 text-sm text-muted">
+              Check it with <code className="font-mono">sha256sum {linux.asset.name}</code>, unpack it with{" "}
+              <code className="font-mono">tar xzf {linux.asset.name}</code>, then run{" "}
+              <code className="font-mono">scripts/linux/install.sh</code> inside the new folder.
+            </p>
+            <p className="mt-3 text-sm"><a href={linux.release.notes_url}>Release notes</a> · <Link href="/docs/linux/">Install on Linux</Link></p>
+          </>
+        ) : (
+          <>
+            <p className="mt-5 rounded-lg border border-line bg-bg px-4 py-3 text-center">No download yet. Install from source with scripts/linux/install.sh; a release tarball is coming.</p>
+            <p className="mt-3 text-sm"><Link href="/docs/linux/">Install on Linux</Link></p>
+          </>
+        )}
       </section>
       <section aria-labelledby="verify" className="card mt-6 p-6">
         <h2 id="verify" className="border-b border-line pb-4 text-xl font-semibold">How verification works</h2>

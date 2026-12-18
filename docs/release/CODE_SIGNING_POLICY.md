@@ -1,5 +1,7 @@
 # Code signing policy (text to publish)
 
+> **Note (2026-12-17):** the GitHub Actions workflows were removed. AppVeyor (`appveyor.yml`) is the only CI. Wherever this document says the release is built by `release-windows.yml`, that workflow no longer exists: a signed release build has to be re-created on AppVeyor before any release.
+
 Status: DRAFT, not yet published anywhere. The wording below follows https://signpath.org/terms.html (fetched
 2026-12-07). Publish it on **both** the README (a "Code signing policy" heading) and the website download page
 (a "Code signing policy" heading or link). SignPath requires the term "Code signing policy" on the home page and the

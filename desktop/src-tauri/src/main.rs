@@ -12,6 +12,7 @@
 
 mod branding;
 mod overlay;
+mod pill;
 mod setup;
 
 use std::path::PathBuf;
@@ -207,6 +208,16 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Opt-in only (the Settings switch): this plugin never enables itself. On Linux the name picks the file,
+/// ~/.config/autostart/iris-desktop.desktop, which scripts/linux/autostart.sh and uninstall.sh also manage. Windows and
+/// macOS keep the plugin's default name, so existing entries keep working.
+fn autostart_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+    let builder = tauri_plugin_autostart::Builder::new().args(["--minimized"]); // macOS default: LaunchAgent
+    #[cfg(target_os = "linux")]
+    let builder = builder.app_name("iris-desktop");
+    builder.build()
+}
+
 fn main() {
     let hotkey = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT | Modifiers::SHIFT), Code::KeyJ);
     let quick_ask = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyJ);
@@ -234,7 +245,7 @@ fn main() {
                 })
                 .build(),
         )
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--minimized"])))
+        .plugin(autostart_plugin())
         .on_permission_request(|webview, kind| permission(webview.url().ok(), kind))
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
@@ -246,6 +257,7 @@ fn main() {
         .setup(move |app| {
             tray(app.handle())?;
             overlay::watch(app.handle().clone()); // the guide overlay exists only while overlay_companion is on
+            pill::watch(app.handle().clone()); // the confirmation pill window exists only while confirm_pill is on
             // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Jarvis
             // Desktop still starts; the tray's Pause works either way.
             let emergency = app.global_shortcut().register(hotkey);
@@ -266,7 +278,7 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, overlay::overlay_info, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
+        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, overlay::overlay_info, pill::pill_interactive, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
         .build(tauri::generate_context!())
         .expect("the desktop app failed to start")
         .run(|_, event| {

@@ -3,12 +3,13 @@
 
 Capture and pointer/keyboard input are real on X11 (x11.py over xlib.py, ctypes only). They connect lazily on first use:
 flag off -> NotAvailableHere naming the flag; Wayland -> NotAvailableHere saying the portal path is not implemented
-(session.py, docs/linux/WAYLAND_DESIGN.md); no DISPLAY -> NotAvailableHere. Elements use the AT-SPI backend (atspi.py) when linux_a11y is on. Clipboard and system controls use jarvis_core/linux_system.py
+(session.py, docs/linux/WAYLAND_DESIGN.md) unless the experimental flag linux_wayland is also on, which uses the
+xdg-desktop-portal backends (wayland.py, portal.py; optional jeepney); no DISPLAY -> NotAvailableHere. Elements use the AT-SPI backend (atspi.py) when linux_a11y is on. Clipboard and system controls use jarvis_core/linux_system.py
 (fixed argv tools; a missing tool is NotAvailableHere) when linux_input is on."""
 import threading
 
 from .base import Capture, Clipboard, Elements, Input, NotAvailableHere, Platform, SystemControls
-from .session import require_x11
+from .session import detect_session, require_x11
 
 
 def _closed(group, flag, flags):
@@ -106,8 +107,14 @@ class _Lazy:
         if not self._flags.get(self._flag):
             raise NotAvailableHere(f"Linux {self._group} is turned off (experimental flag {self._flag})")
         if self._backend is None:
-            self._backend = self._make(self._connection.get())
+            if self._wayland():
+                self._backend = self._make_wayland()  # portal path (flag linux_wayland); consent is the compositor's dialog
+            else:
+                self._backend = self._make(self._connection.get())
         return self._backend
+
+    def _wayland(self):
+        return bool(self._flags.get("linux_wayland")) and detect_session(self._connection.env)["type"] == "wayland"
 
 
 class LinuxCapture(_Lazy, Capture):
@@ -117,6 +124,10 @@ class LinuxCapture(_Lazy, Capture):
     def _make(self, server):
         from .x11 import X11Capture
         return X11Capture(server)
+
+    def _make_wayland(self):
+        from .wayland import WaylandCapture
+        return WaylandCapture()
 
     def grab(self, monitor=None):
         return self._real().grab(monitor)
@@ -138,6 +149,10 @@ class LinuxInput(_Lazy, Input):
     def _make(self, server):
         from .x11 import X11Input
         return X11Input(server)
+
+    def _make_wayland(self):
+        from .wayland import WaylandInput
+        return WaylandInput()
 
     def pointer(self, action, x=None, y=None, **options):
         return self._real().pointer(action, x=x, y=y, **options)

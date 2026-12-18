@@ -30,6 +30,7 @@ KINDS = [
     (re.compile(r".*_x64-setup\.exe$", re.I), "windows", "EXE installer", "Windows 10 22H2 or 11, x64"),
     (re.compile(r".*\.msi$", re.I), "windows", "MSI", "Windows 10 22H2 or 11, x64"),
     (re.compile(r".*\.apk$", re.I), "android", "APK", "Android 8.0+"),
+    (re.compile(r"^iris-[0-9][\w.+-]*-linux\.tar\.gz$", re.I), "linux", "tar.gz", "Ubuntu 22.04+, x86_64"),
 ]
 
 

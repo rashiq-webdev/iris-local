@@ -28,6 +28,7 @@ MAX_RADIUS, MAX_SIDE = 2000, 8000
 MAX_EVENTS = 200
 GUIDE_TOOL_NAMES = ("guide_point", "guide_circle", "guide_arrow", "guide_highlight", "guide_clear")
 COMPANION_STATES = ("idle", "listening", "working", "done")
+MIC_STATES = ("off", "listening", "transcribing", "done")  # hold-to-talk (jarvis_core/ptt_wiring.py); "listening" = mic open
 
 # A label must not ask the person to type a secret into whatever the arrow points at.
 _SECRET_ASK = re.compile(
@@ -171,6 +172,7 @@ class Store:
         self._events = []
         self._seq = 0
         self._state = "idle"
+        self._mic = "off"
 
     def publish(self, event, now=None):
         now = time.time() if now is None else now
@@ -194,17 +196,32 @@ class Store:
             self._seq += 1
             return self._seq
 
+    def set_mic(self, value):
+        """The hold-to-talk microphone indicator: off / listening (device open) / transcribing / done. State only."""
+        if value not in MIC_STATES:
+            raise GuideError("mic must be one of " + ", ".join(MIC_STATES))
+        with self._lock:
+            self._mic = value
+            self._seq += 1
+            return self._seq
+
+    def mic_in_use(self):
+        """True only while the microphone is open for a hold-to-talk press (what a privacy indicator should read)."""
+        with self._lock:
+            return self._mic == "listening"
+
     def feed(self, since=0, now=None):
         now = time.time() if now is None else now
         with self._lock:
             live = [e for e in self._events if e["verb"] == "clear" or e["at"] + e["ttl"] > now]
-            return {"cursor": self._seq, "state": self._state, "now": now,
+            return {"cursor": self._seq, "state": self._state, "mic": self._mic, "now": now,
                     "events": [e for e in live if e["seq"] > since]}
 
     def reset(self):
         with self._lock:
             self._events.clear()
             self._state = "idle"
+            self._mic = "off"
             self._seq += 1
 
 

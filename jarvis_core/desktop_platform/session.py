@@ -2,14 +2,15 @@
 
 Wayland is detected so the X11 backends never pretend to work there: XWayland shows only X11 windows (the rest of the
 screen comes back empty), and synthetic input is not delivered to native Wayland windows. The honest answer is the
-portal path (docs/linux/WAYLAND_DESIGN.md), which is not implemented yet."""
+portal path (docs/linux/WAYLAND_DESIGN.md), behind the flag linux_wayland (wayland.py, portal.py)."""
 import os
 
 from .base import NotAvailableHere
 
 WAYLAND_MESSAGE = ("This is a Wayland session. Screen capture and input on Wayland need the xdg-desktop-portal "
                    "ScreenCast / RemoteDesktop permission, which is not implemented yet (docs/linux/WAYLAND_DESIGN.md). "
-                   "Log in with an X11 session (\"Ubuntu on Xorg\") to use Iris's screen and input features.")
+                   "Log in with an X11 session (\"Ubuntu on Xorg\") to use Iris's screen and input features, or turn on the "
+                   "experimental flag linux_wayland to try the portal backends.")
 
 
 def detect_session(env=None):

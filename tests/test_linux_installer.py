@@ -13,7 +13,6 @@ from pathlib import Path
 LINUX = Path(__file__).resolve().parents[1] / "scripts" / "linux"
 INSTALL = LINUX / "install.sh"
 UNINSTALL = LINUX / "uninstall.sh"
-TEMPLATES = LINUX / "templates"
 ON_LINUX = sys.platform.startswith("linux")
 BASH = shutil.which("bash")
 
@@ -25,17 +24,20 @@ def parse_unit(text):
     return parser
 
 
+sys.path.insert(0, str(LINUX))
+import unit_gen  # noqa: E402  (the one function the installer and these tests share)
+
+
 def render(name):
-    text = (TEMPLATES / name).read_text(encoding="utf-8")
-    for key, value in {"@APP@": "/home/u/.local/share/iris-local/app", "@VENV@": "/home/u/.local/share/iris-local/venv",
-                       "@TOOLS@": "/home/u/.local/share/iris-local/tools", "@DATA_ENV@": ""}.items():
-        text = text.replace(key, value)
-    return text
+    base = "/home/u/.local/share/iris-local"
+    if name == "iris-server.service":
+        return unit_gen.server_unit(f"{base}/app", f"{base}/venv", f"{base}/tools", base)
+    return unit_gen.ollama_unit(f"{base}/tools")
 
 
-class UnitTemplates(unittest.TestCase):
+class UnitText(unittest.TestCase):
     def test_server_unit_is_valid_ini_and_local_only(self):
-        text = render("iris-server.service.in")
+        text = render("iris-server.service")
         self.assertNotIn("@", text)
         unit = parse_unit(text)
         self.assertEqual(set(unit.sections()), {"Unit", "Service", "Install"})
@@ -44,7 +46,7 @@ class UnitTemplates(unittest.TestCase):
         self.assertNotIn("0.0.0.0", text)  # the server binds 127.0.0.1 itself (voice_call_server.HOST)
 
     def test_ollama_unit_binds_loopback_on_the_ports_the_code_expects(self):
-        text = render("iris-ollama.service.in")
+        text = render("iris-ollama.service")
         unit = parse_unit(text)
         self.assertIn("Environment=OLLAMA_HOST=127.0.0.1:11436", text)
         self.assertNotIn("0.0.0.0", text)
@@ -96,7 +98,7 @@ class Scripts(unittest.TestCase):
 
     def test_refuses_unsupported_systems(self):
         base = {"HOME": tempfile.gettempdir()}
-        cases = [({"IRIS_TEST_OS": "Darwin", "IRIS_OS_RELEASE": self.release("24.04")}, "Ubuntu (Linux)"),
+        cases = [({"IRIS_TEST_OS": "Darwin", "IRIS_OS_RELEASE": self.release("24.04")}, "for Linux"),
                  ({"IRIS_TEST_ARCH": "aarch64", "IRIS_OS_RELEASE": self.release("24.04")}, "x86_64"),
                  ({"IRIS_OS_RELEASE": self.release("20.04")}, "not supported"),
                  ({"IRIS_OS_RELEASE": self.release("12", "debian")}, "Only Ubuntu")]

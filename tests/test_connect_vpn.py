@@ -1,6 +1,7 @@
 """The private-VPN listener (jarvis_core/connect_vpn.py): default-deny guard, signed device requests, transport-bound
 web sessions, off by default. The security tests here run the real ASGI app behind the real guard."""
 import asyncio
+import contextlib
 import datetime
 import hashlib
 from pathlib import Path
@@ -612,6 +613,165 @@ class SettingsTests(VpnBase):
         self.assertEqual(Path(config.ssl_keyfile).name, f"{DOMAIN}.key")
         self.assertFalse(config.proxy_headers)
         self.assertIsInstance(config.app, connect_vpn.VpnGuard)
+
+    def _flap_listener(self, made):
+        """A stand-in for uvicorn.Server that records each instance and exposes one listening socket like uvicorn does."""
+        class Socket:
+            closed = False
+
+            def fileno(self):
+                return -1 if self.closed else 7
+
+        class Inner:
+            def __init__(self):
+                self.socket = Socket()
+
+            @property
+            def sockets(self):
+                return (self.socket,)
+
+        class Listener:
+            def __init__(self, config):
+                self.started, self.should_exit, self.servers = False, False, [Inner()]
+                made.append(self)
+
+            async def serve(self):
+                self.started = True
+                while not self.should_exit:
+                    await asyncio.sleep(.01)
+
+        return Listener
+
+    def test_a_listener_whose_socket_died_when_the_tunnel_flapped_is_rebuilt(self):
+        make_certificate(self.root / "certs")
+        made = []
+
+        async def scenario():
+            state.save_settings({"connect_vpn_enabled": True, "connect_vpn_domain": DOMAIN,
+                                 "connect_vpn_cert_dir": str(self.root / "certs")})
+            with mock.patch("uvicorn.Server", self._flap_listener(made)), \
+                    mock.patch.object(connect_vpn, "address_up", return_value=True):
+                first = await connect_vpn.apply(self.server.build_app)
+                healthy = await connect_vpn.apply(self.server.build_app)
+                self.assertTrue(first["running"] and healthy["running"])
+                self.assertEqual(len(made), 1)  # a healthy listener is left alone
+                made[0].servers[0].socket.closed = True  # WinError 64 on accept: asyncio closed the socket, the task lives
+                self.assertFalse(made[0].servers[0].socket.fileno() != -1)
+                again = await connect_vpn.apply(self.server.build_app)
+                self.assertTrue(again["running"], again)
+                await connect_vpn.stop()
+
+        with mock.patch.object(connect_vpn.state, "audit") as audit:
+            asyncio.run(scenario())
+        self.assertEqual(len(made), 2)  # a fresh listener took over
+        self.assertTrue(made[0].should_exit)  # and the dead one was shut down
+        self.assertIn("restarting", [call.args[1] for call in audit.call_args_list if call.args[0] == "connect_vpn"])
+
+    def test_a_listener_is_rebuilt_when_its_address_disappears_and_waits_for_it_to_return(self):
+        make_certificate(self.root / "certs")
+        made = []
+
+        async def scenario():
+            state.save_settings({"connect_vpn_enabled": True, "connect_vpn_domain": DOMAIN,
+                                 "connect_vpn_cert_dir": str(self.root / "certs")})
+            with mock.patch("uvicorn.Server", self._flap_listener(made)):
+                with mock.patch.object(connect_vpn, "address_up", return_value=True):
+                    self.assertTrue((await connect_vpn.apply(self.server.build_app))["running"])
+                with mock.patch.object(connect_vpn, "address_up", return_value=False):  # the tunnel is down
+                    down = await connect_vpn.apply(self.server.build_app)
+                    self.assertFalse(down["running"])
+                    self.assertIn("is the VPN up", down["error"])
+                with mock.patch.object(connect_vpn, "address_up", return_value=True):  # and comes back
+                    back = await connect_vpn.apply(self.server.build_app)
+                    self.assertTrue(back["running"], back)
+                await connect_vpn.stop()
+
+        asyncio.run(scenario())
+        self.assertEqual(len(made), 2)
+
+    @unittest.skipUnless(sys.platform == "win32", "the accept failure is how the Windows proactor loop reacts")
+    def test_a_real_uvicorn_listener_whose_socket_is_closed_is_seen_as_dead_and_rebuilt(self):
+        """The fakes above prove the logic; this proves it against real sockets: a plain-HTTP uvicorn listener on loopback
+        whose listening socket is closed underneath it (what asyncio does after WinError 64 on accept)."""
+        import socket
+        import uvicorn
+
+        async def app(scope, receive, send):
+            if scope["type"] == "http":
+                await send({"type": "http.response.start", "status": 200, "headers": []})
+                await send({"type": "http.response.body", "body": b"ok"})
+
+        def free_port():
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                return probe.getsockname()[1]
+
+        async def scenario():
+            server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=free_port(), log_level="critical",
+                                                   lifespan="off", log_config=None))
+            server.capture_signals = contextlib.nullcontext
+            task = asyncio.create_task(server.serve())
+            try:
+                for _ in range(100):
+                    if server.started:
+                        break
+                    await asyncio.sleep(.05)
+                self.assertTrue(server.started)
+                self.assertTrue(connect_vpn.listener_alive(server))
+                for item in server.servers:  # what the proactor loop does after "Accept failed on a socket"
+                    for sock in item.sockets:
+                        sock._sock.close()
+                self.assertFalse(connect_vpn.listener_alive(server))
+            finally:
+                server.should_exit = True
+                try:
+                    await asyncio.wait_for(task, 5)
+                except (asyncio.TimeoutError, Exception):  # noqa: BLE001
+                    task.cancel()
+
+        asyncio.run(scenario())
+
+    def test_the_status_counts_rebuilds_and_says_why(self):
+        make_certificate(self.root / "certs")
+        made = []
+        connect_vpn._state.update(restarts=0, last_restart="")
+
+        async def scenario():
+            state.save_settings({"connect_vpn_enabled": True, "connect_vpn_domain": DOMAIN,
+                                 "connect_vpn_cert_dir": str(self.root / "certs")})
+            with mock.patch("uvicorn.Server", self._flap_listener(made)), \
+                    mock.patch.object(connect_vpn, "address_up", return_value=True):
+                await connect_vpn.apply(self.server.build_app)
+                self.assertEqual(connect_vpn.status()["restarts"], 0)
+                made[0].servers[0].socket.closed = True
+                await connect_vpn.apply(self.server.build_app)
+                info = connect_vpn.status()
+                await connect_vpn.stop()
+            return info
+
+        info = asyncio.run(scenario())
+        self.assertEqual(info["restarts"], 1)
+        self.assertIn("listening socket closed", info["last_restart"])
+
+    def test_listener_alive_reads_the_sockets(self):
+        class Sock:
+            def __init__(self, fd):
+                self.fd = fd
+
+            def fileno(self):
+                return self.fd
+
+        def server(*groups):
+            return mock.Mock(servers=[mock.Mock(sockets=group) for group in groups])
+
+        self.assertTrue(connect_vpn.listener_alive(server((Sock(5),))))
+        self.assertFalse(connect_vpn.listener_alive(server((Sock(-1),))))
+        self.assertFalse(connect_vpn.listener_alive(server(())))  # asyncio's Server.sockets is empty once closed
+        self.assertFalse(connect_vpn.listener_alive(server((Sock(5),), (Sock(-1),))))
+        self.assertTrue(connect_vpn.listener_alive(object()))  # nothing to look at: not a reason to restart
+        broken = mock.Mock(servers=[mock.Mock()])
+        type(broken.servers[0]).sockets = mock.PropertyMock(side_effect=OSError("gone"))
+        self.assertFalse(connect_vpn.listener_alive(broken))
 
     def test_the_status_never_reads_the_private_key(self):
         make_certificate(self.root / "certs")

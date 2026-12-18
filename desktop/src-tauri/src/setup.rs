@@ -55,8 +55,36 @@ use crate::data_folder;
 
 #[cfg(windows)]
 fn installer(app: &AppHandle) -> Option<PathBuf> {
-    let script = app.path().resource_dir().ok()?.join("payload").join("scripts").join("install.ps1");
+    let script = plain_path(app.path().resource_dir().ok()?).join("payload").join("scripts").join("install.ps1");
     script.is_file().then_some(script)
+}
+
+/// Tauri returns resource folders in the verbatim form `\\?\C:\...`. Windows PowerShell 5.1's Join-Path fails on that
+/// form ("the value of argument drive is null"), so the installer is always started from the plain `C:\...` path.
+/// A verbatim UNC path (`\\?\UNC\server\share`) is turned into `\\server\share`.
+#[cfg(any(windows, test))]
+fn plain_path(path: PathBuf) -> PathBuf {
+    let text = path.to_string_lossy();
+    if let Some(rest) = text.strip_prefix(r"\\?\UNC\") {
+        return PathBuf::from(format!(r"\\{rest}"));
+    }
+    match text.strip_prefix(r"\\?\") {
+        Some(rest) => PathBuf::from(rest),
+        None => path,
+    }
+}
+
+#[cfg(test)]
+mod plain_path_tests {
+    use super::plain_path;
+    use std::path::PathBuf;
+
+    #[test]
+    fn verbatim_prefix_is_removed() {
+        assert_eq!(plain_path(PathBuf::from(r"\\?\C:\Program Files\Iris")), PathBuf::from(r"C:\Program Files\Iris"));
+        assert_eq!(plain_path(PathBuf::from(r"\\?\UNC\srv\share\Iris")), PathBuf::from(r"\\srv\share\Iris"));
+        assert_eq!(plain_path(PathBuf::from(r"C:\Iris")), PathBuf::from(r"C:\Iris"));
+    }
 }
 
 /// Linux: the app does not ship the server; `install.sh` (docs/linux) sets it up, so the app has no installer to run.

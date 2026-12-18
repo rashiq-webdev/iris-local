@@ -15,7 +15,9 @@ from jarvis_core import state, storage, tasks  # noqa: E402
 
 class EngineTests(unittest.TestCase):
     def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
+        # Engine.shutdown does not wait for its worker threads, so on Windows one may still hold the sqlite file when
+        # this folder is removed: a leftover temp file is fine, a failed test is not.
+        self.temp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(self.temp.cleanup)
         root = Path(self.temp.name)
         for patch in (mock.patch.object(state, "ROOT", root), mock.patch.object(state, "SETTINGS", root / "s.json"),

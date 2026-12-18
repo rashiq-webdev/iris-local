@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Remove the Iris server installed by install.sh: stops and disables the systemd user units, removes the units, the
+# Remove the Iris server installed by install.sh: stops and disables the systemd user units, removes the units, the autostart entry, the
 # app, the Python environment and the tools. Your data (chats, settings, pairing records) is KEPT unless you say yes
 # (or pass --purge-data). Secrets in the Secret Service (GNOME Keyring) are never touched here.
 #   uninstall.sh [--dry-run] [--yes] [--purge-data]
@@ -49,6 +49,12 @@ for unit in iris-server.service iris-ollama.service; do
   run rm -f "$UNIT_DIR/$unit"
 done
 [ "$SYSTEMD" = 1 ] && run systemctl --user daemon-reload
+
+say "Removing the autostart entry (Start with my computer)"
+AUTOSTART_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/autostart"
+for name in iris-desktop.desktop Iris.desktop jarvis-desktop.desktop; do
+  run rm -f "$AUTOSTART_DIR/$name"
+done
 
 say "Removing the program files"
 for part in app app.new app.old app.prev app.swap updates venv tools install.json; do

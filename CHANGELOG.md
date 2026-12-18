@@ -2,6 +2,32 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — Linux tarball (2026-12-18)
+
+- `scripts/linux/make_tarball.py` builds a reproducible `iris-<version>-linux.tar.gz` plus `SHA256SUMS` from committed files. Tests in `tests/test_linux_tarball.py`. Nothing is published yet: the website keeps saying "no download yet" until a release asset exists.
+
+## Unreleased — CI (2026-12-17)
+
+- **Removed:** the four GitHub Actions workflows (`.github/workflows/*`) and `tests/test_release_workflow.py`. They never ran (billing lock). AppVeyor is the only CI. A signed release build has to be re-created on AppVeyor before any release.
+
+## Unreleased — round three: review fixes, hold-to-talk wiring, pill, Wayland, Linux packaging (2026-12-17)
+
+Six more lanes merged. Everything new is behind a flag and off by default; unit-tested (Linux parts also in WSL), nothing
+verified on a real keyboard, microphone, compositor or Linux desktop.
+
+- **Security fixes (found by an adversarial review, each with a regression test):** Background mode and the Drive-consent
+  fallback now refuse the pointer-click tools (`pointer_click`, `screen_point_click`); `pointer_click` only clicks in the
+  window you approved; the MCP server respects the stored dry-run setting; update downloads re-check every redirect against
+  the allow-list.
+- **Added (experimental, off):** hold-to-talk wiring (`ptt`: microphone opens only while the chord is held, local
+  speech-to-text, voice-channel submit, mic-state feed); confirmation pill (`confirm_pill`: non-modal Now/Cancel countdown for
+  approvals typed in the desktop app); Wayland capture and input through xdg-desktop-portal (`linux_wayland`).
+- **Linux:** tray and opt-in autostart, a hardened systemd user unit generated from one tested function, `.deb`/AppImage
+  build script (never signs or publishes), distro detection with per-family install commands (printed, never run; non-Ubuntu
+  needs `--allow-untested`).
+- **Fixed:** a dry run whose model answer was blank now reports the recorded steps; scroll and shortcut summaries name the
+  window instead of its number.
+
 ## Unreleased — round two: Linux backends, act modes, screen stream (2026-12-16)
 
 Eight more lanes merged. Everything is behind a flag and off by default; unit-tested (Linux X11 also under Xvfb in WSL), nothing

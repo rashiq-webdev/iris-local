@@ -41,6 +41,12 @@ ALLOWLIST = READ_TOOLS + ACTION_TOOLS
 NEEDS_APPROVAL = "needs approval on the PC: an MCP client cannot approve this action"
 
 
+def dry_flag(dry):
+    """The Broker's dry_run argument: True to force a plan, else None (never an explicit False, which would override the
+    stored dry_run setting)."""
+    return True if dry else None
+
+
 class McpDisabled(RuntimeError):
     pass
 
@@ -147,7 +153,7 @@ class McpServer:
             dry = name in ACTION_TOOLS and not live
             token = state.start_request(CHANNEL)
             try:
-                broker = Broker(list(self.tools.values()), CHANNEL, cancel=token, dry_run=dry)
+                broker = Broker(list(self.tools.values()), CHANNEL, cancel=token, dry_run=dry_flag(dry))
                 with self._lock:
                     broker.tainted, broker.seen_urls = set(self.tainted), set(self.seen_urls)
                 from .tooling import to_openjarvis

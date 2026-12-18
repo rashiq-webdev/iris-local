@@ -29,6 +29,18 @@ def release(**changes):
 
 
 class ReleaseMetadataTests(unittest.TestCase):
+    def test_linux_tarball_is_listed_but_other_tarballs_are_not(self):
+        name = "iris-2.0.0-linux.tar.gz"
+        extra = [{"name": name, "size": 12_000_000, "digest": f"sha256:{'d' * 64}",
+                  "browser_download_url": f"https://github.com/{REPO}/releases/download/v2.0.0-beta.1/{name}"},
+                 {"name": "source.tar.gz", "size": 5, "digest": f"sha256:{'e' * 64}",
+                  "browser_download_url": f"https://github.com/{REPO}/releases/download/v2.0.0-beta.1/source.tar.gz"}]
+        base = release()
+        item = rm.entry(release(assets=base["assets"] + extra), REPO, "beta", fetch=lambda url: self.fail("no download"))
+        linux = [a for a in item["assets"] if a["platform"] == "linux"]
+        self.assertEqual([(a["name"], a["kind"], a["sha256"]) for a in linux], [(name, "tar.gz", "d" * 64)])
+        self.assertNotIn("source.tar.gz", [a["name"] for a in item["assets"]])
+
     def test_only_attached_installers_with_githubs_checksums(self):
         item = rm.entry(release(), REPO, "beta", fetch=lambda url: self.fail("no download needed"))
         self.assertEqual((item["version"], item["date"], item["channel"]), ("2.0.0-beta.1", "2026-12-01", "beta"))

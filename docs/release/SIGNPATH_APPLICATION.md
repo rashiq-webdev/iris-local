@@ -1,5 +1,7 @@
 # SignPath Foundation application: IRIS Local (DRAFT, NOT SUBMITTED)
 
+> **Note (2026-12-17):** the GitHub Actions workflows were removed. AppVeyor (`appveyor.yml`) is the only CI. The release workflow `release-windows.yml` and the tests workflow named below were removed; the claims about them describe the old plan, not the current repository.
+
 Prepared 2026-12-07. Nothing has been submitted. Every line marked **[UNVERIFIED]** is a claim this lane could not
 check; **[OWNER]** is something only the owner can supply or confirm. Fields below match what SignPath asks for on
 https://signpath.org/apply (the form itself was not opened; field names are therefore approximate).

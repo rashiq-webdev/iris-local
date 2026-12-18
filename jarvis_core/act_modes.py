@@ -37,7 +37,7 @@ TEXT = {
 # Tools that move the real pointer or send real keys. screen_act, click_element and type_text have a UI Automation
 # pattern path in Background mode; the others have none, so Background refuses them in the broker.
 PATTERN_FIRST = ("screen_act", "click_element", "type_text")
-REAL_INPUT_ONLY = ("press_shortcut", "scroll_window")
+REAL_INPUT_ONLY = ("press_shortcut", "scroll_window", "pointer_click", "screen_point_click")
 NEEDS_DRIVE_TEXT = "needs Drive mode (it would move the real mouse or take focus): switch the acting mode to Drive in Settings"
 
 

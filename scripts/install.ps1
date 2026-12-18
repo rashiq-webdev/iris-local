@@ -70,6 +70,8 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
 if ((Test-Path -LiteralPath $venv) -and -not (Test-Path -LiteralPath $marker) -and -not (Test-Path -LiteralPath $started)) {
     throw "$Root already holds an Iris setup that this installer didn't make. Nothing was changed."
 }
+# A caller may hand over a verbatim path (\\?\C:\...), which Windows PowerShell 5.1's Join-Path rejects.
+if ($Source -like '\\[?]\UNC\*') { $Source = '\\' + $Source.Substring(8) } elseif ($Source -like '\\[?]\*') { $Source = $Source.Substring(4) }
 $payload = Join-Path $Source 'voice_call_server.py'
 if (-not (Test-Path -LiteralPath $payload)) { throw "$Source isn't an Iris payload (no voice_call_server.py)." }
 if (Test-Path -LiteralPath (Join-Path $Source 'unlock_agent.py')) { throw "$Source isn't a release payload (stage it first)." }

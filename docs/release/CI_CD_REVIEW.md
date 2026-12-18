@@ -1,5 +1,7 @@
 # CI/CD review (2026-12-12)
 
+> **Note (2026-12-17):** the GitHub Actions workflows were removed. AppVeyor (`appveyor.yml`) is the only CI. This review describes the workflows as they were; it is kept as history.
+
 Read-only review of `.github/workflows/` plus one edit (the Android job below). Nothing was pushed, so none of this has run on GitHub from this branch.
 
 ## What runs today

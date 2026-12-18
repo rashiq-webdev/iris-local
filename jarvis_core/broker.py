@@ -165,6 +165,7 @@ class Broker:
         except (ValueError, OSError, LookupError) as error:
             return False, str(error)
         risk = assessment.risk
+        must_ask = False  # the Broker itself raised this to an approval: always the modal box, never a pill
         from . import act_modes
 
         live, self.act_note = self._resolve_act()  # tighten live; never loosen a request that already started
@@ -177,6 +178,7 @@ class Broker:
 
         why = taint.needs_approval(name, args, self.request_text, self.tainted, self.seen_urls)
         if why:  # data could leave the PC because of something Jarvis read: ask, whatever the tool's tier
+            must_ask = True
             if risk in ("read", "routine"):
                 risk = "consequential"
             assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: " + why, None)
@@ -185,6 +187,7 @@ class Broker:
                 return False, _UnattendedTaintDenial(
                     f"blocked: {why} (untrusted content can't send data out unattended)")
         if self.always_confirm:  # whatever the tier; a standing grant does not stand in for this call-by-call tap
+            must_ask = True
             if risk in ("read", "routine"):
                 risk = "consequential"
             assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: this model has "
@@ -196,6 +199,7 @@ class Broker:
 
             signal = decision.risk_signal(name, args, assessment.summary)
             if signal is not None and signal >= decision.HIGH_RISK:
+                must_ask = True
                 risk = "consequential"
                 assessment = type(assessment)(risk, assessment.summary + "\n\nAsked because: the risk check rated "
                                               "this action high", None)
@@ -218,13 +222,29 @@ class Broker:
             return verdict == "allow", why
         if state.paused():
             return False, f"{ASSISTANT_NAME} is paused by emergency stop"
-        if not self.confirmer(assessment.summary):
+        if not self._confirmed(assessment.summary, risk, must_ask):
             return False, "you declined the confirmation"
         if state.paused():
             return False, f"{ASSISTANT_NAME} is paused by emergency stop"
         if state.turn_cancelled():
             return False, "you stopped this request"
         return True, "confirmed by you"
+
+    def _confirmed(self, summary, risk, must_ask):
+        """The owner's answer. With the setting `confirm_pill` on and the request typed in the desktop app on this PC, a
+        routine or consequential approval is a non-modal pill (jarvis_core/confirm_pill.py); anything else, and any
+        case where no pill window is watching, uses this broker's own confirmer exactly as before."""
+        if not self._fully_specified:
+            try:
+                from . import confirm_pill
+
+                if confirm_pill.eligible(self.channel, risk, must_ask=must_ask, token=self.cancel or state.current_request()):
+                    answer = confirm_pill.ask(summary, risk)
+                    if answer is not None:
+                        return answer
+            except Exception:  # noqa: BLE001 - a broken pill never replaces the modal question
+                pass
+        return self.confirmer(summary)
 
     def _plan(self, name, args, risk, summary, asks):
         with self._lock:

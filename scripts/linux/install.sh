@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Install the Iris server on Ubuntu for the current user (phase 2 of Linux support). No root, no sudo: when an apt
-# package is missing this prints the exact command for you to run and stops.
+# Install the Iris server on Linux for the current user. Ubuntu 22.04/24.04/26.04 x86_64 (glibc) is the target; other
+# glibc x86_64 distributions (Debian, Fedora, Arch, openSUSE and their derivatives) are untested and only proceed with
+# --allow-untested. No root, no sudo: when a package is missing this prints the exact command for your distribution
+# (apt, dnf, pacman or zypper) for you to run, and never runs it. See docs/linux/DISTRO_SUPPORT.md.
 #
 #   scripts/linux/install.sh [--dry-run] [--yes] [--with-cloud] [--install-ollama] [--source DIR|FILE.tar.gz]
-#                            [--no-systemd] [--no-start]
+#                            [--no-systemd] [--no-start] [--with-autostart [--autostart-exec PATH]] [--allow-untested]
 #   scripts/linux/install.sh --update (--source FILE.tar.gz | --manifest URL)   update, keeping the old app for rollback
 #   scripts/linux/install.sh --rollback                                          go back to the kept previous app
 #
@@ -21,7 +23,7 @@ OLLAMA_VERSION="${IRIS_OLLAMA_VERSION:-v0.40.22}"
 SERVER_PORT=8765
 OLLAMA_PORT=11436
 
-DRY=0; YES=0; WITH_CLOUD=0; INSTALL_OLLAMA=0; NO_SYSTEMD=0; NO_START=0; SOURCE=""; UPDATE=0; ROLLBACK=0; MANIFEST=""
+ALLOW_UNTESTED=0; DRY=0; YES=0; WITH_CLOUD=0; INSTALL_OLLAMA=0; NO_SYSTEMD=0; NO_START=0; WITH_AUTOSTART=0; AUTOSTART_EXEC="/usr/bin/iris-desktop"; SOURCE=""; UPDATE=0; ROLLBACK=0; MANIFEST=""
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TMP=""
 
@@ -44,8 +46,11 @@ Usage: install.sh [options]
   --source PATH      install from this source folder or release tarball (default: the checkout this script is in)
   --no-systemd       write the unit files but do not enable or start anything
   --no-start         enable the service but do not start it now
+  --with-autostart   also make the desktop app start in the tray at sign-in (opt-in; off by default; undo: autostart.sh disable)
+  --autostart-exec P with --with-autostart: the desktop app to start (default /usr/bin/iris-desktop, from the .deb)
+  --allow-untested   go on even though this distribution or Ubuntu release was never tested (never for musl, non-x86_64, NixOS)
   -h, --help         this text
-Environment: IRIS_DATA_DIR, XDG_DATA_HOME, XDG_CONFIG_HOME, IRIS_UV_VERSION, IRIS_OLLAMA_VERSION
+Environment: IRIS_DATA_DIR, IRIS_TEST_OS/ARCH/LIBC and IRIS_OS_RELEASE (tests), XDG_DATA_HOME, XDG_CONFIG_HOME, IRIS_UV_VERSION, IRIS_OLLAMA_VERSION
 USAGE
 }
 
@@ -57,6 +62,9 @@ while [ $# -gt 0 ]; do
     --install-ollama) INSTALL_OLLAMA=1 ;;
     --no-systemd) NO_SYSTEMD=1 ;;
     --no-start) NO_START=1 ;;
+    --with-autostart) WITH_AUTOSTART=1 ;;
+    --autostart-exec) [ $# -ge 2 ] || die "--autostart-exec needs a path"; AUTOSTART_EXEC="$2"; WITH_AUTOSTART=1; shift ;;
+    --allow-untested) ALLOW_UNTESTED=1 ;;
     --update) UPDATE=1 ;;
     --rollback) ROLLBACK=1 ;;
     --manifest) [ $# -ge 2 ] || die "--manifest needs a URL"; MANIFEST="$2"; shift ;;
@@ -73,20 +81,69 @@ run() {
 }
 
 # ---- 1. this machine ----------------------------------------------------------------------------------------------
+# Family names match jarvis_core/linux_distro.py (tests/test_linux_distro.py checks that they agree).
+distro_family() { # ID ID_LIKE... -> debian | fedora | arch | suse | unknown
+  local tok
+  for tok in "$@"; do
+    case "$tok" in
+      debian|ubuntu) echo debian; return ;;
+      fedora|rhel|centos) echo fedora; return ;;
+      arch) echo arch; return ;;
+      suse|opensuse|opensuse-leap|opensuse-tumbleweed|sles) echo suse; return ;;
+    esac
+  done
+  echo unknown
+}
+
+detect_libc() { # glibc | musl
+  if [ -n "${IRIS_TEST_LIBC:-}" ]; then echo "$IRIS_TEST_LIBC"; return; fi
+  if ls /lib/ld-musl-*.so.1 /usr/lib/ld-musl-*.so.1 >/dev/null 2>&1; then echo musl; return; fi
+  if command -v ldd >/dev/null 2>&1 && ldd --version 2>&1 | grep -qi musl; then echo musl; return; fi
+  echo glibc
+}
+
+# the install command for the packages this script itself needs: the names are the same on every family
+pkg_command() { # packages...
+  case "$FAMILY" in
+    debian) echo "sudo apt install $*" ;;
+    fedora) echo "sudo dnf install $*" ;;
+    arch) echo "sudo pacman -S --needed $*" ;;
+    suse) echo "sudo zypper install $*" ;;
+    *) echo "" ;;
+  esac
+}
+
 check_platform() {
   say "Checking this machine"
-  [ "${IRIS_TEST_OS:-$(uname -s)}" = "Linux" ] || die "This installer is for Ubuntu (Linux). On Windows use scripts/install.ps1."
-  [ "${IRIS_TEST_ARCH:-$(uname -m)}" = "x86_64" ] || die "Only x86_64 (amd64) is supported for now (found $(uname -m))."
+  [ "${IRIS_TEST_OS:-$(uname -s)}" = "Linux" ] || die "This installer is for Linux. On Windows use scripts/install.ps1."
+  local arch="${IRIS_TEST_ARCH:-$(uname -m)}"
+  [ "$arch" = "x86_64" ] || die "Only x86_64 (amd64) Linux is supported (found $arch). aarch64/arm64 is not supported yet: the uv and Ollama downloads and several Python wheels are chosen for x86_64."
+  [ "$(detect_libc)" = "glibc" ] || die "This system uses musl libc (Alpine and similar). Iris needs glibc (x86_64, e.g. Ubuntu): not supported."
   local release="${IRIS_OS_RELEASE:-/etc/os-release}"
-  [ -r "$release" ] || die "Cannot read $release: is this Ubuntu?"
-  local id version
+  [ -r "$release" ] || die "Cannot read $release: which Linux is this?"
+  local id version like
   id="$(. "$release"; printf '%s' "${ID:-}")"
   version="$(. "$release"; printf '%s' "${VERSION_ID:-}")"
-  [ "$id" = "ubuntu" ] || die "Only Ubuntu is supported (found '${id:-unknown}')."
-  case "$version" in
-    22.04|24.04|26.04) note "Ubuntu $version, x86_64: ok" ;;
-    *) die "Ubuntu $version is not supported. Supported: 22.04, 24.04, 26.04." ;;
-  esac
+  like="$(. "$release"; printf '%s' "${ID_LIKE:-}")"
+  # shellcheck disable=SC2086
+  FAMILY="$(distro_family "$id" $like)"
+  if [ "${IRIS_TEST_WSL:-}" = 1 ] || { [ -z "${IRIS_TEST_WSL:-}" ] && grep -qiE 'microsoft|wsl' /proc/version 2>/dev/null; }; then
+    note "WSL detected: fine for the server; no microphone, no desktop session, and systemd only if enabled."
+  fi
+  if [ "$id" = "ubuntu" ]; then
+    case "$version" in
+      22.04|24.04|26.04) note "Ubuntu $version, x86_64: ok (tested target)" ;;
+      *) [ "$ALLOW_UNTESTED" = 1 ] || die "Ubuntu $version is not supported. Supported: 22.04, 24.04, 26.04 (or add --allow-untested at your own risk)."
+         note "Ubuntu $version: untested, going on because of --allow-untested" ;;
+    esac
+  elif [ "$id" = "nixos" ]; then
+    die "NixOS installs software declaratively; this script cannot print a working package command for it. Not supported."
+  elif [ "$FAMILY" = "unknown" ]; then
+    die "Unknown distribution '${id:-unknown}': only the Debian, Fedora, Arch and openSUSE families are known (Ubuntu is the tested one)."
+  else
+    [ "$ALLOW_UNTESTED" = 1 ] || die "Only Ubuntu is tested; '${id}' ${version} is in the $FAMILY family and has not been tried. To go on at your own risk: add --allow-untested (package names for it are partly from memory, see docs/linux/DISTRO_SUPPORT.md)."
+    note "${id} ${version} ($FAMILY family, x86_64): UNTESTED, going on because of --allow-untested"
+  fi
   [ "$(id -u)" -ne 0 ] || die "Do not run this as root: it installs for one user. Run it as your own account."
   [ -n "${HOME:-}" ] && [ -d "$HOME" ] || die "HOME is not set to a folder."
 }
@@ -112,10 +169,23 @@ need_commands() {
   for c in "${missing[@]}"; do
     case "$c" in sha256sum) pkgs+=(coreutils) ;; *) pkgs+=("$c") ;; esac
   done
-  printf 'Missing: %s\nThis script never uses sudo. Run this yourself, then start the installer again:\n\n    sudo apt install %s\n\n' \
-    "${missing[*]}" "${pkgs[*]}" >&2
+  printf 'Missing: %s\nThis script never uses sudo. Run this yourself, then start the installer again:\n\n    %s\n\n' \
+    "${missing[*]}" "$(pkg_command "${pkgs[@]}")" >&2
   if [ "$DRY" = 1 ]; then note "(dry run: would stop here)"; return 0; fi
   exit 1
+}
+
+# Optional tools (clipboard, volume, media keys, ffmpeg, espeak): the module prints one command, this never runs it.
+suggest_optional() {
+  local py="" c cmd
+  for c in python3.11 python3 python; do command -v "$c" >/dev/null 2>&1 && { py="$c"; break; }; done
+  local mod="$HERE/../../jarvis_core/linux_distro.py"
+  [ -n "$py" ] && [ -f "$mod" ] || return 0
+  cmd="$("$py" "$mod" --os-release "${IRIS_OS_RELEASE:-/etc/os-release}" missing 2>/dev/null)" || return 0
+  [ -n "$cmd" ] || return 0
+  say "Optional tools not found (features that need them stay off; Iris works without)"
+  note "to add them, run yourself:  $cmd"
+  note "names for non-Ubuntu families are partly from memory: see docs/linux/DISTRO_SUPPORT.md"
 }
 
 # ---- 4. the source ------------------------------------------------------------------------------------------------
@@ -195,8 +265,15 @@ ensure_uv() {
   rm -rf "$TOOLS/uv" && mv "$TOOLS/uv.new" "$TOOLS/uv"
 }
 
+note_pythons() { # Iris pins Python 3.11 (pyproject.toml): other system versions are only reported
+  local v others=""
+  for v in 3.13 3.12 3.10; do command -v "python$v" >/dev/null 2>&1 && others="$others $v"; done
+  [ -z "$others" ] || note "found system python$others, but Iris needs exactly 3.11: not used"
+}
+
 create_venv() {
   say "Python 3.11 environment"
+  note_pythons
   if [ -x "$VENV/bin/python" ] && "$VENV/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 11))' 2>/dev/null; then
     note "reusing $VENV"; return 0
   fi
@@ -206,7 +283,7 @@ create_venv() {
     run python3.11 -m venv "$VENV"
   else
     if command -v python3.11 >/dev/null 2>&1; then
-      note "python3.11 is installed without venv/ensurepip; using a managed Python 3.11 instead (or: sudo apt install python3.11-venv)"
+      note "python3.11 is installed without venv/ensurepip; using a managed Python 3.11 instead$([ "$FAMILY" = debian ] && echo " (or: sudo apt install python3.11-venv)")"
     else
       note "no python3.11 on this system: installing a managed Python 3.11 with uv (into $TOOLS/python)"
     fi
@@ -319,30 +396,31 @@ install_ollama() {
 }
 
 # ---- 9. systemd user units ----------------------------------------------------------------------------------------
-render() { # template-file -> stdout
-  local line data_env=""
-  [ -n "${IRIS_DATA_DIR:-}" ] && data_env="Environment=\"IRIS_DATA_DIR=$DATA\""
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line//@APP@/"$APP"}"
-    line="${line//@VENV@/"$VENV"}"
-    line="${line//@TOOLS@/"$TOOLS"}"
-    line="${line//@DATA_ENV@/"$data_env"}"
-    printf '%s\n' "$line"
-  done < "$1"
-}
-
+# The unit text comes from unit_gen.py (one tested function), not from templates here.
 write_units() {
   say "systemd user units in $UNIT_DIR"
-  local tpl="$SRC_DIR/scripts/linux/templates"
-  [ "$DRY" = 1 ] && tpl="$HERE/templates"
+  local gen="$SRC_DIR/scripts/linux/unit_gen.py"
+  [ -f "$gen" ] || gen="$HERE/unit_gen.py"
+  local data_env=()
+  [ -n "${IRIS_DATA_DIR:-}" ] && data_env=(--data-env)
   run mkdir -p "$UNIT_DIR"
   if [ "$DRY" = 1 ]; then
     note "[dry-run] write $UNIT_DIR/iris-server.service (ExecStart: $VENV/bin/python $APP/scripts/linux/iris_server.py, binds 127.0.0.1:$SERVER_PORT)"
+    note "[dry-run]   hardened: NoNewPrivileges, PrivateTmp, ProtectSystem=strict, ReadWritePaths=$DATA"
     [ "$INSTALL_OLLAMA" = 1 ] && note "[dry-run] write $UNIT_DIR/iris-ollama.service (ollama serve on 127.0.0.1:$OLLAMA_PORT)"
     return 0
   fi
-  render "$tpl/iris-server.service.in" > "$UNIT_DIR/iris-server.service"
-  if [ "$INSTALL_OLLAMA" = 1 ]; then render "$tpl/iris-ollama.service.in" > "$UNIT_DIR/iris-ollama.service"; fi
+  "$VENV/bin/python" "$gen" server --app "$APP" --venv "$VENV" --tools "$TOOLS" --data "$DATA" "${data_env[@]}" > "$UNIT_DIR/iris-server.service"
+  if [ "$INSTALL_OLLAMA" = 1 ]; then "$VENV/bin/python" "$gen" ollama --tools "$TOOLS" > "$UNIT_DIR/iris-ollama.service"; fi
+}
+
+# Opt-in only (--with-autostart): never switched on by default, never on --update.
+setup_autostart() {
+  [ "$WITH_AUTOSTART" = 1 ] || return 0
+  say "Start with my computer (the desktop app, in the tray)"
+  local script="$HERE/autostart.sh"
+  if [ "$DRY" = 1 ]; then note "[dry-run] $script enable --exec ${AUTOSTART_EXEC} (writes ${XDG_CONFIG_HOME:-$HOME/.config}/autostart/iris-desktop.desktop)"; return 0; fi
+  "$script" enable --exec "$AUTOSTART_EXEC" || note "autostart not set up (install the desktop app first, or pass --autostart-exec PATH)"
 }
 
 systemd_usable() {
@@ -408,6 +486,7 @@ summary() {
   note "Logs:      journalctl --user -u iris-server -f"
   note "Start without systemd:  $VENV/bin/python $APP/scripts/linux/iris_server.py"
   note "Start at boot, before you log in (optional):  loginctl enable-linger \"$USER\""
+  note "Start the desktop app at sign-in (optional): $APP/scripts/linux/autostart.sh enable"
   note "Uninstall: $APP/scripts/linux/uninstall.sh"
   note "No secret store? API keys need GNOME Keyring or another Secret Service; see docs/linux/LINUX_SUPPORT.md."
 }
@@ -422,6 +501,7 @@ if [ "$UPDATE" = 1 ]; then
   elif [ -z "$SOURCE" ]; then die "--update needs --source FILE.tar.gz or --manifest URL (nothing is fetched by itself)."; fi
 elif [ -n "$MANIFEST" ]; then die "--manifest only goes with --update."; fi
 need_commands
+suggest_optional
 resolve_source
 show_plan
 if [ "$DRY" != 1 ]; then
@@ -435,6 +515,7 @@ copy_app
 install_packages
 install_ollama
 write_units
+setup_autostart
 record_install
 enable_units
 wait_for_health

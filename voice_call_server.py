@@ -599,6 +599,35 @@ def transcribe(pcm, language):
     return speech.transcribe(audio, language)
 
 
+def transcribe_for_ptt(pcm):
+    """Hold-to-talk speech-to-text: the same local engine as voice requests. (text, language)."""
+    return transcribe(pcm, "auto")
+
+
+def submit_ptt_request(text, language):
+    """A hold-to-talk transcript becomes one request on the voice channel (voice cannot approve consequential
+    actions, jarvis_core/permissions.py). Not spoken back; the reply shows in the HUD like any other. Never logs the text."""
+    if not _turn_lock.acquire(blocking=False):
+        state.audit("ptt", "dropped", {"reason": "busy"})
+        return
+    try:
+        info = {}
+        with _live_lock:
+            LIVE.update(busy=True, request=text)
+        try:
+            reply, trace, _ = assistant.run_request(text, assistant.MODELS[0], "voice", language="ta" if language == "ta" else "en",
+                                                    info=info, spoken=True)
+            with _live_lock:
+                LIVE["last_reply"], LIVE["last_brain"] = (reply or "")[:500], info
+        finally:
+            with _live_lock:
+                LIVE.update(busy=False, request="")
+    except Exception as error:  # noqa: BLE001
+        state.audit("ptt", "request_failed", {"error": str(error)[:200]})
+    finally:
+        _turn_lock.release()
+
+
 def speak_wav(text, language):
     from jarvis_core import speech
 
@@ -1179,7 +1208,17 @@ def main():
         try:  # Esc twice / touching the keyboard or mouse stops what Iris is doing on the screen (input_watch.py)
             from jarvis_core import input_watch
 
-            input_watch.start()
+            ptt_runtime = None
+            try:  # hold-to-talk (flag `ptt`, off by default): shares the guard's keyboard hook; never blocks start-up
+                from jarvis_core import ptt_wiring
+
+                ptt_runtime = ptt_wiring.start(
+                    state.load_settings(), stt=transcribe_for_ptt, submit=submit_ptt_request,
+                    busy=lambda: state.active_requests() > 0 or _turn_lock.locked(), input_watch_start=input_watch.start)
+            except Exception as error:  # noqa: BLE001
+                state.audit("ptt", "start_failed", {"error": str(error)[:200]})
+            if ptt_runtime is None:
+                input_watch.start()
         except Exception as error:  # noqa: BLE001 - a missing guard must not keep the server from starting
             print(f"Input guard not started: {error}", file=sys.stderr)
         server = uvicorn.Server(uvicorn.Config(build_app(manage_displays=True), host=HOST, port=PORT, log_level="warning",

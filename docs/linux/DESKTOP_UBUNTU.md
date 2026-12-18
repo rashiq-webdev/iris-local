@@ -44,9 +44,8 @@ Install with `sudo apt install ./Iris_*.deb`, then set up the server with `insta
 
 ## CI
 
-`.github/workflows/linux-desktop.yml` builds on `ubuntu-22.04`, runs the frontend tests, and uploads the `.deb`, the
-AppImage and `SHA256SUMS` as workflow artifacts. It publishes nothing and uses no secrets. **GitHub Actions is currently
-locked by a billing issue, so it will not run** and has never run.
+There is no GitHub Actions workflow any more. AppVeyor (`appveyor.yml`) is the only CI. Packages are built with
+`scripts/linux/build_packages.sh` (see `docs/linux/DESKTOP_INTEGRATION.md`); nothing builds or publishes them in CI yet.
 
 ## Verified on Linux (WSL Ubuntu 26.04 with WSLg, AppVeyor Ubuntu 22.04)
 
@@ -82,3 +81,10 @@ locked by a billing issue, so it will not run** and has never run.
 - The `iris-server` unit name and the `venv/bin/python` + `server/voice_call_server.py` layout mirror the Windows layout
   and the plan; they must match what `install.sh` actually creates.
 - The Windows installer's `Iris-Server` task, `install.ps1` and NSIS hooks were not touched or re-tested.
+
+## Release tarball
+
+`python scripts/linux/make_tarball.py --out dist-linux` builds `iris-<version>-linux.tar.gz` and a `SHA256SUMS` file from the
+committed files (the phone app, website, desktop sources and agent notes are left out). The build is reproducible: the same
+commit gives the same bytes. Check the download with `sha256sum -c SHA256SUMS`, unpack it, then run
+`iris-<version>/scripts/linux/install.sh`.

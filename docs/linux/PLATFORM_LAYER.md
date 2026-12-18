@@ -6,7 +6,7 @@ Windows and Linux tools can share callers. `get_platform()` picks the adapter fr
 | Platform | Adapter | State |
 |---|---|---|
 | Windows | `windows.py` | Wraps `tools_misc.grab_screen`, `remote_screen`, `tools_desktop`, `connect_clipboard`, `tools_system` unchanged (lazy imports) |
-| Linux | `linux.py` | Flags (default off, `state.DEFAULTS`): `linux_capture`, `linux_input`, `linux_a11y`. **X11 capture and pointer/keyboard input are real** (`x11.py` over ctypes `xlib.py`, see below). Elements use AT-SPI (`atspi.py`) when `linux_a11y` is on; clipboard and system controls are still fail-closed stubs. Wayland refuses honestly (`session.py`, `WAYLAND_DESIGN.md`) |
+| Linux | `linux.py` | Flags (default off, `state.DEFAULTS`): `linux_capture`, `linux_input`, `linux_a11y`. **X11 capture and pointer/keyboard input are real** (`x11.py` over ctypes `xlib.py`, see below). Elements use AT-SPI (`atspi.py`) when `linux_a11y` is on; clipboard and system controls are still fail-closed stubs. Wayland refuses honestly unless the experimental flag `linux_wayland` is on, which uses xdg-desktop-portal (`portal.py`, `wayland.py`, `WAYLAND_DESIGN.md`; not verified on a real compositor) |
 | other | `unsupported.py` | Everything refuses |
 
 Call site routed through the layer so far: `tools_misc.capture_png` (screen for the local vision model). On Windows it

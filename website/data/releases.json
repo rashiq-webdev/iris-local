@@ -17,6 +17,15 @@
           "requires": "Android 8.0+"
         },
         {
+          "platform": "linux",
+          "kind": "tar.gz",
+          "name": "iris-2.0.0-linux.tar.gz",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/iris-2.0.0-linux.tar.gz",
+          "size_bytes": 12377272,
+          "sha256": "39f728880b8214b5b707c9f3d8e339a3ad24459f27e988bb47ce013bdc16228e",
+          "requires": "Ubuntu 22.04+, x86_64"
+        },
+        {
           "platform": "windows",
           "kind": "EXE installer",
           "name": "Iris_2.0.0_x64-setup.exe",

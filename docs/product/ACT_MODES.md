@@ -42,9 +42,29 @@ The disk check can call a fresh install "existing" if an installer saved setting
 
 `jarvis_core/pill.py`: a non-modal countdown (summary up to 160 characters, 1 to 30 seconds, Cancel / Now). Outcomes `now`,
 `cancelled`, `expired` are distinct and final. Routes (signed in, this PC only): `GET /api/v1/guide/pill?since=N`,
-`POST /api/v1/guide/pill/result {"id", "result": "now"|"cancel"}`. It is not wired to the Broker's confirmer and the modal
-approval box is unchanged; the overlay rendering and the caller that creates pills are future work.
+`POST /api/v1/guide/pill/result {"id", "result": "now"|"cancel"}`. The modal approval box stays the default (see below).
 
 ## Not verified
 
 Real UI Automation against real apps (tests use fakes); pywinauto pattern behaviour in Chromium and Electron apps varies.
+
+### Wired to the Broker (setting `confirm_pill`, default off; `confirm_pill_seconds` 3 to 15, default 5)
+
+`jarvis_core/confirm_pill.py` is the adapter the Broker uses at its approval step. A pill replaces the modal box only when
+ALL hold: the setting is on; the request was typed in the Iris desktop app on this PC (`CancelToken.desktop_pc`, set in
+`jarvis_server/voice.py` from the signed-in this-PC desktop caller; voice, phone, mcp, terminal, unattended and Jarvis Live
+requests never have it); the tier is routine or consequential; the Broker did not mark the call must-ask (untrusted-content
+gate, read-only-granted model, risk-model signal); and the pill window read the feed in the last 6 seconds. Advanced tier
+and everything else keeps the existing modal. Outcomes: Now approves, Cancel denies, running out of time denies, except a
+routine pill, which goes ahead (its sentence says so). Stop, emergency stop and pause cancel an open pill ("cancelled").
+Taps only arrive through the this-PC-only route.
+
+Note: today the permission rules never ask for a routine call (routine is allowed outright), so in practice only
+consequential approvals become pills; the routine "goes ahead after the countdown" path is implemented and tested in the
+adapter but no Broker path reaches it yet.
+
+Desktop: `desktop/src-tauri/src/pill.rs` opens a small transparent always-on-top window (`#pill`, drawn by
+`desktop/src/views/ConfirmPill.tsx`) at the bottom centre of the main monitor while `confirm_pill` is on. It is click-through
+while nothing is pending and never takes keyboard focus by itself: click it or switch to it, then Enter = Now, Esc = Cancel
+(Enter is ignored for the first half second after focus). Reduced-motion setting: no slide-in, plain bar. Evidence: unit and
+component tests plus `cargo check`; the window has not been looked at on a real screen.

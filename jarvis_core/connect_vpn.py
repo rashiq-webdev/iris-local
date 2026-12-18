@@ -52,7 +52,8 @@ SINGLE_HEADERS = (b"x-jarvis-device", b"x-jarvis-sig", b"cookie", b"host")
 _HOST_NAME = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
 _PRIVATE = tuple(ipaddress.IPv4Network(block) for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
-_state = {"server": None, "task": None, "error": "", "port": 0, "bind": "", "config": None}
+_state = {"server": None, "task": None, "error": "", "port": 0, "bind": "", "config": None,
+          "restarts": 0, "last_restart": ""}
 
 
 def address_up(bind):
@@ -384,6 +385,27 @@ async def apply(app_factory):
         return status()
 
 
+def listener_alive(server):
+    """Whether the listening socket of a started uvicorn `server` is still open. When the tunnel adapter flaps, Windows
+    reports "The specified network name is no longer available" on the accept call and asyncio closes the listening
+    socket, yet the server task keeps running: it looked healthy while nothing could connect. A server that exposes no
+    sockets to look at (a test double) counts as alive."""
+    servers = getattr(server, "servers", None)
+    if not servers:
+        return True
+    try:
+        for item in servers:
+            sockets = tuple(item.sockets or ())
+            if not sockets:
+                return False
+            for sock in sockets:
+                if sock.fileno() == -1:
+                    return False
+    except (OSError, ValueError, AttributeError):
+        return False
+    return True
+
+
 async def _apply(app_factory):
     wanted = settings()
     running = _state["server"] is not None
@@ -391,6 +413,18 @@ async def _apply(app_factory):
                     or _state["task"].done()):
         await stop()
         running = False
+    if running:
+        broken = ""
+        if not listener_alive(_state["server"]):
+            broken = "its listening socket closed (the VPN adapter probably restarted)"
+        elif not await asyncio.to_thread(address_up, _state["bind"]):
+            broken = f"{_state['bind']} is no longer an address of this PC"
+        if broken:  # rebuild it: below, the normal path waits for the tunnel and starts a fresh listener
+            state.audit("connect_vpn", "restarting", {"why": broken})
+            _state["restarts"] += 1
+            _state["last_restart"] = broken
+            await stop()
+            running = False
     if not wanted["enabled"] or running:
         if not wanted["enabled"]:
             _state["error"] = ""
@@ -478,4 +512,5 @@ def status():
     return {"enabled": wanted["enabled"], "running": _state["server"] is not None, "bind": wanted["bind"],
             "port": wanted["port"], "domain": wanted["domain"], "peers": wanted["peers"],
             "cert_dir": str(wanted["cert_dir"]), "cert_expires": expires, "address": public_origin(wanted),
-            "error": _state["error"] or problem}
+            "error": _state["error"] or problem, "restarts": _state["restarts"],
+            "last_restart": _state["last_restart"]}

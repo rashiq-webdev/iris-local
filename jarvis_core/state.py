@@ -65,6 +65,11 @@ DEFAULTS = {
     "drive_consent": "",
     # The floating overlay window (companion dot and guide drawings) in the desktop app. Experimental; off by default.
     "overlay_companion": False,
+    # Confirmation pill (jarvis_core/confirm_pill.py, docs/product/ACT_MODES.md): on the Iris desktop app of this PC, an
+    # approval shows as a small non-modal pill with a countdown (Now / Cancel) instead of the modal box. Experimental; off.
+    # Running out of time denies (consequential and advanced); only a routine action goes ahead. 3 to 15 seconds.
+    "confirm_pill": False,
+    "confirm_pill_seconds": 5,
     "performance_profile": "balanced",
     "speech_rate": 0,
     # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): nothing goes to a cloud AI or speech service. Off by default.
@@ -134,6 +139,7 @@ DEFAULTS = {
     "linux_capture": False,
     "linux_input": False,
     "linux_a11y": False,
+    "linux_wayland": False,  # with linux_capture / linux_input: use the xdg-desktop-portal paths on a Wayland session
     # Model-facing screen frames and pixel-grounded clicks (jarvis_core/frame_stream.py, tools_screen_stream.py,
     # docs/intelligence/SCREEN_STREAM.md). Experimental; off. screen_stream adds screen_look (local vision, asks);
     # visual_grounding (also needs screen_stream) adds screen_point_click (always asks). Private mode: set
@@ -168,6 +174,7 @@ def resume():
 class CancelToken:
     def __init__(self, channel=""):
         self.channel = channel
+        self.desktop_pc = False  # True: typed in the Iris desktop app on this PC (the only origin a confirmation pill serves)
         self._event = threading.Event()
 
     def cancel(self):

@@ -48,7 +48,7 @@ def real_data_paths(real_root):
     through voiceprint.PRINT_FILE and deleted the owner's real voiceprint on every full run."""
     real = str(real_root).lower()
     found = []
-    for name, module in list(sys.modules.items()):
+    for name, module in list(sys.modules.copy().items()):  # copy(): a thread importing meanwhile can resize it
         if not module or not (name in ("voice_call_server", "assistant", "dashboard", "jarvis_push", "claude_code_hook")
                               or name.startswith(("jarvis_core.", "jarvis_server."))):
             continue

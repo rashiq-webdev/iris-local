@@ -48,6 +48,14 @@ def _source(request):
     return "desktop" if web.caller(request).channel == "desktop" else "web"
 
 
+def _mark_desktop(request, data, token, stream_key=""):
+    """A typed request from the Iris desktop app on this PC (not a call, not spoken, not another device) may show its
+    approvals as a confirmation pill (jarvis_core/confirm_pill.py). Everything else keeps the usual confirmer."""
+    who = web.caller(request)
+    token.desktop_pc = bool(who.this_pc and who.channel == "desktop" and data.get("spoken") is not True
+                            and not stream_key.startswith("live:"))
+
+
 async def turn(request):
     if not web.authorized(request):
         return web.denied()
@@ -275,6 +283,7 @@ async def text(request):
             # PC requests reach the PC): answer like a voice turn (the voice model, short spoken replies).
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
                                            speak=data.get("speak") is True, spoken=data.get("spoken") is True,
+                                           on_request=lambda token: _mark_desktop(request, data, token),
                                            **brain_options)
             seconds = round(time.monotonic() - started, 1)
             _keep(request, data, command, reply, tools, srv.LIVE["last_brain"], seconds, spoken=data.get("spoken") is True)
@@ -419,6 +428,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
     mine = []   # this request's token
 
     def on_request(token):
+        _mark_desktop(request, data, token, stream_key)
         if stream_key.startswith("live:"):
             token.live_call = stream_key  # a Jarvis Live call: an approval is asked aloud in this call
             token.live_owner = live_owner
