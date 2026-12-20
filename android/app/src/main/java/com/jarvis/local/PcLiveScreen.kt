@@ -70,7 +70,7 @@ import java.util.concurrent.TimeUnit
 
 /**
  * One live view of the PC's screen over the PC's own picture stream (`/screen/ws`): changed tiles as JPEGs, each message
- * acknowledged so a slow link never builds a backlog. View only. The PC ends it after 15 minutes, on pause or on lock, and
+ * acknowledged so a slow link never builds a backlog. View only. The PC ends it on pause, on lock (or when viewing is switched off) and
  * says why (close code 4000). Signed with this phone's device key like every other call. Call [start]/[stop] on the main thread.
  */
 internal class PcLiveStream(private val context: Context, private val onChange: () -> Unit) {
@@ -81,6 +81,8 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
     var info = "Connecting…"; private set
     var ended: String? = null; private set
     var frames = 0; private set
+    /** True while the pictures are the PC's protected screen (UAC prompt, lock screen): taps must then be signed. */
+    @Volatile var secure = false; private set
     /** H.264 video instead of pictures (the PC's /screen/video); falls back to pictures by itself when this phone can't decode it. */
     var video = false; private set
     var monitors: List<String> = emptyList(); private set
@@ -175,6 +177,7 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
         val size = ByteBuffer.wrap(data, 0, 4).int
         val head = JSONObject(String(data, 4, size, Charsets.UTF_8))
         val tiles = head.getJSONArray("tiles")
+        if (tiles.length() > 0) secure = head.optBoolean("secure")  // an "alive" message has no tiles and says nothing
         var offset = 4 + size
         var target = bitmap
         val w = head.optInt("w"); val h = head.optInt("h")
@@ -351,6 +354,7 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var note by remember { mutableStateOf<String?>(null) }
+    var typed by remember { mutableStateOf("") }  // not rememberSaveable: what is typed here may be a PIN
     // Which side is slow: re-checked every 8 seconds while the view is open (phone internet, PC internet, phone-to-PC).
     var netText by remember { mutableStateOf<String?>(null) }
     // Where the finger just tapped: a ring drawn at once, so a tap feels answered before the PC's screen has changed.
@@ -368,7 +372,6 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var drag by remember { mutableStateOf(false) }
     var showKeys by rememberSaveable { mutableStateOf(false) }
     var ctrlRow by remember { mutableStateOf(false) }
-    var typed by remember { mutableStateOf("") }
     var zoom by rememberSaveable { mutableStateOf(1f) }
     var pan by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     var viewSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }  // the picture area, for keeping the zoomed picture inside it
@@ -383,10 +386,77 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var confirmPrivacy by remember { mutableStateOf(false) }
 
     fun play(vararg fields: Pair<String, Any>) {
+        val map = fields.toMap()
+        val route = LockControl.liveRoute(stream.secure, map["action"]?.toString().orEmpty(), map["key"]?.toString().orEmpty(),
+            (map["x"] as? Number)?.toDouble(), (map["y"] as? Number)?.toDouble(), map["text"]?.toString().orEmpty())
+        if (route !is LockControl.LiveRoute.Normal) {  // a UAC prompt or the lock screen: only signed taps and keys get through
+            if (route is LockControl.LiveRoute.Unsupported) { note = route.text; return }
+            scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                val problem = PcInput.sendSecure(context, route)
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { note = problem }
+            }
+            return
+        }
         val body = JSONObject().also { o -> fields.forEach { (k, v) -> o.put(k, v) }; if (stream.video) o.put("monitor", stream.monitor) }
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val problem = PcInput.send(context, body)
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { note = problem }
+        }
+    }
+    // Windows is showing a permission prompt (UAC) or the lock screen: No = Esc; Yes = asks for the PIN, types it encrypted, presses Enter.
+    @androidx.compose.runtime.Composable
+    fun uacCard(landscape: Boolean) {
+        if (!stream.secure) return
+        var yes by remember { mutableStateOf(false) }
+        var code by remember { mutableStateOf("") }
+        var cardNote by remember { mutableStateOf<String?>(null) }
+        var busy by remember { mutableStateOf(false) }
+        val trusted = HelperKeyPin.pinned(context) != null
+        Column(Modifier.fillMaxWidth().padding(horizontal = if (landscape) 8.dp else 16.dp, vertical = 6.dp)
+            .background(JColors.Card, androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).padding(12.dp)) {
+            Text("Windows is asking for permission", style = JType.Section, color = JColors.Amber)
+            if (!trusted) {
+                Text("Typing a PIN isn't set up on this phone yet: open Lock screen control, type the fingerprint the PC's window prints and trust the key. Taps and No work without it.",
+                    style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.padding(vertical = 4.dp))
+                TextButton({ context.startActivity(android.content.Intent(context, LockControlActivity::class.java)) }) { Text("Open Lock screen control", color = JColors.Cyan) }
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ yes = false; code = ""; cardNote = null; play("action" to "key", "key" to "escape") }) { Text("No", color = JColors.Amber) }
+                TextButton({ yes = true; cardNote = null }, enabled = trusted) { Text("Yes", color = if (trusted) JColors.Cyan else JColors.TextFaint) }
+            }
+            if (yes && trusted) {
+                Text("If Windows asks for an account PIN: tap the account, then tap the PIN box on the picture, then type the PIN here.",
+                    style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.padding(bottom = 4.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.text.BasicTextField(
+                        code, { code = it }, Modifier.weight(1f).background(JColors.Ground, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(12.dp),
+                        textStyle = JType.BodyMd.copy(color = JColors.Text), singleLine = true,
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(JColors.Cyan),
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false),
+                        decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (code.isEmpty()) Text("PIN (sent encrypted)", style = JType.BodyMd, color = JColors.TextFaint); inner() } },
+                    )
+                    TextButton({
+                        val entered = code
+                        if (entered.isEmpty() || busy) return@TextButton
+                        if (LockControl.textBytes(entered) == null) { cardNote = "A PIN takes 1 to 64 plain characters."; return@TextButton }
+                        busy = true; cardNote = null; code = ""
+                        scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                            var problem = PcInput.sendSecure(context, LockControl.LiveRoute.Text(entered))
+                            if (problem == null) {
+                                kotlinx.coroutines.delay(400)
+                                problem = PcInput.sendSecure(context, LockControl.LiveRoute.Key("enter"))
+                            }
+                            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                                busy = false
+                                cardNote = problem ?: "Sent. Check the picture."
+                                if (problem == null) yes = false
+                            }
+                        }
+                    }, enabled = !busy) { Text(if (busy) "Sending\u2026" else "Approve", color = JColors.Cyan) }
+                }
+            }
+            cardNote?.let { Text(it, style = JType.BodySm, color = JColors.Amber, modifier = Modifier.padding(top = 4.dp)) }
         }
     }
     fun refreshPrivacy() = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
@@ -592,13 +662,21 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp))
         }
         if (showKeys) Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+            // ONE field to type on the PC. On a normal desktop it types the text as before; while Windows shows a protected screen (a UAC
+            // prompt, the lock screen) it is masked and goes ONLY through the encrypted route to the trusted key, never as plain text.
             Row(verticalAlignment = Alignment.CenterVertically) {
+              androidx.compose.runtime.key(stream.secure) {  // a new field when the PC starts or stops showing a protected screen, so the keyboard settings really change
                 androidx.compose.foundation.text.BasicTextField(
                     typed, { typed = it }, Modifier.weight(1f).background(JColors.Card, androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).padding(12.dp),
                     textStyle = JType.BodyMd.copy(color = JColors.Text), singleLine = true,
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(JColors.Cyan),
+                    visualTransformation = if (stream.secure) androidx.compose.ui.text.input.PasswordVisualTransformation() else androidx.compose.ui.text.input.VisualTransformation.None,
+                    keyboardOptions = if (stream.secure) androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, autoCorrectEnabled = false)
+                        else androidx.compose.foundation.text.KeyboardOptions.Default,
+                    decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (typed.isEmpty()) Text(if (stream.secure) "Type (sent encrypted)" else "Type on the PC", style = JType.BodyMd, color = JColors.TextFaint); inner() } },
                 )
-                TextButton({ if (typed.isNotEmpty()) { play("action" to "type", "text" to typed); typed = "" } }) { Text("Type", color = JColors.Cyan) }
+              }
+                TextButton({ if (typed.isNotEmpty()) { play("action" to (if (stream.secure) "pin" else "type"), "text" to typed); typed = "" } }) { Text("Type", color = JColors.Cyan) }
             }
             ToolRow(wrap) {
                 for ((id, label) in listOf("enter" to "Enter \u23CE", "backspace" to "\u232B", "delete" to "Del", "escape" to "Esc", "tab" to "Tab",
@@ -654,6 +732,7 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         Column(Modifier.width(panelDp.coerceAtMost(maxPanel).dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
             Text(stream.ended ?: note ?: stream.info, style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.padding(horizontal = 16.dp))
             netText?.let { Text(it, style = JType.BodySm, color = JColors.TextMuted, modifier = Modifier.padding(horizontal = 16.dp)) }
+            uacCard(true)
             topBar(true)
             bottomBar(true)
         }
@@ -664,6 +743,7 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
             Text(stream.ended ?: note ?: stream.info, style = JType.BodyMd, color = JColors.TextMuted)
             netText?.let { Text(it, style = JType.BodySm, color = JColors.TextMuted) }
         }
+        uacCard(false)
         topBar(false)
         pictureBox(Modifier.weight(1f).fillMaxWidth())
         bottomBar(false)
@@ -695,6 +775,37 @@ internal object PcInput {
             reply.status == 403 && error.isBlank() -> "This phone isn't allowed to control the PC. Allow it in the desktop app: Devices."
             reply.status == 423 -> "The PC is locked."
             else -> error.ifBlank { "The PC said ${reply.status}." }.take(160)
+        }
+    }
+
+    /** One signed tap or key for the PC's protected screen (POST /api/v1/screen/secure/input); null when it worked, else a sentence. */
+    fun sendSecure(context: Context, route: LockControl.LiveRoute): String? {
+        val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired with a PC."
+        val body = try {
+            val fingerprint = DeviceIdentity.myFingerprint()
+            val signer = LockControl.Signer(fingerprint, DeviceIdentity::signBytes)  // signed now: the PC accepts a signature for 10 seconds
+            when (route) {
+                is LockControl.LiveRoute.Click -> signer.click(route.x, route.y)
+                is LockControl.LiveRoute.Key -> signer.key(route.name)
+                is LockControl.LiveRoute.Text -> {
+                    // Encrypted to the PC's lock screen key that THIS phone pinned after the owner compared its fingerprint (Lock screen
+                    // control). Never to whatever key the PC offers now, and the text is not logged or kept.
+                    val pinned = HelperKeyPin.pinned(context)?.let { HelperKey.parse(it) }
+                        ?: run { android.util.Log.i("PcInput", "secure text blocked: typing key not trusted"); return LockControl.Problem.TextNotTrusted.text }
+                    signer.etext(route.text, pinned) ?: run { android.util.Log.i("PcInput", "secure text blocked: cannot be encrypted"); return "That can't be typed here." }
+                }
+                else -> return null
+            }
+        } catch (_: Exception) { return "This phone's security key isn't available." }
+        val reply = try {
+            Jarvis.call("/api/v1/screen/secure/input", "POST", body.toByteArray(Charsets.UTF_8), deviceKey = key, timeoutMs = 30_000)
+        } catch (_: java.io.IOException) { return LockControl.Problem.Unreachable.text }
+        // Kind and status only: never what was typed.
+        android.util.Log.i("PcInput", "secure ${route::class.java.simpleName.lowercase()} status=${reply.status}")
+        return when (val outcome = LockControl.classify(reply.status, reply.body)) {
+            is LockControl.Outcome.Done -> null
+            is LockControl.Outcome.Failed -> outcome.problem.text
+            is LockControl.Outcome.Refused -> outcome.message
         }
     }
 
@@ -745,4 +856,12 @@ internal object PcSnapshot {
             "Snapshot saved to Pictures/IRIS."
         } catch (e: Exception) { "Couldn't save the snapshot." }
     }
+}
+
+
+/** The PC's lock screen typing key this phone trusts (its 130-hex-digit point), set by the owner in Lock screen control. */
+internal object HelperKeyPin {
+    private fun prefs(context: Context) = context.getSharedPreferences("lock_control", Context.MODE_PRIVATE)
+    fun pinned(context: Context): String? = try { prefs(context).getString("helper_key", null) } catch (_: Exception) { null }
+    fun pin(context: Context, pointHex: String) { try { prefs(context).edit().putString("helper_key", pointHex.trim().lowercase()).apply() } catch (_: Exception) {} }
 }

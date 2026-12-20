@@ -177,8 +177,8 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.phone.reason, "Stopped at the PC.")
         self.assertTrue(self.worker.closed)
 
-    async def test_thirty_minute_cap(self):
-        self.assertEqual(audio_stream.MIC_LIMIT_SECONDS, 30 * 60)
+    async def test_a_time_cap_still_works_when_one_is_set(self):
+        self.assertIsNone(audio_stream.MIC_LIMIT_SECONDS)  # no time limit by default (owner decision 2026-12-20)
         # 1.5 s, not 0.5: the cap runs from the start, and on a busy PC the first frames took longer than 0.5 s, so the
         # cap ended the session before listening() had its frames (a test race, seen 2026-12-02).
         with patch.object(audio_stream, "MIC_LIMIT_SECONDS", 1.5):

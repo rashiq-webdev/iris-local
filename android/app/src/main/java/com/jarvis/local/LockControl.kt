@@ -36,6 +36,13 @@ object LockControl {
      * The text as the lowercase hex of its UTF-8 bytes, or null when the helper would refuse it: 1..64 characters, none a
      * control character, DEL or outside the basic plane (no emoji).
      */
+    /** The text's UTF-8 bytes under the same rules as [textHex] (1..64 characters, no control characters or emoji), or null. */
+    fun textBytes(text: String): ByteArray? {
+        if (text.isEmpty() || text.length > TEXT_MAX) return null
+        if (text.any { it.code < 0x20 || it.code == 0x7F || Character.isSurrogate(it) }) return null
+        return text.toByteArray(Charsets.UTF_8)
+    }
+
     fun textHex(text: String): String? {
         if (text.isEmpty() || text.length > TEXT_MAX) return null
         if (text.any { it.code < 0x20 || it.code == 0x7F || Character.isSurrogate(it) }) return null
@@ -80,10 +87,21 @@ object LockControl {
             return body("key", canonicalKey(name)) { it.put("key", name) }
         }
 
-        /** Null when the text is not allowed (see [textHex]). */
-        fun text(text: String): String? {
-            val hex = textHex(text) ?: return null
-            return body("text", canonicalText(hex)) { it.put("hex", hex) }
+        /**
+         * Typed text, encrypted to the helper's pinned key ([helper] is the 65-byte point) and then signed over the ephemeral key,
+         * ciphertext and tag. Null when the text is not allowed or the key is not usable. The text is never kept here.
+         */
+        fun etext(text: String, helper: ByteArray, ephemeral: () -> HelperKey.Ephemeral? = HelperKey::newEphemeral): String? {
+            val bytes = textBytes(text) ?: return null
+            val n = nonce()
+            val stamp = clock()
+            val eph = ephemeral() ?: return null
+            val sealed = HelperKey.seal(helper, eph, device, n, stamp, bytes) ?: return null
+            val canonical = "eph=${HelperKey.hex(eph.point)},ct=${HelperKey.hex(sealed.ciphertext)},tag=${HelperKey.hex(sealed.tag)}"
+            val signature = Base64.getEncoder().encodeToString(sign(message(device, n, stamp, "etext", canonical)))
+            return JSONObject().put("device", device).put("nonce", n).put("time", stamp).put("action", "etext")
+                .put("eph", HelperKey.hex(eph.point)).put("ct", HelperKey.hex(sealed.ciphertext)).put("tag", HelperKey.hex(sealed.tag))
+                .put("sig", signature).toString()
         }
 
         private fun body(action: String, canonical: String, fields: (JSONObject) -> JSONObject): String {
@@ -114,10 +132,12 @@ object LockControl {
         ControlOff("Controlling the lock screen is off. Turn it on in ${Branding.DESKTOP_APP} > Settings."),
         NotInstalled("The lock screen helper isn't set up on this PC. On the PC open ${Branding.DESKTOP_APP} > Settings > Lock screen and press Set up unlock."),
         NotLocked("The PC isn't locked and no Windows prompt is showing. Use the normal PC screen."),
-        NotEnrolled("This phone isn't enrolled for lock screen control. On the PC run trust-phone.ps1 and type the fingerprint shown above."),
+        NotEnrolled("This phone isn't enrolled for lock screen control. On the PC open ${Branding.DESKTOP_APP} > Settings > Lock screen > Enrol a phone and type the fingerprint shown above."),
         TooFast("Too fast: wait a moment."),
         Busy("The lock screen is busy with another request. Try again in a moment."),
         TextOff("Typing from the phone isn't available yet. Tap the lock screen's own PIN pad instead."),
+        TextUnreadable("The PC couldn't read that. Its lock screen key may have changed: open Lock screen control and check it before typing again."),
+        TextNotTrusted("Typing isn't trusted yet. Open Lock screen control, compare the PC's key with the one its enrolment window shows, and trust it."),
         Paused("${Branding.ASSISTANT} is paused."),
         Unreachable("Couldn't reach your PC."),
     }
@@ -144,6 +164,8 @@ object LockControl {
         if (status in 200..299) return Outcome.Done(json?.optString("detail").orEmpty())
         return when {
             reason == "text_off" -> Outcome.Failed(Problem.TextOff)
+            reason == "bad_text" -> Outcome.Failed(Problem.TextUnreadable)
+            reason == "no_key" -> Outcome.Refused(error.ifBlank { "Typing isn't set up on this PC yet: in Settings > Lock screen press Repair unlock." })
             reason == "busy" -> Outcome.Failed(Problem.Busy)
             reason == "too_fast" || status == 429 -> Outcome.Failed(Problem.TooFast)
             reason == "not_locked" || status == 409 && !isPausedMessage(error) -> Outcome.Failed(Problem.NotLocked)
@@ -157,6 +179,38 @@ object LockControl {
         }
     }
 
+    /** What one gesture from the PC live view becomes while the PC shows a protected screen (UAC prompt, lock screen). */
+    sealed interface LiveRoute {
+        /** Not a protected screen: the ordinary input route. */
+        object Normal : LiveRoute
+        /** A signed tap, 0..1000 across the picture. */
+        data class Click(val x: Int, val y: Int) : LiveRoute
+        /** A signed key the PC's helper accepts. */
+        data class Key(val name: String) : LiveRoute
+        /** Typed text, encrypted to the PC's pinned lock screen key, then signed. */
+        data class Text(val text: String) : LiveRoute
+        /** Something the helper cannot play; the sentence says what does work. */
+        data class Unsupported(val text: String) : LiveRoute
+    }
+
+    const val LIVE_UNSUPPORTED = "Windows is showing a protected screen: only taps, typing and the keys Enter, Tab, Esc, Backspace and the arrows work."
+
+    /** Routes a live-view gesture ([action] and [key] as the live view names them, [fx]/[fy] 0..1 across the picture). */
+    fun liveRoute(secure: Boolean, action: String, key: String, fx: Double?, fy: Double?, text: String = ""): LiveRoute {
+        // The PIN field is ALWAYS encrypted, whatever the PC's frame header claims: a program on the PC controls that header, and
+        // must not be able to make a PIN travel as plain text by saying "not a protected screen". The PC refuses it if nothing is protected.
+        if (action == "pin") return if (textBytes(text) != null) LiveRoute.Text(text) else LiveRoute.Unsupported("A PIN takes 1 to 64 plain characters.")
+        if (!secure) return LiveRoute.Normal
+        return when (action) {
+            "click" -> if (fx != null && fy != null && fx in 0.0..1.0 && fy in 0.0..1.0)
+                LiveRoute.Click(Math.round(fx * SCALE).toInt().coerceIn(0, SCALE), Math.round(fy * SCALE).toInt().coerceIn(0, SCALE))
+            else LiveRoute.Unsupported("Switch Control to Touch mode and tap on the prompt itself: Trackpad mode has no position to tap.")
+            "type" -> if (textBytes(text) != null) LiveRoute.Text(text) else LiveRoute.Unsupported("Typing here takes 1 to 64 plain characters.")
+            "key" -> (if (key == "escape") "esc" else key).let { if (it in KEYS) LiveRoute.Key(it) else LiveRoute.Unsupported(LIVE_UNSUPPORTED) }
+            else -> LiveRoute.Unsupported(LIVE_UNSUPPORTED)
+        }
+    }
+
     /** The problem, when viewing or control is off for the whole screen (frame/input `off` replies carry the PC's own wording). */
     fun offProblem(control: Boolean, availability: Availability?): Problem? = when {
         availability == null -> null
@@ -164,5 +218,95 @@ object LockControl {
         !availability.viewOn -> Problem.ViewOff
         control && !availability.controlOn -> Problem.ControlOff
         else -> null
+    }
+}
+
+/**
+ * Encrypted typing for the lock screen (a PIN on a UAC prompt), the phone's side. The text is encrypted to the PC's SYSTEM helper's own
+ * P-256 key (unlock_agent.py, "encrypted typing"): ECDH with a fresh ephemeral key, HKDF-SHA256, an HMAC-SHA256 keystream and an HMAC
+ * tag, padded to [BLOCK] bytes so the length of a PIN does not show. Plain JCA, so the JVM tests can prove these bytes against the
+ * helper's (tests/test_lock_text_encryption.py shares the vector). The helper's key is PINNED on this phone ([fingerprint] is what
+ * the owner compares with the PC's elevated enrolment window); a key that changes is never used silently.
+ */
+object HelperKey {
+    const val BLOCK = 256
+    private const val INFO = "jarvis-lock-text-v1"
+
+    class Ephemeral(val privateKey: java.security.PrivateKey, val point: ByteArray)
+    class Sealed(val ciphertext: ByteArray, val tag: ByteArray)
+
+    fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+    /** Two fingerprints are the same when every digit matches (dashes, spaces and case ignored); never a prefix match. */
+    fun sameFingerprint(typed: String, expected: String): Boolean {
+        val a = typed.filter { it.isLetterOrDigit() }.uppercase()
+        val b = expected.filter { it.isLetterOrDigit() }.uppercase()
+        return a.length == 20 && a == b
+    }
+
+    /** The 65-byte uncompressed point from 130 hex digits, or null. */
+    fun parse(text: String): ByteArray? {
+        val clean = text.trim().lowercase()
+        if (!Regex("04[0-9a-f]{128}").matches(clean)) return null
+        return ByteArray(65) { clean.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
+    }
+
+    /** The short fingerprint the PC's enrolment window shows: SHA-256 of the 65 point bytes, first 20 hex digits, groups of four. */
+    fun fingerprint(point: ByteArray): String =
+        hex(java.security.MessageDigest.getInstance("SHA-256").digest(point)).uppercase().take(20).chunked(4).joinToString("-")
+
+    private fun hmac(key: ByteArray, vararg parts: ByteArray): ByteArray {
+        val mac = javax.crypto.Mac.getInstance("HmacSHA256")
+        mac.init(javax.crypto.spec.SecretKeySpec(key, "HmacSHA256"))
+        parts.forEach { mac.update(it) }
+        return mac.doFinal()
+    }
+
+    private fun curve(): java.security.spec.ECParameterSpec =
+        java.security.AlgorithmParameters.getInstance("EC").apply { init(java.security.spec.ECGenParameterSpec("secp256r1")) }
+            .getParameterSpec(java.security.spec.ECParameterSpec::class.java)
+
+    private fun fixed32(value: java.math.BigInteger): ByteArray {
+        val raw = value.toByteArray().let { if (it.size > 32) it.copyOfRange(it.size - 32, it.size) else it }
+        return ByteArray(32 - raw.size) + raw
+    }
+
+    /** A fresh ephemeral key pair; null when this device cannot make one. */
+    fun newEphemeral(): Ephemeral? = try {
+        val generator = java.security.KeyPairGenerator.getInstance("EC")
+        generator.initialize(java.security.spec.ECGenParameterSpec("secp256r1"))
+        val pair = generator.generateKeyPair()
+        val w = (pair.public as java.security.interfaces.ECPublicKey).w
+        Ephemeral(pair.private, byteArrayOf(4) + fixed32(w.affineX) + fixed32(w.affineY))
+    } catch (_: Exception) { null }
+
+    /** The shared secret (32 bytes, big-endian X) with the helper's point; null when that point is not a valid P-256 point. */
+    private fun secret(mine: java.security.PrivateKey, helper: ByteArray): ByteArray? = try {
+        val x = java.math.BigInteger(1, helper.copyOfRange(1, 33)); val y = java.math.BigInteger(1, helper.copyOfRange(33, 65))
+        val peer = java.security.KeyFactory.getInstance("EC").generatePublic(java.security.spec.ECPublicKeySpec(java.security.spec.ECPoint(x, y), curve()))
+        val agreement = javax.crypto.KeyAgreement.getInstance("ECDH")
+        agreement.init(mine); agreement.doPhase(peer, true)
+        agreement.generateSecret().let { if (it.size == 32) it else null }
+    } catch (_: Exception) { null }
+
+    /** The cipher is bound to device, nonce, time and the ephemeral key (a ciphertext cannot be moved to another request). */
+    private fun info(device: String, nonce: String, stamp: Long, eph: ByteArray): ByteArray {
+        val zero = byteArrayOf(0)
+        return INFO.toByteArray() + zero + device.toByteArray() + zero + nonce.toByteArray() + zero + stamp.toString().toByteArray() + zero + eph
+    }
+
+    fun seal(helper: ByteArray, ephemeral: Ephemeral, device: String, nonce: String, stamp: Long, text: ByteArray): Sealed? {
+        if (helper.size != 65 || helper[0].toInt() != 4 || text.isEmpty() || text.size > BLOCK - 2) return null
+        val shared = secret(ephemeral.privateKey, helper) ?: return null
+        val info = info(device, nonce, stamp, ephemeral.point)
+        val prk = hmac(ByteArray(32), shared)
+        val first = hmac(prk, info, byteArrayOf(1))
+        val second = hmac(prk, first, info, byteArrayOf(2))
+        val encKey = first; val macKey = second
+        val block = byteArrayOf((text.size shr 8).toByte(), text.size.toByte()) + text + ByteArray(BLOCK - 2 - text.size)
+        val stream = ByteArray(BLOCK)
+        for (n in 0 until BLOCK / 32) hmac(encKey, "ks".toByteArray(), byteArrayOf(0, 0, 0, n.toByte())).copyInto(stream, n * 32)
+        val ciphertext = ByteArray(BLOCK) { (block[it].toInt() xor stream[it].toInt()).toByte() }
+        return Sealed(ciphertext, hmac(macKey, "tag\u0000".toByteArray(), info, ciphertext))
     }
 }

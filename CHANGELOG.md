@@ -2,6 +2,11 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## Unreleased — Lock screen: taps, keys and encrypted PIN typing (2026-12-19)
+
+- The PC live view now shows UAC prompts and the lock screen also on a fresh connection (the picture size was sent as 0 x 0), and an enrolled phone can tap and press Enter/Tab/Esc/Backspace/arrows there (signed input). Settings > Lock screen has Enrol a phone, Remove a phone and Show typing key buttons (administrator approval and the phone's fingerprint are still required), and the desktop switch for lock screen control shows its real state.
+- Typing a PIN is encrypted to the unlock helper's own key (`etext`; design in `docs/connect/LOCK_SCREEN_CONTROL.md`). Needs `scripts\setup-unlock.ps1 -Update` once, and the phone trusting the key after comparing its fingerprint. Evidence: unit tests (CNG vs `cryptography`, Kotlin vs Python vector); not yet a real UAC prompt.
+
 ## Unreleased — Linux tarball (2026-12-18)
 
 - `scripts/linux/make_tarball.py` builds a reproducible `iris-<version>-linux.tar.gz` plus `SHA256SUMS` from committed files. Tests in `tests/test_linux_tarball.py`. Nothing is published yet: the website keeps saying "no download yet" until a release asset exists.

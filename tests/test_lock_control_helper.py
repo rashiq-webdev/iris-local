@@ -38,7 +38,8 @@ class ControlHelper(unittest.TestCase):
         self.trusted = {self.device: self.spki}
         self.agent._control_seen.clear()
         self.agent._control_last[0] = 0.0
-        for patch in (mock.patch.object(self.agent, "CONTROL_GAP", 0), mock.patch.object(self.agent, "log")):
+        for patch in (mock.patch.object(self.agent, "CONTROL_GAP", 0), mock.patch.object(self.agent, "log"),
+                      mock.patch.object(self.agent, "PLAIN_TEXT", True)):  # these tests are about the plain text path itself
             patch.start()
             self.addCleanup(patch.stop)
 

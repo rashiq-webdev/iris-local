@@ -1,6 +1,6 @@
 """See the PC's camera from one paired phone. The PC microphone's rules (jarvis_server/mic.py): a PC-side switch (off by default,
 turned on at this PC) AND a per-phone grant, a notice on the PC that cannot be hidden (the worker closes the camera if it is covered),
-one viewer, 30 minutes, nothing stored, and a switch-off or revoked grant ends the stream at once. Video only."""
+one viewer, no time limit (owner decision 2026-12-20), nothing stored, and a switch-off or revoked grant ends the stream at once. Video only."""
 import asyncio
 from contextlib import suppress
 import json

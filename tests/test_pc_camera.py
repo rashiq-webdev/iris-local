@@ -238,8 +238,8 @@ class CameraTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(self.worker.closed)
         self.assertEqual(self.phone.reason, "Phone disconnected.")
 
-    async def test_thirty_minute_cap(self):
-        self.assertEqual(cam_stream.CAM_LIMIT_SECONDS, 30 * 60)
+    async def test_a_time_cap_still_works_when_one_is_set(self):
+        self.assertIsNone(cam_stream.CAM_LIMIT_SECONDS)  # no time limit by default (owner decision 2026-12-20)
         with patch.object(cam_stream, "CAM_LIMIT_SECONDS", 1.5):
             # Do not wait for frames first: the limit starts when the camera starts, and on a loaded PC the first frames
             # can arrive later than 1.5 s, which ended the stream before this test had seen one (a flaky TimeoutError). The wait is 60 s for the same reason: the public sync's full run on a busy PC

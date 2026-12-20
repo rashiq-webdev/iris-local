@@ -74,3 +74,38 @@ awake, over the authenticated channel (never hard-coded; the repository is publi
 - **Open, for the Android stage:** bind a frame or desktop sequence number into the signed click (a tap aimed at a stale frame could land on
   a newly appeared UAC "Yes"); bind a PC identifier (a phone enrolled on two PCs can be replayed on the other inside 10 s); persist the nonce
   store across helper restarts; have the helper re-check the owner and ACL of `phones.json` and its folder when it reads them.
+
+## Typing a PIN (added 2026-12-19): encrypted to the helper's own key
+Plain typed text stays refused (`TEXT_ENABLED = False`): it would wait readable in `requests\\`. Instead the phone sends action `etext`:
+- The helper makes a P-256 key once (`enc.key`: private, SYSTEM and Administrators only, locked down before it holds anything and kept
+  across `-Update`; `enc.pub`: public, readable). ECDH uses Windows CNG; HKDF-SHA256, an HMAC-SHA256 keystream and an HMAC tag use the
+  standard library. The plaintext is padded to 256 bytes (no PIN length leaks); the tag binds device, nonce, time and the ephemeral key,
+  and the phone's ECDSA signature covers the ephemeral key, ciphertext and tag. The helper decrypts only after the signature, time and
+  nonce checks, as SYSTEM, then types it with the existing code. The text is never logged.
+- The phone must trust the right key: this server runs as the owner, so a key relayed through it could be swapped by the same program the
+  encryption defends against. The phone therefore PINS the key after the owner compared its fingerprint with the one the ELEVATED window
+  prints (`trust-phone.ps1` while enrolling, or Settings > Lock screen > Show typing key). A changed key is never used silently.
+- Evidence: unit tests with real P-256 maths (CNG against the `cryptography` library, and Kotlin against Python on one fixed vector).
+  Not yet: a PIN typed on a real UAC prompt on the owner's PC.
+
+### After the independent review (2026-12-19)
+Fixed: the key lives in `private\\` (made, locked to SYSTEM and Administrators while still empty, re-locked on every start), so it is never
+created under the folder's Users-can-read ACL; the helper refuses plaintext `text` from the wire (`PLAIN_TEXT = False`); an encrypted text is good
+for 10 s; a missing key and an unreadable text are different answers; the phone's PIN field is ALWAYS encrypted (the PC's frame header, which a
+program on the PC controls, cannot make a PIN travel as plain text); the phone trusts a key only after the owner TYPED its whole fingerprint.
+Known limits, stated plainly: (1) the owner cannot prove the window that prints the fingerprint is the elevated one (a look-alike window
+is conceivable); showing it on the secure desktop from the helper itself would be stronger. (2) The signed PIN is not bound to a particular
+prompt: a relay could hold it for up to 10 s and deliver it to a prompt it started itself (a frame number or prompt hash in the signed message
+would close this). (3) The helper key is static and stored as plain JSON behind the ACL (no DPAPI wrapping, no forward secrecy), so a leaked
+`enc.key` decrypts PINs captured earlier from the relay. (4) The pin is one per phone, not per PC.
+
+### After the second review (2026-12-19)
+Fixed: `setup-unlock.ps1` now takes over an already existing helper folder (owner Administrators, every other explicit entry dropped) before it
+sets the folder's permissions, so a program that created `C:\ProgramData\JarvisUnlock` first cannot keep write access; the helper re-owns and
+resets `private\` on every start, refuses it if it is a link, and decrypts only after the folder was verified private (`KEY_READY`); a key file
+left by the first build (in the folder Users can read) is deleted at start, and any PIN sent with that build should be treated as exposed; the
+phone no longer shows the key's fingerprint while it is untrusted (the owner types what the PC window prints, so it cannot be copied from the
+phone); the plain Type box is always masked and labelled "not for PINs"; the unused plaintext signer was removed; the window is 10 s.
+Still open: the limits above, plus `_control_seen` is in memory (a helper restart inside the window allows one replay, which needs SYSTEM-side
+action), and the new overlay layout was not seen on a device.
+

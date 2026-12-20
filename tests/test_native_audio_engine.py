@@ -259,14 +259,14 @@ class SessionFallback(IsolatedState):
             self.hello = session.hello()
         return session
 
-    def test_a_good_native_worker_is_used_with_its_parent_and_a_time_limit(self):
+    def test_a_good_native_worker_is_used_with_its_parent_and_no_time_limit(self):
         session = self.session(records(HELLO))
         self.assertEqual((session.backend, session.fell_back), ("rust", False))
         argv = FakeProc.created[0].argv
         self.assertEqual(argv[:3], [EXE, "worker", "loopback"])
         self.assertEqual(argv[argv.index("--parent-pid") + 1], str(os.getpid()))  # it ends with the server that owns the grant
-        self.assertEqual(int(argv[argv.index("--limit-seconds") + 1]), wire.NATIVE_LIMIT_SECONDS)
-        self.assertGreater(wire.NATIVE_LIMIT_SECONDS, 15 * 60)  # a backstop behind the server's 15-minute end, not a competitor
+        self.assertIsNone(wire.NATIVE_LIMIT_SECONDS)  # no time limit (owner decision 2026-12-20)
+        self.assertNotIn("--limit-seconds", argv)
         self.assertEqual(self.hello["codec"], "opus")
         self.assertEqual(audit_entries("audio_engine"), [])
 

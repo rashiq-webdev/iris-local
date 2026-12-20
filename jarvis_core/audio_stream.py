@@ -11,7 +11,7 @@ RATE = 48000
 SEQ = struct.Struct(">I")
 LENGTH = struct.Struct(">I")
 MAX_RECORD = 8192
-MIC_LIMIT_SECONDS = 30 * 60
+MIC_LIMIT_SECONDS = None  # no time limit (owner decision 2026-12-20); a number of seconds would end the session after that long
 # Packets in flight (20 ms each), including those decoded and scheduled for playback on the phone. 16 covers the
 # phone's 120 ms playback cushion plus a ~100-200 ms round trip through the Tailscale relay: with 6 the worker
 # discarded ~40% of the audio on the owner's phone (30 of 50 packets/s arrived, 2026-12-01) and it sounded unclear.
@@ -42,7 +42,7 @@ def read_record(pipe):
 
 
 NATIVE_PROTOCOL = 1  # jarvis-audio `info` must report this protocol and the "loopback" mode
-NATIVE_LIMIT_SECONDS = 15 * 60 + 30  # the native worker's own backstop: the server ends PC sound after 15 minutes
+NATIVE_LIMIT_SECONDS = None  # no time limit (owner decision 2026-12-20); the worker still ends with its parent process
 
 
 def native_worker_path():
@@ -162,7 +162,9 @@ class AudioSession:
     def _start(self, backend, exe):
         cwd = Path(__file__).resolve().parents[1]
         if backend == "rust":
-            argv = [exe, "worker", "loopback", "--parent-pid", str(os.getpid()), "--limit-seconds", str(NATIVE_LIMIT_SECONDS)]
+            argv = [exe, "worker", "loopback", "--parent-pid", str(os.getpid())]
+            if NATIVE_LIMIT_SECONDS is not None:
+                argv += ["--limit-seconds", str(NATIVE_LIMIT_SECONDS)]
         else:
             worker = (["jarvis_core.audio_worker"] if self.microphone is None else ["jarvis_core.mic_worker", self.microphone])
             argv = [console_python(), "-m", *worker]

@@ -18,6 +18,48 @@ from jarvis_server import web
 from jarvis_core.branding import ASSISTANT_NAME
 
 
+def secure_view_ok(connection):
+    """May this connection be shown the lock screen or a Windows permission prompt (UAC) in place of the normal screen?
+    The same gates as GET /api/v1/screen/secure: the owner's setting and the installed SYSTEM helper, a paired device with
+    BOTH its screen.view and screen.secure grants (or Jarvis on this PC), and Jarvis not paused. View only. Windows draws
+    these on a protected desktop that normal capture cannot see: without this the live view just went blank (2026-12-18)."""
+    if state.paused():
+        return False
+    who = web.caller(connection)
+    if who.unpaired or not (who.device or who.this_pc):
+        return False
+    from jarvis_core import app_devices, secure_screen
+
+    if who.device and not (app_devices.allowed(who.device, "screen.view") and app_devices.allowed(who.device, "screen.secure")):
+        return False
+    return secure_screen.enabled() and secure_screen.available()
+
+
+def secure_jpeg():
+    """One picture of the protected desktop from the SYSTEM helper, or None (busy, not locked any more, not answering)."""
+    from jarvis_core import secure_screen
+
+    result = secure_screen.request_shot(timeout=8.0)
+    return result["jpeg"] if result.get("ok") else None
+
+
+def picture_size(jpeg):
+    """(width, height) of a JPEG, or (0, 0) when it cannot be read. The tile viewer needs the real size on its FIRST message to
+    make its canvas: a view opened while a UAC prompt was already up got 0 x 0 and never drew anything (owner 2026-12-19)."""
+    try:
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(jpeg)) as picture:
+            return int(picture.width), int(picture.height)
+    except Exception:  # noqa: BLE001 - an unreadable picture is sent as before
+        return 0, 0
+
+
+_SECURE_PAUSE = 0.8  # the helper answers about one picture a second (secure_screen.MIN_GAP)
+
+
 async def screen(request):
     if not web.authorized(request):
         return web.denied()
@@ -58,7 +100,7 @@ async def screen_stream(request):
         return refused
     if state.paused():
         return JSONResponse({"error": f"{ASSISTANT_NAME} is paused."}, status_code=409)
-    if srv.pc_locked():
+    if srv.pc_locked() and not secure_view_ok(request):
         return JSONResponse({"error": "The PC is locked. Sign in on the PC first."}, status_code=423)
     from jarvis_core import remote_screen, sessions
 
@@ -78,9 +120,19 @@ async def screen_stream(request):
     async def frames():
         started = last_check = time.monotonic()
         last_sent = 0.0
-        while time.monotonic() - started < 15 * 60:
-            if await request.is_disconnected() or state.paused() or srv.pc_locked():
+        while True:  # no time limit: it ends when the viewer leaves, the PC is paused or viewing is switched off
+            if await request.is_disconnected() or state.paused():
                 break
+            if srv.pc_locked():  # the lock screen or a permission prompt: the helper's pictures, if allowed
+                if not secure_view_ok(request):
+                    break
+                picture = await anyio.to_thread.run_sync(secure_jpeg)
+                last_sent = 0.0   # the first normal frame afterwards is sent whole
+                if picture:
+                    yield (b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: " + str(len(picture)).encode()
+                           + b"\r\n\r\n" + picture + b"\r\n")
+                await anyio.sleep(_SECURE_PAUSE)
+                continue
             if time.monotonic() - last_check > 2:
                 last_check = time.monotonic()
                 if who.device and not app_devices.allowed(who.device, "screen.view"):
@@ -125,7 +177,7 @@ async def screen_ws(websocket):
         await websocket.close(code=4403, reason="This device isn't allowed to see the PC screen.")
         return
     await websocket.accept()
-    if state.paused() or srv.pc_locked():
+    if state.paused() or (srv.pc_locked() and not secure_view_ok(websocket)):
         await websocket.close(code=4000, reason=f"{ASSISTANT_NAME} is paused." if state.paused()
                               else "The PC is locked. Sign in on the PC first.")
         return
@@ -156,7 +208,17 @@ async def screen_ws(websocket):
         finally:
             closed.set()
 
+    mode = {"secure": False}
+
     def grab():
+        if mode["secure"]:  # the lock screen or a permission prompt: the SYSTEM helper's whole pictures
+            picture = secure_jpeg()
+            stream.previous = None   # the first normal frame afterwards is sent whole
+            if not picture:
+                return None
+            width, height = picture_size(picture)  # the phone sizes its canvas from this: 0 x 0 shows nothing on a fresh connection
+            return {"w": width, "h": height, "full": True, "level": stream.level, "sharp": False, "secure": True,
+                    "tiles": [[0, 0, width, height, len(picture)]]}, picture  # "secure": the phone sends taps the signed way
         if sessions.delegate(sessions.SCREEN):  # the other Windows account: its helper sends whole pictures
             side, quality = stream.LEVELS[stream.level]
             jpeg = sessions.remote_frame(side, quality, True)
@@ -169,15 +231,15 @@ async def screen_ws(websocket):
     async def send():
         started = time.monotonic()
         last_sent = 0.0
-        reason = "Live view stopped after 15 minutes. Tap Watch live to continue."
+        reason = "Live view stopped."
         last_beat = 0.0
         while not closed.is_set():
             now = time.monotonic()
-            if now - started > 15 * 60:
-                break
-            if state.paused() or srv.pc_locked():
+            locked = (not state.paused()) and srv.pc_locked()
+            if state.paused() or (locked and not secure_view_ok(websocket)):
                 reason = f"{ASSISTANT_NAME} is paused." if state.paused() else "The PC got locked."
                 break
+            mode["secure"] = bool(locked)
             if now - last_beat > 2:  # Privacy Mode lasts while someone watches (C4)
                 last_beat = now
                 if who.device and not app_devices.allowed(who.device, "screen.view"):
@@ -216,7 +278,7 @@ async def screen_ws(websocket):
                     await websocket.send_bytes(remote_screen.pack(header, payload))
                 except (WebSocketDisconnect, RuntimeError):
                     break
-            await anyio.sleep(max(0.0, 0.066 - (time.monotonic() - tick)))  # at most ~15 a second
+            await anyio.sleep(_SECURE_PAUSE if mode["secure"] else max(0.0, 0.066 - (time.monotonic() - tick)))  # ~15 a second
         return reason
 
     async with anyio.create_task_group() as group:
@@ -308,11 +370,14 @@ async def screen_video(websocket):
         await websocket.close(code=4403, reason="This device isn't allowed to see the PC screen.")
         return
     await websocket.accept()
+    extended = "extended_session" in websocket.query_params
+    if not state.paused() and srv.pc_locked() and not extended and secure_view_ok(websocket):
+        await _close_quietly(websocket, TILES, "tiles")  # the tile stream shows the lock screen / permission prompt
+        return
     if state.paused() or srv.pc_locked():
         await websocket.close(code=4000, reason=f"{ASSISTANT_NAME} is paused." if state.paused()
                               else "The PC is locked. Sign in on the PC first.")
         return
-    extended = "extended_session" in websocket.query_params
 
     async def close_video(code, reason):
         if extended and code == TILES:
@@ -415,11 +480,11 @@ async def screen_video(websocket):
     async def send():
         nonlocal window_since
         started = last_check = last_sent = time.monotonic()
-        reason, code = "Live view stopped after 15 minutes. Tap Watch live to continue.", 4000
+        reason, code = "Live view stopped.", 4000
         while not closed.is_set():
             now = time.monotonic()
-            if now - started > 15 * 60:
-                stats["why"] = "15 minutes"
+            if not state.paused() and not extended and srv.pc_locked() and secure_view_ok(websocket):
+                reason, code, stats["why"] = "tiles", TILES, "locked: the tile stream shows the lock screen"
                 break
             if state.paused() or srv.pc_locked():
                 reason = f"{ASSISTANT_NAME} is paused." if state.paused() else "The PC got locked."

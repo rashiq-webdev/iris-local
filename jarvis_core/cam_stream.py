@@ -9,7 +9,7 @@ from .video_stream import console_python
 
 LENGTH = struct.Struct(">I")
 MAX_FRAME = 400_000          # a 640x480 JPEG at quality 60 is about 30 KB; anything near this is wrong
-CAM_LIMIT_SECONDS = 30 * 60
+CAM_LIMIT_SECONDS = None  # no time limit (owner decision 2026-12-20)
 WIDTH, HEIGHT, FPS = 640, 480, 8
 FIRST_FRAME_SECONDS = 8
 # Worker exit codes (the server turns them into plain sentences).

@@ -59,7 +59,7 @@ These were all checked in code [V].
 
 - The remote picture covers all monitors as one virtual screen. Clicks are fractions of that. Picking a single monitor isn't possible yet.
 - `/hangup` changes nothing on the server (classified as "read" in 3.3).
-- Emergency stop already ends the live view: the `/screen/ws` loop checks pause and lock on every frame and closes with "Jarvis is paused" or "The PC got locked". It also ends after 15 minutes. Input is refused while paused. New Connect streams (video, audio, files, input sharing) must keep this behaviour.
+- Emergency stop already ends the live view: the `/screen/ws` loop checks pause and lock on every frame and closes with "Jarvis is paused" or "The PC got locked". It has no time limit (owner decision 2026-12-20: it ends when the viewer leaves, on pause, on lock, or when viewing is switched off). Input is refused while paused. New Connect streams (video, audio, files, input sharing) must keep this behaviour.
 - `MAX_DEVICES = 5` and the device-type assumption ("the phone") are hard-coded. Both must become configurable (brief §5).
 
 ## Architectural dependencies for Connect

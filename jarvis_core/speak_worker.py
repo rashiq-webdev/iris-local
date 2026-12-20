@@ -108,9 +108,10 @@ def main(device):
             os._exit(23)
         threading.Thread(target=receive, daemon=True).start()
 
-    deadline = threading.Timer(MIC_LIMIT_SECONDS, lambda: os._exit(22))
-    deadline.daemon = True
-    deadline.start()
+    if MIC_LIMIT_SECONDS is not None:  # no limit by default
+        deadline = threading.Timer(MIC_LIMIT_SECONDS, lambda: os._exit(22))
+        deadline.daemon = True
+        deadline.start()
     try:
         notice = Notice(device, message="Your phone ({name}) is talking through this PC's speakers", button="Stop",
                         corner="right")  # the PC microphone's notice is top-left: both can be on at once

@@ -50,6 +50,9 @@ data class LockControlUi(
     val frameProblem: LockControl.Outcome? = null,
     val sending: Boolean = false,
     val note: String? = null,
+    /** The PC's lock screen typing key as the PC offers it now (130 hex digits), and the one this phone trusts. */
+    val helperKey: String? = null,
+    val pinnedKey: String? = null,
 ) {
     /** Why nothing can be done at all right now (null when viewing and control are on and a frame can show). */
     val blocker: String?
@@ -71,6 +74,7 @@ internal fun LockControlScreen(
     onBack: () -> Unit,
     onTap: (Int, Int) -> Unit,
     onKey: (String) -> Unit,
+    onTrustKey: (String) -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding()
@@ -82,6 +86,7 @@ internal fun LockControlScreen(
             Text("PC lock screen", Modifier.semantics { heading() }, style = JType.HeadlineMd, color = JColors.Text)
         }
         FingerprintCard(state)
+        TypingKeyCard(state, onTrustKey)
         Banner(state)
 
         // The lock screen: a tap on it is a tap on the PC (letterboxing is accounted for in LockControl.mapTap).
@@ -142,9 +147,57 @@ private fun FingerprintCard(state: LockControlUi) {
             color = JColors.CyanSoft,
         )
         Text(
-            "To allow this phone to tap and type on the lock screen, run trust-phone.ps1 on the PC and type this when it asks.",
+            "To allow this phone to tap and type on the lock screen, open ${Branding.DESKTOP_APP} on the PC, go to Settings > Lock screen > Enrol a phone, and type this when it asks.",
             style = JType.BodySm, color = JColors.TextFaint,
         )
+    }
+}
+
+/**
+ * The PC's lock screen typing key. A PIN typed on a UAC prompt is encrypted to THIS key, so it must be the helper's and not one a program
+ * on the PC made up: the owner compares the fingerprint below with the one the PC's elevated enrolment window prints (Settings > Lock
+ * screen > Show typing key) and only then trusts it. A key that later changes is never trusted without asking again.
+ */
+@Composable
+private fun TypingKeyCard(state: LockControlUi, onTrust: (String) -> Unit) {
+    val offered = state.helperKey?.let { HelperKey.parse(it) }
+    if (offered == null && state.pinnedKey == null) return
+    val offeredHex = offered?.let { HelperKey.hex(it) }
+    val trusted = state.pinnedKey != null && (offeredHex == null || state.pinnedKey == offeredHex)
+    val shown = offered ?: state.pinnedKey?.let { HelperKey.parse(it) }
+    var typed by remember { mutableStateOf("") }
+    JCard(Modifier.fillMaxWidth()) {
+        Text("Typing a PIN on the PC", style = JType.Section, color = JColors.TextMuted)
+        // Not shown while untrusted: the owner types what the PC's own window prints, so it cannot be copied from here into the box.
+        if (shown != null && trusted) Text(
+            HelperKey.fingerprint(shown),
+            Modifier.padding(vertical = 4.dp).semantics { contentDescription = "PC typing key fingerprint ${HelperKey.fingerprint(shown)}" },
+            style = JType.HeadlineMd.copy(fontFamily = FontFamily.Monospace, fontSize = 22.sp),
+            color = if (trusted) JColors.CyanSoft else JColors.Amber,
+        )
+        Text(
+            when {
+                trusted && offered == null -> "Trusted. The PC didn't answer just now, so its key could not be checked again."
+                trusted -> "Trusted. What you type as a PIN on a Windows prompt is encrypted to this key, so only the PC's lock screen helper can read it."
+                state.pinnedKey != null ->
+                    "This PC's key CHANGED since you trusted it. Trust the new one only if you just repaired or reinstalled unlock on the PC."
+                else -> "Not trusted yet."
+            } + if (trusted) "" else " On the PC open ${Branding.DESKTOP_APP} > Settings > Lock screen > Show typing key, approve the Windows prompt, and TYPE here the fingerprint that window prints.",
+            style = JType.BodySm, color = JColors.TextFaint,
+        )
+        if (!trusted && offeredHex != null) {
+            androidx.compose.foundation.text.BasicTextField(
+                typed, { typed = it }, Modifier.fillMaxWidth().background(JColors.Card, RoundedCornerShape(8.dp)).padding(12.dp),
+                textStyle = JType.BodyMd.copy(color = JColors.Text, fontFamily = FontFamily.Monospace), singleLine = true,
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(JColors.Cyan),
+                decorationBox = { inner -> androidx.compose.foundation.layout.Box { if (typed.isEmpty()) Text("Fingerprint from the PC window", style = JType.BodyMd, color = JColors.TextFaint); inner() } },
+            )
+            // The whole fingerprint is typed and compared by the phone, so a look-alike key that matches only a few groups is not accepted.
+            val matches = HelperKey.sameFingerprint(typed, HelperKey.fingerprint(offered!!))
+            androidx.compose.material3.TextButton(onClick = { onTrust(offeredHex) }, enabled = matches) {
+                Text(if (state.pinnedKey != null) "Trust the new key" else "Trust this key", color = if (matches) JColors.Cyan else JColors.TextFaint)
+            }
+        }
     }
 }
 

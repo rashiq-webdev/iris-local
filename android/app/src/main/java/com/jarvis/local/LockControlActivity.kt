@@ -48,6 +48,7 @@ class LockControlActivity : ComponentActivity() {
                     onBack = ::finish,
                     onTap = ::tap,
                     onKey = ::pressKey,
+                    onTrustKey = ::trustKey,
                 )
             }
         }
@@ -62,6 +63,7 @@ class LockControlActivity : ComponentActivity() {
         resumed = true
         generation++
         loadAvailability()
+        loadHelperKey()
         pollFrame()
     }
 
@@ -109,6 +111,25 @@ class LockControlActivity : ComponentActivity() {
                 try { LockControl.Availability.parse(JSONObject(it.body)) } catch (_: JSONException) { null }
             }
         }) { availability -> if (at == generation) ui = ui.copy(availability = availability) }
+    }
+
+    /** The PC's typing key as it offers it now, next to the one this phone trusts (shown for the owner to compare, never used unasked). */
+    private fun loadHelperKey() {
+        val at = generation
+        background({
+            val reply = call("/api/v1/screen/secure/key", timeoutMs = 8_000)
+            reply?.takeIf { it.status == 200 }?.let {
+                try { JSONObject(it.body).optString("public").takeIf { hex -> HelperKey.parse(hex) != null } } catch (_: JSONException) { null }
+            }
+        }) { hex -> if (at == generation) ui = ui.copy(helperKey = hex?.let { HelperKey.parse(it) }?.let { HelperKey.hex(it) }, pinnedKey = HelperKeyPin.pinned(this)) }
+    }
+
+    /** Pins exactly the key whose fingerprint the owner typed (passed in from the card, not whatever the PC offers by now). */
+    private fun trustKey(hex: String) {
+        val point = HelperKey.parse(hex) ?: return
+        val normal = HelperKey.hex(point)
+        HelperKeyPin.pin(this, normal)
+        ui = ui.copy(pinnedKey = normal)
     }
 
     /** One frame, then the next after a pause. The PC allows one about every 0.7 s; asking sooner only earns "too fast". */

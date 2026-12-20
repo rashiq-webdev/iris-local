@@ -328,6 +328,15 @@ def audit_quiet():
         _quiet.depth = depth
 
 
+def audit_best_effort(kind, outcome, details=None):
+    """audit() for error handlers and supervisors: a full disk or a locked log must never end the loop that is
+    reporting the error (2026-12-18: a full disk killed the VPN supervisor and two other loops for good)."""
+    try:
+        audit(kind, outcome, details)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def audit(kind, outcome, details=None):
     ROOT.mkdir(parents=True, exist_ok=True)
     if getattr(_quiet, "depth", 0):

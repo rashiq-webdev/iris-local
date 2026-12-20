@@ -121,7 +121,7 @@ class TrustPhoneScript(unittest.TestCase):
                 self.assertEqual(out, "0", err)
 
 
-def trust(folder, answers, *flags, name="Pixel", extra=None):
+def trust(folder, answers, *flags, name="Pixel", extra=None, pub=None):
     """Run Invoke-Trust for real (not elevated, nothing outside `folder` touched) with canned answers. Returns (stdout, phones list)."""
     import os
 
@@ -132,6 +132,8 @@ def trust(folder, answers, *flags, name="Pixel", extra=None):
     devices.write_text(json.dumps([{"id": "d1", "name": name, "model": "Test\u001b[2Jphone", "public_key": b64}]), encoding="utf-8")
     home = folder / "JarvisUnlock"
     home.mkdir(exist_ok=True)
+    if pub:
+        (home / "enc.pub").write_text(pub, encoding="utf-8")
     quoted = ",".join("'" + a.replace("'", "''") + "'" for a in answers)
     command = (f". '{SCRIPT}' -SkipElevation -Folder '{home}' -DevicesFile '{devices}' -Answers {quoted} {' '.join(flags)}; Invoke-Trust")
     env = {**os.environ, "PUBLIC": str(folder)}
@@ -216,6 +218,40 @@ class TrustPhoneFlow(unittest.TestCase):
             out, listed, _ = trust(folder, [fp, "yes"], extra=spki)
             self.assertEqual(listed, [], out)
             self.assertIn("can change", out)
+
+
+@unittest.skipUnless(windows, "PowerShell script for Windows, owner's private build only")
+class HelperKeyFingerprint(unittest.TestCase):
+    PUB = "04" + "ab" * 64
+
+    def expected(self):
+        from jarvis_core import secure_screen
+
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "enc.pub").write_text(self.PUB, encoding="utf-8")
+            return secure_screen.text_key(Path(folder))["fingerprint"]
+
+    def test_the_enrolment_window_prints_the_same_key_fingerprint_the_server_gives_the_phone(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out, phones, _ = trust(folder, ["x"], pub=self.PUB)  # a wrong answer: nothing is enrolled, the key line was still shown
+        self.assertIn(self.expected(), out)
+        self.assertEqual(phones, [])
+
+    def test_show_key_prints_it_and_enrols_nothing(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out, phones, _ = trust(folder, ["x"], "-ShowKey", pub=self.PUB)
+        self.assertIn(self.expected(), out)
+        self.assertEqual(phones, [])
+
+    def test_without_a_typing_key_it_says_how_to_get_one(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out, _, _ = trust(folder, ["x"], "-ShowKey")
+        self.assertIn("No typing key yet", out)
+
+    def test_a_malformed_key_file_is_not_shown(self):
+        with tempfile.TemporaryDirectory() as folder:
+            out, _, _ = trust(folder, ["x"], "-ShowKey", pub="04" + "ab" * 63)
+        self.assertIn("No typing key yet", out)
 
 
 if __name__ == "__main__":

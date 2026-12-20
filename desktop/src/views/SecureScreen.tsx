@@ -19,7 +19,7 @@ export function describe(status: SecureScreenStatus) {
 export function describeControl(status: SecureScreenStatus) {
   if (!status.on) return "Turn on showing the lock screen first.";
   return status.control
-    ? `On. A phone can tap and type on the lock screen only if an administrator enrolled it (C:\\ProgramData\\JarvisUnlock\\trust-phone.ps1) AND you gave it the control permission under Devices. Every tap is signed by the phone. Removing a phone in ${BRAND.assistant} does not remove its enrolment: run that script with -Remove too.`
+    ? `On. A phone can tap and type on the lock screen only if an administrator enrolled it (press Enrol a phone below) AND you gave it the control permission under Devices. Every tap is signed by the phone. Removing a phone in ${BRAND.assistant} does not remove its enrolment: press Remove a phone too.`
     : "Off. No phone can tap or type on the lock screen.";
 }
 
@@ -39,6 +39,27 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
       const result = await client.setupUnlock();
       setMessage(result.detail);
       window.setTimeout(() => { void load(); }, 15000);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function enrol(remove: boolean, showKey = false) {
+    if (!await confirmAsk(
+      showKey
+        ? "Windows asks for administrator approval, then a window prints the fingerprint of this PC's lock screen typing key. Trust the key on your phone (Lock screen control) only if it shows exactly the same. A PIN typed on a Windows prompt is encrypted to that key."
+        : remove
+        ? "Remove a phone from the PC's list of phones that may tap on the lock screen? Windows asks for administrator approval."
+        : "Windows asks for administrator approval, then a window asks for the fingerprint your phone shows (Lock screen control, in the " +
+          `${BRAND.assistant} app). You type it yourself: that proves you are looking at that phone. Nothing is enrolled without both.`,
+      { title: showKey ? "Show typing key" : remove ? "Remove a phone" : "Enrol a phone", action: "Continue" },
+    )) return;
+    setBusy(true);
+    try {
+      const result = await client.enrolPhone(remove, showKey);
+      setMessage(result.detail);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : String(error));
     } finally {
@@ -121,6 +142,13 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
           <span className="muted small"> Every tap is signed by the phone itself; needs a one-time administrator enrolment.</span></span>
       </label>
       <p className="muted small">{describeControl(status)}</p>
+      {status.installed && status.helper !== "missing" && (
+        <p>
+          <button type="button" className="button" disabled={busy} onClick={() => { void enrol(false); }}>Enrol a phone</button>{" "}
+          <button type="button" className="button" disabled={busy} onClick={() => { void enrol(true); }}>Remove a phone</button>{" "}
+          <button type="button" className="button" disabled={busy} onClick={() => { void enrol(false, true); }}>Show typing key</button>
+        </p>
+      )}
       {message && <p className="settings-message">{message}</p>}
     </section>
   );

@@ -13,6 +13,7 @@ show a password or PIN field as it is typed. That is the same trust the unlock h
 Nothing here sends a click or a key. Off by default (setting secure_screen_view) and a separate per-device grant
 (screen.secure); pause and emergency stop refuse it (jarvis_server/api_v1.secure_screen).
 """
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -80,6 +81,23 @@ def available(home=None):
     """The helper is installed and has its frames folder (an older helper without it needs setup-unlock.ps1 -Update)."""
     home = home or HOME
     return (home / "key").exists() and (home / "requests").is_dir() and (home / "shots").is_dir()
+
+
+def text_key(home=None):
+    """The helper's typing PUBLIC key as {"public": 130 hex digits, "fingerprint": ...}, or None while it has none (an older helper:
+    scripts\\setup-unlock.ps1 -Update). Only a public key is read here. The phone pins it after the owner compared the fingerprint
+    with the one the elevated enrolment window shows, so a changed key on this PC (this server runs as the owner) is noticed."""
+    import re
+
+    home = home or HOME
+    try:
+        text = (home / "enc.pub").read_text(encoding="utf-8").strip().lower()
+    except OSError:
+        return None
+    if not re.fullmatch(r"04[0-9a-f]{128}", text):
+        return None
+    digest = hashlib.sha256(bytes.fromhex(text)).hexdigest().upper()[:20]
+    return {"public": text, "fingerprint": "-".join(digest[i:i + 4] for i in range(0, 20, 4))}
 
 
 def request_input(control, timeout=25.0, home=None):

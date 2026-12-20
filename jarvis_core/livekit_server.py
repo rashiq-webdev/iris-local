@@ -564,7 +564,7 @@ class Supervisor:
                 stable = self._serve()
             except Exception:
                 stable = False
-                state.audit("livekit", "server_unavailable", {})
+                state.audit_best_effort("livekit", "server_unavailable", {})
             if stable:
                 delay = 1
             if self._stop.wait(delay):

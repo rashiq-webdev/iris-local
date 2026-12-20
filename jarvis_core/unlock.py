@@ -74,6 +74,31 @@ def launch_setup():
     return {"ok": True, "detail": "Approve the Windows administrator prompt on this PC."}
 
 
+def launch_enrol(remove=False, home=None, show_key=False):
+    """Open the admin-only enrolment script (trust-phone.ps1 in the helper's own folder) so a phone can tap on the lock screen and
+    UAC prompts. Same guarantees as before, not weaker: the script elevates itself (Windows' administrator prompt on this PC), and
+    the person types the fingerprint the PHONE shows, so nothing here can enrol a phone by itself. Returns {"ok", "detail"}."""
+    import subprocess
+
+    home = home or HOME
+    script = home / "trust-phone.ps1"  # the copy only an administrator can edit: the script refuses to run from anywhere else
+    if not script.exists():
+        return {"ok": False, "detail": "Set up unlock first: it installs the enrolment script too."}
+    arguments = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
+                 "-Caller", os.environ.get("USERNAME", "")]
+    if remove:
+        arguments.append("-Remove")
+    if show_key:  # prints the fingerprint of the helper's typing key in the elevated window (the phone's pin is compared with it)
+        arguments.append("-ShowKey")
+    try:
+        subprocess.Popen(arguments, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError as error:
+        return {"ok": False, "detail": f"Couldn't start the enrolment: {error}"}
+    state.audit("unlock", "enrol_started", {"remove": bool(remove), "show_key": bool(show_key)})
+    return {"ok": True, "detail": "Approve the Windows administrator prompt, then type the fingerprint your phone shows "
+                                  "(Lock screen control on the phone)."}
+
+
 def sign(key, nonce, stamp, action="unlock", account="", tile=""):
     """Same as unlock_agent.sign: covers the action, account and click spot too, so none can be swapped in."""
     return hmac.new(key, f"{nonce}|{stamp}|{action}|{account}|{tile}".encode(), hashlib.sha256).hexdigest()

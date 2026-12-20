@@ -430,7 +430,9 @@ async def secure_screen_status(request):
 
     from jarvis_core import unlock
 
-    return JSONResponse({"on": secure_screen.enabled(), "installed": secure_screen.available(),
+    on = secure_screen.enabled()
+    # "control" too: without it the desktop's "enrolled phone may tap" switch always showed off, whatever was saved (2026-12-19).
+    return JSONResponse({"on": on, "installed": secure_screen.available(), "control": on and secure_screen.control_enabled(),
                          "helper": await anyio.to_thread.run_sync(unlock.helper_state)})
 
 
@@ -465,6 +467,25 @@ async def settings_unlock_setup(request):
     from jarvis_core import unlock
 
     result = await anyio.to_thread.run_sync(unlock.launch_setup)
+    return JSONResponse(result, status_code=200 if result.get("ok") else 500)
+
+
+async def settings_unlock_enrol(request):
+    """POST /api/v1/settings/unlock-enrol {"confirmed": true, "remove": false}: open the enrolment window so a phone can control the
+    lock screen. This PC only. Windows' administrator prompt appears and the person types the fingerprint the phone shows."""
+    if not web.authorized(request):
+        return web.denied()
+    refused = await web.check(request, "settings.unlock_enrol")
+    if refused:
+        return refused
+    try:
+        data = json.loads(await web.read_limited(request, 1024) or b"{}")
+    except (web.BodyTooLarge, ValueError):
+        return _error("Send JSON.", 400)
+    from jarvis_core import unlock
+
+    result = await anyio.to_thread.run_sync(lambda: unlock.launch_enrol(
+        remove=bool(isinstance(data, dict) and data.get("remove")), show_key=bool(isinstance(data, dict) and data.get("showKey"))))
     return JSONResponse(result, status_code=200 if result.get("ok") else 500)
 
 
@@ -534,8 +555,35 @@ async def secure_screen_input(request):
         _control_audit["at"], _control_audit["count"] = now, 0
     if result.get("ok"):
         return JSONResponse({"ok": True, "detail": result.get("detail", "")})
-    status = 403 if result.get("detail") == "not authorised" else 409 if result.get("reason") == "not_locked" else 503 if result.get("reason") in ("unsafe_folder", "text_off") else 429 if result.get("reason") == "busy" else 502
+    status = 403 if result.get("detail") == "not authorised" else 409 if result.get("reason") == "not_locked" else 422 if result.get("reason") == "bad_text" else 503 if result.get("reason") in ("unsafe_folder", "text_off", "no_key") else 429 if result.get("reason") == "busy" else 502
     return JSONResponse({"error": result.get("detail", "Not done."), "reason": result.get("reason", "failed")}, status_code=status)
+
+
+async def secure_screen_key(request):
+    """GET /api/v1/screen/secure/key: the helper's public typing key and its fingerprint, for a paired phone that may view and control
+    the lock screen. The phone pins it (after the owner compared the fingerprint with the enrolment window) and encrypts typed text to it."""
+    if not web.authorized(request):
+        return web.denied()
+    who = web.caller(request)
+    if not who.device:
+        return _error("Only a paired phone can type on the lock screen.", 403)
+    for grant in ("screen.view", "screen.secure"):
+        refused = web.capability_refused(request, grant)
+        if refused:
+            return refused
+    if state.paused():
+        return _error(f"{ASSISTANT_NAME} is paused.", 409)
+    from jarvis_core import secure_screen as secure
+
+    settings_now = state.load_settings()
+    if not (settings_now.get("secure_screen_view") and settings_now.get("secure_screen_control")):
+        return JSONResponse({"error": f"Controlling the lock screen is off. Turn it on in {ASSISTANT_NAME} Desktop > Settings.",
+                             "reason": "off"}, status_code=403)
+    found = await anyio.to_thread.run_sync(secure.text_key)
+    if found is None:
+        return JSONResponse({"error": "Typing isn't set up on this PC yet: in Settings > Lock screen press Repair unlock.",
+                             "reason": "no_key"}, status_code=503)
+    return JSONResponse(found, headers={"Cache-Control": "no-store"})
 
 
 async def secure_screen(request):
@@ -1899,7 +1947,9 @@ ROUTES = [
     Route("/api/v1/settings/secure-screen", settings_secure_screen, methods=["POST"]),
     Route("/api/v1/settings/secure-screen-control", settings_secure_screen_control, methods=["POST"]),
     Route("/api/v1/settings/unlock-setup", settings_unlock_setup, methods=["POST"]),
+    Route("/api/v1/settings/unlock-enrol", settings_unlock_enrol, methods=["POST"]),
     Route("/api/v1/screen/secure/input", secure_screen_input, methods=["POST"]),
+    Route("/api/v1/screen/secure/key", web.needs("screen.secure", secure_screen_key)),
     Route("/api/v1/screen/secure", web.needs("screen.secure", secure_screen)),
     Route("/api/v1/devices", web.needs(A, devices)), Route("/api/v1/devices/revoke", devices_revoke, methods=["POST"]),
     Route("/api/v1/models", web.needs(A, models)), Route("/api/v1/models/unload", models_unload, methods=["POST"]),

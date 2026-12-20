@@ -198,9 +198,10 @@ def main(device):
             os._exit(23)
 
     threading.Thread(target=requests, daemon=True).start()
-    deadline = threading.Timer(MIC_LIMIT_SECONDS, lambda: os._exit(22))
-    deadline.daemon = True
-    deadline.start()
+    if MIC_LIMIT_SECONDS is not None:  # no limit by default
+        deadline = threading.Timer(MIC_LIMIT_SECONDS, lambda: os._exit(22))
+        deadline.daemon = True
+        deadline.start()
     try:
         listen(Notice(device), threading.Thread(target=capture, daemon=True).start)
     finally:

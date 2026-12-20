@@ -103,15 +103,13 @@ async def _stream(ws, session, who):
             await asyncio.wait_for(ws.send_bytes(packet), 0.2)
 
     async def guard():
-        end = time.monotonic() + 15 * 60
-        while time.monotonic() < end:
+        while True:  # no time limit (owner decision 2026-12-20)
             await asyncio.sleep(0.5)
             if not await asyncio.to_thread(web.authorized, ws):
                 return 4401, "Pair this phone again."
             reason = await asyncio.to_thread(_blocked, who.device)
             if reason:
                 return 4403, reason
-        return 1000, "PC sound ended after 15 minutes."
 
     tasks = [asyncio.create_task(coro()) for coro in (receive, guard, send)]
     try:

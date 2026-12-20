@@ -16,7 +16,8 @@ function client(status: SecureScreenStatus = off) {
     secureScreen: vi.fn().mockResolvedValue(status),
     setSecureScreen: vi.fn().mockResolvedValue({ ok: true, on: true }),
     setSecureScreenControl: vi.fn().mockResolvedValue({ ok: true, on: true }),
-  } as unknown as JarvisClient & { secureScreen: ReturnType<typeof vi.fn>; setSecureScreen: ReturnType<typeof vi.fn>;
+    enrolPhone: vi.fn().mockResolvedValue({ ok: true, detail: "Approve the Windows administrator prompt." }),
+  } as unknown as JarvisClient & { enrolPhone: ReturnType<typeof vi.fn>; secureScreen: ReturnType<typeof vi.fn>; setSecureScreen: ReturnType<typeof vi.fn>;
     setSecureScreenControl: ReturnType<typeof vi.fn> };
 }
 
@@ -59,6 +60,38 @@ describe("SecureScreen", () => {
     const box = (await screen.findAllByRole("checkbox"))[0] as HTMLInputElement;
     expect(box.disabled).toBe(true);
     expect(explain({ on: false, installed: false })).toMatch(/Set up unlock/);
+  });
+  it("has an Enrol a phone button that asks first, then opens the enrolment (still UAC and the phone's fingerprint)", async () => {
+    vi.mocked(confirmAsk).mockResolvedValue(true);
+    const c = client({ on: true, installed: true, control: true, helper: "running" });
+    render(<SecureScreen client={c} />);
+    fireEvent.click(await screen.findByText("Enrol a phone"));
+    await waitFor(() => expect(c.enrolPhone).toHaveBeenCalledWith(false, false));
+    expect(String(vi.mocked(confirmAsk).mock.calls[0][0])).toMatch(/administrator approval/);
+    expect(String(vi.mocked(confirmAsk).mock.calls[0][0])).toMatch(/fingerprint/);
+    expect(await screen.findByText(/Approve the Windows administrator prompt/)).toBeTruthy();
+  });
+
+  it("has a Show typing key button that asks first and opens the key fingerprint window, enrolling nothing", async () => {
+    vi.mocked(confirmAsk).mockResolvedValue(true);
+    const c = client({ on: true, installed: true, control: true, helper: "running" });
+    render(<SecureScreen client={c} />);
+    fireEvent.click(await screen.findByText("Show typing key"));
+    await waitFor(() => expect(c.enrolPhone).toHaveBeenCalledWith(false, true));
+    expect(String(vi.mocked(confirmAsk).mock.calls[0][0])).toMatch(/exactly the same/);
+  });
+
+  it("does not enrol when the owner declines, and hides the buttons while the helper is missing", async () => {
+    vi.mocked(confirmAsk).mockResolvedValue(false);
+    const c = client({ on: true, installed: true, control: true, helper: "running" });
+    render(<SecureScreen client={c} />);
+    fireEvent.click(await screen.findByText("Enrol a phone"));
+    await waitFor(() => expect(confirmAsk).toHaveBeenCalledOnce());
+    expect(c.enrolPhone).not.toHaveBeenCalled();
+    cleanup();
+    render(<SecureScreen client={client({ on: true, installed: true, helper: "missing" })} />);
+    await screen.findAllByRole("checkbox");
+    expect(screen.queryByText("Enrol a phone")).toBeNull();
   });
   it("the control switch is separate, off by default, and cannot be turned on before viewing is on", async () => {
     render(<SecureScreen client={client({ on: false, installed: true, control: false })} />);

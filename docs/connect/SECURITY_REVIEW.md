@@ -81,7 +81,7 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 
 ## C3 review (2026-11-28): remote desktop video
 
-- **Same rules as the existing live view:** sign-in, the device's `screen.view` grant (checked again every 2 seconds, so removing the device or the grant ends a running stream), pause and PC lock end it, 15 minutes at most, audited. A test removes the grant mid-stream.
+- **Same rules as the existing live view:** sign-in, the device's `screen.view` grant (checked again every 2 seconds, so removing the device or the grant ends a running stream), pause and PC lock end it, no time limit (owner decision 2026-12-20), audited. A test removes the grant mid-stream.
 - **Isolation:** capture and encoding run in a child process per viewer. A crash in native code (FFmpeg, the GPU driver) ends that stream, never the voice server; a hang is ended by an 8-second watchdog per frame, which kills the worker and frees its place (tested with a stalling worker). At most 2 viewers at once. On a forced stop the whole process tree is killed (the venv launcher plus its interpreter).
 - **No bypass:** Desktop Duplication can't see the secure desktop (UAC, sign-in), and nothing tries to. The stream reopens with backoff, then falls back to GDI, which also sees nothing there. The other Windows account's screen still comes only through its own signed helper, so the video route hands that case to the tile stream.
 - **Input:** unchanged (`screen.input` grant, screen lock). A monitor index is checked on the server before mapping.
@@ -98,7 +98,7 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 - **Residual risks:**
   - Someone at the PC can end Privacy Mode with Win+P. That is intended (emergency control), and it locks the PC.
   - The PC's keyboard and mouse still work while its screen is dark. Someone at the PC could type or click blind into the owner's session; Jarvis does not block local input (that would take away local emergency control).
-  - The live view ends after 15 minutes. Privacy Mode then ends 30 seconds later and locks the PC, unless the owner starts watching again.
+  - The live view has no time limit. When it ends (viewer left, pause, lock), Privacy Mode ends 30 seconds later and locks the PC, unless the owner starts watching again.
   - The virtual monitor now duplicates the laptop panel all the time. Measured: the panel still runs at 165 Hz (the virtual monitor at 60 Hz), and there is no hidden desktop area. The live view was re-checked in this layout: NVENC with DXGI, 84 frames.
 
 ## C5 review (2026-11-28): shared folders and transfers (server)

@@ -381,7 +381,7 @@ async def apply(app_factory):
         return await _apply(app_factory)
     except Exception as error:  # noqa: BLE001 - never takes the main server down
         _state["error"] = f"The VPN connection failed: {type(error).__name__}"
-        state.audit("connect_vpn", "failed", {"error": repr(error)[:200]})
+        state.audit_best_effort("connect_vpn", "failed", {"error": repr(error)[:200]})
         return status()
 
 
@@ -492,7 +492,10 @@ async def supervise(server, app_factory):
                 return
             await asyncio.sleep(.05)
         while not server.should_exit:
-            await apply(app_factory)
+            try:
+                await apply(app_factory)
+            except Exception:  # noqa: BLE001 - apply never raises by contract; if it ever does, the loop must go on
+                pass
             for _ in range(RETRY_SECONDS * 10):
                 if server.should_exit:
                     break

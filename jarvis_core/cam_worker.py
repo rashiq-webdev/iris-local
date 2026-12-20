@@ -125,9 +125,10 @@ def main(phone, camera_name):
             os._exit(stream.EXIT_OPEN)
 
     threading.Thread(target=requests, daemon=True).start()
-    deadline = threading.Timer(stream.CAM_LIMIT_SECONDS, lambda: os._exit(stream.EXIT_LIMIT))
-    deadline.daemon = True
-    deadline.start()
+    if stream.CAM_LIMIT_SECONDS is not None:  # no limit by default
+        deadline = threading.Timer(stream.CAM_LIMIT_SECONDS, lambda: os._exit(stream.EXIT_LIMIT))
+        deadline.daemon = True
+        deadline.start()
     try:
         # The notice sits top-centre (the microphone's is top-left, Talk through PC's top-right): all can run at once.
         notice = mic_worker.Notice(phone, message="Your phone ({name}) is watching this PC's camera", button="Stop camera",

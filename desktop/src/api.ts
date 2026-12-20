@@ -332,6 +332,14 @@ export class JarvisClient {
     });
   }
 
+  /** Open the enrolment window on this PC (Windows' administrator prompt, then the fingerprint the phone shows). */
+  enrolPhone(remove = false, showKey = false) {
+    return this.request<{ ok: boolean; detail: string }>("/api/v1/settings/unlock-enrol", {
+      method: "POST",
+      body: JSON.stringify({ confirmed: true, remove, showKey }),
+    });
+  }
+
   setSecureScreen(on: boolean, confirmed = false) {
     return this.request<{ ok: boolean; on: boolean }>("/api/v1/settings/secure-screen", {
       method: "POST",

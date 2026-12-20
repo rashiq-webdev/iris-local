@@ -94,17 +94,11 @@ class LockControlTest {
     }
 
     @Test
-    fun aKeyAndTypedTextAreSignedToo() {
+    fun aKeyIsSigned() {
         val (signer, key, _) = softwareSigner()
         val k = JSONObject(signer.key("enter"))
         assertEquals(setOf("device", "nonce", "time", "action", "sig", "key"), k.keySet())
         assertTrue(verifies(key, LockControl.message(k.getString("device"), nonce, stamp, "key", "key=enter"), k.getString("sig")))
-        val t = JSONObject(signer.text("1234")!!)
-        assertEquals(setOf("device", "nonce", "time", "action", "sig", "hex"), t.keySet())
-        assertEquals("31323334", t.getString("hex"))
-        assertTrue(verifies(key, LockControl.message(t.getString("device"), nonce, stamp, "text", "hex=31323334"), t.getString("sig")))
-        // The typed text itself is not in the request, only its hex, and nothing else carries it.
-        assertFalse(t.toString().contains("\"1234\""))
     }
 
     @Test
@@ -145,14 +139,14 @@ class LockControlTest {
 
     @Test
     fun textTheHelperWouldRefuseIsNeverSent() {
-        val signer = softwareSigner().first
-        assertNull(signer.text(""))
-        assertNull(signer.text("x".repeat(LockControl.TEXT_MAX + 1)))
-        assertNull(signer.text("a\nb"))
-        assertNull(signer.text("a\u0007b"))
-        assertNull(signer.text("a\u007Fb"))
-        assertNull(signer.text("hi 😀"))  // emoji: outside the basic plane
-        assertNotNull(signer.text("x".repeat(LockControl.TEXT_MAX)))
+        val signer = LockControl
+        assertNull(signer.textBytes(""))
+        assertNull(LockControl.textBytes("x".repeat(LockControl.TEXT_MAX + 1)))
+        assertNull(LockControl.textBytes("a\nb"))
+        assertNull(LockControl.textBytes("a\u0007b"))
+        assertNull(LockControl.textBytes("a\u007Fb"))
+        assertNull(LockControl.textBytes("hi 😀"))  // emoji: outside the basic plane
+        assertNotNull(LockControl.textBytes("x".repeat(LockControl.TEXT_MAX)))
     }
 
     @Test
@@ -219,6 +213,20 @@ class LockControlTest {
     }
 
     @Test
+    fun theLiveViewSignsTapsAndKeysWhileTheScreenIsProtectedAndPassesEverythingElseThrough() {
+        assertEquals(LockControl.LiveRoute.Normal, LockControl.liveRoute(false, "click", "", 0.5, 0.5))
+        assertEquals(LockControl.LiveRoute.Click(500, 250), LockControl.liveRoute(true, "click", "", 0.5, 0.25))
+        assertEquals(LockControl.LiveRoute.Click(1000, 0), LockControl.liveRoute(true, "click", "", 1.0, 0.0))
+        assertTrue(LockControl.liveRoute(true, "click", "", null, null) is LockControl.LiveRoute.Unsupported)
+        assertEquals(LockControl.LiveRoute.Key("enter"), LockControl.liveRoute(true, "key", "enter", null, null))
+        assertEquals(LockControl.LiveRoute.Key("esc"), LockControl.liveRoute(true, "key", "escape", null, null))
+        assertTrue(LockControl.liveRoute(true, "key", "win", null, null) is LockControl.LiveRoute.Unsupported)  // not a key the helper accepts
+        assertTrue(LockControl.liveRoute(true, "type", "", null, null) is LockControl.LiveRoute.Unsupported)  // typing is off on the PC
+        assertTrue(LockControl.liveRoute(true, "right", "", 0.5, 0.5) is LockControl.LiveRoute.Unsupported)
+        LockControl.KEYS.filter { it != "esc" }.forEach { assertEquals(LockControl.LiveRoute.Key(it), LockControl.liveRoute(true, "key", it, null, null)) }
+    }
+
+    @Test
     fun availabilityComesFromTheLiveStatusAndAnOlderPcIsNeverTakenAsOn() {
         val a = LockControl.Availability.parse(JSONObject("""{"secure_screen":{"on":true,"installed":true,"control":false}}"""))!!
         assertEquals(LockControl.Availability(viewOn = true, installed = true, controlOn = false), a)
@@ -241,11 +249,100 @@ class LockControlTest {
             id, { data -> Signature.getInstance("SHA256withECDSA").run { initSign(pair.private); update(data); sign() } },
             clock = { System.currentTimeMillis() / 1000 }, nonce = { DeviceIdentity.newNonce() },
         )
-        val bodies = listOf(signer.click(500, 400), signer.click(0, 1000), signer.key("enter"), signer.key("backspace"), signer.text("1234")!!, signer.text("é€")!!)
+        val bodies = listOf(signer.click(500, 400), signer.click(0, 1000), signer.key("enter"), signer.key("backspace"))
         counter = bodies.size
         val out = JSONObject().put("spki", Base64.getEncoder().encodeToString(pair.public.encoded)).put("device", id)
             .put("bodies", org.json.JSONArray(bodies.map { JSONObject(it) }))
         java.io.File(System.getProperty("java.io.tmpdir"), "lock_control_kotlin_signed.json").writeText(out.toString())
-        assertEquals(6, counter)
+        assertEquals(4, counter)
+    }
+
+    // ------------------------------------------------------------------ encrypted typing (shares its vector with tests/test_lock_text_encryption.py)
+
+    private fun scalarKey(hex: String): java.security.PrivateKey {
+        val params = java.security.AlgorithmParameters.getInstance("EC").apply { init(java.security.spec.ECGenParameterSpec("secp256r1")) }
+            .getParameterSpec(java.security.spec.ECParameterSpec::class.java)
+        return java.security.KeyFactory.getInstance("EC").generatePrivate(java.security.spec.ECPrivateKeySpec(java.math.BigInteger(hex, 16), params))
+    }
+
+    private val vectorHelper = HelperKey.parse("040217e617f0b6443928278f96999e69a23a4f2c152bdf6d6cdf66e5b80282d4ed194a7debcb97712d2dda3ca85aa8765a56f45fc758599652f2897c65306e5794")!!
+    private val vectorEph = HelperKey.parse("04d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf350185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285")!!
+
+    @Test
+    fun theTypedTextIsEncryptedToTheExactBytesThePythonHelperExpects() {
+        val ephemeral = HelperKey.Ephemeral(scalarKey("22".repeat(32)), vectorEph)
+        val sealed = HelperKey.seal(vectorHelper, ephemeral, "1474-B553-A27E-5FB4-791B", "AbCdEfGhIjKlMnOpQrSt", 1796470000L, "482915".toByteArray())!!
+        assertEquals("f2be13c697548a77168bd7bc46a6e19abbfe7e3e544b636654fda6b3cd8f91939a2afad64a1306a73caaccddcc655a556e7de310a3a6c37143d56f519b1745e3aba5ee7d5dde01d6c2f294eb83487b78f32133e2eb9f6e8956aef066339f0652109539bca88b3723324507d9efb4e689aa1e55d12002be3c9197f0e37156022617210308008d776ed40c28a9368908c9a3ec84bb8b0524bbfe559ac044fa0a34be35d69868195e9f157280ef5b13feef0600cb90d4adfc78e1d69148142dc06d05cd5a0ed37f37e93320c5263f52978c7c91a27caac5f37020787a25e57d010ab4cee87f186cbd63b8852c21cf6a7cdb4f257b596e910b70c002f1abf080eb17", HelperKey.hex(sealed.ciphertext))
+        assertEquals("762912997cd64ffb5774adfc8a4934c1d270bd8e72050ee255e11a1f0c511819", HelperKey.hex(sealed.tag))
+    }
+
+    @Test
+    fun aFreshEphemeralKeyGivesAnotherCiphertextOfTheSameLengthWhateverTheTextLength() {
+        val a = HelperKey.seal(vectorHelper, HelperKey.newEphemeral()!!, "d".repeat(8), "n".repeat(16), 1L, "1".toByteArray())!!
+        val b = HelperKey.seal(vectorHelper, HelperKey.newEphemeral()!!, "d".repeat(8), "n".repeat(16), 1L, "x".repeat(64).toByteArray())!!
+        assertEquals(HelperKey.BLOCK, a.ciphertext.size)
+        assertEquals(a.ciphertext.size, b.ciphertext.size)
+        assertEquals(65, HelperKey.newEphemeral()!!.point.size)
+    }
+
+    @Test
+    fun aPointThatIsNotOnTheCurveIsNeverUsed() {
+        val bad = byteArrayOf(4) + ByteArray(64) { 1 }
+        assertNull(HelperKey.seal(bad, HelperKey.newEphemeral()!!, "d".repeat(8), "n".repeat(16), 1L, "1".toByteArray()))
+        assertNull(HelperKey.seal(vectorHelper.copyOf(64), HelperKey.newEphemeral()!!, "d".repeat(8), "n".repeat(16), 1L, "1".toByteArray()))
+    }
+
+    @Test
+    fun theSignedEncryptedRequestCarriesNoPlainTextAndTheSignatureCoversTheCipher() {
+        val signed = mutableListOf<String>()
+        val signer = LockControl.Signer("1474-B553-A27E-5FB4-791B", { message -> signed.add(String(message, Charsets.UTF_8)); ByteArray(8) { 1 } },
+            clock = { 1796470000L }, nonce = { "AbCdEfGhIjKlMnOpQrSt" })
+        val body = signer.etext("482915", vectorHelper, ephemeral = { HelperKey.Ephemeral(scalarKey("22".repeat(32)), vectorEph) })!!
+        val json = JSONObject(body)
+        assertEquals("etext", json.getString("action"))
+        assertFalse(body.contains("482915"))
+        assertFalse(body.contains(HelperKey.hex("482915".toByteArray())))
+        assertEquals("f2be13c697548a77168bd7bc46a6e19abbfe7e3e544b636654fda6b3cd8f91939a2afad64a1306a73caaccddcc655a556e7de310a3a6c37143d56f519b1745e3aba5ee7d5dde01d6c2f294eb83487b78f32133e2eb9f6e8956aef066339f0652109539bca88b3723324507d9efb4e689aa1e55d12002be3c9197f0e37156022617210308008d776ed40c28a9368908c9a3ec84bb8b0524bbfe559ac044fa0a34be35d69868195e9f157280ef5b13feef0600cb90d4adfc78e1d69148142dc06d05cd5a0ed37f37e93320c5263f52978c7c91a27caac5f37020787a25e57d010ab4cee87f186cbd63b8852c21cf6a7cdb4f257b596e910b70c002f1abf080eb17", json.getString("ct"))
+        assertEquals("jarvis-lock-control-v1\n1474-B553-A27E-5FB4-791B\nAbCdEfGhIjKlMnOpQrSt\n1796470000\netext\neph=04d65a93977caa3d1b081852ff57a79e465f1660577304baead505dd3a48589cf350185e895372df6221ea3a137557e473fddb6755f05bd507c3c533fce9c91285,ct=f2be13c697548a77168bd7bc46a6e19abbfe7e3e544b636654fda6b3cd8f91939a2afad64a1306a73caaccddcc655a556e7de310a3a6c37143d56f519b1745e3aba5ee7d5dde01d6c2f294eb83487b78f32133e2eb9f6e8956aef066339f0652109539bca88b3723324507d9efb4e689aa1e55d12002be3c9197f0e37156022617210308008d776ed40c28a9368908c9a3ec84bb8b0524bbfe559ac044fa0a34be35d69868195e9f157280ef5b13feef0600cb90d4adfc78e1d69148142dc06d05cd5a0ed37f37e93320c5263f52978c7c91a27caac5f37020787a25e57d010ab4cee87f186cbd63b8852c21cf6a7cdb4f257b596e910b70c002f1abf080eb17,tag=762912997cd64ffb5774adfc8a4934c1d270bd8e72050ee255e11a1f0c511819", signed.single())
+        assertNull(signer.etext("", vectorHelper))
+        assertNull(signer.etext("a".repeat(65), vectorHelper))
+        assertNull(signer.etext("tab\there", vectorHelper))
+    }
+
+    @Test
+    fun theKeyFingerprintHasTheShapeThePcShowsAndOnlyAWellFormedKeyParses() {
+        assertTrue(Regex("[0-9A-F]{4}(-[0-9A-F]{4}){4}").matches(HelperKey.fingerprint(vectorHelper)))
+        assertNull(HelperKey.parse("04" + "ab".repeat(63)))
+        assertNull(HelperKey.parse("03" + "ab".repeat(64)))
+        assertNotNull(HelperKey.parse("04" + "AB".repeat(64)))
+    }
+
+    @Test
+    fun aPinIsAlwaysEncryptedWhateverThePcSaysItIsShowing() {
+        assertEquals(LockControl.LiveRoute.Text("482915"), LockControl.liveRoute(false, "pin", "", null, null, "482915"))
+        assertEquals(LockControl.LiveRoute.Text("482915"), LockControl.liveRoute(true, "pin", "", null, null, "482915"))
+        assertTrue(LockControl.liveRoute(false, "pin", "", null, null, "") is LockControl.LiveRoute.Unsupported)
+        assertTrue(LockControl.liveRoute(false, "pin", "", null, null, "x".repeat(65)) is LockControl.LiveRoute.Unsupported)
+        assertNull(LockControl.Signer("1474-B553-A27E-5FB4-791B", { ByteArray(8) }, { 1L }, { "n".repeat(16) })
+            .etext("482915", HelperKey.parse("04" + "ab".repeat(64))!!, { null }))
+    }
+
+    @Test
+    fun theKeyIsTrustedOnlyWhenTheWholeFingerprintWasTyped() {
+        val shown = HelperKey.fingerprint(vectorHelper)
+        assertTrue(HelperKey.sameFingerprint(shown, shown))
+        assertTrue(HelperKey.sameFingerprint(shown.replace("-", "").lowercase(), shown))
+        assertFalse(HelperKey.sameFingerprint(shown.take(14), shown))                        // a prefix is not enough
+        assertFalse(HelperKey.sameFingerprint(shown.dropLast(1) + (if (shown.last() == '0') '1' else '0'), shown))  // one digit off
+        assertFalse(HelperKey.sameFingerprint("", shown))
+    }
+
+    @Test
+    fun typingOnAProtectedScreenIsRoutedAndTheDecoyAnswersAreClassified() {
+        assertEquals(LockControl.LiveRoute.Text("482915"), LockControl.liveRoute(true, "type", "", null, null, "482915"))
+        assertTrue(LockControl.liveRoute(true, "type", "", null, null, "") is LockControl.LiveRoute.Unsupported)
+        assertEquals(LockControl.LiveRoute.Normal, LockControl.liveRoute(false, "type", "", null, null, "x"))
+        assertEquals(LockControl.Problem.TextUnreadable, (LockControl.classify(422, """{"reason":"bad_text","error":"couldn't read that"}""") as LockControl.Outcome.Failed).problem)
+        assertTrue(LockControl.classify(503, """{"reason":"no_key","error":"Typing isn't set up"}""") is LockControl.Outcome.Refused)
     }
 }

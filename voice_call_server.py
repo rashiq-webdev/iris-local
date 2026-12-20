@@ -267,7 +267,7 @@ def claude_retry_loop():
             claude_retry.sync(engine)
             engine.run_due()
         except Exception as error:  # noqa: BLE001 - never stop the loop
-            state.audit("claude_retry", "loop_error", {"error": str(error)[:200]})
+            state.audit_best_effort("claude_retry", "loop_error", {"error": str(error)[:200]})
 
 
 def codex_loop():

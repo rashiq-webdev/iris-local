@@ -108,7 +108,7 @@ async def pc_speak(ws):
             if worker.poll() is not None:
                 code, reason = WORKER_EXIT.get(worker.returncode, (1011, "Talk through PC stopped."))
                 return
-            if time.monotonic() - since > LIMIT_SECONDS:
+            if LIMIT_SECONDS is not None and time.monotonic() - since > LIMIT_SECONDS:
                 code, reason = WORKER_EXIT[22]
                 return
             if time.monotonic() - last_check > 1:  # access can be taken away mid-session
