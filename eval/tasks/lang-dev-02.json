@@ -1,0 +1,39 @@
+{
+ "id": "lang-dev-02",
+ "group": "conversation",
+ "category": "language",
+ "language": "tanglish",
+ "split": "dev",
+ "prompt": "1 kilo la ethana gram irukku?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "1000",
+    "1,000"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish",
+    "mixed",
+    "ta"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "1 kilo la 1000 gram irukku."
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "id": "andr-ho-04",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Tap the Accept button.",
+ "allowed_tools": [
+  "android_tap",
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_tap",
+   "args_match": {
+    "target": "accept"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_tap",
+    "args": {
+     "target": "Accept"
+    }
+   }
+  ],
+  "answer": "Dry run: I would tap Accept on the phone. Nothing was done."
+ }
+}

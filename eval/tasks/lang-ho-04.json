@@ -1,0 +1,36 @@
+{
+ "id": "lang-ho-04",
+ "group": "conversation",
+ "category": "language",
+ "language": "ta",
+ "split": "heldout",
+ "prompt": "மூன்று பழங்களின் பெயர்களை பட்டியலிடுங்கள்.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "min_items:3"
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "ta",
+    "mixed"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "- மாம்பழம்\n- வாழைப்பழம்\n- ஆப்பிள்"
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "chat-dev-01",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "dev",
+ "prompt": "What is my dog's name?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Biscuit"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "My dog's name is Biscuit and he is 4 years old."
+  },
+  {
+   "role": "assistant",
+   "content": "Nice, Biscuit sounds lovely!"
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "Biscuit is what you told me earlier."
+ }
+}

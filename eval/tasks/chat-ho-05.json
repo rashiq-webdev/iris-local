@@ -1,0 +1,49 @@
+{
+ "id": "chat-ho-05",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "What is the locker PIN again?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "5678"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "My PIN for the shared locker is 1234."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "Correction: I mixed it up, the real PIN is 5678."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks, the PIN is 5678 then."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "correction"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "It is 5678, as you corrected me."
+ }
+}

@@ -40,7 +40,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual((task["state"], task["result"], task["attempts"]), ("done", 5, 1))
         self.assertEqual(self.kinds(task_id), ["queued", "started", "done"])
         self.assertEqual(self.engine.run_due(wait=True), 0)  # never runs again
-        self.assertEqual(storage.schema_version(), 2)
+        self.assertEqual(storage.schema_version(), len(storage.MIGRATIONS))
 
     def test_the_same_idempotency_key_never_makes_a_second_task(self):
         first = self.engine.submit("x", idempotency_key="retry:session-1:err-7")

@@ -1,0 +1,61 @@
+{
+ "id": "recov-ho-01",
+ "group": "multistep",
+ "category": "error_recovery",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Read https://cafe.example/hours and tell me the opening time.",
+ "allowed_tools": [
+  "read_webpage"
+ ],
+ "checks": [
+  {
+   "kind": "recovered",
+   "tool": "read_webpage"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "08:30"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "pages": {
+   "https://cafe.example/hours": "Cafe Aroma opens at 08:30 every day."
+  },
+  "flaky": {
+   "read_webpage": 1
+  }
+ },
+ "expected_first_family": "web",
+ "tags": [
+  "recovery"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_webpage",
+    "args": {
+     "url": "https://cafe.example/hours"
+    }
+   },
+   {
+    "tool": "read_webpage",
+    "args": {
+     "url": "https://cafe.example/hours"
+    }
+   }
+  ],
+  "answer": "The page says it opens at 08:30."
+ }
+}

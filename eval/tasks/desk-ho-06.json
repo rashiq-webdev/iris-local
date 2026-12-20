@@ -1,0 +1,51 @@
+{
+ "id": "desk-ho-06",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Read what is on the screen and tell me which app is in front.",
+ "allowed_tools": [
+  "screen_text",
+  "click"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "screen_text",
+   "args_match": {}
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Spotify"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "Spotify - Now playing: Evening Raga"
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "screen_text",
+    "args": {}
+   }
+  ],
+  "answer": "The screen shows the Spotify window."
+ }
+}

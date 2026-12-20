@@ -43,12 +43,32 @@ DEFAULTS = {
     # Per-application notes the user asked Iris to keep (jarvis_core/app_notes.py); the notes for the app in front
     # join local desktop/screen plans. Off by default.
     "app_memory": False,
+    # Memory and context intelligence (jarvis_core/memory_v2.py, jarvis_core/agent/context.py): a token-budgeted prompt
+    # context with a rolling summary, scoped (user / project / app) memory with offline retrieval, and the memory
+    # inspection routes. Off: the prompt context is built exactly as before.
+    "memory_v2": False,
     # Fast local decision model for risk (an extra signal that can only raise a call to "ask") and step-done
     # (jarvis_core/decision.py). Off: offline rules only. Experimental.
     "decision_model": False,
     "decision_model_name": "",
     # Run planner output line by line while the model is still writing (jarvis_core/stream_actions.py). Experimental.
     "stream_actions": False,
+    # The autonomous agent loop for complex multi-step requests (jarvis_core/agent/loop.py, docs/intelligence/AGENT_EVENTS.md).
+    # Off: requests run exactly as before. On: only "complex" requests, and only once the loop has been wired.
+    "agent_loop": False,
+    # Hybrid tool selection (jarvis_core/tool_index.py): the keyword groups stay the first layer and a local capability
+    # index (English, Tamil, Tanglish) adds tools the keywords missed. Off: tool selection is exactly the keyword router.
+    "tool_index": False,
+    # Let a model break ties when neither layer is sure (needs tool_index on and an injected picker; none is wired by
+    # default, so this does nothing yet). Off.
+    "tool_select_model": False,
+    # Brain roles (jarvis_core/agent/orchestrator.py, docs/intelligence/BRAIN_ROLES.md): fast, chat, deep, coder, vision
+    # and verifier models chosen for this PC's memory. Off: model choice works exactly as before. brain_external is ""
+    # (off) or "claude_code"/"codex", used for coding tasks only with consent on record and nothing private in the request.
+    "brain_roles": False,
+    "brain_external": "",
+    "brain_external_consent": {},
+    "brain_kv_cache_type": "f16",
     # Iris as an MCP server for Claude Code and Codex (jarvis_core/mcp_server.py, docs/connect/MCP_SERVER.md). Off: the
     # server refuses to start. On: read-only tools run; action tools only plan ("would do X") unless
     # mcp_server_live_actions is also on, and nothing that needs approval ever runs (an MCP client cannot approve).

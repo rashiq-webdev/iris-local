@@ -1,0 +1,60 @@
+{
+ "id": "desk-ho-03",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Go to news.example.org and click the Sports link.",
+ "allowed_tools": [
+  "browser_open",
+  "browser_click",
+  "browser_read"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "browser_open",
+   "args_match": {
+    "url": "news.example.org"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "browser_click",
+   "args_match": {
+    "target": "sports"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "browser",
+ "expected_first_family": "browser",
+ "tags": [
+  "simulated",
+  "browser"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "browser_open",
+    "args": {
+     "url": "https://news.example.org"
+    }
+   },
+   {
+    "tool": "browser_click",
+    "args": {
+     "target": "Sports"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open news.example.org and click Sports. Nothing was done."
+ }
+}

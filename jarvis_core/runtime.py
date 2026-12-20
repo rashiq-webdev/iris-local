@@ -372,6 +372,8 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     profile = profile or settings["performance_profile"]
     from . import brain_profiles
 
+    hybrid = bool(settings.get("tool_index"))  # tool_index flag: rules + capability retrieval (off: today's router)
+
     active_profile = brain_profiles.active(settings)
     if not deep and active_profile == "deep" and models.deep_brain_ready(settings):
         deep = True  # the user's explicit choice: the deep profile maps to the Colibri deep brain when set up
@@ -383,6 +385,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     broker = Broker(tools, channel, confirmer=confirmer, mode=mode, cancel=cancel, dry_run=dry_run)
     broker.observer = observer
     lean = False
+    matched = True
     reusable = followup_groups(prior.get("groups") or []) if prior else []
     if reusable:
         # A follow-up ("continue", "try again") keeps the previous task's tools, and stays local if it was local.
@@ -400,6 +403,10 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 groups = [group for group in groups if group in CLOUD_GROUPS] or ["web"]
     else:
         groups, matched = select_groups_info(prompt, broker.mode)
+        if hybrid:
+            from . import tool_index
+
+            groups, matched = tool_index.augment_groups(prompt, tools, groups, matched, broker.mode)
         # Spoken chit-chat (no tool keyword matched): a lean prompt without the default groups' tool schemas, so the
         # local model starts talking in about a second instead of ~11 s (Jarvis Live measurement, 2026-11-30).
         # A spoken request that names an action ("open", "volume", "remind me"...) matched a keyword and keeps tools.
@@ -424,7 +431,16 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             brain = "cloud" if cloud_for_all(settings) or (
                 cloud_ready(settings) and cloud_ok and not (prior and prior.get("brain") != "cloud")) else "local"
     else:
-        chosen = [by_name["jarvis_status"]] if lean else pick_tools(tools, groups)
+        if lean:
+            chosen = [by_name["jarvis_status"]]
+        elif hybrid and not reusable:
+            from . import tool_index
+
+            cloud_only = brain == "cloud" and not cloud_for_all(settings)
+            chosen = tool_index.select(prompt, tools, broker.mode, groups=groups, matched=matched, settings=settings,
+                                       allowed=(lambda tool: tool.name in CLOUD_SAFE_TOOLS) if cloud_only else None).tools
+        else:
+            chosen = pick_tools(tools, groups)
         if lean:
             groups = ["conversation"]
         if active_skills:
@@ -493,7 +509,15 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             engine, run_model = make_engine(model, profile, **engine_options), model
             ollama = True
             if model_trust.read_only(run_model):
-                chosen = pick_tools([tool for tool in tools if tool.name in model_trust.READ_ONLY_TOOLS], groups)
+                read_only = [tool for tool in tools if tool.name in model_trust.READ_ONLY_TOOLS]
+                if hybrid and not reusable:
+                    from . import tool_index
+
+                    chosen = tool_index.select(prompt, tools, broker.mode, groups=groups, matched=matched,
+                                               settings=settings,
+                                               allowed=lambda tool: tool.name in model_trust.READ_ONLY_TOOLS).tools
+                else:
+                    chosen = pick_tools(read_only, groups)
                 broker.always_confirm = True
             elif not model_trust.tools_allowed(run_model) or not brain_profiles.tools_in_catalog(run_model):
                 chosen = []  # an experimental model starts chat-only: it is never offered a tool (model_trust)

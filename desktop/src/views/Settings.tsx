@@ -7,6 +7,7 @@ import { confirmAsk } from "../ui/ask";
 import SecureScreen from "./SecureScreen";
 import ActMode from "./ActMode";
 import VideoEngine from "./VideoEngine";
+import AgentLoopSwitch from "./AgentLoopSwitch";
 import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
 import About from "./About";
 import Appearance from "./Appearance";
@@ -147,6 +148,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
               </div>
             </section>
             <ActMode client={client} />
+            <AgentLoopSwitch client={client} />
             <section className="card">
               <SectionTitle icon="shield">Privacy</SectionTitle>
               <label className="option toggle settings-switch">

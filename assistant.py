@@ -172,6 +172,14 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                 info.update({"brain": "local", "model": "fast command", "label": "fast command",
                              "provider": ASSISTANT_NAME, "unfinished": False})
             return reply, trace, ["fast"]
+    if not dry_run and state.load_settings().get("agent_loop") is True:
+        # Intelligence 2.0 M2 (flag "agent_loop", default off): a complex request may run as a persistent agent task; its
+        # streamed tool lines (stream_actions) go through the loop's guard and the Broker. None: carry on as before.
+        from jarvis_core.agent import loop as agent_loop
+
+        started = agent_loop.maybe_start(prompt, channel=channel, mode=mode)
+        if started is not None:
+            return started["message"], [], ["agent_loop"]
     prior, last_brain = None, None
     if remember:
         history = conversation.recent()
@@ -179,6 +187,10 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
         settings_now = state.load_settings()
         if not deep and runtime.cloud_for_all(settings_now):  # cloud "all" only sees history since consent
             context = runtime.consented_context(settings_now)
+        if settings_now.get("memory_v2"):  # Intelligence 2.0 M5: budgeted context, summary, scoped memory (off: as above)
+            from jarvis_core import memory_v2
+
+            context, cloud_context = memory_v2.assistant_context(prompt, settings_now, deep=deep)
         if history:
             # If any part of this conversation ran locally, only the local brain may see the whole history.
             last_brain = "local" if any(item.get("brain") != "cloud" for item in history[-4:]) else "cloud"

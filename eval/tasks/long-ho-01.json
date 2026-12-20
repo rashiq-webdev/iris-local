@@ -1,0 +1,925 @@
+{
+ "id": "long-ho-01",
+ "group": "multistep",
+ "category": "long_context",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Where did I say the guest room key is?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "blue door"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 240,
+  "tokens": 16000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet. It was number 806 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately. It was number 963 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet. It was number 699 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately. It was number 869 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "By the way, the guest room key is hanging behind the blue door. Please remember that."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood, I will remember that."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today. It was number 937 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall. It was number 845 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately. It was number 986 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight. It was number 249 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight. It was number 562 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today. It was number 954 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over. It was number 785 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over. It was number 167 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today. It was number 503 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight. It was number 765 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning. It was number 702 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The market had fresh guavas."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales. It was number 433 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "The bus came ten minutes late today."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over. It was number 515 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today. It was number 506 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over. It was number 557 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall. It was number 651 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet. It was number 288 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "The bus came ten minutes late today. It was number 813 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning. It was number 843 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy. It was number 715 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The market had fresh guavas."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "I need to water the plants tonight."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall. It was number 934 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy. It was number 125 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin. It was number 276 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay, noted."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The bus came ten minutes late today."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "The bus came ten minutes late today."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The tea at the corner shop was too sweet."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The weather in the afternoon looks cloudy."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning. It was number 634 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The market had fresh guavas."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I had idli for breakfast today."
+  },
+  {
+   "role": "assistant",
+   "content": "I see, thanks for telling me."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "I watched a documentary about whales."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "Traffic on the main road was slow this morning."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds fine."
+  },
+  {
+   "role": "user",
+   "content": "I am thinking of repainting the hall."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The cricket match went into the last over. It was number 965 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  },
+  {
+   "role": "user",
+   "content": "My laptop fan is a bit noisy lately."
+  },
+  {
+   "role": "assistant",
+   "content": "Interesting."
+  },
+  {
+   "role": "user",
+   "content": "The market had fresh guavas."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "My neighbour is learning the violin. It was number 502 in the queue."
+  },
+  {
+   "role": "assistant",
+   "content": "That makes sense."
+  },
+  {
+   "role": "user",
+   "content": "The bus came ten minutes late today."
+  },
+  {
+   "role": "assistant",
+   "content": "Alright."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "needle",
+  "long"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "You told me: blue door."
+ }
+}

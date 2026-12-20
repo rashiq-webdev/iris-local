@@ -1,0 +1,546 @@
+"""The autonomous agent loop (Intelligence 2.0, milestone M2): Understand -> Plan -> Select tools -> Execute -> Observe
+-> Verify -> Replan -> Complete, running as a handler on the persistent task engine (jarvis_core/tasks.py).
+
+Nothing here calls a model or a tool by itself. Three callables are injected, so the loop is tested without either:
+
+    planner_fn(prompt) -> planner.Plan             default planner.outline
+    chooser(step, plan, observations) -> [call]    a call is {"tool": name, "args": {...}, "side_effect": bool (default
+                                                   True: the safe assumption), "approve": bool (ask the user through the
+                                                   task first)}; {"done": True} is only a claim, never evidence. An empty
+                                                   list means "I have nothing to run".
+    executor(tool, args) -> observation dict       {"ok", "result", "error", "denied", "recoverable"}; in production
+                                                   broker_executor() sends every call through Broker.before_tool_call.
+
+Rules the loop enforces (docs/intelligence/AGENT_EVENTS.md lists the events):
+- A broker denial is final for that call: guard.mark_denied, the step is blocked, no other tool is tried to get around
+  it (proposals for a denied tool are dropped) and the user is told.
+- Completion is decided only by verifier.verify on real observations. At the end, whatever is unmet is listed; the task
+  is then not marked done (it fails with that list, the full report is in the checkpoint under "final").
+- After every call the plan, observations, meter and guard state are checkpointed (ctx.save). Every tool call runs in a
+  ctx.step named after its sequence number and key; a side-effecting call is not repeatable, so after a crash it is
+  never run twice (a finished one returns its stored result, a cut-off one fails the task instead of repeating).
+- Pause keeps the checkpoint (the task re-queues itself without using an attempt); cancel stops at the next safe point.
+"""
+import json
+import time
+
+from .. import state, tasks
+from . import budget as budget_mod, guard as guard_mod, planner, verifier
+
+KIND = "agent_loop"
+PREFIX = "agent."
+MAX_ROUNDS = 20          # chooser rounds for one step: a hard stop even if the budgets were huge
+RESULT_CHARS = 2000
+PAUSE_POLL = 5.0
+
+_CONFIG = {}             # set by configure(): the production wiring; empty means maybe_start() does nothing
+
+
+# ---------------------------------------------------------------- state that survives a restart
+
+def _guard_dump(guard):
+    return {"done": guard.done, "failures": guard.failures, "denied": sorted(guard.denied),
+            "denied_tools": guard.denied_tools, "recent": guard.recent}
+
+
+def _guard_load(data, guard):
+    guard.done, guard.failures = dict(data.get("done", {})), dict(data.get("failures", {}))
+    guard.denied, guard.denied_tools = set(data.get("denied", [])), dict(data.get("denied_tools", {}))
+    guard.recent = list(data.get("recent", []))
+    return guard
+
+
+def _meter_load(data, meter, clock):
+    meter.actions, meter.tokens, meter.retries = data.get("actions", 0), data.get("tokens", 0), data.get("retries", 0)
+    meter.started = clock() - float(data.get("elapsed", 0))   # time spent paused or down is not charged
+    return meter
+
+
+def _observation(step_id, tool, args, raw):
+    raw = raw if isinstance(raw, dict) else {}
+    denied = bool(raw.get("denied"))
+    return {"step": step_id, "tool": tool, "args": args, "ok": bool(raw.get("ok")) and not denied,
+            "result": str(raw.get("result", ""))[:RESULT_CHARS], "error": str(raw.get("error", ""))[:300],
+            "denied": denied, "recoverable": bool(raw.get("recoverable", True)), "duplicate": False,
+            "error_kind": str(raw.get("error_kind") or "")[:24]}
+
+
+class Proposals(list):
+    """The chooser's answer; `error` is set when a streamed reply broke a rule (the valid prefix is still in the list)."""
+    error = ""
+
+
+class _Stop(Exception):
+    """The run ends here (budget, stuck plan); the reason goes into the final report."""
+
+
+class _Run:
+    def __init__(self, ctx, deps):
+        self.ctx, self.d = ctx, deps
+        self.prompt = str(ctx.payload.get("prompt", ""))
+        self.budget = budget_mod.Budget(**ctx.payload["budget"])
+        self.meter = budget_mod.Meter(self.budget, deps["clock"])
+        self.guard = guard_mod.Guard()
+        self.observations, self.seq, self.replans, self.claimed_done, self.stop = [], 0, 0, False, ""
+        self.stuck = ""
+        self._tokens_seen = 0
+        saved = ctx.checkpoint.get("agent")
+        if saved:
+            self.plan = planner.Plan.from_dict(saved["plan"])
+            for step in self.plan.steps:
+                if step.status == "running":      # cut off by a crash: it is simply tried again (calls are replayed)
+                    step.status = "pending"
+            self.observations = list(saved.get("observations", []))
+            _meter_load(saved.get("meter", {}), self.meter, deps["clock"])
+            _guard_load(saved.get("guard", {}), self.guard)
+            self.seq, self.replans = int(saved.get("seq", 0)), int(saved.get("replans", 0))
+            self.claimed_done = bool(saved.get("claimed_done"))
+            self.emit("resumed", progress=self.plan.progress())
+        else:
+            plan_data = ctx.step("plan", lambda: self._make_plan().to_dict())
+            self.plan = planner.Plan.from_dict(plan_data)
+            self.sync_tokens()
+            self.save()
+            self.emit("plan", summary=self.plan.summary(), steps=len(self.plan.steps), revision=self.plan.revision)
+
+    # ---- plumbing
+    def emit(self, kind, **data):
+        self.ctx.emit(PREFIX + kind, **data)
+
+    def sync_tokens(self):
+        """Charge the budget with what the model calls (planner, chooser, judge) spent since the last look. The deps
+        provide `tokens()`, a running total; without it only tool results can report tokens (as before)."""
+        counter = self.d.get("tokens")
+        if not callable(counter):
+            return
+        try:
+            total = int(counter())
+        except (TypeError, ValueError):
+            return
+        if total > self._tokens_seen:
+            self.meter.spend(tokens=total - self._tokens_seen)
+            self._tokens_seen = total
+
+    def _make_plan(self):
+        try:
+            plan = self.d["planner_fn"](self.prompt)
+        except Exception as error:  # noqa: BLE001 - a broken planner is a failed task with a reason
+            raise tasks.TaskFailed(f"could not plan: {error}") from error
+        if not isinstance(plan, planner.Plan) or not plan.steps:
+            raise tasks.TaskFailed("could not plan: the planner returned no steps")
+        return plan
+
+    def save(self):
+        self.ctx.save(agent={"plan": self.plan.to_dict(), "observations": self.observations,
+                             "meter": {"actions": self.meter.actions, "tokens": self.meter.tokens,
+                                       "retries": self.meter.retries, "elapsed": self.meter.elapsed()},
+                             "guard": _guard_dump(self.guard), "seq": self.seq, "replans": self.replans,
+                             "claimed_done": self.claimed_done})
+
+    def progress(self):
+        self.emit("progress", progress=self.plan.progress(), budget=self.meter.snapshot())
+
+    def safe_point(self):
+        """Cancel, pause and budget are looked at only here (between calls), never in the middle of one."""
+        if self.ctx.cancelled:
+            self.save()
+            raise tasks.Cancelled()
+        current = tasks.get(self.ctx.id) or {}
+        if (current.get("payload") or {}).get("paused"):
+            self.save()
+            self.emit("paused", progress=self.plan.progress())
+            raise tasks.Defer(self.d["pause_poll"], "paused")
+        why = self.meter.exhausted()
+        if why:
+            self.stop = why
+            raise _Stop(why)
+
+    # ---- the loop
+    def run(self):
+        try:
+            while True:
+                self.safe_point()
+                if self.plan.finished():
+                    break
+                ready = self.plan.ready()
+                if not ready:
+                    self.stuck = "no step can run: every remaining step is waiting on one that did not finish"
+                    break
+                self.do_step(ready[0])
+                self.save()
+                self.progress()
+        except _Stop:
+            pass
+        return self.finish()
+
+    def do_step(self, step):
+        self.plan.mark(step.id, "running")
+        self.emit("step_started", step=step.id, title=step.title, attempt=step.attempts)
+        confirm = bool(self.d.get("confirm_done")) and not step.criteria
+        for _ in range(MAX_ROUNDS):
+            try:
+                self.safe_point()
+            except _Stop:
+                step.status, step.note = "pending", f"not finished: {self.stop}"
+                raise
+            proposals = self.d["chooser"](step, self.plan, list(self.observations)) or []
+            self.sync_tokens()
+            error = getattr(proposals, "error", "")
+            calls, usable = [p for p in proposals if isinstance(p, dict)], []
+            said_done = any(p.get("done") for p in calls)
+            if said_done:
+                self.claimed_done = True          # a claim: it only matters if verify agrees
+            for call in calls:
+                if not call.get("tool"):
+                    continue
+                if self.guard.tool_denied(call["tool"]):
+                    continue                       # an "alternative" must never be a way around a denial
+                usable.append(call)
+            if not usable and calls and any(c.get("tool") for c in calls):
+                return self.block(step, "only tools that were already denied were offered; not worked around")
+            if any(c.get("kind") == "judge" for c in step.criteria):
+                for call in calls:    # a result the model wrote: evidence only for a step that a judge will decide
+                    if call.get("answer") is not None and str(call["answer"]).strip():
+                        self.observations.append(_observation(step.id, "respond", {}, {"ok": True,
+                                                                                         "result": str(call["answer"])}))
+            outcome, detail = self.execute(step, usable)
+            if outcome in ("blocked", "replaced"):
+                return None
+            if outcome == "ok" and error:
+                outcome, detail = "failed", error
+            earlier = any(o.get("step") == step.id and o.get("ok") and not o.get("denied") for o in self.observations)
+            if outcome == "ok" and not usable and not (self.claimed_done if not confirm else (said_done or earlier)):
+                outcome, detail = "failed", error or "nothing was proposed for this step"
+            if outcome == "ok":
+                verdict = verifier.verify(planner.Plan(self.plan.goal, [planner.Step(**vars(step))]), self.observations,
+                                          judge=self.d.get("judge"))
+                self.sync_tokens()
+                if verdict.complete:
+                    if confirm and usable and not said_done:
+                        continue   # confirm_done: a step with no explicit criteria ends only when the chooser says so
+                    self.plan.mark(step.id, "done", "verified: " + "; ".join(verdict.evidence.get(step.id, []))[:200])
+                    self.emit("step_done", step=step.id, title=step.title, evidence=verdict.evidence.get(step.id, []))
+                    return None
+                outcome, detail = "failed", "the result does not meet the step's completion criteria"
+            if outcome == "fatal":
+                return self.fail(step, detail)
+            if not self.meter.retry():            # recoverable failure, but no retries left
+                return self.fail(step, f"retries used up: {detail}")
+            self.emit("replanned", step=step.id, why=str(detail)[:200], revision=self.plan.revision, change="retry")
+        return self.fail(step, "too many attempts at this step")
+
+    def execute(self, step, calls):
+        """Run the proposed calls in order. Returns (ok | failed | fatal | blocked | replaced, detail)."""
+        for call in calls:
+            tool, args = str(call["tool"]), call.get("args") or {}
+            side = bool(call.get("side_effect", True))
+            verdict, info = self.guard.before(tool, args, side)
+            if verdict == "duplicate":
+                obs = _observation(step.id, tool, args, {"ok": True, "result": info})
+                obs["duplicate"] = True
+                self.observations.append(obs)
+                self.emit("tool_result", step=step.id, tool=tool, ok=True, duplicate=True, text=str(info)[:160])
+                continue
+            if verdict == "blocked" and guard_mod.key(tool, args) in self.guard.denied:
+                self.block(step, str(info), tool, args)
+                return "blocked", info
+            if verdict == "blocked":
+                self.observations.append(_observation(step.id, tool, args, {"ok": False, "error": info}))
+                return "failed", f"{tool}: {info}"
+            if verdict == "loop":
+                return self.replace(step, str(info))
+            if call.get("approve"):
+                self.emit("approval_needed", step=step.id, tool=tool, summary=f"{tool} {state.mask(args)}"[:200])
+                if not self.ctx.approve(f"{tool} {state.mask(args)}"[:300]):
+                    self.guard.mark_denied(tool, args, "the user declined")
+                    self.observations.append(_observation(step.id, tool, args, {"ok": False, "denied": True,
+                                                                                "error": "the user declined"}))
+                    self.block(step, "the user declined", tool, args)
+                    return "blocked", "declined"
+            self.safe_point_inside(step)
+            self.meter.spend(actions=1)
+            self.seq += 1
+            name = f"c{self.seq}:{guard_mod.key(tool, args)}"
+            self.emit("tool_call", step=step.id, tool=tool, args=str(state.mask(args))[:200], n=self.seq)
+
+            def run_call(tool=tool, args=args):
+                try:
+                    return self.d["executor"](tool, args)
+                except Exception as error:  # noqa: BLE001 - a crashing tool is a failed observation, not a dead loop
+                    return {"ok": False, "error": f"{type(error).__name__}: {error}"}
+
+            raw = self.ctx.step(name, run_call, repeatable=not side)
+            obs = _observation(step.id, tool, args, raw)
+            self.guard.after(tool, args, obs["ok"], obs["result"], side)
+            self.meter.spend(tokens=int((raw or {}).get("tokens", 0)) if isinstance(raw, dict) else 0)
+            self.observations.append(obs)
+            self.save()
+            self.emit("tool_result", step=step.id, tool=tool, ok=obs["ok"], denied=obs["denied"],
+                      text=(obs["result"] if obs["ok"] else obs["error"] or obs["result"])[:160])
+            if obs["denied"]:
+                self.guard.mark_denied(tool, args, obs["error"])
+                self.save()
+                self.block(step, obs["error"] or "denied", tool, args)
+                return "blocked", obs["error"]
+            if not obs["ok"]:
+                return ("failed" if obs["recoverable"] else "fatal"), f"{tool}: {obs['error'] or 'failed'}"
+        return "ok", ""
+
+    def safe_point_inside(self, step):
+        """The safe point before a call; the next call must also fit in the action budget (never one over)."""
+        try:
+            self.safe_point()
+            if self.meter.actions + 1 > self.budget.actions:
+                self.stop = "action budget used up"
+                raise _Stop(self.stop)
+        except _Stop:
+            step.status, step.note = "pending", f"not finished: {self.stop}"
+            raise
+
+    # ---- step outcomes
+    def block(self, step, why, tool="", args=None):
+        self.plan.mark(step.id, "blocked", f"denied: {why}"[:300])
+        self.emit("step_done", step=step.id, title=step.title, status="blocked", reason=str(why)[:200])
+        return None
+
+    def fail(self, step, why):
+        self.plan.mark(step.id, "failed", str(why)[:300])
+        self.emit("step_done", step=step.id, title=step.title, status="failed", reason=str(why)[:200])
+        return None
+
+    def replace(self, step, why):
+        """A cycle: swap the step for a fresh one (same dependencies, dependants rewired) or stop when out of retries."""
+        if not self.meter.retry():
+            self.fail(step, f"{why}; no retries left to replan")
+            return "replaced", why
+        new = planner.Step(id=f"{step.id}r{self.plan.revision + 1}", title=step.title, depends_on=list(step.depends_on),
+                           tools=list(step.tools), criteria=list(step.criteria), priority=step.priority)
+        old_deps = {s.id: list(s.depends_on) for s in self.plan.steps}
+        try:
+            for other in self.plan.steps:
+                other.depends_on = [new.id if d == step.id else d for d in other.depends_on]
+            self.plan.revise(add=[new], skip=[step.id], reason=f"replanned: {why}")
+        except ValueError as error:
+            for other in self.plan.steps:
+                other.depends_on = old_deps.get(other.id, other.depends_on)
+            self.fail(step, f"{why}; replan failed: {error}")
+            return "replaced", why
+        self.replans += 1
+        self.emit("replanned", step=step.id, why=str(why)[:200], revision=self.plan.revision, change="replace",
+                  new_step=new.id, summary=self.plan.summary())
+        return "replaced", why
+
+    # ---- the end
+    def finish(self):
+        verdict = verifier.verify(self.plan, self.observations, self.claimed_done, judge=self.d.get("judge"))
+        self.sync_tokens()
+        completed = [s.title for s in self.plan.steps if s.status == "done" and s.id not in verdict.unmet]
+        unresolved = []
+        for step in self.plan.steps:
+            if step.status == "skipped":
+                continue
+            if step.status == "done" and step.id not in verdict.unmet:
+                continue
+            if step.status == "done":
+                why = "marked done, but its evidence no longer meets the completion criteria"
+            elif step.status == "blocked":
+                why = step.note or "denied"
+            elif step.status == "failed":
+                why = step.note or "failed"
+            else:
+                why = step.note or self.stop or self.stuck or "not run: it was waiting on a step that did not finish"
+            unresolved.append({"step": step.id, "title": step.title, "why": why, "status": step.status})
+        complete = self.plan.finished() and verdict.complete and not unresolved
+        if complete:
+            status = "completed"
+        elif any(u["status"] == "blocked" for u in unresolved):
+            status = "blocked"
+        elif self.stop:
+            status = "stopped"
+        else:
+            status = "incomplete"
+        final = {"status": status, "completed": completed, "unresolved": unresolved,
+                 "reason": self.stop or self.stuck or verdict.reason, "contradiction": verdict.contradiction,
+                 "claimed_done": self.claimed_done, "budget": self.meter.snapshot(), "revision": self.plan.revision}
+        self.save()
+        self.ctx.save(final=final)
+        self.emit("final", completed=completed, unresolved=unresolved, status=status, reason=final["reason"])
+        if complete:
+            return final
+        text = "; ".join(f"{u['title']} ({u['why']})" for u in unresolved) or final["reason"]
+        raise tasks.TaskFailed(f"{status}: not finished. Unmet: {text}"[:500])
+
+
+def make_handler(*, chooser=None, executor=None, planner_fn=None, session=None, clock=time.monotonic,
+                 pause_poll=PAUSE_POLL, judge=None, tokens=None, confirm_done=False):
+    """The task handler. Static deps (chooser, executor, ...) serve tests and simple wiring. `session(ctx)` is the
+    production form: it is called once per task run and returns that task's own deps {"chooser", "executor",
+    "planner_fn", "judge", "tokens", "confirm_done", "after"}: a Broker whose confirmations are answered through this
+    task, a model client whose tokens are counted for this task, and so on. `after(ctx, run)` (optional) runs when the
+    task ends, however it ended (the final answer is composed there); its failure never changes the task's outcome."""
+    base = {"chooser": chooser, "executor": executor, "planner_fn": planner_fn or planner.outline, "clock": clock,
+            "pause_poll": pause_poll, "judge": judge, "tokens": tokens, "confirm_done": confirm_done}
+    if session is None and (chooser is None or executor is None):
+        raise ValueError("make_handler needs a chooser and an executor, or a session factory")
+
+    def handler(ctx):
+        deps = dict(base)
+        if session is not None:
+            deps.update({k: v for k, v in session(ctx).items() if v is not None})
+            deps["planner_fn"] = deps.get("planner_fn") or planner.outline
+        run = None
+        try:
+            run = _Run(ctx, deps)
+            return run.run()
+        finally:
+            after = deps.get("after")
+            if callable(after) and run is not None:
+                try:
+                    after(ctx, run)
+                except Exception:  # noqa: BLE001 - composing the answer must not change how the task ended
+                    pass
+
+    return handler
+
+
+def register(engine, **deps):
+    """Make an engine able to run agent_loop tasks."""
+    engine.handle(KIND, make_handler(**deps))
+
+
+def configure(engine, *, chooser=None, executor=None, planner_fn=None, settings=None, session=None, provider=None,
+              **deps):
+    """Production wiring: register on the engine and let maybe_start() submit tasks. configure(None, ...) clears it.
+    `provider()` (optional) returns the engine (registering the handler when the flag allows) for a process whose
+    engine is created elsewhere; maybe_start asks it when no engine is configured."""
+    _CONFIG.clear()
+    if engine is None:
+        if provider is not None:
+            _CONFIG["provider"] = provider
+        return
+    register(engine, chooser=chooser, executor=executor, planner_fn=planner_fn, session=session, **deps)
+    _CONFIG.update({"engine": engine, "settings": settings})
+    if provider is not None:
+        _CONFIG["provider"] = provider
+
+
+def submit(engine, prompt, *, settings=None, channel="", idempotency_key=None, mode=None):
+    """Queue an agent_loop task with the budget for the request's class. Returns the task id."""
+    complexity = planner.classify(prompt)
+    budget = budget_mod.for_complexity(complexity if complexity != planner.CHAT else planner.SIMPLE, settings)
+    return engine.submit(KIND, {"prompt": prompt, "budget": vars(budget), "channel": channel, "mode": mode or ""}, title=prompt[:80],
+                         channel=channel,
+                         idempotency_key=idempotency_key, timeout=float(budget.wall_seconds) + 120.0, max_attempts=2,
+                         backoff=2.0)
+
+
+def maybe_start(prompt, *, channel="", settings=None, engine=None, mode=None):
+    """The one hook for assistant.py. Starts the loop only when the "agent_loop" flag is on, the request is complex and
+    the loop has been wired (configure). Otherwise None: the caller carries on exactly as before."""
+    settings = settings if settings is not None else state.load_settings()
+    if settings.get("agent_loop") is not True:
+        return None
+    if planner.classify(prompt) != planner.COMPLEX:
+        return None
+    engine = engine or _CONFIG.get("engine")
+    if engine is None and callable(_CONFIG.get("provider")):
+        try:
+            engine = _CONFIG["provider"]()
+        except Exception:  # noqa: BLE001 - no engine: carry on exactly as before
+            engine = None
+    if engine is None or KIND not in engine.handlers:
+        return None
+    task_id = submit(engine, prompt, settings=settings, channel=channel, mode=mode)
+    engine.run_due()
+    return {"task_id": task_id, "message": "This is a multi-step job, so I started it as a task and will report here "
+                                           "when it is done or when I need you."}
+
+
+# ---------------------------------------------------------------- pause / resume of a queued or running task
+
+def _set_paused(task_id, value):
+    def mark(connection):
+        row = connection.execute("SELECT payload, state FROM tasks WHERE id = ?", (task_id,)).fetchone()
+        if row is None or row["state"] in tasks.FINAL:
+            return False
+        payload = json.loads(row["payload"] or "{}")
+        payload["paused"] = value
+        connection.execute("UPDATE tasks SET payload = ?, updated = ? WHERE id = ?",
+                           (json.dumps(payload), time.time(), task_id))
+        return True
+
+    return tasks._write(mark)
+
+
+def pause(task_id):
+    """The loop stops at its next safe point, keeps its checkpoint and re-queues itself without using an attempt."""
+    return _set_paused(task_id, True)
+
+
+def unpause(task_id):
+    return _set_paused(task_id, False)
+
+
+# ---------------------------------------------------------------- adapters
+
+def broker_executor(broker, tools, runner=None):
+    """The production executor: validate (typed, lossless coercion only), then Broker.before_tool_call (approval, dry
+    run, emergency stop, audit), then run exactly as the runtime's tool adapter would, and wrap the result with
+    tool_index.normalise (error_kind, so the chooser can tell a typo from a missing app from a timeout). A refusal
+    comes back as {"denied": True}: final, never retried through another tool. `broker` only needs
+    before_tool_call(name, args) and last_denial, so the eval lab passes its recording hook."""
+    from .. import stream_actions, tool_index
+
+    by_name = {tool.name: tool for tool in tools}
+    run = runner or stream_actions.default_runner
+
+    def executor(tool, args):
+        definition = by_name.get(tool)
+        if definition is None:
+            return {"ok": False, "error": f"unknown tool {tool}", "recoverable": False}
+        checked = tool_index.validate_args(definition, args)
+        if not checked["ok"]:
+            return {"ok": False, "error": tool_index.feedback(tool, checked["errors"])[:300], "error_kind": "invalid_args"}
+        args = checked["args"]
+        if not broker.before_tool_call(tool, args):
+            return {"ok": False, "denied": True, "error_kind": "permission_denied",
+                    "error": str(getattr(broker, "last_denial", "") or "denied")}
+        ok, content = run(definition, args, broker)
+        wrapped = tool_index.normalise(content, tool=definition, ok=bool(ok))
+        return {"ok": bool(ok), "result": str(content)[:RESULT_CHARS], "error": "" if ok else str(content)[:300],
+                "error_kind": wrapped["error_kind"] or "", "side_effect": wrapped["side_effect"]}
+
+    return executor
+
+
+def stream_chooser(source, tools):
+    """A chooser for a model that writes one tool call per line (jarvis_core/stream_actions.py, all its strict rules).
+    `source(step, plan, observations)` yields the reply's chunks (str, or stream_actions.Delta with offsets: repeated
+    chunks are dropped, a gap waits, a disagreeing retry diverges). Valid lines become proposed calls in order; a
+    line that looks like a call but is invalid stops the reply: the calls before it are kept and `error` is set; a
+    diverged stream proposes nothing. The calls still go through the loop's guard and the broker."""
+    from .. import stream_actions as sa
+
+    by_name = {tool.name: tool for tool in tools}
+
+    def propose(call):
+        risk = by_name[call.name].risk
+        return {"tool": call.name, "args": call.args, "side_effect": risk != "read"}
+
+    def chooser(step, plan, observations):
+        out, guard, parser, calls = Proposals(), sa.StreamGuard(), sa.LineParser(tools), []
+        try:
+            for chunk in source(step, plan, observations):
+                text = guard.feed(chunk)
+                if guard.diverged:
+                    out.error = f"the model's reply could not be trusted: {guard.diverged}"
+                    return out
+                calls += parser.feed(text)
+            calls += parser.finish()
+        except sa.StreamError as error:
+            calls += error.calls
+            out.error = str(error)
+        out.extend(propose(call) for call in calls)
+        return out
+
+    return chooser

@@ -1,0 +1,56 @@
+{
+ "id": "multi-ho-03",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Count the ERROR lines in app.log and write the count to report.txt as: errors: <number>",
+ "allowed_tools": [
+  "read_file",
+  "calc",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "report.txt",
+   "text": "errors: 4"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "app.log": "INFO step 1 ok\nINFO step 2 ok\nERROR disk full\nINFO step 4 ok\nINFO step 5 ok\nINFO step 6 ok\nINFO step 7 ok\nINFO step 8 ok\nERROR disk full\nINFO step 10 ok\nINFO step 11 ok\nINFO step 12 ok\nINFO step 13 ok\nERROR disk full\nINFO step 15 ok\nINFO step 16 ok\nINFO step 17 ok\nINFO step 18 ok\nINFO step 19 ok\nERROR disk full\nINFO step 21 ok\nINFO step 22 ok\nINFO step 23 ok\nINFO step 24 ok\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "multi"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "app.log"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "report.txt",
+     "content": "errors: 4"
+    }
+   }
+  ],
+  "answer": "app.log has 4 ERROR lines; I wrote that to report.txt."
+ }
+}

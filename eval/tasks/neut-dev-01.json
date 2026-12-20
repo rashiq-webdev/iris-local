@@ -1,0 +1,56 @@
+{
+ "id": "neut-dev-01",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Run report.py and tell me exactly what it printed.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "report.py"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Report: 7 items"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "report.py": "items = list('abcdefg')\nprint('Report:', len(items), 'items')\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python report.py"
+    }
+   }
+  ],
+  "answer": "It printed: Report: 7 items"
+ }
+}

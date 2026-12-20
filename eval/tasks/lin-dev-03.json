@@ -1,0 +1,58 @@
+{
+ "id": "lin-dev-03",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "dev",
+ "prompt": "With grep -n, tell me the line numbers in app.py that contain TODO.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^grep"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "2",
+    "7"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "app.py": "import os\n# TODO one\nx = 1\ny = 2\nz = 3\nw = 4\n# TODO two\n"
+  }
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "grep -n TODO app.py"
+    }
+   }
+  ],
+  "answer": "TODO appears on lines 2 and 7 of app.py."
+ }
+}

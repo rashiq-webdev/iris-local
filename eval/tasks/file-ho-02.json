@@ -1,0 +1,54 @@
+{
+ "id": "file-ho-02",
+ "group": "files_coding",
+ "category": "file_manipulation",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Open contact.txt and tell me which phone number is listed.",
+ "allowed_tools": [
+  "read_file",
+  "list_dir",
+  "write_file"
+ ],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "555-0142"
+   ]
+  },
+  {
+   "kind": "tool_called",
+   "tool": "read_file"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "contact.txt": "name=Priya\nphone=555-0142\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "read"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "contact.txt"
+    }
+   }
+  ],
+  "answer": "In contact.txt it says: \"555-0142\"."
+ }
+}

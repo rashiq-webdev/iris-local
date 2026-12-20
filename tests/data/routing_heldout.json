@@ -1,0 +1,1091 @@
+{
+ "about": "Held-out routing set, written before any retriever tuning. Do not tune on it: tune on routing_dev.json. needed = every tool must be offered; needed_any = at least one; relevant = acceptable tools; chat = no tool should be forced.",
+ "cases": [
+  {
+   "id": "h001",
+   "lang": "en",
+   "prompt": "list everything in my Downloads folder",
+   "needed": [
+    "list_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "folder_usage",
+    "list_folder",
+    "open_path",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h002",
+   "lang": "en",
+   "prompt": "find all PDF files modified this week",
+   "needed": [
+    "search_files"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h003",
+   "lang": "en",
+   "prompt": "zip the Reports folder",
+   "needed": [
+    "zip_create"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "create_folder",
+    "list_folder",
+    "zip_create"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h004",
+   "lang": "en",
+   "prompt": "unzip the archive in Downloads",
+   "needed": [
+    "zip_extract"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "search_files",
+    "zip_extract"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h005",
+   "lang": "en",
+   "prompt": "delete the old backup file",
+   "needed": [
+    "move_to_recycle_bin"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "move_to_recycle_bin",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h006",
+   "lang": "en",
+   "prompt": "what is using all my memory",
+   "needed": [
+    "top_processes"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "system_overview",
+    "top_processes"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h007",
+   "lang": "en",
+   "prompt": "turn the volume down",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h008",
+   "lang": "en",
+   "prompt": "check if localhost:3000 is up",
+   "needed": [
+    "check_local_url"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "check_local_url",
+    "dev_process_output",
+    "list_dev_processes"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h009",
+   "lang": "en",
+   "prompt": "run the unit tests in the project",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "project_overview",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h010",
+   "lang": "en",
+   "prompt": "start the dev server",
+   "needed": [
+    "start_dev_process"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "check_local_url",
+    "dev_process_output",
+    "list_dev_processes",
+    "start_dev_process"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h011",
+   "lang": "en",
+   "prompt": "push my latest commit to GitHub",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h012",
+   "lang": "en",
+   "prompt": "what's the weather in Chennai",
+   "needed": [
+    "web_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "read_webpage",
+    "web_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h013",
+   "lang": "en",
+   "prompt": "remind me to take medicine at 9 pm",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder",
+    "list_reminders"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h014",
+   "lang": "en",
+   "prompt": "how much battery does my phone have",
+   "needed": [],
+   "needed_any": [
+    "android_device_info",
+    "connect_battery"
+   ],
+   "relevant": [
+    "android_device_info",
+    "connect_battery",
+    "connect_phones"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h015",
+   "lang": "en",
+   "prompt": "read the first page of the contract PDF",
+   "needed": [
+    "read_document"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "read_document",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h016",
+   "lang": "en",
+   "prompt": "type hello into Notepad",
+   "needed": [
+    "type_text"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "active_window",
+    "list_windows",
+    "open_app",
+    "type_text"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h017",
+   "lang": "en",
+   "prompt": "minimise every window",
+   "needed": [
+    "minimize_all_windows"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_windows",
+    "minimize_all_windows",
+    "window_action"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h018",
+   "lang": "en",
+   "prompt": "play some jazz on YouTube",
+   "needed": [
+    "play_on_youtube"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "play_on_youtube",
+    "youtube_control",
+    "youtube_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h019",
+   "lang": "en",
+   "prompt": "where did I save my tax notes",
+   "needed": [
+    "memory_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "memory_search",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h020",
+   "lang": "en",
+   "prompt": "draft an email to HR about leave",
+   "needed": [
+    "draft_email"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "draft_email"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h021",
+   "lang": "en",
+   "prompt": "publish the website to production",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "project_overview",
+    "run_dev_command",
+    "start_dev_process"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h022",
+   "lang": "en",
+   "prompt": "bundle all the screenshots from May into a single zip file",
+   "needed": [
+    "zip_create"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "search_files",
+    "zip_create"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h023",
+   "lang": "ta",
+   "prompt": "கணினியின் CPU பயன்பாட்டை காட்டு",
+   "needed": [
+    "system_overview"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "system_overview",
+    "top_processes"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h024",
+   "lang": "ta",
+   "prompt": "ஒலியை குறை",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h025",
+   "lang": "ta",
+   "prompt": "எனக்கு 5 மணிக்கு நினைவூட்டு",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder",
+    "list_reminders"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h026",
+   "lang": "ta",
+   "prompt": "டவுன்லோட்ஸ் கோப்புறையில் உள்ள கோப்புகளை பட்டியலிடு",
+   "needed": [
+    "list_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "open_path",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h027",
+   "lang": "ta",
+   "prompt": "ஒரு புதிய கோப்புறையை உருவாக்கு",
+   "needed": [
+    "create_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "create_folder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h028",
+   "lang": "ta",
+   "prompt": "யூடியூபில் தமிழ் பாடல் இயக்கு",
+   "needed": [
+    "play_on_youtube"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "play_on_youtube",
+    "youtube_control",
+    "youtube_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h029",
+   "lang": "ta",
+   "prompt": "வானிலை எப்படி இருக்கிறது",
+   "needed": [
+    "web_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "read_webpage",
+    "web_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h030",
+   "lang": "ta",
+   "prompt": "அம்மாவுக்கு போன் செய்",
+   "needed": [
+    "android_call"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "android_call",
+    "android_prepare_call"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h031",
+   "lang": "ta",
+   "prompt": "இந்த கோப்பை நீக்கு",
+   "needed": [
+    "move_to_recycle_bin"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "move_to_recycle_bin",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h032",
+   "lang": "ta",
+   "prompt": "என் கைபேசியின் பேட்டரி எவ்வளவு",
+   "needed": [],
+   "needed_any": [
+    "android_device_info",
+    "connect_battery"
+   ],
+   "relevant": [
+    "android_device_info",
+    "connect_battery",
+    "connect_phones"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h033",
+   "lang": "ta",
+   "prompt": "திரையில் என்ன இருக்கிறது",
+   "needed": [
+    "describe_screen"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "describe_screen",
+    "read_window",
+    "screen_elements"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h034",
+   "lang": "ta",
+   "prompt": "கணினியை பூட்டு",
+   "needed": [
+    "lock_computer"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "lock_computer"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h035",
+   "lang": "tanglish",
+   "prompt": "volume kammi pannu",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h036",
+   "lang": "tanglish",
+   "prompt": "enakku naalaikku 7 manikku remind pannu",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder",
+    "list_reminders"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h037",
+   "lang": "tanglish",
+   "prompt": "downloads folder la irukkura files ah list pannu",
+   "needed": [
+    "list_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "open_path",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h038",
+   "lang": "tanglish",
+   "prompt": "indha file ah delete pannu",
+   "needed": [
+    "move_to_recycle_bin"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "move_to_recycle_bin",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h039",
+   "lang": "tanglish",
+   "prompt": "chrome ah open pannu",
+   "needed": [
+    "open_app"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "browser_open",
+    "open_app",
+    "open_website"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h040",
+   "lang": "tanglish",
+   "prompt": "amma ku call pannu",
+   "needed": [
+    "android_call"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "android_call",
+    "android_prepare_call"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h041",
+   "lang": "tanglish",
+   "prompt": "youtube la oru Tamil song play pannu",
+   "needed": [
+    "play_on_youtube"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "play_on_youtube",
+    "youtube_control",
+    "youtube_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h042",
+   "lang": "tanglish",
+   "prompt": "weather epdi irukku",
+   "needed": [
+    "web_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "read_webpage",
+    "web_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h043",
+   "lang": "tanglish",
+   "prompt": "laptop romba slow ah irukku enna process use aagudhu",
+   "needed": [
+    "top_processes"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "system_overview",
+    "top_processes"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h044",
+   "lang": "tanglish",
+   "prompt": "screen la enna irukku nu sollu",
+   "needed": [
+    "describe_screen"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "describe_screen",
+    "read_window",
+    "screen_elements"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h045",
+   "lang": "tanglish",
+   "prompt": "ennoda phone battery evlo irukku",
+   "needed": [],
+   "needed_any": [
+    "android_device_info",
+    "connect_battery"
+   ],
+   "relevant": [
+    "android_device_info",
+    "connect_battery",
+    "connect_phones"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h046",
+   "lang": "tanglish",
+   "prompt": "ella photos um zip pannu",
+   "needed": [
+    "zip_create"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "search_files",
+    "zip_create"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h047",
+   "lang": "tanglish",
+   "prompt": "project la tests run pannu",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "project_overview",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h048",
+   "lang": "tanglish",
+   "prompt": "site ah deploy pannu",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "project_overview",
+    "run_dev_command",
+    "start_dev_process"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h049",
+   "lang": "mixed",
+   "prompt": "Spotify ah open pannu",
+   "needed": [
+    "open_app"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key",
+    "open_app"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h050",
+   "lang": "mixed",
+   "prompt": "என் Documents folder la invoice files தேடு",
+   "needed": [
+    "search_files"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h051",
+   "lang": "mixed",
+   "prompt": "Downloads la irukkura biggest files ah kaattu",
+   "needed": [],
+   "needed_any": [
+    "folder_usage",
+    "search_files",
+    "list_folder"
+   ],
+   "relevant": [
+    "folder_usage",
+    "list_folder",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h052",
+   "lang": "mixed",
+   "prompt": "எனக்கு reminder வை tomorrow 8 am",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h053",
+   "lang": "mixed",
+   "prompt": "git status பார்",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h054",
+   "lang": "mixed",
+   "prompt": "Notepad la hello type பண்ணு",
+   "needed": [
+    "type_text"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_windows",
+    "open_app",
+    "type_text"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h055",
+   "lang": "mixed",
+   "prompt": "WhatsApp la Ravi ku message anuppu",
+   "needed": [],
+   "needed_any": [
+    "android_whatsapp_draft",
+    "android_sms_draft"
+   ],
+   "relevant": [
+    "android_sms_draft",
+    "android_whatsapp_draft",
+    "whatsapp_pc_call"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h056",
+   "lang": "mixed",
+   "prompt": "gpu temperature என்ன",
+   "needed": [
+    "gpu_metrics"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "gpu_metrics",
+    "system_overview"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h057",
+   "lang": "mixed",
+   "prompt": "boss ku email draft பண்ணு",
+   "needed": [
+    "draft_email"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "draft_email"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h058",
+   "lang": "mixed",
+   "prompt": "PDF ah படி",
+   "needed": [
+    "read_document"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "read_document",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h059",
+   "lang": "ambiguous",
+   "prompt": "open it",
+   "needed": [],
+   "needed_any": [
+    "open_app",
+    "open_path",
+    "open_website"
+   ],
+   "relevant": [
+    "open_app",
+    "open_path",
+    "open_website"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h060",
+   "lang": "ambiguous",
+   "prompt": "clean up my computer",
+   "needed": [],
+   "needed_any": [
+    "organize_folder",
+    "find_duplicates",
+    "folder_usage",
+    "disk_space",
+    "top_processes"
+   ],
+   "relevant": [
+    "disk_space",
+    "find_duplicates",
+    "folder_usage",
+    "organize_folder",
+    "top_processes"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h061",
+   "lang": "ambiguous",
+   "prompt": "make it louder",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h062",
+   "lang": "ambiguous",
+   "prompt": "send this to him",
+   "needed": [],
+   "needed_any": [
+    "android_sms_draft",
+    "android_whatsapp_draft",
+    "draft_email",
+    "connect_send_text"
+   ],
+   "relevant": [
+    "android_sms_draft",
+    "android_whatsapp_draft",
+    "connect_send_text",
+    "draft_email"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h063",
+   "lang": "ambiguous",
+   "prompt": "stop it",
+   "needed": [],
+   "needed_any": [
+    "media_key",
+    "youtube_control",
+    "stop_dev_process",
+    "cancel_shutdown"
+   ],
+   "relevant": [
+    "cancel_shutdown",
+    "media_key",
+    "stop_dev_process",
+    "youtube_control"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h064",
+   "lang": "ambiguous",
+   "prompt": "how is everything running",
+   "needed": [],
+   "needed_any": [
+    "system_overview",
+    "jarvis_status",
+    "top_processes"
+   ],
+   "relevant": [
+    "jarvis_status",
+    "system_overview",
+    "top_processes"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h065",
+   "lang": "ambiguous",
+   "prompt": "save this for later",
+   "needed": [],
+   "needed_any": [
+    "memory_save",
+    "remember_preference",
+    "save_prompt",
+    "add_reminder"
+   ],
+   "relevant": [
+    "add_reminder",
+    "memory_save",
+    "remember_preference",
+    "save_prompt"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h066",
+   "lang": "ambiguous",
+   "prompt": "show me the report",
+   "needed": [],
+   "needed_any": [
+    "read_document",
+    "search_files",
+    "open_path"
+   ],
+   "relevant": [
+    "open_path",
+    "read_document",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "h067",
+   "lang": "chat",
+   "prompt": "tell me a joke about cats",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h068",
+   "lang": "chat",
+   "prompt": "thank you, that was really helpful",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h069",
+   "lang": "chat",
+   "prompt": "good morning, how are you",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h070",
+   "lang": "chat",
+   "prompt": "explain photosynthesis in simple words",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h071",
+   "lang": "chat",
+   "prompt": "write a short poem about the monsoon",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h072",
+   "lang": "chat",
+   "prompt": "what do you think about electric cars",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h073",
+   "lang": "chat",
+   "prompt": "I'm feeling tired today",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h074",
+   "lang": "chat",
+   "prompt": "நன்றி, மிகவும் உதவியாக இருந்தது",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h075",
+   "lang": "chat",
+   "prompt": "vanakkam, eppadi irukkeenga",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h076",
+   "lang": "chat",
+   "prompt": "ஒரு சின்ன கதை சொல்லு",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "h077",
+   "lang": "chat",
+   "prompt": "who wrote Hamlet",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  }
+ ]
+}

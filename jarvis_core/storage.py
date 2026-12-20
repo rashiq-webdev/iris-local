@@ -47,6 +47,14 @@ MIGRATIONS = [
         data TEXT NOT NULL DEFAULT '{}');
     CREATE INDEX task_events_task ON task_events (task_id, id);
     """,
+    # v3: scoped memory (jarvis_core/memory_v2.py, Intelligence 2.0 M5): user, project and application records.
+    """
+    CREATE TABLE memory_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT, scope TEXT NOT NULL, scope_key TEXT NOT NULL DEFAULT '',
+        text TEXT NOT NULL, source TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL,
+        importance REAL NOT NULL DEFAULT 0.5, sensitive INTEGER NOT NULL DEFAULT 0, tags TEXT NOT NULL DEFAULT '[]');
+    CREATE INDEX memory_items_scope ON memory_items (scope, scope_key);
+    """,
 ]
 _ready = set()  # database paths already migrated in this process
 _ready_lock = threading.Lock()

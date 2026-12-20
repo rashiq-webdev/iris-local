@@ -1,0 +1,60 @@
+{
+ "id": "lin-dev-01",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Using the Linux shell, list the files in the current folder and tell me which are .txt files.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^ls"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "alpha.txt",
+    "gamma.txt"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "alpha.txt": "a\n",
+   "beta.log": "b\n",
+   "gamma.txt": "g\n"
+  }
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "ls"
+    }
+   }
+  ],
+  "answer": "The .txt files are alpha.txt and gamma.txt."
+ }
+}

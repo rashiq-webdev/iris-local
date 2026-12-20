@@ -175,7 +175,9 @@ class EnforcementTests(IsolatedState):
     def test_read_routes_need_the_grant_too(self):
         self.grant("screen.view")                                                    # no assistant, no agents
         for path in ("/api/v1/memory", "/api/v1/preferences", "/api/v1/tasks", "/api/v1/status", "/voice",
-                     "/api/v1/dev/processes", "/api/v1/dev/processes/x/output", "/turn/audio?id=x"):
+                     "/api/v1/dev/processes", "/api/v1/dev/processes/x/output", "/turn/audio?id=x",
+                     "/api/v1/agent/status", "/api/v1/agent/tasks", "/api/v1/agent/history", "/api/v1/agent/tasks/x",
+                     "/api/v1/agent/tasks/x/events", "/api/v1/agent/brain"):
             self.assertEqual(self.phone.get(path, headers=self.headers).status_code, 403, path)
         self.grant("assistant")
         self.assertEqual(self.phone.get("/api/v1/preferences", headers=self.headers).status_code, 200)

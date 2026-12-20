@@ -1,0 +1,766 @@
+{
+ "about": "Dev routing set used for tuning the retriever and the synonym table. Disjoint from routing_heldout.json.",
+ "cases": [
+  {
+   "id": "d001",
+   "lang": "en",
+   "prompt": "compress last month's invoices into one archive",
+   "needed": [
+    "zip_create"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "search_files",
+    "zip_create"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d002",
+   "lang": "en",
+   "prompt": "deploy the site",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "project_overview",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d003",
+   "lang": "en",
+   "prompt": "show what is inside the Documents folder",
+   "needed": [
+    "list_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder",
+    "open_path"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d004",
+   "lang": "en",
+   "prompt": "find duplicate photos",
+   "needed": [
+    "find_duplicates"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_duplicates"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d005",
+   "lang": "en",
+   "prompt": "rename report.docx to final.docx",
+   "needed": [
+    "rename_path"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "rename_path"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d006",
+   "lang": "en",
+   "prompt": "move the invoices into the Archive folder",
+   "needed": [
+    "copy_or_move"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "copy_or_move",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d007",
+   "lang": "en",
+   "prompt": "how much free disk space is left",
+   "needed": [
+    "disk_space"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "disk_space"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d008",
+   "lang": "en",
+   "prompt": "what is my GPU temperature",
+   "needed": [
+    "gpu_metrics"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "gpu_metrics"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d009",
+   "lang": "en",
+   "prompt": "mute the sound",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d010",
+   "lang": "en",
+   "prompt": "open Chrome",
+   "needed": [
+    "open_app"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_app"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d011",
+   "lang": "en",
+   "prompt": "search the web for the best budget laptop",
+   "needed": [
+    "web_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "web_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d012",
+   "lang": "en",
+   "prompt": "set an alarm reminder for the meeting tomorrow at 10",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d013",
+   "lang": "en",
+   "prompt": "show my reminders",
+   "needed": [
+    "list_reminders"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_reminders"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d014",
+   "lang": "en",
+   "prompt": "call my brother",
+   "needed": [
+    "android_call"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "android_call",
+    "android_prepare_call"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d015",
+   "lang": "en",
+   "prompt": "build the app and tell me if it compiles",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "project_overview",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d016",
+   "lang": "en",
+   "prompt": "install the dependencies for the project",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "find_project",
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d017",
+   "lang": "en",
+   "prompt": "read my notes about the logo",
+   "needed": [
+    "memory_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "memory_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d018",
+   "lang": "en",
+   "prompt": "take a screenshot of my phone",
+   "needed": [
+    "android_screenshot"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "android_screenshot"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d019",
+   "lang": "en",
+   "prompt": "shut the laptop down in 30 minutes",
+   "needed": [
+    "schedule_power_action"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "schedule_power_action"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d020",
+   "lang": "en",
+   "prompt": "lock my PC",
+   "needed": [
+    "lock_computer"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "lock_computer"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d021",
+   "lang": "en",
+   "prompt": "write a report on solar panels and save it",
+   "needed": [
+    "save_report"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "save_report"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d022",
+   "lang": "en",
+   "prompt": "who is using the network right now",
+   "needed": [
+    "network_status"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "network_status"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d023",
+   "lang": "en",
+   "prompt": "join the Zoom meeting",
+   "needed": [
+    "join_meeting"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "join_meeting"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d024",
+   "lang": "ta",
+   "prompt": "இந்த கோப்பறையில் என்ன இருக்கிறது",
+   "needed": [
+    "list_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "list_folder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d025",
+   "lang": "ta",
+   "prompt": "என் கணினியில் ஒரு file திறக்கவும்",
+   "needed": [
+    "open_path"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_app",
+    "open_path",
+    "search_files"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d026",
+   "lang": "ta",
+   "prompt": "சத்தத்தை கூட்டு",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d027",
+   "lang": "ta",
+   "prompt": "இணையத்தில் தேடு",
+   "needed": [
+    "web_search"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "web_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d028",
+   "lang": "ta",
+   "prompt": "நினைவூட்டல் சேர்",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d029",
+   "lang": "ta",
+   "prompt": "ஜிபியு வெப்பநிலை என்ன",
+   "needed": [
+    "gpu_metrics"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "gpu_metrics"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d030",
+   "lang": "ta",
+   "prompt": "இந்த செயலியை திற",
+   "needed": [
+    "open_app"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_app"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d031",
+   "lang": "ta",
+   "prompt": "ஒரு கோப்பை நகலெடு",
+   "needed": [
+    "copy_or_move"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "copy_or_move"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d032",
+   "lang": "tanglish",
+   "prompt": "ennoda downloads folder ah open pannu",
+   "needed": [
+    "open_path"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_path"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d033",
+   "lang": "tanglish",
+   "prompt": "oru folder create pannu",
+   "needed": [
+    "create_folder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "create_folder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d034",
+   "lang": "tanglish",
+   "prompt": "files ah rename pannu",
+   "needed": [
+    "rename_path"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "rename_path"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d035",
+   "lang": "tanglish",
+   "prompt": "gpu temperature evlo",
+   "needed": [
+    "gpu_metrics"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "gpu_metrics"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d036",
+   "lang": "tanglish",
+   "prompt": "disk la evlo space irukku",
+   "needed": [
+    "disk_space"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "disk_space"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d037",
+   "lang": "tanglish",
+   "prompt": "ammavuku whatsapp message anuppu",
+   "needed": [],
+   "needed_any": [
+    "android_whatsapp_draft",
+    "android_sms_draft"
+   ],
+   "relevant": [
+    "android_sms_draft",
+    "android_whatsapp_draft"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d038",
+   "lang": "tanglish",
+   "prompt": "notepad la type pannu",
+   "needed": [
+    "type_text"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_app",
+    "type_text"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d039",
+   "lang": "tanglish",
+   "prompt": "computer ah lock pannu",
+   "needed": [
+    "lock_computer"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "lock_computer"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d040",
+   "lang": "tanglish",
+   "prompt": "intha website ah open pannu",
+   "needed": [
+    "open_website"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_website"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d041",
+   "lang": "tanglish",
+   "prompt": "oru reminder podu",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d042",
+   "lang": "mixed",
+   "prompt": "photos ah எல்லாம் zip பண்ணு",
+   "needed": [
+    "zip_create"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "zip_create"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d043",
+   "lang": "mixed",
+   "prompt": "download folder la உள்ள file ah delete பண்ணு",
+   "needed": [
+    "move_to_recycle_bin"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "move_to_recycle_bin"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d044",
+   "lang": "mixed",
+   "prompt": "Chrome ஐ open பண்ணு",
+   "needed": [
+    "open_app"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "open_app"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d045",
+   "lang": "mixed",
+   "prompt": "tomorrow காலை 7 மணிக்கு remind பண்ணு",
+   "needed": [
+    "add_reminder"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "add_reminder"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d046",
+   "lang": "mixed",
+   "prompt": "project ah build பண்ணு",
+   "needed": [
+    "run_dev_command"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "run_dev_command"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d047",
+   "lang": "mixed",
+   "prompt": "volume ah குறை",
+   "needed": [
+    "media_key"
+   ],
+   "needed_any": [],
+   "relevant": [
+    "media_key"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d048",
+   "lang": "ambiguous",
+   "prompt": "do the thing from before",
+   "needed": [],
+   "needed_any": [
+    "jarvis_status",
+    "list_memories",
+    "memory_search"
+   ],
+   "relevant": [
+    "jarvis_status",
+    "list_memories",
+    "memory_search"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d049",
+   "lang": "ambiguous",
+   "prompt": "go to the site",
+   "needed": [],
+   "needed_any": [
+    "open_website",
+    "browser_open"
+   ],
+   "relevant": [
+    "browser_open",
+    "open_website"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d050",
+   "lang": "ambiguous",
+   "prompt": "close it",
+   "needed": [],
+   "needed_any": [
+    "window_action",
+    "browser_navigate",
+    "stop_dev_process"
+   ],
+   "relevant": [
+    "browser_navigate",
+    "stop_dev_process",
+    "window_action"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d051",
+   "lang": "ambiguous",
+   "prompt": "make a backup",
+   "needed": [],
+   "needed_any": [
+    "zip_create",
+    "copy_or_move"
+   ],
+   "relevant": [
+    "copy_or_move",
+    "zip_create"
+   ],
+   "chat": false
+  },
+  {
+   "id": "d052",
+   "lang": "chat",
+   "prompt": "hello there",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d053",
+   "lang": "chat",
+   "prompt": "what is the meaning of life",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d054",
+   "lang": "chat",
+   "prompt": "tell me something interesting",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d055",
+   "lang": "chat",
+   "prompt": "வணக்கம்",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d056",
+   "lang": "chat",
+   "prompt": "ok cool thanks",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d057",
+   "lang": "chat",
+   "prompt": "translate good night into Tamil",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d058",
+   "lang": "chat",
+   "prompt": "give me a motivational quote",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  },
+  {
+   "id": "d059",
+   "lang": "chat",
+   "prompt": "eppadi irukkeenga",
+   "needed": [],
+   "needed_any": [],
+   "relevant": [],
+   "chat": true
+  }
+ ]
+}

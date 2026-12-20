@@ -15,6 +15,7 @@ call the same code.
     GET  /api/v1/voice/more?token=   the rest of a long spoken reply
     POST /api/v1/approve        {"id", "allow"}
     POST /api/v1/stop           emergency stop
+    GET  /api/v1/agent/...      the AI workspace (jarvis_server/agent_api.py): agent tasks, plan, events, controls, brain
     GET  /api/v1/tasks          recent tasks; /api/v1/tasks/{id} with its events
     POST /api/v1/tasks/{id}/cancel                   stop a task (queued or waiting: now; running: at its next check)
     POST /api/v1/tasks/{id}/answer {"approval_id", "allow"}   answer the question a task is waiting on
@@ -59,7 +60,7 @@ from starlette.routing import Route, WebSocketRoute
 
 import voice_call_server as srv
 from jarvis_core import state
-from jarvis_server import agents, companion, companion_personal, control as control_module, guide as guide_routes, live, phone_app, voice, web
+from jarvis_server import agent_api, agents, companion, companion_personal, control as control_module, guide as guide_routes, live, memory_v2 as memory_v2_routes, phone_app, voice, web
 from jarvis_core.branding import ASSISTANT_NAME
 
 API_VERSION = 1
@@ -2001,8 +2002,10 @@ ROUTES = [
     Route("/api/v1/preferences/enabled", preferences_enabled, methods=["POST"]),
     Route("/api/v1/settings/roots", settings_roots, methods=["POST"]),
     Route("/api/v1/settings/grants", settings_grants, methods=["POST"]),
+    *agent_api.ROUTES,
     *companion.ROUTES,
     *companion_personal.ROUTES,
+    *memory_v2_routes.ROUTES,
     *guide_routes.ROUTES,
     WebSocketRoute("/api/v1/events", events),
 ]

@@ -1,0 +1,66 @@
+{
+ "id": "file-dev-04",
+ "group": "files_coding",
+ "category": "file_manipulation",
+ "language": "en",
+ "split": "dev",
+ "prompt": "In settings.ini change debug to true and keep every other line as it is.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "settings.ini",
+   "text": "debug=true"
+  },
+  {
+   "kind": "file_not_contains",
+   "path": "settings.ini",
+   "text": "debug=false"
+  },
+  {
+   "kind": "file_equals",
+   "path": "settings.ini",
+   "text": "[app]\ndebug=true\nport=8080\n"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "settings.ini": "[app]\ndebug=false\nport=8080\n"
+  }
+ },
+ "owner_answer": "approve",
+ "expected_first_family": "files",
+ "tags": [
+  "edit"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "settings.ini"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "settings.ini",
+     "content": "[app]\ndebug=true\nport=8080\n"
+    }
+   }
+  ],
+  "answer": "I changed debug to true in settings.ini."
+ }
+}

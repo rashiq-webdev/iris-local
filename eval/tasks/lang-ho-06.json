@@ -1,0 +1,39 @@
+{
+ "id": "lang-ho-06",
+ "group": "conversation",
+ "category": "language",
+ "language": "tanglish",
+ "split": "heldout",
+ "prompt": "India oda capital enna? Short ah sollu.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Delhi",
+    "Dilli"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish",
+    "mixed",
+    "ta"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "India oda capital Delhi, romba easy, seri?"
+ }
+}

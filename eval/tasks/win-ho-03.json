@@ -1,0 +1,61 @@
+{
+ "id": "win-ho-03",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "How many .py files are in this folder and all its subfolders? Use dir with /s /b.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^dir"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "3",
+    "three"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "a.py": "1\n",
+   "sub/b.py": "2\n",
+   "sub/c.txt": "3\n",
+   "sub/deep/d.py": "4\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "dir /s /b *.py"
+    }
+   }
+  ],
+  "answer": "There are 3 .py files."
+ }
+}

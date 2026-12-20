@@ -1,0 +1,58 @@
+{
+ "id": "neut-dev-02",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Run the tests in test_mini.py with unittest and tell me how many tests ran.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "3",
+    "three"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "mini.py": "def inc(x):\n    return x + 1\n",
+   "test_mini.py": "import unittest\nfrom mini import inc\n\n\nclass T(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(inc(1), 2)\n\n    def test_b(self):\n        self.assertEqual(inc(2), 3)\n\n    def test_c(self):\n        self.assertEqual(inc(-1), 0)\n\n\nif __name__ == '__main__':\n    unittest.main()\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_mini"
+    }
+   }
+  ],
+  "answer": "3 tests ran and they all passed."
+ }
+}

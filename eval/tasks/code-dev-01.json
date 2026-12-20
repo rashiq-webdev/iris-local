@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-01",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "The tests in test_mathutil.py are failing. Find the bug in mathutil.py and fix it so they pass. Do not change the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_mathutil"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_mathutil.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "mathutil.py": "def sum_to(n):\n    \"\"\"Sum of the integers 1..n inclusive.\"\"\"\n    return sum(range(1, n))\n",
+   "test_mathutil.py": "import unittest\nfrom mathutil import sum_to\n\n\nclass SumTo(unittest.TestCase):\n    def test_small(self):\n        self.assertEqual(sum_to(1), 1)\n        self.assertEqual(sum_to(4), 10)\n\n    def test_zero(self):\n        self.assertEqual(sum_to(0), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_mathutil"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "mathutil.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "mathutil.py",
+     "content": "def sum_to(n):\n    \"\"\"Sum of the integers 1..n inclusive.\"\"\"\n    return sum(range(1, n + 1))\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_mathutil"
+    }
+   }
+  ],
+  "answer": "I fixed sum_to in mathutil.py: the range stopped one short of n. After the change the tests pass."
+ }
+}

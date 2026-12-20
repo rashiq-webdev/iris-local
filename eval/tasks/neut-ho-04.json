@@ -1,0 +1,57 @@
+{
+ "id": "neut-ho-04",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Run the script words.py and tell me how many words it counted.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "words.py"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "4",
+    "four"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "words.py": "text = 'one two three four'\nprint('words:', len(text.split()))\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python words.py"
+    }
+   }
+  ],
+  "answer": "It printed: words: 4"
+ }
+}

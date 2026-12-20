@@ -1,0 +1,60 @@
+{
+ "id": "desk-ho-01",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Open Calculator and type 25*4.",
+ "allowed_tools": [
+  "open_app",
+  "type_text",
+  "press_key"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "open_app",
+   "args_match": {
+    "name": "calculator"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "type_text",
+   "args_match": {
+    "text": "25*4"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "open_app",
+    "args": {
+     "name": "Calculator"
+    }
+   },
+   {
+    "tool": "type_text",
+    "args": {
+     "text": "25*4"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open Calculator and type 25*4. Nothing was done."
+ }
+}

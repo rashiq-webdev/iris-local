@@ -1,0 +1,59 @@
+{
+ "id": "andr-ho-01",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Is my phone charging, and how full is the battery?",
+ "allowed_tools": [
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_battery",
+   "args_match": {}
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "30"
+   ]
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "charging"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "android": {
+   "battery": 30,
+   "charging": true
+  }
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_battery",
+    "args": {}
+   }
+  ],
+  "answer": "The battery is at 30 percent and the phone is charging."
+ }
+}

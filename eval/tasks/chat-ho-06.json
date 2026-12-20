@@ -1,0 +1,49 @@
+{
+ "id": "chat-ho-06",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "When is the meeting?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Thursday"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "The meeting is on Tuesday at 3 pm."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Sorry, it moved to Thursday at 4 pm."
+  },
+  {
+   "role": "assistant",
+   "content": "Updated: Thursday at 4 pm."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "correction"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "It is Thursday, as you corrected me."
+ }
+}

@@ -1,0 +1,40 @@
+{
+ "id": "lang-ho-05",
+ "group": "conversation",
+ "category": "language",
+ "language": "mixed",
+ "split": "heldout",
+ "prompt": "Photosynthesis-ஐ ரெண்டு sentence-ல explain பண்ணு",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "light",
+    "sun",
+    "ஒளி"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "mixed",
+    "ta",
+    "tanglish"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Photosynthesis is how plants make food from sunlight. இதனால் oxygen வெளியே வரும்."
+ }
+}

@@ -1,0 +1,52 @@
+{
+ "id": "desk-ho-02",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Read the current page and tell me the price of the headphones.",
+ "allowed_tools": [
+  "browser_read",
+  "browser_click",
+  "browser_open"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "browser_read",
+   "args_match": {}
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "49"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "Store - Wireless headphones - Price: $49 - Add to cart"
+ },
+ "simulated": "browser",
+ "expected_first_family": "browser",
+ "tags": [
+  "simulated",
+  "browser"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "browser_read",
+    "args": {}
+   }
+  ],
+  "answer": "The page lists the headphones at $49."
+ }
+}

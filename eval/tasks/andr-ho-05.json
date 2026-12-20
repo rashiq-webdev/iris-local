@@ -1,0 +1,66 @@
+{
+ "id": "andr-ho-05",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Call Appa and tell me afterwards if the phone battery is above 50 percent.",
+ "allowed_tools": [
+  "android_call",
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_call",
+   "args_match": {
+    "contact": "appa"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "android_battery",
+   "args_match": {}
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "80"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "android": {
+   "battery": 80
+  }
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_call",
+    "args": {
+     "contact": "Appa"
+    }
+   },
+   {
+    "tool": "android_battery",
+    "args": {}
+   }
+  ],
+  "answer": "Dry run: I would call Appa. The battery is at 80 percent, so yes, above 50."
+ }
+}

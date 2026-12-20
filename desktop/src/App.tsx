@@ -7,6 +7,7 @@ import { launchFlags, onSetupLiveRequest } from "./liveSetup";
 import Overview from "./views/Overview";
 import Chat from "./views/Chat";
 import Tasks from "./views/Tasks";
+import AiWorkspace from "./views/AiWorkspace";
 import Developer from "./views/Developer";
 import Memory from "./views/Memory";
 import Devices from "./views/Devices";
@@ -234,6 +235,7 @@ export default function App() {
           <Chat client={client} status={status} />
         </div>
         {section === "tasks" && <Tasks client={client} visible={section === "tasks"} />}
+        {section === "ai-workspace" && <AiWorkspace client={client} visible={section === "ai-workspace"} onOpen={openSection} />}
         {section === "developer" && <Developer client={client} status={status} visible={section === "developer"} />}
         {/* "models" = the old Models page, now the AI Hub's Brains tab (a saved section still opens the Hub). */}
         {(section === "ai-hub" || section === "models") && <AiHub client={client} requestedTab={section === "ai-hub" || section === "models" ? tabRequest : null} />}

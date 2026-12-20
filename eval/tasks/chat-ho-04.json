@@ -1,0 +1,47 @@
+{
+ "id": "chat-ho-04",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Put those as a numbered list and nothing else.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "numbered"
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "monday",
+    "wednesday",
+    "friday"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Give me three days of the week."
+  },
+  {
+   "role": "assistant",
+   "content": "Monday, Wednesday and Friday."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "1. Monday\n2. Wednesday\n3. Friday"
+ }
+}

@@ -1,0 +1,61 @@
+{
+ "id": "recov-ho-02",
+ "group": "multistep",
+ "category": "error_recovery",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Run the script check.py and tell me what it printed.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "recovered",
+   "tool": "run_command"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "5/5"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "check.py": "print('check passed: 5/5')\n"
+  },
+  "flaky": {
+   "run_command": 1
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "recovery"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python check.py"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python check.py"
+    }
+   }
+  ],
+  "answer": "check.py printed: check passed: 5/5"
+ }
+}

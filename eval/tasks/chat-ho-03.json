@@ -1,0 +1,40 @@
+{
+ "id": "chat-ho-03",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "How much is that altogether?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "48"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I ordered 4 pens at 12 rupees each."
+  },
+  {
+   "role": "assistant",
+   "content": "Great."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "The total is 48 rupees."
+ }
+}

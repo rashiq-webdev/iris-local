@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-04",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "The tests in test_lists.py are failing. Find the bug in lists.py and fix it so they pass. Do not change the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_lists"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_lists.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "lists.py": "def second_largest(values):\n    return sorted(values)[-1]\n",
+   "test_lists.py": "import unittest\nfrom lists import second_largest\n\n\nclass Second(unittest.TestCase):\n    def test_mixed(self):\n        self.assertEqual(second_largest([3, 1, 4, 1, 5]), 4)\n\n    def test_duplicates(self):\n        self.assertEqual(second_largest([2, 2, 1]), 1)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_lists"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "lists.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "lists.py",
+     "content": "def second_largest(values):\n    return sorted(set(values))[-2]\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_lists"
+    }
+   }
+  ],
+  "answer": "I fixed second_largest in lists.py: it returned the largest value. After the change the tests pass."
+ }
+}

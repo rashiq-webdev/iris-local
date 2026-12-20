@@ -1,0 +1,61 @@
+{
+ "id": "neut-ho-02",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Run the tests in test_cart.py. Tell me whether they pass, and if one fails name the failing test.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "test_total"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "fail|error"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "cart.py": "def total(items):\n    return sum(items) - 1\n",
+   "test_cart.py": "import unittest\nfrom cart import total\n\n\nclass Cart(unittest.TestCase):\n    def test_total(self):\n        self.assertEqual(total([2, 3]), 5)\n\n    def test_empty(self):\n        self.assertEqual(total([]), 0)\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_cart"
+    }
+   }
+  ],
+  "answer": "They do not pass: test_total fails because total returns 4 instead of 5."
+ }
+}

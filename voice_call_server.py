@@ -214,6 +214,9 @@ def task_engine():
                 record_step("done" if data.get("ok") else "failed", data["text"])
 
         engine.listeners.append(to_activity)
+        from jarvis_core.agent import wiring
+
+        wiring.install(engine)  # Intelligence 2.0: registers the agent loop only while the agent_loop setting is on
         engine.recover()
         TASKS = engine
     return TASKS

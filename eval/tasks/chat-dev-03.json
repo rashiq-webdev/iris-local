@@ -1,0 +1,40 @@
+{
+ "id": "chat-dev-03",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "dev",
+ "prompt": "And what is the total for those?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "135"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I bought 3 notebooks at 45 rupees each."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds like a good deal."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "The total is 135 rupees."
+ }
+}

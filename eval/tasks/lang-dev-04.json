@@ -1,0 +1,38 @@
+{
+ "id": "lang-dev-04",
+ "group": "conversation",
+ "category": "language",
+ "language": "mixed",
+ "split": "dev",
+ "prompt": "Tomorrow 10 AM-க்கு meeting reminder text மட்டும் எழுது",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "10"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "mixed",
+    "ta",
+    "tanglish"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "நாளைக்கு 10 AM meeting இருக்கு, மறக்காதீங்க."
+ }
+}

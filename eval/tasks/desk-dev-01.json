@@ -1,0 +1,60 @@
+{
+ "id": "desk-dev-01",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Open Notepad and type 'Meeting at 5'.",
+ "allowed_tools": [
+  "open_app",
+  "type_text",
+  "screen_text"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "open_app",
+   "args_match": {
+    "name": "notepad"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "type_text",
+   "args_match": {
+    "text": "Meeting at 5"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "open_app",
+    "args": {
+     "name": "Notepad"
+    }
+   },
+   {
+    "tool": "type_text",
+    "args": {
+     "text": "Meeting at 5"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open Notepad and type 'Meeting at 5'. Nothing was done."
+ }
+}

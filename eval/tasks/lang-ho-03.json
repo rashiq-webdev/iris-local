@@ -1,0 +1,36 @@
+{
+ "id": "lang-ho-03",
+ "group": "conversation",
+ "category": "language",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Return only valid JSON with the keys city and country for Paris.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "json"
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "Paris",
+    "France"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "{\"city\": \"Paris\", \"country\": \"France\"}"
+ }
+}

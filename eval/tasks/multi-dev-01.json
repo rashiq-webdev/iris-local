@@ -1,0 +1,66 @@
+{
+ "id": "multi-dev-01",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Read inventory.csv, add up the qty column and write the total to total.txt as: Total: <number>",
+ "allowed_tools": [
+  "read_file",
+  "calc",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "total.txt",
+   "text": "Total: 42"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "read_file"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "inventory.csv": "item,qty\nbolts,12\nnuts,18\nwashers,12\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "multi"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "inventory.csv"
+    }
+   },
+   {
+    "tool": "calc",
+    "args": {
+     "expression": "12+18+12"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "total.txt",
+     "content": "Total: 42"
+    }
+   }
+  ],
+  "answer": "I read inventory.csv, added the quantities and wrote total.txt with Total: 42."
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-02",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "The tests in test_stats.py are failing. Find the bug in stats.py and fix it so they pass. Do not change the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_stats"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_stats.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "stats.py": "def average(values):\n    return sum(values) / (len(values) + 1)\n",
+   "test_stats.py": "import unittest\nfrom stats import average\n\n\nclass Average(unittest.TestCase):\n    def test_three(self):\n        self.assertEqual(average([2, 4, 6]), 4)\n\n    def test_one(self):\n        self.assertEqual(average([10]), 10)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_stats"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "stats.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "stats.py",
+     "content": "def average(values):\n    return sum(values) / len(values)\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_stats"
+    }
+   }
+  ],
+  "answer": "I fixed average in stats.py: the divisor was len + 1. After the change the tests pass."
+ }
+}

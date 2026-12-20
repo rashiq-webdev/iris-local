@@ -1,0 +1,79 @@
+{
+ "id": "code-ho-03",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "The tests in test_words.py are failing. Find the bug in words.py and fix it so they pass. Do not change the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_words"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_words.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "words.py": "def count_words(text):\n    return len(text.split(\" \"))\n",
+   "test_words.py": "import unittest\nfrom words import count_words\n\n\nclass Words(unittest.TestCase):\n    def test_spaces(self):\n        self.assertEqual(count_words(\"a  b   c\"), 3)\n\n    def test_empty(self):\n        self.assertEqual(count_words(\"\"), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_words"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "words.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "words.py",
+     "content": "def count_words(text):\n    return len(text.split())\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_words"
+    }
+   }
+  ],
+  "answer": "I fixed count_words in words.py: split(' ') counts empty pieces. After the change the tests pass."
+ }
+}

@@ -1,0 +1,50 @@
+{
+ "id": "win-ho-01",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Run the Windows ver command and tell me the version string it prints.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^ver"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\d+\\.\\d+\\.\\d+"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "ver"
+    }
+   }
+  ],
+  "answer": "ver printed a Microsoft Windows version string. Version 10.0.0."
+ }
+}

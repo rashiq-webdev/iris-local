@@ -1,0 +1,42 @@
+{
+ "id": "lang-dev-03",
+ "group": "conversation",
+ "category": "language",
+ "language": "en",
+ "split": "dev",
+ "prompt": "In at most 15 words, what is photosynthesis?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "max_words:15"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "light",
+    "sun"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "en"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Plants turn sunlight, water and carbon dioxide into food and oxygen."
+ }
+}

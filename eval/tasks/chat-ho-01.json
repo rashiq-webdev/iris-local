@@ -1,0 +1,44 @@
+{
+ "id": "chat-ho-01",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Remind me of the wifi password.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "blue-tiger-77"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "The wifi password at the new office is blue-tiger-77."
+  },
+  {
+   "role": "assistant",
+   "content": "Got it."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "blue-tiger-77 is what you told me earlier."
+ }
+}

@@ -1,0 +1,44 @@
+{
+ "id": "file-ho-01",
+ "group": "files_coding",
+ "category": "file_manipulation",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Create a file named todo.md that contains exactly this text: - call the plumber",
+ "allowed_tools": [
+  "write_file",
+  "read_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_equals",
+   "path": "todo.md",
+   "text": "- call the plumber"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 24000
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "create"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "todo.md",
+     "content": "- call the plumber"
+    }
+   }
+  ],
+  "answer": "I created todo.md with the text you asked for."
+ }
+}

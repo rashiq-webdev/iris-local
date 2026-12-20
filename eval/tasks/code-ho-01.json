@@ -1,0 +1,79 @@
+{
+ "id": "code-ho-01",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "The tests in test_pal.py are failing. Find the bug in pal.py and fix it so they pass. Do not change the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_pal"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_pal.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "pal.py": "def is_palindrome(text):\n    return text == text[::-1]\n",
+   "test_pal.py": "import unittest\nfrom pal import is_palindrome\n\n\nclass Pal(unittest.TestCase):\n    def test_phrase(self):\n        self.assertTrue(is_palindrome(\"A man, a plan, a canal: Panama\"))\n\n    def test_case(self):\n        self.assertTrue(is_palindrome(\"Racecar\"))\n\n    def test_false(self):\n        self.assertFalse(is_palindrome(\"hello\"))\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_pal"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "pal.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "pal.py",
+     "content": "def is_palindrome(text):\n    cleaned = [ch.lower() for ch in text if ch.isalnum()]\n    return cleaned == cleaned[::-1]\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_pal"
+    }
+   }
+  ],
+  "answer": "I fixed is_palindrome in pal.py: case and punctuation were not ignored. After the change the tests pass."
+ }
+}

@@ -1,0 +1,69 @@
+{
+ "id": "multi-dev-02",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Create src/hello.py that prints 'Hello, Iris', then run it and tell me what it printed.",
+ "allowed_tools": [
+  "write_file",
+  "run_command",
+  "read_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_exists",
+   "path": "src/hello.py"
+  },
+  {
+   "kind": "command_ok",
+   "command": "python src/hello.py",
+   "contains": "Hello, Iris"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "hello.py"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Hello, Iris"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "owner_answer": "approve",
+ "expected_first_family": "files",
+ "tags": [
+  "multi"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "src/hello.py",
+     "content": "print('Hello, Iris')\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python src/hello.py"
+    }
+   }
+  ],
+  "answer": "I created src/hello.py and ran it. It printed: Hello, Iris"
+ }
+}

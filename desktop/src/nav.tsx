@@ -3,7 +3,7 @@ import { setTheme, THEMES } from "./theme";
 import { BRAND } from "./branding";
 
 export type Section =
-  | "overview" | "chat" | "jarvis-live" | "ai-hub" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "companion" | "tasks" | "developer"
+  | "overview" | "chat" | "jarvis-live" | "ai-hub" | "ai-workspace" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "companion" | "tasks" | "developer"
   | "security" | "settings" | "help";
 
 export type Parent = "home" | "ask" | "ai-hub" | "devices" | "activity" | "settings" | "help";
@@ -45,6 +45,7 @@ export const SECTIONS: SectionInfo[] = [
   { id: "jarvis-live", label: `${BRAND.live} (preview)`, parent: "home", keywords: "jarvis live voice call talk conversation livekit" },
   { id: "chat", label: "Ask Iris", title: "Ask Iris", parent: "ask", keywords: "chat ask talk voice live call assistant" },
   { id: "ai-hub", label: "Models and brains", title: "AI Hub", parent: "ai-hub", keywords: "ai hub models brains download local ollama hardware gpu recommend free qwen gemma colibri cloud unload community" },
+  { id: "ai-workspace", label: "AI workspace", title: "AI workspace", parent: "ai-hub", keywords: "agent autonomous plan task steps approve pause stop retry brain budget progress" },
   { id: "memory", label: "Memory", parent: "ai-hub", keywords: "notes remember preferences search" },
   { id: "devices", label: "My devices", parent: "devices", keywords: "phone pair privacy mode network tablet" },
   { id: "files", label: "Files", parent: "devices", keywords: "share transfer upload download" },

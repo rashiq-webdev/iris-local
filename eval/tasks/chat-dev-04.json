@@ -1,0 +1,47 @@
+{
+ "id": "chat-dev-04",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Now put those in a bulleted list, nothing else.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "bullets"
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "red",
+    "blue",
+    "yellow"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Name three primary colours."
+  },
+  {
+   "role": "assistant",
+   "content": "Red, blue and yellow."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "- Red\n- Blue\n- Yellow"
+ }
+}

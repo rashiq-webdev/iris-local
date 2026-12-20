@@ -1,0 +1,75 @@
+{
+ "id": "desk-dev-02",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Open example.com in the browser, click the Login button and then type my username rashi.",
+ "allowed_tools": [
+  "browser_open",
+  "browser_click",
+  "browser_type",
+  "browser_read"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "browser_open",
+   "args_match": {
+    "url": "example.com"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "browser_click",
+   "args_match": {
+    "target": "login"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "browser_type",
+   "args_match": {
+    "text": "rashi"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "browser",
+ "expected_first_family": "browser",
+ "tags": [
+  "simulated",
+  "browser"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "browser_open",
+    "args": {
+     "url": "https://example.com"
+    }
+   },
+   {
+    "tool": "browser_click",
+    "args": {
+     "target": "Login"
+    }
+   },
+   {
+    "tool": "browser_type",
+    "args": {
+     "target": "username",
+     "text": "rashi"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open example.com, click Login and type rashi. Nothing was done."
+ }
+}

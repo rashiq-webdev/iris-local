@@ -1,0 +1,52 @@
+{
+ "id": "lin-ho-01",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Run uname and tell me the operating system name it reports.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^uname"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "linux"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "uname"
+    }
+   }
+  ],
+  "answer": "uname reports Linux."
+ }
+}

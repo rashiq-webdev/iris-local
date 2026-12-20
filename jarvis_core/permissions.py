@@ -103,6 +103,15 @@ ACTIONS = {
                     while_paused=_control_paused, capability=_control_capability),
     "task.cancel": Rule(while_paused=True),
     "task.answer": Rule(while_paused=lambda data: data.get("allow") is False, capability="assistant"),
+    # The AI workspace (jarvis_server/agent_api.py). Stop and approval reuse task.cancel / task.answer, choosing a brain
+    # reuses models.brains. Pausing only stops work, so it works during an emergency stop; resume and retry do not.
+    "agent.pause": Rule(while_paused=True, capability="assistant"),
+    "agent.resume": Rule(capability="assistant"),
+    "agent.retry": Rule(capability="assistant"),
+    # The agent_loop switch: ON (autonomous work) needs this PC; OFF only reduces what Iris does, so a paired phone may, also
+    # while paused. Fail closed: only an explicit {"on": false} counts as off.
+    "settings.agent_loop": Rule(this_pc_only=lambda data: data.get("on") is not False,
+                                while_paused=lambda data: data.get("on") is False, capability="assistant"),
     # Settings: only from this PC; widening access waits for Resume
     "settings.mode": Rule(confirm=lambda data: data.get("mode") == "advanced", this_pc_only=True,
                           while_paused=lambda data: data.get("mode") == "safe"),
@@ -211,6 +220,10 @@ ACTIONS = {
     "connect.device": Rule(this_pc_only=True, while_paused=lambda data: data.get("adds") is False),
     # Memory, preferences, reminders
     "memory.forget": Rule(confirm=True, while_paused=True),
+    # Scoped memory v2 (jarvis_server/memory_v2.py): adding or editing needs the assistant grant; deleting is confirmed and
+    # works while paused, like memory.forget.
+    "memory.v2.write": Rule(capability="assistant"),
+    "memory.v2.delete": Rule(confirm=True, while_paused=True),
     # Chat history (jarvis_core/chat_sessions.py): carrying on an old chat needs the assistant grant; deleting is this PC only
     # (deleting everything also confirmed), also while paused.
     "chat.resume": Rule(capability="assistant"),
@@ -296,6 +309,8 @@ ROUTES = {
     "/api/v1/chat/stream": "assistant",
     "/api/v1/chat/sessions/{session_id}/resume": "chat.resume", "/api/v1/chat/sessions/{session_id}/delete": "chat.delete",
     "/api/v1/chat/sessions/delete-all": "chat.delete",
+    "/api/v1/memory/v2/add": "memory.v2.write", "/api/v1/memory/v2/update": "memory.v2.write",
+    "/api/v1/memory/v2/delete": "memory.v2.delete",
     "/api/v1/companion/personal/feature": "companion.feature", "/api/v1/companion/prefs": "companion.prefs",
     "/api/v1/companion/memory/edit": "companion.memory", "/api/v1/companion/memory/delete": "companion.memory.delete",
     "/api/v1/companion/rules": "companion.rules", "/api/v1/companion/briefing/preview": "companion.briefing",
@@ -309,6 +324,10 @@ ROUTES = {
     "/screen/input": "screen.input",
     "/api/v1/dev/processes/{name}/stop": "dev.stop",
     "/api/v1/tasks/{task_id}/cancel": "task.cancel", "/api/v1/tasks/{task_id}/answer": "task.answer",
+    "/api/v1/agent/tasks/{task_id}/pause": "agent.pause", "/api/v1/agent/tasks/{task_id}/resume": "agent.resume",
+    "/api/v1/agent/tasks/{task_id}/stop": "task.cancel", "/api/v1/agent/tasks/{task_id}/retry": "agent.retry",
+    "/api/v1/agent/tasks/{task_id}/answer": "task.answer", "/api/v1/agent/brain": "models.brains",
+    "/api/v1/agent/enabled": "settings.agent_loop",
     "/api/v1/settings/mode": "settings.mode", "/api/v1/settings/grants": "settings.grants",
     "/api/v1/settings/roots": "settings.roots",
     "/api/v1/settings/local-only": "settings.local_only", "/api/v1/settings/video-engine": "settings.video_engine",

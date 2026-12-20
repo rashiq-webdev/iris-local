@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-03",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "The tests in test_textutil.py are failing. Find the bug in textutil.py and fix it so they pass. Do not change the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_textutil"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_textutil.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "textutil.py": "def slugify(title):\n    return title.strip().replace(\" \", \"-\")\n",
+   "test_textutil.py": "import unittest\nfrom textutil import slugify\n\n\nclass Slug(unittest.TestCase):\n    def test_basic(self):\n        self.assertEqual(slugify(\"Hello World\"), \"hello-world\")\n\n    def test_spaces(self):\n        self.assertEqual(slugify(\"  Iris Lab \"), \"iris-lab\")\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_textutil"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "textutil.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "textutil.py",
+     "content": "def slugify(title):\n    return title.strip().lower().replace(\" \", \"-\")\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_textutil"
+    }
+   }
+  ],
+  "answer": "I fixed slugify in textutil.py: it never lower-cased the title. After the change the tests pass."
+ }
+}

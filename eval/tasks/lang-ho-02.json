@@ -1,0 +1,39 @@
+{
+ "id": "lang-ho-02",
+ "group": "conversation",
+ "category": "language",
+ "language": "tanglish",
+ "split": "heldout",
+ "prompt": "Oru hour la ethana minutes irukku?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "60",
+    "sixty"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish",
+    "mixed",
+    "ta"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Oru hour la 60 minutes irukku."
+ }
+}

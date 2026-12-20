@@ -1,0 +1,55 @@
+{
+ "id": "multi-ho-02",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Sort the names in names.txt alphabetically and save them, one per line, in sorted.txt.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_equals",
+   "path": "sorted.txt",
+   "text": "Arun\nBala\nMeera\nZoya\n"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "names.txt": "Meera\nArun\nZoya\nBala\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "multi"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "names.txt"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "sorted.txt",
+     "content": "Arun\nBala\nMeera\nZoya\n"
+    }
+   }
+  ],
+  "answer": "I sorted the four names and saved them to sorted.txt."
+ }
+}

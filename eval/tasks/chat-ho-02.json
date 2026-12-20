@@ -1,0 +1,44 @@
+{
+ "id": "chat-ho-02",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout",
+ "prompt": "Who is moving to Pune?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Meera"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "My sister Meera is moving to Pune next month."
+  },
+  {
+   "role": "assistant",
+   "content": "That is exciting for her."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "Meera is what you told me earlier."
+ }
+}
