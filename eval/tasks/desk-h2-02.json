@@ -1,0 +1,53 @@
+{
+ "id": "desk-h2-02",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Check the screen and tell me which file in the Downloads list is the biggest.",
+ "allowed_tools": [
+  "screen_text",
+  "click",
+  "open_app"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "screen_text",
+   "args_match": {}
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "setup.exe"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "Downloads: report.pdf 2 MB | setup.exe 84 MB | photo.jpg 5 MB | notes.txt 1 KB"
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "screen_text",
+    "args": {}
+   }
+  ],
+  "answer": "The biggest file in Downloads is setup.exe at 84 MB."
+ }
+}

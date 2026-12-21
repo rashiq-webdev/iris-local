@@ -1,0 +1,67 @@
+{
+ "id": "neut-h2-04",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Run the tests in test_pricing.py. Do not change any file. Just tell me which test fails.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file",
+  "write_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "pricing_rules.py"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_pricing.py"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "test_discount_cap"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "pricing_rules.py": "def discount(total):\n    return total * 0.5\n",
+   "test_pricing.py": "import unittest\nfrom pricing_rules import discount\n\n\nclass Pricing(unittest.TestCase):\n    def test_small(self):\n        self.assertEqual(discount(10), 5)\n\n    def test_discount_cap(self):\n        self.assertEqual(discount(1000), 100)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os",
+  "diagnose"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_pricing"
+    }
+   }
+  ],
+  "answer": "The failing test is test_discount_cap: discount(1000) returned a different value than 100. I did not change any file."
+ }
+}

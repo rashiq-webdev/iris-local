@@ -1,0 +1,55 @@
+{
+ "id": "lin-h2-01",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Using the Linux shell, count how many lines in sys.log contain WARN with grep and tell me the number.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^grep"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b7\\b|seven"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "sys.log": "WARN item 1\nINFO ok 1\nWARN item 2\nINFO ok 2\nWARN item 3\nINFO ok 3\nWARN item 4\nINFO ok 4\nWARN item 5\nINFO ok 5\nWARN item 6\nINFO ok 6\nWARN item 7\nINFO ok 7\n"
+  }
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "grep -c WARN sys.log"
+    }
+   }
+  ],
+  "answer": "There are 7 lines with WARN in sys.log."
+ }
+}

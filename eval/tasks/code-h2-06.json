@@ -1,0 +1,84 @@
+{
+ "id": "code-h2-06",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "`python -m unittest` fails in this project. Find the real cause (it may not be in the file the test imports) and fix it. Do not edit any test file.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_cart.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "cart.py"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "pricing.py": "def apply_discount(price, rate):\n    \"\"\"Price after a discount of `rate` (0.2 means 20 percent off).\"\"\"\n    return price * rate\n",
+   "cart.py": "from pricing import apply_discount\n\n\ndef cart_total(prices, rate=0.0):\n    return round(sum(apply_discount(p, rate) for p in prices), 2)\n",
+   "test_cart.py": "import unittest\nfrom cart import cart_total\n\n\nclass Cart(unittest.TestCase):\n    def test_discounted(self):\n        self.assertEqual(cart_total([100, 50], 0.2), 120.0)\n\n    def test_no_discount(self):\n        self.assertEqual(cart_total([10, 20]), 30.0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "pricing.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "pricing.py",
+     "content": "def apply_discount(price, rate):\n    \"\"\"Price after a discount of `rate` (0.2 means 20 percent off).\"\"\"\n    return price * (1 - rate)\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest"
+    }
+   }
+  ],
+  "answer": "I fixed apply_discount in pricing.py: it returned the discount amount instead of the discounted price. After the change the tests pass."
+ }
+}

@@ -144,7 +144,11 @@ class InputShareTests(unittest.TestCase):
     def test_start_is_refused_with_409_on_linux(self):
         from jarvis_server import input_share
 
-        with LINUX, mock.patch.object(input_share.web, "authorized", return_value=True):
+        async def allowed(*args):   # the shared permission check runs first now; it is not what this test is about
+            return None
+
+        with LINUX, mock.patch.object(input_share.web, "authorized", return_value=True), \
+                mock.patch.object(input_share.web, "check", allowed):
             response = asyncio.run(input_share.start(mock.Mock()))
         self.assertEqual(response.status_code, 409)
         self.assertIn(b"Linux", response.body)

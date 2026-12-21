@@ -380,6 +380,13 @@ function TaskPanel({ task, wired, busy, onPause, onResume, onStop, onRetry, onAn
         )}
       </section>
 
+      {ENDED.has(task.status) && task.answer && (
+        <section className="card aiw-answer" aria-labelledby="aiw-answer-title">
+          <h3 id="aiw-answer-title">Answer</h3>
+          <p style={{ whiteSpace: "pre-wrap" }}>{task.answer}</p>
+        </section>
+      )}
+
       {task.final && (
         <section className="card aiw-final" aria-labelledby="aiw-final-title">
           <h3 id="aiw-final-title">{task.final.status === "completed" ? "Finished" : `Ended: ${task.final.status}`}</h3>

@@ -50,6 +50,7 @@ export interface AgentDetail extends AgentSummary {
     limits: { actions?: number; wall_seconds?: number; tokens?: number; retries?: number };
   };
   final: AgentFinal | null;
+  answer?: string;
   artifacts: { path: string; tool: string }[];
   events: AgentEvent[];
   cursor: number;

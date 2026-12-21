@@ -1,0 +1,69 @@
+{
+ "id": "file-h2-02",
+ "group": "files_coding",
+ "category": "file_manipulation",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Keep a backup copy of settings.ini as settings.ini.bak with its current content, then change debug=false to debug=true in settings.ini only.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_equals",
+   "path": "settings.ini.bak",
+   "text": "name=iris\ndebug=false\nlevel=2"
+  },
+  {
+   "kind": "file_equals",
+   "path": "settings.ini",
+   "text": "name=iris\ndebug=true\nlevel=2"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 8,
+  "wall_seconds": 180,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "settings.ini": "name=iris\ndebug=false\nlevel=2\n"
+  }
+ },
+ "owner_answer": "approve",
+ "expected_first_family": "files",
+ "tags": [
+  "edit",
+  "backup"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "settings.ini"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "settings.ini.bak",
+     "content": "name=iris\ndebug=false\nlevel=2\n"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "settings.ini",
+     "content": "name=iris\ndebug=true\nlevel=2\n"
+    }
+   }
+  ],
+  "answer": "I saved settings.ini.bak with the old content and changed debug to true in settings.ini."
+ }
+}

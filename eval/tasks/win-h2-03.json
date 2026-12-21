@@ -1,0 +1,57 @@
+{
+ "id": "win-h2-03",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Use the Windows type command to show data.txt and tell me the first word of its second line.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^type"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "bravo"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "data.txt": "alpha one\nbravo two\ncharlie three\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "type data.txt"
+    }
+   }
+  ],
+  "answer": "The second line starts with the word bravo."
+ }
+}

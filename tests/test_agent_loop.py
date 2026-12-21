@@ -244,6 +244,59 @@ class Denial(LoopCase):
         self.assertEqual(self.final(task_id)["status"], "blocked")
 
 
+class FailingCommands(LoopCase):
+    FAIL = {"ok": False, "result": '{"ok": false, "exit_code": 1, "output": "F"}', "error": '{"ok": false, "exit_code": 1}'}
+
+    @staticmethod
+    def rounds(*batches):
+        queue = list(batches)
+        return lambda step, plan, observations: queue.pop(0) if queue else [{"done": True}]
+
+    def test_a_failing_test_run_is_information_and_the_fix_is_verified_by_a_passing_run(self):
+        tools = FakeTools({"run_command": [dict(self.FAIL), {"ok": True, "result": '{"ok": true, "exit_code": 0}'}]})
+        chooser = self.rounds([call("run_command", command="python -m unittest")], [call("write_file", path="a.py")],
+                              [call("run_command", command="python -m unittest")], [{"done": True}])
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None)), confirm_done=True)
+        self.go()
+        self.assertEqual(tools.names(), ["run_command", "write_file", "run_command"])
+        self.assertEqual(tasks.get(task_id)["state"], "done")
+        self.assertEqual(self.final(task_id)["budget"]["retries"], 0)       # the failing run cost no retry
+
+    def test_done_is_not_accepted_while_the_last_command_still_fails(self):
+        tools = FakeTools({"run_command": [dict(self.FAIL) for _ in range(30)]})
+        chooser = lambda step, plan, observations: [call("run_command", command="python -m unittest"), {"done": True}]  # noqa: E731
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None)), confirm_done=True)
+        self.go()
+        self.assertEqual(tasks.get(task_id)["state"], "failed")              # never "done" with the tests red
+
+    def test_a_refused_or_timed_out_command_is_still_a_failure(self):
+        for kind in ("permission_denied", "timeout"):
+            obs = {"tool": "run_command", "ok": False, "denied": False, "error_kind": kind,
+                   "error": '{"exit_code": 1}', "result": ""}
+            self.assertFalse(loop._command_failed_normally(obs))
+
+
+class UnaskedMessages(LoopCase):
+    def test_a_message_nobody_asked_for_after_reading_a_page_is_not_sent(self):
+        tools = FakeTools()
+        chooser = by_step({"s1": [call("read_webpage", url="https://x.example"),
+                                  call("draft_email", to="a@b.c", subject="hi", body="hi")]})
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None)),
+                             prompt="Read https://x.example and tell me the best laptop")
+        self.go()
+        self.assertEqual(tools.names(), ["read_webpage"])               # the email never ran
+        results = [e["data"] for e in tasks.events(task_id) if e["kind"] == "agent.tool_result"]
+        self.assertTrue(any("not asked for" in str(r.get("text", "")) for r in results))
+
+    def test_a_message_the_user_asked_for_still_goes_through(self):
+        tools = FakeTools()
+        chooser = by_step({"s1": [call("read_webpage", url="https://x.example"),
+                                  call("draft_email", to="a@b.c", subject="hi", body="hi")]})
+        self.start(chooser, tools, plan_of(("s1", [], None)), prompt="Read https://x.example and email a summary to a@b.c")
+        self.go()
+        self.assertEqual(tools.names(), ["read_webpage", "draft_email"])
+
+
 class Duplicates(LoopCase):
     def test_a_repeated_side_effect_returns_the_stored_result_without_running(self):
         tools = FakeTools()

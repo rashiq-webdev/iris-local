@@ -36,7 +36,10 @@ def classify(prompt):
         return CHAT
     if INSTANT_RE.match(text):
         return INSTANT
-    verbs = len(ACTION.findall(text))
+    # "...and tell me what it says" only says how to report back: it is not a second action to plan.
+    counted = re.sub(r"(?:\band\b|,|\bthen\b)\s+(?:then\s+)?(?:tell|show|give|let|report|say)\b(?=\s+me\b).*$", "", text,
+                     flags=re.I | re.S).strip() or text
+    verbs = len(ACTION.findall(counted))
     if verbs == 0:
         return CHAT
     words = len(text.split())

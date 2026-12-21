@@ -1,0 +1,54 @@
+{
+ "id": "chat-h2-02",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Okay, so what budget should I plan with?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "6500",
+    "6,500"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I'm planning a weekend trip. My budget is 5000 rupees."
+  },
+  {
+   "role": "assistant",
+   "content": "Got it, 5000 rupees for the weekend. Want ideas for places nearby?"
+  },
+  {
+   "role": "user",
+   "content": "Maybe later. Sorry, I mixed that up: the budget is actually 6500 rupees, my brother is chipping in."
+  },
+  {
+   "role": "assistant",
+   "content": "No problem, I have updated that in my head."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "correction"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "Plan with 6500 rupees, the corrected figure you gave me."
+ }
+}

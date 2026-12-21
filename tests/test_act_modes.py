@@ -267,6 +267,7 @@ class PatternPlanTests(unittest.TestCase):
         self.assertTrue(act_modes.verified_value(element, "ab"))
 
 
+@unittest.skipUnless(sys.platform == "win32", "needs Windows UI Automation (pywinauto)")
 class BackgroundToolTests(Isolated):
     """screen_act / click_element / type_text in Background mode never focus a window or move the pointer."""
 

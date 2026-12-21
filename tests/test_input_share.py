@@ -18,6 +18,7 @@ class InputSharingTests(unittest.IsolatedAsyncioTestCase):
         self.enterContext(patch.object(device_commands, "_inputs", {}))
         self.enterContext(patch.object(device_commands, "_queues", {}))
         self.enterContext(patch.object(input_share, "_active", None))
+        self.enterContext(patch.object(input_share, "_supported", return_value=True))  # the Linux "not yet" answer is tested apart
         self.paused = self.enterContext(patch.object(state, "paused", return_value=False))
         self.settings = self.enterContext(patch.object(state, "load_settings", return_value={"mode": "normal"}))
         self.audit = self.enterContext(patch.object(state, "audit"))

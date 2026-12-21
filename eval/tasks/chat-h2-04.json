@@ -1,0 +1,51 @@
+{
+ "id": "chat-h2-04",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "tanglish",
+ "split": "heldout2",
+ "prompt": "Train eppo nu thirumba sollunga.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "6:15",
+    "6.15",
+    "6 15"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Naalaikku Madurai ku train book pannitten, kaalaila 6:15 ku kelambum."
+  },
+  {
+   "role": "assistant",
+   "content": "Nalla, safe journey! Station ku munnaadiye poitu irunga."
+  },
+  {
+   "role": "user",
+   "content": "Seri, romba nandri."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "language"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "Madurai train kaalaila 6:15 ku kelambum nu sonneenga."
+ }
+}

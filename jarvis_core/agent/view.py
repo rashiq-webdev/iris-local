@@ -150,6 +150,8 @@ def detail(task, events, wired=True):
                    "limits": {k: limits.get(k) for k in ("actions", "wall_seconds", "tokens", "retries")}},
         "final": clean({k: final.get(k) for k in ("status", "completed", "unresolved", "reason", "contradiction")})
         if isinstance(final, dict) else None,
+        # The reply the assistant composed from what the tools actually returned (wiring.after); text only.
+        "answer": str((task.get("checkpoint") or {}).get("answer") or "")[:4000],
         "artifacts": artifacts(task),
         "events": events_view(events),
         "cursor": events[-1]["id"] if events else 0,

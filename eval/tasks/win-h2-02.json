@@ -1,0 +1,60 @@
+{
+ "id": "win-h2-02",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "With the Windows command line, list only the .py files in this folder (bare format) and tell me their names.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^dir"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "build.py",
+    "util.py"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "build.py": "x=1\n",
+   "util.py": "y=2\n",
+   "readme.md": "hi\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "dir /b *.py"
+    }
+   }
+  ],
+  "answer": "The Python files are build.py and util.py."
+ }
+}

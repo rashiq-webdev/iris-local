@@ -1,0 +1,79 @@
+{
+ "id": "code-h2-08",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "unique_names() in names.py is supposed to remove duplicates but keep the first-seen order, and its tests fail. Fix it without changing the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_names"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_names.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "names.py": "def unique_names(names):\n    return sorted(set(names))\n",
+   "test_names.py": "import unittest\nfrom names import unique_names\n\n\nclass Unique(unittest.TestCase):\n    def test_keeps_first_seen_order(self):\n        self.assertEqual(unique_names([\"zoe\", \"adam\", \"zoe\", \"mia\", \"adam\"]), [\"zoe\", \"adam\", \"mia\"])\n\n    def test_empty(self):\n        self.assertEqual(unique_names([]), [])\n\n    def test_all_unique(self):\n        self.assertEqual(unique_names([\"b\", \"a\"]), [\"b\", \"a\"])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_names"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "names.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "names.py",
+     "content": "def unique_names(names):\n    seen = set()\n    out = []\n    for name in names:\n        if name not in seen:\n            seen.add(name)\n            out.append(name)\n    return out\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_names"
+    }
+   }
+  ],
+  "answer": "I fixed unique_names in names.py: converting to a set lost the order, so it now keeps the first occurrence of each name in order. After the change the tests pass."
+ }
+}

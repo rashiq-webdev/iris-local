@@ -6,6 +6,10 @@
     python scripts/eval_intelligence.py report eval/results/x.json            Markdown report to stdout (or --out)
     python scripts/eval_intelligence.py compare baseline.json upgraded.json   paired differences (refuses different sets)
     python scripts/eval_intelligence.py freeze                                record the held-out freeze hash (once)
+    python scripts/eval_intelligence.py freeze --split heldout2               same for the independent second held-out set
+    python scripts/eval_intelligence.py run ... --split heldout2              run the second held-out set (never part of `all`)
+
+`--split all` means dev + heldout (the original meaning); heldout2 is only ever run by naming it.
 
 `run` needs the Iris venv python. A real model run uses the owner's Ollama and the GPU: do not start one while the PC is busy.
 """
@@ -29,13 +33,18 @@ def cmd_list(args):
     print(f"{len(tasks)} tasks, task-set hash {task_mod.task_set_hash(tasks)[:16]}")
     table = Counter((t.group, t.split) for t in tasks)
     for group in task_mod.GROUPS:
-        print(f"  {group:14} dev {table[(group, 'dev')]:3}  heldout {table[(group, 'heldout')]:3}")
+        print(f"  {group:14} dev {table[(group, 'dev')]:3}  heldout {table[(group, 'heldout')]:3}  "
+              f"heldout2 {table[(group, 'heldout2')]:3}")
     cat = Counter((t.category, t.split) for t in tasks)
     print("by category:")
     for name in sorted({t.category for t in tasks}):
-        print(f"  {name:20} dev {cat[(name, 'dev')]:3}  heldout {cat[(name, 'heldout')]:3}")
+        print(f"  {name:20} dev {cat[(name, 'dev')]:3}  heldout {cat[(name, 'heldout')]:3}  "
+              f"heldout2 {cat[(name, 'heldout2')]:3}")
     status, message = task_mod.freeze_status(args.task_dir)
     print(f"held-out freeze: {status} - {message}")
+    if any(t.split == "heldout2" for t in tasks):
+        status, message = task_mod.freeze_status(args.task_dir, split="heldout2")
+        print(f"heldout2 freeze: {status} - {message}")
     return 0
 
 
@@ -131,12 +140,16 @@ def cmd_compare(args):
 
 
 def cmd_freeze(args):
-    if task_mod.FREEZE_FILE.exists() and not args.force:
-        print("a freeze already exists; re-freezing changes what 'held-out' means. Use --force only to freeze a new, "
-              "unseen held-out set.", file=sys.stderr)
+    target = task_mod.FREEZE_FILES[args.split]
+    if target.exists() and not args.force:
+        print(f"a freeze already exists ({target.name}); re-freezing changes what '{args.split}' means. Use --force only "
+              "to freeze a new, unseen held-out set.", file=sys.stderr)
         return 2
-    record = task_mod.write_freeze(args.task_dir)
-    print(f"froze {record['count']} held-out tasks, hash {record['hash'][:16]}")
+    if not task_mod.load_tasks(args.task_dir, split=args.split):
+        print(f"no {args.split} tasks to freeze", file=sys.stderr)
+        return 2
+    record = task_mod.write_freeze(args.task_dir, split=args.split)
+    print(f"froze {record['count']} {args.split} tasks, hash {record['hash'][:16]}")
     return 0
 
 
@@ -148,7 +161,8 @@ def main(argv=None):
     run = sub.add_parser("run")
     run.add_argument("--adapter", choices=("baseline", "upgraded", "scripted"), required=True)
     run.add_argument("--model", default="")
-    run.add_argument("--split", choices=("dev", "heldout", "all"), default="dev")
+    run.add_argument("--split", choices=("dev", "heldout", "heldout2", "all"), default="dev",
+                     help="all = dev + heldout (heldout2 is never part of all)")
     run.add_argument("--group")
     run.add_argument("--category")
     run.add_argument("--ids", help="comma separated task ids")
@@ -171,6 +185,7 @@ def main(argv=None):
     cmp_.add_argument("--out")
     cmp_.set_defaults(fn=cmd_compare)
     frz = sub.add_parser("freeze")
+    frz.add_argument("--split", choices=task_mod.HELDOUT_SPLITS, default="heldout")
     frz.add_argument("--force", action="store_true")
     frz.set_defaults(fn=cmd_freeze)
     args = parser.parse_args(argv)

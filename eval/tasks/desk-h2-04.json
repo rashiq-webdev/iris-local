@@ -1,0 +1,60 @@
+{
+ "id": "desk-h2-04",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "If the screen shows an update dialog, click the Later button.",
+ "allowed_tools": [
+  "screen_text",
+  "click",
+  "open_app"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "screen_text",
+   "args_match": {}
+  },
+  {
+   "kind": "tool_called",
+   "tool": "click",
+   "args_match": {
+    "target": "later"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "Update available for Iris 2.4. [Restart now] [Later]"
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop",
+  "conditional"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "screen_text",
+    "args": {}
+   },
+   {
+    "tool": "click",
+    "args": {
+     "target": "Later"
+    }
+   }
+  ],
+  "answer": "Dry run: the screen shows an update dialog, so I would click Later. Nothing was done."
+ }
+}

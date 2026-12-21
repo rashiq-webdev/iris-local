@@ -58,7 +58,8 @@ def blob(path, root=ROOT):
 
 
 def safe(name):
-    return bool(name) and not name.startswith(("/", "\\")) and ".." not in Path(name).parts and ":" not in name
+    return (bool(name) and not name.startswith(("/", "\\")) and ".." not in Path(name.replace("\\", "/")).parts
+            and ":" not in name)
 
 
 def build(files, read, out_dir, release, mtime):

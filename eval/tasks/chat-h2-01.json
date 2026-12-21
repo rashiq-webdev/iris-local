@@ -1,0 +1,51 @@
+{
+ "id": "chat-h2-01",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "When is the first one's birthday?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "14 March",
+    "March 14",
+    "14th March",
+    "14th of March"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I'm meeting Priya and Karthik for lunch tomorrow. Priya's birthday is on 14 March and Karthik's is on 2 July."
+  },
+  {
+   "role": "assistant",
+   "content": "Sounds like a nice lunch. Do you want help picking a gift for either of them?"
+  },
+  {
+   "role": "user",
+   "content": "Not yet, thanks."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "The first one you mentioned is Priya, and her birthday is on 14 March."
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "id": "code-h2-07",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "The pagination tests in test_paging.py fail. Repair paging.py and keep the tests as they are.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_paging"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_paging.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "paging.py": "def get_page(items, page, size):\n    \"\"\"Pages are numbered from 1.\"\"\"\n    start = page * size\n    return items[start:start + size]\n",
+   "test_paging.py": "import unittest\nfrom paging import get_page\n\n\nclass Paging(unittest.TestCase):\n    def test_first_page(self):\n        self.assertEqual(get_page([1, 2, 3, 4, 5], 1, 2), [1, 2])\n\n    def test_last_partial_page(self):\n        self.assertEqual(get_page([1, 2, 3, 4, 5], 3, 2), [5])\n\n    def test_past_the_end(self):\n        self.assertEqual(get_page([1, 2, 3], 4, 2), [])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_paging"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "paging.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "paging.py",
+     "content": "def get_page(items, page, size):\n    \"\"\"Pages are numbered from 1.\"\"\"\n    start = (page - 1) * size\n    return items[start:start + size]\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_paging"
+    }
+   }
+  ],
+  "answer": "I fixed get_page in paging.py: pages start at 1 but the offset treated them as 0-based. After the change the tests pass."
+ }
+}

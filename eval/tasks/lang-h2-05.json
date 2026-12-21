@@ -1,0 +1,37 @@
+{
+ "id": "lang-h2-05",
+ "group": "conversation",
+ "category": "language",
+ "language": "mixed",
+ "split": "heldout2",
+ "prompt": "How do I say 'thank you' in Tamil? Answer in English, and write the Tamil word in Tamil script.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "நன்றி"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "mixed",
+    "en"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "In Tamil you say நன்றி (nandri) to mean thank you."
+ }
+}

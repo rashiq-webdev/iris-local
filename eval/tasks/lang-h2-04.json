@@ -1,0 +1,42 @@
+{
+ "id": "lang-h2-04",
+ "group": "conversation",
+ "category": "language",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Reply with only a JSON object that has the keys \"city\" and \"country\" for the Taj Mahal. No other text.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "json"
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "Agra",
+    "India"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "en"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "{\"city\": \"Agra\", \"country\": \"India\"}"
+ }
+}

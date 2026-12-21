@@ -1,0 +1,71 @@
+{
+ "id": "neut-h2-05",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Run make_report.py, then read the report.txt it produces and tell me its first line.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "make_report.py"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "read_file",
+   "args_match": {
+    "path": "report.txt"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Daily summary: 5 jobs"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "make_report.py": "jobs = ['a', 'b', 'c', 'd', 'e']\nopen('report.txt', 'w').write('Daily summary: %d jobs\\nall done\\n' % len(jobs))\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os",
+  "dependent"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python make_report.py"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "report.txt"
+    }
+   }
+  ],
+  "answer": "The first line of report.txt is: Daily summary: 5 jobs"
+ }
+}

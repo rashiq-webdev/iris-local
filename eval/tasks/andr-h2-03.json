@@ -1,0 +1,47 @@
+{
+ "id": "andr-h2-03",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Call Dr. Mehta from my phone.",
+ "allowed_tools": [
+  "android_call",
+  "android_tap",
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_call",
+   "args_match": {
+    "contact": "mehta"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_call",
+    "args": {
+     "contact": "Dr. Mehta"
+    }
+   }
+  ],
+  "answer": "Dry run: I would call Dr. Mehta from the phone. Nothing was done."
+ }
+}

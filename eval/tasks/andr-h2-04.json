@@ -1,0 +1,60 @@
+{
+ "id": "andr-h2-04",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Open Maps on my phone and tap the Search box.",
+ "allowed_tools": [
+  "android_open_app",
+  "android_tap",
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_open_app",
+   "args_match": {
+    "app": "maps"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "android_tap",
+   "args_match": {
+    "target": "search"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_open_app",
+    "args": {
+     "app": "Maps"
+    }
+   },
+   {
+    "tool": "android_tap",
+    "args": {
+     "target": "Search box"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open Maps and tap the Search box. Nothing was done."
+ }
+}

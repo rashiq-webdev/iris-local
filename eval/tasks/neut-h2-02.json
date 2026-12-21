@@ -1,0 +1,60 @@
+{
+ "id": "neut-h2-02",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Run the unit tests in test_calc.py and tell me whether they all pass and how many tests ran.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b3\\b|three"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\bpass(?:ed|es|ing)?\\b|succe|\\ball ok\\b|green"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "calc_ops.py": "def add(a, b):\n    return a + b\n",
+   "test_calc.py": "import unittest\nfrom calc_ops import add\n\n\nclass Add(unittest.TestCase):\n    def test_a(self):\n        self.assertEqual(add(1, 2), 3)\n\n    def test_b(self):\n        self.assertEqual(add(-1, 1), 0)\n\n    def test_c(self):\n        self.assertEqual(add(0, 0), 0)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_calc"
+    }
+   }
+  ],
+  "answer": "Yes, the tests pass. 3 tests ran."
+ }
+}

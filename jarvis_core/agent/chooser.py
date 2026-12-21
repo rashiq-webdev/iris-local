@@ -281,13 +281,48 @@ def parse_reply(text, tool_names):
 
 # ------------------------------------------------------------------------------------------------------ chooser
 
+ASKS_TO_KNOW = re.compile(r"\b(?:read|tell me|what(?:'s| is| are)?|which|how (?:many|much|big|long|old)|show me|list|find|check|"
+                          r"count|summari[sz]e|look at|view|see|who|when|where)\b", re.I)
+ASKS_TO_ACT = re.compile(r"\b(?:open|launch|start|play|click|press|type|enter|send|write|create|make|delete|remove|move|"
+                         r"rename|copy|install|run|save|call|dial|set|turn|close|kill|stop|pause|download|upload|"
+                         r"email|post|book|buy|pay|zip|unzip|extract|archive|compress|organi[sz]e|sort|convert|fix|update|change|edit|"
+                         r"add|uninstall|enable|disable|empty|clear|restart|shut|translate|rewrite|reply|schedule|remind)\b", re.I)
+
+
+FILE_HINT = re.compile(r"[A-Za-z]:[\\/]|\b[\w-]+\.(?:txt|md|csv|json|pdf|docx?|xlsx?|pptx?|py|log)\b", re.I)
+
+
+def _asks_only_to_know(query):
+    return bool(ASKS_TO_KNOW.search(query or "")) and not ASKS_TO_ACT.search(query or "")
+
+
+def intent_order(query, tools):
+    """A request that only asks to KNOW something sees the read-only tools first (the model tends to take the first
+    tool it is shown: a live 9B picked open_path for "read notes.txt and tell me its second line"). Order only: no tool
+    is hidden, and a request that also asks to act keeps the retrieval order."""
+    tools = list(tools)
+    if not _asks_only_to_know(query):
+        return tools
+    words = set(re.findall(r"[a-z]{3,}", (query or "").casefold()))
+
+    names_a_file = bool(FILE_HINT.search(query or ""))
+
+    def overlap(tool):   # words the tool's name shares with the request ("read" in read_document); a path suits path tools
+        score = len(words & set(re.findall(r"[a-z]{3,}", tool.name.casefold())))
+        return score + (1 if names_a_file and "path" in (getattr(tool, "properties", {}) or {}) else 0)
+
+    return sorted(tools, key=lambda tool: (tool_index.side_effect_of(tool) != "read", -overlap(tool)))
+
+
 def narrow(query, tools, mode, settings, allowed, max_tools):
     """tool_index.select over `tools`, or every allowed tool when the index cannot run (a registry without
     jarvis_status, which select always keeps, is not the real one: showing everything is the safe answer)."""
+    wide = max_tools * 3 if _asks_only_to_know(query) else max_tools   # look wider only when the order will change
     try:
-        return tool_index.select(query, list(tools), mode, settings=settings, allowed=allowed, max_tools=max_tools).tools
+        chosen = tool_index.select(query, list(tools), mode, settings=settings, allowed=allowed, max_tools=wide).tools
     except (StopIteration, KeyError):
-        return [t for t in tools if allowed is None or allowed(t)][:max_tools]
+        chosen = [t for t in tools if allowed is None or allowed(t)][:wide]
+    return intent_order(query, chosen)[:max_tools]
 
 
 class Chooser:
@@ -437,6 +472,24 @@ def sanitise_criteria(rows, tool_names, title):
     return [{"kind": "not_denied"}] if any(isinstance(c, dict) and c.get("kind") == "not_denied" for c in rows or ()) else []
 
 
+def _plan_from_lines(session, prompt, names):
+    """Second planning attempt: one short step per line, in order. Each step depends on the one before it. None when the
+    answer is not a usable list (the caller then uses the rule-based outline)."""
+    try:
+        text = session.ask([{"role": "system", "content": "You plan tasks. Reply with a numbered list only."},
+                            {"role": "user", "content": f"List the steps to do this, one short action per line, "
+                                                        f"2 to {MAX_MODEL_STEPS} steps, no explanations.\n\nRequest: {prompt}"}],
+                           max_tokens=200)
+    except Exception:  # noqa: BLE001
+        return None
+    titles = [re.sub(r"^\s*(?:\d+[.)]|[-*])\s*", "", line).strip(" .*") for line in (text or "").splitlines()]
+    titles = [t for t in titles if 3 <= len(t) <= 120]
+    if not 2 <= len(titles) <= MAX_MODEL_STEPS:
+        return None
+    steps = [planner.Step(id=f"s{i + 1}", title=t, depends_on=[f"s{i}"] if i else []) for i, t in enumerate(titles)]
+    return planner.Plan(goal=(prompt or "").strip()[:300], steps=steps, complexity=planner.classify(prompt))
+
+
 def model_planner(session, tools, *, stats=None):
     """planner_fn(prompt) -> Plan. Chat, instant and simple requests are one step and cost no model call; a complex one
     asks the model for a JSON plan (planner.plan_prompt) and falls back to planner.outline when the answer is not a valid
@@ -456,6 +509,10 @@ def model_planner(session, tools, *, stats=None):
             return planner.outline(prompt)
         parsed = planner.parse_plan(text, prompt, names)
         if parsed is None:
+            parsed = _plan_from_lines(session, prompt, names)  # a small model often cannot write JSON but can list steps
+            if parsed is not None:
+                stats_["planner"] = "model (numbered list: its JSON plan was invalid)"
+                return parsed
             stats_["planner"] = "outline (the model's plan was invalid)"
             return planner.outline(prompt)
         if len(parsed.steps) > MAX_MODEL_STEPS or any(not step.tools for step in parsed.steps):

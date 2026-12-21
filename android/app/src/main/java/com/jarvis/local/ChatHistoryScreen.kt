@@ -30,7 +30,7 @@ private sealed interface HistoryState {
     data object Loading : HistoryState
     data class Failed(val reason: String) : HistoryState
     data class List(val rows: kotlin.collections.List<ChatRow>) : HistoryState
-    data class Chat(val title: String, val lines: kotlin.collections.List<ChatLine>) : HistoryState
+    data class Chat(val id: String, val title: String, val lines: kotlin.collections.List<ChatLine>) : HistoryState
 }
 
 /**
@@ -42,6 +42,7 @@ private sealed interface HistoryState {
 internal fun ChatHistoryScreen(
     onBack: () -> Unit,
     load: (path: String, done: (JSONObject?) -> Unit) -> Unit,
+    onContinue: (id: String, title: String, lines: kotlin.collections.List<Pair<String, String>>) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier,
 ) {
     var state by remember { mutableStateOf<HistoryState>(HistoryState.Loading) }
@@ -70,7 +71,7 @@ internal fun ChatHistoryScreen(
                 val lines = (0 until (arr?.length() ?: 0)).mapNotNull { arr?.optJSONObject(it) }
                     .filter { it.optString("text").isNotBlank() }
                     .map { ChatLine(it.optString("from"), it.optString("text")) }
-                HistoryState.Chat(row.title, lines)
+                HistoryState.Chat(row.id, row.title, lines)
             }
         }
     }
@@ -92,7 +93,7 @@ internal fun ChatHistoryScreen(
                     SecondaryButton("Try again", { attempt++ })
                 }
                 is HistoryState.List -> {
-                    Text("Chats you had with Iris from this phone, kept on your PC. Tap one to read it.", style = JType.BodySm, color = JColors.TextMuted)
+                    Text("Chats you had with Iris from this phone, kept on your PC. Tap one to read it or carry on with it.", style = JType.BodySm, color = JColors.TextMuted)
                     if (s.rows.isEmpty()) Text("No chats yet. They appear here after you ask Iris something.", style = JType.BodyMd, color = JColors.TextMuted)
                     s.rows.forEach { row ->
                         JCard(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { openChat(row) }) {
@@ -103,6 +104,7 @@ internal fun ChatHistoryScreen(
                     }
                 }
                 is HistoryState.Chat -> {
+                    PrimaryButton("Continue this chat", { onContinue(s.id, s.title, s.lines.map { it.from to it.text }) }, enabled = s.lines.isNotEmpty())
                     if (s.lines.isEmpty()) Text("This chat has no messages.", style = JType.BodyMd, color = JColors.TextMuted)
                     s.lines.forEach { line ->
                         val who = when (line.from) { "you" -> "You"; "jarvis" -> Branding.ASSISTANT; else -> "Note" }

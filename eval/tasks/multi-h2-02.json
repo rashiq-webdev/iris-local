@@ -1,0 +1,71 @@
+{
+ "id": "multi-h2-02",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "index.txt says which notes file is current. Read that file, find the wifi password in it and save it to wifi_note.txt as: Password: <password>",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "wifi_note.txt",
+   "text": "Password: lime-42"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "read_file",
+   "args_match": {
+    "path": "b2"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "index.txt": "current: notes/b2.txt\nold: notes/a1.txt\n",
+   "notes/a1.txt": "wifi password: plum-17 (rotated, no longer valid)\n",
+   "notes/b2.txt": "router moved to the hall\nwifi password: lime-42\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "multi",
+  "dependent"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "index.txt"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "notes/b2.txt"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "wifi_note.txt",
+     "content": "Password: lime-42"
+    }
+   }
+  ],
+  "answer": "index.txt points to notes/b2.txt; I saved its password to wifi_note.txt."
+ }
+}

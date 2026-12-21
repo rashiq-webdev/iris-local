@@ -1,0 +1,53 @@
+{
+ "id": "chat-h2-05",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Now give me just the second tip, in one short sentence.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "one_line"
+  },
+  {
+   "kind": "answer_format",
+   "format": "max_words:25"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "practise",
+    "practice"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Give me three tips for a job interview."
+  },
+  {
+   "role": "assistant",
+   "content": "- Research the company beforehand\n- Practise your answers out loud\n- Arrive ten minutes early"
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Practise your answers out loud before the interview."
+ }
+}

@@ -738,9 +738,9 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     } else Column(modifier.fillMaxSize().background(JColors.Ground)) {
         IrisHeader(onBack = onBack)
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Text("PC live screen", style = JType.HeadlineXl, color = JColors.Text, modifier = Modifier.semantics { heading() })
-            Text(stream.ended ?: note ?: stream.info, style = JType.BodyMd, color = JColors.TextMuted)
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 2.dp)) {
+            Text("PC live screen", style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
+            Text(stream.ended ?: note ?: stream.info, style = JType.BodySm, color = JColors.TextMuted)
             netText?.let { Text(it, style = JType.BodySm, color = JColors.TextMuted) }
         }
         uacCard(false)

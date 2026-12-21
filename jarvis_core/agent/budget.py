@@ -17,8 +17,8 @@ class Budget:
 TABLE = {
     "chat": Budget(actions=0, wall_seconds=120, tokens=4_000, retries=1),
     "instant": Budget(actions=3, wall_seconds=60, tokens=3_000, retries=1),
-    "simple": Budget(actions=12, wall_seconds=300, tokens=24_000, retries=2),
-    "complex": Budget(actions=60, wall_seconds=1_800, tokens=160_000, retries=4),
+    "simple": Budget(actions=12, wall_seconds=300, tokens=24_000, retries=3),
+    "complex": Budget(actions=60, wall_seconds=1_800, tokens=160_000, retries=8),
 }
 HARD_MAX = Budget(actions=200, wall_seconds=4 * 3600, tokens=1_000_000, retries=10)
 FIELDS = ("actions", "wall_seconds", "tokens", "retries")

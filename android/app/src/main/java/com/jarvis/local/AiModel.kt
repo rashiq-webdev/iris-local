@@ -23,6 +23,21 @@ internal class AiState private constructor(
 ) {
     constructor() : this(emptyList(), false, null)
 
+    companion object {
+        /** A kept chat opened again: its messages ("you" / "jarvis", in order) become the conversation, ready for the next message. */
+        fun resumed(lines: List<Pair<String, String>>): AiState = AiState(
+            Collections.unmodifiableList(lines.mapNotNull { (from, text) ->
+                when {
+                    text.isBlank() -> null
+                    from == "you" -> AiMessage.User(text.trim())
+                    from == "jarvis" -> AiMessage.Jarvis(text.trim(), null, null, emptyList())
+                    else -> null  // a note is not part of the conversation
+                }
+            }.takeLast(50)),
+            false, null,
+        )
+    }
+
     val retryText: String?
         get() = if (error != null) (messages.lastOrNull() as? AiMessage.User)?.text else null
 

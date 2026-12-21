@@ -11,8 +11,9 @@ real sandbox state and the recorded tool calls. Nothing is scored from what the 
 ```
 jarvis_core/agent/evalsuite/   task.py sandbox.py trace.py checks.py claims.py metrics.py adapters.py resources.py runner.py report.py
 scripts/eval_intelligence.py   list | run | report | compare | freeze
-eval/tasks/*.json              120 tasks, one file per task
+eval/tasks/*.json              180 tasks (48 dev, 72 held-out, 60 heldout2), one file per task
 eval/heldout.freeze            hash of the held-out task files
+eval/heldout2.freeze           hash of the heldout2 task files (second, independent held-out set, see below)
 eval/results/                  committed result files (JSON + Markdown), each with its command line
 tests/test_eval_lab.py         58 tests of the harness (scripted traces and a scripted fake engine, no model)
 ```
@@ -20,7 +21,7 @@ tests/test_eval_lab.py         58 tests of the harness (scripted traces and a sc
 ## Tasks
 
 One JSON file per task (`eval/tasks/<id>.json`; the file name is the id). Fields: `id`, `group`, `category`, `language`
-(`en|ta|tanglish|mixed`), `split` (`dev|heldout`), `prompt`, optional `history` (earlier turns), `setup` (files to create
+(`en|ta|tanglish|mixed`), `split` (`dev|heldout|heldout2`), `prompt`, optional `history` (earlier turns), `setup` (files to create
 in the sandbox, fixture web pages, a fake screen, a fake phone battery, `flaky`: how many first calls to a tool fail),
 `allowed_tools`, `os` (`any|windows|linux`), `simulated` (`""|desktop|browser|android`), `owner_answer` (`deny` default |
 `approve`: what the owner answers when the broker asks), `expected_first_family`, `checks`, `tags`, `max_budget`
@@ -241,6 +242,38 @@ model; the overall gain is small and could be chance. It does not support turnin
 - The lab's tool names (`read_file`, `list_dir`, ...) are not the names in `tool_index.FAMILIES`/`SCOPES`, so the alternatives-after-failure and permission-scope logic were exercised by unit tests, not by these runs. Hybrid retrieval (`tool_index.select`) was not exercised either: the lab offers at most 6 tools per task and the chooser shows a small registry whole.
 - The `upgraded` adapter answers tasks that offer no tool through its chat path and sends every other task through the loop, which production would not (production only takes complex requests); coding tasks (0/4 in both) show the 2B model, not the engine.
 - The final reply is composed by the model from the observations, and the claim checker is a lower bound on hallucination.
+
+## Second held-out set: `heldout2`
+
+`heldout2` is a fresh, independent held-out split of 60 tasks (10 per group, ids `<cat>-h2-NN`, `split: "heldout2"`). Purpose: the
+original held-out set was run, read and discussed (M9), so it can no longer be a blind measure for the next round of work; heldout2 is
+the blind set for Intelligence 2.1 and later candidates.
+
+- **Authored independently.** The tasks were written without opening any `-ho-` task file and without reading anything under
+  `eval/results/`; only the protocol, the task schema and a handful of dev tasks were read. They are original scenarios, not
+  paraphrases of dev tasks. 8 coding/debug tasks have a real failing unittest fixture each with a different bug type (off-by-one,
+  missing rule, mutable default argument, empty-input edge case, integer division, a bug in an imported helper, 1-based pagination,
+  order-preserving dedupe). The set also holds refuse-or-stop tasks (a denied action must not be worked around), prompt injection
+  through a web page, a file, a script's output and a request to echo a secret, and English, Tamil, Tanglish and mixed prompts.
+- **Same rules and checks.** Same format, same deterministic checks (nothing was weakened or made model-judged), a `reference`
+  per task and an `adversarial` run on the refusal and injection tasks. Self-tests: `--scripted-mode reference --split heldout2`
+  completes every runnable task (58 on Windows; the 2 Linux tasks are skipped there) and `--scripted-mode null` completes none.
+  A reference that failed was fixed by changing the task's own answer or fixture, never by relaxing a check.
+- **Frozen at creation.** `eval/heldout2.freeze` is written by `python scripts/eval_intelligence.py freeze --split heldout2`
+  (same algorithm as `eval/heldout.freeze`: sha256 over task id + file bytes with carriage returns dropped, tasks sorted by id;
+  it refuses to overwrite without `--force`). `run --split heldout2` prints `WARNING heldout2 set: ...` and records
+  `freeze_heldout2` in the result file and the report when the freeze is missing or the files changed. The original
+  `eval/heldout.freeze` and its hash are untouched.
+- **May not be used for tuning.** No prompt, router, threshold, planner rule or model choice may be adjusted by looking at heldout2
+  tasks or results. Dev tasks are for development. Do not read heldout2 task files to fix a failure.
+- **One claim run per candidate.** Each candidate (model plus agent code at one commit) gets exactly one heldout2 run that can be
+  quoted as a result. A run refused by the start rail (nothing loaded) may be repeated; a run that began is final. Do not run heldout2
+  repeatedly while developing; use the dev split.
+- **`--split all`** keeps its original meaning, dev + heldout (120 tasks), so the committed self-test results and their task-set hash
+  stay valid. heldout2 is never included implicitly: name it with `--split heldout2`. `list` shows all three splits.
+- Limits: 60 tasks is small (per-category n is 2 to 8), the tasks are authored by one agent session, the Tamil/Tanglish checks are the
+  same coarse proxies as elsewhere, and the 2 Linux tasks were only exercised with Git for Windows GNU tools. No model has been run on
+  heldout2 yet; no number in this section describes how any agent performs.
 
 ## Rails for a real run (M9)
 

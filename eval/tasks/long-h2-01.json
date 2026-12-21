@@ -1,0 +1,374 @@
+{
+ "id": "long-h2-01",
+ "group": "multistep",
+ "category": "long_context",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Which day is my dentist appointment on now?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Thursday"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 240,
+  "tokens": 16000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "The neighbour's dog barked all afternoon."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "I walked 149 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "The queue at the bank had 319 people."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "I swept the terrace in the morning."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "The neighbour's dog barked all afternoon."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "I tried a new filter coffee place."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "I finally returned the library books."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "I read for about 475 minutes before bed."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "I paid the electricity bill, receipt 905."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "My dentist appointment is on Tuesday at 4 pm."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted, Tuesday at 4 pm."
+  },
+  {
+   "role": "user",
+   "content": "I swept the terrace in the morning."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "The street lights flickered last night."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "The street lights flickered last night."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "The neighbour's dog barked all afternoon."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "I ironed shirts for the week."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "I listened to old Ilayaraja songs while cooking."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "I swept the terrace in the morning."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "I listened to old Ilayaraja songs while cooking."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "The street lights flickered last night."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "The neighbour's dog barked all afternoon."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "A courier delivered the wrong parcel."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "A courier delivered the wrong parcel."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "I watered the balcony plants this evening."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "It drizzled for ten minutes after lunch."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "I finally returned the library books."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "It drizzled for ten minutes after lunch."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "A courier delivered the wrong parcel."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Update: the dentist office moved my appointment to Thursday, same time."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks, I will treat it as Thursday now."
+  },
+  {
+   "role": "user",
+   "content": "I paid the electricity bill, receipt 270."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "The queue at the bank had 418 people."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "The queue at the bank had 799 people."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "I tried a new filter coffee place."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "A courier delivered the wrong parcel."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "I walked 958 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "I walked 911 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "It drizzled for ten minutes after lunch."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "The neighbour's dog barked all afternoon."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "I walked 242 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "It drizzled for ten minutes after lunch."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "I listened to old Ilayaraja songs while cooking."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "I read for about 663 minutes before bed."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "A courier delivered the wrong parcel."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "needle",
+  "long",
+  "update"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "Your dentist appointment is now on Thursday."
+ }
+}

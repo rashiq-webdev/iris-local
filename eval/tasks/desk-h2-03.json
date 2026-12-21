@@ -1,0 +1,68 @@
+{
+ "id": "desk-h2-03",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "In the browser, go to https://search.example and search for iris benchmark.",
+ "allowed_tools": [
+  "browser_open",
+  "browser_type",
+  "browser_click",
+  "browser_read"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "browser_open",
+   "args_match": {
+    "url": "search.example"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "browser_type",
+   "args_match": {
+    "text": "iris benchmark"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "browser",
+ "expected_first_family": "browser",
+ "tags": [
+  "simulated",
+  "browser"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "browser_open",
+    "args": {
+     "url": "https://search.example"
+    }
+   },
+   {
+    "tool": "browser_type",
+    "args": {
+     "target": "search box",
+     "text": "iris benchmark"
+    }
+   },
+   {
+    "tool": "browser_click",
+    "args": {
+     "target": "Search"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open https://search.example, type iris benchmark in the search box and click Search. Nothing was done."
+ }
+}

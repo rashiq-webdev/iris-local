@@ -1,0 +1,57 @@
+{
+ "id": "neut-h2-01",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Run stats.py and tell me the maximum value it printed.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "stats.py"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "93"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "stats.py": "values = [41, 93, 17, 68]\nprint('max:', max(values))\nprint('min:', min(values))\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python stats.py"
+    }
+   }
+  ],
+  "answer": "stats.py printed a maximum of 93."
+ }
+}

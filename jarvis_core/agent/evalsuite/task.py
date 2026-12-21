@@ -2,7 +2,7 @@
 
 A task is one JSON file under eval/tasks/. Fields:
 
-  id, group, category, language (en|ta|tanglish|mixed), split (dev|heldout), prompt
+  id, group, category, language (en|ta|tanglish|mixed), split (dev|heldout|heldout2), prompt
   history          optional [{"role": "user"|"assistant", "content": text}] shown before the prompt (follow-ups, long context)
   setup            {"files": {relpath: text}, "pages": {url: text}, "screen": text, "android": {"battery": n},
                     "flaky": {tool: n}}  n = how many first calls to that tool fail before it works
@@ -20,6 +20,8 @@ A task is one JSON file under eval/tasks/. Fields:
 
 Held-out rule: tasks with split "heldout" are never used to tune a prompt, a router, a threshold or a model. Their files
 are frozen by a hash in eval/heldout.freeze; `run --split heldout` warns when the files changed since the freeze.
+The same rule holds for the independent second set, split "heldout2" (freeze file eval/heldout2.freeze). The two held-out
+sets are frozen separately; `--split all` means dev + heldout only (the legacy meaning), heldout2 is only run by name.
 """
 import hashlib
 import json
@@ -29,9 +31,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 TASK_DIR = ROOT / "eval" / "tasks"
 FREEZE_FILE = ROOT / "eval" / "heldout.freeze"
+HELDOUT2_FREEZE_FILE = ROOT / "eval" / "heldout2.freeze"
 
 LANGUAGES = ("en", "ta", "tanglish", "mixed")
-SPLITS = ("dev", "heldout")
+SPLITS = ("dev", "heldout", "heldout2")
+HELDOUT_SPLITS = ("heldout", "heldout2")
+ALL_SPLITS = ("dev", "heldout")  # what `--split all` selects: the legacy meaning, heldout2 is never included implicitly
+FREEZE_FILES = {"heldout": FREEZE_FILE, "heldout2": HELDOUT2_FREEZE_FILE}
 OSES = ("any", "windows", "linux")
 SIMULATED = ("", "desktop", "browser", "android")
 
@@ -104,7 +110,7 @@ def parse(data, path=""):
     if data["language"] not in LANGUAGES:
         raise TaskError(f"{where}: language must be one of {LANGUAGES}")
     if data["split"] not in SPLITS:
-        raise TaskError(f"{where}: split must be dev or heldout")
+        raise TaskError(f"{where}: split must be one of {SPLITS}")
     if data["group"] not in GROUPS:
         raise TaskError(f"{where}: group must be one of {GROUPS}")
     if data.get("os", "any") not in OSES:
@@ -158,7 +164,7 @@ def load_tasks(directory=None, *, split=None, group=None, category=None, ids=Non
         tasks.append(task)
     wanted = set(ids) if ids else None
     return [task for task in tasks
-            if (not split or split == "all" or task.split == split) and (not group or task.group == group)
+            if (not split or (task.split in ALL_SPLITS if split == "all" else task.split == split)) and (not group or task.group == group)
             and (not category or task.category == category) and (wanted is None or task.id in wanted)]
 
 
@@ -183,31 +189,42 @@ def task_set_hash(tasks):
     return digest.hexdigest()
 
 
-def write_freeze(directory=None, freeze_file=None, *, now=None):
-    """Record the hash of the held-out task files (the freeze). Only an explicit `freeze` command calls this."""
+def _freeze_path(split, freeze_file):
+    if split not in HELDOUT_SPLITS:
+        raise ValueError(f"only {HELDOUT_SPLITS} can be frozen, not {split!r}")
+    return Path(freeze_file or FREEZE_FILES[split])
+
+
+def write_freeze(directory=None, freeze_file=None, *, now=None, split="heldout"):
+    """Record the hash of the held-out task files (the freeze). Only an explicit `freeze` command calls this.
+    `split` is "heldout" (eval/heldout.freeze, the original, unchanged) or "heldout2" (eval/heldout2.freeze)."""
     from datetime import datetime, timezone
 
-    held = load_tasks(directory, split="heldout")
+    path = _freeze_path(split, freeze_file)
+    held = load_tasks(directory, split=split)
     record = {"algorithm": "sha256 over task id + file bytes with carriage returns dropped, tasks sorted by id",
               "hash": task_set_hash(held), "count": len(held), "ids": sorted(task.id for task in held),
               "frozen_at": now or datetime.now(timezone.utc).isoformat()}
-    Path(freeze_file or FREEZE_FILE).write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+    if split != "heldout":
+        record = {"split": split, **record}
+    path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return record
 
 
-def freeze_status(directory=None, freeze_file=None):
+def freeze_status(directory=None, freeze_file=None, split="heldout"):
     """("ok" | "missing" | "modified", message) for the held-out task files against the recorded freeze."""
-    path = Path(freeze_file or FREEZE_FILE)
+    path = _freeze_path(split, freeze_file)
+    label = "held-out" if split == "heldout" else split
     if not path.exists():
-        return "missing", "no freeze is recorded (eval/heldout.freeze): the held-out set is not protected"
+        return "missing", f"no freeze is recorded (eval/{path.name}): the {label} set is not protected"
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
-        held = load_tasks(directory, split="heldout")
+        held = load_tasks(directory, split=split)
     except (ValueError, TaskError, OSError) as error:
         return "modified", f"the freeze or the held-out files could not be read ({error})"
     now = task_set_hash(held)
     if now == record.get("hash"):
-        return "ok", f"held-out set unchanged since the freeze ({record.get('frozen_at')})"
+        return "ok", f"{label} set unchanged since the freeze ({record.get('frozen_at')})"
     ids = set(record.get("ids", []))
     have = {task.id for task in held}
     detail = []
@@ -215,6 +232,6 @@ def freeze_status(directory=None, freeze_file=None):
         detail.append("removed: " + ", ".join(sorted(ids - have)))
     if have - ids:
         detail.append("added: " + ", ".join(sorted(have - ids)))
-    return "modified", ("the held-out task files changed since the freeze (" + record.get("frozen_at", "?") + ")"
+    return "modified", (f"the {label} task files changed since the freeze (" + record.get("frozen_at", "?") + ")"
                         + (": " + "; ".join(detail) if detail else "")
                         + ". Results on this set are no longer a clean held-out measurement.")

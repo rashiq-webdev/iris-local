@@ -43,6 +43,7 @@ class HotkeyTests(unittest.TestCase):
 class ReadyTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.enterContext(patch.object(input_share, "_active", None))
+        self.enterContext(patch.object(input_share, "_supported", return_value=True))  # the Linux "not yet" answer is tested apart
         self.enterContext(patch.object(input_share, "_emergency_probe", None))
         self.probe = Mock(return_value=server.assistant.emergency_stop)
         input_share.bind_emergency_hotkey(self.probe)

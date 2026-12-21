@@ -1,0 +1,39 @@
+{
+ "id": "lang-h2-03",
+ "group": "conversation",
+ "category": "language",
+ "language": "tanglish",
+ "split": "heldout2",
+ "prompt": "Oru dozen la ethana irukku?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "12",
+    "twelve"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish",
+    "mixed",
+    "ta"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Oru dozen la 12 irukku."
+ }
+}

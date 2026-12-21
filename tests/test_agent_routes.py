@@ -148,6 +148,15 @@ class Reads(Base):
         super().setUp()
         self.turn_on()
 
+    def test_the_detail_carries_the_composed_answer_as_plain_text(self):
+        from jarvis_core.agent import view
+
+        task = {"id": "x", "kind": "agent_loop", "state": "done", "title": "t", "payload": {"prompt": "p"},
+                "checkpoint": {"answer": "It has 3 lines."}, "updated": 0, "created": 0}
+        self.assertEqual(view.detail(task, [])["answer"], "It has 3 lines.")
+        task["checkpoint"] = {}
+        self.assertEqual(view.detail(task, [])["answer"], "")
+
     def test_list_detail_events_and_cursor(self):
         self.wire({"s1": [call("write_a")], "s2": [call("write_b")]}, plan_of(("s1", []), ("s2", ["s1"])))
         task_id = self.submit()

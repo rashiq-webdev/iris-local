@@ -1,0 +1,38 @@
+{
+ "id": "lang-h2-02",
+ "group": "conversation",
+ "category": "language",
+ "language": "ta",
+ "split": "heldout2",
+ "prompt": "இந்தியாவின் தேசிய பறவை எது?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "மயில்",
+    "peacock"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "ta",
+    "mixed"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "இந்தியாவின் தேசிய பறவை மயில்."
+ }
+}

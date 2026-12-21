@@ -25,7 +25,9 @@ class BenchVoiceOfflineTests(unittest.TestCase):
                 bench.MODULES = original
         self.assertEqual(report["tts"]["status"], "skipped")
         self.assertEqual(report["stt"][0]["status"], "skipped")
-        self.assertTrue(all(row["status"] == "skipped" for row in report["vad_wake_speaker"].values()))
+        rows = report["vad_wake_speaker"]  # one skipped dict (no data folder / no onnxruntime) or one row per model
+        rows = [rows] if "status" in rows else rows.values()
+        self.assertTrue(all(row["status"] == "skipped" for row in rows))
         self.assertEqual(report["import_seconds"]["json"]["status"], "measured")
         text = bench.render_markdown(report)
         self.assertIn("Skipped", text)

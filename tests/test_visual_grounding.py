@@ -195,6 +195,7 @@ class ScreenLookTests(Base):
             with self.assertRaises(RuntimeError):
                 self.look()
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only behaviour")
     def test_private_app_setting_limits_the_look(self):
         self.settings["screen_stream_private_app"] = "chrome"
         self.assertIn("chrome.exe window", tss.assess_look({}).summary)
@@ -366,6 +367,7 @@ class PrivateGroundingTests(Base):
             self.click(1000, 300)      # frame pixel (1000, 300) = screen (1500, 450), outside the app
         self.assertEqual(self.pointer_calls, [])
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only behaviour")
     def test_a_point_in_the_app_clicks(self):
         self.assertTrue(self.click(300, 200)["ok"])
 

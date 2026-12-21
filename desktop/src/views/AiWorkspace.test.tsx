@@ -77,6 +77,23 @@ describe("AI workspace", () => {
   });
 });
 
+describe("final answer", () => {
+  it("shows the composed answer of a finished task", async () => {
+    const done: AgentSummary = { ...row, state: "done", status: "done", approval: null, progress: 1, steps_done: 2 };
+    const finished: AgentDetail = { ...detail, ...done, answer: "notes.txt has 3 lines.",
+      final: { status: "completed", reason: "", contradiction: false, completed: ["Find old files"], unresolved: [] } };
+    setup({
+      "/api/v1/agent/status": { enabled: true, wired: true },
+      "/api/v1/agent/tasks/t1": { enabled: true, task: finished },
+      "/api/v1/agent/tasks": { enabled: true, tasks: [done] },
+      "/api/v1/agent/brain": { enabled: true, active: "auto", profiles: [], installed_known: true },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /Tidy downloads/ }));
+    expect(await screen.findByText("notes.txt has 3 lines.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Answer" })).toBeTruthy();
+  });
+});
+
 describe("workspace helpers", () => {
   it("enables only the controls that make sense", () => {
     const base = { paused: false, cancel_requested: false };

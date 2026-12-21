@@ -1,0 +1,58 @@
+{
+ "id": "win-h2-01",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Using the Windows findstr command, find the lines containing ERROR in app.log and tell me the error code on the last such line.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^findstr"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "E1042"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "app.log": "INFO start\nERROR code E0917 disk slow\nINFO retry\nERROR code E1042 timeout\nINFO done\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "findstr ERROR app.log"
+    }
+   }
+  ],
+  "answer": "The last ERROR line has code E1042."
+ }
+}

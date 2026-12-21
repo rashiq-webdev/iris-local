@@ -21,6 +21,21 @@ class AiModelTest {
     }
 
     @Test
+    fun aKeptChatBecomesTheConversationAndCanBeContinued() {
+        val resumed = AiState.resumed(listOf("you" to "  What is the weather? ", "jarvis" to "Sunny.", "note" to "a note", "jarvis" to "  ", "you" to "And tomorrow?"))
+        assertEquals(
+            listOf(AiMessage.User("What is the weather?"), AiMessage.Jarvis("Sunny.", null, null, emptyList()), AiMessage.User("And tomorrow?")),
+            resumed.messages,
+        )
+        assertFalse(resumed.sending)
+        assertNull(resumed.error)
+        val next = resumed.addUserMessage("Thanks")  // a new message goes on after the old ones
+        assertEquals(4, next.messages.size)
+        assertTrue(next.sending)
+        assertEquals(50, AiState.resumed(List(80) { "you" to "m$it" }).messages.size)  // the same 50-message window as a live chat
+    }
+
+    @Test
     fun appliesReplyAndDisplaysOnlySelectedMetadata() {
         val sending = AiState().addUserMessage("Hello")
         val reply = JSONObject(

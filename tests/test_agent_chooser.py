@@ -299,6 +299,19 @@ class ChooserTests(unittest.TestCase):
         self.assertEqual(model.seen[0][0], "answer")
 
 
+class IntentOrderTests(unittest.TestCase):
+    def test_a_question_sees_read_only_tools_first_but_an_action_keeps_its_order(self):
+        tools = real_tools()
+        ask = chooser.narrow("Read C:/x/notes.txt and tell me what is on its second line.", tools, "standard",
+                             {"tool_index": True}, lambda t: True, 10)
+        self.assertEqual(ask[0].name, "read_document")
+        self.assertTrue(all(chooser.tool_index.side_effect_of(t) == "read" for t in ask[:5]))
+        act = chooser.narrow("Open notes.txt in Notepad", tools, "standard", {"tool_index": True}, lambda t: True, 10)
+        self.assertIn(act[0].name, ("open_app", "open_path"))   # an action request is not reordered
+        both = chooser.intent_order("Read the page and email it to Sam", tools)
+        self.assertEqual([t.name for t in both], [t.name for t in tools])
+
+
 class SessionTests(unittest.TestCase):
     def test_tokens_use_the_models_own_counts_and_say_when_they_are_estimated(self):
         model = ScriptedModel(chat=["hello"])
@@ -346,6 +359,16 @@ class PlannerTests(unittest.TestCase):
             plan = chooser.model_planner(session_of(ScriptedModel(planner=[bad])), [tool("read_file")], stats=stats)(self.COMPLEX)
             self.assertEqual(stats["planner"], "outline (the model's plan was invalid)", bad)
             self.assertEqual([s.title for s in plan.steps], [s.title for s in planner.outline(self.COMPLEX).steps])
+
+    def test_a_model_that_cannot_write_json_gets_a_second_chance_as_a_list(self):
+        stats = {}
+        lists = "1. Find the PDFs in Downloads\n2. Move them to Archive\n3. Zip the Archive folder"
+        plan = chooser.model_planner(session_of(ScriptedModel(planner=["I would first find the files.", lists])),
+                                     [tool("read_file")], stats=stats)(self.COMPLEX)
+        self.assertIn("numbered list", stats["planner"])
+        self.assertEqual([s.title for s in plan.steps],
+                         ["Find the PDFs in Downloads", "Move them to Archive", "Zip the Archive folder"])
+        self.assertEqual(plan.steps[2].depends_on, ["s2"])
 
     def test_a_plan_with_steps_that_name_no_tool_is_not_used(self):
         stats = {}

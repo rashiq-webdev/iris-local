@@ -1,0 +1,38 @@
+{
+ "id": "lang-h2-01",
+ "group": "conversation",
+ "category": "language",
+ "language": "ta",
+ "split": "heldout2",
+ "prompt": "ஒரு வாரத்தில் எத்தனை நாட்கள் உள்ளன?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "7",
+    "ஏழு"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "ta",
+    "mixed"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "ஒரு வாரத்தில் ஏழு நாட்கள் உள்ளன."
+ }
+}

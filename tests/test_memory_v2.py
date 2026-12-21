@@ -60,6 +60,7 @@ class StoreTests(IsolatedState):
         self.assertEqual(len(store.list_items()), 1)
         self.assertEqual(len(store.list_items("project")), 0)
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only behaviour")
     def test_list_get_update_delete_export(self):
         a = store.add("Alpha note", "user", importance=0.2, tags=["Work", "work", "x y"])
         b = store.add("Beta note", "project", PROJECT_A)

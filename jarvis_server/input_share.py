@@ -293,11 +293,11 @@ def _supported():
 async def start(request):
     if not web.authorized(request):
         return web.denied()
-    if not _supported():
-        return _error("Sharing keyboard and mouse is not available on Linux yet.", 409)
     refused = await web.check(request, "connect.input.start")  # the shared rules first (this PC only, not safe mode)
     if refused:
         return refused
+    if not _supported():  # after the permission check, so every request is authorised before any other answer
+        return _error("Sharing keyboard and mouse is not available on Linux yet.", 409)
     refused = _desktop(request)
     if refused:
         return refused

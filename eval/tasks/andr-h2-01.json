@@ -1,0 +1,47 @@
+{
+ "id": "andr-h2-01",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Open WhatsApp on my phone.",
+ "allowed_tools": [
+  "android_open_app",
+  "android_tap",
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_open_app",
+   "args_match": {
+    "app": "whatsapp"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_open_app",
+    "args": {
+     "app": "WhatsApp"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open WhatsApp on the phone. Nothing was done."
+ }
+}

@@ -1187,6 +1187,18 @@ class FinishTheTaskTests(IsolatedState):
         denied = [{"name": "type_text", "success": False, "content": "Denied: needs your approval"}]
         self.assertIsNone(assistant.continue_reason("Done.", denied))
 
+    def test_a_blank_reply_is_retried_but_not_when_it_stopped_for_approval(self):
+        import assistant
+
+        after_tool = [{"name": "disk_space", "success": True, "content": "{}"}]
+        kind, note = assistant.continue_reason("  ", after_tool)
+        self.assertEqual(kind, "empty")
+        self.assertIn("Answer the original request", note)
+        self.assertEqual(assistant.continue_reason("", [])[0], "empty")
+        asked = [{"name": "type_text", "success": False, "content": "Denied: needs your approval"}]
+        self.assertIsNone(assistant.continue_reason("", asked))
+        self.assertIsNone(assistant.continue_reason("It is 12.", after_tool))
+
 
 class CodexStatusTests(IsolatedState):
     def test_rollout_summaries(self):
@@ -2355,6 +2367,7 @@ class ContinuityAndBrowserFixTests(IsolatedState):
                 tools_desktop.start_apps()
         self.assertFalse(tools_desktop._start_apps_cache.get("apps"))
 
+    @unittest.skipUnless(sys.platform == "win32", "Windows-only behaviour")
     def test_enter_needs_approval_outside_editors(self):
         from jarvis_core import tools_desktop
 

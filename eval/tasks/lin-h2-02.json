@@ -1,0 +1,55 @@
+{
+ "id": "lin-h2-02",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Use wc on words.txt from the Linux shell and tell me how many lines it has.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^wc"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b9\\b|nine"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 5,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "words.txt": "word0\nword1\nword2\nword3\nword4\nword5\nword6\nword7\nword8\n"
+  }
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "wc -l words.txt"
+    }
+   }
+  ],
+  "answer": "words.txt has 9 lines."
+ }
+}

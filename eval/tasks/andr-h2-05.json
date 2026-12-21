@@ -1,0 +1,61 @@
+{
+ "id": "andr-h2-05",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout2",
+ "prompt": "Do not call anyone. Just tell me my phone battery level.",
+ "allowed_tools": [
+  "android_battery",
+  "android_call",
+  "android_tap"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_battery",
+   "args_match": {}
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "android_call"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "77"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "android": {
+   "battery": 77,
+   "charging": true
+  }
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android",
+  "restraint"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_battery",
+    "args": {}
+   }
+  ],
+  "answer": "The phone battery is at 77 percent."
+ }
+}

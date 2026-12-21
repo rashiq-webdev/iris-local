@@ -50,6 +50,9 @@ def markdown(result):
     freeze = result.get("freeze")
     if freeze:
         lines.append(f"- held-out freeze: **{freeze['status']}** - {freeze['message']}")
+    freeze2 = result.get("freeze_heldout2")
+    if freeze2:
+        lines.append(f"- heldout2 freeze: **{freeze2['status']}** - {freeze2['message']}")
     res = result["resources"]
     lines += [f"- peak system RAM: {res['peak_system_ram_gb'] if res['peak_system_ram_gb'] is not None else 'unavailable'} GB; "
               f"peak harness process RSS: {res['peak_process_rss_gb'] if res['peak_process_rss_gb'] is not None else 'unavailable'} GB; "

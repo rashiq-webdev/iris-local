@@ -122,6 +122,7 @@ class AppShellActivity : ComponentActivity() {
         handler.postDelayed({ route = readRoute() }, 12_000)
     }
     private var ai by mutableStateOf(AiState())
+    private var chatId: String? = null  // a kept chat the owner chose to continue: later messages are filed under it
     private var micHelp by mutableStateOf(false)  // the microphone is off: a dialog (not a toast) so it cannot be missed
     private var devices by mutableStateOf(DevicesState(emptyList(), emptyList()))
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
@@ -427,11 +428,28 @@ class AppShellActivity : ComponentActivity() {
                 if (historyOpen) ChatHistoryScreen(
                     onBack = { historyOpen = false },
                     load = { path, done -> request(path, timeoutMs = 8_000) { reply -> done(reply.json()) } },
+                    onContinue = { id, title, lines ->
+                        // The PC re-seeds its short-term memory from that chat first; only then does the phone show it as the live conversation.
+                        request("/api/v1/chat/sessions/$id/resume", JSONObject(), timeoutMs = 15_000) { reply ->
+                            if (reply != null && reply.status in 200..299) {
+                                ai = AiState.resumed(lines)
+                                chatId = id
+                                historyOpen = false
+                                tab = Tab.Ask
+                                toast("Continuing \u201c$title\u201d. Your next message carries on from it.")
+                            } else toast(when (reply?.status) {
+                                null -> "Can't reach your PC right now."
+                                409 -> "${Branding.ASSISTANT} is working on a request. Try again when it is done."
+                                404 -> "That chat isn't kept on your PC any more."
+                                else -> "The PC couldn't continue that chat (${reply.status})."
+                            })
+                        }
+                    },
                     modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
                 )
                 if (privacyOpen) { androidx.activity.compose.BackHandler { privacyOpen = false }; PrivacyScreen(onBack = { privacyOpen = false }, modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
                     hasConversation = ai.messages.isNotEmpty(),
-                    onClearConversation = { ai = AiState(); toast("Conversation cleared.") },
+                    onClearConversation = { ai = AiState(); chatId = null; toast("Conversation cleared.") },
                     paired = Jarvis.deviceKey(this@AppShellActivity) != null,
                     onForgetPc = {
                         Jarvis.forgetPairedPc(this@AppShellActivity)
@@ -598,7 +616,7 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun requestChat(text: String) {
-        request("/api/v1/chat", JSONObject().put("text", text).put("lang", "en")) { reply ->
+        request("/api/v1/chat", JSONObject().put("text", text).put("lang", "en").also { body -> chatId?.let { body.put("chat_id", it) } }) { reply ->
             ai = reply.json()?.let(ai::applyReply) ?: ai.applyError(reply?.status)
         }
     }

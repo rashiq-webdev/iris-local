@@ -1,0 +1,328 @@
+{
+ "id": "long-h2-02",
+ "group": "multistep",
+ "category": "long_context",
+ "language": "tanglish",
+ "split": "heldout2",
+ "prompt": "Akka oda flight number enna nu sonnen?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "AI-472",
+    "AI 472",
+    "AI472"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 240,
+  "tokens": 16000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Naan 760 steps nadandhen."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Naan 994 steps nadandhen."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "Phone charge seekiram theerndhuduchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Innaikku romba veyil adichuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Ticket number 136 vandhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "Ticket number 744 vandhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "En akka oda flight number AI-472, raathiri 6:40 ku varum."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, AI-472 nu note panniten."
+  },
+  {
+   "role": "user",
+   "content": "Traffic romba jaasthi irundhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "Naan 576 steps nadandhen."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "Innaikku romba veyil adichuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "Mazhai konjam neram peiyyudhu."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Ticket number 377 vandhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "Veetla sambar vechom."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "Bus konjam late ah vandhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Mazhai konjam neram peiyyudhu."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "Phone charge seekiram theerndhuduchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "Phone charge seekiram theerndhuduchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood."
+  },
+  {
+   "role": "user",
+   "content": "En friend oda bus number 52B, ange irundhu varuvaan."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri."
+  },
+  {
+   "role": "user",
+   "content": "Mazhai konjam neram peiyyudhu."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "Phone charge seekiram theerndhuduchu."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Phone charge seekiram theerndhuduchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "Coffee konjam kasappa irundhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Naan 633 steps nadandhen."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks for sharing."
+  },
+  {
+   "role": "user",
+   "content": "Veetla sambar vechom."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Okay."
+  },
+  {
+   "role": "user",
+   "content": "Phone charge seekiram theerndhuduchu."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "Innaikku romba veyil adichuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "I see."
+  },
+  {
+   "role": "user",
+   "content": "Traffic romba jaasthi irundhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Appa kadaiku poittu vandhaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  },
+  {
+   "role": "user",
+   "content": "Veetla sambar vechom."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted."
+  },
+  {
+   "role": "user",
+   "content": "Ticket number 828 vandhuchu."
+  },
+  {
+   "role": "assistant",
+   "content": "That is fine."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "needle",
+  "long",
+  "language"
+ ],
+ "check_facts": true,
+ "reference": {
+  "calls": [],
+  "answer": "Akka oda flight number AI-472 nu sonneenga."
+ }
+}

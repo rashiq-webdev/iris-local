@@ -44,7 +44,10 @@ class PlannerTests(unittest.TestCase):
                  "volume down": "instant", "open notepad": "simple", "open chrome and search for cheap flights": "complex",
                  "find the duplicate photos in Pictures, move them to a Duplicates folder and write me a report": "complex",
                  "fix the failing test, run the suite, then commit and push": "complex",
-                 "ஒலியைக் குறை": "simple", "nenga enaku oru file open pannunga": "simple", "": "chat"}
+                 "ஒலியைக் குறை": "simple", "nenga enaku oru file open pannunga": "simple", "": "chat",
+                 # "...and tell me X" says how to report back: it is not a second action
+                 "Read C:/x/notes.txt and tell me what is on its second line.": "simple",
+                 "open chrome and then search for cats and tell me the first result": "complex"}
         for prompt, want in cases.items():
             with self.subTest(prompt=prompt):
                 self.assertEqual(planner.classify(prompt), want)
