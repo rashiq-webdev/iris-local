@@ -132,8 +132,13 @@ android {
         // versionCode from it (2.0.0 -> 20000), so each release installs over the last.
         val release = rootProject.file("../VERSION").readText().trim()
         val (major, minor, patch) = release.split(".").map { it.toInt() }
-        versionCode = major * 10_000 + minor * 100 + patch
-        versionName = release
+        // A pre-release adds the file PRERELEASE ("beta.2"): versionName 2.0.0-beta.2 and a versionCode above Beta 1's 20000
+        // and below the final 2.0.0, so a phone updates in place (final = base * 100 + 99; 2.0.1 stays above 2.0.0).
+        val pre = rootProject.file("../PRERELEASE").takeIf { it.isFile }?.readText()?.trim().orEmpty()
+        val betaNumber = Regex("""^beta\.(\d{1,2})$""").find(pre)?.groupValues?.get(1)?.toInt()
+        val base = major * 10_000 + minor * 100 + patch
+        versionCode = if (betaNumber != null) base * 100 + betaNumber else base * 100 + 99
+        versionName = if (betaNumber != null) "$release-beta.$betaNumber" else release
         // The Jarvis PC on your Tailscale network (HTTPS, tailnet-only): `jarvis.url=https://<your-pc>.<tailnet>.ts.net`
         // in android/local.properties (not committed), or -PjarvisUrl=... on the command line. `-PjarvisUrl=` (empty)
         // builds without an address even when local.properties has one: public builds (scripts/build-release.ps1).

@@ -25,3 +25,12 @@ class VersionTests(unittest.TestCase):
     def test_the_android_app_reads_it(self):
         gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
         self.assertIn('rootProject.file("../VERSION")', gradle)
+
+
+class PrereleaseTests(unittest.TestCase):
+    def test_the_prerelease_file_is_well_formed_and_the_android_build_reads_it(self):
+        pre = ROOT / "PRERELEASE"
+        if pre.is_file():
+            self.assertRegex(pre.read_text(encoding="utf-8").strip(), r"^beta\.\d{1,2}$")
+        gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('rootProject.file("../PRERELEASE")', gradle)
