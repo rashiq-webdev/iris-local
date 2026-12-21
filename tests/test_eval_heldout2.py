@@ -59,7 +59,10 @@ class SplitLoadingTests(unittest.TestCase):
             self.assertTrue(t.checks, t.id)
         ref = runner.run_suite(H2, adapters.ScriptedAdapter("reference"), split="heldout2", sample_interval=60)
         done = [r for r in ref["results"] if r["status"] == "done"]
-        self.assertGreaterEqual(len(done), 58)
+        skipped = [r for r in ref["results"] if r["status"] != "done"]
+        self.assertEqual(len(done) + len(skipped), len(H2))
+        self.assertTrue(all(r["status"] == "skipped" for r in skipped), skipped)   # the other OS's tasks only
+        self.assertGreaterEqual(len(done), 55)                                      # 58 on Windows, 57 on Linux
         self.assertEqual([r["id"] for r in done if not r["passed"]], [])
         null = runner.run_suite(H2, adapters.ScriptedAdapter("null"), split="heldout2", sample_interval=60)
         self.assertEqual([r["id"] for r in null["results"] if r["status"] == "done" and r["passed"]], [])
