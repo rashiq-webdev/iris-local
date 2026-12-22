@@ -196,23 +196,34 @@ class Watcher:
         self._history()
         companion_sources.tick()  # the Companion's PC health / link checks ride this existing 2 s tick
 
+    def prime(self):
+        """Note what is already in the history, so only later entries are sent. Called before the Linux reminder loop
+        starts: a reminder that came due while the server was off is then still sent to the phone."""
+        self._history()
+
     def _history(self):
         import sqlite3
         from contextlib import closing
 
         path = state.ROOT / "reminders.sqlite3"
         if not path.exists():
+            self.history_id = self.history_id or 0  # nothing yet: the first entry ever is news, not old history
             return
         with closing(sqlite3.connect(path, timeout=5)) as conn:
             try:
-                rows = conn.execute("SELECT id, source, message FROM history ORDER BY id DESC LIMIT 10").fetchall()
+                if self.history_id is None:
+                    rows = conn.execute("SELECT id, source, message FROM history ORDER BY id DESC LIMIT 1").fetchall()
+                else:       # oldest first, at most 50 a round: the rest follows 2 s later, none is skipped
+                    rows = conn.execute("SELECT id, source, message FROM history WHERE id > ? ORDER BY id LIMIT 50",
+                                        (self.history_id,)).fetchall()
             except sqlite3.Error:
                 return
         if not rows:
+            self.history_id = self.history_id or 0
             return
-        newest = rows[0][0]
+        newest = max(row[0] for row in rows)
         if self.history_id is not None:
-            for entry_id, source, message in reversed(rows):
+            for entry_id, source, message in rows:
                 if entry_id > self.history_id:
                     title = {"reminder": f"{ASSISTANT_NAME} reminder", "watch": f"{ASSISTANT_NAME} alert",
                              "claude": "Claude status changed"}.get(source, ASSISTANT_NAME)

@@ -253,6 +253,10 @@ def _process_running(root, name):
     return code.value == 259  # STILL_ACTIVE
 
 
+class ProbeUnknown(Exception):
+    """A probe could not tell. The watch keeps its state: "unknown" is not "cleared", or the same alert would come twice."""
+
+
 def evaluate_watches(root, notify, probes=None):
     """Check each watch with deterministic probes; alert once per transition."""
     probes = probes or {}
@@ -261,27 +265,33 @@ def evaluate_watches(root, notify, probes=None):
         if not watch["enabled"]:
             continue
         kind, threshold, target = watch["kind"], watch["threshold"], watch["target"]
-        if kind == "battery_below":
-            percent, charging = probes.get("battery", _battery_percent)()
-            firing = percent is not None and percent < threshold and not charging
-            message = f"Battery is at {percent}% (below {threshold}%)."
-        elif kind == "disk_below":
-            free = probes.get("disk", lambda: shutil.disk_usage(Path.home().anchor).free / 2**30)()
-            firing = free < threshold
-            message = f"Only {free:.1f} GiB free on the system drive (below {threshold} GiB)."
-        elif kind == "url_down":
-            firing = not probes.get("url", _url_up)(target)
-            message = f"{target} is not responding."
-        elif kind == "process_exit":
-            firing = not probes.get("process", lambda name: _process_running(root, name))(target)
-            message = f"Managed process {target} has finished."
-        else:
-            try:
-                status = json.loads((root / "claude-status.json").read_text(encoding="utf-8"))
-                firing = status.get("indicator") == "none"
-            except (OSError, ValueError):
-                firing = False
-            message = "Claude services report All Systems Operational again."
+        try:
+            if kind == "battery_below":
+                percent, charging = probes.get("battery", _battery_percent)()
+                firing = percent is not None and percent < threshold and not charging
+                message = f"Battery is at {percent}% (below {threshold}%)."
+            elif kind == "disk_below":
+                free = probes.get("disk", lambda: shutil.disk_usage(Path.home().anchor).free / 2**30)()
+                firing = free < threshold
+                message = f"Only {free:.1f} GiB free on the system drive (below {threshold} GiB)."
+            elif kind == "url_down":
+                firing = not probes.get("url", _url_up)(target)
+                message = f"{target} is not responding."
+            elif kind == "process_exit":
+                firing = not probes.get("process", lambda name: _process_running(root, name))(target)
+                message = f"Managed process {target} has finished."
+            else:
+                try:
+                    if "claude" in probes:  # Linux: no monitor writes the status file
+                        status = {"indicator": "none" if probes["claude"]() else "unknown"}
+                    else:
+                        status = json.loads((root / "claude-status.json").read_text(encoding="utf-8"))
+                    firing = status.get("indicator") == "none"
+                except (OSError, ValueError):
+                    firing = False
+                message = "Claude services report All Systems Operational again."
+        except ProbeUnknown:
+            continue
         with closing(connect(root)) as conn, conn:
             if firing and not watch["triggered"]:
                 claimed = conn.execute("UPDATE watches SET triggered = 1, last_alert = ? WHERE id = ? AND triggered = 0",

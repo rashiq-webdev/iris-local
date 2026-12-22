@@ -67,7 +67,7 @@ def make_confirmer(ctx, holder):
 
 def make_session(ctx):
     """The per-task deps for loop.make_handler(session=...)."""
-    from .. import conversation, memory_v2, runtime, strict_local
+    from .. import conversation, memory_v2, reply_language, runtime, strict_local
     from ..broker import Broker
     from . import chooser as chooser_mod
 
@@ -118,7 +118,9 @@ def make_session(ctx):
         if not final:       # paused, cancelled or crashed before the end: nothing to report yet (and no model call)
             return
         try:
-            text = chooser_mod.compose_answer(session, prompt, run.observations, final)
+            said = [str(turn.get("user", "")) for turn in conversation.recent()[-conversation.CONTEXT_TURNS:]]
+            text = chooser_mod.compose_answer(session, reply_language.annotate(prompt, said), run.observations, final,
+                                              language="ta" if reply_language.detect(prompt) == "ta" else "en")
         except Exception:  # noqa: BLE001
             text = ""
         task_ctx.save(**{ANSWER_KEY: text, "model": {**session.snapshot(), "role": brain.role, "why": brain.reason,

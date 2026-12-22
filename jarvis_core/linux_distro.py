@@ -85,6 +85,9 @@ PACKAGES = {
     "playerctl": {"what": "media keys (play, next ...)", "command": "playerctl", "group": "media",
                   "debian": _p("playerctl"), "fedora": _p("playerctl"), "arch": _p("playerctl"),
                   "suse": _p("playerctl", False)},
+    "notify_send": {"what": "desktop pop-ups for reminders", "command": "notify-send", "group": "desktop",
+                    "debian": _p("libnotify-bin"), "fedora": _p("libnotify"), "arch": _p("libnotify"),
+                    "suse": _p("libnotify-tools", False)},
     "xdotool": {"what": "NOT needed: Iris talks to X11 directly", "command": None, "group": "none",
                 "debian": None, "fedora": None, "arch": None, "suse": None},
     "at_spi2_core": {"what": "accessibility bus (read UI elements)", "command": None, "group": "a11y",
@@ -240,6 +243,7 @@ _OPTIONAL = (
     (("playerctl",), ("playerctl",)),
     (("ffmpeg",), ("ffmpeg",)),
     (("espeak-ng",), ("espeak",)),
+    (("notify-send",), ("notify_send",)),
 )
 
 

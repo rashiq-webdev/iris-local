@@ -20,6 +20,16 @@ use Ctrl+Alt+Shift+J, the tray item or "stop everything" to pause Iris completel
 Turn off with the setting `input_guard: false`. If the hooks cannot be installed the server still starts and says so
 on its error output. The decision logic (`Arbiter`) is separate from the Windows code and unit-tested.
 
+## What a stop does to typing
+
+`type_text` and `screen_act` check before every character, and again before Enter. They stop when the request is stopped
+(Esc twice, touching the keyboard or mouse, the phone's Stop), Iris is paused, another window comes to the front, or a
+Tab or Enter in the text moved the focus to a password box. The result says how many characters were typed, never
+which; Enter is not pressed; what was already typed stays. Typing from the phone's remote keyboard and into the Claude
+tab only stops when Iris is paused meanwhile. Not covered: a request typing in another Windows account through the
+session helper is not told about the stop. Unit tested with fake Windows calls (`tests/test_typing_stop.py`); not yet
+tried by hand.
+
 ## Instant commands
 
 Whole, simple requests skip the model (see the router's rules). With a window in front:
@@ -32,5 +42,5 @@ Shells, consoles and password prompts are still refused by the tools themselves.
 
 `screen_elements` skips password boxes (UI Automation `IsPassword`), `read_window` does not read their text, and
 `screen_act` refuses them. Before it clicks a numbered control it reads the control again: if its type or name is not
-what `screen_elements` listed, it stops and asks for a new listing. Not covered: `type_text` types into whatever field
-has focus, which could be a password box that is already focused.
+what `screen_elements` listed, it stops and asks for a new listing. `type_text` and `screen_act` refuse to type when the
+focused control is a password box. An app that does not mark its password box (no `IsPassword`) is not recognised.

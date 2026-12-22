@@ -25,10 +25,10 @@ Lane key: OV = companion-overlay, CO = companion-core, EV = companion-events, AC
 | F17 | Placement label: phone / PC / authorised cloud, never auto-cloud | CO/OV | P0 | Verified on the real phone, 2026-12-07: placement hint in the panel and "Thinking on the phone" card | | T17 |
 | F18 | Event model and deterministic templates, no LLM per event | EV | P1 | Implemented; unit tests only, not verified on a device | | T27, T28 |
 | F19 | Event sources: Claude/Codex done, task failed, approvals, reminders | EV | P1 | Implemented; unit tests only, not verified on a device | | T28 |
-| F20 | Event sources: PC battery/storage/temperature, connect/disconnect, model download/benchmark, transfers, pairing, security | EV | P3 | Not done | | T28 |
+| F20 | Event sources: PC battery/storage/temperature, connect/disconnect, model download/benchmark, transfers, pairing, security | EV | P3 | Implemented on the PC (`jarvis_core/companion_sources.py`; the old "Not done" was stale); unit tests only, not verified on a device | `tests/test_companion_events.py` | T28 |
 | F21 | Notification policy: priority, dedupe, expiry, grouping, rate limit | CO | P1 | Verified on the real phone, 2026-12-07: dedupe, DND hold and release, grouping on the phone | | T29-T32 |
-| F22 | Read, snooze, dismiss | CO | P1 | Verified on emulator only (not on the real phone) | | T33 |
-| F23 | Quiet hours and system DND respect | CO | P1 | Implemented; unit tests only, not verified on a device | | T34, T35 |
+| F22 | Read, snooze, dismiss | CO | P1 | Verified on emulator only (not on the real phone). 2026-12-22: a snoozed update now plans its own return on the phone and comes back with the PC off (`NotifyWake`, `CompanionWakeWorker`); the timing rule has unit tests, the WorkManager scheduling itself is only compiled, and neither is verified on a device (timing is inexact: Doze may delay it) | `NotifyWakeTest`, `EventSyncTest` | T33 |
+| F23 | Quiet hours and system DND respect | CO | P1 | Implemented; unit tests only, not verified on a device. 2026-12-22: held updates also plan a pass at the end of quiet hours (unit tests only). Gap: the app has no control to set quiet hours, so they are off for everyone | | T34, T35 |
 | F24 | Event sync: ids, priority, expiry, read state, retry, offline queue, reconnect | CO | P2 | Implemented; unit tests only, not verified on a device | | T36, T38, T39 |
 | F25 | Sync under Doze and standby (WorkManager decision) | CO | P2 | Implemented; unit tests only, not verified on a device | | T37 |
 | F26 | Personal memory: inspect, edit, export, delete | PE | P2 | Implemented; unit tests only, not verified on a device | | T40 |

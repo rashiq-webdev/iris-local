@@ -23,7 +23,9 @@ masked with `state.mask` and cut to 200 characters, results to 160.
 declined approval, final), `stopped` (budget used up: `reason` says which), `incomplete` (stuck, failed or unverified).
 Only `completed` ends the task as `done`; the others end it as `failed` with the unmet list in `error`, and cancel ends it
 as `cancelled`. Completion is decided only by `verifier.verify` on real observations; a model saying "done" is recorded
-as `claimed_done` and flagged as `contradiction` when the evidence disagrees.
+as `claimed_done` and flagged as `contradiction` when the evidence disagrees. Code work has two more rules
+(`jarvis_core/agent/coding.py`): the task cannot complete while its newest test or build run is red (an unrelated green command
+does not count), nor when a code file was changed after that run (`reason` names the file and the command to run again).
 
 Checkpoint (`checkpoint["agent"]`): `plan`, `observations`, `meter`, `guard`, `seq`, `replans`, `claimed_done`, saved after
 every call and step. Each call runs in a task step named `c<seq>:<tool>:<hash of args>`; a side-effecting call is not

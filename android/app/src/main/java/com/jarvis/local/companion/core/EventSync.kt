@@ -156,6 +156,10 @@ sealed interface SyncResult {
     object Revoked : SyncResult
     data class Skipped(val retryAtMs: Long) : SyncResult
     data class Failed(val retryAtMs: Long, val retryable: Boolean) : SyncResult
+
+    /** Whether the updates already on the phone may still be notified. A PC that is off is no reason to stay silent
+     *  about them; a feed switched off or a revoked phone is (and the store is empty then). */
+    val mayNotify: Boolean get() = this !is Disabled && this !is Revoked
 }
 
 /**

@@ -228,7 +228,14 @@ def handle(prompt, channel, *, confirmer=None, mode=None, observer=None, cancel=
     result = to_openjarvis(tool, broker).execute(**args)
     trace = [{"name": name, "success": result.success, "content": result.content}]
     if not result.success:
-        return None if "Error:" in str(result.content) else (f"That didn't work: {result.content[:200]}", trace)
+        if "Error:" in str(result.content):
+            return None
+        # A tool that explains itself (typing that was interrupted) is quoted in its own words, not as JSON.
+        try:
+            why = json.loads(result.content).get("error")
+        except (ValueError, AttributeError):
+            why = None
+        return f"That didn't work: {str(why or result.content)[:200]}", trace
     if str(result.content).startswith(DRY_RUN_PREFIX):  # a dry run: say what would have happened
         return result.content, trace
     try:

@@ -24,6 +24,7 @@ import hmac
 import json
 import secrets
 import threading
+import time
 
 from . import state
 from .branding import ASSISTANT_NAME
@@ -33,7 +34,9 @@ KEY_DAYS = 180
 _lock = threading.Lock()
 _events = deque(maxlen=200)
 _event_cond = threading.Condition()
-_counter = {"id": 0}
+# Event ids start at the clock, so they keep growing over a restart: a phone that still holds an id from before it gets the
+# events it has not seen, instead of an empty answer that skips them.
+_counter = {"id": int(time.time())}
 
 
 def _hash(token):

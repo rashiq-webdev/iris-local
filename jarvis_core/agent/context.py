@@ -12,7 +12,9 @@ PRIORITY, highest first. The caller's budget is spent in this order and the lowe
   3. recent turns                              the newest turns first, at most `recent_turns`
   4. task checkpoint notes                     progress text kept next to the plan by the task engine
   5. project and application memory            already filtered to this project / app by the caller
-  6. retrieved memories                        + older turns of this conversation that match the request (BM25)
+  6. retrieved memories                        + older turns of this conversation that match the request (BM25); a short
+                                               follow-up ("and when does it expire?") also searches with the last clear
+                                               user turn, because its own words do not name the subject
   7. rolling summary of the older turns
 
 Each of 3..7 first gets its own share of what is left after 1 and 2 (SHARES); what a section does not use is handed to
@@ -31,6 +33,7 @@ from . import retrieval
 
 MIN_TRUNCATE = 20            # a truncated item must keep at least this many tokens, else it is dropped
 RECENT_TURNS = 4
+FOLLOW_UP_TERMS = 3          # a request with at most this many content words may lean on the turn before it
 TURN_USER_CHARS, TURN_REPLY_CHARS = 500, 300
 SHARES = {"recent": 0.35, "checkpoint": 0.10, "scoped": 0.15, "retrieved": 0.20, "summary": 0.20}
 ORDER = ("recent", "checkpoint", "scoped", "retrieved", "summary")   # priority 3..7
@@ -150,6 +153,22 @@ def render_plan(plan, estimator=estimate_tokens, max_tokens=None):
     return forms[-1]
 
 
+def _passages(request, older, recent, limit, now, embed_fn):
+    """The older turns to quote for `request`, best first. Matches of the request's own words come first. A follow-up with
+    few words of its own then looks up what the newest recent turn was about."""
+    documents = [retrieval.Document(id=index, text=f"{turn.get('user', '')} -> {turn.get('reply', '')}",
+                                    created=turn.get("time"), importance=0.5) for index, turn in enumerate(older)]
+    queries = [request]
+    if len(retrieval.tokenize(request)) <= FOLLOW_UP_TERMS:
+        queries += next(([said] for said in (str(turn.get("user", "")) for turn in reversed(recent))
+                         if len(retrieval.tokenize(said)) > 1), [])
+    found = {}
+    for query in queries:
+        for document, _score in retrieval.retrieve(query, documents, limit=limit, now=now, embed_fn=embed_fn):
+            found.setdefault(document.id, document)
+    return list(found.values())[:limit]
+
+
 class _Section:
     def __init__(self, name, header, items, render, share):
         self.name, self.header, self.items, self.render, self.share = name, header, items, render, share
@@ -236,9 +255,7 @@ def build_context(request, *, budget_tokens, turns=(), summary=None, memories=()
     # (c) retrieved memories + matching passages from the older turns
     passages = []
     if older and request.strip() and older_passages > 0:
-        documents = [retrieval.Document(id=index, text=f"{turn.get('user', '')} -> {turn.get('reply', '')}",
-                                        created=turn.get("time"), importance=0.5) for index, turn in enumerate(older)]
-        for document, _score in retrieval.retrieve(request, documents, limit=older_passages, now=now, embed_fn=embed_fn):
+        for document in _passages(request, older, recent, older_passages, now, embed_fn):
             passages.append({"text": f"earlier turn {document.id + 1}: {' '.join(document.text.split())[:600]}",
                              "scope": "this conversation"})
     retrieved = _usable(memories, allow_sensitive, dropped, "memory")

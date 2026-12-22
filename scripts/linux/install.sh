@@ -175,7 +175,7 @@ need_commands() {
   exit 1
 }
 
-# Optional tools (clipboard, volume, media keys, ffmpeg, espeak): the module prints one command, this never runs it.
+# Optional tools (clipboard, volume, media keys, ffmpeg, espeak, notify-send): the module prints one command, this never runs it.
 suggest_optional() {
   local py="" c cmd
   for c in python3.11 python3 python; do command -v "$c" >/dev/null 2>&1 && { py="$c"; break; }; done

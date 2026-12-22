@@ -1,4 +1,5 @@
 """Windows desktop control: windows, apps, folders and UI Automation."""
+import contextlib
 import ctypes
 from ctypes import wintypes
 import json
@@ -7,6 +8,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import threading
 import time
 
 from . import act_modes
@@ -329,14 +331,89 @@ class _Input(ctypes.Structure):
     _fields_ = [("type", wintypes.DWORD), ("u", _Union)]
 
 
+class TypingStopped(RuntimeError):
+    """Typing that had started was ended before its last character. `typed` characters had been sent."""
+
+    def __init__(self, reason, typed, total):
+        super().__init__(f"Stopped typing after {typed} of {total} characters: {reason}. The rest was not typed.")
+        self.reason, self.typed, self.total = reason, typed, total
+
+
+_typing = threading.local()  # .window: what this thread's type_text / screen_act types into (None: another caller)
+
+
+@contextlib.contextmanager
+def _typing_into(hwnd):
+    """While a request types into `hwnd`, unicode_type stops for everything _typing_blocked knows. Explicit rather than
+    for every caller: the phone's keyboard and the Claude tab have no request, may type on a reused thread that still
+    carries a stopped one, and the phone's user may type wherever they are looking."""
+    previous, _typing.window = getattr(_typing, "window", None), hwnd
+    try:
+        yield
+    finally:
+        _typing.window = previous
+
+
+def _typing_blocked(hwnd, check_password=False):
+    """Why nothing more may be typed into this window ("" when it may)."""
+    if state.turn_cancelled():
+        return "you stopped this request"
+    if state.paused():
+        return f"{ASSISTANT_NAME} is paused"
+    if user32.GetForegroundWindow() != hwnd:
+        return "another window came to the front"
+    if check_password and _focused_is_password():
+        return "the focus moved to a password box"
+    return ""
+
+
+def _type_and_enter(hwnd, text, submit):
+    """Type into the window in front, then Enter if asked. None when all of it was done, else the tool's result saying
+    how far it got (never the text itself, which may be private)."""
+    total = len(text.replace("\r\n", "\n"))
+    try:
+        with _typing_into(hwnd):
+            unicode_type(text)
+        if not submit:
+            return None
+        time.sleep(0.1)
+        reason, typed = _typing_blocked(hwnd, check_password=True), total
+        if not reason:
+            from pywinauto.keyboard import send_keys
+
+            send_keys("{ENTER}")
+            return None
+        error = f"Typed the text but did not press Enter: {reason}."
+    except TypingStopped as stop:
+        reason, typed, error = stop.reason, stop.typed, str(stop)
+    state.audit("desktop", "typing_stopped", {"typed": typed, "of": total, "reason": reason})
+    return {"ok": False, "error": error, "typed_characters": typed, "of_characters": total, "pressed_enter": False,
+            "note": "Look at the window before typing again; do not type the text again from its start."}
+
+
 def unicode_type(text, pause=0.008):
     """Type text as Unicode characters (SendInput + KEYEVENTF_UNICODE), independent of the keyboard layout.
 
     Key-code typing produced the wrong characters whenever a non-English input language was active ("Jarvis test
-    42" arrived as "Jarvis ssst 22" on 2026-11-24). New lines are sent as the Enter key."""
+    42" arrived as "Jarvis ssst 22" on 2026-11-24). New lines are sent as the Enter key.
+
+    Raises TypingStopped when Iris is paused meanwhile and, for a tool's own typing (_typing_into), when the request is
+    stopped, another window comes to the front, or a Tab or Enter in the text lands in a password box."""
     input_keyboard, unicode, key_up, vk_return = 1, 0x0004, 0x0002, 0x0D
     send = ctypes.WinDLL("user32", use_last_error=True).SendInput
-    for char in text.replace("\r\n", "\n"):
+    text = text.replace("\r\n", "\n")
+    window = getattr(_typing, "window", None)
+    was_paused = state.paused()  # typing started by hand while Iris is paused is not what the pause was for
+    for done, char in enumerate(text):
+        if window is not None:
+            moved = done > 0 and text[done - 1] in "\t\n"
+            if moved:
+                time.sleep(0.03)  # the app moves the focus a moment after the key
+            reason = _typing_blocked(window, check_password=moved)
+        else:
+            reason = f"{ASSISTANT_NAME} is paused" if not was_paused and state.paused() else ""
+        if reason:
+            raise TypingStopped(reason, done, len(text))
         if char == "\n":
             events = [_Input(input_keyboard, _Input._Union(ki=_KeyInput(vk_return, 0, 0, 0, 0))),
                       _Input(input_keyboard, _Input._Union(ki=_KeyInput(vk_return, 0, key_up, 0, 0)))]
@@ -355,8 +432,6 @@ def unicode_type(text, pause=0.008):
 
 @screen_lock.exclusive(wait=20.0)
 def type_text(window, text, submit=False):
-    from pywinauto.keyboard import send_keys
-
     hwnd = find_window(window)
     process = _guard(hwnd)
     if act_modes.current() == "background":
@@ -379,10 +454,9 @@ def type_text(window, text, submit=False):
     time.sleep(0.15)
     if _focused_is_password():
         raise PermissionError("The focused control is a password box; Iris does not type into those")
-    unicode_type(text)
-    if submit:
-        time.sleep(0.1)
-        send_keys("{ENTER}")
+    stopped = _type_and_enter(hwnd, text, submit)
+    if stopped:
+        return stopped
     time.sleep(0.3)
     landed = None
     if process in EDITORS and not submit:
@@ -659,8 +733,6 @@ def _seen(number):
 @screen_lock.exclusive(wait=20.0)
 def screen_act(number, action="click", text="", submit=False):
     """Click, double-click, right-click, or click and type into the control numbered by screen_elements."""
-    from pywinauto.keyboard import send_keys
-
     from . import remote_screen
 
     element, row = _seen(number)
@@ -686,10 +758,15 @@ def screen_act(number, action="click", text="", submit=False):
         if not text:
             raise ValueError("Give the text to type")
         time.sleep(0.15)
-        unicode_type(text)
-        if submit:
-            time.sleep(0.1)
-            send_keys("{ENTER}")
+        front = user32.GetForegroundWindow()
+        if front and front != hwnd and _pid(front) == _pid(hwnd):
+            _guard(front)
+            hwnd = front  # the click opened the app's own popup (a search box, a picker): that is where the text goes
+        if _focused_is_password():
+            raise PermissionError("The focused control is a password box; Iris does not type into those")
+        stopped = _type_and_enter(hwnd, text, submit)
+        if stopped:
+            return stopped
     time.sleep(0.4)
     return {"ok": True, "did": f"{action} on {row['type']} '{row['name']}'",
             "note": "Check the result with screen_elements or describe_screen before the next step."}

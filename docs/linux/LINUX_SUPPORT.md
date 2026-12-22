@@ -16,6 +16,22 @@ the PC server first, then the desktop app.
 - File tools use the XDG folders (Documents, Downloads ...). Delete moves to the Trash with `gio trash`; if `gio` is
   missing nothing is deleted.
 
+## Reminders and watches (2026-12-22, unit tests on Windows only, not yet run on Linux)
+
+- Until now a reminder set on Linux was saved and never fired: only the Windows scheduled monitor delivered them.
+  `jarvis_core/linux_reminders.py` now runs inside the server (started by `scripts/linux/iris_server.py`): due reminders
+  every 5 seconds, watches (battery, disk, local URL, managed process, Claude status) every minute, nothing while paused.
+- The phone push and the app's list are the delivery. A desktop pop-up also appears when `notify-send` is installed
+  (Ubuntu: `sudo apt install libnotify-bin`; `install.sh` lists it as optional). Whether its text shows on a locked
+  screen is the desktop's own notification setting.
+- Reminders fire only while the server runs; one missed while it was off fires at the next start.
+- The Claude status page is asked (at most every 5 minutes) only while a "tell me when Claude recovers" watch is on.
+  The Windows monitor's general "Claude status changed" alerts are not on Linux.
+- Phone-notification and phone-battery pop-ups stay off on Linux: they must not show on a locked screen, and lock
+  detection is missing there.
+- Still to check on a real machine: a pop-up from the systemd service, a real battery, a finished background process, and
+  a push to a real phone. Tests: `tests/test_linux_reminders.py`.
+
 ## Off on purpose on Linux (fail closed)
 
 - The desktop approval box answers No. Approve from the phone or a terminal.

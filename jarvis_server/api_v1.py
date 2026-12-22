@@ -1711,8 +1711,7 @@ async def continuity_send(request):
             device_commands.queue(device, "text", text=text)
             detail = {"length": len(text)}
         elif kind == "file":
-            sent = await anyio.to_thread.run_sync(connect_continuity.outbox_add, device, data.get("path"))
-            device_commands.queue(device, "file", url=f"/app/outbox/{sent['token']}", name=sent["name"], size=sent["size"])
+            sent = await anyio.to_thread.run_sync(connect_continuity.send_file, device, data.get("path"))
             detail = {"size": sent["size"]}
         elif kind in ("ring", "ring_stop"):
             device_commands.queue(device, kind)

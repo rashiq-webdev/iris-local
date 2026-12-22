@@ -194,6 +194,9 @@ class EventStore(
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
 
+    /** Time passed (a snooze ran out): recount the badge and tell the listeners, though no event changed. */
+    fun refresh() = changed()
+
     private fun changed() {
         refreshUnread()
         listeners.forEach { try { it() } catch (_: Exception) { } }

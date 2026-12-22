@@ -160,3 +160,10 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 - **No reply to the wrong person:** a reply names the notification and the title Desktop showed. The phone refuses if its notification for that key now has a different title. Only free-text reply actions are used, and hidden notifications have none.
 - **Private by default:** the phone reports the call state without the number or a name. Numbers and reply text never reach the audit.
 - **Not done:** call audio on the PC (C13), and sending new SMS.
+
+## C15 review (2026-12-22): the assistant sends a PC file
+
+- **Stricter than Desktop's own "Send to":** there the owner picks the file; here a model does. So the file must be in an approved folder and pass the private-place fence that phones get in shared folders. That fence is not complete: a secret in an ordinary folder is stopped only by the owner's answer.
+- **Asked every time**, with the full path, size and phone. No standing approval covers it (`connect_send` was given for links and text). Voice, unattended jobs and MCP clients can't approve it.
+- **After untrusted content** there is no exemption for typed words, unlike text and links.
+- **The download address never reaches the model.** It is made only after approval; its known limits (10 minutes, not one-use) are unchanged.

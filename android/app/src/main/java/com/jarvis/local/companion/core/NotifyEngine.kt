@@ -35,11 +35,15 @@ class NotifyEngine(
         fun groupKey(event: CompanionEvent) = event.group.ifEmpty { event.category.id }
     }
 
+    private fun envWithLimits() = env().copy(recentCount = { category, window -> limiter.count(category, window) })
+
+    /** When [run] is worth calling again without any news from the PC (a snooze or quiet hours end), or null. */
+    fun nextWakeMs(): Long? = NotifyWake.next(store.all(), settings(), envWithLimits())
+
     @Synchronized fun run(): NotifyReport {
         val s = settings()
         if (!s.enabled) return NotifyReport(0, 0, 0)
-        val base = env()
-        val withLimits = base.copy(recentCount = { category, window -> limiter.count(category, window) })
+        val withLimits = envWithLimits()
         var posted = 0; var held = 0; var skipped = 0
         val touchedGroups = LinkedHashMap<String, NotifyChannel>()
         val digestCandidates = ArrayList<StoredEvent>()

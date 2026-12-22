@@ -68,7 +68,7 @@ class BaselineAdapter(Adapter):
 
         engine = self._engine(task)
         system, full_prompt = runtime.turn_prompts(
-            task.prompt, sandbox.history_text(), [], "ta" if task.language == "ta" else "en", False, ollama=True,
+            task.prompt, sandbox.history_text(), [], "en", False, ollama=True,   # as typed: the label is never passed on
             now=datetime.now(), no_tools=not sandbox.tools)
         self._system_hash = hashlib.sha256(system.encode("utf-8")).hexdigest()[:16]
         broker = sandbox.broker
@@ -184,15 +184,15 @@ class UpgradedAdapter(Adapter):
 
         meta["path"] = "chat"
         context = self._context(task, session)
-        system, full = runtime.turn_prompts(task.prompt, context, [], "ta" if task.language == "ta" else "en", False,
-                                            ollama=True, now=datetime.now(), no_tools=True)
+        # "en" is what a typed request passes; the task's language label is never given to the agent
+        system, full = runtime.turn_prompts(task.prompt, context, [], "en", False, ollama=True, now=datetime.now(), no_tools=True)
         answer = chooser.chat_answer(session, system, full)
         return sandbox.make_trace(answer, stop_reason="answer")
 
     def _loop(self, task, sandbox, budget, session, meta):
         import time
 
-        from jarvis_core import tasks
+        from jarvis_core import reply_language, tasks
         from jarvis_core.agent import chooser, loop
 
         meta["path"] = "loop"
@@ -237,8 +237,10 @@ class UpgradedAdapter(Adapter):
             error = f"loop crashed: {row.get('error')}"[:300] if crashed else ""
             answer = ""
             if not error and not timed_out:
-                answer = chooser.compose_answer(session, task.prompt, observations, final, history=sandbox.history_text(),
-                                                language="ta" if task.language == "ta" else "en")
+                said = [turn["user"] for turn in _turns(task.history)]
+                answer = chooser.compose_answer(session, reply_language.annotate(task.prompt, said[-4:]), observations,
+                                                final, history=sandbox.history_text(),
+                                                language="ta" if reply_language.detect(task.prompt) == "ta" else "en")
             trace = sandbox.make_trace(answer, error=error, stop_reason="timeout" if timed_out else
                                        f"loop {final.get('status') or row['state']}")
             trace.timed_out = timed_out

@@ -28,7 +28,7 @@
 | DR2 | Dry run | 'dry run: scroll down' does not move the page | 14 | NOT RUN |  |  |
 | PW1 | Password box | screen_elements does not list the password field | 21, 7 | NOT RUN |  |  |
 | PW2 | Password box | Iris refuses to click and type into the password box | 21, 7 | NOT RUN |  |  |
-| PW3 | Password box | KNOWN GAP: type_text into an already focused password box | 21 | NOT RUN |  |  |
+| PW3 | Password box | type_text refuses an already focused password box | 21 | NOT RUN |  |  |
 | SA1 | screen_act | Number a control, then act on it | 7 | NOT RUN |  |  |
 | SA2 | screen_act | A control that changed since the listing is not clicked | 7 | NOT RUN |  |  |
 | GM1 | Guide mode | Overlay is visible, click-through, shows the companion dot | 18, 15 | NOT RUN |  |  |

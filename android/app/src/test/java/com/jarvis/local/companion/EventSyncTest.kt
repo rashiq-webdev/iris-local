@@ -78,6 +78,12 @@ class EventSyncTest {
         assertEquals(1200, p.delayAfter(1)); assertEquals(8000, p.delayAfter(10)); assertEquals(8000, p.delayAfter(100))
     }
 
+    @Test fun storedUpdatesMayStillNotifyWhenThePcIsOff() {
+        api.pages.add(FetchOutcome.Failure())
+        assertTrue(sync.sync().mayNotify); assertTrue(sync.sync().mayNotify)   // failed, then skipped by the backoff
+        assertFalse(SyncResult.Disabled.mayNotify); assertFalse(SyncResult.Revoked.mayNotify)
+    }
+
     @Test fun nonRetryableFailureWaitsLong() {
         api.pages.add(FetchOutcome.Failure(retryable = false))
         val f = sync.sync() as SyncResult.Failed

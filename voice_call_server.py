@@ -41,6 +41,7 @@ import numpy
 import assistant
 from jarvis_core import live_progress, state
 from jarvis_core.branding import ASSISTANT_NAME
+from jarvis_core.reply_language import mostly_tamil
 import ollama_runtime
 
 HOST, PORT = "127.0.0.1", 8765
@@ -902,7 +903,9 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
 
             companion_sources.long_task_done()
         speaking = time.monotonic()
-        audio, more = speak_reply(reply, reply_language) if reply and speak else ("", "")
+        # A typed Tamil request is answered in Tamil whatever the page's language is: the English voice can't read it.
+        voice_language = "ta" if mostly_tamil(reply) else reply_language
+        audio, more = speak_reply(reply, voice_language) if reply and speak else ("", "")
         LIVE.setdefault("timing", {})["speak"] = round(time.monotonic() - speaking, 1)
         return reply, tools, audio, more
     finally:

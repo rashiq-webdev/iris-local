@@ -19,3 +19,4 @@
 - 2026-11-28 **C8**: the phone's screen in Jarvis Desktop (Mirror to PC in the phone app; Android asks each time); optional control from the PC (tap, swipe, Back/Home/Recents) when both the phone and the PC allow it.
 - 2026-11-28 **C9**: continuity: send a link, text or file from Jarvis Desktop to the phone, ring it, control its music (with the phone's switch); share a link from the phone to open it on the PC; the PC's media keys from the phone; a PC toast when a phone's battery runs low.
 - 2026-11-28 **C10**: calls and replies from Jarvis Desktop: dial, answer, decline or hang up on the phone, and reply to messages through their own notification (with the phone's switch); call audio stays on the phone.
+- 2026-12-22 **C15**: ask the assistant to send a PC file to a paired phone; it asks you each time, showing the full path (not tried on a real phone yet).

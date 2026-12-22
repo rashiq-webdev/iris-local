@@ -75,15 +75,29 @@ class CompanionRuntime private constructor(private val appContext: Context) {
         store.bindOwner(ownerId())
         notifier.createChannels()
         val result = sync.sync(force)
-        if (result is SyncResult.Ok || result is SyncResult.Skipped) engine.run()
+        if (result.mayNotify) engine.run()
+        planWake()
         return result
     }
+
+    /** A snooze or quiet hours ended: notify what is due from the phone's own copy. No network, works with the PC off. */
+    fun notifyDue() {
+        if (!active()) return
+        store.bindOwner(ownerId())
+        store.purgeExpired()
+        store.refresh()
+        engine.run()
+        planWake()
+    }
+
+    /** Keep exactly one wake-up planned, for the next stored update that comes due (none when nothing waits). */
+    @Synchronized private fun planWake() = CompanionScheduler.wakeAt(appContext, if (active()) engine.nextWakeMs() else null)
 
     // ---- the user's changes (UI calls these): local at once, delivered to the PC later
     fun markRead(ids: Collection<String>) { sync.markRead(ids); ids.forEach(notifier::cancel); CompanionHooks.requestSync(appContext) }
     fun markAllRead() { sync.markAllRead(); notifier.cancelAll(); CompanionHooks.requestSync(appContext) }
     fun dismiss(ids: Collection<String>) { sync.dismiss(ids); ids.forEach(notifier::cancel); CompanionHooks.requestSync(appContext) }
-    fun snooze(id: String, untilMs: Long) { sync.snooze(id, untilMs); notifier.cancel(id); CompanionHooks.requestSync(appContext) }
+    fun snooze(id: String, untilMs: Long) { sync.snooze(id, untilMs); notifier.cancel(id); planWake(); CompanionHooks.requestSync(appContext) }
 
     /** Delete every Companion file and setting on this phone (the PC's copy is untouched). */
     fun deleteAllData() {
@@ -124,6 +138,7 @@ object CompanionHooks {
 
 object CompanionScheduler {
     private const val UNIQUE_PERIODIC = "jarvis-companion-sync"
+    private const val UNIQUE_WAKE = "jarvis-companion-wake"
     const val MIN_INTERVAL_MINUTES = 30L   // WorkManager's floor is 15; Doze/App Standby may delay it further
 
     /** Start (or stop) the periodic catch-up sync. Call when the user switches the Companion on or off, and at app start. */
@@ -136,10 +151,24 @@ object CompanionScheduler {
         manager.enqueueUniquePeriodicWork(UNIQUE_PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
     }
 
+    /**
+     * One local pass at [atMs] (null = none). No network constraint: it needs nothing from the PC. Inexact on purpose:
+     * Doze may delay it to a maintenance window. REPLACE, so the newest plan wins; the wake worker plans the next one
+     * as its very last step, when being replaced no longer matters.
+     */
+    fun wakeAt(context: Context, atMs: Long?) {
+        val manager = WorkManager.getInstance(context.applicationContext)
+        if (atMs == null) { manager.cancelUniqueWork(UNIQUE_WAKE); return }
+        val request = OneTimeWorkRequestBuilder<CompanionWakeWorker>()
+            .setInitialDelay((atMs - System.currentTimeMillis()).coerceAtLeast(0L), TimeUnit.MILLISECONDS).build()
+        manager.enqueueUniqueWork(UNIQUE_WAKE, ExistingWorkPolicy.REPLACE, request)
+    }
+
     fun cancel(context: Context) {
         val manager = WorkManager.getInstance(context.applicationContext)
         manager.cancelUniqueWork(UNIQUE_PERIODIC)
         manager.cancelUniqueWork("jarvis-companion-sync-now")
+        manager.cancelUniqueWork(UNIQUE_WAKE)
     }
 }
 
@@ -151,6 +180,14 @@ class CompanionSyncWorker(context: Context, params: WorkerParameters) : Worker(c
             is SyncResult.Ok, is SyncResult.Skipped -> Result.success()
             is SyncResult.Failed -> if (result.retryable && runAttemptCount < 5) Result.retry() else Result.success()
         }
+    }
+}
+
+/** Shows what came due on the phone itself (see [NotifyWake]). */
+class CompanionWakeWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
+    override fun doWork(): Result {
+        try { CompanionRuntime.get(applicationContext).notifyDue() } catch (_: Exception) { }
+        return Result.success()
     }
 }
 

@@ -65,6 +65,7 @@ confirm on a real machine before relying on it. None were checked against a repo
 | Tray indicator | libayatana-appindicator3-1 | libayatana-appindicator-gtk3 (**memory**) | libayatana-appindicator | libayatana-appindicator3-1 (**memory**) |
 | ffmpeg | ffmpeg | ffmpeg-free (full ffmpeg is in RPM Fusion, third party) | ffmpeg | ffmpeg (**memory**; full codecs from Packman; versioned name such as ffmpeg-7 likely) |
 | espeak | espeak-ng | espeak-ng | espeak-ng | espeak-ng (sure) |
+| desktop pop-ups (`notify-send`) | libnotify-bin (sure) | libnotify (sure) | libnotify (sure) | libnotify-tools (**memory**) |
 | portaudio | libportaudio2 | portaudio | portaudio | libportaudio2 (**memory**) |
 
 Install commands printed: `sudo apt install ...`, `sudo dnf install ...`, `sudo pacman -S --needed ...`,

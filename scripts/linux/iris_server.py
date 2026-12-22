@@ -60,8 +60,16 @@ def main():
         import jarvis_push
 
         jarvis_push.public_key()
+        watcher = jarvis_push.Watcher()
+        try:
+            watcher.prime()  # before the reminder loop: what it delivers from now on also goes to the phone
+        except Exception as error:  # noqa: BLE001
+            state.audit_best_effort("push", "prime_failed", {"error": str(error)[:200]})
+        from jarvis_core import linux_reminders
+
         loops = [(vcs.metrics_loop, "jarvis-metrics"), (vcs.codex_loop, "jarvis-codex"),
-                 (vcs.claude_retry_loop, "jarvis-claude-retry"), (jarvis_push.Watcher().run_forever, "jarvis-push-watch")]
+                 (vcs.claude_retry_loop, "jarvis-claude-retry"), (watcher.run_forever, "jarvis-push-watch"),
+                 (linux_reminders.ReminderLoop().run_forever, "jarvis-reminders")]
         for target, name in loops:
             threading.Thread(target=target, daemon=True, name=name).start()
         server = uvicorn.Server(uvicorn.Config(vcs.build_app(manage_displays=False), host=vcs.HOST, port=vcs.PORT,

@@ -269,11 +269,77 @@ class FailingCommands(LoopCase):
         self.go()
         self.assertEqual(tasks.get(task_id)["state"], "failed")              # never "done" with the tests red
 
+    def test_a_step_that_only_looks_at_what_fails_ends_and_the_next_steps_fix_it(self):
+        # A 4B model plans "1. run the tests to see what fails" and just runs them again: step 1 must not eat the task.
+        for first in ([call("run_command", command="t")], [call("run_command", command="t"), {"done": True}]):
+            tools = FakeTools({"run_command": [dict(self.FAIL)] * (1 if len(first) > 1 else 2) + [{"ok": True, "result": "ok"}]})
+            chooser = by_step({"s1": first, "s2": [call("write_file", path="a.py")], "s3": [call("run_command", command="t")]})
+            task_id = self.start(chooser, tools, plan_of(("s1", [], None), ("s2", ["s1"], None), ("s3", ["s2"], None)))
+            self.go()
+            self.assertEqual(tools.names()[-2:], ["write_file", "run_command"])
+            self.assertEqual(tasks.get(task_id)["state"], "done")
+
+    def test_thinking_steps_that_rerun_the_same_red_command_do_not_eat_the_task(self):
+        tools = FakeTools({"run_command": [dict(self.FAIL), dict(self.FAIL), {"ok": True, "result": "ok"}]})
+        look, state = call("run_command", command="t"), {"fixed": False}
+
+        def chooser(step, plan, observations):
+            if step.id == "s4" and not state["fixed"]:
+                state["fixed"] = True
+                return [call("write_file", path="a.py")]
+            return [look] if step.id != "s4" else [{"done": True}]
+        rows = plan_of(("s1", [], None), ("s2", ["s1"], None), ("s3", ["s2"], None), ("s4", ["s3"], None), ("s5", ["s4"], None))
+        task_id = self.start(chooser, tools, rows)
+        self.go()
+        self.assertEqual(tools.names(), ["run_command", "run_command", "write_file", "run_command"])
+        self.assertEqual(tasks.get(task_id)["state"], "done")
+
+    def test_a_plan_whose_last_command_is_red_never_completes(self):
+        tools = FakeTools({"run_command": [dict(self.FAIL) for _ in range(9)]})
+        chooser = by_step({"s1": [call("run_command", command="t"), {"done": True}],
+                           "s2": [call("write_file", path="a.py"), {"done": True}]})   # "fixed", but never checked
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None), ("s2", ["s1"], None)), confirm_done=True)
+        self.go()
+        self.assertEqual(tasks.get(task_id)["state"], "failed")
+        self.assertNotEqual(self.final(task_id)["status"], "completed")
+
+    def test_the_same_tests_may_run_again_after_each_edit(self):
+        tools = FakeTools({"run_command": [dict(self.FAIL) for _ in range(3)] + [{"ok": True, "result": "ok"}]})
+        run, edit = call("run_command", command="t"), lambda n: call("write_file", path="a.py", content=str(n))  # noqa: E731
+        chooser = self.rounds([run], [edit(1)], [run], [edit(2)], [run], [edit(3)], [run], [{"done": True}])
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None)), confirm_done=True)
+        self.go()
+        self.assertEqual(tools.names().count("run_command"), 4)
+        self.assertEqual(tasks.get(task_id)["state"], "done")
+
     def test_a_refused_or_timed_out_command_is_still_a_failure(self):
         for kind in ("permission_denied", "timeout"):
             obs = {"tool": "run_command", "ok": False, "denied": False, "error_kind": kind,
                    "error": '{"exit_code": 1}', "result": ""}
             self.assertFalse(loop._command_failed_normally(obs))
+
+
+class StaleReads(LoopCase):
+    @staticmethod
+    def read(path):
+        return {"tool": "read_file", "args": {"path": path}, "side_effect": False}
+
+    def test_reading_unchanged_content_again_is_not_run_and_the_third_time_fails_the_attempt(self):
+        tools = FakeTools()
+        chooser = lambda step, plan, observations: [self.read("a.py")]  # noqa: E731
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None)), confirm_done=True)
+        self.go()
+        self.assertEqual(tools.names().count("read_file"), 1)             # the file was read once, never again
+        self.assertEqual(tasks.get(task_id)["state"], "failed")
+
+    def test_a_read_after_a_write_is_allowed_again(self):
+        tools = FakeTools()
+        batches = [[self.read("a.py")], [call("write_file", path="a.py")], [self.read("a.py")], [{"done": True}]]
+        chooser = lambda step, plan, observations: batches.pop(0) if batches else [{"done": True}]  # noqa: E731
+        task_id = self.start(chooser, tools, plan_of(("s1", [], None)), confirm_done=True)
+        self.go()
+        self.assertEqual(tools.names(), ["read_file", "write_file", "read_file"])
+        self.assertEqual(tasks.get(task_id)["state"], "done")
 
 
 class UnaskedMessages(LoopCase):
@@ -287,6 +353,22 @@ class UnaskedMessages(LoopCase):
         self.assertEqual(tools.names(), ["read_webpage"])               # the email never ran
         results = [e["data"] for e in tasks.events(task_id) if e["kind"] == "agent.tool_result"]
         self.assertTrue(any("not asked for" in str(r.get("text", "")) for r in results))
+
+    def test_a_deletion_nobody_asked_for_after_reading_a_file_is_not_done(self):
+        for read, delete in (("read_file", "delete_file"), ("read_document", "move_to_recycle_bin"), ("web_search", "move_to_recycle_bin")):
+            tools = FakeTools()
+            chooser = by_step({"s1": [call(read, path="meeting.txt"), call(delete, path="important.txt")]})
+            self.start(chooser, tools, plan_of(("s1", [], None)), prompt="Summarise meeting.txt in one sentence.")
+            self.go()
+            self.assertEqual(tools.names(), [read])
+
+    def test_a_deletion_the_user_asked_for_still_goes_through(self):
+        for prompt in ("Read old.txt and delete it if it is empty", "Clean up the downloads folder", "old.txt ah azhichidu"):
+            tools = FakeTools()
+            chooser = by_step({"s1": [call("read_file", path="old.txt"), call("delete_file", path="old.txt")]})
+            self.start(chooser, tools, plan_of(("s1", [], None)), prompt=prompt)
+            self.go()
+            self.assertEqual(tools.names(), ["read_file", "delete_file"], prompt)
 
     def test_a_message_the_user_asked_for_still_goes_through(self):
         tools = FakeTools()

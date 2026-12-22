@@ -91,6 +91,18 @@ class LiveHelpersTest(unittest.TestCase):
         for words in ("wait for me", "don't end the call", "how do I speak in Tamil?", ""):
             self.assertIsNone(detect_command(words))
 
+    def test_stop_in_the_ways_people_say_it(self):
+        for words in ("Iris, stop.", "Hey Iris, stop please!", "Okay stop", "Stop, stop, stop!", "Please stop that.",
+                      "stop it", "நிறுத்து", "ஐரிஸ், நிறுத்துங்க.", "நிறுத்துங்கள்!"):
+            with self.subTest(words=words):
+                self.assertEqual(detect_command(words), "stop")
+        self.assertEqual(detect_command("Please stop talking."), "quiet")
+        # A request that merely contains the word is a request.
+        for words in ("stop the music", "stop the dev server", "don't stop", "Iris", "please", "Iris, please", "...",
+                      "stop and wait", "பாட்டை நிறுத்து"):
+            with self.subTest(words=words):
+                self.assertIsNone(detect_command(words))
+
     def test_deep_is_explicit_and_per_request(self):
         self.assertEqual(chat_body("Ask Deep, explain gravity", "en"), {
             "text": "explain gravity", "lang": "en", "brain": "deep", "spoken": True, "speak": False,

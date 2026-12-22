@@ -271,6 +271,39 @@ class LiveCallers(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(pending["event"].is_set())
         self.assertIn("won't", events[-1]["reply"])
 
+    def turn_request(self, room, turn, **fields):
+        return request(json.dumps({"brain": "fast", "turn": turn, **fields}).encode(), token=self.config.agent,
+                       headers={"x-jarvis-live-room": room, "x-jarvis-live-job": self.jobs[room]})
+
+    async def test_stop_while_a_question_waits_stops_nothing_and_says_whose_it_is(self):
+        asking, other = self.admit("phone:pixel"), self.admit("phone:tablet")
+        self.addCleanup(live._turns.clear)
+        pending = self.waiting(asking)
+        token = voice.srv.state.start_request("phone")
+        self.addCleanup(voice.srv.state.finish_request, token)
+        with patch.dict(voice._streams, {"live:" + asking: token}):
+            mine = await live.chat_stop(self.turn_request(asking, "turn-1"))
+            theirs = await live.chat_stop(self.turn_request(other, "turn-9"))
+        self.assertEqual(json.loads(mine.body), {"ok": True, "stopped": False, "approval": True})
+        self.assertEqual(json.loads(theirs.body), {"ok": True, "stopped": False})
+        self.assertFalse(token.cancelled)
+        self.assertFalse(pending["event"].is_set())  # /chat/stop itself never answers the question
+
+    async def test_stop_after_a_spoken_yes_reaches_the_approved_request(self):
+        room = self.admit("phone:pixel")
+        self.addCleanup(live._turns.clear)
+        live._turns[room] = "turn-1"  # the request that asked
+        pending = self.waiting(room)
+        token = voice.srv.state.start_request("phone")
+        self.addCleanup(voice.srv.state.finish_request, token)
+        with patch.dict(voice._streams, {"live:" + room: token}):
+            reply = await live.chat(self.turn_request(room, "turn-2", text="yes"))
+            await reply.body_iterator.aclose()
+            self.assertIs(pending["answer"], True)
+            stop = await live.chat_stop(self.turn_request(room, "turn-2"))
+        self.assertEqual(json.loads(stop.body), {"ok": True, "stopped": True})
+        self.assertTrue(token.cancelled)
+
     async def test_another_call_cannot_answer(self):
         asking, other = self.admit("phone:pixel"), self.admit("phone:tablet")
         pending = self.waiting(asking)

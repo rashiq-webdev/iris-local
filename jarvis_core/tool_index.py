@@ -583,7 +583,7 @@ SCOPES = {
     "exec": ("run_shell", "run_dev_command", "start_dev_process", "stop_dev_process", "claude_code_start",
              "claude_code_send", "open_claude_code_window", "learn_skill", "android_install_apk"),
     "comms.send": ("android_sms_draft", "android_whatsapp_draft", "draft_email", "connect_send_text",
-                   "connect_send_link"),
+                   "connect_send_link", "connect_send_file"),
     "calls": ("android_call", "whatsapp_phone_call", "whatsapp_pc_call", "teams_call", "join_meeting"),
     "power": ("schedule_power_action", "cancel_shutdown", "lock_computer"),
     "desktop.input": ("type_text", "click_element", "screen_act", "press_shortcut", "window_action",

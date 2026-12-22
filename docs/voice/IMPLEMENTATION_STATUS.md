@@ -105,3 +105,12 @@ on hardware.
 | Per-turn timing | `scripts/live_stage_report.py` prints per-stage timing of recent Jarvis Live turns from the agent log (merged 7d992a6) |
 | Not measured | End-to-end call latency after the fix (needs the owner's running server, which had not been restarted), cold start, barge-in re-measurement, voice plus remote-desktop contention, real-speaker Tamil WER, Bluetooth headsets (design notes only) |
 | Not verified on a phone | A real Tamil or English call after this change |
+
+## 2026-12-22: a spoken "stop" ends the request (branch lane21/voice, not deployed)
+
+| Area | State |
+|---|---|
+| Problem | Since ee56173 nothing in the agent called `/api/v1/live/chat/stop`: saying "stop" silenced the voice, but the request (and its PC task) ran on. It also never reached a waiting "Shall I go ahead?" question, and Tamil had no stop word. This corrects the 2026-12-01 01:05 line "the interrupted turn is stopped on the server at once" |
+| Now | "stop", "Iris, stop please", "stop, stop", நிறுத்து / நிறுத்துங்க / நிறுத்துங்கள் (whole utterance only) stop the request last sent and Iris says "Okay, stopping."; an unacknowledged stop is said to have failed. While this call's approval question waits, "stop" declines it and "wait" asks again. After a spoken "yes", "stop" reaches the approved request. "Wait" with no question waiting also stops the request (before: only the voice); "stop talking" silences only the voice. Noise and echo still never stop a task |
+| Evidence | Unit tests with fakes only: `tests/test_live_spoken_stop.py` (the real agent entrypoint, fake LiveKit and HTTP), `tests/test_jarvis_live_callers.py`, `tests/test_jarvis_live_agent.py` |
+| Not verified | A real call; how Whisper writes the Tamil stop words from a real voice; the wording of the two new Tamil lines (no native review). A tool step already in progress finishes before the request ends. A "stop" in the short time before the server has registered the request is still missed |

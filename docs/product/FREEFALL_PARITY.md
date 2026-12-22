@@ -32,7 +32,7 @@ means some of the behaviour exists. Nothing in this table is Hardware verified f
 | 18 | Floating companion cursor with states and a trail | Click-through overlay window with companion dot (Tauri, flag `overlay_companion`, off); never seen on screen | Implemented | visual check, DPI and multi-monitor (F-overlay) |
 | 19 | Confirmation pill with countdown, Cancel / Now | Modal message box, phone tap, voice cannot approve | Partial | non-modal pill in the overlay (F-overlay) |
 | 20 | Esc twice stops everything; touching mouse or keyboard pauses | Esc twice and touch-to-stop (`input_watch.py`, 2026-12-16); hotkey, tray, phrase | Unit tested | verify by hand on the PC (F-core) |
-| 21 | Password and secure fields never read or sent | UI Automation `IsPassword` skipped; `type_text` into an already focused password box not covered | Unit tested | close the focus gap (S1) |
+| 21 | Password and secure fields never read or sent | UI Automation `IsPassword` skipped; `type_text` and `screen_act` refuse a focused password box and stop if the focus moves to one | Unit tested | live check on real apps (F-core) |
 | 22 | Private mode (share one app only) | Privacy Mode (detach monitors) is a different feature; no per-app capture | Missing | per-app capture scope with the screen stream (F-vision) |
 | 23 | Asks only before irreversible things | Risk tiers, standing grants, `SENSITIVE_WORDS` | Hardware verified (partly) | none |
 | 24 | "What leaves your computer" disclosure | `PRIVACY.md`, strict local mode, consent guard for cloud | Integration tested | per-session indicator in the overlay (F-overlay) |
@@ -90,6 +90,17 @@ Updates from the second round of lanes (all unit tested only unless stated; none
 | Linux capture/input | X11 implemented, verified under Xvfb in WSL; Wayland design only |
 | Linux accessibility | AT-SPI backend, fake-registry tests; real bus connected but no app was available |
 | Linux system, clipboard, updates | Unit tested with fake tools; off by default |
+
+## Update 2026-12-22 (unit tested only; no real typing, hook or app was used)
+
+| Rows | Update |
+|---|---|
+| 10, 20 | A stop now ends typing that has already started. Before, `type_text` and `screen_act` sent every remaining character (up to 4000) and then Enter after Esc twice, touch-to-stop or an emergency stop. They now also stop when another window comes to the front. Details: `docs/security/INPUT_GUARD.md`. Tests: `tests/test_typing_stop.py` |
+| 21 | The already focused password box was covered before this date. New: a Tab or Enter inside the text that lands in a password box stops the typing there |
+| 9 | Runtime wiring exists for the agent loop only (`agent/loop.py`, flag `agent_loop`, off); the normal request path is not streamed |
+
+Still open for 10 and 20: a check by hand on the PC, and stopping a request that types in another Windows account
+(the session helper does not receive the stop; the front-window and password checks do apply there).
 
 The live-verification kit (`scripts/verify_live.py`) is how a row moves to Hardware verified.
 

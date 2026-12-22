@@ -12,7 +12,7 @@ from contextlib import aclosing
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from uuid import uuid4
-from jarvis_core.branding import ASSISTANT_NAME, ASSISTANT_NAME_TAMIL
+from jarvis_core.branding import ASSISTANT_NAME, ASSISTANT_NAME_TAMIL, LEGACY_NAME, LEGACY_NAME_TAMIL
 
 try:  # LiveKit plugins must be registered on the main thread at import (the main test suite runs without LiveKit)
     from livekit.plugins import silero
@@ -30,10 +30,23 @@ ENDPOINT_MAX_DELAY = 2.0
 BOUNDARY = re.compile(r'''(?:[.!?…。！？]+|(?P<clause>[,;:]))["'”’)]*(?=\s)|\n+''')
 WORD = re.compile(r"\S*\w\S*")
 COMMANDS = {
-    "stop": "stop", "wait": "stop", "end the call": "leave",
+    "stop": "stop", "wait": "stop", "stop it": "stop", "stop that": "stop",
+    "stop talking": "quiet",  # only the voice: the request goes on
+    "நிறுத்து": "stop", "நிறுத்துங்க": "stop", "நிறுத்துங்கள்": "stop",
+    "end the call": "leave",
     "speak in tamil": "ta", "switch to tamil": "ta",
     "speak in english": "en", "switch to english": "en",
     "தமிழில் பேசு": "ta", "ஆங்கிலத்தில் பேசு": "en",
+}
+
+
+# Dropped around a command: "Iris, stop please" is "stop". What is left must still be a whole command.
+_LEADING = {"hey", "ok", "okay", "please"}
+_NAMES = {name.casefold() for name in (ASSISTANT_NAME, ASSISTANT_NAME_TAMIL, LEGACY_NAME, LEGACY_NAME_TAMIL)}
+STOPPING = {"en": "Okay, stopping.", "ta": "சரி, நிறுத்துகிறேன்."}
+STOP_FAILED = {
+    "en": f"I couldn't stop that. Please stop it in the {ASSISTANT_NAME} app.",
+    "ta": f"அதை நிறுத்த முடியவில்லை. {ASSISTANT_NAME_TAMIL} செயலியில் நிறுத்துங்கள்.",
 }
 
 
@@ -59,9 +72,37 @@ def next_language(current, detected):
     return detected if detected in ("en", "ta") else current
 
 
+def command_words(text):
+    """The utterance as COMMANDS spells it: no punctuation, politeness, assistant name or repetition around it."""
+    words = re.sub(r"[.!?,…。！？]", " ", text.casefold()).split()
+    while len(words) > 1 and words[0] in _LEADING | _NAMES:
+        words.pop(0)
+    while len(words) > 1 and words[-1] in {"please"} | _NAMES:
+        words.pop()
+    if len(set(words)) == 1:  # "Stop, stop, stop!"
+        words = words[:1]
+    return " ".join(words)
+
+
 def detect_command(text):
-    words = " ".join(text.casefold().strip(" \t\r\n.!?,…。！？").split())
-    return COMMANDS.get(words)
+    return COMMANDS.get(command_words(text))
+
+
+async def stop_request(turn_id, send_stop):
+    """The caller said "stop": end the request still running on the server, not only the voice (its PC task went on,
+    and held up the next request). `turn_id` is the last turn sent to /live/chat, not the "stop" utterance's own turn.
+    `send_stop(turn_id)` returns the server's answer, or None when it wasn't acknowledged.
+
+    "idle": nothing was running; "stopped"; "failed": not acknowledged, so it may still be running; "approval": this
+    call's question is waiting, and the caller's word is the answer to it."""
+    if turn_id is None:
+        return "idle"
+    answer = await send_stop(turn_id)
+    if not isinstance(answer, dict):
+        return "failed"
+    if answer.get("approval") is True:
+        return "approval"
+    return "stopped" if answer.get("stopped") is True else "idle"
 
 
 def split_sentences(text, *, final=False, first_clause=False):
@@ -201,6 +242,7 @@ async def entrypoint(ctx):
     )
     lang = "en"
     current = Turn()
+    asked = None  # id of the last turn sent to /live/chat: the one a spoken "stop" is about
     speech_epoch = 0
     revisions = {}
     pending = set()
@@ -220,13 +262,15 @@ async def entrypoint(ctx):
             LOG.warning("Live TTS cancellation was not acknowledged")
 
     async def stop_turn(turn_id):
-        """Interrupted: stop this call's turn on the server now, so the model and the speech queue free the GPU while
-        the caller is still talking (2026-12-01: the next turn's STT took 1.3-2.2 s instead of ~0.45 s)."""
+        """Stop this call's turn on the server. Only for a spoken "stop", never for a mere interruption: noise and echo
+        interrupt too, and used to end PC tasks. Returns the server's answer, None when it gave none."""
         try:
             async with post("/live/chat/stop", json={"turn": turn_id}, timeout=2) as res:
                 check(res)
-        except (aiohttp.ClientError, TimeoutError, RuntimeError):
+                return await res.json()
+        except (aiohttp.ClientError, TimeoutError, RuntimeError, ValueError):
             LOG.warning("Live turn stop was not acknowledged")
+            return None
 
     def background(coro):
         task = asyncio.create_task(coro)
@@ -271,6 +315,7 @@ async def entrypoint(ctx):
 
     class Reply(llm.LLMStream):
         async def _run(self):
+            nonlocal asked
             turn = current
             item = next((i for i in reversed(self.chat_ctx.items)
                          if isinstance(i, llm.ChatMessage) and i.role == "user"), None)
@@ -289,6 +334,7 @@ async def entrypoint(ctx):
             body = {**chat_body(item.text_content, lang), "turn": turn.id}  # ties a later stop to this turn
             chat_start = turn.mark("chat_request_start", time.monotonic())
             turn.metric("endpoint_to_chat_request", turn.endpoint, chat_start)
+            asked = turn.id
             async with post("/live/chat", json=body) as res:
                 if res.status == 423:  # an action of the previous request is waiting for the caller's tap
                     send(WAITING_FOR_APPROVAL.get(lang, WAITING_FOR_APPROVAL["en"]))
@@ -384,7 +430,17 @@ async def entrypoint(ctx):
             if command is None:
                 return
             await self.session.interrupt()
-            if command == "leave":
+            if command == "stop":
+                outcome = await stop_request(asked, stop_turn)
+                if outcome == "approval":
+                    # The server decides: "stop" (in any of its forms) declines the question, "wait" is asked again.
+                    if command_words(new_message.text_content) != "wait":
+                        new_message.content = ["stop"]
+                    return
+                line = {"stopped": STOPPING, "failed": STOP_FAILED}.get(outcome)
+                if line:
+                    self.session.say(line[lang], allow_interruptions=True, add_to_chat_ctx=False)
+            elif command == "leave":
                 ctx.shutdown("Call ended")
             elif command in ("en", "ta"):
                 lang = command

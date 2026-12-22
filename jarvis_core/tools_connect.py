@@ -1,5 +1,8 @@
 """Brokered Jarvis Connect tools for paired phones."""
+import sys
+
 from . import app_devices, connect_continuity, device_commands
+from .branding import ASSISTANT_NAME
 from .tooling import Assessment, ToolDef
 
 TEXT_MAX = 2000  # fits the Windows confirmation in full, with its wording (broker.DIALOG_MAX)
@@ -51,6 +54,43 @@ def send_text(device, text):
     return _queue(device, "text", text=text)
 
 
+def _file_to_send(path):
+    """The real path of a file the assistant may offer to a phone. Stricter than Desktop's own "Send to": there the
+    owner picks the file, here a model does, so it must be in an approved folder and never in a private place."""
+    from . import connect_files, tools_files
+
+    if sys.platform != "win32":  # the private-folder fence describes Windows (see connect_files.check_share_root)
+        raise PermissionError("Sending PC files to a phone is not available on Linux yet.")
+    target = connect_files.canon(tools_files.resolve_path(path))
+    if not target.is_file():
+        raise ValueError("Choose a single file. For a folder, make a ZIP of it first.")
+    if connect_files._private(target):  # noqa: SLF001 - the same fence phones get in shared folders
+        raise PermissionError(f"That file is private on this PC or in {ASSISTANT_NAME}'s own folders (its workspace "
+                              "too), so it isn't sent. Copy it to Documents or Downloads first if you want to send it.")
+    return target
+
+
+def send_file(device, path):
+    _require_continuity(device)
+    sent = connect_continuity.send_file(device, str(_file_to_send(path)))
+    minutes = connect_continuity.OUTBOX_SECONDS // 60
+    return {"ok": True, "queued": True, "device": device, **sent, "expires_in_minutes": minutes,
+            "note": f"Offered, not received yet: the phone must connect and download it within {minutes} minutes."}
+
+
+def _size(count):
+    return f"{count} bytes" if count < 1024 else f"{count / 1024:.1f} KB" if count < 1024 ** 2 \
+        else f"{count / 1024 ** 2:.1f} MB"
+
+
+def assess_send_file(args):
+    _require_continuity(args["device"])
+    target = _file_to_send(args["path"])
+    # No standing approval covers this (not connect_send, given for links and text): every file is asked about.
+    return Assessment("consequential", f"Send this PC file to {_phone(args['device'])['name']} (phone {args['device']}):\n"
+                                       f"{target}\n{_size(target.stat().st_size)}")
+
+
 def ring(device, action):
     if action not in RING_ACTIONS:
         raise ValueError("Choose start or stop.")
@@ -84,4 +124,7 @@ TOOLS = [
             {**PHONE, "action": {"type": "string", "enum": list(MEDIA_ACTIONS)}}, ("device", "action"),
             lambda args: Assessment("consequential", f"Send media action {args['action']} to phone {args['device']}.",
                                     grant="connect_media"), ("connect",)),
+    # Last on purpose: the group's order decides which tools drop out when the offer is full.
+    ToolDef("connect_send_file", "Send one PC file to a paired phone (no USB or ADB); it downloads there.", send_file,
+            {**PHONE, "path": {"type": "string", "maxLength": 400}}, ("device", "path"), assess_send_file, ("connect",)),
 ]

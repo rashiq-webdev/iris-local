@@ -373,18 +373,21 @@ async def chat(request):
     from . import voice
 
     key = "live:" + owner[1]
+    turn = await _turn_id(request)
+    for gone in [room for room in _turns if room not in livekit_server._rooms]:
+        _turns.pop(gone, None)
+    if turn is not None:
+        # This room's current turn: a stop for an older turn no longer applies. Also for a spoken approval, so that a
+        # "stop" after "yes" reaches the approved request, which runs on in its own turn.
+        _turns[owner[1]] = turn
     if voice.approval_waiting():
         spoken = await _spoken_answer(request, key)
         if spoken is not None:
             return spoken
         # Another caller's approval, or not asked on a call: the agent says so (423), the request keeps waiting.
         return _error("Waiting for your approval on the screen.", 423)
-    turn = await _turn_id(request)
     if turn is None:
         return _error("Send a JSON object.", 400)
-    for gone in [room for room in _turns if room not in livekit_server._rooms]:
-        _turns.pop(gone, None)
-    _turns[owner[1]] = turn  # this room's current turn: a stop for an older turn no longer applies
     # A new turn in the same call replaces an interrupted one still running (barge-in).
     return await voice.text_stream_for_caller(request, session=key, stream_key=key, supersede=True,
                                               live_owner=(who.channel, who.device))
@@ -464,8 +467,9 @@ async def _spoken_answer(request, key):
 
 
 async def chat_stop(request):
-    """The agent was interrupted: stop its room's running turn now (as the caller's Stop would). Only the agent, only
-    its own room's turn; allowed while paused like any stop."""
+    """The caller said "stop": stop its room's running turn now (as the caller's Stop would). Only the agent, only its
+    own room's turn; allowed while paused like any stop. While this call's own approval question is waiting nothing is
+    stopped; "approval" tells the agent to send the caller's word as the answer instead."""
     if web.authorized(request):  # the shared rules first, like /live/tts/cancel (a signed-in caller is still refused below)
         refused = await web.check(request, "request.stop")
         if refused is not None:
@@ -479,7 +483,11 @@ async def chat_stop(request):
     if turn is None:
         return _error("Send a JSON object.", 400)
     if voice.approval_waiting():
-        return JSONResponse({"ok": True, "stopped": False})  # an approval decides that turn (tap Allow or Deny)
+        with voice.srv._live_lock:
+            asking = voice.srv.LIVE["pending"]
+            ours = bool(asking) and asking.get("live") == "live:" + owner[1]
+        # An approval decides that turn (Allow or Deny, spoken or tapped).
+        return JSONResponse({"ok": True, "stopped": False, **({"approval": True} if ours else {})})
     if turn != _turns.get(owner[1], ""):
         return JSONResponse({"ok": True, "stopped": False})  # a late stop for a turn that's already been replaced
     with voice._streams_lock:

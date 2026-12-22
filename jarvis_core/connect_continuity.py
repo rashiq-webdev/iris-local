@@ -189,6 +189,15 @@ def outbox_add(device_id, path, now=None):
     return {"token": token, "name": target.name, "size": target.stat().st_size}
 
 
+def send_file(device_id, path):
+    """Offer a PC file to one device: a one-time address, queued as a notification there. Returns {"name", "size"}."""
+    from . import device_commands
+
+    sent = outbox_add(device_id, path)
+    device_commands.queue(device_id, "file", url=f"/app/outbox/{sent['token']}", name=sent["name"], size=sent["size"])
+    return {"name": sent["name"], "size": sent["size"]}
+
+
 def outbox_get(token, now=None):
     now = now or time.time()
     with _lock:

@@ -35,7 +35,8 @@ OUTBOUND = {
 }
 # Actions on the owner's paired phones (Jarvis Connect tools): after untrusted content, always the owner's OK, even
 # with a standing grant and even for a link copied unchanged from the page; only words the owner typed are exempt.
-CONNECT_OUT = {"connect_send_text": "text", "connect_send_link": "url", "connect_ring": None, "connect_media": None}
+CONNECT_OUT = {"connect_send_text": "text", "connect_send_link": "url", "connect_ring": None, "connect_media": None,
+               "connect_send_file": None}  # a file is never exempt: its content isn't in the owner's words
 # Search tools: not gated normally, but in strict local-only mode a query that is not the user's own words (after
 # untrusted or personal content was read) needs the owner's OK, so nothing read earlier rides out in a query.
 QUERY_OUT = {"web_search": "query", "youtube_search": "query", "play_on_youtube": "query"}
@@ -55,7 +56,7 @@ def wrap(tool_name, text, force=False):
     """Tool output marked as untrusted data (only for tools in UNTRUSTED, or always with force)."""
     if not is_untrusted(tool_name) and not force:
         return text
-    body = re.sub(r"</?\s*untrusted[^>]*>", "[tag removed]", str(text), flags=re.I)
+    body = re.sub(r"<\s*/?\s*untrusted[^>]*>", "[tag removed]", str(text), flags=re.I)
     return (f'<untrusted source="{tool_name}">\n{NOTE.format(source=tool_name)}\n{body}\n</untrusted>')
 
 
@@ -145,7 +146,8 @@ def needs_approval(tool_name, args, request_text, tainted, seen_urls=()):
         value = (args or {}).get(field, "") if field else ""
         if field and _connect_user_gave(field, value, (args or {}).get("device"), request_text):
             return None
-        what = f" {str(value)[:200]!r}" if field else f" ({(args or {}).get('action', '')})"
+        detail = value if field else (args or {}).get("path")
+        what = f" {str(detail)[:200]!r}" if detail else f" ({(args or {}).get('action', '')})"
         return (f"after reading untrusted content ({', '.join(sorted(tainted))}), {ASSISTANT_NAME} wants to {tool_name} on "
                 f"phone {(args or {}).get('device', '')}{what}, which you didn't ask for in those words")
     if tainted and tool_name in PERSIST:

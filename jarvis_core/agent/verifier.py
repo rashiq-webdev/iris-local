@@ -7,6 +7,8 @@ Criteria kinds (deterministic, no model):
     file_exists   {"path": p}                          the file exists now
     file_contains {"path": p, "text": t}               the file holds the text now
     output_matches{"regex": r, "tool": name (optional)} a successful result matches
+    command_ran   {}                                   a command of the step ran to its end, whatever its exit code (set by the
+                                                       loop on a step that only looks at what fails; never on the last step)
     not_denied    {}                                   no call for the step was denied
     judge         {"question": q}                      a criterion no rule can decide: only a caller-supplied `judge` hook
                                                        may meet it (orchestrator.verify_output with a model behind it);
@@ -72,6 +74,9 @@ def check(criterion, observations, step_id, exists=os.path.exists, read=_read, j
         hit = next((o for o in mine if _good(o) and (not tool or o.get("tool") == tool)
                     and pattern.search(str(o.get("result", "")))), None)
         return bool(hit), "output matched" if hit else "no output matched"
+    if kind == "command_ran":
+        hit = any(o.get("ran") and not o.get("denied") for o in observations if o.get("step") == step_id)
+        return hit, "the command ran" if hit else "no command ran"
     if kind == "not_denied":
         denied = any(o.get("denied") for o in mine)
         return not denied, "a call was denied" if denied else "nothing denied"

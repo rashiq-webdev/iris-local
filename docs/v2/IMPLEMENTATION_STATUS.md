@@ -93,3 +93,19 @@ The phone can pair at the home Wi-Fi address (self-signed listener) and any cust
 not only at the Tailscale name. Design, threat model and residual risks: `docs/security/PAIRING_ANY_ADDRESS.md`. Evidence: unit tests only
 (`tests/test_connect_pairing_proof.py`, Android `PairAnyAddressTest`, `PairingTlsTest` on loopback TLS). Not tested on a real phone or against a
 real man in the middle. The typed-code path needs the owner to compare a check code; scanning the QR code avoids that.
+
+## 2026-12-22: reply language, chat-only prompt and follow-up lookup (branch lane21/conversation, not merged, not installed)
+
+| Part | State | Evidence |
+|---|---|---|
+| Reply language (`jarvis_core/reply_language.py`) | A typed Tamil, mixed or Tanglish request carries one sentence naming the form to answer in; a short follow-up keeps the conversation's language; a language the user names wins; English prompts are unchanged | `tests/test_reply_language.py` |
+| Chat-only prompt (`runtime.CHAT_ONLY_SYSTEM_PROMPT`) | A model with no tools is no longer told to call tools, and is told that general questions and earlier facts need none | same |
+| Older turns (`agent/context.py`, `memory_v2` on) | A follow-up with few words of its own also searches with the last clear user turn | same |
+| Tamil voice for typed turns (`voice_call_server.run_turn`) | A mostly Tamil reply is read by the Tamil voice whatever the page language is | same (speech mocked) |
+
+The language sentence is shared by the server (`runtime.build`) and the evaluated agent. The chat-only prompt reaches users only with
+a model that is offered no tools (experimental or tool-less); the default model keeps its tools and prompt, so an eval gain from that
+prompt says nothing about the default model. Also, the eval adapters no longer pass the task's language
+label to the agent, so new scores are not directly comparable with older ones. Unit tests only: whether a 2B/4B/9B model obeys the
+sentence needs a real model run, and the Tanglish wording needs a Tamil speaker. Spoken turns get no language sentence. Known limits: Tanglish
+detection is a word list, and Hinglish and other Latin-script languages are not recognised.

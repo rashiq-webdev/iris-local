@@ -136,7 +136,7 @@ class Packages(unittest.TestCase):
 
     def test_missing_optional(self):
         have = {"xclip": "/usr/bin/xclip", "wpctl": "/usr/bin/wpctl"}.get
-        self.assertEqual(ld.missing_optional(have), ["playerctl", "ffmpeg", "espeak"])
+        self.assertEqual(ld.missing_optional(have), ["playerctl", "ffmpeg", "espeak", "notify_send"])
         self.assertEqual(ld.missing_optional(lambda c: "x"), [])
         self.assertEqual(ld.missing_optional(lambda c: None)[:2], ["xclip", "wl_clipboard"])
 

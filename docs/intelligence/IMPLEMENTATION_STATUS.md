@@ -49,6 +49,20 @@ Manual selection: the existing `/api/v1/models/choice` still limits the everyday
 | Voice Brain benchmark (Qwen3.5 2B / 4B / 9B) | Measured, decision made | `docs/intelligence/VOICE_MODEL_BENCHMARKS.md`: 4B passed 12/12 tool cases and matched the 9B on accuracy with 2.3 GB less graphics memory; real Live calls: English median 2.18 s (4B) vs 1.79 s (9B), 3 calls each. Voice profile default = Qwen3.5 4B. **Tamil end-to-end latency not measured**: the recogniser returned empty text for the synthetic Tamil question in 5 of 6 calls; the 2B cannot yet be run through Live |
 | Website on https://jarvis-local-ai.duckdns.org | Live, verified | All 15 pages return 200 (unknown path 404); HTTPS certificate valid; security headers incl. Content-Security-Policy and COOP; headless-browser check: no CSP violations, filters hydrate, no element wider than the viewport at 390 px on 9 pages |
 
+## 2026-12-22: code work in the agent loop (Intelligence 2.1, coding track)
+
+| What | State | Evidence |
+|---|---|---|
+| A failed command is shown to the model with its end (the assertion), files keep their line breaks and indentation | Built | Before: 300 characters of the failure, file text on one line. `tests/test_agent_coding.py` |
+| `Files involved:` line while a run is red: files from the traceback and the request, read or not, library files left out | Built | same tests |
+| No completion on code changed after the last test run; that run is really repeated after an edit (before: the stored pass was returned) | Built | same tests, one with real files and real unittest runs in the eval sandbox |
+| The loop's command rules know the app's own tools (`run_dev_command`, `run_shell`, `read_code`), not only the sandbox names | Built | same tests |
+
+Unit-test evidence with a scripted model only: **no real model was run**, so the effect on 4B/9B results is not measured.
+Not built: a diff of the changes shown before finishing; protection of tests the user said not to change; steps that only ask
+the model to think ("examine the error"), which still cannot be verified; long tool results are cut to 3500 characters from
+the start before the loop sees them (`tooling.to_openjarvis`), so the end of a very long test log can still be lost.
+
 ## Still to do
 
 - Strict local-only mode (agent finished building; not yet verified or merged), optional LiveKit setup in the Windows installer

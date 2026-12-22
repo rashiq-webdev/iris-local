@@ -96,6 +96,12 @@ class ParseTests(unittest.TestCase):
         self.assertEqual(calls, [])
         self.assertIn("not valid JSON", errors[0])
 
+    def test_an_empty_reply_is_a_mistake_to_correct_not_a_finished_step(self):
+        for text in ("", "  \n", "```\n```"):
+            calls, done, answer, errors = chooser.parse_reply(text, self.NAMES)
+            self.assertEqual((calls, done, answer), ([], False, None))
+            self.assertTrue(errors, repr(text))
+
     def test_prose_around_calls_is_ignored_but_a_reply_with_no_call_and_no_done_is_a_format_error(self):
         calls, done, answer, errors = chooser.parse_reply("I will read the file now.", self.NAMES)
         self.assertEqual((calls, done, answer), ([], False, None))
@@ -120,6 +126,41 @@ class ParseTests(unittest.TestCase):
         self.assertTrue(done)
 
 
+class ObservationMemoryTests(unittest.TestCase):
+    """A small model forgot a 300-byte file one call later (observations were cut to 200 characters) and read it again in circles."""
+
+    FILE = "def sum_to(n):\n    return sum(range(1, n))\n" * 6
+
+    def test_a_file_read_earlier_stays_readable_in_full_after_newer_calls(self):
+        reads = obs("read_file", result=self.FILE, args={"path": "mathutil.py"})
+        others = [obs("run_command", result="out", args={"command": f"c{i}"}) for i in range(7)]
+        text = chooser.render_observations([reads] + others, "s1")
+        self.assertIn(" ".join(self.FILE[:300].split()), text)
+        self.assertIn("read earlier, unchanged since", text)
+
+    def test_the_newest_command_output_gets_room_but_older_ones_stay_short(self):
+        first = obs("run_command", result="A" * 1500, args={"command": "one"})
+        second = obs("run_command", result="B" * 1500, args={"command": "two"})
+        text = chooser.render_observations([first, second], "s1")
+        self.assertIn("B" * 1500, text)
+        self.assertNotIn("A" * 500, text)
+
+    def test_a_file_that_was_written_since_is_not_shown_as_current(self):
+        reads = obs("read_file", result=self.FILE, args={"path": "mathutil.py"})
+        write = obs("write_file", result="ok", args={"path": "mathutil.py", "content": "x"})
+        others = [obs("run_command", result="out", args={"command": f"c{i}"}) for i in range(7)]
+        text = chooser.render_observations([reads, write] + others, "s1")
+        self.assertNotIn(" ".join(self.FILE[:300].split()), text)
+
+    def test_a_repeated_read_is_not_shown_twice_as_new_content(self):
+        one = obs("read_file", result="UNIQUE-MARKER-7 " + self.FILE, args={"path": "a.py"})
+        again = obs("read_file", result="already read", args={"path": "a.py"})
+        again["duplicate"] = True
+        text = chooser.render_observations([one, again], "s1")
+        self.assertEqual(text.count("UNIQUE-MARKER-7"), 1)    # shown once, not twice
+        self.assertIn("already done, not run again", text)
+
+
 class PromptTests(unittest.TestCase):
     def test_tool_line_shows_types_required_and_enum(self):
         line = chooser.tool_line(tool("set_mode", {"mode": {"type": "string", "enum": ["a", "b"]},
@@ -129,8 +170,8 @@ class PromptTests(unittest.TestCase):
         self.assertNotIn("More text", line)
 
     def test_observations_are_fenced_and_the_newest_gets_the_longer_budget(self):
-        old = obs("read_file", result="x" * 500, args={"path": "a"})
-        new = obs("read_file", result="y" * 500, args={"path": "b"})
+        old = obs("lookup", result="x" * 500, args={"q": "a"})
+        new = obs("lookup", result="y" * 500, args={"q": "b"})
         text = chooser.render_observations([old, new], "s1")
         first, second = text.split("\n")
         self.assertLess(len(first), len(second))
