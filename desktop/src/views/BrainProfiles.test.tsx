@@ -63,6 +63,8 @@ describe("Brain profiles", () => {
   it("edits and saves a profile", async () => {
     const request = setup(makeView(), makeView());
     const card = await screen.findByRole("article", { name: "Lite profile" });
+    // The model list can arrive after the card renders (it flaked on a slow CI machine): wait for the option first.
+    await waitFor(() => expect(within(card).getByLabelText("Model").querySelector('option[value="qwen3.5:2b"]')).toBeTruthy());
     fireEvent.change(within(card).getByLabelText("Model"), { target: { value: "qwen3.5:2b" } });
     fireEvent.change(within(card).getByLabelText("Context"), { target: { value: "2048" } });
     fireEvent.change(within(card).getByLabelText("Answer length"), { target: { value: "300" } });

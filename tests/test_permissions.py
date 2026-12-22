@@ -47,8 +47,12 @@ class RouteInventoryTests(IsolatedState):
             seen.append(action)
             raise Refused(action)
 
+        # Some routes answer "paused" or "PC locked" before they reach the permission check; pin both so the result
+        # never depends on whether the machine running the test is locked.
         with mock.patch.object(web, "authorized", return_value=True), \
-                mock.patch.object(permissions, "authorize", side_effect=spy):
+                mock.patch.object(permissions, "authorize", side_effect=spy), \
+                mock.patch.object(state, "paused", return_value=False), \
+                mock.patch.object(self.server, "pc_locked", return_value=False):
             for path, guard in permissions.ROUTES.items():
                 if guard not in permissions.ACTIONS:
                     continue
