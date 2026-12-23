@@ -6,11 +6,18 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.siteUrl),
-  title: { default: `${BRAND.product}: ${BRAND.tagline}`, template: `%s · ${BRAND.product}` },
-  description: BRAND.description,
+  title: { default: `${BRAND.product}: private AI assistant for Windows and Android`, template: `%s · ${BRAND.product}` },
+  description:
+    "Iris is a free, open-source AI assistant that runs on your own Windows PC and connects to your Android phone. No account; cloud AI is off by default.",
   // Every page names its own address on siteUrl, for search engines and link previews ("./" is the current page).
   alternates: { canonical: "./" },
-  openGraph: { type: "website", siteName: BRAND.product, url: "./" },
+  openGraph: {
+    type: "website",
+    siteName: BRAND.product,
+    url: "./",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: `${BRAND.product} logo` }],
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

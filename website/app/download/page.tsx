@@ -3,7 +3,10 @@ import Link from "next/link";
 import { BRAND } from "../brand";
 import data from "../../data/releases.json";
 
-export const metadata: Metadata = { title: "Download" };
+export const metadata: Metadata = {
+  title: "Download for Windows, Android and Linux",
+  description: "Download the free IRIS Local beta for Windows 11, Android and Ubuntu. Every file is listed with its size and SHA-256 checksum. No account needed.",
+};
 
 interface Asset {
   platform: "windows" | "android" | "linux";
@@ -120,7 +123,7 @@ export default function Download() {
       <section aria-labelledby="verify" className="card mt-6 p-6">
         <h2 id="verify" className="border-b border-line pb-4 text-xl font-semibold">How verification works</h2>
         <p className="mt-4 max-w-3xl text-muted">
-          Once a release exists, each file will be listed here with its size and a SHA-256 checksum, so you can check them. The Windows installer is not code-signed, and Windows may warn about an unknown publisher; an APK is signed with the project's own key, not a store key. There is no Microsoft Store or Google Play listing. Check the checksum before installing. In PowerShell:
+          Each file is listed here with its size and a SHA-256 checksum, so you can check it. The Windows installer is not code-signed, and Windows may warn about an unknown publisher; an APK is signed with the project's own key, not a store key. There is no Microsoft Store or Google Play listing. Check the checksum before installing. In PowerShell:
         </p>
         <pre className="mt-4 overflow-x-auto rounded-lg border border-line bg-bg p-4 font-mono text-sm">
           <code>Get-FileHash .\file.exe -Algorithm SHA256</code>

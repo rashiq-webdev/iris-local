@@ -1,7 +1,12 @@
+export const metadata = {
+  title: "Install on Ubuntu Linux (beta)",
+  description: "Install the Iris local AI server on Ubuntu 22.04 or newer: download the tarball, preview the steps with a dry run, then install without sudo.",
+};
+
 # Install on Linux (Ubuntu, beta)
 
-Linux support is a **beta** for the PC side of Iris. There is no downloadable Linux release yet. For now you install from source with
-`scripts/linux/install.sh` in the [IRIS Local repository](https://github.com/rashiq-webdev/iris-local); a release tarball is coming.
+Linux support is a **beta** for the PC side of Iris. Get the server tarball from the
+[download page](/download/#linux), or use a copy of the [IRIS Local repository](https://github.com/rashiq-webdev/iris-local).
 
 ## Tested so far
 
@@ -16,7 +21,7 @@ desktop with a microphone or a GPU. Expect rough edges, and please report them.
 
 ## Steps
 
-From a copy of the repository, run the installer:
+From the unpacked tarball or a copy of the repository, run the installer:
 
 ```bash
 bash scripts/linux/install.sh --dry-run

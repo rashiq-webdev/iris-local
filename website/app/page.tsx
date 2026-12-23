@@ -2,7 +2,8 @@ import Link from "next/link";
 import { FEATURES } from "./features";
 import Chip from "./components/Chip";
 import Screenshots from "./Screenshots";
-import { BRAND } from "./brand";
+import { BRAND, REPO } from "./brand";
+import data from "../data/releases.json";
 
 const POINTS = [
   "Hardware-aware recommendations from your PC's graphics card, memory and disk.",
@@ -10,26 +11,35 @@ const POINTS = [
   "Optional experimental community models that start chat-only.",
 ];
 
+const latest = data.releases[0];
+// What search engines may show about the app. Only facts that are on this page; no ratings.
+const APP = {
+  "@context": "https://schema.org", "@type": "SoftwareApplication", name: BRAND.product, alternateName: BRAND.assistant,
+  description: BRAND.description, url: `${BRAND.siteUrl}/`, applicationCategory: "UtilitiesApplication",
+  operatingSystem: "Windows 11, Android 8.0+, Ubuntu 22.04+", softwareVersion: latest.version, isAccessibleForFree: true,
+  license: "https://www.apache.org/licenses/LICENSE-2.0", downloadUrl: `${BRAND.siteUrl}/download/`, sameAs: [REPO],
+  offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+};
+
 export default function Home() {
   const highlights = FEATURES.filter((feature) => feature.state === "verified").slice(0, 6);
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP) }} />
       <section className="grid items-center gap-10 py-6 sm:py-10 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
         <div>
           <p className="eyebrow">{BRAND.product} · Windows · Linux (beta) · Android · open source</p>
-          <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-6xl">{BRAND.tagline}</h1>
+          <h1 className="mt-5 max-w-3xl text-4xl font-bold leading-tight sm:text-6xl">A private AI assistant that runs on your own PC</h1>
           <p className="mt-5 max-w-2xl text-lg text-muted">
-            {BRAND.description} Meet {BRAND.assistant}, the assistant you talk to.
+            {BRAND.description} Meet {BRAND.assistant}, the assistant you talk to. {BRAND.tagline}
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/download/#windows" className="btn btn-primary">Download for Windows</Link>
             <Link href="/download/#linux" className="btn btn-ghost">Linux (beta)</Link>
             <Link href="/download/#android" className="btn btn-ghost">Download for Android</Link>
-            <span className="btn btn-ghost font-normal text-muted" title="The repository opens with the public beta">
-              Source code: with the public beta
-            </span>
+            <a href={REPO} className="btn btn-ghost">Source code on GitHub</a>
           </div>
-          <p className="mt-3 text-sm text-muted">{BRAND.product} hasn&apos;t had a public release yet. The download page will list real, verified builds only.</p>
+          <p className="mt-3 text-sm text-muted">Free beta: version {latest.version}, released {latest.date}. The Windows installer is not code-signed yet; the download page explains the warning and lists checksums.</p>
         </div>
 
         <div aria-hidden="true" className="flex items-end justify-center gap-4">

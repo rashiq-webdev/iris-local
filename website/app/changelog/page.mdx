@@ -1,12 +1,25 @@
-export const metadata = { title: "Changelog" };
+export const metadata = {
+  title: "Changelog",
+  description: "What is new in each IRIS Local release for Windows, Android and Linux.",
+};
 
 <div className="prose max-w-3xl">
 
 # Changelog
 
-Iris hasn't had a public release yet. Builds will be available from GitHub Releases when the first beta is published.
+Iris is in public beta. Get the files from the [download page](/download/).
 
-## 2.0.0 (unreleased beta)
+## 2.0.0 beta 2 (21 December 2026)
+
+- Fixes four install problems found in beta 1: missing model lists, a slow Ollama download, a start-up task left behind after uninstalling, and
+  unreliable server updates. A full install test of this exact build on a clean PC has not been done yet.
+- The phone app updates in place over beta 1.
+- Experimental autonomous tasks are off by default.
+- [Full release notes](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.2)
+
+## 2.0.0 beta 1 (10 December 2026)
+
+The first public beta.
 
 - Iris Desktop has a per-user Windows installer and a setup screen with optional voice, NVIDIA GPU voice libraries
   and Ollama. Iris starts at sign-in after setup.

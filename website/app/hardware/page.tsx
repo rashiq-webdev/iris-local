@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Advisor from "./Advisor";
 
-export const metadata: Metadata = { title: "Hardware" };
+export const metadata: Metadata = {
+  title: "Hardware: which local AI model can my PC run?",
+  description: "Check what your PC needs to run a local AI assistant, and which model size suits your graphics card and memory.",
+};
 
 export default function Hardware() {
   return (

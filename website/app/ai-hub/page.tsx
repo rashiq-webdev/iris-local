@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-export const metadata: Metadata = { title: "AI Hub" };
+export const metadata: Metadata = {
+  title: "AI Hub: find a local AI model that fits your PC",
+  description: "See which local AI models fit your graphics card, memory and disk, download one with Ollama after you confirm, and measure its real speed on your own PC.",
+};
 
 const STEPS = ["Recommend", "Download (you confirm)", "Measure and test"];
 

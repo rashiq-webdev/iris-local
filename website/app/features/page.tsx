@@ -3,7 +3,10 @@ import { BRAND } from "../brand";
 import FeatureGrid from "./FeatureGrid";
 import Screenshots from "../Screenshots";
 
-export const metadata: Metadata = { title: "Features" };
+export const metadata: Metadata = {
+  title: "Features: local AI, PC remote control, voice",
+  description: "What Iris can do today and what is still experimental: local AI chat and tasks, PC control from your phone, voice, file transfer and Privacy Mode.",
+};
 
 export default function Features() {
   return (
