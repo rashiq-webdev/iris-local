@@ -18,6 +18,8 @@ export const metadata: Metadata = {
     images: [{ url: "/og.png", width: 1200, height: 630, alt: `${BRAND.product} logo` }],
   },
   twitter: { card: "summary_large_image" },
+  // Proves to Google Search Console that the owner runs this site. Public by design; keep it, or the proof lapses.
+  verification: { google: "26NoFoHw_wXpdYGf_pwWEoT7aoTJVZ1lH-RdoGYwD4I" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
