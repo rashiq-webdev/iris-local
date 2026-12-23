@@ -2357,6 +2357,11 @@ class ContinuityAndBrowserFixTests(IsolatedState):
         tools_desktop._start_apps_cache.clear()
         with mock.patch.object(tools_desktop.subprocess, "run", lambda *a, **k: Done()):
             self.assertEqual(tools_desktop.resolve_app("Chrome")["AppID"], "Chrome")
+            for said in ("chrome in pc", "Chrome on my PC", "chrome on the laptop"):
+                self.assertEqual(tools_desktop.resolve_app(said)["AppID"], "Chrome", said)
+            for said in ("in pc", "nosuchapp on my pc"):
+                with self.assertRaisesRegex(LookupError, "No installed Start menu app"):
+                    tools_desktop.resolve_app(said)
         tools_desktop._start_apps_cache.clear()
 
         class Empty:

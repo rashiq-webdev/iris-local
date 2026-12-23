@@ -220,6 +220,9 @@ ALIASES = {"vs code": "visual studio code", "vscode": "visual studio code", "chr
            "settings": "settings", "word": "word", "excel": "excel"}
 
 
+ON_THIS_PC = re.compile(r"\s+(?:in|on)\s+(?:my\s+|the\s+|this\s+)?(?:pc|computer|laptop)\s*$", re.I)
+
+
 def resolve_app(name):
     wanted = ALIASES.get(name.casefold().strip(), name.casefold().strip())
     apps = [app for app in start_apps() if not BLOCKED_APP_WORDS.search(app["Name"])]
@@ -230,6 +233,9 @@ def resolve_app(name):
     if len(partial) == 1:
         return partial[0]
     if not partial:
+        plain = ON_THIS_PC.sub("", name)     # "chrome in pc": where to open it, not part of the app's name
+        if plain != name and plain.strip():
+            return resolve_app(plain)
         raise LookupError(f"No installed Start menu app matches '{name}'")
     raise LookupError("Several apps match: " + ", ".join(app["Name"] for app in partial[:8]))
 

@@ -50,12 +50,14 @@ describe("Companion view", () => {
     setup({ enabled: false, devices: [] });
     expect((await screen.findByRole("switch", { name: "Companion feature" }) as HTMLInputElement).checked).toBe(false);
     expect(screen.getByText(/overlay, microphone and notification permissions/i)).toBeTruthy();
-    expect(screen.getByText(/No phone is paired yet/)).toBeTruthy();
+    expect(await screen.findByText(/No phone is paired yet/)).toBeTruthy();   // the switch is there before the data is
   });
 
   it("turns the feature on from the PC", async () => {
     const { calls } = setup({ enabled: false });
-    fireEvent.click(await screen.findByRole("switch", { name: "Companion feature" }));
+    const toggle = await screen.findByRole("switch", { name: "Companion feature" }) as HTMLInputElement;
+    await waitFor(() => expect(toggle.disabled).toBe(false));   // it cannot be used until the data has loaded
+    fireEvent.click(toggle);
     await waitFor(() => expect(calls.some((call) => call.path.endsWith("/personal/feature") && call.body?.on === true)).toBe(true));
   });
 
