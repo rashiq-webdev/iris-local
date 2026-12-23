@@ -8,6 +8,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(BRAND.siteUrl),
   title: { default: `${BRAND.product}: ${BRAND.tagline}`, template: `%s · ${BRAND.product}` },
   description: BRAND.description,
+  // Every page names its own address on siteUrl, for search engines and link previews ("./" is the current page).
+  alternates: { canonical: "./" },
+  openGraph: { type: "website", siteName: BRAND.product, url: "./" },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
