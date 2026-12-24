@@ -76,7 +76,8 @@ def ensure_running(timeout=30.0):
     by itself after OLLAMA_KEEP_ALIVE. Returns the process it started, or None when one was already listening."""
     if listening():
         return None
-    process = subprocess.Popen(command(), env={**os.environ, **SETTINGS}, stdout=subprocess.DEVNULL,
+    # Not our own folder: a running program keeps its working folder open, and the installer could not replace it.
+    process = subprocess.Popen(command(), cwd=os.path.expanduser("~"), env={**os.environ, **SETTINGS}, stdout=subprocess.DEVNULL,
                                stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
     deadline = time.monotonic() + timeout

@@ -66,6 +66,27 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
     if ($code -ne 0) { throw "$(Split-Path -Leaf $exe) failed (exit $code)" }
 }
 
+# <move-code>
+if (-not $renameTries) { $renameTries = 8 }
+function Move-Code([string]$from, [string]$to) {
+    # Rename the folder. A program Iris started (Ollama, adb) can have it as its working folder: Windows then refuses the rename but
+    # not moving what is inside. The main file leaves first and arrives last, so a folder without it is an unfinished move.
+    for ($try = 1; $try -le $renameTries -and -not (Test-Path -LiteralPath $to); $try++) {
+        try { Move-Item -LiteralPath $from -Destination $to -ErrorAction Stop; return }
+        catch { if ($try -lt $renameTries) { Start-Sleep -Seconds 2 } }  # a file still held open for a moment
+    }
+    New-Item -ItemType Directory -Force -Path $to | Out-Null
+    $leaving = $from -eq $server
+    $items = Get-ChildItem -LiteralPath $from -Force | Sort-Object { ($_.Name -eq 'voice_call_server.py') -ne $leaving }
+    foreach ($item in $items) {
+        $target = Join-Path $to $item.Name
+        if (Test-Path -LiteralPath $target) { Remove-Item -LiteralPath $target -Recurse -Force -ErrorAction Stop }
+        Move-Item -LiteralPath $item.FullName -Destination $target -ErrorAction Stop
+    }
+    Remove-Item -LiteralPath $from -Force -ErrorAction SilentlyContinue
+}
+# </move-code>
+
 # 1. Never touch someone else's install
 if ((Test-Path -LiteralPath $venv) -and -not (Test-Path -LiteralPath $marker) -and -not (Test-Path -LiteralPath $started)) {
     throw "$Root already holds an Iris setup that this installer didn't make. Nothing was changed."
@@ -85,9 +106,11 @@ New-Item -ItemType Directory -Force -Path $Root | Out-Null
 if (-not (Test-Path -LiteralPath $marker)) { Set-Content -LiteralPath $started -Value (Get-Date -Format s) -Encoding utf8 }
 
 # An update that was interrupted mid-swap left the previous code in server.old: put it back first.
-if (-not (Test-Path -LiteralPath $server) -and (Test-Path -LiteralPath "$server.old")) {
-    Move-Item -LiteralPath "$server.old" -Destination $server
+# <repair>
+if ((Test-Path -LiteralPath "$server.old\voice_call_server.py") -and -not (Test-Path -LiteralPath "$server\voice_call_server.py")) {
+    Move-Code "$server.old" $server
 }
+# </repair>
 
 # 2. Python: the one given, else a Python 3.11 already on this PC (the py launcher), else the pinned download
 if (-not $Python -and -not $DownloadPython) {
@@ -202,25 +225,19 @@ $stopped = @(Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='
 $stopped | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 if ($stopped.Count) { Wait-Process -Id ($stopped | ForEach-Object { $_.ProcessId }) -Timeout 30 -ErrorAction SilentlyContinue }
 function Restart-OldServer { if ($stopped.Count -and -not $NoTask -and -not $NoStart) { Start-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue } }
+# <swap>
 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
 try {
-    if (Test-Path -LiteralPath $server) {
-        for ($try = 1; ; $try++) {
-            try { Move-Item -LiteralPath $server -Destination $old -ErrorAction Stop; break }
-            catch { if ($try -ge 15) { throw }; Start-Sleep -Seconds 2 }  # a file still held open for a moment
-        }
-    }
-    try {
-        Move-Item -LiteralPath $next -Destination $server
-    } catch {
-        if (Test-Path -LiteralPath $old) { Move-Item -LiteralPath $old -Destination $server }
-        throw "The new version couldn't be put in place, so the previous one was kept: $($_.Exception.Message)"
-    }
+    if (Test-Path -LiteralPath $server) { Move-Code $server $old }
+    Move-Code $next $server
 } catch {
+    $why = $_.Exception.Message
+    if (Test-Path -LiteralPath "$old\voice_call_server.py") { Move-Code $old $server }
     Restart-OldServer  # never leave the PC with the server stopped because an update failed
-    throw
+    throw "The new version couldn't be put in place, so the previous one was kept: $why"
 }
 if (Test-Path -LiteralPath $old) { Remove-Item -LiteralPath $old -Recurse -Force }
+# </swap>
 
 # 5. Start at sign-in (this user only)
 $pythonw = Join-Path $venv 'Scripts\pythonw.exe'

@@ -70,6 +70,8 @@ class ModelDownloadsTests(IsolatedState):
             return httpx.Response(200, json={"models": self.weights})
         if request.method == "POST" and path == "/api/pull":
             self.assertEqual(body, {"model": self.TAG, "stream": True})
+            if hasattr(self, "pull_timeouts"):
+                self.pull_timeouts.append(request.extensions["timeout"])
             chunks = ((json.dumps(item) + "\n").encode() for item in self.stream())
             return httpx.Response(200, content=chunks)
         if request.method == "DELETE" and path == "/api/delete":
@@ -186,6 +188,14 @@ class ModelDownloadsTests(IsolatedState):
         self.audit.assert_any_call("models", "download_done", {
             "model": "alpha", "tag": self.TAG, "seconds": 2.1, "bytes": 200,
         })
+
+    def test_a_slow_disk_may_verify_in_silence_for_minutes(self):
+        # Ollama sends nothing while it hashes the file. Seen on a clean VM: "failed: timed out" after 120 s, and then the model was there.
+        self.pull_timeouts = []
+        self.start()
+        self.finished()
+        self.assertGreaterEqual(self.pull_timeouts[0]["read"], 1800)
+        self.assertLessEqual(self.pull_timeouts[0]["connect"], 3)
 
     def test_failed_streams(self):
         for items, message in (

@@ -1,0 +1,33 @@
+AppVeyor build 55336697, Beta 3 installer SHA-256 85ca93371eff15a1fd0afb8a7a4aff882235b76c2608e9f200a3f6962bdfba3d, 2026-12-24. RESULT lines only.
+
+[00:00:06] RESULT pass      2.1s  machine :: Microsoft Windows Server 2019 Datacenter; Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz; RAM 4.9 GB; no GPU: True
+[00:00:09] RESULT pass      2.4s  fetch the Beta 3 candidate and verify SHA-256 :: ok 85CA93371EFF15A1FD0AFB8A7A4AFF882235B76C2608E9F200A3F6962BDFBA3D
+[00:00:09] RESULT pass      0.6s  fetch published Beta 1 and verify against its manifest :: ok
+[00:00:09] --- PART A: clean install of the Beta 3 candidate ---
+[00:00:10] RESULT pass      1.1s  A1 silent install (Beta 3) :: installed
+[00:00:10] RESULT pass        0s  A2 payload contains the catalogs and the download fix :: config: community_catalog.json, config.example.toml, model_catalog.json; ProgressPreference fix: True
+[00:01:57] RESULT pass    106.5s  A3 install.ps1 server set-up (no Ollama) :: Iris is installed in C:\Users\appveyor\AppData\Local\OpenJarvisLocal.
+[00:01:58] RESULT pass        1s  A3b server log :: printed above
+[00:01:58] RESULT pass      0.3s  A4 server health :: ok over http build=1797838318
+[00:02:00] RESULT pass      1.6s  A5 sign-in + hardware recommendation :: tier=lite model=qwen3.5:4b profile=eco
+[00:02:01] RESULT pass      1.3s  A6 unknown model refused WITHOUT the catalog error :: refused: HTTP 409 {"error":"The local model server isn't answering."}
+[00:02:08] RESULT pass      6.6s  A7 kill server, start-up task brings it back :: recovered
+[00:02:23] RESULT pass     15.1s  A8 app restart keeps the server :: ok build=1797838318
+[00:02:40] RESULT pass     17.4s  A9 uninstall removes the app, the start-up task and the server process (data kept) :: app gone: True; task left: False; server processes left: 0; data kept: True
+[00:02:41] RESULT pass        1s  A10 reinstall :: ok
+[00:02:41] --- PART C: Ollama, model download, first answer (Beta 3) ---
+[00:07:22] RESULT pass    280.8s  C1 install.ps1 -Ollama, timed (up to 28 min) :: exit 0. download 80 s; silent installer + server restart 196 s
+[00:07:22] RESULT pass      0.1s  C2 ollama present and answering :: ollama version is 0.40.25
+[00:09:34] RESULT pass    131.5s  C3 model download of the recommended model (up to 15 min) :: downloaded qwen3.5:4b
+[00:14:49] RESULT pass    315.3s  C4 select the downloaded model (as the wizard does) and get the first local AI answer (CPU only) :: after 315.1 s: {"heard":"Reply with the single word: ready","reply":"ready","tools":[],"audio":"","more_audio":"","brain":{"brain":"local","model":"qwen3.5:4b","label":"qwen3.5:4b","provider":"Ollama","profile":"balanced","skills":[],"unfinished":false},"seconds":315.0}
+[00:14:59] RESULT pass      9.8s  C5 update the server while the Ollama that Iris started is running :: ollama servers running: 2; server answers
+[00:14:59] --- PART B: update Beta 1 to Beta 3 ---
+[00:15:21] RESULT pass       22s  B0 reset the sandbox to a clean state (app, task, data folder) :: app present: False; data present: False
+[00:16:44] RESULT pass     83.1s  B1 install published Beta 1 and set up its server :: beta1 server up build=1796835006; catalog present: False (expected False)
+[00:16:46] RESULT pass      2.2s  B2 mark user data, record Beta 1 server BUILD stamp, install Beta 3 over Beta 1 :: installed over Beta 1. server BUILD ; shipped BUILD b2c611ab0a78; app would show 'server outdated': True
+[00:16:46] RESULT pass        0s  B2b hold the server folder open, as the Ollama started by Beta 1 does :: process 500 sits in the server folder
+[00:17:09] RESULT pass     22.6s  B3 server update (the same installer script the app runs for Update server) :: updated: BUILD now matches the shipped one; catalog present: True; data kept: True; server answers
+[00:17:09] --- PART D: someone who already has the broken Beta 2 installs Beta 3 ---
+[00:17:28] RESULT pass     19.6s  D0 reset the sandbox to a clean state (app, task, data folder) :: app present: False; data present: True
+[00:19:15] RESULT pass    106.9s  D1 install published Beta 2 and run its set-up (expected: server does not answer) :: set-up failed as expected
+[00:19:41] RESULT pass     26.2s  D2 install Beta 3 over it and update the server :: server answers; data kept

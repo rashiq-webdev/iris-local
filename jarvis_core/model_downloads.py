@@ -396,7 +396,9 @@ def _run_pull(tag, began, expected=None):
     try:
         with _client() as client:
             success = False
-            with client.stream("POST", "/api/pull", json={"model": tag, "stream": True}) as response:
+            # Ollama says nothing while it verifies the file, which takes minutes for a big model on a slow disk.
+            with client.stream("POST", "/api/pull", json={"model": tag, "stream": True},
+                               timeout=httpx.Timeout(120, connect=3, read=1800)) as response:
                 response.raise_for_status()
                 for line in response.iter_lines():
                     if _cancel.is_set():

@@ -83,7 +83,9 @@ function Platform({ id, title, release }: { id: "windows" | "android"; title: st
 
 export default function Download() {
   const latest = releases[0];
-  const found = releases.find((release) => release.assets.some((asset) => asset.platform === "linux"));
+  // A release can be for one platform only: each card shows the newest build that exists for it.
+  const newest = (id: Asset["platform"]) => releases.find((release) => release.assets.some((asset) => asset.platform === id));
+  const found = newest("linux");
   const linux = found ? { release: found, asset: found.assets.find((asset) => asset.platform === "linux") as Asset } : null;
   return (
     <>
@@ -93,8 +95,8 @@ export default function Download() {
         <Link href="/hardware/">Hardware</Link> for what your PC needs.
       </p>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <Platform id="windows" title="Windows" release={latest} />
-        <Platform id="android" title="Android" release={latest} />
+        <Platform id="windows" title="Windows" release={newest("windows")} />
+        <Platform id="android" title="Android" release={newest("android")} />
       </div>
       <section id="linux" aria-labelledby="linux-title" className="card mt-6 scroll-mt-6 p-6">
         <div className="flex items-center justify-between border-b border-line pb-4">

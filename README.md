@@ -16,9 +16,9 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 
 Website and downloads: **[openiris.in](https://openiris.in/)**
 
-The latest public **beta** is [2.0.0 beta 2](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.2) (a pre-release), with
-SHA-256 checksums in `SHA256SUMS.txt`. **Its Windows installer is broken on a new PC**: Iris does not start, because files are missing.
-Beta 3 with the fix is being prepared. There is no Microsoft Store or Google Play listing. You can also [build from source](#build-from-source).
+The latest public **beta** for Windows is [2.0.0 beta 3](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.3) (a pre-release), with
+SHA-256 checksums in `SHA256SUMS.txt`. The Android app is in [beta 2](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.2); don't use the beta 2 Windows
+installer, which does not start on a new PC. There is no Microsoft Store or Google Play listing. You can also [build from source](#build-from-source).
 
 - **Windows 11 x64** (Windows 10 22H2 should work but is untested). Iris Desktop uses a per-user installer and needs no
   administrator access. The installer is not code-signed, so Windows may warn about an unknown publisher.

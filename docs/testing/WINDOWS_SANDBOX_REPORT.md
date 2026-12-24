@@ -139,3 +139,9 @@ Cause: `scripts/stage_payload.py` did not pack `jarvis_core/agent/` (needed at s
 from the Beta 2 source: `ModuleNotFoundError: No module named 'jarvis_core.agent'`. With both folders packed, all 217 modules import and the app builds in a
 clean environment. A test now fails when staged code imports a file that is not staged, and the release build imports the staged copy before packing it.
 **Not yet done:** a clean-VM run of an installer that contains the fix.
+
+## Beta 3 on AppVeyor (2026-12-24): every step passes
+
+Evidence label: **hosted CI VM (Windows Server 2019, no GPU), automated**. Build 55336697, log in `docs/testing/evidence/appveyor-beta3-2026-12-24.txt`.
+A first candidate (build 55336634) installed and answered, but showed two older defects, both fixed before the final run: updates blocked by a running
+Ollama, and "failed: timed out" during model verification. Not covered: Windows 11, the set-up screens, voice, GPU, phone pairing.

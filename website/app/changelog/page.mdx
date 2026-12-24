@@ -9,10 +9,23 @@ export const metadata = {
 
 Iris is in public beta. Get the files from the [download page](/download/).
 
+## 2.0.0 beta 3 (24 December 2026)
+
+Windows only; the phone app stays at beta 2.
+
+- Fixes beta 2 on a new PC: Iris now starts after installing. The beta 2 installer was missing files.
+- Updating Iris works while Ollama is running. Before, Windows refused to replace Iris's program folder.
+- A model download no longer says "failed: timed out" while Ollama is still checking the file.
+- Also since beta 2: Iris answers in the language you write in, a spoken "stop" ends a request in live calls, and Iris can send a PC file to a
+  paired phone after asking.
+- Tested on a clean hosted Windows Server 2019 machine: install, model download, first answer, uninstall, and updates from beta 1 and beta 2. Not yet
+  tested on a clean Windows 11 PC.
+- [Full release notes](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.3)
+
 ## 2.0.0 beta 2 (21 December 2026)
 
 **Known problem on Windows:** on a new PC this version installs, but Iris does not start, because the installer is missing files. Updating from beta 1
-fails the same way. Beta 3 with the fix is being prepared.
+fails the same way. Use beta 3 instead.
 
 - Fixes four install problems found in beta 1: missing model lists, a slow Ollama download, a start-up task left behind after uninstalling, and
   unreliable server updates.
