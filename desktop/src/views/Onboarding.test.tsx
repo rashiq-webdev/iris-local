@@ -1,117 +1,105 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { SetupOptions } from "../setup";
+import { minutesLeft, parseProgress, type SetupOptions } from "../setup";
 import Onboarding from "./Onboarding";
 import { BRAND } from "../branding";
 
 afterEach(cleanup);
 
 const missing = [{ label: `${BRAND.assistant} is running on this PC`, ok: false, detail: "not answering" }];
-const gpuCheckbox = { name: "Use the NVIDIA graphics card for voice (about 2.2 GB more)" };
-const gpuDownload = "NVIDIA graphics libraries for faster voice (CUDA 12 and cuDNN 9, about 2.2 GB on disk), from pypi.org (NVIDIA's own packages)";
-const ollamaCheckbox = { name: "Also install Ollama (the local AI runtime, about 1.95 GB)" };
-const ollamaDownload = "Ollama, the local AI runtime (about 1.95 GB; its installer runs only if it is signed by Ollama Inc.), from ollama.com";
+const pc = { installed: false, other_setup: false, available: true, nvidia: false, ollama_installed: false };
+const voice = { name: "Voice" }, card = { name: "Faster voice on your NVIDIA card" }, ai = { name: "Local AI engine (Ollama)" };
+const start = () => fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` }));
 
-it("offers setup, with what it downloads and from where, only when nothing is installed", async () => {
-  let finish: () => void = () => {};
-  const onSetup = vi.fn((onLine: (line: string) => void, _options: SetupOptions) => {
-    onLine("== Creating the Python environment");
-    return new Promise<void>((resolve) => { finish = resolve; });
-  });
-  const onRetry = vi.fn();
-  render(<Onboarding checks={missing} onRetry={onRetry}
-    setup={{ installed: false, other_setup: false, available: true, nvidia: false, ollama_installed: false }} onSetup={onSetup} />);
-  const voice = screen.getByRole("checkbox", { name: "Also set up voice (about 1.2 GB more)" });
-  expect(screen.getByText(/from pypi\.org/)).toBeTruthy();
-  expect(voice).toHaveProperty("checked", false);
+/** A set-up that runs until the test ends it. */
+function running() {
+  const run = { line: (_line: string) => {}, finish: () => {}, options: null as SetupOptions | null };
+  const onSetup = (onLine: (line: string) => void, options: SetupOptions) => {
+    run.line = onLine;
+    run.options = options;
+    return new Promise<void>((resolve) => { run.finish = resolve; });
+  };
+  return { run, onSetup };
+}
+
+it("offers voice and the local AI ticked, with the total size and where everything comes from", () => {
+  const { run, onSetup } = running();
+  render(<Onboarding checks={missing} onRetry={vi.fn()} setup={pc} onSetup={onSetup} />);
+  expect(screen.getByRole("checkbox", voice)).toHaveProperty("checked", true);
+  expect(screen.getByRole("checkbox", ai)).toHaveProperty("checked", true);
+  expect(screen.queryByRole("checkbox", card)).toBeNull();
+  expect(screen.getByText(/Total: about 3\.7 GB/)).toBeTruthy();
+  expect(screen.getByText(/^Voice: speech recognition.*from pypi\.org, huggingface\.co and github\.com/)).toBeTruthy();
+  expect(screen.getByText(/^Ollama, the local AI runtime.*from ollama\.com/)).toBeTruthy();
+  start();
+  expect(run.options).toEqual({ speech: true, gpu: false, ollama: true });
+});
+
+it("downloads only what is left ticked", () => {
+  const { run, onSetup } = running();
+  render(<Onboarding checks={missing} onRetry={vi.fn()} setup={pc} onSetup={onSetup} />);
+  fireEvent.click(screen.getByRole("checkbox", voice));
+  fireEvent.click(screen.getByRole("checkbox", ai));
+  expect(screen.getByText(/Total: about 0\.6 GB/)).toBeTruthy();
   expect(screen.queryByText(/^Voice: speech recognition/)).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` }));
-  expect(onSetup).toHaveBeenCalledWith(expect.any(Function), { speech: false, gpu: false, ollama: false });
-  expect(await screen.findByText("== Creating the Python environment")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Setting up…" })).toHaveProperty("disabled", true);
-  expect(voice).toHaveProperty("disabled", true);
-  await act(async () => finish());
+  expect(screen.queryByText(/^Ollama, the local AI runtime/)).toBeNull();
+  start();
+  expect(run.options).toEqual({ speech: false, gpu: false, ollama: false });
+});
+
+it("shows the real percentage, each part and the log while it runs, then carries on", async () => {
+  const { run, onSetup } = running();
+  const onRetry = vi.fn();
+  render(<Onboarding checks={missing} onRetry={onRetry} setup={pc} onSetup={onSetup} />);
+  start();
+  await act(async () => { run.line("== Installing Iris's packages"); run.line("@@ 43 python=100 iris=60 voice=20 ai=0 start=0"); });
+  const bar = screen.getByRole("progressbar", { name: "Setup progress" });
+  expect(bar.getAttribute("aria-valuenow")).toBe("43");
+  expect(screen.getByText("43%")).toBeTruthy();
+  expect(screen.getByText("Python").closest("li")!.textContent).toContain("Done");
+  expect(screen.getByText("Voice").closest("li")!.textContent).toContain("20%");
+  expect(screen.getByText("Local AI engine").closest("li")!.textContent).toContain("Waiting");
+  expect(screen.getByText("== Installing Iris's packages")).toBeTruthy();
+  expect(screen.queryByText(/@@/)).toBeNull();
+  expect(screen.queryByRole("checkbox")).toBeNull();
+  await act(async () => run.finish());
   expect(onRetry).toHaveBeenCalled();
 });
 
-it("hides the Ollama option when Ollama is already installed", () => {
-  render(<Onboarding checks={missing} onRetry={vi.fn()}
-    setup={{ installed: false, other_setup: false, available: true, nvidia: false, ollama_installed: true }}
-    onSetup={vi.fn()} />);
-  expect(screen.queryByRole("checkbox", ollamaCheckbox)).toBeNull();
-  expect(screen.queryByText(ollamaDownload)).toBeNull();
-  expect(screen.getByText(/Ollama is already on this PC: choose a model in AI Hub > Brains after setup\./)).toBeTruthy();
+it("does not offer Ollama when it is already installed", () => {
+  const { run, onSetup } = running();
+  render(<Onboarding checks={missing} onRetry={vi.fn()} setup={{ ...pc, ollama_installed: true }} onSetup={onSetup} />);
+  expect(screen.queryByRole("checkbox", ai)).toBeNull();
+  expect(screen.getByText(/Ollama is already on this PC/)).toBeTruthy();
+  start();
+  expect(run.options).toEqual({ speech: true, gpu: false, ollama: false });
 });
 
-it("shows the Ollama download and requests installation independently of voice", async () => {
-  let finish: () => void = () => {};
-  const onSetup = vi.fn((_onLine: (line: string) => void, _options: SetupOptions) =>
-    new Promise<void>((resolve) => { finish = resolve; }));
-  render(<Onboarding checks={missing} onRetry={vi.fn()}
-    setup={{ installed: false, other_setup: false, available: true, nvidia: false, ollama_installed: false }}
-    onSetup={onSetup} />);
-  const ollama = screen.getByRole("checkbox", ollamaCheckbox);
-  expect(ollama).toHaveProperty("checked", false);
-  expect(screen.queryByText(ollamaDownload)).toBeNull();
-  fireEvent.click(ollama);
-  expect(screen.getByText(ollamaDownload)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` }));
-  expect(onSetup).toHaveBeenCalledWith(expect.any(Function), { speech: false, gpu: false, ollama: true });
-  expect(ollama).toHaveProperty("disabled", true);
-  await act(async () => finish());
+it("offers the NVIDIA download unticked, only with voice, and clears it when voice is unticked", () => {
+  const { run, onSetup } = running();
+  render(<Onboarding checks={missing} onRetry={vi.fn()} setup={{ ...pc, nvidia: true }} onSetup={onSetup} />);
+  expect(screen.getByRole("checkbox", card)).toHaveProperty("checked", false);
+  fireEvent.click(screen.getByRole("checkbox", card));
+  expect(screen.getByText(/^NVIDIA graphics libraries/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("checkbox", voice));
+  expect(screen.queryByRole("checkbox", card)).toBeNull();
+  fireEvent.click(screen.getByRole("checkbox", voice));
+  expect(screen.getByRole("checkbox", card)).toHaveProperty("checked", false);
+  fireEvent.click(screen.getByRole("checkbox", card));
+  start();
+  expect(run.options).toEqual({ speech: true, gpu: true, ollama: true });
 });
 
-it("shows the voice download and requests speech setup when voice is selected", async () => {
-  const onSetup = vi.fn(async (_onLine: (line: string) => void, _options: SetupOptions) => {});
-  render(<Onboarding checks={missing} onRetry={vi.fn()}
-    setup={{ installed: false, other_setup: false, available: true, nvidia: false, ollama_installed: false }} onSetup={onSetup} />);
-  const voice = screen.getByRole("checkbox", { name: "Also set up voice (about 1.2 GB more)" });
-  fireEvent.click(voice);
-  expect(screen.queryByRole("checkbox", gpuCheckbox)).toBeNull();
-  expect(screen.queryByText(gpuDownload)).toBeNull();
-  expect(screen.getByText(/^Voice: speech recognition.*from pypi\.org, huggingface\.co and github\.com/)).toBeTruthy();
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` })); });
-  expect(onSetup).toHaveBeenCalledWith(expect.any(Function), { speech: true, gpu: false, ollama: false });
+it("reads only the installer's progress lines", () => {
+  expect(parseProgress("@@ 7 python=52 start=0")).toEqual({ percent: 7, parts: [{ part: "python", percent: 52 }, { part: "start", percent: 0 }] });
+  for (const line of ["== Copying Iris", "@@ x", "@@ 7 other=1", " + yarl==1.25.1"]) expect(parseProgress(line)).toBeNull();
 });
 
-it("offers NVIDIA voice after voice is selected and includes its download when selected", async () => {
-  let finish: () => void = () => {};
-  const onSetup = vi.fn((_onLine: (line: string) => void, _options: SetupOptions) =>
-    new Promise<void>((resolve) => { finish = resolve; }));
-  render(<Onboarding checks={missing} onRetry={vi.fn()}
-    setup={{ installed: false, other_setup: false, available: true, nvidia: true, ollama_installed: false }} onSetup={onSetup} />);
-
-  expect(screen.queryByRole("checkbox", gpuCheckbox)).toBeNull();
-  fireEvent.click(screen.getByRole("checkbox", { name: "Also set up voice (about 1.2 GB more)" }));
-  const gpu = screen.getByRole("checkbox", gpuCheckbox);
-  expect(gpu).toHaveProperty("checked", false);
-  expect(screen.queryByText(gpuDownload)).toBeNull();
-
-  fireEvent.click(gpu);
-  expect(screen.getByText(gpuDownload)).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` }));
-  expect(onSetup).toHaveBeenCalledWith(expect.any(Function), { speech: true, gpu: true, ollama: false });
-  expect(gpu).toHaveProperty("disabled", true);
-  await act(async () => finish());
-});
-
-it("clears the NVIDIA option when voice is unticked", async () => {
-  const onSetup = vi.fn(async (_onLine: (line: string) => void, _options: SetupOptions) => {});
-  render(<Onboarding checks={missing} onRetry={vi.fn()}
-    setup={{ installed: false, other_setup: false, available: true, nvidia: true, ollama_installed: false }} onSetup={onSetup} />);
-  const voice = screen.getByRole("checkbox", { name: "Also set up voice (about 1.2 GB more)" });
-
-  fireEvent.click(voice);
-  fireEvent.click(screen.getByRole("checkbox", gpuCheckbox));
-  fireEvent.click(voice);
-  expect(screen.queryByRole("checkbox", gpuCheckbox)).toBeNull();
-  expect(screen.queryByText(gpuDownload)).toBeNull();
-  await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` })); });
-  expect(onSetup).toHaveBeenCalledWith(expect.any(Function), { speech: false, gpu: false, ollama: false });
-
-  fireEvent.click(voice);
-  expect(screen.getByRole("checkbox", gpuCheckbox)).toHaveProperty("checked", false);
+it("estimates the time left from the pace, and says nothing too early", () => {
+  expect(minutesLeft({ at: 0, percent: 0 }, { at: 3000, percent: 20 })).toBe("");
+  expect(minutesLeft({ at: 0, percent: 0 }, { at: 60000, percent: 20 })).toBe("About 4 minutes left");
+  expect(minutesLeft({ at: 0, percent: 40 }, { at: 60000, percent: 90 })).toBe("About a minute left");
 });
 
 it("never offers setup over an existing or hand-made setup, or without the bundled files", () => {
@@ -132,7 +120,8 @@ it("shows the installer's reason when setup fails", async () => {
   render(<Onboarding checks={missing} onRetry={vi.fn()}
     setup={{ installed: false, other_setup: false, available: true, nvidia: false, ollama_installed: false }} onSetup={onSetup} />);
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` })); });
-  expect(screen.getByText(`${BRAND.assistant} needs Python 3.11.`).className).toBe("error");
+  expect(screen.getByRole("alert").textContent).toBe(`Setup stopped at 0%${BRAND.assistant} needs Python 3.11.`);
+  expect(screen.getByRole("button", { name: "Set up again" })).toBeTruthy();
 });
 
 it("on Linux shows the install.sh instructions instead of the Windows setup", () => {

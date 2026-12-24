@@ -9,6 +9,9 @@
 #   - Python 3.11 (the "python" package of the Python core team on nuget.org: a plain zip, no installer, no registry
 #     entries), checked against the SHA-256 pinned below. Not used when -Python is given.
 #   - Iris's Python packages from PyPI (requirements\core.txt: exact versions, installed without resolution).
+#   - uv from PyPI (first set-up only; pinned SHA-256): installs those packages many at a time. Deleted when set-up ends. If it
+#     fails, pip installs them.
+# The big downloads run side by side. Lines starting with "@@ " are the progress for the app (desktop\src\setup.ts).
 # It refuses to touch a folder that holds an Iris install it didn't make (no install.json there), so it never
 # changes a hand-made setup.
 param(
@@ -35,6 +38,12 @@ param(
     [switch]$DownloadPython
 )
 $ErrorActionPreference = 'Stop'
+# The app shows this line as the reason (desktop/src-tauri/src/setup.rs): the one that stopped set-up, not an earlier harmless one.
+trap {
+    [Console]::Error.WriteLine("SETUP FAILED: $($_.Exception.Message.Trim())")
+    if (Get-Command Stop-Downloads -ErrorAction SilentlyContinue) { Stop-Downloads }
+    exit 1
+}
 # Windows PowerShell 5.1 draws a progress bar for Invoke-WebRequest and slows large downloads about 7x
 # (measured: 37 MB vs 244 MB in 30 s on the 1.95 GB Ollama installer). Turn it off for this script.
 $ProgressPreference = 'SilentlyContinue'
@@ -49,12 +58,17 @@ if ($GpuSpeech -and -not (Test-Path (Join-Path $env:SystemRoot 'System32\nvidia-
 $PythonPackage = 'https://www.nuget.org/api/v2/package/python/3.11.9'
 $PythonSha256 = '9283876D58C017E0E846F95B490DA3BCA0FC0A6EE1134B2870677CFB7EEC3C67'
 
+# uv 0.13.13 (Astral's package installer, MIT or Apache-2.0): checksum from pypi.org, recorded 2026-12-24.
+$UvPackage = 'https://files.pythonhosted.org/packages/59/e9/646732e4df8bf1bae092fc6ec6ba7342e761765e21be7abc9407d55d7212/uv-0.13.13-py3-none-win_amd64.whl'
+$UvSha256 = '1EA07F3B99C765389A9373B132D221DA89FE592571A10C561A7F0571C5A2292F'
+
 $TaskName = 'Iris-Server'
 $OldTaskName = 'Jarvis-Server'   # the name before the 2026-12 rename: removed once the new task is registered
 $marker = Join-Path $Root 'install.json'
 $started = Join-Path $Root 'install.started'   # a run of ours began here (a failed one is resumed, not refused)
 $venv = Join-Path $Root 'venv'
 $server = Join-Path $Root 'server'
+$cache = Join-Path $Root 'setup-cache'   # downloads in progress; kept when set-up stops, so the next try carries on; deleted at the end
 
 function Step($text) { Write-Output "== $text" }
 function Invoke-Native([string]$exe, [string[]]$arguments) {
@@ -65,6 +79,135 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
     $ErrorActionPreference = 'Stop'
     if ($code -ne 0) { throw "$(Split-Path -Leaf $exe) failed (exit $code)" }
 }
+
+# <progress>
+# What this run has to do: one item per piece of work, weighted by its size in MB (or a time worth about that many MB).
+# The app shows the parts: python, iris, voice, ai, start.
+$items = New-Object System.Collections.ArrayList
+$script:shown = 0
+$script:lastLine = ''
+function Add-Work([string]$part, [double]$weight) {
+    $item = @{ part = $part; weight = $weight; done = 0.0 }
+    [void]$items.Add($item)
+    return $item
+}
+function Get-Percent($some) {
+    $all = 0.0; $have = 0.0
+    foreach ($item in $some) { $all += $item.weight; $have += $item.weight * [Math]::Min(1.0, [Math]::Max(0.0, $item.done)) }
+    if ($all -eq 0) { return 100 }
+    return [int][Math]::Floor(100 * $have / $all)
+}
+function Show-Progress([switch]$Finished) {
+    # Never goes back, and 100 only when Iris has answered.
+    $percent = if ($Finished) { 100 } else { [Math]::Min(99, [Math]::Max($script:shown, (Get-Percent $items))) }
+    $script:shown = $percent
+    $parts = foreach ($name in 'python', 'iris', 'voice', 'ai', 'start') {
+        $some = @($items | Where-Object { $_.part -eq $name })
+        if ($some.Count) { "$name=$(if ($Finished) { 100 } else { Get-Percent $some })" }
+    }
+    $line = "@@ $percent $($parts -join ' ')"
+    if ($line -ne $script:lastLine) { [Console]::Out.WriteLine($line); $script:lastLine = $line }
+}
+function Complete-Work($item) { $item.done = 1.0; Show-Progress }
+# </progress>
+
+# <downloads>
+# Downloads that run side by side, each into "<file>.partial" and renamed when complete.
+$downloads = New-Object System.Collections.ArrayList
+$stallSeconds = 90
+[Net.ServicePointManager]::DefaultConnectionLimit = 16
+function Open-Download($download) {
+    $download.tries++
+    $download.client = New-Object Net.WebClient
+    $download.client.Headers.Add('User-Agent', 'Iris-Setup')
+    $download.bytes = 0; $download.moved = Get-Date
+    $download.task = $download.client.DownloadFileTaskAsync([Uri]$download.url, "$($download.file).partial")
+}
+function Start-Download($item, [string]$url, [string]$file, [double]$size) {
+    $download = @{ item = $item; url = $url; file = $file; size = $size; tries = 0; ended = $false; problem = '' }
+    [void]$downloads.Add($download)
+    if (Test-Path -LiteralPath $file) { $download.ended = $true; $item.done = 1.0 }  # complete from an earlier try
+    else { New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null; Open-Download $download }
+    return $download
+}
+function Update-Downloads {
+    foreach ($download in $downloads) {
+        if ($download.ended) { continue }
+        if ($download.task.IsCompleted) {
+            if ($download.task.Status -eq 'RanToCompletion') {
+                Move-Item -LiteralPath "$($download.file).partial" -Destination $download.file -Force
+                $download.ended = $true; $download.item.done = 1.0
+            } elseif ($download.tries -lt 4) {
+                $download.client.Dispose(); Start-Sleep -Seconds 2; Open-Download $download
+            } else {
+                $why = if ($download.task.Exception) { $download.task.Exception.GetBaseException().Message } else { 'it stopped moving' }
+                $download.problem = $why; $download.ended = $true
+            }
+            continue
+        }
+        $partial = New-Object IO.FileInfo "$($download.file).partial"
+        $bytes = if ($partial.Exists) { $partial.Length } else { 0 }
+        $size = $download.size
+        try { $said = [double]$download.client.ResponseHeaders['Content-Length']; if ($said -gt 0) { $size = $said } } catch { }
+        $download.item.done = [Math]::Min(0.99, $bytes / $size)
+        if ($bytes -ne $download.bytes) { $download.bytes = $bytes; $download.moved = Get-Date }
+        elseif (((Get-Date) - $download.moved).TotalSeconds -gt $stallSeconds) { $download.client.CancelAsync(); $download.moved = Get-Date }
+    }
+    Show-Progress
+}
+function Wait-Download($download, [string]$what) {
+    while (-not $download.ended) { Update-Downloads; Start-Sleep -Milliseconds 400 }
+    if ($download.problem) {
+        throw "$what couldn't be downloaded. Check your internet connection, then press Set up again: it keeps what is already here. ($($download.problem))"
+    }
+}
+function Stop-Downloads {
+    $open = @($downloads | Where-Object { -not $_.ended })
+    foreach ($download in $open) { try { $download.client.CancelAsync() } catch { } }
+    foreach ($download in $downloads) {
+        for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath "$($download.file).partial"); $i++) {
+            Remove-Item -LiteralPath "$($download.file).partial" -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
+# </downloads>
+
+# <packages>
+function Get-FolderMB([string]$folder) {
+    $sum = 0.0
+    try { foreach ($file in (New-Object IO.DirectoryInfo $folder).EnumerateFiles('*', 'AllDirectories')) { $sum += $file.Length } } catch { }  # files come and go
+    return $sum / 1MB
+}
+function Invoke-Uv([string[]]$lists, $item, [double]$before, [double]$size, [string[]]$extra) {
+    # True when uv installed everything. Its progress is what has arrived in its cache.
+    if (-not $uv) { return $false }
+    $out = Join-Path $cache 'uv.out'; $log = Join-Path $cache 'uv.log'
+    $arguments = @('pip', 'install', '--no-config', '--no-deps', '--compile-bytecode', '--index-url', 'https://pypi.org/simple',
+        '--cache-dir', "`"$cache\uv`"", '--python', "`"$venvPython`"") + $extra
+    foreach ($list in $lists) { $arguments += @('-r', "`"$list`"") }
+    $process = Start-Process $uv -ArgumentList $arguments -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $log
+    $null = $process.Handle  # without this, PowerShell 5.1 loses the exit code
+    while (-not $process.WaitForExit(1000)) {
+        $item.done = [Math]::Max($item.done, [Math]::Min(0.97, ((Get-FolderMB "$cache\uv") - $before) / $size))
+        Update-Downloads
+    }
+    Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | ForEach-Object { [Console]::Out.WriteLine($_) }
+    return ($process.ExitCode -eq 0)
+}
+function Install-Packages([string]$what, [string[]]$lists, $item, [double]$before, [double]$size, [string[]]$extra) {
+    if (-not (Invoke-Uv $lists $item $before $size $extra)) {
+        if ($uv) { Step 'The fast installer stopped; carrying on with pip (slower)' }
+        & $venvPython -c 'import pip' 2>&1 | Out-Null
+        if ($LASTEXITCODE -ne 0) { Invoke-Native $venvPython @('-m', 'ensurepip') }
+        $arguments = @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-deps', '--index-url', 'https://pypi.org/simple')
+        foreach ($list in $lists) { $arguments += @('-r', $list) }
+        try { Invoke-Native $venvPython $arguments }
+        catch { throw "$what couldn't be installed. Check your internet connection, then press Set up again. The lines above say more. ($($_.Exception.Message))" }
+    }
+    Complete-Work $item
+}
+# </packages>
 
 # <move-code>
 if (-not $renameTries) { $renameTries = 8 }
@@ -113,7 +256,8 @@ if ((Test-Path -LiteralPath "$server.old\voice_call_server.py") -and -not (Test-
 # </repair>
 
 # 2. Python: the one given, else a Python 3.11 already on this PC (the py launcher), else the pinned download
-if (-not $Python -and -not $DownloadPython) {
+# <find-python>
+if (-not $Python -and -not $DownloadPython -and (Get-Command py -ErrorAction SilentlyContinue)) {  # most PCs have no py
     $ErrorActionPreference = 'Continue'
     $found = & py -3.11 -c "import sys; print(sys.executable)" 2>$null
     $ErrorActionPreference = 'Stop'
@@ -122,16 +266,54 @@ if (-not $Python -and -not $DownloadPython) {
         Step "Using Python 3.11 already on this PC"
     }
 }
+# </find-python>
+# 2b. What there is to do, and the big downloads started straight away, side by side
+$firstTime = -not (Test-Path -LiteralPath $marker)   # an update keeps pip: Iris is running from these files, and uv can't replace a file in use
+$pythonItem = Add-Work 'python' 20
+$coreItem = Add-Work 'iris' $(if ($firstTime) { 400 } else { 60 })
+$wantOllama = $Ollama -and -not (Get-Command ollama -ErrorAction SilentlyContinue)
+$missing = @()
+if ($Speech) {
+    $speechItem = Add-Work 'voice' $(if ($GpuSpeech) { 2900 } else { 700 })
+    $manifest = Get-Content -Raw (Join-Path $Source 'requirements\speech-models.json') | ConvertFrom-Json
+    foreach ($model in $manifest.models) {
+        $target = Join-Path $Root ($model.path -replace '/', '\')
+        if ((Test-Path -LiteralPath $target) -and (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq $model.sha256) { continue }
+        $missing += @{ model = $model; target = $target; item = (Add-Work 'voice' ([Math]::Max(1, $model.size / 1MB))) }
+    }
+}
+if ($wantOllama) { $ollamaItem = Add-Work 'ai' 1950; $ollamaRun = Add-Work 'ai' 250 }
+$startItem = Add-Work 'start' 40
+$needMB = 700
+foreach ($item in $items) { $needMB += $item.weight * $(if ($item.part -eq 'ai') { 2 } else { 1.2 }) }
+try { $freeMB = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Root))).AvailableFreeSpace / 1MB } catch { $freeMB = $null }
+if ($firstTime -and $null -ne $freeMB -and $freeMB -lt $needMB) {
+    throw "Not enough free space: this set-up needs about $([Math]::Ceiling($needMB / 1024)) GB and this drive has $([Math]::Round($freeMB / 1024, 1)) GB. Free some space or choose fewer parts, then press Set up again."
+}
+New-Item -ItemType Directory -Force -Path $cache | Out-Null
+Show-Progress
+if ($wantOllama) {
+    Step 'Downloading Ollama''s installer (ollama.com, about 1.95 GB) while the rest is set up'
+    $ollamaDownload = Start-Download $ollamaItem 'https://ollama.com/download/OllamaSetup.exe' (Join-Path $cache 'OllamaSetup.exe') 1950MB
+}
+if (-not $ModelSource) {
+    foreach ($one in $missing) {
+        Step "Downloading $($one.model.path) ($([math]::Round($one.model.size / 1MB)) MB; $($one.model.licence))"
+        $one.download = Start-Download $one.item $one.model.url "$($one.target).new" $one.model.size
+    }
+}
+
 if (-not $Python) {
     $Python = Join-Path $Root 'python311\python.exe'
     if (-not (Test-Path -LiteralPath $Python)) {
         Step 'Downloading Python 3.11 (nuget.org)'
-        $download = Join-Path $env:TEMP "jarvis-python-$PID.nupkg"
-        Invoke-WebRequest $PythonPackage -OutFile $download -UseBasicParsing
+        $download = Join-Path $cache 'python.nupkg'
+        Wait-Download (Start-Download $pythonItem $PythonPackage $download 12MB) 'Python'
         $hash = (Get-FileHash $download -Algorithm SHA256).Hash
         if ($hash -ne $PythonSha256) { Remove-Item -LiteralPath $download; throw "The Python download doesn't match its checksum ($hash)." }
         Add-Type -AssemblyName System.IO.Compression.FileSystem
-        $unpacked = Join-Path $env:TEMP "jarvis-python-$PID"
+        $unpacked = Join-Path $cache 'python'
+        if (Test-Path -LiteralPath $unpacked) { Remove-Item -LiteralPath $unpacked -Recurse -Force }
         [IO.Compression.ZipFile]::ExtractToDirectory($download, $unpacked)
         $check = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Source 'scripts\check-signature.ps1') `
             -Path (Join-Path $unpacked 'tools\python.exe') -Publisher 'Python Software Foundation'
@@ -147,56 +329,64 @@ if (-not $Python) {
 $version = & $Python -c "import sys; print('%d.%d' % sys.version_info[:2])"
 if ($version -ne '3.11') { throw "Iris needs Python 3.11 ($Python is $version)." }
 
+Complete-Work $pythonItem
+
 # 3. The environment and Iris's packages
+$uv = ''
+if ($firstTime) {
+    try {
+        $wheel = Join-Path $cache 'uv.zip'
+        Wait-Download (Start-Download @{ done = 0.0 } $UvPackage $wheel 16MB) 'uv'
+        if ((Get-FileHash -LiteralPath $wheel -Algorithm SHA256).Hash -ne $UvSha256) { Remove-Item -LiteralPath $wheel -Force; throw "it doesn't match its checksum" }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $zip = [IO.Compression.ZipFile]::OpenRead($wheel)
+        try {
+            $entry = $zip.Entries | Where-Object { $_.FullName -like '*.data/scripts/uv.exe' } | Select-Object -First 1
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, (Join-Path $cache 'uv.exe'), $true)
+        } finally { $zip.Dispose() }
+        $uv = Join-Path $cache 'uv.exe'
+        Get-ChildItem Env: | Where-Object { $_.Name -like 'UV_*' } | ForEach-Object { Remove-Item "Env:$($_.Name)" }  # this set-up's own settings only
+    } catch { Step "The fast installer isn't available ($($_.Exception.Message.Trim())): using pip" }
+}
 if (-not (Test-Path -LiteralPath (Join-Path $venv 'Scripts\python.exe'))) {
     Step 'Creating the Python environment'
-    Invoke-Native $Python @('-m', 'venv', $venv)
+    if ($uv) { Invoke-Native $Python @('-m', 'venv', '--without-pip', $venv) } else { Invoke-Native $Python @('-m', 'venv', $venv) }
 }
 $venvPython = Join-Path $venv 'Scripts\python.exe'
 Step 'Installing Iris''s packages (PyPI, exact versions)'
-Invoke-Native $venvPython @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-deps',
-    '--index-url', 'https://pypi.org/simple', '-r', (Join-Path $Source 'requirements\core.txt'))
+# pip and setuptools: what "python -m venv" would have put there (Iris Live's set-up uses pip)
+Install-Packages 'Iris''s packages' @(Join-Path $Source 'requirements\core.txt') $coreItem 0 370 @('pip==24.0', 'setuptools==65.5.0')
 
 # 3b. Voice (optional): its packages, then its models, each checked against the pinned SHA-256
 if ($Speech) {
-    Step 'Installing the voice packages (PyPI, exact versions)'
-    Invoke-Native $venvPython @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-deps',
-        '--index-url', 'https://pypi.org/simple', '-r', (Join-Path $Source 'requirements\speech.txt'))
-    if ($GpuSpeech) {
-        Step 'Installing the NVIDIA voice libraries (PyPI, exact versions, about 2.2 GB)'
-        Invoke-Native $venvPython @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-deps',
-            '--index-url', 'https://pypi.org/simple', '-r', (Join-Path $Source 'requirements\gpu-speech.txt'))
-    }
-    $manifest = Get-Content -Raw (Join-Path $Source 'requirements\speech-models.json') | ConvertFrom-Json
-    foreach ($model in $manifest.models) {
-        $target = Join-Path $Root ($model.path -replace '/', '\')
-        if ((Test-Path -LiteralPath $target) -and (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -eq $model.sha256) { continue }
-        New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
-        $partial = "$target.partial"
+    Step "Installing the voice packages (PyPI, exact versions)$(if ($GpuSpeech) { ', with the NVIDIA voice libraries (about 2.2 GB)' })"
+    $lists = @(Join-Path $Source 'requirements\speech.txt')
+    if ($GpuSpeech) { $lists += Join-Path $Source 'requirements\gpu-speech.txt' }
+    Install-Packages 'The voice packages' $lists $speechItem 370 ($speechItem.weight - 40) @()
+    foreach ($one in $missing) {
+        $model = $one.model; $target = $one.target; $partial = "$target.new"
         if ($ModelSource) {
             Step "Copying $($model.path)"
+            New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
             Copy-Item -LiteralPath (Join-Path $ModelSource ($model.path -replace '/', '\')) -Destination $partial -Force
-        } else {
-            Step "Downloading $($model.path) ($([math]::Round($model.size / 1MB)) MB; $($model.licence))"
-            Invoke-WebRequest $model.url -OutFile $partial -UseBasicParsing
-        }
+        } else { Wait-Download $one.download "The voice file $($model.path)" }
         $hash = (Get-FileHash -LiteralPath $partial -Algorithm SHA256).Hash
         if ($hash -ne $model.sha256) {
             Remove-Item -LiteralPath $partial -Force
             throw "$($model.path) doesn't match its checksum (got $hash). Nothing was replaced."
         }
         Move-Item -LiteralPath $partial -Destination $target -Force
+        Complete-Work $one.item
     }
 }
 
 # 3c. Ollama (optional): the official installer, checked by its code signature (it changes with every release)
 if ($Ollama) {
-    if (Get-Command ollama -ErrorAction SilentlyContinue) {
+    if (-not $wantOllama) {
         Step 'Ollama is already installed'
     } else {
-        Step 'Downloading Ollama''s installer (ollama.com, about 1.95 GB)'
-        $setup = Join-Path $env:TEMP "OllamaSetup-$PID.exe"
-        Invoke-WebRequest 'https://ollama.com/download/OllamaSetup.exe' -OutFile $setup -UseBasicParsing
+        $setup = Join-Path $cache 'OllamaSetup.exe'
+        Wait-Download $ollamaDownload 'Ollama'
         $check = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Source 'scripts\check-signature.ps1') `
             -Path $setup -Publisher 'Ollama Inc.'
         if ($LASTEXITCODE -ne 0) { Remove-Item -LiteralPath $setup -Force; throw "Ollama's installer was not run: $check" }
@@ -204,9 +394,12 @@ if ($Ollama) {
         # Not -Wait: Ollama's installer starts the Ollama tray app and server when it finishes, and -Wait also waits for those
         # children, which never exit (the set-up step hung for 25+ minutes on a clean VM). Wait for the installer process only.
         $process = Start-Process $setup -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/SP-' -PassThru
-        if (-not $process.WaitForExit(900000)) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue; throw "Ollama's installer did not finish within 15 minutes." }
+        $null = $process.Handle
+        for ($i = 0; $i -lt 900 -and -not $process.WaitForExit(1000); $i++) { $ollamaRun.done = [Math]::Min(0.95, $i / 120); Show-Progress }
+        if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force -ErrorAction SilentlyContinue; throw "Ollama's installer did not finish within 15 minutes." }
         Remove-Item -LiteralPath $setup -Force -ErrorAction SilentlyContinue
         if ($process.ExitCode -ne 0) { throw "Ollama's installer stopped (exit $($process.ExitCode))." }
+        Complete-Work $ollamaRun
     }
 }
 
@@ -258,10 +451,13 @@ if (-not $NoTask) {
     }
 }
 
+$startItem.done = 0.3; Show-Progress
+
 # 6. The marker that makes this folder ours (and lets the next run update it)
 $info = @{ version = (Get-Date -Format 'yyyy.MM.dd.HHmm'); python = $Python; task = (-not $NoTask) }
 $info | ConvertTo-Json | Set-Content -LiteralPath $marker -Encoding utf8
 Remove-Item -LiteralPath $started -Force -ErrorAction SilentlyContinue
+Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction SilentlyContinue
 
 # 7. Start and check
 if (-not $NoStart) {
@@ -271,8 +467,10 @@ if (-not $NoStart) {
     $ready = $false
     for ($i = 0; $i -lt 60; $i++) {
         Start-Sleep -Seconds 1
+        $startItem.done = [Math]::Min(0.95, 0.3 + $i / 40); Show-Progress
         try { if ((Invoke-RestMethod 'http://127.0.0.1:8765/api/v1/health' -TimeoutSec 2).ok) { $ready = $true; break } } catch { }
     }
     if (-not $ready) { throw 'Iris was installed but did not answer on 127.0.0.1:8765. See voice-call.log in the install folder.' }
 }
+Show-Progress -Finished
 Write-Output "Iris is installed in $Root."

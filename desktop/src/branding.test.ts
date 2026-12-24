@@ -41,9 +41,7 @@ it("takes the window titles and the HTML title from the assistant name", () => {
   expect(rust).toContain(`ASSISTANT_NAME: &str = "${BRAND.assistant}"`);
   expect(rust).toContain(`PRODUCT_NAME: &str = "${BRAND.product}"`);
   expect(rust).toContain(`DESKTOP_APP_NAME: &str = "${BRAND.desktopApp}"`);
-  const prompt = `Set up ${BRAND.live} (optional)?$\\r$\\n$\\r$\\n${BRAND.live} is hands-free voice calls with ${BRAND.assistant}.`;
-  expect(installerHooks).toContain(prompt);
-  expect(installerHooks).toContain(`after you choose Yes, ${BRAND.assistant} opens a setup screen`);
+  expect(installerHooks).not.toContain("MessageBox");  // the installer asks nothing: Live is offered in the app
 });
 
 const modules = import.meta.glob<string>(["./**/*.ts", "./**/*.tsx", "!./**/*.test.ts", "!./**/*.test.tsx"], {

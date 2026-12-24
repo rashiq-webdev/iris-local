@@ -71,10 +71,33 @@ export async function runSetup(onLine: (line: string) => void, { speech, gpu, ol
   }
 }
 
+export type SetupPart = "python" | "iris" | "voice" | "ai" | "start";
+export interface SetupProgress { percent: number; parts: { part: SetupPart; percent: number }[] }
+
+/** install.ps1's progress line, "@@ 43 python=100 iris=60 ai=10 start=0"; null for any other line (those are the log). */
+export function parseProgress(line: string): SetupProgress | null {
+  const found = /^@@ (\d{1,3})((?: (?:python|iris|voice|ai|start)=\d{1,3})*)$/.exec(line.trim());
+  if (!found) return null;
+  const parts = found[2]!.trim().split(" ").filter(Boolean).map((item) => {
+    const [part, percent] = item.split("=");
+    return { part: part as SetupPart, percent: Math.min(100, Number(percent)) };
+  });
+  return { percent: Math.min(100, Number(found[1])), parts };
+}
+
+/** "About 3 minutes left", from the pace so far; empty until there is enough to go on. */
+export function minutesLeft(first: { at: number; percent: number }, now: { at: number; percent: number }): string {
+  const gained = now.percent - first.percent, took = now.at - first.at;
+  if (gained < 5 || took < 8000) return "";
+  const minutes = Math.ceil((took / gained) * (100 - now.percent) / 60000);
+  return minutes <= 1 ? "About a minute left" : `About ${minutes} minutes left`;
+}
+
 /** What setup downloads, for the consent screen: each item and where it comes from. */
 export const DOWNLOADS = [
   { what: `${BRAND.assistant}'s Python packages (about 90, about 550 MB on disk)`, from: "pypi.org" },
   { what: "Python 3.11, only if this PC doesn't have it (you install nothing yourself)", from: "nuget.org (the Python core team's package, checked against a pinned SHA-256 and the Python Software Foundation signature)" },
+  { what: "uv, a small tool that installs those packages faster (16 MB, removed when setup ends)", from: "pypi.org (Astral's package, checked against a pinned SHA-256)" },
   {
     what: "Voice: speech recognition, the English voice and the voice lock (about 1.2 GB on disk: packages and models)",
     from: "pypi.org, huggingface.co and github.com (each model checked against its fingerprint)",

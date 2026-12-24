@@ -6,7 +6,8 @@ $venv = Join-Path $root 'venv'
 $python = Join-Path $venv 'Scripts/python.exe'
 New-Item -ItemType Directory -Force $root | Out-Null
 if (-not (Test-Path -LiteralPath $python)) {
-    py -3.11 -m venv $venv
+    . (Join-Path $PSScriptRoot 'find-python.ps1')
+    & (Find-Python311 -SkipIris) -m venv $venv
     if ($LASTEXITCODE -ne 0) { throw 'Python environment creation failed.' }
 }
 $packages = @(

@@ -16,7 +16,7 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 
 Website and downloads: **[openiris.in](https://openiris.in/)**
 
-The latest public **beta** for Windows is [2.0.0 beta 3](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.3) (a pre-release), with
+The latest public **beta** for Windows is [2.0.0 beta 4](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.4) (a pre-release), with
 SHA-256 checksums in `SHA256SUMS.txt`. The Android app is in [beta 2](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.2); don't use the beta 2 Windows
 installer, which does not start on a new PC. There is no Microsoft Store or Google Play listing. You can also [build from source](#build-from-source).
 

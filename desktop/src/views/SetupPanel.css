@@ -1,0 +1,28 @@
+/* Setting Iris up on this PC: what to install, then one bar with a real percentage. */
+.setup-panel { display: grid; gap: 1rem; }
+.setup-panel h2, .setup-panel p { margin: 0; }
+.setup-options { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.setup-option { display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) auto; gap: 0.2rem 0.8rem; align-items: center; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel-2); transition: border-color var(--motion), background var(--motion); }
+label.setup-option { cursor: pointer; }
+label.setup-option:hover { border-color: var(--line-strong); }
+.setup-option.on { border-color: var(--accent); background: var(--accent-tint); }
+.setup-option:focus-within { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.setup-option input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
+.setup-option strong { display: block; font-weight: 600; }
+.setup-option .muted { font-size: 0.88rem; }
+.setup-size { color: var(--muted); font-size: 0.88rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.setup-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.8rem; }
+.setup-go .primary { padding: 0.7rem 1.4rem; font-size: 1rem; }
+.setup-percent { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.setup-percent strong { font-family: var(--font-display); font-size: 3rem; font-weight: 600; line-height: 1; font-variant-numeric: tabular-nums; }
+.setup-bar { height: 10px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+.setup-bar > div { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), var(--secondary)); transition: width 600ms ease-out; }
+.setup-parts { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.setup-parts li { display: grid; grid-template-columns: 1.4rem minmax(0, 1fr) auto; align-items: center; color: var(--muted); }
+.setup-parts li.now { color: var(--text); }
+.setup-parts li.done .setup-mark { color: var(--ok); }
+.setup-parts li.now .setup-mark { color: var(--accent-text); }
+.setup-problem { display: grid; gap: 0.3rem; padding: 0.8rem 1rem; border: 1px solid var(--danger); border-radius: var(--radius); background: var(--danger-tint); }
+.setup-panel details summary { cursor: pointer; color: var(--muted); font-size: 0.88rem; }
+.setup-panel details ul { margin: 0.6rem 0 0; padding-left: 1.2rem; font-size: 0.88rem; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .setup-bar > div, .setup-option { transition: none; } }

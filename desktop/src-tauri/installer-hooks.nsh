@@ -6,12 +6,8 @@
 ;    bundle identifier local.jarvis.desktop and %LOCALAPPDATA%\OpenJarvisLocal are never touched), moves the Start menu /
 ;    desktop shortcuts and the sign-in autostart entry to Iris, and removes what the old uninstaller leaves. It does nothing
 ;    when no old install exists, in every mode (interactive, /P, /UPDATE, /S).
-; 2. Iris Live (the LiveKit voice stack) is optional and is never bundled or downloaded by this installer. The finish
-;    page's two checkbox slots (run Iris, desktop shortcut) are already used by Tauri's template and cannot be
-;    extended from a hooks file, so the offer is a question after the files are installed. The default answer is No.
-;    A "Yes" only starts Iris with --setup-live, which opens the Iris Live setup in the app: the app shows
-;    what will be downloaded and its licences, asks for confirmation, and does the SHA-256-verified download itself.
-;    Silent (/S), passive (/P) and update (/UPDATE) installs never ask and never set it up.
+; 2. The installer asks nothing after the files are copied: Iris Live (hands-free calls) is offered in the app's first run, in
+;    its Voice step, and in Settings. `--setup-live` still opens that step.
 
 Var IrisOldDir
 Var IrisOldRun
@@ -111,14 +107,6 @@ Var IrisKeepStartLnk
   ; Autostart at sign-in, exactly as before (same --minimized argument), under the new name the app itself now checks.
   ${If} $IrisOldRun != ""
     WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}" '"$INSTDIR\${MAINBINARYNAME}.exe" --minimized'
-  ${EndIf}
-
-  ${If} $PassiveMode <> 1
-  ${AndIf} $UpdateMode <> 1
-  ${AndIfNot} ${Silent}
-    MessageBox MB_YESNO|MB_DEFBUTTON2|MB_ICONQUESTION "Set up Iris Live (optional)?$\r$\n$\r$\nIris Live is hands-free voice calls with Iris. It needs a LiveKit server (about 20 MB) and some Python packages, downloaded from the internet. This installer downloads nothing: after you choose Yes, Iris opens a setup screen that shows exactly what is downloaded and the licences, and asks you to confirm. You can also do this later in Settings." /SD IDNO IDNO iris_live_skip
-    nsis_tauri_utils::RunAsUser "$INSTDIR\${MAINBINARYNAME}.exe" "--setup-live"
-    iris_live_skip:
   ${EndIf}
 !macroend
 

@@ -1,3 +1,4 @@
 $ErrorActionPreference = 'Stop'
-& py -3.11 (Join-Path $PSScriptRoot '../ollama_runtime.py')
+. (Join-Path $PSScriptRoot 'find-python.ps1')
+& (Find-Python311) (Join-Path $PSScriptRoot '../ollama_runtime.py')
 exit $LASTEXITCODE

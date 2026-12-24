@@ -9,6 +9,17 @@ export const metadata = {
 
 Iris is in public beta. Get the files from the [download page](/download/).
 
+## 2.0.0 beta 4 (24 December 2026)
+
+Windows only; the phone app stays at beta 2. Setup changes only.
+
+- Setup is faster and shows a real percentage, the time left and what it is doing.
+- One simpler setup screen. If setup stops, it shows the reason, and "Set up again" continues where it stopped.
+- Fixes "The term 'py' is not recognized" on a PC without the `py` command.
+- Tested on a clean hosted Windows Server 2019 machine: setup without `py`, model download, first answer, uninstall, and updates from beta 1 and beta 3.
+  Full setup with voice and Ollama took about 6.5 minutes there. Not yet tested on a clean Windows 11 PC.
+- [Full release notes](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.4)
+
 ## 2.0.0 beta 3 (24 December 2026)
 
 Windows only; the phone app stays at beta 2.
@@ -25,7 +36,7 @@ Windows only; the phone app stays at beta 2.
 ## 2.0.0 beta 2 (21 December 2026)
 
 **Known problem on Windows:** on a new PC this version installs, but Iris does not start, because the installer is missing files. Updating from beta 1
-fails the same way. Use beta 3 instead.
+fails the same way. Use beta 4 instead.
 
 - Fixes four install problems found in beta 1: missing model lists, a slow Ollama download, a start-up task left behind after uninstalling, and
   unreliable server updates.

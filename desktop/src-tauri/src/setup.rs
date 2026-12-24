@@ -275,6 +275,27 @@ pub async fn run_setup(app: AppHandle, speech: bool, gpu: bool, ollama: bool) ->
     .map_err(|error| error.to_string())?
 }
 
+/// Why set-up stopped: the line install.ps1 marks, else the first line of PowerShell's error output. An earlier error that did
+/// not stop set-up ("The term 'py' is not recognized") must not hide the real reason.
+#[cfg(any(windows, test))]
+fn failure_reason(errors: &[String]) -> Option<String> {
+    errors.iter().find_map(|line| line.trim().strip_prefix("SETUP FAILED: ").map(str::to_string))
+        .or_else(|| errors.iter().find(|line| !line.trim().is_empty()).cloned())
+}
+
+#[cfg(test)]
+mod failure_reason_tests {
+    use super::failure_reason;
+
+    #[test]
+    fn the_marked_line_wins_over_an_earlier_harmless_error() {
+        let lines = |all: &[&str]| all.iter().map(|line| line.to_string()).collect::<Vec<_>>();
+        assert_eq!(failure_reason(&lines(&["& : The term 'py' is not recognized", "", "SETUP FAILED: No internet"])).as_deref(), Some("No internet"));
+        assert_eq!(failure_reason(&lines(&["", "something else"])).as_deref(), Some("something else"));
+        assert_eq!(failure_reason(&[]), None);
+    }
+}
+
 #[cfg(windows)]
 fn read_line_lossy(reader: &mut impl BufRead, buffer: &mut Vec<u8>) -> Option<String> {
     buffer.clear();
@@ -338,8 +359,6 @@ fn run(app: &AppHandle, script: &PathBuf, speech: bool, gpu_speech: bool, instal
     if status.success() {
         Ok(())
     } else {
-        // PowerShell's error record: the first line is the message the installer threw.
-        let reason = errors.iter().find(|line| !line.trim().is_empty()).cloned();
-        Err(reason.unwrap_or_else(|| format!("The installer stopped (exit {}).", status.code().unwrap_or(-1))))
+        Err(failure_reason(&errors).unwrap_or_else(|| format!("The installer stopped (exit {}).", status.code().unwrap_or(-1))))
     }
 }

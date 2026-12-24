@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
-import { onLinux, runSetup, setupState, startServer, updateServer, type SetupState } from "./setup";
+import { onLinux, parseProgress, runSetup, setupState, startServer, updateServer, type SetupState } from "./setup";
 import { launchFlags, onSetupLiveRequest } from "./liveSetup";
 import Overview from "./views/Overview";
 import Chat from "./views/Chat";
@@ -109,10 +109,9 @@ export default function App() {
       const found = await setupState();
       if (found?.installed && found.outdated) {
         setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: "" }]);
-        const lines: string[] = [];
         const updated = await updateServer((line) => {
-          lines.push(line);
-          setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: line }]);
+          const progress = parseProgress(line);
+          setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: progress ? `${progress.percent}% done` : line }]);
         }).then(() => true, () => false);
         if (updated) return start(true, false);
         // A failed update keeps the old server working (the installer swaps only after a good copy): carry on with it.

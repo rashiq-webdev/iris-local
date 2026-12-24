@@ -161,7 +161,7 @@ def render(root=ROOT, python=None, gradle_tree=None, gradle_cache=None, use_carg
         "(Jarvis Python source, static files, licences; staged by `scripts/stage_payload.py`, not tracked in git) | "
         "Rust crates and the npm production bundle; vendored three.js, livekit-client, Inter fonts; no Python "
         "packages and no model weights |",
-        "| Windows setup (`scripts/install.ps1`, on the user's PC) | Downloads Python 3.11.9 (nuget), the packages in "
+        "| Windows setup (`scripts/install.ps1`, on the user's PC) | Downloads Python 3.11.9 (nuget), uv 0.13.13 (PyPI, MIT or Apache-2.0, pinned SHA-256, deleted afterwards), the packages in "
         "`requirements/*.txt` (PyPI) and speech models (pinned SHA-256) | Everything under *Python packages* below is "
         "obtained here, from its own source, not from Jarvis's installer |",
         "| Android APK/AAB | Kotlin app, llama.cpp (built from source), ONNX Runtime, one Apache-2.0 wake-word model | "

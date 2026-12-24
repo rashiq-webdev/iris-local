@@ -1,9 +1,9 @@
 import IrisMark from "../ui/IrisMark";
-import { useState } from "react";
 import type { JarvisClient } from "../api";
-import { DOWNLOADS, LINUX_INSTALL, type SetupOptions, type SetupState } from "../setup";
+import { LINUX_INSTALL, type SetupOptions, type SetupState } from "../setup";
 import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
+import SetupPanel from "./SetupPanel";
 import SetupWizard from "./SetupWizard";
 import type { SetupStatus } from "../onboardingApi";
 import type { Section } from "../nav";
@@ -34,31 +34,6 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
   const failed = checks.some((check) => !check.ok);
   const linuxSetup = Boolean(setup && setup.platform === "linux" && !setup.installed && !setup.other_setup);
   const canSetUp = Boolean(setup && setup.available && !setup.installed && !setup.other_setup && onSetup);
-  const [speech, setSpeech] = useState(false);
-  const [gpu, setGpu] = useState(false);
-  const [ollama, setOllama] = useState(false);
-  const showGpuOption = speech && setup?.nvidia === true;
-  const useGpu = showGpuOption && gpu;
-  const showOllamaOption = setup?.ollama_installed === false;
-  const installOllama = showOllamaOption && ollama;
-  const [running, setRunning] = useState(false);
-  const [lines, setLines] = useState<string[]>([]);
-  const [error, setError] = useState("");
-
-  async function begin() {
-    if (!onSetup) return;
-    setRunning(true);
-    setError("");
-    setLines([]);
-    try {
-      await onSetup((line) => setLines((all) => [...all.slice(-200), line]), { speech, gpu: useGpu, ollama: installOllama });
-      onRetry();
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : String(reason));
-    } finally {
-      setRunning(false);
-    }
-  }
 
   return (
     <div className={wizard && !checking ? "onboarding onboarding-rail" : "onboarding"}>
@@ -90,69 +65,8 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
             </p>
             <button className="primary" onClick={onRetry}>I ran it, check again</button>
           </section>
-        ) : canSetUp ? (
-          <section aria-label={`Set up ${BRAND.assistant}`}>
-            <h2>Set up {BRAND.assistant} on this PC</h2>
-            <p>{BRAND.assistant} runs on this PC for your Windows account. Setting it up downloads:</p>
-            <ul>
-              {DOWNLOADS.filter((item) => (!item.speech || speech) && (!item.gpu || useGpu) && (!item.ollama || installOllama)).map((item) => (
-                <li key={item.what}>{item.what}, from {item.from}</li>
-              ))}
-            </ul>
-            <label>
-              <input
-                type="checkbox"
-                checked={speech}
-                disabled={running}
-                onChange={(event) => {
-                  const checked = event.currentTarget.checked;
-                  setSpeech(checked);
-                  if (!checked) setGpu(false);
-                }}
-              />
-              Also set up voice (about 1.2 GB more)
-            </label>
-            {showGpuOption && (
-              <div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={gpu}
-                    disabled={running}
-                    onChange={(event) => setGpu(event.currentTarget.checked)}
-                  />
-                  Use the NVIDIA graphics card for voice (about 2.2 GB more)
-                </label>
-              </div>
-            )}
-            {showOllamaOption && (
-              <div>
-                <label>
-                  <input
-                    type="checkbox"
-                    checked={ollama}
-                    disabled={running}
-                    onChange={(event) => setOllama(event.currentTarget.checked)}
-                  />
-                  Also install Ollama (the local AI runtime, about 1.95 GB)
-                </label>
-              </div>
-            )}
-            <p className="muted small">
-              No administrator rights are needed. {BRAND.assistant} starts when you sign in to Windows; you can remove it with
-              scripts\uninstall.ps1 in its folder.{" "}
-              {setup?.ollama_installed
-                ? "Ollama is already on this PC: choose a model in AI Hub > Brains after setup."
-                : "Choose a local AI model in AI Hub > Brains after setup."}
-            </p>
-            <button className="primary" disabled={running} onClick={() => void begin()}>
-              {running ? "Setting up…" : `Set up ${BRAND.assistant}`}
-            </button>
-            {(running || lines.length > 0) && (
-              <pre className="setup-log" aria-live="polite">{lines.slice(-12).join("\n") || "Starting…"}</pre>
-            )}
-            {error && <p className="error">{error}</p>}
-          </section>
+        ) : canSetUp && setup && onSetup ? (
+          <SetupPanel setup={setup} onSetup={onSetup} onDone={onRetry} />
         ) : (
           <>
             <ul className="checks">

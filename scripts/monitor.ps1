@@ -7,6 +7,7 @@ param(
 # with the same name was created from an elevated prompt) it uses a shortcut in your Startup folder.
 # Both run as your normal user. The monitor's own lock file prevents two copies from running.
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'find-python.ps1')
 # The older name 'OpenJarvis-ClaudeStatusMonitor' exists on this PC as an elevated task this account cannot
 # manage; it is harmless because the monitor's lock file allows only one running copy.
 $task = 'Iris-BackgroundMonitor'
@@ -18,9 +19,7 @@ $shortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Iris background
 $legacyShortcut = Join-Path ([Environment]::GetFolderPath('Startup')) 'Jarvis background monitor.lnk'
 
 function Get-Pythonw {
-    $python = & py -3.11 -c 'import sys; print(sys.executable)'
-    if ($LASTEXITCODE -ne 0) { throw 'Python 3.11 is required.' }
-    return (Join-Path (Split-Path $python) 'pythonw.exe')
+    return (Join-Path (Split-Path (Find-Python311)) 'pythonw.exe')
 }
 
 function Get-MonitorProcess {
@@ -119,7 +118,7 @@ switch ($Action) {
         Stop-Monitor
         Write-Output 'Monitor stopped and login start removed.'
     }
-    'RunOnce' { & py -3.11 $script --once; exit $LASTEXITCODE }
+    'RunOnce' { & (Find-Python311) $script --once; exit $LASTEXITCODE }
     'Status' {
         $process = Get-MonitorProcess
         $taskState = try { (Get-OwnTask).State } catch { 'not manageable by this account' }

@@ -1,5 +1,7 @@
 """What ships to users (D3): only the allowlist, never the stored-PIN unlock, the power-on sign-in, tests or backup."""
 import ast
+import posixpath
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -26,6 +28,20 @@ class StagePayloadTests(unittest.TestCase):
         chosen = stage_payload.selected(stage_payload.tracked())
         for needed in ("config/model_catalog.json", "config/community_catalog.json"):
             self.assertIn(needed, chosen)
+
+    def test_every_file_a_staged_script_calls_is_staged(self):
+        # serve-local-ollama.ps1 was shipped without the find-python.ps1 it loads.
+        chosen = set(stage_payload.selected(stage_payload.tracked()))
+        missing, seen = [], 0
+        for path in sorted(p for p in chosen if p.endswith(".ps1")):
+            text = (stage_payload.ROOT / path).read_text(encoding="utf-8-sig")
+            for name in re.findall(r"Join-Path \$PSScriptRoot ['\"]([^'\"]+\.\w+)['\"]", text):
+                seen += 1
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(path), name.replace("\\", "/")))
+                if target not in chosen:
+                    missing.append((path, target))
+        self.assertGreater(seen, 3)
+        self.assertEqual(missing, [])
 
     def test_everything_the_staged_code_imports_is_staged(self):
         # Beta 2 shipped without jarvis_core/agent/: installed, but its server crashed at start. Imports inside functions
