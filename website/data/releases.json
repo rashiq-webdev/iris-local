@@ -2,6 +2,23 @@
   "_comment": "Written by the release pipeline from published GitHub Releases only (version, date, assets with size and SHA-256). Never edit by hand; never add links that don't exist.",
   "releases": [
     {
+      "version": "2.0.0-beta.3",
+      "date": "2026-12-24",
+      "channel": "beta",
+      "notes_url": "https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.3",
+      "assets": [
+        {
+          "platform": "windows",
+          "kind": "EXE installer",
+          "name": "Iris_2.0.0_x64-setup.exe",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.3/Iris_2.0.0_x64-setup.exe",
+          "size_bytes": 4129609,
+          "sha256": "85ca93371eff15a1fd0afb8a7a4aff882235b76c2608e9f200a3f6962bdfba3d",
+          "requires": "Windows 10 22H2 or 11, x64"
+        }
+      ]
+    },
+    {
       "version": "2.0.0-beta.2",
       "date": "2026-12-21",
       "channel": "beta",
