@@ -1,3 +1,4 @@
+import { KNOWN_PROBLEMS } from "./known-problems";
 import Link from "next/link";
 import { FEATURES } from "./features";
 import Chip from "./components/Chip";
@@ -22,6 +23,7 @@ const APP = {
 };
 
 export default function Home() {
+  const problem = KNOWN_PROBLEMS[latest.version]?.windows;
   const highlights = FEATURES.filter((feature) => feature.state === "verified").slice(0, 6);
   return (
     <>
@@ -39,6 +41,9 @@ export default function Home() {
             <Link href="/download/#android" className="btn btn-ghost">Download for Android</Link>
             <a href={REPO} className="btn btn-ghost">Source code on GitHub</a>
           </div>
+          {problem && (
+            <p role="note" className="mt-5 max-w-2xl rounded-lg border border-accent px-4 py-3"><strong>Windows, version {latest.version}:</strong> {problem}</p>
+          )}
           <p className="mt-3 text-sm text-muted">Free beta: version {latest.version}, released {latest.date}. The Windows installer is not code-signed yet; the download page explains the warning and lists checksums.</p>
         </div>
 

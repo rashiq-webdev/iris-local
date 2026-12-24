@@ -17,7 +17,7 @@ function Run($what, [scriptblock]$cmd) {
 try {
   Run 'native video worker' { cargo build --release --manifest-path "$repo\native\Cargo.toml" -p jarvis-video }
   Push-Location "$repo\desktop"
-  Run 'stage payload' { & $python "$repo\scripts\stage_payload.py" src-tauri/payload --replace }
+  Run 'stage payload' { & $python "$repo\scripts\stage_payload.py" src-tauri/payload --replace --check $python }
   Run 'typecheck' { node @flags node_modules\typescript\bin\tsc --noEmit }
   Run 'vite build' { node @flags node_modules\vite\bin\vite.js build }
   '{"build":{"beforeBuildCommand":""}}' | Set-Content -Encoding ascii "$env:TEMP\tauri-nohook.json"

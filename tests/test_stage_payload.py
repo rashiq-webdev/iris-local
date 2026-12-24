@@ -1,4 +1,5 @@
 """What ships to users (D3): only the allowlist, never the stored-PIN unlock, the power-on sign-in, tests or backup."""
+import ast
 import sys
 import unittest
 from pathlib import Path
@@ -25,6 +26,31 @@ class StagePayloadTests(unittest.TestCase):
         chosen = stage_payload.selected(stage_payload.tracked())
         for needed in ("config/model_catalog.json", "config/community_catalog.json"):
             self.assertIn(needed, chosen)
+
+    def test_everything_the_staged_code_imports_is_staged(self):
+        # Beta 2 shipped without jarvis_core/agent/: installed, but its server crashed at start. Imports inside functions
+        # count too: those only fail when the feature is used.
+        tracked = set(stage_payload.tracked())
+        staged = set(stage_payload.selected(sorted(tracked)))
+        missing = {}
+        for path in sorted(staged):
+            if not path.endswith(".py"):
+                continue
+            package = path.split("/")[:-1]
+            for node in ast.walk(ast.parse((stage_payload.ROOT / path).read_text(encoding="utf-8-sig"))):
+                if isinstance(node, ast.Import):
+                    names = [alias.name for alias in node.names]
+                elif isinstance(node, ast.ImportFrom):
+                    above = package[:len(package) - node.level + 1] if node.level else []
+                    base = ".".join(above + ([node.module] if node.module else []))
+                    names = [base] + [f"{base}.{alias.name}" for alias in node.names]
+                else:
+                    continue
+                for name in names:
+                    for file in (name.replace(".", "/") + ".py", name.replace(".", "/") + "/__init__.py"):
+                        if file in tracked and file not in staged:
+                            missing.setdefault(file, f"{path}:{node.lineno}")
+        self.assertEqual(missing, {})
 
     def test_the_install_check_is_staged(self):
         chosen = stage_payload.selected(stage_payload.tracked())

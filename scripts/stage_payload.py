@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 INCLUDE = [
-    "*.py", "voice_call.html", "jarvis_core/*.py", "jarvis_server/*.py", "jarvis_skills/*/SKILL.md",
+    "*.py", "voice_call.html", "jarvis_core/*.py", "jarvis_core/agent/*.py", "jarvis_core/desktop_platform/*.py", "jarvis_server/*.py", "jarvis_skills/*/SKILL.md",
     "jarvis_server/live_page_files/*", "jarvis_live/*.py",  # Jarvis Live: the phone's call page and the agent
     "skills/*/SKILL.md", "skills/*/README.md", "skills/*/scripts/*.py", "skills/*/*.example.json",
     "help/kb/*.json",  # the offline Help Center knowledge base (jarvis_core/help_kb.py loads it at run time)
@@ -140,7 +140,7 @@ CHECK = r"""
 import importlib, pathlib, sys
 sys.path.insert(0, ".")
 mods = [p.stem for p in pathlib.Path(".").glob("*.py")]
-mods += ["jarvis_core." + p.stem for p in pathlib.Path("jarvis_core").glob("*.py") if p.stem != "__init__"]
+mods += [".".join(p.with_suffix("").parts) for p in pathlib.Path("jarvis_core").rglob("*.py") if p.stem != "__init__"]
 mods += ["jarvis_server." + p.stem for p in pathlib.Path("jarvis_server").glob("*.py") if p.stem != "__init__"]
 failed = {}
 for name in mods:

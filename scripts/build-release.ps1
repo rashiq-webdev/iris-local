@@ -29,6 +29,9 @@ if (-not $SkipDesktop) {
         cargo build --release --manifest-path (Join-Path $repo 'native\Cargo.toml') -p jarvis-video 2>&1 | ForEach-Object { "$_" }
         if ($LASTEXITCODE -ne 0) { throw "cargo build of jarvis-video failed ($LASTEXITCODE)" }
         $env:JARVIS_STAGE_NATIVE = '1'
+        # Import the staged copy first: Beta 2 shipped without a folder its server needs, and only a clean PC showed it.
+        & $python (Join-Path $repo 'scripts\stage_payload.py') 'src-tauri/payload' --replace --check $python 2>&1 | ForEach-Object { "$_" }
+        if ($LASTEXITCODE -ne 0) { throw "the staged payload does not import ($LASTEXITCODE)" }
         npx tauri build 2>&1 | ForEach-Object { "$_" }
         $ErrorActionPreference = 'Stop'
         if ($LASTEXITCODE -ne 0) { throw "tauri build failed ($LASTEXITCODE)" }

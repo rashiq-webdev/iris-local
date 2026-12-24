@@ -128,3 +128,14 @@ Caveats, stated plainly:
 - A6 "unknown model refused" passes with HTTP 409 in part A because Ollama is not installed there; it proves the catalog-missing error is gone, not the catalog check itself (that was HTTP 400 in the earlier run).
 - 335 s to the first CPU answer is a real usability finding for no-GPU machines; the app should show progress / warn (open item).
 - Not tested: clicking through the wizard on screen, offline Help Center rendering, GPU, microphone, real-phone connectivity, restart persistence across a reboot.
+
+## Published Beta 2 on AppVeyor (2026-12-23): the server does not start
+
+Evidence label: **hosted CI VM (Windows Server 2019, no GPU), automated**. Build 55333947, log in `docs/testing/evidence/appveyor-beta2-published-2026-12-23.txt`,
+script `scripts/testing/appveyor-beta2-published.yml`. The installer, uninstall, reinstall and Ollama set-up work. The Iris server never answers, after a
+clean install and after updating from Beta 1, so sign-in, model download and chat were not reached.
+
+Cause: `scripts/stage_payload.py` did not pack `jarvis_core/agent/` (needed at start) or `jarvis_core/desktop_platform/` (needed by three PC tools). Reproduced
+from the Beta 2 source: `ModuleNotFoundError: No module named 'jarvis_core.agent'`. With both folders packed, all 217 modules import and the app builds in a
+clean environment. A test now fails when staged code imports a file that is not staged, and the release build imports the staged copy before packing it.
+**Not yet done:** a clean-VM run of an installer that contains the fix.

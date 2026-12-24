@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { BRAND } from "../brand";
+import { KNOWN_PROBLEMS } from "../known-problems";
 import data from "../../data/releases.json";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ const INFO = {
 function Platform({ id, title, release }: { id: "windows" | "android"; title: string; release?: Release }) {
   const assets = release?.assets.filter((asset) => asset.platform === id) ?? [];
   const info = INFO[id];
+  const problem = release && KNOWN_PROBLEMS[release.version]?.[id];
   return (
     <section id={id} aria-labelledby={`${id}-title`} className="card scroll-mt-6 p-6">
       <div className="flex items-center justify-between border-b border-line pb-4">
@@ -60,6 +62,9 @@ function Platform({ id, title, release }: { id: "windows" | "android"; title: st
       ) : (
         <>
           <p className="mt-1 text-sm text-muted">Version {release.version} · {release.date} · {release.channel}</p>
+          {problem && (
+            <p role="note" className="mt-4 rounded-lg border border-accent bg-bg px-4 py-3"><strong>Known problem.</strong> {problem}</p>
+          )}
           <ul className="mt-4 grid gap-3">
             {assets.map((asset) => (
               <li key={asset.name} className="rounded-lg border border-line p-4">
