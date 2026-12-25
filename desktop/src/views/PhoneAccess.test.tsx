@@ -1,23 +1,99 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, expect, it, vi } from "vitest";
 import type { JarvisClient } from "../api";
-import type { RemoteAccess } from "../types";
-import { PhoneAccessPanel } from "./Devices";
+import type { PhoneAccessJob, RemoteAccess } from "../types";
+import { PairPanel, PhoneAccessPanel, PhoneAccessSetup } from "./Devices";
 import { BRAND } from "../branding";
 
+const ask = vi.hoisted(() => vi.fn());
+vi.mock("../ui/ask", async (real) => ({ ...await real<object>(), confirmAsk: ask }));
 afterEach(cleanup);
 
 function renderPanel(access: RemoteAccess) {
-  const client = { remoteAccess: async () => access } as unknown as JarvisClient;
+  const client = { remoteAccess: async () => access, phoneAccessSetup: async () => idle } as unknown as JarvisClient;
   render(<PhoneAccessPanel client={client} />);
 }
+
+const idle: PhoneAccessJob = { running: false, step: "", message: "", link: "", error: "", done: false };
+
+it("sets it up with one button: asks first, shows Tailscale's page, then hands over the address", async () => {
+  const link = "https://login.tailscale.com/a/abc123";
+  let job: PhoneAccessJob = idle;
+  const change = vi.fn(async (stop: boolean) => job = stop ? idle : { ...idle, running: true, step: "sign_in", message: "Sign in on the page.", link });
+  const ready = vi.fn();
+  const client = { phoneAccessSetup: async () => job, changePhoneAccessSetup: change } as unknown as JarvisClient;
+  ask.mockResolvedValueOnce(false).mockResolvedValue(true);
+  render(<PhoneAccessSetup client={client} onReady={ready} every={5} />);
+  const button = await screen.findByRole("button", { name: "Set up phone access" });
+  fireEvent.click(button);
+  await waitFor(() => expect(ask).toHaveBeenCalledTimes(1));
+  expect(change).not.toHaveBeenCalled();                      // said no
+  fireEvent.click(button);
+  expect(await screen.findByText(link)).toBeTruthy();
+  expect(change).toHaveBeenCalledWith(false);
+  job = { ...idle, error: "Tailscale is not signed in yet.", link: "" };
+  expect(await screen.findByRole("button", { name: "Continue" })).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("not signed in");
+  job = { ...idle, done: true };
+  change.mockImplementation(async () => job);
+  fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+  await waitFor(() => expect(ready).toHaveBeenCalled());
+});
 
 it(`shows this PC's address when ${BRAND.assistant} is on the user's tailnet`, async () => {
   renderPanel({ installed: true, running: true, certificates: true, serving: true,
     address: "https://my-pc.example-tailnet.ts.net", next: ["On the phone: install Tailscale."] });
   expect((await screen.findByLabelText("This PC's address")).textContent).toBe("https://my-pc.example-tailnet.ts.net");
   expect(screen.getByRole("button", { name: "Copy" })).toBeTruthy();
+});
+
+it("tells how to use a code that only carries the address, and warns when a new phone has no way in", async () => {
+  const base = { ok: true, code: "123456", expires_in: 300, qr_svg: "", link: "" };
+  const start = vi.fn().mockResolvedValueOnce({ ...base, qr_needs_code: true, reachable: true })
+    .mockResolvedValueOnce({ ...base, qr_needs_code: false, reachable: false });
+  const client = { startPairing: start } as unknown as JarvisClient;
+  const first = render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
+  fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
+  expect(await screen.findByText(/It gives the app this PC's address/)).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  first.unmount();
+  render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
+  fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
+  expect((await screen.findByRole("alert")).textContent).toContain("Set up phone access first");
+});
+
+it("a code that needs the digits also shows the address to type and a code for a phone paired before", async () => {
+  const started = { ok: true, code: "123456", expires_in: 300, qr_svg: "<svg/>", link: "", qr_needs_code: true, reachable: true,
+    address: "https://my-pc.example.ts.net", again_qr_svg: "<svg/>" };
+  const client = { startPairing: async () => started } as unknown as JarvisClient;
+  render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
+  fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
+  expect((await screen.findByLabelText("Address to type")).textContent).toBe("my-pc.example.ts.net");
+  expect(screen.getByAltText("QR code for a phone that was paired before")).toBeTruthy();
+});
+
+it("tells what a new phone needs before the 5-minute code is made", async () => {
+  const client = { remoteAccess: async () => ({ app_page: "https://openiris.in/download/#android", app_qr_svg: "<svg/>" }) } as unknown as JarvisClient;
+  render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
+  expect(await screen.findByAltText("QR code of the app's download page")).toBeTruthy();
+  expect(screen.getByText(/Install Tailscale from the Play Store/)).toBeTruthy();
+});
+
+it("a login of another account and a failed check are not hidden behind the address", async () => {
+  const ready = { installed: true, running: true, certificates: true, serving: true, address: "https://my-pc.example.ts.net", next: [] };
+  renderPanel({ ...ready, other_login: "old@example.com" });
+  expect((await screen.findByRole("alert")).textContent).toContain("old@example.com");
+  expect(screen.getByRole("button", { name: "Set up phone access" })).toBeTruthy();
+  cleanup();
+  const failed = { remoteAccess: async () => ready, phoneAccessSetup: async () => ({ ...idle, error: "It does not answer yet." }) };
+  render(<PhoneAccessPanel client={failed as unknown as JarvisClient} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("does not answer yet");
+  expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+  cleanup();
+  renderPanel(ready);
+  await screen.findByLabelText("This PC's address");
+  expect(screen.queryByRole("button", { name: "Set up phone access" })).toBeNull();
 });
 
 it("shows the steps and no address when Tailscale isn't set up", async () => {

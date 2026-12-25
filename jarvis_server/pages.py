@@ -88,7 +88,7 @@ async def login(request):
         return JSONResponse({"error": "Too many attempts. Wait five minutes."}, status_code=429)
     data = await web.json_body(request)
     allowed_login = srv.settings().get("call_tailscale_login", "")
-    if allowed_login and request.headers.get("tailscale-user-login", "").casefold() != allowed_login.casefold():
+    if allowed_login and not web.helper_local(request) and request.headers.get("tailscale-user-login", "").casefold() != allowed_login.casefold():
         state.audit("voice_call", "login_denied", {"reason": "tailscale login mismatch"})
         return JSONResponse({"error": "This Tailscale account is not allowed."}, status_code=403)
     if not web.same_id(data.get("pin", ""), srv.settings()["call_pin"]):  # same_id never raises on a non-ASCII PIN

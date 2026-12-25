@@ -98,6 +98,8 @@ class IsolatedState(unittest.TestCase):
         patches = [mock.patch.object(state, "ROOT", root), mock.patch.object(state, "SETTINGS", root / "settings.json"),
                    mock.patch.object(conversation, "PATH", root / "conversation.json"),  # never the real chat history
                    mock.patch.object(state, "AUDIT", root / "audit.jsonl"),
+                    # Never ask the real Tailscale from a test.
+                    mock.patch("jarvis_core.remote_access._tailscale", return_value=None),
                    # Never look at the real running Claude Code sessions from a test.
                    mock.patch.object(tools_misc, "live_claude_sessions", return_value=None),
                    # The same results plugged in or not: battery behaviour has its own tests (test_power_battery).

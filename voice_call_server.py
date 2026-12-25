@@ -1110,6 +1110,8 @@ def main():
     parser.add_argument("--new-pin", action="store_true", help="Generate a new pairing PIN and exit.")
     parser.add_argument("--set-pin", metavar="DIGITS", help="Set your own 6-digit pairing PIN and exit.")
     parser.add_argument("--allow-login", help="Only allow this Tailscale login (email). Use '' to clear.")
+    parser.add_argument("--restrict-login", action="store_true",
+                        help="Allow only this PC's own Tailscale login, unless one is set already (used by remote-call.ps1 Enable).")
     parser.add_argument("--background", action="store_true",
                         help="Started at power-on with no desktop of its own (task Iris-VoiceCallServer-Boot): "
                              "serve the phone until this account signs in, then hand over to the sign-in copy.")
@@ -1123,6 +1125,16 @@ def main():
         args.show_pin = True
     if args.allow_login is not None:
         state.save_settings({"call_tailscale_login": args.allow_login.strip()})
+    if args.restrict_login:
+        from jarvis_core import remote_access
+
+        try:
+            login, changed = remote_access.restrict_login()
+        except RuntimeError as error:
+            print(error, file=sys.stderr)
+            return 1
+        print(json.dumps({"tailscale_login": login, "changed": changed}))
+        return 0
     if args.new_pin or args.show_pin or args.allow_login is not None:
         data = settings()
         print(json.dumps({"pin": data["call_pin"], "tailscale_login": data.get("call_tailscale_login", "")}))

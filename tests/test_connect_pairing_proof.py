@@ -345,7 +345,13 @@ class ProofRoutes(LanBase):
         self.assertEqual((query["v"], query["fp"], query["a"]), (["2"], [FP], ["192.168.1.20:8766"]))
         self.assertEqual(query["s"], ["S" * 32])
         with mock.patch.object(connect_lan, "status", return_value={**running, "running": False}):
-            self.assertIn("v=1", api_v1.pairing_link("S" * 32))
+            with mock.patch("jarvis_core.remote_access.status", return_value={"address": ""}):
+                self.assertIn("v=1", api_v1.pairing_link("S" * 32))
+            # A new phone knows no address: with Tailscale ready the code carries it (and then never the secret).
+            with mock.patch("jarvis_core.remote_access.status", return_value={"address": "https://pc.example.ts.net"}):
+                link = api_v1.pairing_link("S" * 32)
+        self.assertEqual(parse_qs(urlsplit(link).query)["a"], ["pc.example.ts.net"])
+        self.assertNotIn("S" * 32, link)
 
 
 class Links(unittest.TestCase):

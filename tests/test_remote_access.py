@@ -3,7 +3,7 @@ replaced by canned JSON (made-up names), so the suite never runs the real one.""
 import json
 from unittest import mock
 
-from jarvis_core import remote_access
+from jarvis_core import remote_access, state
 from tests.test_core import IsolatedState
 
 HOST = "my-pc.example-tailnet.ts.net"
@@ -26,10 +26,23 @@ class RemoteAccessTests(IsolatedState):
         self.assertIn(remote_access.STEPS["install"], found["next"])
 
     def test_ready_gives_the_address_for_the_phone(self):
+        state.save_settings({"call_tailscale_login": "owner@example.com"})  # without one, the first step is to set it
         found = self.check()
         self.assertEqual((found["running"], found["certificates"], found["serving"], found["address"]),
                          (True, True, True, f"https://{HOST}"))
         self.assertEqual(found["next"], [remote_access.STEPS["phone"]])
+
+    def test_a_login_of_another_account_is_named_because_the_owners_phone_is_refused(self):
+        me = {**RUNNING, "Self": {"DNSName": HOST + ".", "UserID": 7}, "User": {"7": {"LoginName": "Owner@example.com"}}}
+        state.save_settings({"call_tailscale_login": "owner@example.com"})
+        self.assertNotIn("other_login", self.check(status=me))
+        state.save_settings({"call_tailscale_login": "old@example.com"})
+        self.assertEqual(self.check(status=me)["other_login"], "old@example.com")
+
+    def test_nothing_ever_published_reads_as_empty(self):
+        done = mock.Mock(returncode=0, stdout="null\n", stderr="")
+        with mock.patch.object(remote_access.subprocess, "run", return_value=done):
+            self.assertEqual(remote_access._json("tailscale.exe", "serve", "status"), {})
 
     def test_signed_out_or_not_published_gives_no_address(self):
         self.assertEqual(self.check(status={"BackendState": "NeedsLogin"})["address"], "")

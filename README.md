@@ -16,7 +16,7 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 
 Website and downloads: **[openiris.in](https://openiris.in/)**
 
-The latest public **beta** for Windows is [2.0.0 beta 4](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.4) (a pre-release), with
+The latest public **beta** for Windows is [2.0.0 beta 4.1](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.4.1) (a pre-release), with
 SHA-256 checksums in `SHA256SUMS.txt`. The Android app is in [beta 2](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.2); don't use the beta 2 Windows
 installer, which does not start on a new PC. There is no Microsoft Store or Google Play listing. You can also [build from source](#build-from-source).
 
@@ -31,7 +31,7 @@ installer, which does not start on a new PC. There is no Microsoft Store or Goog
    sign-in after setup.
 2. Open **AI Hub**; on its Overview tab select **Download** on the model recommended for your PC. Choose the everyday
    model under **AI Hub > Brains**.
-3. To pair your phone, open **My devices > Pair** in Iris Desktop. Follow the steps for your own Tailscale network. Enter
+3. To pair your phone, open **My devices > Pair** in Iris Desktop. Press **Set up phone access** there once. Enter
    the PC address shown there in the companion app, then pair with the six-digit code or QR code.
 4. To use Claude or Groq, enter your own API key in **Settings > Your keys**, and turn the cloud brain on separately.
 
@@ -211,7 +211,7 @@ For a manual install, run `.\scripts\install.ps1`. It accepts `-Speech`, `-GpuSp
 
 ### Phone access over Tailscale
 
-Run this on the PC to publish the service to your own tailnet. Then use **My devices > Pair** in Iris Desktop.
+In Iris Desktop: **My devices > Pair > Set up phone access**. Or run this in a source checkout to publish the service to your own tailnet:
 
 ```powershell
 .\scripts\remote-call.ps1 Enable

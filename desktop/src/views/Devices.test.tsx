@@ -45,6 +45,8 @@ function renderDevices(
       audio_muted: false, pending_restore: false,
       ...privacy,
     }),
+    phoneAccessSetup: vi.fn<JarvisClient["phoneAccessSetup"]>().mockResolvedValue({
+      running: false, step: "", message: "", link: "", error: "", done: false }),
     remoteAccess: vi.fn<JarvisClient["remoteAccess"]>().mockResolvedValue({
       installed: false, running: false, certificates: false, serving: false, address: "", next: [],
     }),
@@ -340,6 +342,13 @@ describe("Devices", () => {
 
 describe("the pairing panel", () => {
   afterEach(() => cleanup());
+
+  it("says so when a device could not be removed, so a lost phone never looks blocked while it isn't", async () => {
+    const client = renderDevices();
+    client.revokeDevice.mockRejectedValue(new Error("The PC did not answer."));
+    await answer(await openRemoveDialog(), "Remove");
+    expect(await screen.findByText(`${phone.name} was NOT removed: The PC did not answer.`)).toBeTruthy();
+  });
 
   it("shows the check code beside the code when the home-network listener is on, and not otherwise", async () => {
     const started = { ok: true, code: "123456", expires_in: 300, qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>", link: "jarvis-connect://pair?v=2" };

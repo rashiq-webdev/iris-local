@@ -187,6 +187,18 @@ class Check(IsolatedState):
 
 
 class FetchHealth(IsolatedState):
+    def test_a_new_pc_that_has_not_stored_the_authorities_yet_still_trusts_a_good_certificate(self):
+        import ssl
+
+        empty = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)      # what create_default_context gives on such a PC
+        with mock.patch.object(phone_addresses.ssl, "create_default_context", return_value=empty), \
+                mock.patch.object(phone_addresses.http.client, "HTTPSConnection") as made:
+            made.return_value.connect.side_effect = ConnectionRefusedError
+            self.assertEqual(phone_addresses.fetch_health("my-pc.example.ts.net", 443), "refused")
+        used = made.call_args.kwargs["context"]
+        self.assertTrue(any("ISRG Root X1" in str(item["subject"]) for item in used.get_ca_certs()))
+        self.assertTrue(used.check_hostname and used.verify_mode == ssl.CERT_REQUIRED)
+
     class Conn:
         sock = mock.Mock(getpeercert=lambda binary_form=False: b"cert")
 

@@ -11,6 +11,7 @@ param(
 #   Disable    Remove the tailnet HTTPS listener this script added, and stop the server.
 #   Status / Pin / NewPin / AllowLogin -Login you@example.com
 $ErrorActionPreference = 'Stop'
+$again = 'powershell -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath   # what to run next: works from any folder
 $project = Split-Path $PSScriptRoot
 $venv = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts'
 $server = Join-Path $project 'voice_call_server.py'
@@ -89,14 +90,23 @@ switch ($Action) {
     }
     'Enable' {
         $tailscale = Get-Tailscale
-        if (-not $tailscale) { throw 'Tailscale is not installed. Run: .\scripts\remote-call.ps1 Install' }
+        if (-not $tailscale) { throw "Tailscale is not installed. Run: $again Install" }
+        # Before anything is published: only one Tailscale login may reach the sign-in page. Without it, everyone on the tailnet
+        # and everyone this PC is shared with could.
+        $python = Join-Path $venv 'python.exe'
+        $answer = & $python $server --restrict-login
+        if ($LASTEXITCODE -ne 0) { throw "Iris was not published: your Tailscale login could not be read. Open Tailscale and sign in, or choose the login yourself: $again AllowLogin -Login you@example.com" }
+        $access = $answer | ConvertFrom-Json
         Start-CallServer
         & $tailscale serve --bg --https=443 http://127.0.0.1:8765
         if ($LASTEXITCODE -ne 0) { throw 'tailscale serve failed. Run "tailscale up" first, and enable HTTPS certificates for your tailnet in the Tailscale admin console.' }
         $self = (& $tailscale status --json | ConvertFrom-Json).Self.DNSName.TrimEnd('.')
         $pin = (& (Join-Path $venv 'python.exe') $server --show-pin | ConvertFrom-Json).pin
         Write-Output "On your phone (Tailscale connected), open:  https://$self/"
-        Write-Output "Call PIN: $pin   (rotate with: .\scripts\remote-call.ps1 NewPin)"
+        if ($access.changed) { Write-Output "Only this Tailscale login can reach Iris now: $($access.tailscale_login)" }
+        else { Write-Output "Only this Tailscale login can reach Iris (already set): $($access.tailscale_login)" }
+        Write-Output "To change it: $again AllowLogin -Login you@example.com   (use -Login `"`" to let everyone on your tailnet reach the sign-in page)"
+        Write-Output "Call PIN: $pin   (rotate with: $again NewPin)"
     }
     'Disable' {
         $tailscale = Get-Tailscale
@@ -126,5 +136,5 @@ switch ($Action) {
     'Pin' { & (Join-Path $venv 'python.exe') $server --show-pin }
     'NewPin' { & (Join-Path $venv 'python.exe') $server --new-pin }
     'SetPin' { & (Join-Path $venv 'python.exe') $server --set-pin $Pin }
-    'AllowLogin' { & (Join-Path $venv 'python.exe') $server --allow-login $Login }
+    'AllowLogin' { & (Join-Path $venv 'python.exe') $server "--allow-login=$Login" }
 }

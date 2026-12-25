@@ -217,7 +217,16 @@ def _probe(host, port, verify, timeout=4.0):
     """One /api/v1/health request. verify=True checks the certificate against the system store and the name; False takes
     any certificate and returns its SHA-256. Returns (outcome, fingerprint, body)."""
     context = ssl.create_default_context()
-    if not verify:
+    if verify:
+        # Python reads the certificate authorities Windows has stored, and a new PC fetches most of them only when a Windows
+        # program first needs one: a good Let's Encrypt certificate (every Tailscale name) then looked invalid.
+        try:
+            import certifi
+
+            context.load_verify_locations(certifi.where())
+        except (ImportError, OSError):
+            pass
+    else:
         context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
     connection = http.client.HTTPSConnection(host, port, timeout=timeout, context=context)
     fingerprint, body = "", {}

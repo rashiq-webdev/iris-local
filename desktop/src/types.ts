@@ -354,6 +354,16 @@ export interface ConnectDevice {
 }
 
 /** Phone access over the user's own Tailscale (read-only status). */
+/** The one-button phone access set-up (GET/POST /api/v1/connect/remote/setup). */
+export interface PhoneAccessJob {
+  running: boolean;
+  step: "" | "install" | "sign_in" | "publish" | "check";
+  message: string;
+  link: string;
+  error: string;
+  done: boolean;
+}
+
 export interface RemoteAccess {
   installed: boolean;
   running: boolean;
@@ -362,6 +372,11 @@ export interface RemoteAccess {
   address: string;
   next: string[];
   error?: string;
+  /** Only this Tailscale login gets in, and it is not the one this PC uses now: the owner's phone is refused. */
+  other_login?: string;
+  /** Where a new phone gets the app, and that address as a QR code (absent from an older server). */
+  app_page?: string;
+  app_qr_svg?: string;
 }
 
 export type CheckState = "ok" | "warn" | "fail" | "unknown";
@@ -485,6 +500,14 @@ export interface PairingStart {
   expires_in: number;
   qr_svg: string;
   link: string;
+  /** The QR code only gives the phone this PC's address: the 6 digits are typed after scanning it. */
+  qr_needs_code?: boolean;
+  /** False: neither phone access nor the home-network connection is on, so a new phone has no way to this PC. */
+  reachable?: boolean;
+  /** This PC's Tailscale address, to type in the app when scanning doesn't work. */
+  address?: string;
+  /** For a phone that was paired before and still has the address: a code with the secret only. */
+  again_qr_svg?: string;
   /** What the phone shows to compare when the code is typed at the home-network address ("" when that listener is off). */
   check_code?: string;
 }

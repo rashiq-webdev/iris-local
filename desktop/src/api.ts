@@ -2,7 +2,7 @@
 // Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
-import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PhoneAddresses, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PhoneAccessJob, PhoneAddresses, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
 import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
 import { BRAND } from "./branding";
 
@@ -715,6 +715,15 @@ export class JarvisClient {
   /** Phone access over the user's own Tailscale: this PC's address for the phone's setup, or what to set up. */
   remoteAccess() {
     return this.request<RemoteAccess>("/api/v1/connect/remote");
+  }
+
+  phoneAccessSetup() {
+    return this.request<PhoneAccessJob>("/api/v1/connect/remote/setup");
+  }
+
+  changePhoneAccessSetup(stop: boolean) {
+    return this.request<PhoneAccessJob>("/api/v1/connect/remote/setup",
+      { method: "POST", body: JSON.stringify(stop ? { stop: true } : { confirmed: true }) });
   }
 
   /** Other ways to connect (guided WireGuard + DuckDNS): the state of each step. Never a key or the token. */

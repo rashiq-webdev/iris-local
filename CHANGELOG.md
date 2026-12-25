@@ -2,6 +2,20 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## 2.0.0-beta.4.1 — Phone access with one button (2026-12-24)
+
+- **Set up phone access** in first-run setup and in My devices > Pair. It installs Tailscale, opens its sign-in page, lets only your own
+  Tailscale login in, turns the connection on and checks that the address answers. Before, you had to run commands in a terminal, and
+  Windows blocks scripts by default.
+- The pairing QR code carries this PC's address, so a new phone knows where to go. You type the 6 digits after scanning. Before, a new
+  phone that scanned the code had no address and pairing failed.
+- Pairing says so when a new phone has no way to reach this PC yet.
+- The pairing screen says what a new phone needs first, shows the address to type, and has a separate QR code for a phone that was paired
+  with this PC before.
+- Iris says so when the phone uses another Tailscale account than the PC, when Tailscale blocks incoming connections, and when a
+  device could not be removed.
+- The Iris window on this PC keeps working when only one Tailscale login is allowed in. Before, that setting signed it out.
+
 ## Unreleased — Lock screen: taps, keys and encrypted PIN typing (2026-12-19)
 
 - The PC live view now shows UAC prompts and the lock screen also on a fresh connection (the picture size was sent as 0 x 0), and an enrolled phone can tap and press Enter/Tab/Esc/Backspace/arrows there (signed input). Settings > Lock screen has Enrol a phone, Remove a phone and Show typing key buttons (administrator approval and the phone's fingerprint are still required), and the desktop switch for lock screen control shows its real state.

@@ -256,6 +256,9 @@ ACTIONS = {
     "device.status": Rule(while_paused=True),  # a paired device reporting its battery / OS / model
     # Jarvis Connect C2: pairing new devices (only at the PC, never while paused); a device offering its key
     "connect.pair": Rule(this_pc_only=True),
+    # Install Tailscale and publish Iris to the owner's own tailnet: this PC only, confirmed. Stopping it always works.
+    "connect.remote.setup": Rule(this_pc_only=True, confirm=lambda data: data.get("stop") is not True,
+                                 while_paused=lambda data: data.get("stop") is True),
     "connect.pair.cancel": Rule(this_pc_only=True, while_paused=True),
     "device.identity": Rule(while_paused=True),  # only an offer: the owner accepts it at the PC
     # The local-network listener: only at the PC; while paused it can only be turned off
@@ -369,6 +372,7 @@ ROUTES = {
     "/api/v1/watches/{watch_id}/delete": "watches.delete",
     "/wake/samples": "phone.wake_samples", "/app/google-key": "phone.google_key",
     "/app/status": "device.status", "/api/v1/connect/devices/{device_id}": "connect.device",
+    "/api/v1/connect/remote/setup": "connect.remote.setup",
     "/api/v1/connect/pair/start": "connect.pair", "/api/v1/connect/pair/cancel": "connect.pair.cancel",
     "/connect/pair": "sign-in",  # redeeming a pairing code: single use, attempt-capped, rate-limited
     "/connect/pair/begin": "sign-in",  # a one-time nonce for the proof; only while a pairing is open, capped, LAN listener only

@@ -289,8 +289,10 @@ def authorized(request):
         return bool(entry and entry.get("exp", 0) > time.time() and entry.get("device") == "desktop")
     allowed_login = srv.settings().get("call_tailscale_login", "")
     login = request.headers.get("tailscale-user-login", "")
-    if allowed_login and transport(request) not in ("lan", "vpn") and login.casefold() != allowed_login.casefold():
-        return False  # on the local network and the VPN a signed device request stands in for the Tailscale login
+    if (allowed_login and transport(request) not in ("lan", "vpn") and not helper_local(request)
+            and login.casefold() != allowed_login.casefold()):
+        return False  # on the local network and the VPN a signed device request stands in for the Tailscale login; a page
+        # opened on this PC itself has none (a forwarded request without a login, a tagged device, is refused)
     if request.scope.get("type") == "websocket" or request.method not in ("GET", "HEAD", "OPTIONS"):
         if not request.headers.get("x-jarvis-device") and cross_site(request):
             state.audit("voice_call", "cross_site_refused", {"origin": request.headers.get("origin", "")[:100]})
@@ -369,6 +371,8 @@ def helper_local(request):
     """Helpers are only on this PC: never through Tailscale."""
     if request.headers.get("x-forwarded-for") or request.headers.get("tailscale-user-login"):
         return False
+    if request.headers.get("host", "").split(":")[0].lower().endswith(".ts.net"):
+        return False  # asked for by its tailnet name: it came through Tailscale Serve, whatever else it says
     return request.client is not None and request.client.host in ("127.0.0.1", "::1")
 
 

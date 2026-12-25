@@ -187,8 +187,10 @@ def _pair_refusal(request):
         return JSONResponse({"error": "Pair over Tailscale or the home network."}, status_code=403)
     allowed = srv.settings().get("call_tailscale_login", "")
     login = request.headers.get("tailscale-user-login", "")
-    if allowed and web.transport(request) == "tailscale" and login.casefold() != allowed.casefold():
-        return web.denied()
+    if (allowed and web.transport(request) != "lan" and not web.helper_local(request)  # also a forwarded request with no login
+            and login.casefold() != allowed.casefold()):
+        return JSONResponse({"reason": "account", "error": "This phone is signed in to Tailscale with a different account than your PC. In "
+                             "the Tailscale app, sign in with the account your PC uses, then pair again."}, status_code=403)
     return None
 
 

@@ -1,0 +1,49 @@
+AppVeyor iris-beta41-run1-59 and iris-beta41-run2-60, hosted VMs, 2026-12-24. Installer SHA-256 8334e6a861a5c5660223f6d421e9db7f382337e4feea1f656fa940e0d9bdb834
+
+Run 1
+[00:00:10] RESULT pass      2.6s  machine :: Microsoft Windows Server 2019 Datacenter; Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz; RAM 5.9 GB; no GPU: True
+[00:00:13] RESULT pass      2.9s  fetch the Beta 4.1 candidate and verify SHA-256 :: ok 8334E6A861A5C5660223F6D421E9DB7F382337E4FEEA1F656FA940E0D9BDB834
+[00:00:14] RESULT pass      0.6s  fetch published Beta 1 and verify against its manifest :: ok
+[00:00:14] --- PART A: clean install of the Beta 4.1 candidate ---
+[00:00:21] RESULT pass      6.9s  A1 silent install (Beta 4.1) :: installed
+[00:00:21] RESULT pass      0.1s  A2 payload contains the catalogs and the download fix :: config: community_catalog.json, config.example.toml, model_catalog.json; ProgressPreference fix: True
+[00:01:36] RESULT pass     75.2s  A3 install.ps1 server set-up (no Ollama) :: Iris is installed in C:\Users\appveyor\AppData\Local\OpenJarvisLocal.; no py on this PC, own Python downloaded; progress lines 14, only rising, ends at 100
+[00:01:37] RESULT pass      0.8s  A3b server log :: printed above
+[00:01:37] RESULT pass      0.2s  A4 server health :: ok over http build=1797838318
+[00:01:38] RESULT pass      0.8s  A4b the installed helper scripts find Python without py :: found C:\Users\appveyor\AppData\Local\OpenJarvisLocal\venv\Scripts\python.exe
+[00:01:39] RESULT pass      1.5s  A5 sign-in + hardware recommendation :: tier=lite model=qwen3.5:4b profile=eco
+[00:01:40] RESULT pass      1.1s  A6 unknown model refused WITHOUT the catalog error :: refused: HTTP 409 {"error":"The local model server isn't answering."}
+[00:01:47] RESULT pass      6.6s  A7 kill server, start-up task brings it back :: recovered
+[00:02:02] RESULT pass     15.1s  A8 app restart keeps the server :: ok build=1797838318
+[00:02:19] RESULT pass     17.2s  A9 uninstall removes the app, the start-up task and the server process (data kept) :: app gone: True; task left: False; server processes left: 0; data kept: True
+[00:02:20] RESULT pass        1s  A10 reinstall :: ok
+[00:02:20] --- PART D: Beta 4 updated to Beta 4.1 ---
+[00:02:38] RESULT pass     18.1s  D0 reset the sandbox to a clean state (app, task, data folder) :: app present: False; data present: False
+[00:03:42] RESULT pass     63.9s  D1 install published Beta 4 and set it up :: beta 4 answers
+[00:03:53] RESULT pass     10.5s  D2 install Beta 4.1 over it and update the server :: server answers; data kept
+[00:03:56] --- PART P: phone access and pairing (fixed in Beta 4.1) ---
+[00:03:56] RESULT pass      0.2s  P1 pairing says a new phone cannot reach this PC yet :: reachable: False; code has 6 digits
+[00:04:00] RESULT pass      3.1s  P2 Set up phone access on a PC without Tailscale :: winget here: False; Tailscale before: False, after: False; step=install; running=False; error=Install Tailscale from its own page, then press Continue.; page offered: True
+[00:04:18] RESULT pass     18.7s  P2b install Tailscale by hand if the button could not (as its message says) :: installed, signed by Tailscale
+[00:04:26] RESULT pass      7.3s  P3 Continue reaches the Tailscale sign-in page; Stop stops :: sign-in page offered on login.tailscale.com (not printed); said: Sign in on the Tailscale page in your browser. Use the same account on your phone.; after Stop: Stopped. You can start again at any time.
+[00:04:27] RESULT pass      1.2s  P4 the window on this PC keeps working when only one Tailscale login is let in; others are refused :: this PC: 200; another login: 401
+[00:04:38] RESULT pass     10.9s  P5 remove Tailscale from this test machine :: left: False
+
+Run 2
+[00:00:09] RESULT pass      2.7s  machine :: Microsoft Windows Server 2019 Datacenter; Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz; RAM 5.9 GB; no GPU: True
+[00:00:11] RESULT pass        2s  fetch the Beta 4.1 candidate and verify SHA-256 :: ok 8334E6A861A5C5660223F6D421E9DB7F382337E4FEEA1F656FA940E0D9BDB834
+[00:00:12] RESULT pass      0.5s  fetch published Beta 1 and verify against its manifest :: ok
+[00:00:12] --- PART A: clean install of the Beta 4.1 candidate ---
+[00:00:14] RESULT pass      2.1s  A1 silent install (Beta 4.1) :: installed
+[00:00:14] --- PART C: Ollama, model download, first answer (Beta 4.1) ---
+[00:05:36] RESULT pass    322.3s  C1 first set-up with voice and Ollama, no py, timed (up to 28 min) :: exit 0. until Ollama's installer starts 151 s; it and the start 155 s; voice packages import; cache left: False; progress lines 68, only rising, ends at 100
+[00:05:36] RESULT pass      0.1s  C2 ollama present and answering :: ollama version is 0.40.25
+[00:09:50] RESULT pass    253.7s  C3 model download of the recommended model (up to 15 min) :: downloaded qwen3.5:4b
+[00:14:44] RESULT pass    294.5s  C4 select the downloaded model (as the wizard does) and get the first local AI answer (CPU only) :: after 294.2 s: {"heard":"Reply with the single word: ready","reply":"ready","tools":[],"audio":"","more_audio":"","brain":{"brain":"local","model":"qwen3.5:4b","label":"qwen3.5:4b","provider":"Ollama","profile":"balanced","skills":[],"unfinished":false},"seconds":294.0}
+[00:15:01] RESULT pass     16.3s  C5 update the server while the Ollama that Iris started is running :: ollama servers running: 2; server answers
+[00:15:01] --- PART B: update Beta 1 to Beta 4.1 ---
+[00:15:29] RESULT pass     28.4s  B0 reset the sandbox to a clean state (app, task, data folder) :: app present: False; data present: False
+[00:17:05] RESULT pass     95.9s  B1 install published Beta 1 and set up its server :: beta1 server up build=1796835006; catalog present: False (expected False)
+[00:17:07] RESULT pass      2.1s  B2 mark user data, record Beta 1 server BUILD stamp, install Beta 4.1 over Beta 1 :: installed over Beta 1. server BUILD ; shipped BUILD 884aeee1049f; app would show 'server outdated': True
+[00:17:07] RESULT pass        0s  B2b hold the server folder open, as the Ollama started by Beta 1 does :: process 4688 sits in the server folder
+[00:17:32] RESULT pass       25s  B3 server update (the same installer script the app runs for Update server) :: updated: BUILD now matches the shipped one; catalog present: True; data kept: True; server answers

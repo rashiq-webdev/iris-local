@@ -68,6 +68,8 @@ export function fake(over: { status?: Partial<SetupStatus>; hub?: Partial<HubVie
   out.chat = vi.fn(async () => ({ reply: over.reply ?? "I can open apps, set reminders and answer questions.", brain: { label: "Qwen3.5 9B" } }));
   out.client = {
     request, chat: out.chat, connectDevices: async () => structuredClone(out.devices),
+    remoteAccess: async () => ({ installed: false, running: false, certificates: false, serving: false, address: "", next: [] }),
+    phoneAccessSetup: async () => ({ running: false, step: "", message: "", link: "", error: "", done: false }),
     startPairing: async () => ({ code: "123456", expires_in: 300, qr_svg: "" }), cancelPairing: async () => undefined,
   } as unknown as JarvisClient;
   return out;

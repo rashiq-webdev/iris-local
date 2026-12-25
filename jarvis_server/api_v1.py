@@ -783,6 +783,9 @@ def _keys_view():
             if custom else {"base_url": "", "model": "", "tools": False}}
 
 
+APP_PAGE = "https://openiris.in/download/#android"      # where a new phone gets the app
+
+
 async def connect_remote(request):
     """GET /api/v1/connect/remote: phone access over the user's own Tailscale (read-only; this PC only): installed,
     signed in, HTTPS certificates, whether Jarvis is published to the tailnet, this PC's address, next steps."""
@@ -792,7 +795,28 @@ async def connect_remote(request):
         return _error(f"Only on the PC itself ({ASSISTANT_NAME} Desktop).", 403)
     from jarvis_core import remote_access
 
-    return JSONResponse(await anyio.to_thread.run_sync(remote_access.status))
+    found = await anyio.to_thread.run_sync(remote_access.status)
+    return JSONResponse({**found, "app_page": APP_PAGE, "app_qr_svg": qr_svg(APP_PAGE)})
+
+
+async def connect_remote_setup(request):
+    """GET: how the one-button phone access set-up is going. POST {"confirmed": true}: start or carry on; {"stop": true}: stop.
+    This PC only (jarvis_core/phone_access.py)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import phone_access
+
+    if request.method == "POST":
+        refused = await web.check(request, "connect.remote.setup")  # first: the rule is this-PC-only, reads the body, is audited
+        if refused:
+            return refused
+        if (await web.json_body(request)).get("stop") is True:
+            await anyio.to_thread.run_sync(phone_access.cancel)
+        else:
+            phone_access.start()
+    elif not web.caller(request).this_pc:
+        return _error(f"Only on the PC itself ({ASSISTANT_NAME} Desktop).", 403)
+    return JSONResponse(phone_access.view())
 
 
 async def connect_alt_status(request):
@@ -1809,17 +1833,23 @@ async def calls_command(request):
     return JSONResponse({"ok": True, "sent": True})
 
 
-def pairing_link(secret):
+def pairing_link(secret, address=None):
     """What the QR code holds: the app opens it, asks the owner to confirm, then redeems the secret (Connect C2).
     With the home-network listener running it also carries that listener's addresses and certificate fingerprint (v=2:
     scanning it is how the phone learns which certificate to trust there); otherwise it holds only the secret and the
-    phone redeems it at its own server, as before."""
+    phone redeems it at its own server, as before. address: this PC's Tailscale address when the caller already asked for it."""
     import platform
 
-    from jarvis_core import connect_lan, connect_pairing
+    from jarvis_core import connect_lan, connect_pairing, remote_access
 
     lan = connect_lan.status()
     usable = lan["running"] and lan["fingerprint"] and lan["addresses"]
+    if not usable:
+        # A new phone knows no address yet, and the secret alone led it nowhere. The app never takes a secret together with an
+        # address it cannot pin, so this code carries the address and the 6 digits are typed after it.
+        address = remote_access.status().get("address") if address is None else address
+        if address:
+            return connect_pairing.link(addresses=[address], pc=platform.node()[:40])
     return connect_pairing.link(secret=secret, pc=platform.node()[:40], fingerprint=lan["fingerprint"] if usable else "",
                                 addresses=[f"{ip}:{lan['port']}" for ip in lan["addresses"]] if usable else ())
 
@@ -1843,17 +1873,25 @@ async def connect_pair_start(request):
     refused = await web.check(request, "connect.pair")
     if refused:
         return refused
-    from jarvis_core import app_devices, connect_pairing
+    import platform
+
+    from jarvis_core import app_devices, connect_lan, connect_pairing, remote_access
 
     if len(app_devices.devices()) >= app_devices.max_devices():
         return _error(f"{app_devices.max_devices()} devices are already paired. Remove one first.", 409)
+    address = (await anyio.to_thread.run_sync(remote_access.status)).get("address") or ""
     pairing = connect_pairing.start()
-    link = await anyio.to_thread.run_sync(lambda: pairing_link(pairing["secret"]))
-    from jarvis_core import connect_lan
-
+    link = await anyio.to_thread.run_sync(lambda: pairing_link(pairing["secret"], address))
     lan = connect_lan.status()
+    needs_code = "&s=" not in link
     return JSONResponse({"ok": True, "code": pairing["code"], "expires_in": pairing["expires_in"],
-                         "qr_svg": qr_svg(link), "link": link,
+                         "qr_svg": qr_svg(link), "link": link, "qr_needs_code": needs_code, "reachable": "&a=" in link,
+                         # To type in the app when its QR scan can't take an address (the released Beta 2 app on a new phone).
+                         "address": address,
+                         # A phone that already has this PC's address (it was paired before): the secret alone, as older app
+                         # versions need it. An app that still holds a key refuses the code that carries an address.
+                         "again_qr_svg": qr_svg(connect_pairing.link(secret=pairing["secret"], pc=platform.node()[:40]))
+                         if needs_code else "",
                          # What the phone shows to compare when the code is typed at the home-network address.
                          "check_code": connect_pairing.check_code(lan["fingerprint"]) if lan["running"] else ""})
 
@@ -1967,6 +2005,8 @@ ROUTES = [
     Route("/api/v1/connect/pair/start", connect_pair_start, methods=["POST"]),
     Route("/api/v1/connect/lan", web.needs(A, connect_lan_status)),
     Route("/api/v1/connect/remote", web.needs(A, connect_remote)),
+    Route("/api/v1/connect/remote/setup", web.needs(A, connect_remote_setup), methods=["GET"]),
+    Route("/api/v1/connect/remote/setup", connect_remote_setup, methods=["POST"]),
     Route("/api/v1/connect/alt", web.needs(A, connect_alt_status)),
     Route("/api/v1/connect/addresses", web.needs(A, connect_addresses)),
     Route("/api/v1/connect/privacy", web.needs_device("privacy", privacy_status)),

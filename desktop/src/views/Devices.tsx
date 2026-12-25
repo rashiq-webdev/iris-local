@@ -2,7 +2,7 @@ import "./Devices.css";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { InputShareEdge, InputShareStatus, JarvisClient, PrivacyStatus } from "../api";
-import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, RemoteAccess } from "../types";
+import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, PhoneAccessJob, RemoteAccess } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
 import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
@@ -352,7 +352,12 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
     if (!await confirmAsk(`Remove ${device.name}? It stops working with ${BRAND.assistant} at once and must pair again.`, {
       title: "Remove this device", action: "Remove", danger: true,
     })) return;
-    await client.revokeDevice(device.id).catch(() => undefined);
+    try {
+      await client.revokeDevice(device.id);
+    } catch (error) {
+      setNote(`${device.name} was NOT removed: ${message(error)}`);   // a lost phone must not look removed when it isn't
+      return;
+    }
     onChange();
   }
 
@@ -514,6 +519,41 @@ function SendPanel({ device, client, onNote }: { device: ConnectDevice; client: 
   );
 }
 
+function QrImage({ svg, alt }: { svg: string; alt: string }) {
+  return <img className="pair-qr" alt={alt} src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} />;
+}
+
+/** What the phone needs before a pairing code (which lasts 5 minutes) is of any use. */
+function NewPhone({ client, first }: { client: JarvisClient; first: boolean }) {
+  const [access, setAccess] = useState<RemoteAccess | null>(null);
+  useEffect(() => {
+    let gone = false;
+    void (async () => {
+      try {
+        const next = await client.remoteAccess();
+        if (!gone) setAccess(next);
+      } catch { /* the steps are still right without the QR code */ }
+    })();
+    return () => { gone = true; };
+  }, [client]);
+  return (
+    <details open={first}>
+      <summary>New phone? Do this first</summary>
+      <div className="pair-panel">
+        {access?.app_qr_svg && <QrImage svg={access.app_qr_svg} alt="QR code of the app's download page" />}
+        <ol className="small">
+          <li>Get the {BRAND.assistant} app on the phone: {access?.app_page
+            ? <>scan this with the phone's camera, or open <code className="dev-address">{access.app_page}</code> in its browser.</>
+            : "download it with the phone's browser."} Android asks to allow installs from the browser: allow it for this one.</li>
+          <li>Install Tailscale from the Play Store, sign in with the same account as on this PC, and switch it on. (Not needed when you
+            use only the home Wi-Fi connection.)</li>
+          <li>Then press Pair a new device.</li>
+        </ol>
+      </div>
+    </details>
+  );
+}
+
 export function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired: () => void; count: number }) {
   const [pairing, setPairing] = useState<PairingStart | null>(null);
   const [left, setLeft] = useState(0);
@@ -539,7 +579,7 @@ export function PairPanel({ client, onPaired, count }: { client: JarvisClient; o
   useEffect(() => {
     if (pairing && left <= 0) {
       setPairing(null);
-      setNote("The pairing code expired.");
+      setNote("The pairing code expired. Press Pair a new device for a new one.");
     }
   }, [left]);
 
@@ -570,24 +610,90 @@ export function PairPanel({ client, onPaired, count }: { client: JarvisClient; o
       </div>
       {pairing ? (
         <div className="pair-panel">
-          {pairing.qr_svg && (
-            <img className="pair-qr" alt="Pairing QR code" src={`data:image/svg+xml;utf8,${encodeURIComponent(pairing.qr_svg)}`} />
-          )}
+          {pairing.qr_svg && <QrImage svg={pairing.qr_svg} alt="Pairing QR code" />}
           <div>
-            <p>Scan the QR code with the phone's camera, or open the {BRAND.assistant} app and enter this code:</p>
+            {pairing.reachable === false && <p className="error" role="alert">A new phone can't reach this PC yet. Set up phone access first, then pair. (Or, for the
+              same Wi-Fi only: turn on Local network connection in Privacy &amp; network.)</p>}
+            {pairing.qr_needs_code ? <>
+              <p>1. Install the {BRAND.assistant} app and Tailscale on the phone, and sign in to Tailscale with the same account.</p>
+              <p>2. Scan the QR code with the phone's camera. It gives the app this PC's address.</p>
+              <p>3. Enter this code in the app:</p>
+            </> : <p>Scan the QR code with the phone's camera, or open the {BRAND.assistant} app and enter this code:</p>}
             <p className="pair-code mono" aria-label="Pairing code">{pairing.code.slice(0, 3)} {pairing.code.slice(3)}</p>
+            {pairing.address && (
+              <p className="dev-caption">{pairing.qr_needs_code ? "If the app asks for the computer's address, or the camera doesn't open the app"
+                : "The QR code works only on this PC's own Wi-Fi. On another network"}, type this in the app:{" "}
+                <code className="dev-address" aria-label="Address to type">{pairing.address.replace("https://", "")}</code></p>
+            )}
             {pairing.check_code && (
               <p className="dev-caption">If the phone asks you to compare a check code (typing the code at the home Wi-Fi address), it must read exactly{" "}
                 <strong className="mono" aria-label="Check code">{pairing.check_code}</strong>. If it differs, stop: do not pair.</p>
             )}
             <p className="dev-caption">Works once, for about {Math.max(1, Math.ceil((left * 3) / 60))} more minute(s). Only pair devices you own.</p>
+            {pairing.again_qr_svg && (
+              <details>
+                <summary>This phone was paired with this PC before</summary>
+                <p className="dev-caption">If the app says to change the address in Settings, scan this code instead. No digits are needed.</p>
+                <QrImage svg={pairing.again_qr_svg} alt="QR code for a phone that was paired before" />
+              </details>
+            )}
           </div>
         </div>
-      ) : (
+      ) : (<>
         <p className="dev-caption">{note || "Gives a new phone or tablet its own key. It starts with the usual phone abilities; you choose the rest."}</p>
-      )}
+        <NewPhone client={client} first={count === 0} />
+      </>)}
     </section>
   );
+}
+
+/** One button for the whole Tailscale set-up. The PC does the work (jarvis_core/phone_access.py); this shows how it goes. */
+export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500 }: {
+  client: JarvisClient; onReady: () => void; needed?: boolean; every?: number;
+}) {
+  const [job, setJob] = useState<PhoneAccessJob | null>(null);
+  const [note, setNote] = useState("");
+  const running = job?.running === true;
+
+  function take(next: PhoneAccessJob) {
+    setJob(next);
+    if (next.done) onReady();
+  }
+
+  useEffect(() => {
+    let gone = false;
+    const look = () => client.phoneAccessSetup().then(next => { if (!gone) take(next); }, () => undefined);
+    if (!job) void look();       // a set-up started before this screen was opened
+    if (!running) return () => { gone = true; };
+    const timer = window.setInterval(() => void look(), every);
+    return () => { gone = true; window.clearInterval(timer); };
+  }, [client, running]);
+
+  async function send(stop: boolean) {
+    setNote("");
+    if (!stop && !await confirmAsk(`Set up phone access? This installs Tailscale if it's missing, asks you to sign in on Tailscale's page, and ` +
+      `lets devices signed in with your own Tailscale account reach ${BRAND.assistant} on this PC. Nobody on the internet can.`,
+      { title: "Phone access", action: "Set up" })) return;
+    try {
+      take(await client.changePhoneAccessSetup(stop));
+    } catch (error) {
+      setNote(message(error));
+    }
+  }
+
+  if (!needed && !running && !job?.error) return null;   // published but the check failed: that still has to be said
+  return <div className="dev-stack">
+    {running ? <>
+      <p role="status">{job.message}</p>
+      {job.link && <p className="dev-caption">If no page opened, copy this address into your browser: <code className="dev-address">{job.link}</code></p>}
+      <button onClick={() => void send(true)}>Stop</button>
+    </> : <>
+      {job?.error && <p className="error" role="alert">{job.error}</p>}
+      {job?.error && job.link && <p className="dev-caption">Page that helps: <code className="dev-address">{job.link}</code></p>}
+      <button className="primary dev-action" onClick={() => void send(false)}>{job?.error ? "Continue" : "Set up phone access"}</button>
+    </>}
+    {note && <p className="error">{note}</p>}
+  </div>;
 }
 
 export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
@@ -630,7 +736,8 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
               <code className="dev-address" aria-label="This PC's address">{access.address}</code>
               <button onClick={() => void copy()}>Copy</button>
             </div>
-            <p className="dev-caption">Reachable only from devices signed in to your own Tailscale, never from the internet.</p>
+            <p className="dev-caption">Reachable only from devices signed in to your own Tailscale, never from the internet, and only while
+              this PC is on and awake.</p>
           </>
         ) : (
           <p className="muted">
@@ -639,8 +746,13 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
           </p>
         )
       )}
-      {access && access.next.length > 0 && (
-        <ol className="small">{access.next.map((step) => <li key={step}>{step}</li>)}</ol>
+      {access?.other_login && <p className="error" role="alert">Only {access.other_login} is let in, but this PC now uses another Tailscale
+        account, so your phone is refused. Press Set up phone access to let in the account this PC uses.</p>}
+      {access && <PhoneAccessSetup client={client} needed={!access.address || !!access.other_login} onReady={() => void refresh()} />}
+      {access && access.next.length > 0 && (access.address
+        ? <ol className="small">{access.next.map((step) => <li key={step}>{step}</li>)}</ol>
+        : <details className="small"><summary>Do it by hand instead</summary>
+            <ol>{access.next.map((step) => <li key={step}>{step}</li>)}</ol></details>
       )}
       {access?.error && <p className="error">Tailscale: {access.error}</p>}
       <p className="dev-caption" aria-live="polite">{note}</p>
@@ -946,9 +1058,9 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
         </div>
         <div className="tab-content" hidden={activeTab !== "pair"}>
           <PhoneAccessPanel client={client} />
+          <PairPanel client={client} onPaired={() => void refresh()} count={data?.devices.length ?? 0} />
           <OtherWaysPanel client={client} />
           <PhoneAddressesPanel client={client} />
-          <PairPanel client={client} onPaired={() => void refresh()} count={data?.devices.length ?? 0} />
         </div>
         <div className="tab-content" hidden={activeTab !== "privacy"}>
           {activeTab === "privacy" && <PrivacyPanel {...privacy} />}

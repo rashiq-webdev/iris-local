@@ -5,7 +5,7 @@ import type { HubView } from "../../aiHub";
 import type { Section } from "../../nav";
 import { LEVELS, STEP_IDS, type Intent, type SetupLevel, type SetupStatus, type StepId } from "../../onboardingApi";
 import { Chip } from "../AiHub";
-import { PairPanel } from "../Devices";
+import { PairPanel, PhoneAccessPanel } from "../Devices";
 import { MODE_TEXT } from "../Settings";
 import { resolve, thisPc } from "../ModelStep";
 import { BRAND } from "../../branding";
@@ -133,6 +133,7 @@ export function PhoneStep({ client, wanted, onDone, onSkip }: { client: JarvisCl
   return <section className="sw-body" aria-labelledby="sw-phone-title">
     <h2 id="sw-phone-title">Connect your phone</h2>
     <p>{wanted ? "You asked to connect your phone." : "Optional."} Install {BRAND.mobileApp} on your phone, then pair it here with a code. You can also do this later in My devices.</p>
+    <PhoneAccessPanel client={client} />
     <PairPanel client={client} count={count ?? 0} onPaired={() => void refresh()} />
     {paired && <p role="status"><Chip tone="ok">Paired</Chip> Your phone is connected.</p>}
     <div className="sw-actions">

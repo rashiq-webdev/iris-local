@@ -213,6 +213,20 @@ class RouteTests(IsolatedState):
         self.assertTrue(listed[0]["online"])
         self.assertNotIn("public_key", listed[0])
 
+    def test_over_tailscale_the_owner_gets_the_address_to_type_and_a_code_for_a_phone_paired_before(self):
+        with mock.patch("jarvis_core.remote_access.status", return_value={"address": "https://my-pc.example.ts.net", "next": []}):
+            body = self.desk.post("/api/v1/connect/pair/start", headers=self.auth).json()
+            remote = self.desk.get("/api/v1/connect/remote", headers=self.auth).json()
+        self.assertEqual((body["address"], body["qr_needs_code"], body["reachable"]), ("https://my-pc.example.ts.net", True, True))
+        self.assertIn("a=my-pc.example.ts.net", body["link"])
+        self.assertNotIn("s=", body["link"].replace("pc=", "").replace("&a=", ""))      # the secret never travels with an address
+        self.assertIn("<svg", body["again_qr_svg"])
+        self.assertNotEqual(body["again_qr_svg"], body["qr_svg"])
+        self.assertTrue(remote["app_page"].startswith("https://") and "<svg" in remote["app_qr_svg"])
+        with mock.patch("jarvis_core.remote_access.status", return_value={"address": "", "next": []}):
+            body = self.desk.post("/api/v1/connect/pair/start", headers=self.auth).json()
+        self.assertEqual((body["address"], body["reachable"], body["again_qr_svg"]), ("", False, ""))
+
     def test_a_phone_cant_start_a_pairing_and_nothing_while_paused(self):
         key = app_devices.register("Phone")
         self.assertIn(self.phone.post("/api/v1/connect/pair/start", headers={"X-Jarvis-Device": key}).status_code,
