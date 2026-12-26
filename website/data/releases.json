@@ -2,6 +2,35 @@
   "_comment": "Written by the release pipeline from published GitHub Releases only (version, date, assets with size and SHA-256). Never edit by hand; never add links that don't exist.",
   "releases": [
     {
+      "version": "2.0.0-beta.5",
+      "date": "2026-12-26",
+      "channel": "beta",
+      "notes_url": "https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.5",
+      "assets": [
+        {
+          "platform": "android",
+          "kind": "APK",
+          "name": "app-release.apk",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.5/app-release.apk",
+          "size_bytes": 63392063,
+          "sha256": "badfa8e751568339b6507c21fec8a68eb16b5ec32fd234fa0dd60666226b4b12",
+          "requires": "Android 8.0+",
+          "in_checksums_file": true
+        },
+        {
+          "platform": "windows",
+          "kind": "EXE installer",
+          "name": "Iris_2.0.0_x64-setup.exe",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.5/Iris_2.0.0_x64-setup.exe",
+          "size_bytes": 4175450,
+          "sha256": "59d8aa426a74dde960837088f9fa58eb192f50caae2444c463f18d87a78bba18",
+          "requires": "Windows 10 22H2 or 11, x64",
+          "in_checksums_file": true
+        }
+      ],
+      "checksums_url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.5/SHA256SUMS.txt"
+    },
+    {
       "version": "2.0.0-beta.4.1",
       "date": "2026-12-25",
       "channel": "beta",
