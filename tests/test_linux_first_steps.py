@@ -14,8 +14,9 @@ from unittest import mock
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 
+import ollama_runtime
 import voice_call_server as vcs
-from jarvis_core import app_devices, connect_pairing, model_downloads, models, remote_access, state
+from jarvis_core import app_devices, connect_pairing, model_downloads, models, remote_access, state, tools_misc
 from tests.test_core import IsolatedState
 from tests.web_client import TestClient
 
@@ -97,7 +98,8 @@ class FirstSteps(IsolatedState):
 
     def test_a_model_is_downloaded_only_after_yes_and_then_used(self):
         job = {"running": False, "state": "done"}
-        with mock.patch.object(model_downloads, "start") as start, mock.patch.object(model_downloads, "status", return_value=job), \
+        with mock.patch.object(tools_misc, "start_engine"), \
+                mock.patch.object(model_downloads, "start") as start, mock.patch.object(model_downloads, "status", return_value=job), \
                 mock.patch("jarvis_server.model_manager._installed", return_value={"qwen3.5:4b"}):
             self.assertIn("Nothing", self.stop(lambda: iris.get_model(self.server, "qwen3.5:4b", ask=lambda _q: "")))
             start.assert_not_called()
@@ -105,6 +107,14 @@ class FirstSteps(IsolatedState):
                 iris.get_model(self.server, "qwen3.5:4b", ask=lambda _q: "y")
         start.assert_called_once_with("qwen3.5:4b", confirmed=True)
         self.assertEqual(state.load_settings()["everyday_ollama_model"], "qwen3.5:4b")
+
+    def test_without_the_ai_engine_it_names_the_command_that_installs_it(self):
+        with mock.patch.object(ollama_runtime, "ensure_running", side_effect=RuntimeError("missing")), \
+                mock.patch.object(ollama_runtime, "installed", return_value=False), mock.patch.object(model_downloads, "start") as start:
+            said = self.stop(lambda: iris.get_model(self.server, "qwen3.5:4b", ask=lambda _q: "y"))
+        self.assertIn("--install-ollama", said)
+        self.assertNotIn("Settings, About", said)
+        start.assert_not_called()
 
     def test_a_refusal_is_shown_in_the_servers_words_and_a_stopped_server_with_the_fix(self):
         class Refuses(http.server.BaseHTTPRequestHandler):

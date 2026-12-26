@@ -341,7 +341,7 @@ class Behaviour(IsolatedState):
             tools_system.is_locked()
 
     def test_publishing_by_hand_limits_the_login_first(self):
-        with MAC:
+        with MAC, mock.patch.object(remote_access, "LINUX", False):      # set at import, so a Linux test machine keeps it
             command = remote_access.by_hand("Enable")
             self.assertLess(command.index("--restrict-login"), command.index("tailscale serve"))
             self.assertIn(" && ", command)
@@ -395,7 +395,7 @@ class PhoneAccessOnAMac(test_phone_access.FakePc):
         self.assertEqual(self.ran, ["up", "serve"])     # FakePc checks that the login was limited before "serve"
 
     def test_a_failed_sign_in_points_to_the_menu_bar(self):
-        self.installed, self.fail = True, "up"
+        self.installed, self.failing = True, "up"
         self.assertIn("menu bar", self.go()["error"])
 
 

@@ -19,10 +19,13 @@ class FakePc(IsolatedState):
     def setUp(self):
         super().setUp()
         self.installed, self.backend, self.serve, self.ran, self.opened = False, "NeedsLogin", {}, [], []
-        self.fail, self.health = "", ["timeout", "ok"]
+        self.failing, self.health = "", ["timeout", "ok"]
         self.winget, self.shields = "winget.exe", False
         phone_access._job = {}
-        for patch in (mock.patch.object(remote_access, "_tailscale", side_effect=lambda: "tailscale.exe" if self.installed else None),
+        # The PC in these tests is a Windows one wherever they run; the Linux test below says so itself.
+        for patch in (mock.patch.object(remote_access, "LINUX", False),
+                      mock.patch.object(remote_access, "TAILSCALE_UP", "tailscale up"),
+                      mock.patch.object(remote_access, "_tailscale", side_effect=lambda: "tailscale.exe" if self.installed else None),
                       mock.patch.object(remote_access, "_json", side_effect=self.json),
                       mock.patch.object(phone_access, "_run", side_effect=self.run_command),
                       mock.patch.object(phone_access.shutil, "which", side_effect=lambda name: self.winget),
@@ -46,7 +49,7 @@ class FakePc(IsolatedState):
     def run_command(self, job, arguments, seconds, on_link=None):
         name = arguments[1]
         self.ran.append(name)
-        if name == self.fail:
+        if name == self.failing:
             return 1, "it said no"
         if on_link:
             on_link(LINK)
@@ -81,11 +84,11 @@ class FakePc(IsolatedState):
 
     def test_each_failure_stops_there_says_why_and_the_next_press_carries_on(self):
         for fail, step in (("install", "install"), ("up", "sign_in"), ("serve", "publish")):
-            self.fail = fail
+            self.failing = fail
             end = self.go()
             self.assertEqual((end["done"], end["step"]), (False, step))
             self.assertIn("it said no", end["error"])
-        self.fail = ""
+        self.failing = ""
         self.ran.clear()
         self.assertTrue(self.go()["done"])
         self.assertEqual(self.ran, ["serve"])
@@ -97,7 +100,7 @@ class FakePc(IsolatedState):
 
     def test_on_linux_each_stop_names_a_command_that_works_there(self):
         with mock.patch.object(remote_access, "LINUX", True), mock.patch.object(remote_access, "TAILSCALE_UP", "sudo tailscale up"):
-            self.installed, self.fail = True, "up"
+            self.installed, self.failing = True, "up"
             self.assertIn("run: sudo tailscale up", self.go()["error"])
             self.backend, self.shields = "Running", True
             self.assertIn("sudo tailscale set --shields-up=false", self.go()["error"])

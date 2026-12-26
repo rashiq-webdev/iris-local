@@ -101,8 +101,8 @@ def get_model(server, name, ask=input, wait=2):
     try:
         job = server.ask("/api/v1/ai-hub/downloads", {"action": "start", "model": name, "confirmed": True}, timeout=60)
     except Stop as error:
-        if "local Ollama server" in str(error):
-            raise Stop("The AI engine (Ollama) does not answer. Install it: run scripts/linux/install.sh again with "
+        if "(Ollama) isn't on this PC yet" in str(error):      # tools_misc.ENGINE_MISSING names a button that Linux doesn't have
+            raise Stop("The AI engine (Ollama) isn't on this PC yet. Install it: run scripts/linux/install.sh again with "
                        "--install-ollama, then try again.") from None
         raise
     while job.get("running"):
