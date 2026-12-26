@@ -59,7 +59,7 @@
       "keywords_ta": ["மாடல்", "நிறுவ", "பதிவிறக்க", "மூளை"],
       "related_questions": ["How do I install a model?", "How do I download an AI model?", "Which model should I download first?"],
       "related": ["ai.choose-model", "ai.no-model-installed", "ai.download-interrupted"],
-      "troubleshooting": [{"en": "If the Download button is missing, check that the engine is running on the Overview screen."}],
+      "troubleshooting": [{"en": "If the Download button is missing, check that the engine is running on the Overview tab of the AI Hub."}],
       "nav_actions": [{"action": "desktop.open_ai_hub", "params": {"tab": "explore"}, "label": {"en": "Open Explore models", "ta": "Explore-ஐத் திற"}}],
       "experimental": false,
       "last_verified_commit": "4864226",
@@ -143,23 +143,23 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "The program that runs the AI (Ollama on this PC) is not answering. Wait a minute, then restart the app.",
+          "summary": "The program that runs the AI (Ollama on this PC) is not answering. Wait a minute, then restart the PC.",
           "body": "When the engine is down, a request fails with a local error and is not sent to the cloud. After the PC starts, the engine can take a short while to come up. A connection refused error that mentions the engine means nothing is listening yet. {product} does not switch to another AI behind your back.",
           "steps": [
             "Wait about a minute if the PC has just started.",
-            "Open the AI Hub overview: it says whether Ollama is running.",
-            "Close and reopen {product}.",
-            "If it stays down, restart the PC; if it still stays down, make a diagnostics bundle (see the troubleshooting article)."
+            "Open the AI Hub overview: it says whether Ollama is running, and offers to add it if it is missing.",
+            "If it stays down, restart the PC.",
+            "If it still stays down, press Repair {assistant} in Settings, About."
           ]
         },
         "ta": {
-          "summary": "AI-ஐ இயக்கும் நிரல் (இந்தக் கணினியில் Ollama) பதிலளிக்கவில்லை. ஒரு நிமிடம் காத்திருந்து, பிறகு செயலியை மீண்டும் தொடங்கவும்.",
+          "summary": "AI-ஐ இயக்கும் நிரல் (இந்தக் கணினியில் Ollama) பதிலளிக்கவில்லை. ஒரு நிமிடம் காத்திருந்து, பிறகு கணினியை மறுதொடக்கம் செய்யவும்.",
           "body": "இயந்திரம் நின்றிருந்தால் கோரிக்கை உள்ளூர் பிழையுடன் தோல்வியடையும்; அது கிளவுடுக்கு அனுப்பப்படாது. கணினி தொடங்கிய பிறகு இயந்திரம் எழுந்துவர சிறிது நேரம் ஆகலாம். 'connection refused' என்ற பிழை இயந்திரத்தைக் குறிப்பிட்டால், இன்னும் எதுவும் கேட்டுக்கொண்டிருக்கவில்லை என்று பொருள். உங்களுக்குத் தெரியாமல் {product} வேறு AI-க்கு மாறாது.",
           "steps": [
             "கணினி இப்போதுதான் தொடங்கியிருந்தால் சுமார் ஒரு நிமிடம் காத்திருக்கவும்.",
             "AI Hub overview-ஐத் திறந்து Ollama இயங்குகிறதா என்று பார்க்கவும்.",
-            "{product}-ஐ மூடி மீண்டும் திறக்கவும்.",
-            "தொடர்ந்து நின்றிருந்தால் கணினியை மறுதொடக்கம் செய்யவும்; அப்போதும் நின்றிருந்தால் troubleshooting கட்டுரையில் உள்ளபடி diagnostics bundle உருவாக்கவும்."
+            "தொடர்ந்து நின்றிருந்தால் கணினியை மறுதொடக்கம் செய்யவும்.",
+            "அப்போதும் நின்றிருந்தால் Settings > About-இல் Repair {assistant}-ஐ அழுத்தவும்."
           ]
         }
       },
@@ -402,7 +402,7 @@
             "Open the AI Hub overview and check that it says Ollama is running.",
             "Open the AI Hub Installed tab and check that a model is listed.",
             "If memory is low, close other programs or choose a smaller model.",
-            "If it still fails, restart the app and see the troubleshooting article for diagnostics."
+            "If it still fails, restart the PC. If that doesn't help, press Repair {assistant} in Settings, About."
           ]
         },
         "ta": {
@@ -412,7 +412,7 @@
             "AI Hub overview-ஐத் திறந்து Ollama இயங்குகிறது என்று உள்ளதா என்று பாருங்கள்.",
             "AI Hub > Installed தாவலில் மாடல் பட்டியலில் உள்ளதா என்று பாருங்கள்.",
             "நினைவகம் குறைவாக இருந்தால் மற்ற நிரல்களை மூடுங்கள் அல்லது சிறிய மாடலைத் தேர்ந்தெடுங்கள்.",
-            "அப்போதும் சரியாகவில்லை என்றால் செயலியை மீண்டும் தொடங்கவும்."
+            "அப்போதும் சரியாகவில்லை என்றால் கணினியை மறுதொடக்கம் செய்யவும்."
           ]
         }
       },

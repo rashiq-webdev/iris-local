@@ -4,7 +4,9 @@ import { confirmAsk } from "../ui/ask";
 import type { JarvisClient } from "../api";
 import { BRAND } from "../branding";
 
-export type SecureScreenStatus = { on: boolean; installed: boolean; control?: boolean; helper?: "running" | "stopped" | "missing" };
+export type SecureScreenStatus = { on: boolean; installed: boolean; control?: boolean; helper?: "running" | "stopped" | "missing";
+  /** False: this version does not include the unlock helper (the public download), so there is nothing to set up. */
+  can_set_up?: boolean };
 
 export function describe(status: SecureScreenStatus) {
   if (!status.installed || status.helper === "missing") {
@@ -121,6 +123,7 @@ export default function SecureScreen({ client }: { client: JarvisClient }) {
   }
 
   if (!status) return message ? <p className="settings-message">{message}</p> : null;
+  if (!status.installed && !status.on && status.can_set_up === false) return null;
   return (
     <section className="card">
       <h2>Lock screen on your phone</h2>

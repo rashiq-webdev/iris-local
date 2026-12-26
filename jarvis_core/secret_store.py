@@ -1,5 +1,6 @@
 """API keys in the operating system's credential vault: Windows Credential Manager (protected by the user's Windows
-login), or on Linux the Secret Service (GNOME Keyring or KWallet) through the `keyring` package.
+login), on Linux the Secret Service (GNOME Keyring or KWallet), on macOS the login Keychain; both through the `keyring`
+package.
 
 Keys never go into settings.json, logs, the audit trail or tool results. They are NEVER written to a plain file: on a
 Linux machine with no vault (a headless server, WSL), set_secret raises SecretStoreUnavailable and get_secret finds nothing,
@@ -15,7 +16,7 @@ else:
     try:
         import keyring
         import keyring.errors
-    except ImportError:  # pragma: no cover - keyring is a Linux dependency in pyproject.toml
+    except ImportError:  # pragma: no cover - keyring is a Linux and macOS dependency in pyproject.toml
         keyring = None
 
 class SecretStoreUnavailable(RuntimeError):
@@ -44,10 +45,26 @@ def _vault():
     """The keyring backend, only when it is a real vault (not the fail or null backend)."""
     if keyring is None:
         raise SecretStoreUnavailable("The keyring package is not installed")
+    if sys.platform == "darwin":
+        return _keychain()
     backend = keyring.get_keyring()
     if getattr(backend, "priority", 0) < 1 or backend.__class__.__module__.startswith("keyring.backends.fail"):
         raise SecretStoreUnavailable("No secret vault (Secret Service) is available on this machine")
     return keyring
+
+
+def _keychain():
+    """The macOS login Keychain itself, never what a keyring setting or environment variable points at (that could be a
+    plain file). keyring calls Apple's Security framework in this process, so a secret is never on a command line, which
+    `security add-generic-password -w <value>` would do."""
+    try:
+        from keyring.backends import macOS
+
+        if macOS.Keyring.priority < 1:
+            raise RuntimeError("not usable")
+        return macOS.Keyring()
+    except Exception:  # noqa: BLE001 - an old macOS or Python: no Keychain, so nothing is stored
+        raise SecretStoreUnavailable("The macOS Keychain is not available") from None
 
 
 def _write(target, name, value):

@@ -195,6 +195,11 @@ _start_apps_cache = {}
 
 def start_apps():
     if not _start_apps_cache.get("apps") or time.monotonic() - _start_apps_cache["time"] > 600:
+        if sys.platform == "darwin":
+            from . import macos_system
+
+            _start_apps_cache.update(apps=macos_system.installed_apps(), time=time.monotonic())
+            return _start_apps_cache["apps"]
         if sys.platform != "win32":
             raise RuntimeError("Listing apps is not available on Linux yet.")
         shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
@@ -220,11 +225,16 @@ ALIASES = {"vs code": "visual studio code", "vscode": "visual studio code", "chr
            "settings": "settings", "word": "word", "excel": "excel"}
 
 
+MAC_ALIASES = {**ALIASES, "file explorer": "finder", "explorer": "finder", "task manager": "activity monitor",
+               "settings": "system settings", "word": "microsoft word", "excel": "microsoft excel"}
+
+
 ON_THIS_PC = re.compile(r"\s+(?:in|on)\s+(?:my\s+|the\s+|this\s+)?(?:pc|computer|laptop)\s*$", re.I)
 
 
 def resolve_app(name):
-    wanted = ALIASES.get(name.casefold().strip(), name.casefold().strip())
+    aliases = MAC_ALIASES if sys.platform == "darwin" else ALIASES
+    wanted = aliases.get(name.casefold().strip(), name.casefold().strip())
     apps = [app for app in start_apps() if not BLOCKED_APP_WORDS.search(app["Name"])]
     exact = [app for app in apps if app["Name"].casefold() == wanted]
     if exact:
@@ -248,6 +258,10 @@ def list_apps(filter=""):
 
 def open_app(name):
     app = resolve_app(name)
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        return macos_system.open_app(app)
     before = set(windows())
     os.startfile("shell:AppsFolder\\" + app["AppID"])
     deadline = time.monotonic() + 12
@@ -269,6 +283,11 @@ def open_path(path):
     target = resolve_path(path)
     if target.is_file() and target.suffix.casefold() not in OPENABLE_EXTENSIONS:
         raise ValueError(f"{ASSISTANT_NAME} opens documents, media and plain-text files only, not {target.suffix or 'files without an extension'}")
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        macos_system.open_path(target)
+        return {"ok": True, "opened": str(target)}
     if not hasattr(os, "startfile"):
         raise OSError("Opening files and folders on the PC is not available on Linux yet.")
     if target.is_dir():
@@ -548,6 +567,12 @@ def _background_type(hwnd, text, submit):
 
 SHELL_APPS = re.compile(r"powershell|command prompt|\bcmd\b|terminal|registry|regedit|group policy|wsl|ubuntu|"
                         r"bash|git bash|developer (command|powershell)|python \d|node\.js", re.I)
+MAC_SHELL_APPS = re.compile(r"iterm|script editor|automator|shortcuts|keychain|disk utility|\bconsole\b|warp|ghostty|kitty|"
+                            r"alacritty|wezterm|passwords|directory utility|migration assistant|boot camp", re.I)
+
+
+def _is_shell_app(name):
+    return SHELL_APPS.search(name) or (sys.platform == "darwin" and MAC_SHELL_APPS.search(name))
 
 
 def assess_open_app(args):
@@ -555,7 +580,7 @@ def assess_open_app(args):
         name = resolve_app(args["name"])["Name"]
     except LookupError:
         name = args["name"]
-    if SHELL_APPS.search(name) or SHELL_APPS.search(args["name"]):
+    if _is_shell_app(name) or _is_shell_app(args["name"]):
         return Assessment("advanced", f"Open {name} (a shell or system editor)")
     return Assessment("routine", f"Open {name}")
 
@@ -790,8 +815,8 @@ def assess_screen_act(args):
                           f"\n{args.get('text', '')[:400]}", grant="desktop_input")
     summary = f"{action.capitalize()} {target}"
     if SENSITIVE_WORDS.search(row["name"]):
-        return Assessment("consequential", summary, grant="desktop_click_sensitive")
-    return Assessment("routine", summary)
+        return Assessment("consequential", summary, grant="desktop_click_sensitive", acts_on={"target": row["name"]})
+    return Assessment("routine", summary, acts_on={"target": row["name"]})
 
 
 def _under_pointer():

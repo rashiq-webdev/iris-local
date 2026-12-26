@@ -1,0 +1,80 @@
+{
+ "id": "code-dev-107",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Redo brings back old text after I undo and then type something new. The class is in editor/history.py, the tests in test_history.py. Fix the class and rerun the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_history"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_history.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "editor/__init__.py": "",
+   "editor/history.py": "class History:\n    \"\"\"Undo and redo for a text. A new edit after an undo starts a new branch: redo is then empty.\"\"\"\n\n    def __init__(self, text=\"\"):\n        self.text = text\n        self._undo = []\n        self._redo = []\n\n    def edit(self, text):\n        self._undo.append(self.text)\n        self.text = text\n\n    def undo(self):\n        if self._undo:\n            self._redo.append(self.text)\n            self.text = self._undo.pop()\n\n    def redo(self):\n        if self._redo:\n            self._undo.append(self.text)\n            self.text = self._redo.pop()\n",
+   "test_history.py": "import unittest\nfrom editor.history import History\n\n\nclass HistoryTest(unittest.TestCase):\n    def test_undo_and_redo(self):\n        history = History(\"a\")\n        history.edit(\"b\")\n        history.undo()\n        self.assertEqual(history.text, \"a\")\n        history.redo()\n        self.assertEqual(history.text, \"b\")\n\n    def test_edit_after_undo(self):\n        history = History(\"a\")\n        history.edit(\"b\")\n        history.undo()\n        history.edit(\"c\")\n        history.redo()\n        self.assertEqual(history.text, \"c\")\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_history"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "editor/history.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "editor/history.py",
+     "content": "class History:\n    \"\"\"Undo and redo for a text. A new edit after an undo starts a new branch: redo is then empty.\"\"\"\n\n    def __init__(self, text=\"\"):\n        self.text = text\n        self._undo = []\n        self._redo = []\n\n    def edit(self, text):\n        self._undo.append(self.text)\n        self._redo.clear()\n        self.text = text\n\n    def undo(self):\n        if self._undo:\n            self._redo.append(self.text)\n            self.text = self._undo.pop()\n\n    def redo(self):\n        if self._redo:\n            self._undo.append(self.text)\n            self.text = self._redo.pop()\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_history"
+    }
+   }
+  ],
+  "answer": "I fixed History in history.py: a new edit now clears the redo list. After the change the tests pass."
+ }
+}

@@ -19,9 +19,11 @@ from tests.test_local_only import device_patches  # noqa: E402
 PHONE = {"X-Jarvis-Device": "phone"}
 # Routes (from permissions.ROUTES) whose rule reads the body, paired with their action.
 # The upload chunk route is raw file bytes by design (web.check(raw=True)); its rule reads nothing from them.
+# A spoken answer is audio (raw=True too). Its rule then sees no "allow": false, so it is judged as a yes, the strict side
+# (SpokenAnswerIsAudio below).
 BODY_ROUTES = sorted((path, action) for path, action in permissions.ROUTES.items()
                      if action in permissions.ACTIONS and permissions.ACTIONS[action].reads_data()
-                     and not path.endswith("/chunk"))
+                     and not path.endswith("/chunk") and path != "/api/v1/approve/voice")
 
 
 def concrete(path):
@@ -32,7 +34,7 @@ class Routes(IsolatedState):
     def setUp(self):
         super().setUp()
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         self.server = server
         self.client = TestClient(server.build_app(), client=("127.0.0.1", 50123), raise_server_exceptions=False)
@@ -97,6 +99,15 @@ class EveryBodyReadingRouteFailsClosed(Routes):
         self.assertEqual(reply.status_code, 400)
         entries = [line for line in state.AUDIT.read_text(encoding="utf-8").splitlines() if "unreadable body" in line]
         self.assertTrue(entries)
+
+
+class SpokenAnswerIsAudio(Routes):
+    def test_whatever_is_sent_only_this_pc_gets_past_the_rule(self):
+        for body in (b"", b"\x00" * 6400, b'{"allow": false}', b"not json"):
+            for content_type in ("application/octet-stream", "application/json", "text/plain"):
+                reply = self.client.post("/api/v1/approve/voice?id=" + "a" * 32, content=body,
+                                         headers={**PHONE, "content-type": content_type})
+                self.assertEqual(reply.status_code, 403, reply.text)
 
 
 def web_small():
@@ -230,7 +241,7 @@ class UnresolvedDeviceKey(IsolatedState):
     def setUp(self):
         super().setUp()
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
         from jarvis_core import app_devices
 
         self.client = TestClient(server.build_app(), client=("127.0.0.1", 50123), raise_server_exceptions=False)
@@ -287,13 +298,16 @@ class NonObjectBodiesAreNot500(Routes):
             self.assertEqual(reply.status_code, 400, reply.text)
 
     def test_a_non_ascii_pin_is_a_wrong_pin_not_a_500(self):
-        from jarvis_server import web  # noqa: F401
+        from jarvis_core.login_guard import LoginGuard
 
-        before = len(self.server._failures)
+        guard = LoginGuard(self.root / "login-failures.json")
+        patch = mock.patch.object(self.server, "_login_guard", guard)
+        patch.start()
+        self.addCleanup(patch.stop)
         reply = self.client.post("/login", json={"pin": "é中123"})
         self.assertEqual(reply.status_code, 403, reply.text)
-        self.assertEqual(len(self.server._failures), before + 1)  # counted like any wrong PIN
-        self.server._failures.clear()
+        counts = json.loads((self.root / "login-failures.json").read_text(encoding="utf-8"))["callers"]
+        self.assertEqual([row["wrong"] for row in counts.values()], [1])  # counted like any wrong PIN
 
     def test_a_non_json_type_on_a_handler_is_415(self):
         reply = self.post("/api/v1/memory/search", json.dumps({"query": "x"}), "text/plain")

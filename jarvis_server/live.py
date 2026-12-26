@@ -110,7 +110,7 @@ async def approve_voice(request):
     Does not take the turn lock: the request waiting for this approval holds it."""
     if not web.authorized(request):
         return web.denied()
-    refused = await web.check(request, "approval.answer")
+    refused = await web.check(request, "approval.answer", raw=True)
     if refused:
         return refused
     who = web.caller(request)

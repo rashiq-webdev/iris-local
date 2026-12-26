@@ -31,7 +31,7 @@ def _primary_discrete(hw):
     gpus = hw.get("gpus") or []
     if type(index) is int and 0 <= index < len(gpus):
         gpu = gpus[index] or {}
-        if gpu.get("integrated") is False:
+        if gpu.get("integrated") is False or gpu.get("unified"):
             return gpu
     return None
 
@@ -50,6 +50,9 @@ def _budgets(hw, workload, gpu):
     dedicated = gpu.get("dedicated_vram_gb") or 0
     encoder = ENCODER_GB if workload.get("streaming") else 0
     other = workload.get("other_model_gb") or 0
+    if gpu.get("unified"):
+        # Apple silicon: the GPU's share is the same memory, so there is no RAM besides it. Speech does not run on a Mac yet.
+        return max(0.0, dedicated - VRAM_HEADROOM_GB - encoder - other), 0.0
     return (
         max(0.0, dedicated - VRAM_HEADROOM_GB - speech - encoder - other),
         max(0.0, total - reserve),

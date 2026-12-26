@@ -4,10 +4,16 @@ import org.json.JSONObject
 
 internal sealed interface HomeState {
     data object Loading : HomeState
-    enum class Failed(val label: String) : HomeState {
-        UNREACHABLE("PC unreachable"),
-        REJECTED("PC rejected the status request"),
-        INVALID_STATUS("PC returned invalid status"),
+    /** [title] says what is wrong in a few words; [label] says what to do about it. Plain words: no "status request". */
+    enum class Failed(val title: String, val label: String) : HomeState {
+        UNREACHABLE("Can't reach your PC right now.",
+            "Check that your PC is on and awake, and that this phone has internet. This phone keeps trying."),
+        REJECTED("Your PC had a problem answering.",
+            "Tap Retry now. If it keeps happening, restart Iris on your PC."),
+        NOT_ACCEPTED("Your PC no longer accepts this phone.",
+            "Your PC doesn't accept this phone any more. Pair it again: Devices, then Add PC."),
+        INVALID_STATUS("Your PC sent an answer this app can't read.",
+            "The phone app and Iris on your PC may be different versions. Update both, then tap Retry now."),
     }
 
     data class Ready(
@@ -23,6 +29,53 @@ internal sealed interface HomeState {
 }
 
 internal data class HomeApproval(val id: String, val summary: String?)
+
+/** The one thing Home offers when the PC is not answering, so no state is a dead end. */
+internal enum class HomeNext(val button: String?) {
+    NONE(null),
+    PAIR("Pair with your PC"),
+    PAIR_AGAIN("Open Devices to pair again"),
+    RETRY("Retry now"),
+}
+
+/** [paired]: this phone holds a key for a PC. Not paired always offers pairing; Loading and Ready need no button; every failure gets one. */
+internal fun homeNext(state: HomeState, paired: Boolean): HomeNext = when {
+    !paired -> HomeNext.PAIR
+    state is HomeState.Ready || state == HomeState.Loading -> HomeNext.NONE
+    state == HomeState.Failed.NOT_ACCEPTED -> HomeNext.PAIR_AGAIN
+    else -> HomeNext.RETRY
+}
+
+/**
+ * The line under the Approve and Deny buttons. [sentAllow] is the answer just tapped (null: none yet); [timedOut] is true
+ * when the request is still on screen well after the tap, so the answer may not have arrived. It never claims the PC got it.
+ */
+internal fun approvalNote(sentAllow: Boolean?, timedOut: Boolean): String? = when {
+    timedOut -> "This request is still waiting. Your answer may not have reached your PC. Tap Approve or Deny again."
+    sentAllow == true -> "Sending your approval to your PC…"
+    sentAllow == false -> "Sending your answer to your PC…"
+    else -> null
+}
+
+/** Shown when the PC did not confirm an Approve or Deny (no reply, or an error reply: it claims neither). */
+internal const val APPROVAL_NOT_SENT = "Your PC didn't confirm your answer. If the request is still shown, tap Approve or Deny again."
+
+/**
+ * What "Retry now" reports a few seconds later. The route alone is not enough: a remembered route can be fine while the
+ * PC still fails to answer, and the message must not say "Connected" next to a card that says it is not.
+ */
+internal fun retryResult(home: HomeState, route: RoutePlan.Status?): String = when {
+    route == null -> "Could not check the connection."
+    !route.ok -> "Still can't reach your PC. ${route.detail}"
+    home is HomeState.Failed -> home.title
+    home == HomeState.Loading -> "Still checking your PC\u2026"
+    else -> "Connected: ${route.label}."
+}
+
+/** What an unsuccessful answer to the status request means. 401: the phone was removed on the PC, its key expired, or its
+ *  Tailscale account changed; pairing again says which. */
+internal fun homeFailure(status: Int): HomeState.Failed =
+    if (status == 401) HomeState.Failed.NOT_ACCEPTED else HomeState.Failed.REJECTED
 
 /**
  * Parse the response to `GET /api/v1/status` with no request body.

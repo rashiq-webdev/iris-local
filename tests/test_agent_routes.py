@@ -57,7 +57,7 @@ def wait_for(check, seconds=10.0):
 class Base(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

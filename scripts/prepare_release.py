@@ -15,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))  # check_release_privac
 import check_release_privacy as privacy  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from jarvis_core.version import for_release  # noqa: E402  (standard library only)
 
 
 def read_varint(stream):
@@ -84,6 +86,7 @@ def prepare(installer, apk, aab, output, *, root=ROOT, aapt="aapt.exe", private_
     version = (root / "VERSION").read_text(encoding="utf-8").strip()
     if not version or any(char.isspace() for char in version):
         raise ValueError("VERSION must contain one nonempty version.")
+    full = for_release(root)  # the Android builds carry the beta number; the Windows installer only the number
     paths = (installer, apk, aab)
     if output.exists():
         raise ValueError("Choose a new release folder.")
@@ -96,10 +99,10 @@ def prepare(installer, apk, aab, output, *, root=ROOT, aapt="aapt.exe", private_
     installer_name = re.fullmatch(r".+_(.+)_x64-setup\.exe", installer.name, re.IGNORECASE)
     if installer_name is None or installer_name[1] != version:
         raise ValueError("The Desktop NSIS installer filename must match VERSION.")
-    if apk_version(apk, aapt) != version:
-        raise ValueError("The APK versionName must match VERSION.")
-    if aab_version(aab) != version:
-        raise ValueError("The AAB versionName must match VERSION.")
+    if apk_version(apk, aapt) != full:
+        raise ValueError("The APK versionName must match VERSION and PRERELEASE.")
+    if aab_version(aab) != full:
+        raise ValueError("The AAB versionName must match VERSION and PRERELEASE.")
     notes = release_notes((root / "CHANGELOG.md").read_text(encoding="utf-8"))
     files = []
     for path in paths:
@@ -114,7 +117,7 @@ def prepare(installer, apk, aab, output, *, root=ROOT, aapt="aapt.exe", private_
         sums = "".join(f"{item['sha256']}  {item['name']}\n" for item in files)
         (staged / "SHA256SUMS.txt").write_text(sums, encoding="utf-8", newline="\n")
         (staged / "RELEASE_NOTES.md").write_text(notes, encoding="utf-8", newline="\n")
-        manifest = {"version": version, "files": files}
+        manifest = {"version": full, "files": files}
         (staged / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         if privacy.main(["--list", str(private_list), *map(str, sorted(staged.iterdir()))]):
             raise ValueError("The release metadata did not pass the release privacy check.")

@@ -37,7 +37,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -282,6 +285,8 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
     var code by rememberSaveable { mutableStateOf("") }
     var working by rememberSaveable { mutableStateOf(false) }
     var message by rememberSaveable { mutableIntStateOf(0) }
+    var detail by rememberSaveable { mutableStateOf("") }  // the PC's own sentence, when it says more than ours
+    var again by rememberSaveable { mutableStateOf(false) }  // paired, but the owner wants to pair again (the PC removed this phone)
     val saveAddress = {
         if (host.saveAddress(draft)) { invalid = false; editing = false; message = 0 } else invalid = true
     }
@@ -290,19 +295,13 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
     val pairNow: (String?) -> Unit = { confirmed ->
         working = true
         message = R.string.setup_pair_working
+        detail = ""
         host.pair(code, confirmed) { outcome ->
             working = false
-            message = when (outcome.result) {
-                SetupPairing.Result.PAIRED -> R.string.setup_pair_paired
-                SetupPairing.Result.WRONG_CODE -> R.string.setup_pair_wrong
-                SetupPairing.Result.ADDRESS_CHANGED -> R.string.setup_pair_changed
-                SetupPairing.Result.UNREACHABLE -> R.string.setup_pair_unreachable
-                SetupPairing.Result.REFUSED -> R.string.setup_pair_refused
-                SetupPairing.Result.CERT_REFUSED -> R.string.setup_pair_cert_refused
-                SetupPairing.Result.CONFIRM_CERT -> 0
-            }
+            message = SetupPairing.text(outcome)
+            detail = outcome.message
             if (outcome.result == SetupPairing.Result.CONFIRM_CERT) compare = outcome
-            if (outcome.result == SetupPairing.Result.PAIRED) code = ""
+            if (outcome.result == SetupPairing.Result.PAIRED) { code = ""; again = false }
         }
     }
     compare?.let { pending ->
@@ -317,7 +316,10 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
         host, Step.CONNECT, t(R.string.setup_connect_title),
         actions = {
             when {
-                paired -> Wide(t(R.string.setup_continue)) { host.advance(Step.CONNECT, skipped = false) }
+                paired && !again -> {
+                    Wide(t(R.string.setup_continue)) { host.advance(Step.CONNECT, skipped = false) }
+                    WideSecondary(t(R.string.setup_pair_again)) { again = true; message = 0 }
+                }
                 !editing && hasAddress -> {
                     Wide(t(R.string.setup_connect_pair), enabled = SetupPairing.looksLikeCode(code) && !working) { pairNow(null) }
                     WideSecondary(t(R.string.setup_connect_none_btn)) { host.continueWithoutPc() }
@@ -330,7 +332,16 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
         },
     ) {
         Body(t(R.string.setup_connect_body))
-        if (paired) {
+        val connecting = !paired || again
+        if (connecting) {
+            TailscaleCard(host)
+            JCard(Modifier.fillMaxWidth()) {
+                Text(t(R.string.setup_connect_qr_title), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
+                ScanFrame(Modifier.align(Alignment.CenterHorizontally))
+                Text(t(R.string.setup_connect_qr_body), style = JType.BodyMd, color = JColors.TextMuted)
+            }
+        }
+        if (!connecting) {
             StatusChip(t(R.string.setup_pair_paired), Tone.Ok)
         } else if (editing || !hasAddress) {
             OutlinedTextField(
@@ -350,11 +361,6 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
                 }
             }
             JCard(Modifier.fillMaxWidth()) {
-                Text(t(R.string.setup_connect_qr_title), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
-                ScanFrame(Modifier.align(Alignment.CenterHorizontally))
-                Text(t(R.string.setup_connect_qr_body), style = JType.BodyMd, color = JColors.TextMuted)
-            }
-            JCard(Modifier.fillMaxWidth()) {
                 Text(t(R.string.setup_connect_code_title), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
                 Text(t(R.string.setup_connect_code_body), style = JType.BodyMd, color = JColors.TextMuted)
                 OutlinedTextField(
@@ -366,13 +372,48 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
             }
         }
         if (message != 0) {
-            Text(
-                t(message), style = JType.BodyMd,
-                color = if (message == R.string.setup_pair_paired) JColors.Green else JColors.TextMuted,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            )
+            // Working: a moving bar (only while the one pairing call runs). A failure: a red mark and full-strength text
+            // saying what to do, not the same quiet grey as the hints around it.
+            val pairing = message == R.string.setup_pair_working
+            val done = message == R.string.setup_pair_paired
+            if (pairing) LinearProgressIndicator(Modifier.fillMaxWidth(), color = JColors.Cyan, trackColor = JColors.CardHigh)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                if (!pairing && !done) Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp), tint = JColors.Red)
+                Text(
+                    if (message == R.string.setup_pair_refused && detail.isNotBlank()) detail else t(message), style = JType.BodyMd,
+                    color = when { done -> JColors.Green; pairing -> JColors.TextMuted; else -> JColors.Text },
+                    modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
         }
     }
+}
+
+/** Whether Tailscale is ready on this phone, with the button for what is missing. */
+@Composable
+private fun TailscaleCard(host: SetupHost) {
+    JCard(Modifier.fillMaxWidth()) {
+        Text(t(R.string.setup_tailscale_title), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.semantics { heading() })
+        when (host.tailscale) {
+            PhoneTailscale.ON -> StatusChip(t(R.string.setup_tailscale_on), Tone.Ok)
+            PhoneTailscale.OFF -> {
+                Text(t(R.string.setup_tailscale_off), style = JType.BodyMd, color = JColors.TextMuted)
+                WideSecondary(t(R.string.setup_tailscale_open)) { host.openTailscale() }
+            }
+            PhoneTailscale.MISSING -> {
+                Text(t(R.string.setup_tailscale_missing), style = JType.BodyMd, color = JColors.TextMuted)
+                WideSecondary(t(R.string.setup_tailscale_get)) { host.openTailscale() }
+            }
+        }
+    }
+}
+
+/** For an access Android may refuse to an app from outside a store: how to allow it, and the way there. */
+@Composable
+private fun RestrictedNote(host: SetupHost, step: Step) {
+    if (!SetupGuide.mayBeRestricted(step, host.sdk)) return
+    Text(t(R.string.setup_restricted_note), style = JType.BodySm, color = JColors.TextMuted)
+    TextButton(onClick = host::openAppInfo, modifier = Modifier.heightIn(min = 48.dp)) { Text(t(R.string.setup_open_app_info)) }
 }
 
 /** The scan frame of the pairing design: four cyan corner brackets round a QR glyph. Decorative; the camera app does the scanning. */
@@ -406,42 +447,31 @@ private fun ScanFrame(modifier: Modifier = Modifier) {
     }
 }
 
-/** The check-code comparison of the pairing design: the real check code from the flow, then Cancel / Confirm code. */
+/**
+ * The check-code comparison: the real check code from the flow, the full warning (in the setup's language), then
+ * Cancel / They match. The text scrolls and the two buttons stay on screen, so a large font size or a small phone can
+ * never push the decision out of reach. No picture here: the code and the warning come first.
+ */
 @Composable
 private fun PairConfirmScreen(pc: String, checkCode: String, onCancel: () -> Unit, onConfirm: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         IrisHeader()
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Pair with $pc", style = JType.HeadlineMd.copy(fontSize = 20.sp, lineHeight = 28.sp),
+                Text(t(R.string.setup_pair_cert_title), style = JType.HeadlineMd.copy(fontSize = 20.sp, lineHeight = 28.sp),
                     color = JColors.Text, modifier = Modifier.semantics { heading() })
-                Text(t(R.string.setup_pair_cert_title), style = JType.BodyMd, color = JColors.TextMuted)
-            }
-            Surface(Modifier.weight(1f).fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = JColors.Ground,
-                border = BorderStroke(1.dp, JColors.Line)) {
-                Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center) {
-                    ScanFrame()
-                    Spacer(Modifier.height(12.dp))
-                    Surface(shape = CircleShape, color = JColors.Card, border = BorderStroke(1.dp, JColors.Line)) {
-                        Text("Reached $pc", style = JType.BodySm.copy(fontSize = 12.sp), color = JColors.TextMuted, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                    }
-                }
+                Text(pc, style = JType.BodyMd, color = JColors.TextMuted)
             }
             Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(8.dp), color = JColors.Card, border = BorderStroke(1.dp, JColors.Cyan)) {
-                Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Check code", style = JType.Section.copy(fontSize = 12.sp), color = JColors.Cyan)
-                    Text(checkCode, style = JType.HeadlineXl.copy(fontSize = 32.sp, letterSpacing = 0.1.em), color = JColors.Text,
-                        textAlign = TextAlign.Center, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-                    Text("Confirm this code matches your PC to start the private link. If it differs, or your PC shows none, cancel.",
-                        style = JType.BodyMd, color = JColors.TextMuted, textAlign = TextAlign.Center)
-                }
+                Text(checkCode, style = JType.HeadlineXl.copy(fontSize = 32.sp, lineHeight = 40.sp, letterSpacing = 0.1.em), color = JColors.Text,
+                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(16.dp))
             }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SecondaryButton(t(R.string.setup_pair_cert_cancel), onCancel, Modifier.weight(1f))
-                PrimaryButton("Confirm code", onConfirm, Modifier.weight(1f))
-            }
+            Text(stringResource(R.string.setup_pair_cert_body, checkCode), style = JType.BodyLg, color = JColors.Text)
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            SecondaryButton(t(R.string.setup_pair_cert_cancel), onCancel, Modifier.weight(1f))
+            PrimaryButton(t(R.string.setup_pair_cert_match), onConfirm, Modifier.weight(1f))
         }
     }
 }
@@ -450,7 +480,8 @@ private fun PairConfirmScreen(pc: String, checkCode: String, onCancel: () -> Uni
 private fun ConnectionStep(host: SetupHost) {
     val paired = host.facts.paired
     var check by rememberSaveable { mutableIntStateOf(0) }  // 0 checking, 1 answers, 2 silent
-    LaunchedEffect(paired) {
+    var attempt by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(paired, attempt) {
         if (paired) host.checkPc { check = if (it) 1 else 2 }
     }
     StepScaffold(
@@ -463,7 +494,11 @@ private fun ConnectionStep(host: SetupHost) {
             when (check) {
                 0 -> StatusChip(t(R.string.setup_connection_checking), Tone.Neutral)
                 1 -> StatusChip(t(R.string.setup_connection_answers), Tone.Ok)
-                else -> StatusChip(t(R.string.setup_connection_silent), Tone.Warn)
+                else -> {
+                    StatusChip(t(R.string.setup_connection_silent), Tone.Warn)
+                    if (host.tailscale != PhoneTailscale.ON) TailscaleCard(host)
+                    WideSecondary(t(R.string.setup_connection_again)) { check = 0; attempt++ }
+                }
             }
         } else {
             Body(t(R.string.setup_connection_body_none))
@@ -508,6 +543,7 @@ private fun PermissionStep(
             if (granted) Tone.Ok else Tone.Neutral,
         )
         if (!granted) Text(t(refused), style = JType.BodySm, color = JColors.TextFaint)
+        if (!granted) RestrictedNote(host, step)
     }
 }
 
@@ -526,6 +562,7 @@ private fun CompanionStep(host: SetupHost) {
     ) {
         Body(t(R.string.setup_companion_why))
         StatusChip(if (on) t(R.string.setup_companion_on) else t(R.string.setup_companion_off), if (on) Tone.Ok else Tone.Neutral)
+        if (!on) RestrictedNote(host, Step.COMPANION)
     }
 }
 

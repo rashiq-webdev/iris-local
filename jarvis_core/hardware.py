@@ -117,6 +117,9 @@ def _gb(size):
 
 
 def _read_os():
+    if sys.platform == "darwin":
+        return {"name": "macOS", "version": platform.mac_ver()[0] or None, "build": None, "release": None,
+                "arch": platform.machine().upper()}
     version = sys.getwindowsversion()
     major, minor, build = version.platform_version
     return {"name": platform.system(), "version": f"{major}.{minor}.{build}", "build": build,
@@ -125,6 +128,15 @@ def _read_os():
 
 def _read_cpu():
     import psutil
+
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        name = macos_system.chip()
+        apple = platform.machine() == "arm64"
+        return {"name": name, "vendor": "apple" if apple else "intel", "arch": "arm64" if apple else "x64",
+                "cores_physical": psutil.cpu_count(logical=False), "cores_logical": psutil.cpu_count(),
+                "features": dict.fromkeys(_FEATURES)}
     import winreg
 
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as key:
@@ -227,6 +239,17 @@ def _adapter_inventory(rows):
     return gpus, primary
 
 
+def _apple_gpu(cpu, memory):
+    """Apple silicon: one chip whose GPU uses the Mac's own memory (Ollama runs on it through Metal). Half of the memory is
+    counted for AI: careful on purpose, since macOS decides the real limit and it was never measured here."""
+    if cpu.get("vendor") != "apple" or not memory.get("total_gb"):
+        return [], None
+    share = round(memory["total_gb"] / 2, 1)
+    return [{"name": cpu.get("name"), "vendor_id": None, "vendor": "apple", "integrated": True, "unified": True,
+             "dedicated_vram_gb": share, "shared_memory_gb": memory["total_gb"], "acceleration": ["metal"], "driver": None,
+             "free_vram_gb": None}], 0
+
+
 def _read_nvml():
     """Every NVIDIA GPU the driver knows: [(name, free GiB, driver)]. NVML is the authority on how many there are:
     on hybrid laptops DXGI lists the same NVIDIA GPU twice (seen on this RTX 4070 laptop, 2026-12-02)."""
@@ -290,6 +313,11 @@ def _on_battery():
 
 
 def _battery_percent():
+    if sys.platform == "darwin":
+        import psutil
+
+        battery = psutil.sensors_battery()
+        return None if battery is None else round(battery.percent)
     from . import power
 
     status = power._SystemPowerStatus()
@@ -377,7 +405,10 @@ def inventory(settings=None, *, readers=None):
                                       "features": dict.fromkeys(_FEATURES)})
         memory = read("memory", _read_memory, {"total_gb": None, "available_gb": None})
         try:
-            gpus, primary = _adapter_inventory(overrides.get("adapters", _read_adapters)())
+            if sys.platform == "darwin" and "adapters" not in overrides:
+                gpus, primary = _apple_gpu(cpu, memory)
+            else:
+                gpus, primary = _adapter_inventory(overrides.get("adapters", _read_adapters)())
         except Exception as exc:
             error("adapters", exc)
             gpus, primary = [], None

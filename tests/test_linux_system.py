@@ -284,12 +284,13 @@ class ShareRoot(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.check("/home/u/Documents/missing", dirs=False)
 
-    def test_sharing_is_still_off(self):
+    def test_sharing_uses_this_rule(self):
         from jarvis_core import connect_files
-        with mock.patch.object(sys, "platform", "linux"):
-            with self.assertRaises(PermissionError):
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(
+                ls, "check_linux_share_root", side_effect=PermissionError("the rule")) as rule:
+            with self.assertRaisesRegex(PermissionError, "the rule"):
                 connect_files.check_share_root("/home/u/Documents")
-            self.assertEqual(connect_files.shares(), [])
+        self.assertEqual(rule.call_args.args[0], "/home/u/Documents")
 
 
 @unittest.skipUnless(sys.platform.startswith("linux"), "real argv resolution needs Linux (WSL)")

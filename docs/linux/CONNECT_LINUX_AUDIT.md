@@ -13,7 +13,7 @@ Status words: works / off on purpose / fail-closed (refuses with a message) / un
 | Tailscale transport | remote_access, livekit_server | `tailscale.exe` in Program Files or PATH | `remote_access._tailscale()` finds `tailscale` on PATH (works). `livekit_server.node_ip()` only looks in `C:\Program Files`: falls back to 127.0.0.1 (wrong). Setup hints point at `.ps1` scripts | code-read | `node_ip` should use `shutil.which("tailscale")`; STEPS text per OS (not my files, reported) | Real tailnet, Ubuntu `tailscaled` |
 | Home network listener (connect_lan) | connect_lan | TLS + private-address check; "Private" network category via PowerShell | **Bug fixed**: in WSL `powershell.exe` ran through interop and returned the Windows host's networks. Now returns no home addresses on Linux, so the listener has nothing to bind: fail-closed | unit-test, WSL (before: leaked 192.168.x host address) | Linux home-network check (NetworkManager `nmcli -t -f DEVICE,CONNECTION`, or treat only an owner-listed interface/subnet as home) | Real LAN, real NetworkManager |
 | WireGuard VPN listener (C-VPN) | connect_vpn, remote_alt | Listener answers on the tunnel address; `remote_alt` manages the `WireGuardTunnel$` service via `sc.exe` | The listener itself is portable (socket probe, certs, ASGI checks): 45 tests pass in WSL (1 skip). Tunnel management reports `missing` (no crash). Tunnel is owner-managed with `wg-quick`/NetworkManager | WSL tests | Optional: `wg-quick@iris-phone` systemd status check in `remote_alt` | Real WireGuard tunnel + phone |
-| File sharing (C5) | connect_files, server/files.py | Works (Windows private-folder fence, Recycle Bin) | **Off on purpose.** `check_share_root` refuses. Hardening added: `shares()` now returns `[]` on Linux, so a share record copied from a Windows settings file is never served (previously `resolve()` would have served it behind a Windows-only fence). `delete()` raised AttributeError (`ctypes.windll`): now PermissionError | unit-test | Design below. Not enabled | Real Ubuntu home with dotfiles, mounts |
+| File sharing (C5) | connect_files, server/files.py | Works (Windows private-folder fence, Recycle Bin) | **On since 2026-12-24 for folders inside the home folder** (tests run in WSL, no real phone). Before that `check_share_root` refused. Hardening added: `shares()` now returns `[]` on Linux, so a share record copied from a Windows settings file is never served (previously `resolve()` would have served it behind a Windows-only fence). `delete()` raised AttributeError (`ctypes.windll`): now PermissionError | unit-test | Design below. Not enabled | Real Ubuntu home with dotfiles, mounts |
 | Clipboard sync (C7) | connect_clipboard, api_v1 | pywin32, history/cloud opt-out formats, sequence number | **Fail-closed.** `read_pc`/`write_pc`/`sequence` raised `ModuleNotFoundError` (a 500 on the read route); now `OSError("Clipboard sync is not available on Linux yet.")` (routes answer 409). Watcher never starts | unit-test, WSL | See design below (needs a tool: `wl-clipboard` or `xclip`, no sensitive-flag equivalent) | Real X11 and Wayland session |
 | Open link on PC / media keys (C9) | connect_continuity | `os.startfile`, `keybd_event` | Fail-closed with OSError and message, routes answer 409 (already handled before this audit) | unit-test, WSL | `xdg-open` (no new dependency, argv list, after `check_url`) and `playerctl` or MPRIS D-Bus | Real desktop |
 | Send PC file to phone (outbox) | connect_continuity.outbox_add | Path rules, no links | Path logic is portable; uses `PureWindowsPath`/drive anchors in places; not exercised on Linux | code-read | Review `outbox_add` for Linux roots | Real phone |
@@ -29,13 +29,13 @@ Status words: works / off on purpose / fail-closed (refuses with a message) / un
 ## What changed (all fail-closed, none enables a feature)
 
 - `connect_clipboard`: `OSError` with a clear message on Linux; no watcher thread.
-- `connect_files`: `shares()` empty on Linux; `delete()` refuses.
+- `connect_files`: `delete()` refuses on Linux (sharing itself is on, see the design below).
 - `connect_lan`: never runs `powershell.exe` on Linux or in WSL.
 - `privacy_mode._endpoint_mute`: `OSError` instead of `AttributeError`.
 - `input_share.start`: immediate 409 on Linux.
 - `mic._environment`: Linux-specific message.
 
-## Design: file sharing on Linux (not enabled)
+## Design: file sharing on Linux (enabled 2026-12-24 for folders in the home folder; rules 1-4 and 6 done, delete still off)
 
 Today's check is an allow-by-default fence of Windows private folders. Linux needs the opposite: an allow-list.
 

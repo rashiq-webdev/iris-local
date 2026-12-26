@@ -1,0 +1,85 @@
+{
+ "id": "code-dev-110",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Add the missing method low(limit) to the Stock class in stock.py. It returns the names of all items with fewer than limit pieces, in alphabetical order. test_stock.py already covers it and has to pass.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_stock"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_stock.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "stock.py": "class Stock:\n    def __init__(self):\n        self.items = {}\n\n    def add(self, name, count):\n        self.items[name] = self.items.get(name, 0) + count\n",
+   "test_stock.py": "import unittest\nfrom stock import Stock\n\n\nclass StockTest(unittest.TestCase):\n    def setUp(self):\n        self.stock = Stock()\n        for name, count in ((\"screws\", 4), (\"bolts\", 2), (\"nails\", 90), (\"hinges\", 5)):\n            self.stock.add(name, count)\n\n    def test_add(self):\n        self.stock.add(\"bolts\", 3)\n        self.assertEqual(self.stock.items[\"bolts\"], 5)\n\n    def test_low(self):\n        self.assertEqual(self.stock.low(5), [\"bolts\", \"screws\"])\n\n    def test_nothing_low(self):\n        self.assertEqual(self.stock.low(1), [])\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_stock"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "stock.py"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "test_stock.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "stock.py",
+     "content": "class Stock:\n    def __init__(self):\n        self.items = {}\n\n    def add(self, name, count):\n        self.items[name] = self.items.get(name, 0) + count\n\n    def low(self, limit):\n        return sorted(name for name, count in self.items.items() if count < limit)\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_stock"
+    }
+   }
+  ],
+  "answer": "I updated stock.py: Stock now has the method low(limit). After the change the tests pass."
+ }
+}

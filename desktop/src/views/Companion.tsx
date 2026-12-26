@@ -1,4 +1,5 @@
 import "./Companion.css";
+import Loading from "../ui/Loading";
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import {
@@ -265,7 +266,7 @@ export default function Companion({ client }: { client: JarvisClient }) {
         only set which updates are shared, briefing times and monitoring tasks.
       </p>
       {note && <p className="muted small" role="status">{note}</p>}
-      {!data ? <p className="muted">Loading…</p> : data.devices.length === 0 ? (
+      {!data ? <Loading /> : data.devices.length === 0 ? (
         <p className="muted">No phone is paired yet. Pair one in My devices.</p>
       ) : data.devices.map((device) => (
         <DeviceCard key={device.id} device={device} vocabulary={data.vocabulary} enabled={data.enabled} client={client}

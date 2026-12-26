@@ -216,7 +216,7 @@ def _inside(path, folder):
 def check_linux_share_root(path, home, protected=(), extra_roots=(), xdg_dirs=(), realpath=os.path.realpath,
                            islink=os.path.islink, isdir=os.path.isdir):
     """The canonical folder the owner may share, or ValueError / PermissionError with the reason. Pure apart from the
-    three injected filesystem probes. NOT wired to sharing: sharing stays off on Linux (check_share_root still refuses).
+    three injected filesystem probes. connect_files.check_share_root uses it on Linux.
 
     Rules: absolute path with no `..`; no symlink on any component; realpath equals the spelled path; inside $HOME or an
     owner-confirmed root in `extra_roots`; not $HOME itself; no dot-folder component under the root (.ssh, .gnupg, .config,

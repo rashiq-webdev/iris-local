@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-105",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "all_names() in tree.py should go through subfolders too but it only returns the top level. Please fix it; test_tree.py must pass unchanged.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_tree"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_tree.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "tree.py": "def all_names(folder):\n    \"\"\"Names of every file in a folder tree: {\"files\": [...], \"folders\": [...]}, own files first.\"\"\"\n    names = list(folder.get(\"files\", []))\n    for child in folder.get(\"folders\", []):\n        all_names(child)\n    return names\n",
+   "test_tree.py": "import unittest\nfrom tree import all_names\n\n\nclass AllNames(unittest.TestCase):\n    def test_flat(self):\n        self.assertEqual(all_names({\"files\": [\"a\", \"b\"]}), [\"a\", \"b\"])\n\n    def test_two_levels_down(self):\n        deep = {\"files\": [\"c\"], \"folders\": [{\"files\": [\"d\"]}]}\n        self.assertEqual(all_names({\"files\": [\"a\"], \"folders\": [deep, {\"files\": [\"e\"]}]}), [\"a\", \"c\", \"d\", \"e\"])\n\n    def test_empty(self):\n        self.assertEqual(all_names({}), [])\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_tree"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "tree.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "tree.py",
+     "content": "def all_names(folder):\n    \"\"\"Names of every file in a folder tree: {\"files\": [...], \"folders\": [...]}, own files first.\"\"\"\n    names = list(folder.get(\"files\", []))\n    for child in folder.get(\"folders\", []):\n        names.extend(all_names(child))\n    return names\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_tree"
+    }
+   }
+  ],
+  "answer": "I fixed all_names in tree.py: the result of the recursive call was thrown away. After the change the tests pass."
+ }
+}

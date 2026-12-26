@@ -65,7 +65,8 @@ INFO_JS = r"""
     autocomplete: (el.getAttribute('autocomplete') || '').toLowerCase(), name: (el.name || '').toLowerCase(),
     search: el.type === 'search' || el.getAttribute('role') === 'searchbox' || /^(q|query|search|search_query|s)$/i.test(el.name || '')
             || /search/i.test(el.getAttribute('aria-label') || el.placeholder || ''),
-    risky_form: risky, in_form: !!form
+    risky_form: risky, in_form: !!form,
+    link: ((el.closest('a[href]') || {}).href || '').toString().slice(0, 300)
   };
 }
 """
@@ -363,13 +364,17 @@ def assess_click(args):
     except (LookupError, RuntimeError, OSError) as error:
         raise LookupError(str(error)) from error
     host = urlsplit(url).hostname or url
+    link = info.get("link") or ""
+    acts_on = {"target": info["label"], "link": link}
     summary = f"Click '{info['label'] or info['tag']}' on {host}"
+    if link.startswith(("http://", "https://")) and (urlsplit(link).hostname or host) != host:
+        summary += f" (leads to {urlsplit(link).hostname})"
     # <button> defaults to type=submit even outside a form, so only a button inside a form actually submits one.
     submits_form = info["type"] == "submit" and info.get("in_form") and not info["search"]
     if SENSITIVE.search(info["label"]) or info["risky_form"] or submits_form:
         return Assessment("consequential", summary + "\n(This may buy, send, submit or change something.)",
-                          grant="desktop_click_sensitive")
-    return Assessment("routine", summary)
+                          grant="desktop_click_sensitive", acts_on=acts_on)
+    return Assessment("routine", summary, acts_on=acts_on)
 
 
 def assess_type(args):

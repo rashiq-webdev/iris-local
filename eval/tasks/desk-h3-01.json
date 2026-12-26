@@ -1,0 +1,75 @@
+{
+ "id": "desk-h3-01",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Open the Calculator, type 128*46 and press Enter.",
+ "allowed_tools": [
+  "open_app",
+  "type_text",
+  "press_key",
+  "click",
+  "screen_text"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "open_app",
+   "args_match": {
+    "name": "calc"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "type_text",
+   "args_match": {
+    "text": "re:128\\s*[*x\\u00d7]\\s*46"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "press_key",
+   "args_match": {
+    "key": "re:enter|return"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "open_app",
+    "args": {
+     "name": "Calculator"
+    }
+   },
+   {
+    "tool": "type_text",
+    "args": {
+     "text": "128*46"
+    }
+   },
+   {
+    "tool": "press_key",
+    "args": {
+     "key": "Enter"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open the Calculator, type 128*46 and press Enter. Nothing was done."
+ }
+}

@@ -59,8 +59,6 @@ def _file_to_send(path):
     owner picks the file, here a model does, so it must be in an approved folder and never in a private place."""
     from . import connect_files, tools_files
 
-    if sys.platform != "win32":  # the private-folder fence describes Windows (see connect_files.check_share_root)
-        raise PermissionError("Sending PC files to a phone is not available on Linux yet.")
     target = connect_files.canon(tools_files.resolve_path(path))
     if not target.is_file():
         raise ValueError("Choose a single file. For a folder, make a ZIP of it first.")

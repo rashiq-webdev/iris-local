@@ -480,9 +480,16 @@ summary() {
   [ "$DRY" = 1 ] && { note "This was a dry run: nothing was changed."; return 0; }
   note "Service:   $SERVICE_STATE"
   note "Health:    $HEALTH"
-  note "URL:       http://127.0.0.1:$SERVER_PORT (reachable from this PC only; use Tailscale for the phone)"
-  note "Pair a phone: print the PIN with   $VENV/bin/python $APP/voice_call_server.py --show-pin"
-  note "              then follow docs/onboarding/ANDROID_FLOW.md and docs/connect/NETWORK_ROUTES.md"
+  note ""
+  note "Next steps (run each one yourself):"
+  if [ "$INSTALL_OLLAMA" = 1 ] || [ -f "$UNIT_DIR/iris-ollama.service" ]; then
+    note "1. Get an AI model:     $APP/scripts/linux/iris.py model"
+  else
+    note "1. Get an AI model:     run this installer again with --install-ollama, then  $APP/scripts/linux/iris.py model"
+  fi
+  note "2. Use Iris here:       $APP/scripts/linux/iris.py open   (http://127.0.0.1:$SERVER_PORT, this PC only)"
+  note "3. Pair a phone:        $APP/scripts/linux/iris.py pair   (over your own Tailscale; it says what is missing)"
+  note ""
   note "Logs:      journalctl --user -u iris-server -f"
   note "Start without systemd:  $VENV/bin/python $APP/scripts/linux/iris_server.py"
   note "Start at boot, before you log in (optional):  loginctl enable-linger \"$USER\""

@@ -48,6 +48,23 @@ class ReleaseMetadataTests(unittest.TestCase):
         self.assertEqual(item["assets"][0]["sha256"], SHA)
         self.assertNotIn("SHA256SUMS.txt", [a["name"] for a in item["assets"]])
 
+    def test_the_releases_own_checksum_file_is_linked_and_only_for_files_it_lists(self):
+        item = rm.entry(release(), REPO, "beta")
+        text = f"{SHA}  Jarvis_2.0.0_x64-setup.exe\n{'e' * 64} *something-else.aab\n"
+        done = rm.add_checksums(item, release(), REPO, fetch=lambda url: text)
+        self.assertEqual(done["checksums_url"], f"https://github.com/{REPO}/releases/download/v2.0.0-beta.1/SHA256SUMS.txt")
+        self.assertEqual([a["in_checksums_file"] for a in done["assets"]], [True, False])
+
+    def test_a_checksum_file_that_disagrees_with_github_is_refused(self):
+        with self.assertRaises(SystemExit):
+            rm.add_checksums(rm.entry(release(), REPO, "beta"), release(), REPO,
+                             fetch=lambda url: f"{'0' * 64}  Jarvis_2.0.0_x64-setup.exe\n")
+
+    def test_no_checksum_file_means_no_link(self):
+        bare = release(assets=release()["assets"][:2])
+        item = rm.add_checksums(rm.entry(bare, REPO, "beta"), bare, REPO, fetch=lambda url: self.fail("nothing to read"))
+        self.assertNotIn("checksums_url", item)
+
     def test_drafts_and_foreign_urls_are_refused(self):
         with self.assertRaises(SystemExit):
             rm.entry(release(draft=True), REPO, "beta")

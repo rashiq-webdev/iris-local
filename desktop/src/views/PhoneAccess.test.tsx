@@ -103,3 +103,52 @@ it("shows the steps and no address when Tailscale isn't set up", async () => {
   expect(screen.getByText("Install Tailscale on this PC.")).toBeTruthy();
   expect(screen.queryByLabelText("This PC's address")).toBeNull();
 });
+
+it("offers a button, not only a command, when anyone on the tailnet can still open the sign-in page", async () => {
+  const command = 'Let only your own login in: powershell -File "remote-call.ps1" AllowLogin';
+  const change = vi.fn(async () => ({ ...idle, running: true, message: "Letting your own devices reach it." }));
+  const client = { remoteAccess: async () => ({ installed: true, running: true, certificates: true, serving: true,
+    address: "https://my-pc.example.ts.net", open_to_tailnet: true, next: [command, "On the phone: install Tailscale."] }),
+    phoneAccessSetup: async () => idle, changePhoneAccessSetup: change } as unknown as JarvisClient;
+  ask.mockResolvedValue(true);
+  render(<PhoneAccessPanel client={client} />);
+  expect((await screen.findByRole("alert")).textContent).toContain("anyone signed in to your Tailscale network");   // the warning stays
+  const byHand = screen.getByText("Do it by hand instead").closest("details")!;
+  expect(byHand.open).toBe(false);
+  expect(byHand.textContent).toContain(command);                 // still there for those who want it
+  expect(screen.getByText("On the phone: install Tailscale.").closest("details")).toBeNull();
+  expect(screen.queryByText(/Ready: your phone can reach this PC/)).toBeNull();     // not ready while that is open
+  fireEvent.click(screen.getByRole("button", { name: "Let in only my account" }));
+  await waitFor(() => expect(change).toHaveBeenCalledWith(false));
+  expect(String(ask.mock.calls.at(-1)![0])).toContain("Let in only your own Tailscale account?");   // not "installs Tailscale"
+});
+
+it("in the two-step flow hides only the line about the phone, and never says Ready while something is left on this PC", async () => {
+  const base = { installed: true, running: true, certificates: true, serving: true, address: "https://my-pc.example.ts.net" };
+  const panel = (access: RemoteAccess) => render(<PhoneAccessPanel step="Step 1"
+    client={{ remoteAccess: async () => access, phoneAccessSetup: async () => idle } as unknown as JarvisClient} />);
+  // an older server: no flag, so the command line must still be shown
+  panel({ ...base, next: ["Let only your own login in: powershell ...", "On the phone: install Tailscale."] });
+  expect(await screen.findByText(/Let only your own login in/)).toBeTruthy();
+  expect(screen.getByText("On the phone: install Tailscale.")).toBeTruthy();
+  expect(screen.queryByText(/Ready: your phone can reach this PC/)).toBeNull();
+  cleanup();
+  panel({ ...base, next: ["On the phone: install Tailscale."] });
+  expect(await screen.findByText(/Ready: your phone can reach this PC/)).toBeTruthy();
+  expect(screen.queryByText("On the phone: install Tailscale.")).toBeNull();
+  cleanup();
+  panel({ ...base, next: ["On the phone: install Tailscale."], other_login: "old@example.com" });
+  expect((await screen.findByRole("alert")).textContent).toContain("old@example.com");
+  expect(screen.queryByText(/Ready: your phone can reach this PC/)).toBeNull();
+});
+
+it("folds away only the login command: a missing certificate stays in view and is not called Ready", async () => {
+  const client = { remoteAccess: async () => ({ installed: true, running: true, certificates: false, serving: true,
+    address: "https://my-pc.example.ts.net", open_to_tailnet: true,
+    next: ["Turn on HTTPS Certificates.", "Let only your own login in: powershell ...", "On the phone: install Tailscale."] }),
+    phoneAccessSetup: async () => idle } as unknown as JarvisClient;
+  render(<PhoneAccessPanel step="Step 1" client={client} />);
+  expect((await screen.findByText("Turn on HTTPS Certificates.")).closest("details")).toBeNull();
+  expect(screen.getByText("Do it by hand instead").closest("details")!.textContent).toContain("Let only your own login in");
+  expect(screen.queryByText(/Ready: your phone can reach this PC/)).toBeNull();
+});

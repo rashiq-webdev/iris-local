@@ -96,6 +96,29 @@ object SelfHeal {
     /** A call failed on every route (Jarvis.call). */
     fun noteFailure(context: Context?) = request(context, "request failed")
 
+    private val recheck = AtomicBoolean(false)
+
+    /** The PC's guard refused the home route (LanClient.markRefused): ask again when the short rest is over. Every process
+     *  does this for itself (the window has no other loop that would). A probe that is refused again comes back here with a
+     *  longer rest; it ends when the route works, or when the phone leaves the Wi-Fi (probe then asks nothing). */
+    fun noteRefused(context: Context?) {
+        val wait = LanClient.markRefused()
+        val app = context?.applicationContext ?: return
+        if (!recheck.compareAndSet(false, true)) return
+        pool.schedule({
+            recheck.set(false)
+            try {
+                if (!LanClient.isVerified() && ConnectSync.probe(app)) homeWorks(app, wasVerified = false)
+            } catch (_: Exception) { }
+        }, wait + 500, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
+    private fun homeWorks(app: Context, wasVerified: Boolean) {
+        LanWeb.clearDisable()
+        RouteMemory.worked(app, RoutePlan.HOME, LanClient.known()?.base ?: "")
+        if (!wasVerified) try { onHomeRestored?.invoke() } catch (_: Exception) { }
+    }
+
     /** The PC's own network generation (from the events feed): a change means its address or listener changed. */
     fun noteGeneration(context: Context?, told: String) {
         val app = context?.applicationContext ?: return
@@ -135,11 +158,7 @@ object SelfHeal {
             }
         }
         if (!home && onWifi(app)) home = tryCandidates(app)
-        if (home) {
-            LanWeb.clearDisable()
-            RouteMemory.worked(app, RoutePlan.HOME, LanClient.known()?.base ?: "")
-            if (!wasVerified) try { onHomeRestored?.invoke() } catch (_: Exception) { }
-        }
+        if (home) homeWorks(app, wasVerified)
         val reached = home || synced
         if (!reached) RouteMemory.failedEverywhere(app)
         return reached

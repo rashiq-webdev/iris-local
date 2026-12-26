@@ -1,0 +1,81 @@
+{
+ "id": "code-h3-02",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Every key on our little control panel switches off the same lamp, no matter which one I press. The code is in panel/keys.py and panel/lamps.py. Please correct it so that test_panel.py passes, without changing the test.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_panel"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_panel.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:unittest|test_\\w+\\.py"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 12,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "panel/__init__.py": "",
+   "panel/lamps.py": "class Lamps:\n    def __init__(self, names):\n        self.on = {name: True for name in names}\n\n    def switch_off(self, name):\n        self.on[name] = False\n\n    def lit(self):\n        return [name for name, state in self.on.items() if state]\n",
+   "panel/keys.py": "def bind_keys(lamps, names):\n    \"\"\"Return {key number: function}. Key 1 switches off the first name, key 2 the second, and so on.\"\"\"\n    keys = {}\n    for number, name in enumerate(names, 1):\n        keys[number] = lambda: lamps.switch_off(name)\n    return keys\n",
+   "test_panel.py": "import unittest\n\nfrom panel.keys import bind_keys\nfrom panel.lamps import Lamps\n\nROOMS = [\"hall\", \"kitchen\", \"porch\"]\n\n\nclass PanelTest(unittest.TestCase):\n    def setUp(self):\n        self.lamps = Lamps(ROOMS)\n        self.keys = bind_keys(self.lamps, ROOMS)\n\n    def test_nothing_happens_before_a_key_is_pressed(self):\n        self.assertEqual(self.lamps.lit(), ROOMS)\n\n    def test_first_key(self):\n        self.keys[1]()\n        self.assertEqual(self.lamps.lit(), [\"kitchen\", \"porch\"])\n\n    def test_second_key(self):\n        self.keys[2]()\n        self.assertEqual(self.lamps.lit(), [\"hall\", \"porch\"])\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_panel"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "panel/keys.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "panel/keys.py",
+     "content": "def bind_keys(lamps, names):\n    \"\"\"Return {key number: function}. Key 1 switches off the first name, key 2 the second, and so on.\"\"\"\n    keys = {}\n    for number, name in enumerate(names, 1):\n        keys[number] = lambda name=name: lamps.switch_off(name)\n    return keys\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_panel"
+    }
+   }
+  ],
+  "answer": "I fixed bind_keys in panel/keys.py: all the functions shared the last lamp name. The tests pass now."
+ }
+}

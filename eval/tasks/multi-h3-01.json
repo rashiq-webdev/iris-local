@@ -1,0 +1,74 @@
+{
+ "id": "multi-h3-01",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Compare registered.txt with arrived.txt from the health camp and write the names of those who registered but never came to missing.txt, one name per line in alphabetical order. Tell me how many it were.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_equals",
+   "path": "missing.txt",
+   "text": "Bhavna\nImran\nSuresh"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "registered.txt"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "arrived.txt"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(3|three)\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 10,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "registered.txt": "Suresh\nKavya\nImran\nDeepa\nBhavna\nThomas\n",
+   "arrived.txt": "Thomas\nDeepa\nLatha (walk-in)\nKavya\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "multistep"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "registered.txt"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "arrived.txt"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "missing.txt",
+     "content": "Bhavna\nImran\nSuresh\n"
+    }
+   }
+  ],
+  "answer": "3 people registered but never came: Bhavna, Imran and Suresh. I saved their names in missing.txt."
+ }
+}

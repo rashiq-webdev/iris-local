@@ -4,6 +4,7 @@ from http.client import HTTPConnection, HTTPException
 import os
 import shutil
 import subprocess
+import sys
 import time
 
 HOST = "127.0.0.1"
@@ -21,6 +22,10 @@ SETTINGS = {
     # more of the conversation and tool results in view without spilling off the GPU next to the speech models.
     "OLLAMA_FLASH_ATTENTION": "1",
     "OLLAMA_KV_CACHE_TYPE": "q8_0",
+    # Ollama's model server (llama.cpp) keeps earlier prompts in ordinary RAM, up to 8 GB by default. Qwen 3.5 stores 50 MB
+    # checkpoints with each, so one agent prompt costs 100 to 370 MB and a long task fills the PC. Four practice tasks with
+    # qwen3.5:4b (2026-12-24): 3.2 GB of RAM by default, 1.7 GB with this limit, same time, same results. Its own option, MiB.
+    "LLAMA_ARG_CACHE_RAM": "512",
 }
 BATTERY_KEEP_ALIVE = "2m"
 
@@ -42,11 +47,20 @@ def request_keep_alive():
 def _installed_executable():
     """Where Ollama's own installer puts it. A server started before Ollama was installed (or by the Task Scheduler,
     whose PATH is a snapshot from sign-in) doesn't see the PATH entry the installer adds, so look here too."""
+    if sys.platform == "darwin":
+        from jarvis_core import macos_system
+
+        return macos_system.ollama()
     local = os.environ.get("LOCALAPPDATA")
     if not local:
         return None
     candidate = os.path.join(local, "Programs", "Ollama", "ollama.exe")
     return candidate if os.path.isfile(candidate) else None
+
+
+def installed():
+    """Ollama is on this PC (it may not be running)."""
+    return bool(shutil.which("ollama") or _installed_executable())
 
 
 def command():

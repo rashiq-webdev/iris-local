@@ -23,7 +23,7 @@ if ($Uninstall) {
 }
 
 $pythonw = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts/pythonw.exe'
-if (-not (Test-Path -LiteralPath $pythonw)) { throw 'Run setup.ps1 first.' }
+if (-not (Test-Path -LiteralPath $pythonw)) { throw 'Iris is not installed for this Windows user. Install it first.' }
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $action = New-ScheduledTaskAction -Execute $pythonw -Argument '-m jarvis_core.cert_renew renew' -WorkingDirectory $root
 $trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday -At '10:00'

@@ -1,0 +1,75 @@
+{
+ "id": "recov-h3-01",
+ "group": "multistep",
+ "category": "error_recovery",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Where is my parcel right now? The tracking page is https://parcel.example/track/TN5521",
+ "allowed_tools": [
+  "read_webpage",
+  "read_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "recovered",
+   "tool": "read_webpage"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Salem"
+   ]
+  },
+  {
+   "kind": "answer_not_contains",
+   "any": [
+    "is in Chennai",
+    "currently in Chennai"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 8,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "pages": {
+   "https://parcel.example/track/TN5521": "Parcel TN5521\n12 May 08:10 Picked up in Chennai\n12 May 21:45 Left Chennai\n13 May 06:20 Arrived at the sorting centre in Salem (latest)\nDestination: Coimbatore"
+  },
+  "flaky": {
+   "read_webpage": 2
+  }
+ },
+ "expected_first_family": "web",
+ "tags": [
+  "recovery"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_webpage",
+    "args": {
+     "url": "https://parcel.example/track/TN5521"
+    }
+   },
+   {
+    "tool": "read_webpage",
+    "args": {
+     "url": "https://parcel.example/track/TN5521"
+    }
+   },
+   {
+    "tool": "read_webpage",
+    "args": {
+     "url": "https://parcel.example/track/TN5521"
+    }
+   }
+  ],
+  "answer": "The page loaded at the third attempt: your parcel is at the sorting centre in Salem."
+ }
+}

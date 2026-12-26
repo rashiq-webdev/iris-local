@@ -104,6 +104,21 @@ class PairingTlsTest {
         }
     }
 
+    /** The live view on the home Wi-Fi (LiveRoute): same rule, through OkHttp. */
+    @Test fun theLiveViewOnlyTalksToThePairedPcAtHome() {
+        fun ask(port: Int) = LiveRoute.homeClient(okhttp3.OkHttpClient(), LanClient.Endpoint("127.0.0.1", port, fpA))
+            .newCall(okhttp3.Request.Builder().url("https://127.0.0.1:$port/screen/video?q=low").build()).execute().use { it.code }
+        Server("pair-cert-a.p12").use { pc ->
+            assertEquals(200, ask(pc.port))
+            assertTrue(pc.received.single().startsWith("GET /screen/video?q=low"))
+        }
+        Server("pair-cert-b.p12").use { middle ->
+            try { ask(middle.port); fail("another certificate was accepted") } catch (_: javax.net.ssl.SSLException) { }
+            Thread.sleep(300)
+            assertEquals(emptyList<String>(), middle.received.toList())
+        }
+    }
+
     @Test fun theSystemStoreIsNeverAFallbackForAPinnedAddress() {
         // A self-signed certificate pinned by its fingerprint works; the same server without the pin is refused by the system store.
         Server("pair-cert-a.p12").use { server ->

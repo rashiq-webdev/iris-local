@@ -1,0 +1,69 @@
+# macOS CI on AppVeyor. NOT ACTIVE AND NEVER RUN: no AppVeyor project uses this file. How to start it: docs/macos/CI_MACOS.md.
+#
+# AppVeyor's Macs are Intel machines and Iris on a Mac is for Apple silicon, so on them this can only prove: the scripts with a
+# Mac's own bash 3.2 and BSD tools, Apple's command line tools as macos_system.py calls them, and that the desktop app builds
+# for Apple silicon. On an Apple silicon host the same file also installs the real packages, runs the tests and install.sh.
+version: "iris-macos-{build}"
+image: macos-sequoia
+clone_depth: 1
+build: off
+environment:
+  CI: "true"          # also makes Tauri build the .dmg without asking Finder to arrange its window
+  NODE_VERSION: "22.24.0"
+  # Fixed versions with the SHA-256 published with each official release (change version and hashes together):
+  #   uv      https://github.com/astral-sh/uv/releases/download/<version>/uv-<arch>-apple-darwin.tar.gz.sha256
+  #   rustup  https://static.rust-lang.org/rustup/archive/<version>/<arch>-apple-darwin/rustup-init.sha256
+  UV_VERSION: "0.13.15"
+  UV_SHA256_X86_64: "75e3ab5a3697d6dcc63c1a164d22e1737b7f3d14f81ee0a139eae6727f95def5"
+  UV_SHA256_AARCH64: "fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"
+  RUSTUP_VERSION: "1.29.4"
+  RUSTUP_SHA256_X86_64: "f97e49b1b02ec47930267463c8f1167971e1cef8b664ef98eabb891cdd420d40"
+  RUSTUP_SHA256_AARCH64: "217d1f3386b158fa54c14e234bf59b060abfb955d511e2603e94ace0467796f8"
+  RUST_VERSION: "1.100.1"
+test_script:
+  - sh: |
+      set -eux
+      # Which Mac is this? Everything below depends on it.
+      uname -m; sw_vers; /bin/bash --version | head -1
+      cd "$APPVEYOR_BUILD_FOLDER"
+      case "$(uname -m)" in arm64) ARCH=aarch64; UV_SHA256="$UV_SHA256_AARCH64" ;; *) ARCH=x86_64; UV_SHA256="$UV_SHA256_X86_64" ;; esac
+      curl -fsSL -o /tmp/uv.tgz "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-$ARCH-apple-darwin.tar.gz"
+      echo "$UV_SHA256  /tmp/uv.tgz" | shasum -a 256 -c -
+      tar -xzf /tmp/uv.tgz -C /tmp
+      UV="/tmp/uv-$ARCH-apple-darwin/uv"
+      "$UV" venv --managed-python --python 3.11 /tmp/venv
+      # 1. The scripts with this Mac's own bash, and Apple's tools for real. Python's standard library is enough.
+      for script in scripts/macos/*.sh; do /bin/bash -n "$script"; done
+      /tmp/venv/bin/python -m unittest -v tests.test_macos_installer tests.test_macos_real
+      /tmp/venv/bin/python scripts/macos/launch_agent.py write --app /tmp/iris/app --venv /tmp/iris/venv --tools /tmp/iris/tools --data /tmp/iris --out /tmp/agent.plist
+      plutil -lint /tmp/agent.plist desktop/src-tauri/Info.plist
+      # 2. Only on Apple silicon: the real packages, the platform tests and a real install.
+      if [ "$ARCH" = aarch64 ]; then
+        "$UV" pip sync --python /tmp/venv/bin/python --only-binary :all: --no-binary http-ece --require-hashes \
+          --build-constraint requirements/linux-ci-build.lock requirements/macos.lock
+        IRIS_DATA_DIR="$(mktemp -d)" /tmp/venv/bin/python -m unittest -v tests.test_macos_support tests.test_platform_layer tests.test_connect_linux
+        /bin/bash scripts/macos/install.sh --yes --no-model
+        /bin/bash scripts/macos/uninstall.sh --yes --purge-data
+      else
+        echo "INTEL HOST: the server, its packages and install.sh were NOT run."
+      fi
+  - sh: |
+      set -eux
+      cd "$APPVEYOR_BUILD_FOLDER"
+      # 3. The desktop app for Apple silicon (an Intel Mac can build it, not start it).
+      case "$(uname -m)" in arm64) ARCH=aarch64; RUSTUP_SHA256="$RUSTUP_SHA256_AARCH64" ;; *) ARCH=x86_64; RUSTUP_SHA256="$RUSTUP_SHA256_X86_64" ;; esac
+      curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$ARCH-apple-darwin/rustup-init"
+      echo "$RUSTUP_SHA256  /tmp/rustup-init" | shasum -a 256 -c -
+      chmod +x /tmp/rustup-init && /tmp/rustup-init -y --profile minimal --default-toolchain "$RUST_VERSION" --target aarch64-apple-darwin
+      . "$HOME/.cargo/env"
+      set +ux; . "$HOME/.nvm/nvm.sh"; nvm use "$NODE_VERSION"; set -ux
+      /bin/bash scripts/macos/build_app.sh
+      APP=desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/macos/Iris.app
+      codesign --verify --deep --strict --verbose=2 "$APP"
+      lipo -archs "$APP/Contents/MacOS/iris-desktop"
+      plutil -p "$APP/Contents/Info.plist"     # the microphone text, the 127.0.0.1 exception and macOS 14 must be in it
+      (cd desktop && npm run test -- --run)
+on_finish:
+  - sh: |
+      cd "$APPVEYOR_BUILD_FOLDER"
+      for f in dist-macos/*; do [ -f "$f" ] && appveyor PushArtifact "$f" || true; done

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { setTheme, THEMES } from "./theme";
 import { BRAND } from "./branding";
+import SlideMark from "./ui/SlideMark";
 
 export type Section =
   | "overview" | "chat" | "jarvis-live" | "ai-hub" | "ai-workspace" | "models" | "memory" | "devices" | "files" | "phone" | "notifications" | "companion" | "tasks" | "developer"
@@ -123,6 +124,7 @@ export function Sidebar({ section, onOpen, children }: {
           </div>
         </div>
         <nav aria-label="App navigation" className="nav-list">
+          <SlideMark active={current} />
           {MAIN_PARENTS.map((item) => (
             <NavItem key={item.id} item={item} active={item.id === current} onOpen={open(item)} />
           ))}
@@ -161,6 +163,35 @@ export function TitleBar({ pcName, connected, onHelp }: { pcName?: string; conne
   );
 }
 
+/** Iris is paused (Emergency stop, the tray or the hotkey): say so on every screen and offer the way back. Without it the only
+ *  way to resume was the tray icon's menu. */
+export function PausedBanner({ onResume }: { onResume: () => Promise<unknown> }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function resume() {
+    setBusy(true);
+    setError("");
+    try {
+      await onResume();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : String(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="offline-banner paused-banner" role="status">
+      <span>
+        <strong>{BRAND.assistant} is paused.</strong> It will not answer or do anything until you resume it.
+        {error && <span className="paused-banner-error" role="alert"> Could not resume: {error}</span>}
+      </span>
+      <button type="button" className="primary small-button" disabled={busy} onClick={() => void resume()}>
+        {busy ? "Resuming…" : `Resume ${BRAND.assistant}`}
+      </button>
+    </div>
+  );
+}
+
 /** Sub-views of the open item (e.g. Devices: My devices, Files, Phone screen, Notifications). Shown only when there are several. */
 export function SubNav({ section, onOpen }: { section: Section; onOpen: (section: Section) => void }) {
   const parent = parentOf(section);
@@ -168,7 +199,8 @@ export function SubNav({ section, onOpen }: { section: Section; onOpen: (section
   if (list.length === 0) return null;
   const here: Section = section === "models" ? "ai-hub" : section;  // "models" is the Hub under its old id
   return (
-    <nav className="tabs subnav" aria-label={`${PARENTS.find((item) => item.id === parent)?.label ?? ""} sections`}>
+    <nav key={parent} className="tabs subnav" aria-label={`${PARENTS.find((item) => item.id === parent)?.label ?? ""} sections`}>
+      <SlideMark active={here} />
       {list.map((item) => (
         <button key={item.id} type="button" className="tab" aria-current={item.id === here ? "page" : undefined}
                 onClick={() => { if (item.id !== here) onOpen(item.id); }}>
@@ -200,6 +232,7 @@ export function CommandPalette({ onOpen }: { onOpen: (section: Section, tab?: st
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
+  const results = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -225,6 +258,9 @@ export function CommandPalette({ onOpen }: { onOpen: (section: Section, tab?: st
       element.removeAttribute("open");
     }
   }, [open]);
+
+  // The arrow keys can pass the end of what fits: keep the chosen line in sight.
+  useEffect(() => { results.current?.querySelector(".selected")?.scrollIntoView?.({ block: "nearest" }); }, [index]);
 
   const commands: Command[] = useMemo(() => [
     ...SECTIONS.map((item) => {
@@ -257,6 +293,8 @@ export function CommandPalette({ onOpen }: { onOpen: (section: Section, tab?: st
             className="palette-input"
             placeholder="Go to a section or search… (Esc closes)"
             aria-label="Search sections and actions"
+            aria-controls="palette-results"
+            aria-activedescendant={found[index] ? `palette-${found[index].id}` : undefined}
             value={query}
             onChange={(event) => { setQuery(event.target.value); setIndex(0); }}
             onKeyDown={(event) => {
@@ -265,9 +303,9 @@ export function CommandPalette({ onOpen }: { onOpen: (section: Section, tab?: st
               if (event.key === "Enter") { event.preventDefault(); choose(found[index]); }
             }}
           />
-          <ul className="palette-list" role="listbox" aria-label="Results">
+          <ul ref={results} id="palette-results" className="palette-list" role="listbox" aria-label="Results">
             {found.map((command, position) => (
-              <li key={command.id} role="option" aria-selected={position === index}
+              <li key={command.id} id={`palette-${command.id}`} role="option" aria-selected={position === index}
                   className={position === index ? "palette-item selected" : "palette-item"}
                   onMouseEnter={() => setIndex(position)} onClick={() => choose(command)}>
                 <span>{command.label}</span>

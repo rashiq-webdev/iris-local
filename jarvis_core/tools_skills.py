@@ -2,6 +2,7 @@
 from datetime import datetime
 import json
 import os
+import sys
 from pathlib import Path
 import re
 from urllib.parse import quote
@@ -194,13 +195,18 @@ def save_report(title, content, format="md"):
     return {"ok": True, "saved": str(target)}
 
 
-def draft_email(to, subject, body):
+def draft_email(subject, body, to=""):
     if to and not re.fullmatch(r"[^@\s,;]+@[^@\s,;]+\.[^@\s,;]+", to):
         raise ValueError("Use a single email address, or leave 'to' empty")
     url =f"mailto:{quote(to)}?subject={quote(subject)}&body={quote(body)}"
     if len(url) > 1900:
         raise ValueError("The draft is too long for an email link; save it as a report instead")
-    os.startfile(url)
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        macos_system.open_link(url)
+    else:
+        os.startfile(url)
     return {"ok": True, "draft_opened_for": to or "(no recipient)", "sent": False,
             "note": "The draft is open in your mail app. You review it and press Send yourself."}
 

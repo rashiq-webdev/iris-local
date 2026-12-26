@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
+import SlideMark from "./SlideMark";
 
 interface Tab { id: string; label: string }
 
@@ -60,6 +61,7 @@ export default function Tabs({ tabs, active, onChange, children, label }: TabsPr
   return (
     <>
       <div className="tabs" role="tablist" aria-label={label}>
+        <SlideMark active={active} />
         {tabs.map((tab, index) => (
           <button
             key={tab.id}

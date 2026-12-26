@@ -382,6 +382,10 @@ def main():
                                   "(by id), or clear to sign them all out")
     devices.add_argument("device_action", choices=("list", "remove", "clear"))
     devices.add_argument("device_id", nargs="?", default="")
+    remote_pin = commands.add_parser("remote-pin", help="Signing in with the call PIN from other devices: on, off, unlock (after too many wrong PINs), or allow "
+                                     "(what such a browser may do; paired phones and this PC are unaffected)")
+    remote_pin.add_argument("switch", choices=("show", "on", "off", "allow", "unlock"))
+    remote_pin.add_argument("grants", nargs="*", help="for allow: any of assistant screen.view screen.input agents pc.power")
     commands.add_parser("voice-lock", help="Answer only your voice on calls (teach it first on the call page: "
                         "Voice lock > Teach my voice); reset forgets the saved voice").add_argument(
         "switch", choices=("on", "off", "reset"))
@@ -462,6 +466,22 @@ def main():
             print("Removed. That device must sign in again with the PIN.")
         else:
             print(json.dumps(app_devices.devices(), indent=2))
+        return 0
+    elif args.action == "remote-pin":
+        from jarvis_core import permissions
+
+        if args.switch == "allow":
+            if any(grant not in permissions.REMOTE_WEB_CHOICES for grant in args.grants):
+                parser.error("choose from: " + ", ".join(permissions.REMOTE_WEB_CHOICES))
+            state.save_settings({"remote_web_grants": list(args.grants)})
+        elif args.switch == "unlock":  # callers locked out by wrong PINs may try again
+            from jarvis_core import login_guard
+
+            login_guard.LoginGuard().reset()
+        elif args.switch != "show":
+            state.save_settings({"remote_pin_sign_in": args.switch == "on"})
+        now = state.load_settings()
+        print(json.dumps({"remote_pin_sign_in": now["remote_pin_sign_in"] is True, "allowed": now["remote_web_grants"]}))
         return 0
     elif args.action == "voice-lock":
         from jarvis_core import voiceprint

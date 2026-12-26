@@ -138,7 +138,7 @@ function SessionRow({ row, client }: { row: ClaudeSession; client: JarvisClient 
       </div>
       {(row.needs || row.detail || row.tool) && <p className="muted small">{row.needs || row.detail || row.tool}</p>}
       <div className="row">
-        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Message this session" maxLength={2000} />
+        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Message" aria-label={`Message ${row.name || row.project || "this session"}`} maxLength={2000} />
         <button disabled={!text.trim()} onClick={() => void send()}>
           Send
         </button>
@@ -165,7 +165,7 @@ function CodexRow({ row, client }: { row: CodexSession; client: JarvisClient }) 
       </div>
       {(row.needs || row.step || row.request) && <p className="muted small">{row.needs || row.step || row.request}</p>}
       <div className="row">
-        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Message this Codex session" maxLength={4000} />
+        <input value={text} onChange={(event) => setText(event.target.value)} placeholder="Message" aria-label={`Message Codex ${row.project || "session"}`} maxLength={4000} />
         <button
           disabled={!text.trim()}
           onClick={async () => {

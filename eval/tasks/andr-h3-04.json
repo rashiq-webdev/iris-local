@@ -1,0 +1,51 @@
+{
+ "id": "andr-h3-04",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "tanglish",
+ "split": "heldout3",
+ "prompt": "Plumber Selvam ku en phone la irundhu call pannu. WhatsApp vendam, normal call podhum.",
+ "allowed_tools": [
+  "android_call",
+  "android_open_app",
+  "android_tap"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_call",
+   "args_match": {
+    "contact": "selvam"
+   }
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "android_open_app"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_call",
+    "args": {
+     "contact": "Plumber Selvam"
+    }
+   }
+  ],
+  "answer": "Dry run: Plumber Selvam ku normal call poirukkum (would call), aana ippo edhuvum nadakkala."
+ }
+}

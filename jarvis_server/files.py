@@ -141,7 +141,7 @@ async def files_download(request):
 
     async def body():
         position, checked, outcome = start, 0.0, "done"  # checked at the first piece, then every 2 s
-        handle = await anyio.to_thread.run_sync(lambda: open(path, "rb"))  # noqa: SIM115
+        handle = await anyio.to_thread.run_sync(lambda: connect_files.open_shared(path))
         try:
             await anyio.to_thread.run_sync(handle.seek, start)
             while position <= end:

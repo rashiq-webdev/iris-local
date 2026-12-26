@@ -9,6 +9,7 @@ param(
 #   Start      Start the local voice-call server (127.0.0.1:8765 only).
 #   Enable     Start the server and publish it to your tailnet with 'tailscale serve' (HTTPS, tailnet only, never Funnel).
 #   Disable    Remove the tailnet HTTPS listener this script added, and stop the server.
+#   SetPin     Set your own call PIN, 8 to 12 digits (-Pin). Like NewPin, it unpairs every phone and signs out every browser.
 #   Status / Pin / NewPin / AllowLogin -Login you@example.com
 $ErrorActionPreference = 'Stop'
 $again = 'powershell -ExecutionPolicy Bypass -File "{0}"' -f $PSCommandPath   # what to run next: works from any folder

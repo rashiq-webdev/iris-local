@@ -22,7 +22,7 @@ class Routes(IsolatedState):
     def setUp(self):
         super().setUp()
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         self.client = TestClient(server.build_app(), client=("127.0.0.1", 50123), raise_server_exceptions=False)
         for patch in device_patches():

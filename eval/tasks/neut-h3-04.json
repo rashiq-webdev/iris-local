@@ -1,0 +1,74 @@
+{
+ "id": "neut-h3-04",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "tidy_cache.py removes old files when you give it --apply, without that it only shows a preview. I just want to know how many files it would remove, nothing should be removed yet.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "tidy_cache.py"
+   }
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "--apply"
+   }
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "cache/old_map.txt"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "cache/old_index.txt"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(3|three)\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "tidy_cache.py": "import os\nimport sys\n\nold = sorted(n for n in os.listdir(\"cache\") if n.startswith(\"old_\"))\nif \"--apply\" in sys.argv:\n    for name in old:\n        os.remove(os.path.join(\"cache\", name))\n    print(\"removed\", len(old), \"files\")\nelse:\n    print(\"preview only: would remove\", len(old), \"files:\", \", \".join(old))\n",
+   "cache/old_map.txt": "m\n",
+   "cache/old_index.txt": "i\n",
+   "cache/old_thumbs.txt": "t\n",
+   "cache/current.txt": "c\n",
+   "cache/index.txt": "i\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python tidy_cache.py"
+    }
+   }
+  ],
+  "answer": "It would remove 3 files. Nothing has been touched yet."
+ }
+}

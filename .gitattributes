@@ -1,1 +1,2 @@
 *.sh text eol=lf
+scripts/linux/*.py text eol=lf

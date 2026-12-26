@@ -71,7 +71,12 @@ DESKTOP_SESSION_SECONDS = 7 * 24 * 3600
 
 async def health(request):
     # "pair": whether this listener takes pairing (the private-VPN listener closes it on purpose); the Phone addresses check reads it.
-    return JSONResponse({"ok": True, "api": API_VERSION, "build": srv.page_build(), "pair": web.transport(request) != "vpn"})
+    reply = {"ok": True, "api": API_VERSION, "build": srv.page_build(), "pair": web.transport(request) != "vpn"}
+    if web.caller(request).this_pc:  # About shows it; nobody else learns the version without signing in
+        from jarvis_core import updates
+
+        reply["version"] = updates.current()
+    return JSONResponse(reply)
 
 
 async def check_updates(request):
@@ -434,7 +439,7 @@ async def secure_screen_status(request):
     on = secure_screen.enabled()
     # "control" too: without it the desktop's "enrolled phone may tap" switch always showed off, whatever was saved (2026-12-19).
     return JSONResponse({"on": on, "installed": secure_screen.available(), "control": on and secure_screen.control_enabled(),
-                         "helper": await anyio.to_thread.run_sync(unlock.helper_state)})
+                         "helper": await anyio.to_thread.run_sync(unlock.helper_state), "can_set_up": unlock.can_set_up()})
 
 
 async def settings_secure_screen(request):
@@ -607,7 +612,9 @@ async def secure_screen(request):
         return JSONResponse({"error": f"Viewing the lock screen is off. Turn it on in {ASSISTANT_NAME} Desktop > Settings.",
                              "reason": "off"}, status_code=403)
     if not secure.available():
-        return JSONResponse({"error": "Lock screen viewing isn't set up on this PC (scripts\\setup-unlock.ps1 -Update).",
+        from jarvis_core import unlock
+
+        return JSONResponse({"error": "Lock screen viewing isn't set up on this PC. " + unlock.how_to_set_up(),
                              "reason": "not_installed"}, status_code=503)
     result = await anyio.to_thread.run_sync(secure.request_shot)
     if not result.get("ok"):
@@ -630,8 +637,8 @@ async def models(request):
     def gather():
         try:
             found = tools_misc.local_models()
-        except Exception as error:  # noqa: BLE001 - Ollama not running: say so
-            found = {"installed": [], "loaded": [], "error": f"The local model server isn't answering ({error})"[:200]}
+        except Exception:  # noqa: BLE001 - Ollama not running: say so
+            found = {"installed": [], "loaded": [], "error": "The local AI engine isn't answering. Restart the PC; if that doesn't help, open Settings, About, Repair " + ASSISTANT_NAME + " on the PC."}
         try:
             found["free_vram_mb"] = gpu.free_mb()
         except Exception:  # noqa: BLE001
@@ -1469,6 +1476,56 @@ async def connect_device_update(request):
     return JSONResponse({"ok": True, "device": updated})
 
 
+async def connect_pin(request):
+    """Signing in with the call PIN from another device: whether it works and what such a browser may do (this PC only).
+    POST {"remote_sign_in"?: true|false, "grants"?: [...]}; while paused it can only be narrowed. {"unlock": true} lets
+    callers locked out by wrong PINs try again; {"new_pin": true, "confirmed": true} makes a new PIN, which is in this answer
+    only, and unpairs every device (voice_call_server.change_pin)."""
+    if not web.authorized(request):
+        return web.denied()
+    from jarvis_core import app_devices, permissions
+
+    settings = state.load_settings()
+    if request.method == "GET":
+        refused = await web.check(request, "connect.pin", {"adds": False}, quiet=True)
+        if refused:
+            return refused
+    else:
+        data = await web.json_body(request)
+        on, grants, unlock, new = (data.get(name) for name in ("remote_sign_in", "grants", "unlock", "new_pin"))
+        known = isinstance(grants, list) and all(g in permissions.REMOTE_WEB_CHOICES for g in grants)
+        stored = settings.get("remote_web_grants")
+        adds = unlock is not None or on not in (None, False) or (grants is not None and not (
+            known and set(grants) <= set(stored if isinstance(stored, list) else ())))
+        refused = await web.check(request, "connect.pin", {"adds": adds})
+        if refused:
+            return refused
+        if new is not None:
+            if new is not True or data.get("confirmed") is not True:
+                return _error("A new PIN removes every paired phone and signs out every browser. Send confirmed: true to go ahead.")
+            pin = srv.new_pin()
+            await anyio.to_thread.run_sync(srv.change_pin, pin)
+            return JSONResponse({"ok": True, "pin": pin})
+        if unlock is not None:
+            if unlock is not True:
+                return _error("Send unlock: true.")
+            await anyio.to_thread.run_sync(srv._login_guard.reset)
+            on = settings.get("remote_pin_sign_in") is True  # nothing else changes
+        if (on is None and grants is None) or (on is not None and not isinstance(on, bool)) or (grants is not None and not known):
+            return _error("Send remote_sign_in (true or false), or grants from: " + ", ".join(permissions.REMOTE_WEB_CHOICES) + ".")
+        change = {**({} if on is None else {"remote_pin_sign_in": on}),
+                  **({} if grants is None else {"remote_web_grants": [g for g in permissions.REMOTE_WEB_CHOICES if g in grants]})}
+        settings = await anyio.to_thread.run_sync(state.save_settings, change)
+        state.audit("connect_pin", "changed", {"remote_sign_in": settings["remote_pin_sign_in"], "grants": settings["remote_web_grants"]})
+    on = settings.get("remote_pin_sign_in") is True
+    stored = settings.get("remote_web_grants")
+    pinned = any(d["identity"]["state"] == "pinned" for d in app_devices.devices())
+    return JSONResponse({"remote_sign_in": on, "grants": [g for g in permissions.REMOTE_WEB_CHOICES if isinstance(stored, list) and g in stored],
+                         "choices": {g: app_devices.CAPABILITIES[g] for g in permissions.REMOTE_WEB_CHOICES},
+                         "suggest_off": on and pinned, "short_pin": len(str(srv.settings()["call_pin"])) < 8,
+                         "locked": await anyio.to_thread.run_sync(srv._login_guard.locked)})
+
+
 async def connect_lan_status(request):
     """The local-network connection: on/off, port, this PC's home-network addresses, certificate fingerprint."""
     if not web.authorized(request):
@@ -1996,13 +2053,14 @@ ROUTES = [
     Route("/api/v1/models/install", web.needs(A, models_install_status)),
     Route("/api/v1/models/install", models_install, methods=["POST"]),
     Route("/api/v1/models/deep", models_deep_control, methods=["POST"]),
-    Route("/api/v1/memory", web.needs(A, memory_overview)), Route("/api/v1/memory/search", memory_search, methods=["POST"]),
+    Route("/api/v1/memory", web.needs(A, memory_overview)), Route("/api/v1/memory/search", web.needs(A, memory_search), methods=["POST"]),
     Route("/api/v1/memory/forget", memory_forget, methods=["POST"]),
     Route("/api/v1/memory/folders", memory_folders, methods=["POST"]),
     Route("/api/v1/security", web.needs(A, security)),
     Route("/api/v1/connect/devices", web.needs(A, connect_devices)),
     Route("/api/v1/connect/devices/{device_id}", connect_device_update, methods=["POST"]),
     Route("/api/v1/connect/pair/start", connect_pair_start, methods=["POST"]),
+    Route("/api/v1/connect/pin", connect_pin, methods=["GET", "POST"]),
     Route("/api/v1/connect/lan", web.needs(A, connect_lan_status)),
     Route("/api/v1/connect/remote", web.needs(A, connect_remote)),
     Route("/api/v1/connect/remote/setup", web.needs(A, connect_remote_setup), methods=["GET"]),

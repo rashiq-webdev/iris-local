@@ -19,6 +19,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from jarvis_core import version  # noqa: E402  (standard library only)
 
 INCLUDE = [
     "*.py", "voice_call.html", "jarvis_core/*.py", "jarvis_core/agent/*.py", "jarvis_core/desktop_platform/*.py", "jarvis_server/*.py", "jarvis_skills/*/SKILL.md",
@@ -26,13 +28,14 @@ INCLUDE = [
     "skills/*/SKILL.md", "skills/*/README.md", "skills/*/scripts/*.py", "skills/*/*.example.json",
     "help/kb/*.json",  # the offline Help Center knowledge base (jarvis_core/help_kb.py loads it at run time)
     "static/*", "static/**/*", "config/config.example.toml", "config/model_catalog.json", "config/community_catalog.json",  # read at run time by model_catalog.py and community_catalog.py
-    "VERSION", "requirements/*.txt", "requirements/*.json", "requirements.lock",
+    "VERSION", "PRERELEASE", "requirements/*.txt", "requirements/*.json", "requirements.lock",
     "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md", "PRIVACY.md", "SECURITY.md", "README.md",
     # The scripts a user runs after installing
     "scripts/install.ps1", "scripts/iris-settings.ps1", "scripts/iris.ps1", "scripts/jarvis-settings.ps1", "scripts/jarvis.ps1", "scripts/remote-call.ps1",
     "scripts/find-python.ps1",
     "scripts/serve-local-ollama.ps1", "scripts/uninstall.ps1", "scripts/voice.ps1", "scripts/model.ps1",
     "scripts/check_install.py", "scripts/check-signature.ps1",
+    "scripts/iris-cert.ps1", "scripts/install-cert-renew-task.ps1",
 ]
 EXCLUDE = [
     # The owner's private build only: a stored Windows PIN, and signing in at power-on (launch brief).
@@ -90,6 +93,10 @@ def build_stamp(out):
 def stage(out, replace=False):
     """Copy the selected files into `out`. With replace, an earlier payload there (it has the marker file) is
     deleted first; any other non-empty folder is refused."""
+    try:
+        version.for_release()
+    except ValueError as error:
+        raise SystemExit(str(error)) from None
     out = Path(out)
     files = selected(tracked())
     sources = [checked_source(path) for path in files]

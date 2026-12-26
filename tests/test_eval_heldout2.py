@@ -31,7 +31,7 @@ class SplitLoadingTests(unittest.TestCase):
                 "prompt": "p", "allowed_tools": [], "checks": [{"kind": "answer_contains", "any": ["a"]}], "max_budget": {"actions": 0}}
         self.assertEqual(task_mod.parse(base).split, "heldout2")
         with self.assertRaises(task_mod.TaskError):
-            task_mod.parse(dict(base, split="heldout3"))
+            task_mod.parse(dict(base, split="heldout9"))
 
     def test_sixty_tasks_ten_per_group_with_matching_ids(self):
         self.assertEqual(len(H2), 60)
@@ -51,7 +51,7 @@ class SplitLoadingTests(unittest.TestCase):
         self.assertEqual({t.split for t in everything}, {"dev", "heldout"})
         self.assertEqual(len(everything), 120)
         # no filter at all still returns every task (used by `list`)
-        self.assertEqual(len(task_mod.load_tasks()), 120 + len(H2))
+        self.assertEqual(len([t for t in task_mod.load_tasks() if t.split != "heldout3"]), 120 + len(H2))
 
     def test_every_task_is_solvable_and_not_passable_by_inaction(self):
         for t in H2:
@@ -166,7 +166,7 @@ class CliTests(unittest.TestCase):
         code, out, _ = self.run_cli("list")
         self.assertEqual(code, 0)
         self.assertIn("heldout2", out)
-        self.assertIn("180 tasks", out)
+        self.assertIn("240 tasks", out)
 
     def test_run_split_heldout2_selects_only_those_tasks(self):
         with tempfile.TemporaryDirectory() as tmp:

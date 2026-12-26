@@ -379,3 +379,32 @@
 .dev-page .tabs .tab[aria-selected="true"] {
   background: var(--accent-container); color: var(--on-accent-container); border-color: var(--accent);
 }
+
+/* Pair tab as one flow (2026-12-25): a step kicker on each panel, the state said in words, extras behind one line. */
+.dev-lead { margin: 0; color: var(--muted); font-size: 16px; line-height: 24px; }
+.dev-step {
+  display: inline-block; padding: 2px 10px; border-radius: 999px;
+  background: var(--accent-container); color: var(--on-accent-container); font: 500 12px/18px var(--font); letter-spacing: 0;
+}
+.dev-step-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.dev-ready { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.dev-ready-mark {
+  display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--ok-tint); color: var(--ok); font-size: 12px; font-weight: 700;
+}
+.dev-panel .dev-warning, .dev-panel .dev-note {
+  margin-top: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--panel-2);
+}
+.dev-panel .dev-warning { border-color: var(--warn); background: var(--warn-tint); color: var(--text); }
+.dev-panel .dev-warning + .dev-stack { margin-top: 12px; }
+.dev-panel > details { margin-top: 12px; }
+.dev-panel > details > summary { cursor: pointer; }
+.dev-pair-start { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.dev-pair-start .dev-caption { flex: 1 1 18rem; margin: 0; }
+.dev-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 16px; }
+.dev-more { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); }
+.dev-more > summary { padding: 16px 24px; cursor: pointer; border-radius: var(--radius); }
+.dev-more > summary .dev-caption { margin: 2px 0 0 18px; }
+.dev-more > summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.dev-more-title { font: 600 16px/24px var(--font-display); color: var(--text); }
+.dev-more-body { display: grid; gap: 16px; padding: 0 16px 16px; }

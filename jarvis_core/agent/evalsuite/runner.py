@@ -112,11 +112,12 @@ def hardware_info():
 
 
 def run_suite(tasks, adapter, *, command_line="", split="dev", filters=None, base_dir=None, keep=False,
-              progress=None, os_name=None, directory=None, freeze_file=None, freeze_file2=None, sample_interval=0.5, should_stop=None):
+              progress=None, os_name=None, directory=None, freeze_file=None, freeze_file2=None, freeze_file3=None,
+              sample_interval=0.5, should_stop=None):
     """`should_stop()` is asked before every task; a non-empty answer ends the run there and is recorded as the result's
     `aborted` reason (an aborted result is partial: `compare` refuses it)."""
     started = datetime.now(timezone.utc)
-    freeze = freeze2 = None
+    freeze = freeze2 = freeze3 = None
     if any(t.split == "heldout" for t in tasks):
         status, message = task_mod.freeze_status(directory, freeze_file)
         freeze = {"status": status, "message": message}
@@ -127,6 +128,11 @@ def run_suite(tasks, adapter, *, command_line="", split="dev", filters=None, bas
         freeze2 = {"status": status, "message": message}
         if status != "ok":
             print(f"WARNING heldout2 set: {message}", file=sys.stderr)
+    if any(t.split == "heldout3" for t in tasks):
+        status, message = task_mod.freeze_status(directory, freeze_file3, split="heldout3")
+        freeze3 = {"status": status, "message": message}
+        if status != "ok":
+            print(f"WARNING heldout3 set: {message}", file=sys.stderr)
     results, aborted = [], ""
     for index, item in enumerate(tasks, 1):
         aborted = (should_stop() if should_stop else "") or ""
@@ -142,7 +148,7 @@ def run_suite(tasks, adapter, *, command_line="", split="dev", filters=None, bas
         "started": started.isoformat(), "finished": datetime.now(timezone.utc).isoformat(),
         "split": split, "filters": filters or {}, "os": os_name or current_os(),
         "task_set_hash": task_mod.task_set_hash(tasks), "task_ids": [t.id for t in tasks], "freeze": freeze,
-        "freeze_heldout2": freeze2,
+        "freeze_heldout2": freeze2, "freeze_heldout3": freeze3,
         "adapter": adapter.describe(), "aborted": aborted or None, "tasks_not_run": len(tasks) - len(results),
         "measures_intelligence": adapter.name in ("baseline", "upgraded"),
         "git": git_info(), "hardware": hardware_info(),

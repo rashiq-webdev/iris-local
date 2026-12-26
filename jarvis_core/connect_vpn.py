@@ -48,7 +48,7 @@ REFUSED_PREFIXES = (b"x-forwarded-", b"tailscale-", b"x-jarvis-transport", b"x-j
                     b"jarvis_", b"jarvis-transport", b"x-transport")
 # Headers the app and the guard must read the same way: a repeated one could show the guard one value and the app
 # another.
-SINGLE_HEADERS = (b"x-jarvis-device", b"x-jarvis-sig", b"cookie", b"host")
+SINGLE_HEADERS = (b"x-jarvis-device", b"x-jarvis-sig", b"x-jarvis-sig2", b"cookie", b"host")
 _HOST_NAME = re.compile(r"(?=.{1,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+")
 _PRIVATE = tuple(ipaddress.IPv4Network(block) for block in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 
@@ -216,13 +216,20 @@ class VpnGuard:
                 await send({"type": "websocket.close", "code": 4403})
                 return None
             return await _refuse(send, *why)
+        if why and why[2] and kind == "http" and why[5] is not None:  # the signature covers the body: check it first
+            from . import connect_identity
+
+            receive, bad = await connect_identity.signed_body(scope, receive, why[5])
+            if bad:
+                _audit_refusal(bad[1], scope.get("path", ""))
+                return await _refuse(send, *bad)
         # Everything a client could have put under a "jarvis_" key is dropped; only this guard sets them.
         marked = {key: value for key, value in scope.items() if not str(key).startswith("jarvis_")}
         marked["jarvis_transport"] = "vpn"
         if why:
             from . import app_devices
 
-            _, who, signed_device, _, _ = why
+            _, who, signed_device, _, _, _ = why
             if signed_device:
                 marked["jarvis_device_ok"] = True  # a fresh signature by the pinned key: web.device_ok uses this
             app_devices.mark_seen(who, "vpn")
@@ -231,7 +238,7 @@ class VpnGuard:
         return await self.app(marked, receive, send)
 
     async def _websocket(self, scope, receive, send, identity):
-        _, device_id, signed_device, pin, token = identity
+        _, device_id, signed_device, pin, token, _ = identity
         finished = False
         revoked = False
         headers = dict(scope["headers"])
@@ -290,7 +297,8 @@ class VpnGuard:
                     await task
 
     def refusal(self, scope):
-        """A refusal (status, message), None for an open route, or ("ok", device id, signed?, pin, session token)."""
+        """A refusal (status, message), None for an open route, or ("ok", device id, signed?, pin, session token,
+        signed body hash: None when the signature does not cover the body)."""
         client = (scope.get("client") or ("", 0))[0]
         try:
             address = ipaddress.ip_address(str(client).split("%")[0])
@@ -330,11 +338,13 @@ class VpnGuard:
             public_key = item.get("public_key")
             if not public_key:
                 return 401, "This device has no pinned key yet."
-            good, why = connect_identity.verify(public_key, method, connect_identity.path_of(scope),
-                                                headers.get(connect_identity.HEADER.encode(), b"").decode("latin-1"))
+            good, why, body_hash = connect_identity.check_request(item, method, connect_identity.path_of(scope),
+                                                                  connect_identity.text_headers(raw))
+            if good and scope.get("type") == "websocket" and body_hash not in (None, connect_identity.EMPTY_BODY):
+                good, why = False, "bad signature"  # a WebSocket request has no body
             if not good:
                 return 401, why
-            return "ok", item["id"], True, _pin_digest(public_key), ""
+            return "ok", item["id"], True, _pin_digest(public_key), "", body_hash
         token = _session_cookie(headers)  # the window's own request: a session a signed /app/login made here
         if token:
             import voice_call_server as srv
@@ -342,7 +352,7 @@ class VpnGuard:
             entry = srv._sessions.entry(token)
             if (entry and entry.get("exp", 0) > time.time() and entry.get("via") == "vpn" and entry.get("device")
                     and app_devices.exists(entry["device"])):
-                return "ok", entry["device"], False, b"", token
+                return "ok", entry["device"], False, b"", token, None
         return 401, "Signed-in devices only."
 
 

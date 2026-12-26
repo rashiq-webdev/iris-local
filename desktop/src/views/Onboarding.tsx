@@ -1,6 +1,6 @@
 import IrisMark from "../ui/IrisMark";
 import type { JarvisClient } from "../api";
-import { LINUX_INSTALL, type SetupOptions, type SetupState } from "../setup";
+import { LINUX_INSTALL, MACOS_INSTALL, type SetupOptions, type SetupState } from "../setup";
 import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
 import SetupPanel from "./SetupPanel";
@@ -33,6 +33,9 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
 }) {
   const failed = checks.some((check) => !check.ok);
   const linuxSetup = Boolean(setup && setup.platform === "linux" && !setup.installed && !setup.other_setup);
+  const macSetup = Boolean(setup && setup.platform === "macos" && !setup.installed && !setup.other_setup);
+  // Set up by this app's installer but not answering: the installer can put it right (files, sign-in task, start).
+  const canRepair = failed && Boolean(setup && setup.available && setup.installed && onSetup);
   const canSetUp = Boolean(setup && setup.available && !setup.installed && !setup.other_setup && onSetup);
 
   return (
@@ -65,6 +68,18 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
             </p>
             <button className="primary" onClick={onRetry}>I ran it, check again</button>
           </section>
+        ) : macSetup ? (
+          <section aria-label={`Set up ${BRAND.assistant}`}>
+            <h2>Set up {BRAND.assistant} on this Mac</h2>
+            <p>This app is only the window. {BRAND.assistant} itself is set up once, in Terminal. Open the folder you downloaded in
+              Terminal and run:</p>
+            <pre className="setup-log">{MACOS_INSTALL.command}</pre>
+            <p className="muted small">
+              It shows what it will do and asks before it starts. No administrator password is needed. Your data stays on this Mac,
+              in {MACOS_INSTALL.data}. Keys go into your Keychain.
+            </p>
+            <button className="primary" onClick={onRetry}>I ran it, check again</button>
+          </section>
         ) : canSetUp && setup && onSetup ? (
           <SetupPanel setup={setup} onSetup={onSetup} onDone={onRetry} />
         ) : (
@@ -83,6 +98,7 @@ export default function Onboarding({ checks, onRetry, setup, onSetup, chooseMode
                 Try again
               </button>
             )}
+            {canRepair && setup && onSetup && <SetupPanel setup={setup} onSetup={onSetup} onDone={onRetry} />}
           </>
         )}
         {!(wizard && !checking) && <p className="fine">

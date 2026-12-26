@@ -263,6 +263,16 @@ class LiveCallers(unittest.IsolatedAsyncioTestCase):
         self.assertIn("Chrome is open.", events[-1]["reply"])
         self.turn.assert_not_called()  # the answer isn't a new request
 
+    async def test_a_spoken_yes_from_a_phone_that_only_knows_the_pin_is_refused(self):
+        room = self.admit("phone:pixel")
+        pending = self.waiting(room)
+        with patch("jarvis_core.app_devices.by_pin", return_value=True):
+            events = await self.read_all(await live.chat(self.said("yes", room)))
+            self.assertIn("say no but not yes", events[-1]["reply"])
+            self.assertFalse(pending["event"].is_set())  # still waiting
+            await self.read_all(await live.chat(self.said("no", room)))
+        self.assertIs(pending["answer"], False)
+
     async def test_a_spoken_no_declines(self):
         room = self.admit("phone:pixel")
         pending = self.waiting(room)

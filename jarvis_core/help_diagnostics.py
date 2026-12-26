@@ -18,7 +18,7 @@ import re
 from . import help_errors, help_registry
 
 SNAPSHOT_VERSION = 1
-_VERSION = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}$")
+_VERSION = re.compile(r"^\d{1,3}\.\d{1,3}\.\d{1,3}(-beta\.\d{1,3}(\.\d{1,3})?)?$")
 
 ENUMS = {
     "platform": ("windows", "android"),

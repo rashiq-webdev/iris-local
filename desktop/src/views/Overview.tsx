@@ -1,4 +1,5 @@
 import "./Overview.css";
+import Loading from "../ui/Loading";
 import { useEffect, useState } from "react";
 import type { JarvisClient } from "../api";
 import { Icon, openSearch, type Section } from "../nav";
@@ -7,6 +8,7 @@ import { confirmAsk } from "../ui/ask";
 import { BRAND } from "../branding";
 
 const KEYS_NOTE_DISMISSED = "jarvis.keysNoteDismissed";
+const SHOWN_SESSIONS = 3;  // more would stretch the whole row of cards; the rest is one press away
 
 function stepText(step: Step): string {
   for (const key of ["text", "summary", "tool", "event"]) {
@@ -153,7 +155,7 @@ export default function Overview({ client, status, onOpen }: {
           <span className={`ov-chip ov-${state.toLowerCase()}`}>
             <span className="ov-dot" aria-hidden="true" />{state}
           </span>
-          <span className="ov-chip">{status.cloud?.on ? `Cloud: ${status.cloud.label ?? "on"}` : "Local brain"}</span>
+          <span className="ov-chip">{status.cloud?.on ? `Cloud: ${status.cloud.label ?? "on"}` : "Runs on this PC"}</span>
           <span className="ov-chip">{status.mode} mode</span>
           {status.locked && <span className="ov-chip ov-paused">PC locked</span>}
         </div>
@@ -167,10 +169,28 @@ export default function Overview({ client, status, onOpen }: {
           Emergency stop
         </button>
         <p className="ov-context">
-          {status.busy && status.request ? status.request : status.last_reply ? `Last: ${status.last_reply.slice(0, 160)}` : "Nothing running."}
+          {status.busy && status.request ? status.request : status.last_reply ? `Last: ${status.last_reply.slice(0, 160)}` : status.paused ? "Nothing is running." : `${BRAND.assistant} is ready when you are.`}
         </p>
       </div>
 
+      {pending && (
+        <section className="ov-approval" aria-live="assertive">
+          <span className="ov-shield">
+            <Icon path="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zm-4 8 3 3 5-6" />
+          </span>
+          <div className="ov-proposal">
+            <h2>{BRAND.assistant} is asking first</h2>
+            <p className="ov-approval-hint">Nothing happens until you choose.</p>
+            <pre>{pending.summary}</pre>
+          </div>
+          <div className="ov-decisions">
+            <button disabled={busy} onClick={() => void act(() => client.approve(pending.id, false))}>Deny</button>
+            <button className="primary" disabled={busy} onClick={() => void act(() => client.approve(pending.id, true))}>
+              Allow once
+            </button>
+          </div>
+        </section>
+      )}
       <section className="ov-prompt" data-tour="overview-quick" aria-label="Quick actions">
         <h2 className="ov-section-title">Quick actions</h2>
         <div className="ov-actions">
@@ -206,26 +226,9 @@ export default function Overview({ client, status, onOpen }: {
         </div>
       </section>
 
-      {pending && (
-        <section className="ov-approval" aria-live="assertive">
-          <span className="ov-shield">
-            <Icon path="m12 3 8 3v5c0 5-3 8-8 10-5-2-8-5-8-10V6zm-4 8 3 3 5-6" />
-          </span>
-          <div className="ov-proposal">
-            <h2>Approval needed <span className="ov-badge ov-badge-approval">Needs approval</span></h2>
-            <pre>{pending.summary}</pre>
-          </div>
-          <div className="ov-decisions">
-            <button disabled={busy} onClick={() => void act(() => client.approve(pending.id, false))}>Deny</button>
-            <button className="primary" disabled={busy} onClick={() => void act(() => client.approve(pending.id, true))}>
-              Allow once
-            </button>
-          </div>
-        </section>
-      )}
       {error && <p className="ov-error" role="alert">{error}</p>}
 
-      <div className="ov-grid">
+      <div className="ov-grid" data-cards={sessions.length > 0 ? 4 : 3}>
         <section className="ov-card">
           <div className="ov-card-head">
             <h2><Icon path="M12 16H3V5h15v3M8 16v3m-4 0h8m3-8h6v10h-6z" />Your devices</h2>
@@ -233,7 +236,7 @@ export default function Overview({ client, status, onOpen }: {
           </div>
           <div className="ov-body">
             {devices === null ? (
-              <p className="ov-empty">Loading…</p>
+              <Loading lines={2} />
             ) : devices.length === 0 ? (
               <p className="ov-empty">No phone or tablet paired yet. <button className="ov-link" onClick={() => open("devices")}>Pair one</button></p>
             ) : (
@@ -244,26 +247,26 @@ export default function Overview({ client, status, onOpen }: {
           </div>
         </section>
 
-        <section className="ov-card">
+        {/* Coding sessions matter only to people who use them: no empty card for everyone else. */}
+        {sessions.length > 0 && <section className="ov-card">
           <div className="ov-card-head">
             <h2><Icon path="M4 7h16v13H4zm8-4v4m-5 6h1m8 0h1m-8 4h6" />Claude Code</h2>
             {sessions.length > 0 && <span className="ov-count">{sessions.length} open</span>}
           </div>
           <div className="ov-body">
-            {sessions.length === 0 ? (
-              <p className="ov-empty">No sessions open.</p>
-            ) : (
-              <ul className="ov-sessions">
-                {sessions.map((row) => (
+            <ul className="ov-sessions">
+                {sessions.slice(0, SHOWN_SESSIONS).map((row) => (
                   <li key={row.session_id}>
                     <strong>{row.name || row.folder?.split(/[\\/]/).pop() || row.session_id.slice(0, 8)}</strong>
                     <span className="ov-state" data-state={row.state}>{row.state}</span>
                   </li>
                 ))}
-              </ul>
+            </ul>
+            {sessions.length > SHOWN_SESSIONS && (
+              <button className="ov-link ov-more" onClick={() => open("developer")}>Show all {sessions.length}</button>
             )}
           </div>
-        </section>
+        </section>}
 
         <section className="ov-card">
           <div className="ov-card-head">
@@ -271,7 +274,7 @@ export default function Overview({ client, status, onOpen }: {
           </div>
           <div className="ov-body">
             {status.steps.length === 0 ? (
-              <p className="ov-empty">No steps yet.</p>
+              <p className="ov-empty">Nothing yet. What {BRAND.assistant} does for you shows up here.</p>
             ) : (
               <ol className="ov-feed" role="list">
                 {mergeSteps(status.steps.map(stepText)).map((item, index) => (
@@ -291,7 +294,7 @@ export default function Overview({ client, status, onOpen }: {
           </div>
           <div className="ov-body">
             {!system ? (
-              <p className="ov-empty">Measuring…</p>
+              <Loading label="Measuring…" />
             ) : system.error ? (
               <p className="ov-error">{system.error}</p>
             ) : (

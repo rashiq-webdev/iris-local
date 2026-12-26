@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -46,6 +47,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -210,27 +212,30 @@ fun ScreenHeader(title: String, modifier: Modifier = Modifier, subtitle: String?
     }
 }
 
-/** Primary (cyan fill), secondary (card fill) and danger buttons, 8 dp corners, 48 dp tall. */
+/** Primary (cyan fill), secondary (card fill) and danger buttons, 8 dp corners, at least 48 dp tall. A long label (Tamil,
+ *  a large font size) wraps to a second line and the button grows, instead of the text being cut off. */
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                   icon: (@Composable () -> Unit)? = null, compact: Boolean = false) =
-    Button(onClick, modifier.height(48.dp), enabled = enabled, shape = RoundedCornerShape(8.dp),
+    Button(onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = RoundedCornerShape(8.dp),
         contentPadding = if (compact) PaddingValues(horizontal = 8.dp) else ButtonDefaults.ContentPadding,
         colors = ButtonDefaults.buttonColors(containerColor = JColors.Cyan, contentColor = JColors.OnCyan,
             disabledContainerColor = JColors.CardHighest, disabledContentColor = JColors.TextFaint)) {
         if (icon != null) { icon(); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = JType.Label.copy(fontSize = if (compact) 14.sp else 15.sp), maxLines = 1)
+        Text(text, style = JType.Label.copy(fontSize = if (compact) 14.sp else 15.sp, lineHeight = 18.sp), maxLines = 2,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 
 @Composable
 fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
                     danger: Boolean = false, icon: (@Composable () -> Unit)? = null) =
-    OutlinedButton(onClick, modifier.height(48.dp), enabled = enabled, shape = RoundedCornerShape(8.dp),
+    OutlinedButton(onClick, modifier.heightIn(min = 48.dp), enabled = enabled, shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, JColors.Line),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = JColors.CardHigh,
             contentColor = if (danger) JColors.Red else JColors.Text)) {
         if (icon != null) { icon(); Spacer(Modifier.width(8.dp)) }
-        Text(text, style = JType.Label.copy(fontSize = 15.sp))
+        Text(text, style = JType.Label.copy(fontSize = 15.sp, lineHeight = 18.sp), maxLines = 3,
+            overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
     }
 
 /** A square-ish action tile: an icon in a rounded well, a label, and an optional one-line state. */

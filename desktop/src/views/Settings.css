@@ -169,6 +169,7 @@
   height: 16px;
   border-radius: 50%;
   background: var(--muted);
+  transform: none;   /* the shared .toggle centres its knob with a transform; this one is placed by top */
   transition: transform var(--motion), background var(--motion);
 }
 .settings-page .settings-switch input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
@@ -279,3 +280,15 @@
   .settings-page .tabs { flex-direction: row; overflow-x: auto; }
   .settings-page .tabs .tab { width: auto; white-space: nowrap; }
 }
+
+/* A long tab gets a row of its own headings (2026-12-25); a card most people never touch folds to its heading. */
+.settings-jump:not([hidden]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.settings-jump .small-button { border-radius: 999px; }
+.settings-page .card h2 { scroll-margin-top: 16px; }
+.settings-page .card h2:focus { outline: none; }
+.settings-page .card h2:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 4px; }
+.settings-fold > summary { cursor: pointer; }
+.settings-fold > summary h2 { display: inline; margin: 0; }
+.settings-fold > summary > span { display: block; margin: 4px 0 0 18px; }
+.settings-fold > summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 4px; border-radius: 4px; }
+.settings-fold[open] > summary { margin-bottom: 16px; }

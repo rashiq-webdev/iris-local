@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Loading from "../ui/Loading";
 import type { JarvisClient } from "../api";
 import type { DeepBrainStatus, ModelInfo } from "../types";
 import { confirmAsk } from "../ui/ask";
@@ -71,7 +72,7 @@ export default function Models({ client }: { client: JarvisClient }) {
       <BrainProfiles client={client} />
       <section className="card">
         <h2>In memory now</h2>
-        {!models ? <p className="muted">Loading…</p> : models.error ? <p className="error">{models.error}</p> : (
+        {!models ? <Loading /> : models.error ? <p className="error">{models.error}</p> : (
           <>
             {models.free_vram_mb != null && <p className="muted small">{(models.free_vram_mb / 1024).toFixed(1)} GB video memory free</p>}
             {models.loaded.length === 0 ? <p className="muted">No model is loaded. {BRAND.assistant} loads one when it needs it.</p> : (
@@ -118,7 +119,7 @@ export default function Models({ client }: { client: JarvisClient }) {
         <div aria-live="polite">
           {deepAction === "start" ? <p>Starting… (this can take a few minutes)</p> : deep ? (
             <p>{deep.running ? "Running" : deep.configured ? "Stopped" : "Not set up"}</p>
-          ) : deepLoading ? <p className="muted">Loading…</p> : null}
+          ) : deepLoading ? <Loading lines={2} /> : null}
           {deepError && <p className="error">{deepError}</p>}
         </div>
         {deep?.model && <p className="mono">{deep.model}</p>}

@@ -156,7 +156,7 @@ class MirrorService : Service() {
         Jarvis.requireSystemTrust(Jarvis.base)
         val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
         val request = Request.Builder().url(url).header("X-Jarvis-Device", key)
-        Jarvis.vpnSignature(url, "GET", "/app/mirror")?.let { request.header("X-Jarvis-Sig", it) }  // VPN only
+        Jarvis.vpnSignature(url, "GET", "/app/mirror").forEach { (name, value) -> request.header(name, value) }  // VPN only
         val ws = client.newWebSocket(request.build(),
             object : WebSocketListener() {
 

@@ -124,7 +124,7 @@ ANDROID_PHONE = nav("android.open_screen", screen="this_phone")
 _ENGINE = Check("engine_running", "Is the local AI engine running?", "The AI engine answered.",
                 "The AI engine is not answering. The program that runs the AI on this PC is stopped or still starting.",
                 lambda v: _is(v.text("engine_health"), ("down", "starting"), ("ok",)),
-                (say("If the PC just started, wait about a minute."), OVERVIEW, say("Restart the app if it stays down.")))
+                (say("If the PC just started, wait about a minute."), OVERVIEW, say("If it stays down, restart the PC, then use Repair in Settings, About.")))
 _SETUP = Check("setup_complete", "Was setup finished on this PC?", "Setup is complete.",
                "Setup is not finished, so some parts are missing.",
                lambda v: _is({True: "yes", False: "no", None: None}[v.flag("setup_ready")], ("no",), ("yes",)),

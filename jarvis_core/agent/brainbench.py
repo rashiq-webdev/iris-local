@@ -191,9 +191,28 @@ class SystemMonitor:
 
             total = 0
             for process in psutil.process_iter(["name", "memory_info"]):
-                if (process.info["name"] or "").lower().startswith("ollama") and process.info["memory_info"]:
+                # The model itself runs in llama-server.exe, a child of ollama.exe.
+                if (process.info["name"] or "").lower().startswith(("ollama", "llama-server")) and process.info["memory_info"]:
                     total += process.info["memory_info"].rss
             return total / 2**20
+        except Exception:  # noqa: BLE001
+            return None
+
+    def programs_mb(self):
+        """{program: {"ram", "reserved", "n"}} in MiB, all processes of one name together; reserved = private bytes on Windows.
+        Names only: no command line, path or user."""
+        try:
+            import psutil
+
+            found = {}
+            for process in psutil.process_iter(["name", "memory_info"]):
+                info = process.info["memory_info"]
+                if info:
+                    entry = found.setdefault((process.info["name"] or "?").lower(), {"ram": 0.0, "reserved": 0.0, "n": 0})
+                    entry["ram"] += info.rss / 2**20
+                    entry["reserved"] += getattr(info, "private", info.vms) / 2**20
+                    entry["n"] += 1
+            return found
         except Exception:  # noqa: BLE001
             return None
 
@@ -207,6 +226,8 @@ class Watch:
         self.peak_gpu_used_mb = None
         self.peak_ollama_ram_mb = None
         self.min_free_ram_mb = None
+        self._programs_at_start = self._programs_at_low = None  # who held the memory when the least was free
+        self._low_seen = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._loop, daemon=True)
 
@@ -218,9 +239,37 @@ class Watch:
             self.peak_ollama_ram_mb = ram if self.peak_ollama_ram_mb is None else max(self.peak_ollama_ram_mb, ram)
         if free is not None:
             self.min_free_ram_mb = free if self.min_free_ram_mb is None else min(self.min_free_ram_mb, free)
+            self._note_programs(free)
             if free < self.abort_free_mb and not self.abort.is_set():
                 self.abort.set()
                 self.on_abort()
+
+    def _note_programs(self, free):
+        # Listing every process takes about 0.1 s: only at the start, and when free memory is 256 MiB under the last list or
+        # crosses the abort rail.
+        read = getattr(self.monitor, "programs_mb", None)
+        crossed = free < self.abort_free_mb and not self.abort.is_set()
+        if read is None or not (self._low_seen is None or crossed or free < self._low_seen - 256):
+            return
+        programs = read()
+        if programs is None:
+            return
+        if self._programs_at_start is None:
+            self._programs_at_start = programs
+        self._programs_at_low, self._low_seen = programs, free
+
+    def memory_growth(self, top=8):
+        """What grew most between the start and the lowest free memory: [{"program", "n", "ram_mb", "grew_mb", "reserved_mb",
+        "reserved_grew_mb"}], biggest first."""
+        if not self._programs_at_low:
+            return []
+        none = {"ram": 0.0, "reserved": 0.0, "n": 0}
+        rows = []
+        for name, now in self._programs_at_low.items():
+            was = self._programs_at_start.get(name, none)
+            rows.append({"program": name, "n": now["n"], "ram_mb": round(now["ram"]), "grew_mb": round(now["ram"] - was["ram"]),
+                         "reserved_mb": round(now["reserved"]), "reserved_grew_mb": round(now["reserved"] - was["reserved"])})
+        return sorted(rows, key=lambda row: -max(row["grew_mb"], row["reserved_grew_mb"]))[:top]
 
     def _loop(self):
         while not self._stop.is_set():

@@ -8,7 +8,8 @@ private storage and sends it as X-Jarvis-Device. Keys last 180 days and can all 
 Jarvis Connect (C1, 2026-11-27): each paired device also has a type, what it reports about itself (OS, model, battery),
 the owner's settings for it (name, trusted, preferred) and its own permission grants (CAPABILITIES). A device can do
 only what it was granted; permissions.authorize and web.capability_refused check it. Devices paired before Connect
-keep exactly what the phone app could do (DEFAULT_GRANTS); new Connect abilities start off.
+keep exactly what the phone app could do (LEGACY_GRANTS). A new pairing can only talk to the assistant (DEFAULT_GRANTS)
+until the owner switches more on in My devices.
 
 C2: a device paired with a pairing code (connect_pairing) has its public key pinned ("public_key"); one paired the
 old way can offer a key (offer_key), which the owner accepts at the PC. Presence (online, over which connection) is
@@ -84,8 +85,9 @@ CAPABILITIES = {
     "continuity": "Send links, text and files; ring the phone; media controls",
     "models": "Download, delete and switch AI models on the PC",       # AI Hub on the phone; off by default
 }
-# What the phone app could do before Connect: devices paired earlier (no "grants" yet) and new pairings get this.
-DEFAULT_GRANTS = ("assistant", "screen.view", "screen.input", "agents", "pc.power")
+DEFAULT_GRANTS = ("assistant",)  # what a new pairing starts with
+# What the phone app could do before Connect: only for devices paired back then, whose entry has no "grants" at all.
+LEGACY_GRANTS = ("assistant", "screen.view", "screen.input", "agents", "pc.power")
 TYPES = ("phone", "tablet", "pc")
 ONLINE_SECONDS = 90  # a device that made a request this recently is shown as online
 _presence = {}  # device id -> {"at": unix time, "transport": "tailscale" | "lan" | "local"}
@@ -101,8 +103,10 @@ def max_devices():
 
 
 def grants_of(item):
-    grants = item.get("grants")
-    return [g for g in grants if g in CAPABILITIES] if isinstance(grants, list) else list(DEFAULT_GRANTS)
+    if "grants" not in item:
+        return list(LEGACY_GRANTS)
+    grants = item["grants"]  # anything but a list is a damaged entry: nothing is allowed
+    return [g for g in grants if isinstance(g, str) and g in CAPABILITIES] if isinstance(grants, list) else []
 
 
 def _id(device):
@@ -114,11 +118,12 @@ def _active(now=None):
     return [d for d in _load() if datetime.fromisoformat(d["expires"]) > now]
 
 
-def register(name, kind=None, public_key=None):
+def register(name, kind=None, public_key=None, grants=None, by_pin=False):
     """A new device key (shown to the app once). ValueError when the device limit is reached.
 
     Called with a kind and a pinned public key by pairing (connect_pairing.redeem), which gets (key, id) back;
-    the old PIN sign-in (/app/register) calls it with only a name and gets the key."""
+    the old PIN sign-in (/app/register) calls it with a name and gets the key. `grants`: exactly these instead of the
+    default ones. `by_pin`: only the PIN, typed on another device, stands behind it (see by_pin)."""
     if kind is not None and kind not in TYPES:
         raise ValueError(f"type must be one of {', '.join(TYPES)}")
     token = secrets.token_urlsafe(32)
@@ -132,9 +137,13 @@ def register(name, kind=None, public_key=None):
         item = {"id": device_id, "hash": _hash(token), "name": str(name or "Android")[:60],
                 "created": now.isoformat(timespec="seconds"),
                 "expires": (now + timedelta(days=KEY_DAYS)).isoformat(timespec="seconds"), "last_seen": "",
-                "type": kind or "phone", "grants": list(DEFAULT_GRANTS), "trusted": False, "preferred": False}
+                "type": kind or "phone", "grants": [g for g in (DEFAULT_GRANTS if grants is None else grants) if g in CAPABILITIES],
+                "trusted": False, "preferred": False}
         if public_key:
             item["public_key"] = public_key
+            item["sig"] = 2  # paired since requests are signed with their body: the older signature is never accepted
+        if by_pin:
+            item["by_pin"] = True
         devices.append(item)
         state.atomic_write(FILE, json.dumps(devices, indent=1))
     state.audit("app_device", "registered", {"name": str(name or "Android")[:60], "pinned_key": bool(public_key)})
@@ -204,6 +213,16 @@ def presence(device_id):
     return {"online": online, "transport": seen["transport"] if online else ""}
 
 
+def signs_v2(device_id):
+    """This device has sent a signature that covers the body: from now on the older form is refused for it."""
+    with _lock:
+        items = _load()
+        target = next((d for d in items if _id(d) == device_id), None)
+        if target is not None and target.get("sig") != 2:
+            target["sig"] = 2
+            state.atomic_write(FILE, json.dumps(items, indent=1))
+
+
 def identity(item):
     """The pinned key's state for the owner: pinned (with fingerprint), offered (waiting for the owner), or none."""
     from . import connect_identity
@@ -248,7 +267,7 @@ def _public(item):
     """A device as shown to the owner (never the key hash or the keys themselves)."""
     return {"id": _id(item), "name": item["name"], "created": item["created"], "expires": item["expires"],
             "last_seen": item.get("last_seen", ""), "type": item.get("type", "phone"),
-            "trusted": bool(item.get("trusted")), "preferred": bool(item.get("preferred")),
+            "trusted": bool(item.get("trusted")), "by_pin": bool(item.get("by_pin")), "preferred": bool(item.get("preferred")),
             "grants": grants_of(item), "status": item.get("status") or {}, "identity": identity(item),
             **presence(_id(item))}
 
@@ -267,6 +286,13 @@ def allowed(device_id, capability):
         raise ValueError(f"unknown capability {capability!r}")
     item = next((d for d in _active() if _id(d) == device_id), None)
     return item is not None and capability in grants_of(item)
+
+
+def by_pin(device_id):
+    """Whether this device got its key with only the PIN and the owner has not vouched for it at the PC yet (Trusted on, or its
+    security key accepted). It may not say yes to a waiting action. Devices from before this mark have none."""
+    item = next((d for d in _active() if _id(d) == device_id), None)
+    return item is not None and bool(item.get("by_pin"))
 
 
 def mic_grant(device_id):
@@ -303,6 +329,8 @@ def update(device_id, *, name=None, trusted=None, preferred=None, grants=None, k
             target["name"] = str(name).strip()[:60]
         if trusted is not None:
             target["trusted"] = bool(trusted)
+            if trusted is True:
+                target.pop("by_pin", None)
         if kind is not None:
             target["type"] = kind
         if grants is not None:
@@ -321,7 +349,9 @@ def update(device_id, *, name=None, trusted=None, preferred=None, grants=None, k
                 raise ValueError("This device hasn't offered a key.")
             if accept_key is True:
                 target["public_key"] = target["offered_key"]
+                target["sig"] = 2  # a newly pinned key, as in register: the older signature is never accepted
                 target.pop("declined_key", None)
+                target.pop("by_pin", None)  # the owner compared the key's code at the PC
                 key_change = "accepted"
             else:
                 target["declined_key"] = target["offered_key"]

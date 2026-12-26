@@ -75,7 +75,11 @@ class AppShellActivity : ComponentActivity() {
         Ask(Icons.Outlined.ChatBubbleOutline),
         AI(Icons.Outlined.Psychology),
         Devices(Icons.Outlined.Devices),
-        Settings(Icons.Outlined.Tune),
+        Settings(Icons.Outlined.Tune);
+
+        /** What the bar shows. The models tab is "AI Hub", the name its button on Ask and the desktop app use; next to "Ask",
+         *  a bare "AI" did not say which of the two to open. The enum names stay: intents and Help match on them. */
+        val label: String get() = if (this == AI) "AI Hub" else name
     }
 
     /** The shell tab name used by Help and the Companion's intents (home, ai, devices, activity, settings). */
@@ -114,10 +118,7 @@ class AppShellActivity : ComponentActivity() {
         android.widget.Toast.makeText(this, "Checking the connection to your PC…", android.widget.Toast.LENGTH_SHORT).show()
         handler.postDelayed({
             route = readRoute()
-            val r = route
-            val msg = if (r == null) "Could not check the connection."
-                else if (r.ok) "Connected: ${r.label}." else "Still can't reach your PC. ${r.detail}"
-            android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, retryResult(home, route), android.widget.Toast.LENGTH_LONG).show()
         }, 4_000)
         handler.postDelayed({ route = readRoute() }, 12_000)
     }
@@ -231,7 +232,7 @@ class AppShellActivity : ComponentActivity() {
                             selected = tab == item,
                             onClick = { tab = item; activityOpen = false },
                             icon = { Icon(item.icon, contentDescription = null) },
-                            label = { Text(item.name, style = JType.Label) },
+                            label = { Text(item.label, style = JType.Label) },
                             colors = androidx.compose.material3.NavigationRailItemDefaults.colors(
                                 selectedIconColor = JColors.Cyan, selectedTextColor = JColors.Cyan, indicatorColor = JColors.CyanTint,
                                 unselectedIconColor = JColors.TextFaint, unselectedTextColor = JColors.TextFaint,
@@ -259,7 +260,7 @@ class AppShellActivity : ComponentActivity() {
                                     selected = tab == item,
                                     onClick = { tab = item; activityOpen = false },
                                     icon = { Icon(item.icon, contentDescription = null) },
-                                    label = { Text(item.name, style = JType.Label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip) },
+                                    label = { Text(item.label, style = JType.Label, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Clip) },
                                     alwaysShowLabel = true,
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = JColors.Cyan, selectedTextColor = JColors.Cyan,
@@ -287,7 +288,7 @@ class AppShellActivity : ComponentActivity() {
                                 onPcScreen = { pcLiveOpen = true },
                                 onSetPaused = { post("/api/v1/control", JSONObject().put("action", if (it) "pause" else "resume")) },
                                 onStopAll = ::stopIris,
-                                onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) },
+                                onApprove = { id, allow -> post("/api/v1/approve", JSONObject().put("id", id).put("allow", allow), failure = APPROVAL_NOT_SENT) },
                                 onRefresh = ::refreshStatus,
                                 modifier = modifier,
                                 route = route,
@@ -571,7 +572,7 @@ class AppShellActivity : ComponentActivity() {
         val json = reply.json()
         home = when {
             reply == null -> HomeState.Failed.UNREACHABLE
-            reply.status !in 200..299 -> HomeState.Failed.REJECTED
+            reply.status !in 200..299 -> homeFailure(reply.status)
             else -> json?.let(::parseHomeStatus) ?: HomeState.Failed.INVALID_STATUS
         }
         status = json?.takeUnless { it.has("error") }
@@ -663,9 +664,9 @@ class AppShellActivity : ComponentActivity() {
         }
     }
 
-    private fun post(path: String, body: JSONObject) {
+    private fun post(path: String, body: JSONObject, failure: String = "Your PC didn't make that change. Check it is connected, then try again.") {
         request(path, body) { reply ->
-            if (reply == null || reply.status !in 200..299 || reply.json()?.has("error") == true) toast("The PC couldn't apply the change")
+            if (reply == null || reply.status !in 200..299 || reply.json()?.has("error") == true) Toast.makeText(this, failure, Toast.LENGTH_LONG).show()
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
         }
     }
@@ -885,14 +886,14 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun fetchUpdate(): AndroidUpdates.Result {
-        val connection = AndroidUpdates.openLatest("Jarvis-Android")
+        val connection = AndroidUpdates.openLatest("Jarvis-Android", BuildConfig.VERSION_NAME)
         try {
             val status = connection.responseCode
-            val release = if (status == HttpURLConnection.HTTP_OK) {
+            val releases = if (status == HttpURLConnection.HTTP_OK) {
                 val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                JSONObject(body).toUpdateMetadata()
+                updateReleases(body)
             } else null
-            return AndroidUpdates.evaluate(BuildConfig.VERSION_NAME, status, release)
+            return AndroidUpdates.evaluate(BuildConfig.VERSION_NAME, status, releases)
         } finally {
             connection.disconnect()
         }

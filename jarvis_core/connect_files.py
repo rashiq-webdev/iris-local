@@ -13,6 +13,14 @@ share and checked on every access:
   complete: a secret saved in an ordinary folder is reachable like any other file there.
 - a share can't be one of those folders or inside one.
 
+On Linux the fence is the other way round, because no list of system folders would be complete: only folders inside the owner's
+home folder can be shared (linux_system.check_linux_share_root: not the home folder itself, no links, nothing outside), and on
+every access never dot-files or snap's app data, and only ordinary files and folders (a pipe or device would hang the reader).
+Deleting is not available there yet.
+
+On macOS sharing is off: the Linux rules would let ~/Library through (Keychains, browser profiles, Messages), whose name has no
+dot, and the disk there does not tell "library" from "Library".
+
 Uploads arrive in chunks (resumable by offset), are staged next to their destination (finishing is a rename on the
 same drive), are checked against the declared size and SHA-256, and never create program files. Deleting moves to
 the Recycle Bin, only on fixed drives. Transfers are client-driven HTTP (resumable by offset/Range), not task-engine
@@ -33,6 +41,7 @@ import time
 
 from . import state, tools_files
 from .branding import ASSISTANT_NAME
+from .winapi import system_name
 
 SETTING = "connect_shared_folders"
 UPLOADS = state.ROOT / "connect" / "uploads"
@@ -64,6 +73,11 @@ def _cloud_tag(tag):
     return (tag & 0xFFFF0FFF) == 0x9000001A  # OneDrive / cloud files placeholders (IO_REPARSE_TAG_CLOUD_*)
 
 
+def _refuse_on_macos():
+    if sys.platform == "darwin":
+        raise PermissionError("Sharing files with a phone is not available on macOS yet.")
+
+
 def is_link(path):
     """A junction, symbolic link or other redirecting reparse point (cloud placeholders are not)."""
     try:
@@ -89,6 +103,8 @@ def _guarded():
 
 
 def _system():
+    if sys.platform != "win32":
+        return []            # everything outside the open places is refused: _linux_private
     windir = Path(os.environ.get("WINDIR", r"C:\Windows"))
     found = [windir]
     for name in ("ProgramFiles", "ProgramFiles(x86)", "ProgramData"):
@@ -127,10 +143,22 @@ def _fence():
     return [*_guarded(), *_system(), *_private_places()]
 
 
+def _linux_private(path):
+    """Outside the owner's home folder, or one of its places that hold secrets without a leading dot."""
+    home = canon(Path.home())
+    if len(home.parts) < 2 or not _inside(path, home):
+        return True
+    return any(_inside(path, home / name) for name in ("snap", "keys", "Trash"))    # snap: browser profiles, tokens
+
+
 def _private(path, fence=None):
     """Is this path private on the PC (never reachable from a device)? `path` is spelled out (canon) first, so short
     names (USER~1, APPDAT~1), case or a trailing dot can't get round it."""
+    if sys.platform == "darwin":
+        return True      # nothing is reachable until this fence knows macOS (module docstring)
     path = canon(path)
+    if sys.platform != "win32" and _linux_private(path):
+        return True
     if any(_inside(path, place) for place in (fence if fence is not None else _fence())):
         return True
     return any(part.startswith((".", "$")) or part.casefold() in PRIVATE_NAMES
@@ -147,10 +175,7 @@ def _inside(path, folder):
 
 def check_share_root(path):
     """The absolute folder the owner wants to share, or ValueError/PermissionError with the reason."""
-    if sys.platform != "win32":
-        # The lists of private and system folders below describe Windows. Until Linux has its own (home dotfiles, keys,
-        # /etc, /proc ...), sharing PC files with a phone stays off rather than running with a list that does not fit.
-        raise PermissionError("Sharing PC files with a phone is not available on Linux yet.")
+    _refuse_on_macos()
     raw = str(path or "").strip().strip('"')
     if raw.startswith("known:"):  # Windows' own Downloads, Pictures, Documents, Desktop (wherever OneDrive keeps them)
         name = raw[6:]
@@ -159,6 +184,13 @@ def check_share_root(path):
         raw = str(tools_files.known_folder(name))
     if not raw or raw.startswith(("\\\\", "//")):
         raise ValueError("Choose a folder on this PC (not a network path).")
+    if sys.platform != "win32":
+        from . import linux_system
+
+        folder = linux_system.check_linux_share_root(raw, canon(Path.home()), protected=[str(p) for p in _guarded()])
+        if _private(folder):
+            raise PermissionError("That folder is private on this PC (app data or keys), so it can't be shared.")
+        return folder
     folder = Path(os.path.abspath(raw))
     if not folder.is_dir():
         raise ValueError("That folder doesn't exist.")
@@ -178,8 +210,6 @@ def check_share_root(path):
 
 
 def shares():
-    if sys.platform != "win32":
-        return []  # the private-folder fence describes Windows: a share record on Linux is never served (fail closed)
     items = state.load_settings().get(SETTING) or []
     return [s for s in items if isinstance(s, dict) and s.get("id") and s.get("path")]
 
@@ -261,8 +291,21 @@ def _clean_rel(rel):
     return parts
 
 
+def open_shared(path):
+    """A shared file opened for reading. On Linux the last step cannot be a link put there after the check, a pipe cannot hang the
+    reader, and what was opened must be an ordinary file."""
+    if sys.platform == "win32":
+        return open(path, "rb")  # noqa: SIM115
+    descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+        os.close(descriptor)
+        raise PermissionError("Only ordinary files can be used.")
+    return os.fdopen(descriptor, "rb")
+
+
 def resolve(share_id, rel="", must_exist=True):
     """(share, absolute path) for a path inside a shared folder, after every check (module docstring)."""
+    _refuse_on_macos()
     entry = share(share_id)
     root = canon(entry["path"])
     if not root.is_dir():
@@ -284,6 +327,10 @@ def resolve(share_id, rel="", must_exist=True):
         raise PermissionError("That's private on this PC (app data, keys or system files).")
     if must_exist and not resolved.exists():
         raise FileNotFoundError("Not found.")
+    if resolved.exists() and not (resolved.is_file() or resolved.is_dir()):
+        raise PermissionError("Only ordinary files and folders can be used.")     # a pipe, socket or device
+    if sys.platform != "win32" and resolved.exists() and os.stat(resolved).st_dev != os.stat(root).st_dev:
+        raise PermissionError("Another drive or network folder inside the shared folder can't be used.")
     return entry, resolved
 
 
@@ -378,13 +425,13 @@ def preview(share_id, rel):
 
         from PIL import Image
 
-        with Image.open(path) as image:
+        with open_shared(path) as handle, Image.open(handle) as image:
             image.thumbnail((480, 480))
             out = BytesIO()
             image.convert("RGB").save(out, "JPEG", quality=80)
         return {"kind": "image", "jpeg": out.getvalue()}
     if suffix in tools_files.TEXT_EXTENSIONS or suffix in {".log", ".md", ".csv", ".txt"}:
-        with open(path, "rb") as handle:
+        with open_shared(path) as handle:
             data = handle.read(PREVIEW_TEXT)
         return {"kind": "text", "text": data.decode("utf-8", errors="replace"), "truncated": path.stat().st_size > PREVIEW_TEXT}
     return {"kind": "none"}
@@ -396,7 +443,7 @@ def sha256(path):
     if key in _hash_cache:
         return _hash_cache[key]
     digest = hashlib.sha256()
-    with open(path, "rb") as handle:
+    with open_shared(path) as handle:
         for block in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(block)
     value = digest.hexdigest()
@@ -473,6 +520,16 @@ def clean_stale(now=None):
             continue
 
 
+def _drive(folder):
+    """Which drive a folder is on: only there is finishing an upload a plain rename."""
+    if sys.platform != "win32":
+        folder = Path(folder)
+        while not folder.exists() and folder != folder.parent:
+            folder = folder.parent
+        return str(os.stat(folder).st_dev)
+    return os.path.splitdrive(str(folder))[0].casefold()
+
+
 def start_upload(share_id, rel_dir, name, size, digest, device):
     """A new upload into a writable share. Returns {"id", "offset": 0}."""
     clean_stale()
@@ -492,7 +549,7 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
         raise ValueError("The SHA-256 must be 64 hexadecimal characters.")
     UPLOADS.mkdir(parents=True, exist_ok=True)
     mine = 0
-    drive = os.path.splitdrive(str(canon(folder)))[0].casefold()
+    drive = _drive(canon(folder))
     promised = 0  # bytes the unfinished uploads (any device) still have to write on this drive (phase 6 review #8)
     wanted = {"share": share_id, "dir": "/".join(_clean_rel(rel_dir)), "name": name, "size": size,
               "sha256": (digest or "").lower()}
@@ -503,7 +560,7 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
             continue
         try:
             part_path = Path(meta["part"])
-            if os.path.splitdrive(str(part_path))[0].casefold() == drive:
+            if _drive(part_path) == drive:
                 done = part_path.stat().st_size if part_path.exists() else 0
                 promised += max(0, int(meta.get("size", 0)) - done)
         except (KeyError, TypeError, ValueError, OSError):
@@ -522,7 +579,7 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
     upload_id = secrets.token_hex(12)
     # Staged where finishing is a rename on the same drive, and outside OneDrive when possible (a growing file in a
     # synced folder would upload again and again): Jarvis's own folder if it is on that drive, else beside the target.
-    same_drive = os.path.splitdrive(str(canon(folder)))[0].casefold() == os.path.splitdrive(str(canon(UPLOADS)))[0].casefold()
+    same_drive = _drive(canon(folder)) == _drive(canon(UPLOADS))
     part = (UPLOADS / f"{upload_id}.part") if same_drive else folder / f".jarvis-upload-{upload_id}.part"
     part.write_bytes(b"")
     if not same_drive:
@@ -656,7 +713,7 @@ def _recycle(path):
 def delete(share_id, rel):
     """Move a file or folder to the Recycle Bin (fixed drives only, so it can be restored)."""
     if sys.platform != "win32":
-        raise PermissionError("Deleting shared files is not available on Linux yet.")
+        raise PermissionError(f"Deleting shared files is not available on {system_name()} yet.")
     entry, path = _writable(share_id, rel)
     if not _clean_rel(rel):
         raise PermissionError("The shared folder itself can't be deleted.")

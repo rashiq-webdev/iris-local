@@ -132,6 +132,7 @@ class Broker:
         self.request_text = ""  # the user's own words for this request (destinations they gave are allowed)
         self.tainted = set()  # untrusted tools whose output this request has read (v2 2.10, see taint.py)
         self.seen_urls = set()  # links exactly as they appeared in that output
+        self.outside = ""  # the outside text itself (bounded): was this action asked for by the owner or by that text?
 
     def _resolve_act(self):
         """(mode, note) in force now. Drive's one-time consent is read live, so a revoke reaches a running request."""
@@ -150,6 +151,10 @@ class Broker:
         tool = self.tools.get(name)
         if tool is None:
             return False, "unknown tool"
+        from . import macos_support
+
+        if refused := macos_support.refusal(name):
+            return False, refused
         if state.paused():
             return False, f"{ASSISTANT_NAME} is paused by emergency stop"
         if state.turn_cancelled():
@@ -174,9 +179,13 @@ class Broker:
         refusal = act_modes.policy(self.act_mode, name, args, risk)
         if refusal:
             return False, refusal
-        from . import taint
+        from . import action_gate, taint
 
         why = taint.needs_approval(name, args, self.request_text, self.tainted, self.seen_urls)
+        if not why and risk != "read" and self.outside:  # an action the owner's own words did not ask for
+            unasked, reason = action_gate.check(name, {**args, **(assessment.acts_on or {})}, self.request_text, self.outside)
+            if unasked:
+                why = f"after reading outside content, {ASSISTANT_NAME} wants to do something you did not ask for: {reason}"
         if why:  # data could leave the PC because of something Jarvis read: ask, whatever the tool's tier
             must_ask = True
             if risk in ("read", "routine"):
@@ -185,7 +194,7 @@ class Broker:
             state.audit("untrusted_gate", "ask", {"tool": name, "sources": sorted(self.tainted)})
             if self.channel == "unattended":
                 return False, _UnattendedTaintDenial(
-                    f"blocked: {why} (untrusted content can't send data out unattended)")
+                    f"blocked: {why} (outside content can't cause actions unattended)")
         if self.always_confirm:  # whatever the tier; a standing grant does not stand in for this call-by-call tap
             must_ask = True
             if risk in ("read", "routine"):
@@ -267,8 +276,10 @@ class Broker:
     def note_result(self, name, content, ok=True):
         """A tool finished: remember if it brought untrusted content into this request. A failed call's message was
         written by Jarvis (rate limit, not found), not by an outside source, so it doesn't count."""
-        from . import taint
+        from . import action_gate, taint
 
+        if content and action_gate.is_source(name):      # also a failing command's output: a script can print anything
+            self.outside = action_gate.remember(self.outside, action_gate.LISTED if name in action_gate.LISTINGS else content)
         if taint.is_untrusted(name) and content and ok:
             self.tainted.add(name)
             self.seen_urls |= taint.urls_in(content)

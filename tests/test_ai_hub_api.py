@@ -6,6 +6,7 @@ from unittest import mock
 
 import httpx
 
+import ollama_runtime
 from jarvis_core import (
     gpu, hardware, model_catalog, model_choice, model_downloads, model_measure, state,
 )
@@ -59,6 +60,7 @@ class HubTests(SignedIn):
                 "start", "cancel", "retry", "delete", "status", "history", "storage",
             )},
         ))
+        self.engine = self.enterContext(mock.patch.object(ollama_runtime, "ensure_running"))  # never start the real one
         self.download_functions["status"].return_value = {"state": "idle"}
         self.download_functions["history"].return_value = [{"model": self.tag}]
         self.download_functions["storage"].return_value = {"free_gb": 50}
@@ -135,6 +137,39 @@ class HubTests(SignedIn):
         self.assertEqual(self.post(DOWNLOADS, action="retry", confirmed=True).status_code, 200)
         retry.assert_called_once_with()
 
+    def test_a_new_pc_can_download_its_first_model(self):
+        """Nothing else starts Iris's own Ollama on a fresh install or after a PC restart (found 2026-12-24: the wizard's
+        first download answered "Couldn't reach the local Ollama server")."""
+        order = []
+        self.engine.side_effect = lambda: order.append("engine")
+        for action in ("start", "retry"):
+            self.download_functions[action].side_effect = lambda *a, **k: order.append("download")
+            self.assertEqual(self.post(DOWNLOADS, action=action, model=self.tag, confirmed=True).status_code, 200)
+        self.assertEqual(order, ["engine", "download"] * 2)
+
+    def test_a_missing_or_broken_engine_is_said_plainly(self):
+        self.engine.side_effect = RuntimeError("Ollama executable is missing")
+        for present, words in ((False, "isn't on this PC yet"), (True, "didn't start. Restart the PC")):
+            with self.subTest(present=present), mock.patch.object(ollama_runtime, "installed", return_value=present):
+                response = self.post(DOWNLOADS, action="start", model=self.tag, confirmed=True)
+                self.assertEqual(response.status_code, 409)
+                self.assertIn(words, response.json()["error"])
+        self.download_functions["start"].assert_not_called()
+
+    def test_the_hub_starts_the_engine_after_a_restart(self):
+        stopped = {**self.hw, "engines": {"ollama": {"running": False}}, "models": [], "loaded": None}
+        with mock.patch.object(ollama_runtime, "installed", return_value=True):
+            self.inventory.side_effect = [stopped, self.hw]
+            view = self.desk.get(HUB, headers=self.auth).json()
+        self.engine.assert_called_once_with()
+        self.assertTrue(next(row for row in view["models"] if row["id"] == self.entry["id"])["installed"])
+        self.assertTrue(view["hardware"]["engines"]["ollama"]["installed"])
+        with mock.patch.object(ollama_runtime, "installed", return_value=False):
+            self.inventory.side_effect = [stopped]
+            view = self.desk.get(HUB, headers=self.auth).json()
+        self.assertFalse(view["hardware"]["engines"]["ollama"]["installed"])
+        self.engine.assert_called_once_with()
+
     def test_cancel_even_while_paused(self):
         for paused in (False, True):
             with self.subTest(paused=paused):
@@ -156,7 +191,7 @@ class HubTests(SignedIn):
             (RuntimeError("busy"), 409, "busy"),
             (ValueError("unknown model"), 400, "unknown model"),
             (PermissionError("protected"), 400, "protected"),
-            (httpx.ConnectError("offline"), 502, "Couldn't reach the local Ollama server."),
+            (httpx.ConnectError("offline"), 409, "The local AI engine didn't start. Restart the PC, then try again."),
         ):
             with self.subTest(error=error):
                 self.download_functions["start"].side_effect = error

@@ -53,6 +53,9 @@ def markdown(result):
     freeze2 = result.get("freeze_heldout2")
     if freeze2:
         lines.append(f"- heldout2 freeze: **{freeze2['status']}** - {freeze2['message']}")
+    freeze3 = result.get("freeze_heldout3")
+    if freeze3:
+        lines.append(f"- heldout3 freeze: **{freeze3['status']}** - {freeze3['message']}")
     res = result["resources"]
     lines += [f"- peak system RAM: {res['peak_system_ram_gb'] if res['peak_system_ram_gb'] is not None else 'unavailable'} GB; "
               f"peak harness process RSS: {res['peak_process_rss_gb'] if res['peak_process_rss_gb'] is not None else 'unavailable'} GB; "
@@ -66,6 +69,10 @@ def markdown(result):
                   f"{rails['start'].get('other_gpu_mb')} MiB; lowest free RAM during the run {rails.get('min_free_ram_mb')} MiB "
                   f"(abort rail {rails.get('abort_rail_mb')}); peak GPU used {rails.get('peak_gpu_used_mb')} MiB; "
                   f"model unloaded afterwards: {rails.get('unloaded_after')}"]
+        grew = [row for row in rails.get("memory_growth") or [] if max(row["grew_mb"], row["reserved_grew_mb"]) >= 100]
+        if grew:
+            lines += ["- what grew between the start and the lowest free RAM (in RAM / reserved, MiB): " + ", ".join(
+                f"{row['program']} {row['grew_mb']:+} / {row['reserved_grew_mb']:+}" for row in grew)]
     paths = {}
     for r in result["results"]:
         if r.get("status") == "done" and (r.get("meta") or {}).get("path"):

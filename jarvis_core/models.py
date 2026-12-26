@@ -24,6 +24,14 @@ from .strict_local import CloudNotAllowed
 from .branding import ASSISTANT_NAME
 
 ENDPOINT = "http://127.0.0.1:11436"
+
+
+class NotReady(RuntimeError):
+    """The local AI can't answer yet; the text is a whole sentence for the user (what is missing and where to add it)."""
+
+
+NO_MODEL = (f"There is no AI on this PC yet, so {ASSISTANT_NAME} can only do quick commands, such as \"open Notepad\". Open AI Hub on the PC, "
+            "pick one under Recommended for this PC, and press Download.")
 MODELS = ("qwen3.5:9b", "qwen3.5:4b")
 
 # ---------------------------------------------------------------- optional cloud brain (Groq) + privacy guard
@@ -102,7 +110,7 @@ def make_claude_engine(model):
 
     key = get_secret("anthropic")
     if not key:
-        raise RuntimeError("No Claude API key is stored. Run: .\\scripts\\iris-settings.ps1 claude-key")
+        raise RuntimeError("No Claude API key is stored. Add it on the PC in Settings, General, Your keys.")
     base_url = claude_base_url(state.load_settings())
 
     class ClaudeEngine:
@@ -187,8 +195,8 @@ def make_claude_engine(model):
             try:
                 response = self._create(params)
             except anthropic.AuthenticationError as error:
-                raise RuntimeError("The Claude API key was rejected. Store a valid key with "
-                                   "iris-settings.ps1 claude-key." + note) from error
+                raise RuntimeError("The Claude API key was rejected. Add a valid key on the PC in "
+                                   "Settings, General, Your keys." + note) from error
             except anthropic.RateLimitError as error:
                 raise RuntimeError("The Claude API rate limit was reached; wait a minute." + note) from error
             except anthropic.APIStatusError as error:
@@ -259,7 +267,7 @@ def make_cloud_engine(model, provider=None):
 
     key = get_secret("groq")
     if not key:
-        raise RuntimeError("No Groq API key is stored. Run: .\\scripts\\iris-settings.ps1 cloud-key")
+        raise RuntimeError("No Groq API key is stored. Add it on the PC in Settings, General, Your keys.")
     return GroqEngine(host=GROQ_HOST, api_key=key, timeout=60)
 
 
@@ -427,11 +435,19 @@ def _local_engine(profile, num_ctx=None, think=None, keep_alive=None):
                 raise RuntimeError(f"{ASSISTANT_NAME} is paused.")
             if not local_model_allowed(model):
                 raise RuntimeError("Model is outside the local allowlist.")
-            response = self._client.get("/api/tags")
+            try:
+                response = self._client.get("/api/tags")
+            except httpx.ConnectError as error:
+                import ollama_runtime
+
+                from .tools_misc import ENGINE_DOWN, ENGINE_MISSING
+
+                raise NotReady(ENGINE_DOWN if ollama_runtime.installed() else ENGINE_MISSING) from error
             response.raise_for_status()
             installed = local_weight_names(response.json()["models"])
             if model not in installed:
-                raise RuntimeError(f"Local model is unavailable: {model}")
+                raise NotReady(f"The AI \"{model}\" isn't on this PC. Choose another one, or download it, in AI Hub on the PC." if installed
+                               else NO_MODEL)
             kwargs["num_ctx"] = settings["num_ctx"]
             kwargs["think"] = bool(think)
             if kwargs.get("tools"):

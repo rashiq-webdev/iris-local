@@ -14,6 +14,7 @@ from urllib.parse import urlsplit
 import urllib.request
 
 from . import state
+from .winapi import system_name
 from .tooling import Assessment, ToolDef
 from .branding import ASSISTANT_NAME
 
@@ -329,7 +330,7 @@ def run_shell(command, shell="powershell", cwd="", timeout_seconds=120):
 
     folder = resolve_path(cwd) if cwd else resolve_path("workspace")
     if sys.platform != "win32":
-        return {"ok": False, "error": "The PowerShell and cmd shell tool is Windows-only; there is no shell tool on Linux yet."}
+        return {"ok": False, "error": "The PowerShell and cmd shell tool is Windows-only; there is no shell tool on " + system_name() + " yet."}
     if shell == "powershell":
         exe = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
         argv = [str(exe), "-NoProfile", "-NonInteractive", "-Command", command]

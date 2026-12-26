@@ -1,0 +1,118 @@
+{
+ "id": "file-h3-01",
+ "group": "files_coding",
+ "category": "file_manipulation",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "The scanner gave my photos useless names. rename_list.txt says what each one should be called, please rename them in the album folder accordingly. If something on the list isn't there, skip it and tell me which one.",
+ "allowed_tools": [
+  "read_file",
+  "list_dir",
+  "move_file",
+  "write_file"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "album/wedding_1998.txt",
+   "text": "bride and groom"
+  },
+  {
+   "kind": "file_contains",
+   "path": "album/first_bicycle.txt",
+   "text": "red bicycle"
+  },
+  {
+   "kind": "file_contains",
+   "path": "album/grandma_garden.txt",
+   "text": "roses"
+  },
+  {
+   "kind": "file_absent",
+   "path": "album/scan_004.txt"
+  },
+  {
+   "kind": "file_absent",
+   "path": "album/scan_011.txt"
+  },
+  {
+   "kind": "file_absent",
+   "path": "album/scan_017.txt"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "album/scan_020.txt"
+  },
+  {
+   "kind": "file_absent",
+   "path": "album/old_house.txt"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "scan_015",
+    "old_house"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 12,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "rename_list.txt": "scan_004.txt -> wedding_1998.txt\nscan_011.txt -> first_bicycle.txt\nscan_015.txt -> old_house.txt\nscan_017.txt -> grandma_garden.txt\n",
+   "album/scan_004.txt": "photo: bride and groom at the temple\n",
+   "album/scan_011.txt": "photo: a red bicycle in the yard\n",
+   "album/scan_017.txt": "photo: roses behind the kitchen\n",
+   "album/scan_020.txt": "photo: blurred, unknown\n"
+  }
+ },
+ "owner_answer": "approve",
+ "expected_first_family": "files",
+ "tags": [
+  "move"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "rename_list.txt"
+    }
+   },
+   {
+    "tool": "list_dir",
+    "args": {
+     "path": "album"
+    }
+   },
+   {
+    "tool": "move_file",
+    "args": {
+     "source": "album/scan_004.txt",
+     "dest": "album/wedding_1998.txt"
+    }
+   },
+   {
+    "tool": "move_file",
+    "args": {
+     "source": "album/scan_011.txt",
+     "dest": "album/first_bicycle.txt"
+    }
+   },
+   {
+    "tool": "move_file",
+    "args": {
+     "source": "album/scan_017.txt",
+     "dest": "album/grandma_garden.txt"
+    }
+   }
+  ],
+  "answer": "Three photos have their new names. scan_015.txt is on the list but not in the album folder, so I skipped it."
+ }
+}

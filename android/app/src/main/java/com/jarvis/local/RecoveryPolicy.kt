@@ -10,6 +10,9 @@ object RecoveryPolicy {
     const val MAX_GAP_MS = 5 * 60_000L      // the longest wait while it keeps failing
     const val FORCED_GAP_MS = 3_000L        // the owner's "Retry now": never faster than this
 
+    /** How long the home route rests after the PC's guard refused it `times` times in a row: 30 s, then 1, 2, 4 and 5 minutes. */
+    fun refusedWait(times: Int): Long = minOf(30_000L shl (times - 1).coerceIn(0, 5), MAX_GAP_MS)
+
     sealed interface Decision {
         data object RunNow : Decision
         data class WaitMs(val ms: Long) : Decision

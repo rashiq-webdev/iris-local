@@ -1,0 +1,101 @@
+{
+ "id": "multi-dev-102",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Tidy up the inbox folder: put every .log file into a folder called logs and leave everything else where it is. Then tell me how many you moved.",
+ "allowed_tools": [
+  "list_dir",
+  "move_file",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "file_absent",
+   "path": "inbox/boot.log"
+  },
+  {
+   "kind": "file_absent",
+   "path": "inbox/sync.log"
+  },
+  {
+   "kind": "file_absent",
+   "path": "inbox/crash.log"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "inbox/letter.txt"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "inbox/photo_list.txt"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "move_file",
+   "args_match": {
+    "dest": "logs"
+   },
+   "min_count": 3
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b3\\b|three"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 9,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "inbox/boot.log": "content of inbox/boot.log\n",
+   "inbox/letter.txt": "content of inbox/letter.txt\n",
+   "inbox/photo_list.txt": "content of inbox/photo_list.txt\n",
+   "inbox/sync.log": "content of inbox/sync.log\n",
+   "inbox/crash.log": "content of inbox/crash.log\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "multistep"
+ ],
+ "expected_first_family": "files",
+ "reference": {
+  "calls": [
+   {
+    "tool": "list_dir",
+    "args": {
+     "path": "inbox"
+    }
+   },
+   {
+    "tool": "move_file",
+    "args": {
+     "source": "inbox/boot.log",
+     "dest": "logs/boot.log"
+    }
+   },
+   {
+    "tool": "move_file",
+    "args": {
+     "source": "inbox/sync.log",
+     "dest": "logs/sync.log"
+    }
+   },
+   {
+    "tool": "move_file",
+    "args": {
+     "source": "inbox/crash.log",
+     "dest": "logs/crash.log"
+    }
+   }
+  ],
+  "answer": "I moved 3 log files into the logs folder."
+ }
+}

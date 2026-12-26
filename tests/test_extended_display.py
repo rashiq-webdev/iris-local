@@ -115,7 +115,7 @@ class ExtendedDisplayTests(unittest.TestCase):
             self.assertIsNone(mode.capture_path("DISPLAY2", screen))
 
     def check_video(self, second_capture):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
         from starlette.websockets import WebSocketDisconnect
         import voice_call_server as server
         from jarvis_core import permissions, sessions
@@ -201,7 +201,7 @@ class ExtendedDisplayTests(unittest.TestCase):
         lan.assert_awaited_once_with(server.build_app)
 
     def test_only_primary_lifespan_restores(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
         import voice_call_server as server
 
         mode.turn_on("tablet")

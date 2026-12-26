@@ -26,13 +26,20 @@ downloads or switches one on automatically, never recommends them, and starts ea
 pass and you allow it on your PC. See [AI Hub](/docs/ai-hub/).
 
 ## How does my phone connect to my PC?
-Over a private connection: Tailscale, or your own WireGuard VPN through a server you control (experimental, off by default).
+In one of three ways, and you choose which. **Tailscale** is recommended: it works at home and away. **Home Wi-Fi** works on the same Wi-Fi
+without Tailscale; it is off until you turn it on. **Your own WireGuard VPN** is experimental, off by default, and works only for a phone you
+already paired in one of the other two ways. See [Ways to connect](/docs/android/#ways-to-connect).
+
+Tailscale alone is not enough: the PC must also let your phone in. [Pair with your PC](/docs/android/#pair-with-your-pc) shows how.
+
+## How long does a pairing code work?
+Five minutes, and only once. After 5 wrong tries the code stops working. Then start a new pairing on the PC.
 
 ## Do I need a powerful PC?
 For the AI to be fast, a graphics card helps; everything else works on any supported PC. See [Hardware](/hardware/).
 
 ## Does Iris run on Linux?
-A beta of the PC side runs on Ubuntu 22.04+ (x86_64). Get the tarball from the [download page](/download/#linux) and run `scripts/linux/install.sh`. It was tested in WSL Ubuntu, not on a real desktop with a microphone or GPU, and some features are off. See [Install on Linux](/docs/linux/).
+A beta of the PC side runs on Ubuntu 22.04+ (x86_64). Get the tarball from the [download page](/download/#linux) and follow [Install on Linux](/docs/linux/). You use it in the browser; there is no desktop app yet, and pairing a phone needs the newest source code, because Beta 5 has no Linux download yet. It was tested in WSL Ubuntu, not on a real desktop with a microphone or GPU, and some features are off.
 
 ## Which phones work?
 Android phones and tablets. The app needs Android 8 or later. Testing so far has been on Android 16.
@@ -44,8 +51,8 @@ anything consequential still asks you first.
 ## What are Iris and IRIS Local?
 Iris is the assistant you talk to; IRIS Local is the formal name of the product. Both are working names and have not been legally cleared, so please don't read them as a registered mark.
 
-## I used Iris. What changed?
-The display name changed; your data, pairings and settings did not. Internal names such as the data folder (`OpenJarvisLocal`), the Android app ID stay as they are. The phone wake phrase is now **Hey Iris** (Experimental); the old wake phrase no longer works. See [Upgrade from Iris](/docs/upgrade/).
+## I used an older version with another name. What changed?
+The display name changed; your data, pairings and settings did not. Internal names such as the data folder (`OpenJarvisLocal`) and the Android app ID stay as they are. The phone wake phrase is now **Hey Iris** (Experimental); **Hey Jarvis** no longer works. See [Upgrade from an older version](/docs/upgrade/).
 
 ## Can I say "Hey Iris"? (Experimental)
 Yes on a phone app built with the Iris wake model; the old wake phrase no longer works. The model is not part of public downloads, so public builds have no voice wake and tell you to tap Talk. One measurement on one phone: it is still being measured and a long false-trigger check is not finished. Wake-word detection is optional and not needed to use Iris.

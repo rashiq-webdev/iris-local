@@ -38,6 +38,7 @@ internal interface SetupHost {
     val hasAddress: Boolean
     val address: String
     val pcState: SetupGuide.Pc
+    val tailscale: PhoneTailscale
 
     fun update(change: (SetupGuide.State) -> SetupGuide.State)
     fun advance(step: Step, skipped: Boolean)
@@ -54,6 +55,8 @@ internal interface SetupHost {
     fun openCompanion()
     fun openAsk()
     fun openDownloadPage()
+    fun openTailscale()
+    fun openAppInfo()
     fun runPhoneAction(action: String): String?
     fun fix(step: Step)
     fun resume()
@@ -71,6 +74,7 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
     override val address get() = Jarvis.base
     override val pcState get() = SetupGuide.effectivePc(state, facts.paired)
 
+    override var tailscale by mutableStateOf(PhoneTailscale.MISSING)
     private var addressVersion by mutableStateOf(0)  // bumps when the saved address changes, so screens re-read it
     private var pendingPermission: Step? = null
 
@@ -117,6 +121,7 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
     }
 
     private fun refreshFacts() {
+        tailscale = TailscaleApp.state(this)
         val granted = buildSet {
             for (step in SetupGuide.PERMISSION_STEPS) if (isGranted(step)) add(step)
         }
@@ -188,6 +193,11 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
     // --- connection -------------------------------------------------------------------------------------------
 
     override fun saveAddress(text: String): Boolean {
+        if (PairLink.parse(text.trim()) != null) {
+            // The text of the QR code, pasted (some camera apps show it instead of opening it): the same question as a scan.
+            startActivity(Intent(this, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(Uri.parse(text.trim())))
+            return true
+        }
         val normalized = PcAddress.normalize(text) ?: return false
         Jarvis.setAddress(this, normalized)
         addressVersion++
@@ -250,6 +260,13 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
         Intent(this, AppShellActivity::class.java)
             .putExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_TAB, "ai"),
     )
+
+    override fun openTailscale() {
+        if (!TailscaleApp.open(this)) Toast.makeText(this, getString(R.string.setup_tailscale_get), Toast.LENGTH_SHORT).show()
+    }
+
+    override fun openAppInfo() =
+        launch(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
 
     override fun openDownloadPage() = launch(Intent(Intent.ACTION_VIEW, Uri.parse(SetupGuide.DOWNLOAD_URL)))
 

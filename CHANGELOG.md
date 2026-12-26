@@ -2,7 +2,65 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
-## 2.0.0-beta.4.1 — Phone access with one button (2026-12-24)
+## Unreleased — The home Wi-Fi is used when it is there (2026-12-25)
+
+- **The phone's live view of the PC goes straight over the home Wi-Fi** when that way is proven. Before, it always used the saved address: with
+  a tunnel or Tailscale saved, every picture took that way, also at home. It moves over by itself a few seconds after the home Wi-Fi is proven,
+  and goes back to the saved address if the Wi-Fi fails. The connection is signed and trusts only the paired PC's certificate.
+- **A slow moment in Windows no longer closes the home Wi-Fi.** When Windows did not answer which networks are Private, Iris took that as "none"
+  for a minute and refused the phone. Now it asks again within seconds, and once more before it refuses a phone. Without an answer the last
+  real one counts for at most two minutes, then nothing does. A network Windows calls Public is refused as before.
+- **Iris asks Windows directly which networks are Private**, in about 20 ms, instead of starting PowerShell each time. On a busy PC PowerShell
+  did not answer for more than two minutes and the owner's own Wi-Fi was still refused. PowerShell is now only the second try. Unchanged: a
+  Public network is refused, and no answer for 2 minutes counts as not at home.
+- **One slow answer no longer moves the phone off the home Wi-Fi.** The app asks the PC for a sign of life first, and asks again on the same
+  route when it gets one. Only without a sign of life does it use another way. Anything that does something on the PC is never sent twice.
+- After a refusal the phone tries the home Wi-Fi again after 30 seconds, then after growing waits up to 5 minutes. Before, it stayed away for
+  5 to 10 minutes, and an open app window could stay away until it was opened again.
+- **The on-phone AI model is loaded when it is needed** and leaves memory after 5 minutes without use (it takes about 2 GB). The first phone command
+  after a break takes a few seconds longer. "Hey Iris" uses its own small model and is not affected.
+
+## Unreleased — A calmer, clearer desktop app (2026-12-25)
+
+- The highlight slides to the menu item or tab you choose, and screens fade in. Everything stands still with "Reduce motion" or the
+  Windows animation setting.
+- Refresh and Check again show that they work, and say "Updated" only when new data really arrived.
+- Loading screens hold the place of what is coming, so the page jumps less.
+- The message box glows softly while you type.
+- Fixed: Send and the session state were cut off in Developer; a long list of sessions stretched every card on Home; the arrow keys in
+  search could move to a line you could not see; the knob of the "Reduce motion" switch sat above its track.
+- When Iris is paused, every screen says so and has a Resume button.
+- Something that waits for your approval shows on every screen, with its whole text.
+- Ask Iris starts with examples you can press. Activity shows your reminders. AI Hub describes models in plain words.
+- Narrow windows keep every button in reach.
+- My devices > Pair is two steps: let the phone reach this PC, then pair it. The rarely needed ways are folded away.
+- If anyone on your Tailscale network can still open the sign-in page, a warning says so, and one button lets in only your own account.
+- Files starts with the folders people share most and says what to do next. Security shows its record in plain words, with the technical
+  lines one press away. The long Settings page has a row of links to its parts.
+- Android: Home says what is wrong and offers one button to fix it. Approve and Deny show that the answer is on its way, and say so when the
+  PC did not confirm it. The check-code screen shows the full warning, in your language, and its buttons stay in reach. Sending a file never
+  says "Done" when a file did not arrive. Buttons grow with large text. The models tab is called AI Hub.
+
+## Unreleased — Easier from the first minute (2026-12-24)
+
+- **The first AI model downloads on a new PC.** The setup wizard and AI Hub start Iris's own Ollama first. Before, the download could fail
+  because nothing was running yet.
+- Setup downloads carry on where they stopped after a dropped connection, or when setup is run again. Setup waits for a slow first start
+  and says plainly why Iris didn't start.
+- Iris Desktop has buttons to repair Iris and to add parts you left out, such as voice.
+- **The update check sees betas.** A beta is offered newer betas and the finished release. Betas 1 to 4 can't do this, so update from them by hand.
+- A PC without a local AI model still does quick commands and cloud answers. Messages say what to press next, not which script to run.
+- Android: scan the QR code before setup, pair again from a link, see what Tailscale is doing, and get a clear reason when pairing fails.
+- An email draft opens when no address was given.
+- Help, README, the website guides and the privacy text use the real screen names and steps that work with only the app installed.
+- Linux: `scripts/linux/iris.py` opens Iris, gets a model and pairs a phone without the desktop app.
+
+## Unreleased — Early macOS support, not tried on a Mac (2026-12-24)
+
+- Code, installer and guide for Apple silicon Macs with macOS 14 or later. It has only been tested with a pretend Mac inside the test suite.
+  There is no voice or screen control on macOS yet. See `docs/macos/MACOS_SUPPORT.md`.
+
+## 2.0.0-beta.4.1 — Phone access with one button (2026-12-25)
 
 - **Set up phone access** in first-run setup and in My devices > Pair. It installs Tailscale, opens its sign-in page, lets only your own
   Tailscale login in, turns the connection on and checks that the address answers. Before, you had to run commands in a terminal, and
@@ -10,11 +68,50 @@ All notable changes, newest first. Iris has not had a public release yet; versio
 - The pairing QR code carries this PC's address, so a new phone knows where to go. You type the 6 digits after scanning. Before, a new
   phone that scanned the code had no address and pairing failed.
 - Pairing says so when a new phone has no way to reach this PC yet.
-- The pairing screen says what a new phone needs first, shows the address to type, and has a separate QR code for a phone that was paired
-  with this PC before.
-- Iris says so when the phone uses another Tailscale account than the PC, when Tailscale blocks incoming connections, and when a
-  device could not be removed.
-- The Iris window on this PC keeps working when only one Tailscale login is allowed in. Before, that setting signed it out.
+
+## Unreleased — Website security review (2026-12-24)
+
+- The website blocks every inline script (`script-src 'self'`): `website/scripts/csp.mjs` moves the ones Next.js writes into files after the build and stops the build if one is left. `node scripts/csp.mjs https://openiris.in` checks the live site. Next.js is 16.5.3.
+- The download page says which beta each platform's build is and links to the checksums on GitHub. `scripts/release_metadata.py` records the release's `SHA256SUMS.txt` and which files it lists.
+- Privacy, FAQ, Help and the guides now agree on how a phone reaches the PC: Tailscale, home Wi-Fi (off by default) or your own WireGuard VPN (experimental, not for pairing). They also say that a pairing code lasts 5 minutes and stops after 5 wrong tries.
+- Security problems: the site has `/.well-known/security.txt`, which leads to GitHub's private report form. Renew its `Expires` date before 30 November 2027.
+
+## Unreleased — Security review fixes (2026-12-24)
+
+What changes for you after the update:
+
+- **Browsers signed in with the call PIN can do less.** From another device, such a browser can now only talk to Iris. It could also
+  see and control the PC screen, use Claude Code and Codex, and unlock the PC. This also applies to browsers that are signed in
+  already. To allow more: Iris Desktop > My devices > Pair > PIN sign-in (or `iris-settings remote-pin allow assistant screen.view`).
+  Paired phones, Iris Desktop and the window on this PC are not affected.
+- **PIN sign-in from other devices can be turned off** in the same place (or `iris-settings remote-pin off`). Iris suggests it once a
+  phone with its own security key is paired. It ends the browser sessions other devices opened with the PIN.
+- A phone that registers through a PIN sign-in gets only what that sign-in may do.
+- **Knowing the PIN is not enough to approve anything.** A browser signed in with it can say no to a waiting action, not yes: not to Iris, a
+  background task, or a Claude Code or Codex prompt. The same goes for a phone that registers with only the PIN, also when it says "yes" on a
+  call, until you turn on **Trusted** for it in Iris Desktop > My devices or accept its security key. Phones that are paired already, and
+  phones paired with a code from the PC, are not affected. If you let PIN browsers control the screen, they can still click on it.
+- **Wrong PINs lock only the one who types them.** They are counted for each Tailscale login and for this PC, and a restart no longer
+  resets the count. After 5 wrong PINs: wait 5 minutes. After 10: wait 30 minutes. After 15: locked until you press **Let them try
+  again** in Iris Desktop > My devices > Pair > PIN sign-in (or run `iris-settings remote-pin unlock`). The right PIN starts the count again.
+- **New call PINs have 8 digits.** Your old 6-digit PIN keeps working; Iris Desktop suggests a new one. Making a new PIN unpairs every
+  phone and signs out every browser, so Iris asks first and never does it by itself.
+- **Turning on phone access now lets in only your own Tailscale login.** `remote-call.ps1 Enable` reads it from Tailscale and says which
+  one it set; it does not turn anything on when it can't read it. Before, everyone on your tailnet could reach the sign-in page. To use
+  another login: `.\scripts\remote-call.ps1 AllowLogin -Login you@example.com`. If phone access was already on, nothing changes by
+  itself: Iris Desktop > My devices > Pair now shows this command.
+- **A newly paired phone can only talk to Iris.** To let it see or control the PC, use Claude Code and Codex, or unlock the PC, switch that
+  on in Iris Desktop > My devices. Phones you paired before keep everything they were allowed to do, until you
+  pair them again.
+- **Iris answers only to its own addresses:** `127.0.0.1:8765`, `localhost:8765`, `[::1]:8765` and, while phone access is on, this PC's
+  Tailscale name. A web page that points its own name at your PC is refused. If you put your own web proxy in front of Iris, it must send
+  one of these as the Host.
+- **Update the phone app too.** On home Wi-Fi and over your own VPN, the phone now signs the whole request, not only its address. A phone
+  you paired before keeps working with the old app during this release; the next release will need the new app. If you pair a phone
+  that still has the old app, home Wi-Fi and the VPN won't work until you update the app. Tailscale works either way.
+- For developers: the Linux CI job installs only fixed versions of uv, rustup and the Python packages, each checked against a checksum
+  (`requirements/linux-ci.lock`).
+- The window on this PC signs in without putting its secret token in an address. Nothing changes for you.
 
 ## Unreleased — Lock screen: taps, keys and encrypted PIN typing (2026-12-19)
 

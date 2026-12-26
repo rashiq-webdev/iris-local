@@ -3,7 +3,7 @@ removal with the CLI's side effects. Credential Manager is replaced by a dict in
 PC running the suite are never read or written."""
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import app_devices, secret_store, state
 from tests.test_core import IsolatedState

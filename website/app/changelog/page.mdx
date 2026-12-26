@@ -9,6 +9,21 @@ export const metadata = {
 
 Iris is in public beta. Get the files from the [download page](/download/).
 
+## 2.0.0 beta 5 (26 December 2026)
+
+Windows and Android. Install both over your older version; your data is kept.
+
+- The phone's live view of the PC goes straight over your home Wi-Fi when it can, and no longer leaves it because of one slow moment.
+- The first AI model downloads on a new PC also when Ollama isn't running yet. The update check now sees new betas.
+- Pairing is easier: scan the QR code first, and get a clear reason when it fails.
+- A calmer desktop app. What needs your approval shows on every screen.
+- Safer defaults: a newly paired phone, and a browser signed in with the call PIN, can only talk to Iris until you allow more. The PIN alone can
+  never approve an action.
+- Iris uses less memory on the phone, and local AI uses less on the PC.
+- Tested on clean hosted Windows Server 2019 machines, including updates from beta 1 and beta 4.1. A complete Tailscale sign-in and pairing with
+  a new phone have not been tested yet, nor has a clean Windows 11 PC.
+- [Full release notes](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.5)
+
 ## 2.0.0 beta 4.1 (25 December 2026)
 
 Windows only; the phone app stays at beta 2. Phone access changes only.
@@ -48,7 +63,7 @@ Windows only; the phone app stays at beta 2.
 ## 2.0.0 beta 2 (21 December 2026)
 
 **Known problem on Windows:** on a new PC this version installs, but Iris does not start, because the installer is missing files. Updating from beta 1
-fails the same way. Use beta 4.1 instead.
+fails the same way. Use beta 5 instead.
 
 - Fixes four install problems found in beta 1: missing model lists, a slow Ollama download, a start-up task left behind after uninstalling, and
   unreliable server updates.

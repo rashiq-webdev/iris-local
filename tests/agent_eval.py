@@ -211,7 +211,7 @@ def run_via_server(task):
 
     started = time.monotonic()
     client = httpx.Client(base_url="http://127.0.0.1:8765", timeout=600, trust_env=False)
-    client.get("/local-login", params={"token": dashboard.new_token()})
+    client.post("/local-login", json={"token": dashboard.new_token()})
     error = None
     try:
         reply = client.post("/text", json={"text": task["prompt"], "lang": "en"}).json()

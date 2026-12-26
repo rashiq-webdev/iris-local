@@ -129,16 +129,18 @@ android {
         minSdk = 26
         targetSdk = 35
         // One version for every part of Jarvis: the repository's VERSION file (tests/test_version.py checks the others).
-        // versionCode from it (2.0.0 -> 20000), so each release installs over the last.
+        // versionCode from it (2.0.0 -> 20000999), so each release installs over the last.
         val release = rootProject.file("../VERSION").readText().trim()
         val (major, minor, patch) = release.split(".").map { it.toInt() }
-        // A pre-release adds the file PRERELEASE ("beta.2"): versionName 2.0.0-beta.2 and a versionCode above Beta 1's 20000
-        // and below the final 2.0.0, so a phone updates in place (final = base * 100 + 99; 2.0.1 stays above 2.0.0).
+        // The file PRERELEASE says "beta.4", "beta.4.1" or "final". A beta: versionName 2.0.0-beta.4.1 and a versionCode between
+        // beta.4 and beta.5, below the final 2.0.0, so a phone updates in place (beta.N.M = N * 10 + M, final = 999).
+        // All are above the codes of Beta 1 to 4 (20000, 2000002 to 2000004). versionCode may only ever rise.
         val pre = rootProject.file("../PRERELEASE").takeIf { it.isFile }?.readText()?.trim().orEmpty()
-        val betaNumber = Regex("""^beta\.(\d{1,2})$""").find(pre)?.groupValues?.get(1)?.toInt()
+        val beta = Regex("""beta\.([1-9]\d?)(?:\.([1-9]))?""").matchEntire(pre)?.groupValues
+        require(pre == "final" || beta != null) { "PRERELEASE must be like beta.4 or beta.4.1, or final, not: $pre" }
         val base = major * 10_000 + minor * 100 + patch
-        versionCode = if (betaNumber != null) base * 100 + betaNumber else base * 100 + 99
-        versionName = if (betaNumber != null) "$release-beta.$betaNumber" else release
+        versionCode = base * 1000 + (if (beta != null) beta[1].toInt() * 10 + (beta[2].toIntOrNull() ?: 0) else 999)
+        versionName = if (beta != null) "$release-$pre" else release
         // The Jarvis PC on your Tailscale network (HTTPS, tailnet-only): `jarvis.url=https://<your-pc>.<tailnet>.ts.net`
         // in android/local.properties (not committed), or -PjarvisUrl=... on the command line. `-PjarvisUrl=` (empty)
         // builds without an address even when local.properties has one: public builds (scripts/build-release.ps1).

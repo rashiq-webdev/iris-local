@@ -18,6 +18,14 @@ $python = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\venv\Scripts\python.exe'
 $home_ = $env:USERPROFILE
 $outputs = @()
 
+# The full version (VERSION and PRERELEASE: jarvis_core/version.py) comes first: a build that can't say which one it is stops here.
+$version = & $python (Join-Path $repo 'jarvis_core\version.py')
+if ($LASTEXITCODE -ne 0 -or -not $version) { throw 'The version is not set (see above). Nothing was built.' }
+if (-not $SkipAndroid -and $version -match '-beta\.\d+\.\d+$') {
+    throw "The Android build can't carry $version yet (android/app/build.gradle.kts knows beta.N only). Use -SkipAndroid."
+}
+Write-Output "Building Iris $version."
+
 if (-not $SkipDesktop) {
     Push-Location (Join-Path $repo 'desktop')
     try {
@@ -122,5 +130,5 @@ foreach ($file in $dist) { Copy-Item -LiteralPath $file -Destination $stage }
 if ($LASTEXITCODE -ne 0) { throw "make_checksums.py create failed ($LASTEXITCODE)" }
 & $python (Join-Path $repo 'scripts\make_checksums.py') verify $stage
 if ($LASTEXITCODE -ne 0) { throw "make_checksums.py verify failed ($LASTEXITCODE)" }
-Write-Output "Release files built and checked: no personal values found, privacy scan clean. SHA256SUMS.txt is in $stage. Not published."
+Write-Output "Iris $version`: release files built and checked: no personal values found, privacy scan clean. SHA256SUMS.txt is in $stage. Not published."
 Write-Output 'The Windows installer is unsigned (this script has no Authenticode step); the APK is signed only if the apksigner line above appeared.'

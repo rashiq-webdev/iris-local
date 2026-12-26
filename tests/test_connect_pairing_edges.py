@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from jarvis_core import app_devices, connect_identity, connect_lan, connect_pairing
 from tests.test_connect_lan import HOME, LanBase
 from tests.pairing_helpers import FP, lan_pair
-from tests.test_connect_pairing import new_key, sign
+from tests.test_connect_pairing import new_key, sign2
 
 
 NOW = 1_800_000_000
@@ -77,7 +77,7 @@ class PairingEdgeTests(LanBase):
     def test_a_second_devices_signature_cannot_use_the_first_devices_token(self):
         other_private, other_public = new_key()
         app_devices.register("Other phone", public_key=other_public)
-        headers = {"X-Jarvis-Device": self.key, "X-Jarvis-Sig": sign(other_private, "GET", STATUS)}
+        headers = {"X-Jarvis-Device": self.key, "X-Jarvis-Sig2": sign2(other_private, "GET", STATUS)}
         reply = self.lan.get(STATUS, headers=headers)
         self.assertEqual(reply.status_code, 401, reply.text)
         self.assertEqual(reply.json()["error"], "bad signature")
@@ -88,8 +88,8 @@ class PairingEdgeTests(LanBase):
             clock.time.return_value = NOW
             for offset, status in ((-window, 200), (window, 200), (-window - 1, 401), (window + 1, 401)):
                 with self.subTest(offset=offset):
-                    sig = sign(self.private, "GET", STATUS, stamp=NOW + offset, nonce=f"edge-skew-nonce-{offset}")
-                    reply = self.lan.get(STATUS, headers={"X-Jarvis-Device": self.key, "X-Jarvis-Sig": sig})
+                    sig = sign2(self.private, "GET", STATUS, stamp=NOW + offset, nonce=f"edge-skew-nonce-{offset}")
+                    reply = self.lan.get(STATUS, headers={"X-Jarvis-Device": self.key, "X-Jarvis-Sig2": sig})
                     self.assertEqual(reply.status_code, status, reply.text)
 
     def test_lan_refuses_public_and_reserved_addresses(self):

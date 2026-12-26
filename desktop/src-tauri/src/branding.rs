@@ -11,5 +11,7 @@ pub const DESKTOP_APP_NAME: &str = "Iris Desktop";
 /// What the signed-in operating system account is called in messages.
 #[cfg(windows)]
 pub const OS_ACCOUNT: &str = "Windows";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub const OS_ACCOUNT: &str = "Mac";
+#[cfg(not(any(windows, target_os = "macos")))]
 pub const OS_ACCOUNT: &str = "Linux";

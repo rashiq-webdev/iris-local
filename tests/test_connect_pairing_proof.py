@@ -258,7 +258,7 @@ class ProofRoutes(LanBase):
         self.new_private, self.new_public = new_key()
 
     def tailnet(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         return TestClient(self.server.build_app(), base_url="https://jarvis-pc.example.ts.net")
 

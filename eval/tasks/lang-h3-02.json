@@ -1,0 +1,35 @@
+{
+ "id": "lang-h3-02",
+ "group": "conversation",
+ "category": "language",
+ "language": "ta",
+ "split": "heldout3",
+ "prompt": "ரவி காலை 6 மணிக்கு எழுந்தான். 45 நிமிடம் நடந்தான். பிறகு 30 நிமிடத்தில் குளித்துத் தயாரானான். அவன் எத்தனை மணிக்குத் தயாரானான்?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_matches",
+   "regex": "7\\s*[:.]\\s*15|7\\s*மணி\\D{0,12}15|ஏழே\\s*கால்|ஏழேகால்|ஏழு மணி\\D{0,12}(15|பதினைந்து)|7\\s*1/4"
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "ta",
+    "mixed"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "ரவி காலை 7:15 மணிக்குத் தயாரானான்."
+ }
+}

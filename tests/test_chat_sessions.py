@@ -4,7 +4,7 @@ import threading
 from datetime import timedelta
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import app_devices, chat_sessions, conversation, state
 from tests.test_core import IsolatedState

@@ -5,7 +5,7 @@ export const metadata = {
 
 # Install on Windows
 
-If you have an older beta, install beta 4.1 over it; your data is kept.
+If you have an older beta, download beta 5 and install it over the old one; your data is kept.
 
 Get the Iris Desktop beta installer from the [download page](/download/#windows), which also lists its checksum and explains the SmartScreen warning.
 The installer is per user and runs without administrator rights.
@@ -31,19 +31,19 @@ Setup offers these optional downloads.
 
 After setup, Iris starts at sign-in through a scheduled task.
 
-For local AI, open **Models** and select **Install** on a model recommended for your PC. See [AI Hub](/docs/ai-hub/).
+Iris needs an AI model before it can answer. Open **AI Hub**. On its Overview tab, choose **Download** on the model recommended for your
+PC. This is a download of several GB. See [AI Hub](/docs/ai-hub/).
 
-Developers can run `.\scripts\install.ps1` from the repository in PowerShell.
-It accepts `-Speech`, `-GpuSpeech`, `-Ollama` and `-DownloadPython`.
+To build Iris yourself, see [Build from source](/docs/building/).
 
-## Local models and Chat
+## Local models and Ask Iris
 
-In **Models**, choose an approved local model installed on this PC as your everyday model, then select **Load** to warm
+In **AI Hub > Brains**, choose a local model installed on this PC as your everyday model, then select **Load** to warm
 it up. Choosing and loading your everyday model are in preview.
 
-In **Chat**, turn on **Deep** to request the Colibri deep brain. Deep is off by default and runs only on request.
-Colibri must be running. If it's stopped, Chat tells you it's unavailable. Each reply shows which model answered.
-These Chat features are in preview.
+In **Ask Iris**, turn on **Deep** to request the Colibri deep brain. Deep is off by default and runs only on request.
+Colibri must be running. If it's stopped, Iris tells you it's unavailable. Each reply shows which model answered.
+These features are in preview.
 
 ## Connect tools
 
@@ -57,21 +57,32 @@ Choose **Quick ask** from the Iris tray menu or press **Ctrl+Alt+J**. Press **Es
 
 ## Files
 
-Open **Files** to browse shared folders in the two-pane view. You can upload files to a shared folder.
+Open **Devices > Files** to browse shared folders in the two-pane view. You can upload files to a shared folder.
 To delete a file, confirm the deletion when prompted. Iris moves it to the Recycle Bin.
 
 ## Check for updates
 
-Open **About** and press **Check for updates**. Iris checks only when you press the button and never
-installs updates automatically.
+While Iris is in beta, look at the [download page](/download/#windows) for a newer version, and install it over the one you have. The
+**Check for updates** button in **Settings > About** does not know about beta versions yet, so it can say you have the latest
+version when a newer beta exists. Iris never installs updates by itself.
 
 ## Your keys
 
-To use Claude or Groq, or an optional free AI provider such as Gemini or OpenRouter, enter your own API key under **Settings > Your keys**. Iris stores the key in
+To use Claude or Groq, or an optional free AI provider such as Gemini or OpenRouter, enter your own API key under **Settings > General**, in "Your keys". Iris stores the key in
 Windows Credential Manager and never displays it again. Turn on the cloud brain separately when you
 want to use it.
 
 ## Stop or remove
 
 - Press **Ctrl+Alt+Shift+J** for an emergency stop.
-- Run `.\scripts\uninstall.ps1` to preview removal. Add `-Apply` to uninstall.
+- To remove Iris, open Windows **Settings > Apps > Installed apps**, find **Iris**, and choose **Uninstall**. Your Iris data stays on the PC.
+
+To remove everything Iris set up, run this **before** you uninstall. Press Start, type `PowerShell`, press Enter and paste the
+line. It only shows what it would remove:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OpenJarvisLocal\server\scripts\uninstall.ps1"
+```
+
+Add ` -Apply` at the end to remove Iris's start-up tasks, shortcuts, Claude Code hooks and saved API keys. Add ` -Apply -RemoveData` to delete your Iris data too; a backup is saved in your Documents
+folder first.

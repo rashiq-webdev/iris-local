@@ -34,6 +34,32 @@ class ConnectTest {
         assertTrue(ok)
     }
 
+    // The same vector is checked by tests/test_signature_v2.py on the PC (connect_identity.message_v2).
+    private val pubV2 = "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEhAVoa5LGy33SsgQz1ncCUl0PywQ+HnS61HYJ+aU1+csxpGry6imhcHy89oBDY4KlZzL43gu6QgCW0K9vyQ5XUg=="
+    private val hashV2 = "96be94e0ff812fb80fb0eea7b8fed8cb815fd099f2111db82f1393fae7f0fcc6"
+    private val sigV2 = "MEUCIQCi/hf+tpCj9QpFUtG2DcCYoa5RT0DaMEgjgGI9nl50DAIgRp1rmaSdMYOJVC0Us3TtXvBay9NiV4axk1b/qEMAloY="
+
+    @Test fun theSecondSignatureCoversTheBodyTheWayThePcChecksIt() {
+        val body = "{\"action\":\"tap\"}".toByteArray()
+        assertEquals(hashV2, DeviceIdentity.bodyHash(body))
+        val key = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(pubV2)))
+        fun matches(bytes: ByteArray) = Signature.getInstance("SHA256withECDSA").run {
+            initVerify(key)
+            update(DeviceIdentity.messageV2("post", "/screen/input?x=1", 1795700000, "vector-nonce-123456", DeviceIdentity.bodyHash(bytes)))
+            verify(Base64.getDecoder().decode(sigV2))
+        }
+        assertTrue(matches(body))
+        assertFalse(matches("{\"action\":\"type\"}".toByteArray()))
+    }
+
+    @Test fun bothSignatureHeadersAreSentWithOneNonce() {
+        val headers = DeviceIdentity.headers("GET", "/x", ByteArray(0), 1795700000, "abcdefghijklmnopqrst") { byteArrayOf(1, 2, 3) }
+        assertEquals(mapOf(
+            "X-Jarvis-Sig" to "1795700000.abcdefghijklmnopqrst.AQID",
+            "X-Jarvis-Sig2" to "1795700000.abcdefghijklmnopqrst.e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.AQID",
+        ), headers)
+    }
+
     @Test fun theFingerprintMatchesThePc() {
         assertEquals("B348-4C07-F2F1-F944-DF86", DeviceIdentity.fingerprint(Base64.getDecoder().decode(pub)))
     }

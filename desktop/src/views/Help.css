@@ -18,6 +18,9 @@
 .help-tabs button { border-radius: var(--radius-sm) var(--radius-sm) 0 0; }
 .help-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr) 260px; gap: 24px; align-items: start; }
 .help-cats { display: grid; gap: .25rem; }
+.help-side { display: grid; gap: 16px; }
+.help-side h3 { margin: 0 0 8px; font: 600 16px/24px var(--font-display); }
+.help-side p { margin: 0; }
 .help-cats button { text-align: left; border-color: transparent; background: transparent; }
 .help-cats button.active { background: var(--accent-container); border-color: var(--accent); color: var(--on-accent-container); }
 .help-list, .help-side ul, .help-related, .help-flows { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }

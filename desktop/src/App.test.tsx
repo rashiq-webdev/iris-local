@@ -8,7 +8,7 @@ const status = {
   busy: false, steps: [], pending: null as null | { id: string; summary: string },
   claude_approvals: [] as unknown[],
 };
-const link = { connected: true };
+const link = { connected: true, health: true };
 // What the stand-in answers to client.request: by default nothing (every call stays pending, so only the shell is under test).
 const server = { handler: null as null | ((path: string, init?: RequestInit) => Promise<unknown>), calls: [] as { path: string; body: Record<string, unknown> }[] };
 
@@ -18,7 +18,7 @@ vi.mock("./api", () => {
     constructor() {
       return new Proxy(this, {
         get(_target, name) {
-          if (name === "health") return async () => ({ ok: true, build: "test" });
+          if (name === "health") return async () => { if (!link.health) throw new Error("Failed to fetch"); return { ok: true, build: "test" }; };
           if (name === "signIn") return async () => undefined;
           if (name === "events") return (onStatus: (s: unknown) => void, onConnected: (c: boolean) => void) => {
             onStatus(status);
@@ -48,6 +48,15 @@ vi.mock("./liveSetup", async (importOriginal) => ({
     live.request = callback;
     return () => { live.request = null; };
   },
+}));
+
+const pc = vi.hoisted(() => ({
+  state: null as unknown, startServer: vi.fn(async () => true), updateServer: vi.fn(async () => undefined),
+  runSetup: vi.fn(async (_onLine: unknown, _options: unknown): Promise<void> => undefined),
+}));
+vi.mock("./setup", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./setup")>()),
+  setupState: async () => pc.state, startServer: pc.startServer, updateServer: pc.updateServer, runSetup: pc.runSetup,
 }));
 
 import App, { MODEL_STEP_DONE } from "./App";
@@ -82,6 +91,9 @@ describe("the app shell", () => {
     status.pending = null;
     status.claude_approvals = [];
     link.connected = true;
+    link.health = true;
+    pc.state = null;
+    for (const call of [pc.startServer, pc.updateServer, pc.runSetup]) call.mockReset();
     live.flags = { setup_live: false };
     live.request = null;
     server.handler = null;
@@ -181,6 +193,67 @@ describe("the app shell", () => {
     await start();
     expect(screen.getByRole("alert").textContent).toContain(`Lost the connection to ${BRAND.assistant}`);
     expect(screen.getByRole("status").textContent).toContain("Reconnecting");
+  });
+
+  const set = { installed: true, other_setup: false, available: true, nvidia: false, ollama_installed: true, voice_installed: true };
+
+  it("an Iris whose start-up task is gone is repaired by itself, without a click", async () => {
+    link.health = false;
+    pc.state = set;
+    pc.startServer.mockResolvedValue(false);
+    pc.runSetup.mockImplementation(async () => { link.health = true; });
+    await start();
+    await act(async () => undefined);
+    expect(pc.runSetup.mock.calls[0]![1]).toEqual({ speech: false, gpu: false, ollama: false });
+    expect(railCurrent("Home")).toBe("page");
+  });
+
+  it("a new version is installed first when the old one doesn't start", async () => {
+    link.health = false;
+    pc.state = { ...set, outdated: true };
+    pc.updateServer.mockImplementation(async () => { link.health = true; pc.state = set; return undefined; });
+    await start();
+    await act(async () => undefined);
+    expect(pc.updateServer).toHaveBeenCalledTimes(1);
+    expect(pc.startServer).not.toHaveBeenCalled();
+    expect(railCurrent("Home")).toBe("page");
+  });
+
+  it("shows the reason and a repair button when Iris can't be started, and goes on alone when it answers later", async () => {
+    vi.useFakeTimers();
+    try {
+      link.health = false;
+      pc.state = set;
+      pc.startServer.mockResolvedValue(true);
+      render(<App />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(91_000); });
+      expect(screen.getByText(/didn't start\. Wait a minute/)).toBeTruthy();
+      expect(screen.queryByText(/127\.0\.0\.1|sign out/i)).toBeNull();
+      expect(screen.getByRole("button", { name: `Repair ${BRAND.assistant}` })).toBeTruthy();
+      link.health = true;
+      await act(async () => { await vi.advanceTimersByTimeAsync(6_000); });
+      expect(railCurrent("Home")).toBe("page");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("a stopped Iris is started again, and a button appears if that takes long", async () => {
+    vi.useFakeTimers();
+    try {
+      link.connected = false;
+      render(<App />);
+      await act(async () => { await vi.advanceTimersByTimeAsync(10); });   // the app is on screen
+      await act(async () => { await vi.advanceTimersByTimeAsync(5_000); });
+      expect(pc.startServer).not.toHaveBeenCalled();   // a short restart is left alone
+      await act(async () => { await vi.advanceTimersByTimeAsync(16_000); });
+      expect(pc.startServer).toHaveBeenCalledTimes(1);
+      expect(screen.queryByRole("button", { name: `Start ${BRAND.assistant} again` })).toBeNull();
+      await act(async () => { await vi.advanceTimersByTimeAsync(26_000); });
+      expect(screen.getByRole("button", { name: `Start ${BRAND.assistant} again` })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("shows Iris Setup once on first run, saved on the server, and never again after it ends", async () => {

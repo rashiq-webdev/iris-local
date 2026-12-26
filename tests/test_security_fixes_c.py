@@ -7,7 +7,7 @@ from unittest import mock
 
 from starlette.applications import Starlette
 from starlette.routing import Route
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import broker, colibri_engine, device_commands, state, taint, tools_connect
 from jarvis_server import voice

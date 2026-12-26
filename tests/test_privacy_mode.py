@@ -150,7 +150,7 @@ class ModeTests(Fake):
 class RouteTests(Fake):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -188,7 +188,7 @@ class RouteTests(Fake):
         self.assertEqual(self.calls[-2:], ["lock", "restore"])
 
     def test_jarvis_desktop_on_this_pc_has_the_same_switch(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

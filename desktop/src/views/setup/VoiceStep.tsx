@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import type { JarvisClient } from "../../api";
 import { openMicrophone } from "../../audio";
 import LiveSetup from "../LiveSetup";
+import { onLinux } from "../../setup";
+import { PartsPanel, VoiceRuntime } from "../SetupPanel";
 import { BRAND } from "../../branding";
+import { MICROPHONE_SETTINGS, openLink } from "../../links";
 
 /** A live microphone level, read on this PC only. Nothing is recorded, saved or uploaded. */
 export interface Meter {
@@ -95,9 +98,13 @@ export default function VoiceStep({ client, wanted, onDone, onSkip, open = openM
     <h2 id="sw-voice-title">Voice and microphone</h2>
     <p>{wanted ? "You asked for voice." : "Voice is optional."} Check that your microphone works so you can talk to {BRAND.assistant}.
       The level you see is measured on this PC; nothing is recorded or sent anywhere.</p>
+    <PartsPanel part="voice" />
+    <VoiceRuntime />
     <div className="sw-actions">
       <button className="primary" disabled={phase === "opening" || phase === "testing"} onClick={() => void test()}>
         {phase === "idle" ? "Test microphone" : "Test again"}</button>
+      {(phase === "silent" || phase === "failed") && !onLinux() && <button onClick={() => void openLink(MICROPHONE_SETTINGS)}>
+        Open Windows microphone settings</button>}
     </div>
     <div className="sw-meter" role="meter" aria-label="Microphone level" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(level * 100)}>
       <span style={{ width: `${Math.round(level * 100)}%` }} />
@@ -107,7 +114,7 @@ export default function VoiceStep({ client, wanted, onDone, onSkip, open = openM
       {phase === "testing" && "Say something, such as “Hello”."}
       {phase === "heard" && `I can hear you${device ? ` on ${device}` : ""}. The microphone works.`}
       {phase === "silent" && "I didn't hear anything. Check that the right microphone is selected in Windows and not muted, and that microphone access is on in Windows Settings, Privacy & security, Microphone, then test again."}
-      {phase === "failed" && `The microphone couldn't be opened: ${error}`}
+      {phase === "failed" && error}
     </p>
     <p className="muted small">The wake phrase is “{BRAND.wakePhrase}” (Experimental). You can turn it on later in Settings, Voice.</p>
     <button className="small-button" aria-expanded={live} onClick={() => setLive(v => !v)}>

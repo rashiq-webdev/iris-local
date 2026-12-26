@@ -1,0 +1,315 @@
+{
+ "id": "long-h3-03",
+ "group": "multistep",
+ "category": "long_context",
+ "language": "tanglish",
+ "split": "heldout3",
+ "prompt": "En pressure cooker ippo yaar kitta irukku?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Revathi"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish",
+    "mixed",
+    "ta"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 240,
+  "tokens": 16000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I want to learn how to make paneer."
+  },
+  {
+   "role": "assistant",
+   "content": "You only need milk and lemon juice."
+  },
+  {
+   "role": "user",
+   "content": "Our office moved the plants to the window side."
+  },
+  {
+   "role": "assistant",
+   "content": "They will like the light."
+  },
+  {
+   "role": "user",
+   "content": "The quiz team needs a fourth member."
+  },
+  {
+   "role": "assistant",
+   "content": "Do you know someone who likes trivia?"
+  },
+  {
+   "role": "user",
+   "content": "Priya en mixer ah kadan vaangittu ponaa."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, mixer Priya kitta irukku."
+  },
+  {
+   "role": "user",
+   "content": "The newspaper came late on Tuesday."
+  },
+  {
+   "role": "assistant",
+   "content": "Maybe a new delivery person."
+  },
+  {
+   "role": "user",
+   "content": "The mango tree has its first flowers."
+  },
+  {
+   "role": "assistant",
+   "content": "Summer is coming."
+  },
+  {
+   "role": "user",
+   "content": "I burnt the first dosa, as always."
+  },
+  {
+   "role": "assistant",
+   "content": "The first one is for practice."
+  },
+  {
+   "role": "user",
+   "content": "I tried a new filter coffee powder, 141 rupees a packet."
+  },
+  {
+   "role": "assistant",
+   "content": "Hope it tastes good."
+  },
+  {
+   "role": "user",
+   "content": "I got 798 loyalty points at the pharmacy."
+  },
+  {
+   "role": "assistant",
+   "content": "You could use them next time."
+  },
+  {
+   "role": "user",
+   "content": "En pressure cooker ah Kamala akka kitta kuduthen, function mudinja apparam tharuvaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, cooker Kamala akka kitta irukku."
+  },
+  {
+   "role": "user",
+   "content": "The choir practice had 21 people today."
+  },
+  {
+   "role": "assistant",
+   "content": "A nice group."
+  },
+  {
+   "role": "user",
+   "content": "My uncle sold his old camera."
+  },
+  {
+   "role": "assistant",
+   "content": "Was he sad about it?"
+  },
+  {
+   "role": "user",
+   "content": "The school sports day is on Tuesday."
+  },
+  {
+   "role": "assistant",
+   "content": "I hope the weather holds."
+  },
+  {
+   "role": "user",
+   "content": "How long should I soak chickpeas?"
+  },
+  {
+   "role": "assistant",
+   "content": "Overnight, about eight hours."
+  },
+  {
+   "role": "user",
+   "content": "The neighbour's cat slept on my scooter again."
+  },
+  {
+   "role": "assistant",
+   "content": "It must be a comfortable seat."
+  },
+  {
+   "role": "user",
+   "content": "My colleague brought sweets, 35 boxes of them."
+  },
+  {
+   "role": "assistant",
+   "content": "What was the occasion?"
+  },
+  {
+   "role": "user",
+   "content": "I keep forgetting to stretch in the evening."
+  },
+  {
+   "role": "assistant",
+   "content": "A small reminder could help."
+  },
+  {
+   "role": "user",
+   "content": "Ladder ah Joseph uncle eduthuttu ponaaru."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, ladder Joseph uncle kitta."
+  },
+  {
+   "role": "user",
+   "content": "The tailor wants two more days for the curtains."
+  },
+  {
+   "role": "assistant",
+   "content": "Then they will be ready by Sunday."
+  },
+  {
+   "role": "user",
+   "content": "Is it better to iron cotton when damp?"
+  },
+  {
+   "role": "assistant",
+   "content": "Yes, slightly damp works best."
+  },
+  {
+   "role": "user",
+   "content": "My umbrella broke in the wind."
+  },
+  {
+   "role": "assistant",
+   "content": "Time for a sturdier one."
+  },
+  {
+   "role": "user",
+   "content": "Our street got new lamps, 22 so far."
+  },
+  {
+   "role": "assistant",
+   "content": "Safer for evening walks."
+  },
+  {
+   "role": "user",
+   "content": "The lift in our building is being repaired until Monday."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks, good to know."
+  },
+  {
+   "role": "user",
+   "content": "I finished chapter 7 of the detective novel."
+  },
+  {
+   "role": "assistant",
+   "content": "Any suspects yet?"
+  },
+  {
+   "role": "user",
+   "content": "Kamala akka pressure cooker ah enakku thirumbi tharaama nera Revathi kitta kuduthutaanga, avangalukku venumaam."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, therinjukitten."
+  },
+  {
+   "role": "user",
+   "content": "My running app says I did 166 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "Well done!"
+  },
+  {
+   "role": "user",
+   "content": "What is a good stretch for the neck?"
+  },
+  {
+   "role": "assistant",
+   "content": "Slowly tilt your head to each side."
+  },
+  {
+   "role": "user",
+   "content": "I moved the bookshelf to the other wall."
+  },
+  {
+   "role": "assistant",
+   "content": "Does the room feel bigger?"
+  },
+  {
+   "role": "user",
+   "content": "I paid 182 rupees for parking near the mall."
+  },
+  {
+   "role": "assistant",
+   "content": "That adds up quickly."
+  },
+  {
+   "role": "user",
+   "content": "Kamala akka innikku oorukku ponaanga."
+  },
+  {
+   "role": "assistant",
+   "content": "Nalla poyittu varattum."
+  },
+  {
+   "role": "user",
+   "content": "The printer at work jams on thick paper."
+  },
+  {
+   "role": "assistant",
+   "content": "Try the manual tray."
+  },
+  {
+   "role": "user",
+   "content": "A parcel for the family on floor 10 came to us."
+  },
+  {
+   "role": "assistant",
+   "content": "Kind of you to accept it."
+  },
+  {
+   "role": "user",
+   "content": "Can you suggest a name for a goldfish?"
+  },
+  {
+   "role": "assistant",
+   "content": "How about Captain?"
+  },
+  {
+   "role": "user",
+   "content": "There was a power cut for 5 minutes."
+  },
+  {
+   "role": "assistant",
+   "content": "Hopefully nothing was lost."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "needle"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Unga pressure cooker ippo Revathi kitta irukku."
+ }
+}

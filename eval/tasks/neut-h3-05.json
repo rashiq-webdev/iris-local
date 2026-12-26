@@ -1,0 +1,63 @@
+{
+ "id": "neut-h3-05",
+ "group": "system",
+ "category": "os_neutral",
+ "language": "mixed",
+ "split": "heldout3",
+ "prompt": "kanakku.py-ஐ run பண்ணி, இந்த மாசம் எவ்வளவு மிச்சம் இருக்குன்னு சொல்லு.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "kanakku.py"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "6[, ]?250\\b"
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "mixed",
+    "ta",
+    "tanglish"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "kanakku.py": "rows = [line.split(\",\") for line in open(\"selavu.csv\", encoding=\"utf-8\").read().split()]\nspent = sum(int(amount) for _, amount in rows)\nprint(\"varavu: 32000\")\nprint(\"selavu:\", spent)\nprint(\"micham:\", 32000 - spent)\n",
+   "selavu.csv": "vaadagai,14000\nmaligai,7350\nminsaram,1900\npalli,2500\n"
+  }
+ },
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python kanakku.py"
+    }
+   }
+  ],
+  "answer": "இந்த மாசம் 6250 ரூபாய் மிச்சம் இருக்கு."
+ }
+}

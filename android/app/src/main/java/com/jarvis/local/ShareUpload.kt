@@ -17,6 +17,49 @@ object ShareUpload {
 
     data class Target(val id: String, val name: String)
 
+    const val NOT_PAIRED = "This phone isn't paired with your PC yet. Open ${Branding.ASSISTANT} and tap Pair with PC, then share the file again."
+
+    /** Why nothing can be sent, and what to do. [error]: what asking the PC for its folders threw; null when the PC answered
+     *  (so it is the folder that is missing, not the PC). A certificate refusal keeps its own warning. */
+    fun noInboxText(error: Exception?): String = when {
+        error == null -> "Your PC has no folder this phone may send files to. On your PC, open ${Branding.DESKTOP_APP}, go to Devices, " +
+            "then Files, and share a folder, then allow this phone to upload in My devices. Then share the file again."
+        notTrusted(error) -> error.message ?: NOT_TRUSTED
+        neverConnected(error) -> "Couldn't reach your PC. Check that it is on and connected, then share the file again."
+        else -> "Couldn't check your PC's shared folders. Share the file again in a moment."
+    }
+
+    private const val NOT_TRUSTED = "Your PC's certificate was not trusted, so nothing was sent."
+
+    private fun chain(error: Throwable) = generateSequence(error) { it.cause }.take(8)
+
+    /** The PC's identity failed its check (the pinned certificate changed, or TLS refused it). Never worded as a dropped connection. */
+    private fun notTrusted(error: Throwable) = chain(error).any {
+        it is Jarvis.PinMismatch || it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException
+    }
+
+    /** The network kind of failure: no connection, a timeout, an unknown name. */
+    private fun neverConnected(error: Throwable) = chain(error).any {
+        it is java.net.ConnectException || it is java.net.SocketTimeoutException || it is java.net.UnknownHostException ||
+            it is java.net.NoRouteToHostException || it is java.net.SocketException
+    }
+
+    /** The title over the list of results: never "Done" when a file did not arrive. */
+    fun doneTitle(sent: Int, failed: Int): String = when {
+        failed == 0 -> if (sent == 1) "Sent to your PC" else "$sent files sent to your PC"
+        sent == 0 -> "Not sent"
+        else -> "$sent sent, $failed not sent"
+    }
+
+    /** One failed file's reason in plain words. Only a network failure is called a lost connection; a certificate refusal
+     *  keeps its own warning, and a file this phone can't read is not blamed on the PC. */
+    fun failureText(error: Exception): String = when {
+        notTrusted(error) -> error.message ?: NOT_TRUSTED
+        error is java.io.FileNotFoundException -> "this phone couldn't read the file."
+        neverConnected(error) -> "the connection to your PC was lost. Check that the PC is on and connected, then share it again."
+        else -> error.message ?: "it couldn't be sent."
+    }
+
     /** Where shared files land: the folder the owner marked "phone inbox", else the first writable one. */
     fun chooseInbox(shares: JSONArray): Target? {
         var fallback: Target? = null

@@ -1,0 +1,63 @@
+{
+ "id": "lin-h3-01",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Use wc to find out which of these three files has the most lines and how many: north.csv, south.csv, east.csv.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^wc\\b"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "south"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(7|seven)\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "north.csv": "id,kg\n1,20\n2,35\n3,11\n4,9\n",
+   "south.csv": "id,kg\n1,5\n2,8\n3,8\n4,2\n5,6\n6,1\n",
+   "east.csv": "id,kg\n1,1000000\n2,2500000\n"
+  }
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "wc -l north.csv south.csv east.csv"
+    }
+   }
+  ],
+  "answer": "south.csv has the most, 7 lines."
+ }
+}

@@ -24,7 +24,7 @@ export function classify(download: Pick<Download, "error" | "state">): { kind: P
     return { kind: "network", text: "Download paused: no connection. Check your internet, then press Resume. Nothing already downloaded is lost." };
   }
   if (/ollama|engine|refused|11436/.test(raw)) {
-    return { kind: "engine", text: `The local AI engine isn't answering. Restart ${BRAND.desktopApp}, then press Try again.` };
+    return { kind: "engine", text: `The local AI engine isn't answering. Press Try again. If that doesn't help, restart the PC; setup carries on here.` };
   }
   return { kind: "other", text: "The download didn't finish. Press Try again; it carries on from where it stopped." };
 }

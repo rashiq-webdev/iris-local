@@ -19,6 +19,7 @@ class PrepareReleaseTests(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
         (self.root / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+        (self.root / "PRERELEASE").write_text("final\n", encoding="utf-8")
         self.changelog = self.root / "CHANGELOG.md"
         self.notes = "## Unreleased\n\n- New release.\n"
         self.changelog.write_text(f"# Changelog\n\n{self.notes}\n## Older\n\nOld notes.\n", encoding="utf-8")
@@ -70,13 +71,13 @@ class PrepareReleaseTests(unittest.TestCase):
 
     def test_refuses_apk_version_mismatch(self):
         self.aapt.return_value.stdout = "package: name='example.jarvis' versionName='1.0.0'\n"
-        with self.assertRaisesRegex(ValueError, "APK versionName must match VERSION"):
+        with self.assertRaisesRegex(ValueError, "APK versionName must match VERSION and PRERELEASE"):
             self.prepare()
         self.assertFalse(self.output.exists())
 
     def test_refuses_bundle_version_mismatch(self):
         self.write_bundle(b"1.0.0")
-        with self.assertRaisesRegex(ValueError, "AAB versionName must match VERSION"):
+        with self.assertRaisesRegex(ValueError, "AAB versionName must match VERSION and PRERELEASE"):
             self.prepare()
         self.assertFalse(self.output.exists())
 

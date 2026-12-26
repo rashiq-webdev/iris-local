@@ -85,7 +85,7 @@ internal class PcAudioStream(private val context: Context, private val kind: PcA
             val url = base.newBuilder().addPathSegments(kind.path).build()
             val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
             Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-                ?.let { builder.header("X-Jarvis-Sig", it) }
+                .forEach { (name, value) -> builder.header(name, value) }
             socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     if (generation != mine) return

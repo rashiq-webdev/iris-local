@@ -132,7 +132,7 @@ object HelpFlows {
     private val ENGINE = Check("engine_running", "Is the local AI engine running?", "The AI engine answered.",
         "The AI engine is not answering. The program that runs the AI on this PC is stopped or still starting.",
         { isIn(it.text("engine_health"), listOf("down", "starting"), listOf("ok")) },
-        listOf(say("If the PC just started, wait about a minute."), say("Restart the app if it stays down.")))
+        listOf(say("If the PC just started, wait about a minute."), say("If it stays down, restart the PC, then use Repair in Settings, About.")))
     private val ONLINE = Check("device_online", "Is this device online?", "This device is online.",
         "This device has no internet or network connection.", { isIn(it.text("connectivity"), listOf("offline")) },
         listOf(say("Connect to Wi-Fi or mobile data, then try again.")))

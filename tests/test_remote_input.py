@@ -125,7 +125,7 @@ class RemoteInputTests(IsolatedState):
 
 class RouteTests(IsolatedState):
     def test_the_route_passes_trackpad_movement_and_doesnt_log_every_move(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import state
@@ -156,7 +156,7 @@ class FailureVisibilityTests(IsolatedState):
     left no trace on the PC and no message in full screen)."""
 
     def _desk(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

@@ -1,0 +1,54 @@
+{
+ "id": "chat-h3-05",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "tanglish",
+ "split": "heldout3",
+ "prompt": "Appo mothama ethana tablet vaanganum?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_matches",
+   "regex": "\\b13\\b"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Doctor oru tablet kuduthurukaar, kaalaila onnu, night onnu saapdanum."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, oru naalaikku rendu tablet."
+  },
+  {
+   "role": "user",
+   "content": "5 naal ku saapda sonnaar."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, 5 naal."
+  },
+  {
+   "role": "user",
+   "content": "Illa illa, ippo call panni 7 naal nu maathitaar. Night dose mattum kadaisi naal vendam nu sonnaar."
+  },
+  {
+   "role": "assistant",
+   "content": "Seri, 7 naal, kadaisi naal night dose illa."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Mothama 13 tablet vaanganum. 7 naal ku 14, aana kadaisi naal night dose vendam."
+ }
+}

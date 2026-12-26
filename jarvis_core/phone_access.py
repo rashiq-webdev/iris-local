@@ -9,6 +9,7 @@ import logging
 import re
 import shutil
 import subprocess
+import sys
 import threading
 import time
 import webbrowser
@@ -17,7 +18,9 @@ from . import remote_access, state
 from .branding import ASSISTANT_NAME
 
 LINK = re.compile(r"https://login\.tailscale\.com/[A-Za-z0-9/_?=&.%-]{1,300}")
-DOWNLOAD = "https://tailscale.com/download/windows"
+MAC = sys.platform == "darwin"
+DOWNLOAD = "https://tailscale.com/download/" + ("linux" if remote_access.LINUX else "mac" if MAC else "windows")
+TAILSCALE_MENU = "menu bar" if MAC else "Windows tray"
 WAIT_SECONDS = 600       # the owner is reading Tailscale's page
 CERT_SECONDS = 90        # the first certificate for a name is made on the first request
 STEPS = ("install", "sign_in", "publish", "check")
@@ -154,10 +157,12 @@ def _last_line(text):
 def _install(job):
     if remote_access._tailscale():
         return
-    winget = shutil.which("winget")
+    winget = None if MAC else shutil.which("winget")
     by_hand = "Install Tailscale from its own page, then press Continue."
     if not winget:
-        raise SetupStopped(by_hand, DOWNLOAD)
+        raise SetupStopped(by_hand if not MAC else
+                           "Download Tailscale for Mac from the page that opens, install it, open it once and allow what macOS asks. "
+                           "Then press Continue.", DOWNLOAD)
     _say(job, message="Installing Tailscale. Windows asks for your permission: choose Yes.")
     code, text = _run(job, [winget, "install", "--id", "Tailscale.Tailscale", "--exact", "--source", "winget", "--silent",
                             "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"], WAIT_SECONDS)
@@ -171,6 +176,10 @@ def _backend():
 
 
 def _sign_in(job):
+    if MAC:
+        from . import macos_system
+
+        macos_system.open_tailscale()   # its command line only answers while the app runs
     for _ in range(15):          # right after installing, its service needs a moment
         _stopped(job)
         try:
@@ -192,8 +201,11 @@ def _sign_in(job):
 
     code, text = _run(job, [remote_access._tailscale(), "up"], WAIT_SECONDS, page)
     if code or _backend().get("BackendState") != "Running":
-        raise SetupStopped(f"Tailscale is not signed in yet ({_last_line(text)}). Open Tailscale from the Windows tray, sign in, then "
-                           "press Continue.")
+        if remote_access.LINUX:
+            raise SetupStopped(f"Tailscale is not signed in yet. In a terminal, run: {remote_access.TAILSCALE_UP}  "
+                               "Sign in on the page it names, then press Continue.")
+        raise SetupStopped(f"Tailscale is not signed in yet ({_last_line(text)}). Open Tailscale from the {TAILSCALE_MENU}, sign in, "
+                           "then press Continue.")
 
 
 def _blocks_incoming(exe):
@@ -210,6 +222,9 @@ def _publish(job):
     login, _ = remote_access.restrict_login(follow_pc=True)
     exe = remote_access._tailscale()
     if _blocks_incoming(exe):
+        if remote_access.LINUX:
+            raise SetupStopped("Tailscale on this PC blocks connections from your other devices. In a terminal, run: "
+                               "sudo tailscale set --shields-up=false  Then press Continue.")
         raise SetupStopped("Tailscale on this PC blocks connections from your other devices. Click the Tailscale icon near the clock, open "
                            "Preferences and turn on \"Allow incoming connections\". Then press Continue.")
     host = str((_backend().get("Self") or {}).get("DNSName") or "").rstrip(".").lower()
@@ -221,7 +236,7 @@ def _publish(job):
         return
     if (((serve or {}).get("Web") or {}).get(f"{host}:443") or (serve.get("TCP") or {}).get("443")):
         raise SetupStopped("Another program on this PC already uses its Tailscale address, so I changed nothing. To replace it, run: "
-                           "tailscale serve --https=443 off")
+                           f"{'sudo ' if remote_access.LINUX else ''}tailscale serve --https=443 off")
     _say(job, message=f"Letting your own devices ({login}) reach {ASSISTANT_NAME}.")
 
     def page(link):
@@ -230,6 +245,9 @@ def _publish(job):
 
     code, text = _run(job, [exe, "serve", "--bg", "--https=443", remote_access.SERVER], WAIT_SECONDS, page)
     if code or not remote_access.serves_jarvis(remote_access._json(exe, "serve", "status"), host):
+        if remote_access.LINUX and "denied" in text.casefold():      # Tailscale on Linux obeys only root
+            raise SetupStopped(f"Tailscale needs your password for this. In a terminal, run: sudo tailscale serve --bg --https=443 "
+                               f"{remote_access.SERVER}  Then press Continue.")
         raise SetupStopped(f"Tailscale did not turn it on ({_last_line(text)}). Turn on HTTPS Certificates on the page that opens, then "
                            "press Continue.", "https://login.tailscale.com/admin/dns")
 

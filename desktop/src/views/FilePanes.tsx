@@ -162,7 +162,7 @@ function Browser({ client, share, label, revision, refresh, busy, run }: Browser
 export default function FilePanes({ client, shares, refreshHistory }: {
   client: JarvisClient;
   shares: FileShare[];
-  refreshHistory: () => Promise<void>;
+  refreshHistory: () => Promise<unknown>;
 }) {
   const [locations, setLocations] = useState<Record<string, string>>({});
   const [revision, setRevision] = useState(0);

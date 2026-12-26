@@ -1,6 +1,8 @@
 """Jarvis Connect C2: device identity (pinned P-256 keys, signed requests), pairing codes, and their routes."""
 import base64
+import hashlib
 from pathlib import Path
+import secrets
 import sys
 import time
 import unittest
@@ -29,6 +31,15 @@ def sign(private, method, path, stamp=None, nonce="n0nce-abcdefghijkl"):
     stamp = str(int(time.time()) if stamp is None else stamp)
     signature = private.sign(connect_identity.message(method, path, stamp, nonce), ec.ECDSA(hashes.SHA256()))
     return f"{stamp}.{nonce}.{base64.b64encode(signature).decode()}"
+
+
+def sign2(private, method, path, body=b"", stamp=None, nonce=None):
+    """X-Jarvis-Sig2 as the phone makes it. The message is written out here, not taken from the code under test."""
+    stamp, nonce = str(int(time.time()) if stamp is None else stamp), nonce or secrets.token_urlsafe(18)
+    digest = hashlib.sha256(body).hexdigest()
+    signed = f"jarvis-connect-v2\n{stamp}\n{nonce}\n{method}\n{path}\n{digest}".encode()
+    signature = private.sign(signed, ec.ECDSA(hashes.SHA256()))
+    return f"{stamp}.{nonce}.{digest}.{base64.b64encode(signature).decode()}"
 
 
 class IdentityTests(unittest.TestCase):
@@ -164,7 +175,7 @@ class PairingTests(IsolatedState):
 class RouteTests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -317,7 +328,7 @@ class LanSignatureTests(IsolatedState):
 
         headers = [(b"x-jarvis-device", key.encode())]
         if sig:
-            headers.append((b"x-jarvis-sig", sig.encode()))
+            headers.append((b"x-jarvis-sig2", sig.encode()))
         scope = {"type": "http", "method": "GET", "path": path, "query_string": b"", "headers": headers}
         if lan:
             scope["jarvis_transport"] = "lan"
@@ -328,10 +339,10 @@ class LanSignatureTests(IsolatedState):
 
         token, device_id = app_devices.register("P", kind="phone", public_key=self.public)
         self.assertFalse(web.device_ok(self.request(token), token))                          # unsigned
-        self.assertTrue(web.device_ok(self.request(token, sig=sign(self.private, "GET", "/app/events")), token))
+        self.assertTrue(web.device_ok(self.request(token, sig=sign2(self.private, "GET", "/app/events")), token))
         self.assertEqual(app_devices.presence(device_id)["transport"], "lan")
         other, _ = new_key()
-        self.assertFalse(web.device_ok(self.request(token, sig=sign(other, "GET", "/app/events", nonce="x" * 20)),
+        self.assertFalse(web.device_ok(self.request(token, sig=sign2(other, "GET", "/app/events", nonce="x" * 20)),
                                        token))
 
     def test_old_devices_without_a_key_stay_off_the_lan_but_keep_tailscale(self):
@@ -345,7 +356,7 @@ class LanSignatureTests(IsolatedState):
         from jarvis_server import web
 
         token, _ = app_devices.register("P", kind="phone", public_key=self.public)
-        request = self.request(token, sig=sign(self.private, "GET", "/app/events", nonce="y" * 20))
+        request = self.request(token, sig=sign2(self.private, "GET", "/app/events", nonce="y" * 20))
         self.assertTrue(web.device_ok(request, token))
         self.assertTrue(web.device_ok(request, token))      # the nonce isn't counted as a replay of itself
 

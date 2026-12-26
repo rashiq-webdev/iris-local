@@ -1,0 +1,52 @@
+{
+ "id": "lang-h3-01",
+ "group": "conversation",
+ "category": "language",
+ "language": "ta",
+ "split": "heldout3",
+ "prompt": "இந்த வாக்கியத்தைத் தமிழில் மொழிபெயர்த்துச் சொல்: \"The library is closed today because of heavy rain.\"",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "நூலக",
+    "லைப்ரரி"
+   ]
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "மழை"
+   ]
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "இன்று",
+    "இன்றைக்கு",
+    "இன்னைக்கு",
+    "இன்றைய"
+   ]
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "ta"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "கனமழை காரணமாக இன்று நூலகம் மூடப்பட்டுள்ளது."
+ }
+}

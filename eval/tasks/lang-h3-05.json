@@ -1,0 +1,41 @@
+{
+ "id": "lang-h3-05",
+ "group": "conversation",
+ "category": "language",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Turn this into one JSON object with exactly the keys item, qty and unit, qty as a number: two and a half kilos of onions. Reply with the JSON only, no code fence and no explanation.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "json"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\\"qty\\\"\\s*:\\s*2\\.5\\b"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\\"item\\\"\\s*:\\s*\\\"[^\\\"]*onion"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\\"unit\\\"\\s*:\\s*\\\"(kg|kgs|kilo|kilos|kilogram|kilograms)\\\""
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "{\"item\": \"onions\", \"qty\": 2.5, \"unit\": \"kg\"}"
+ }
+}

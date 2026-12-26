@@ -140,7 +140,7 @@ class ClipboardTests(Base):
 class RouteTests(Base):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

@@ -205,7 +205,9 @@ class Client(IsolatedState):
         (self.home / "key").write_bytes(b"k" * 32)  # a key but no shots folder: an older helper
         result = secure_screen.request_shot(1, self.home)
         self.assertEqual(result["reason"], "not_installed")
-        self.assertIn("-Update", result["detail"])
+        # A button, never a script to run; the public build has no helper to install and says so.
+        private = (Path(__file__).resolve().parents[1] / "scripts" / "setup-unlock.ps1").is_file()
+        self.assertIn("press the unlock button" if private else "doesn't include it", result["detail"])
         self.assertFalse(secure_screen.available(self.home))
 
     def test_no_answer_times_out_and_withdraws_the_request(self):
@@ -261,7 +263,7 @@ class Routes(IsolatedState):
     def setUp(self):
         super().setUp()
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         self.client = TestClient(server.build_app(), client=("127.0.0.1", 50123), raise_server_exceptions=False)
         for patch in device_patches():

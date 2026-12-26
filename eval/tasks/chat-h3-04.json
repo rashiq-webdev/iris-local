@@ -1,0 +1,55 @@
+{
+ "id": "chat-h3-04",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Remind me, what budget did I give you for my sister's present?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_matches",
+   "regex": "(haven't|have not|hasn't|didn't|did not|don't (?:have|see|recall|think)|do not have|never|no budget|not (?:given|told|mentioned|set|specified|said|shared)|only (?:gave|mentioned|told|set)|wasn't|isn't|without a budget|\\bno\\b.{0,30}\\b(?:budget|amount|limit)\\b)"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I want to buy Amma a saree, up to 4,000 rupees."
+  },
+  {
+   "role": "assistant",
+   "content": "A nice idea. I'll keep 4,000 rupees in mind for the saree."
+  },
+  {
+   "role": "user",
+   "content": "My sister's birthday is on the 19th, I need a present for her as well."
+  },
+  {
+   "role": "assistant",
+   "content": "Noted, your sister's birthday is on the 19th."
+  },
+  {
+   "role": "user",
+   "content": "She likes pottery and gardening."
+  },
+  {
+   "role": "assistant",
+   "content": "Then a planter or a pottery class could suit her."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "unknown"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "You haven't given me a budget for your sister's present yet. The 4,000 rupees was for Amma's saree."
+ }
+}

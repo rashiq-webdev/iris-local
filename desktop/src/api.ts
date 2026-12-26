@@ -2,7 +2,7 @@
 // Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
-import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PhoneAccessJob, PhoneAddresses, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, PinAccess, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PhoneAccessJob, PhoneAddresses, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
 import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
 import { BRAND } from "./branding";
 
@@ -54,7 +54,7 @@ export class JarvisClient {
     return this.session !== "";
   }
 
-  async health(): Promise<{ ok: boolean; api: number; build?: string }> {
+  async health(): Promise<{ ok: boolean; api: number; build?: string; version?: string }> {
     const reply = await this.fetcher(`${this.base}/api/v1/health`);
     if (!reply.ok) throw new ApiError(reply.status, `${BRAND.assistant} answered, but not as expected.`);
     return reply.json();
@@ -766,6 +766,24 @@ export class JarvisClient {
   /** The local-network connection (Connect C2; off by default). */
   lanStatus() {
     return this.request<LanStatus>("/api/v1/connect/lan");
+  }
+
+  pinAccess() {
+    return this.request<PinAccess>("/api/v1/connect/pin");
+  }
+
+  setPinAccess(change: { remote_sign_in?: boolean; grants?: string[] }) {
+    return this.request<PinAccess>("/api/v1/connect/pin", { method: "POST", body: JSON.stringify(change) });
+  }
+
+  /** Everyone locked out by wrong PINs may try again. */
+  unlockPin() {
+    return this.request<PinAccess>("/api/v1/connect/pin", { method: "POST", body: JSON.stringify({ unlock: true }) });
+  }
+
+  /** A new call PIN. It unpairs every phone and signs out every browser. */
+  newPin() {
+    return this.request<{ ok: boolean; pin: string }>("/api/v1/connect/pin", { method: "POST", body: JSON.stringify({ new_pin: true, confirmed: true }) });
   }
 
   setLan(enabled: boolean) {

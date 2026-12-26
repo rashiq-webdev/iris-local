@@ -52,6 +52,9 @@ else:
                     os.killpg(self.handle, signal.SIGKILL)
                 except ProcessLookupError:
                     pass
+                except PermissionError:
+                    if sys.platform != "darwin":  # a Mac says this, not "no such process", for a group that has just ended
+                        raise
 
         def close(self):
             self.handle = None

@@ -34,6 +34,12 @@ class BuildReleaseScriptTest(unittest.TestCase):
         self.assertIn("JARVIS_ANDROID_BUILD_DIR", self.text)
         self.assertLess(self.text.index("JARVIS_ANDROID_BUILD_DIR"), self.text.index(r"'app\outputs'"))
 
+    def test_the_version_is_checked_before_anything_is_built(self):
+        check = self.text.index("jarvis_core\\version.py")
+        self.assertIn("$LASTEXITCODE -ne 0", self.text[check:].split("\n")[1])
+        self.assertLess(check, self.text.index("cargo build"))
+        self.assertLess(self.text.index("The Android build can't carry"), self.text.index("cargo build"))
+
     def test_unsigned_switch_skips_the_key_lookup(self):
         # A dry run must never read the owner's key: the lookup sits inside "if (-not $Unsigned)".
         self.assertIn("[switch]$Unsigned", self.text)

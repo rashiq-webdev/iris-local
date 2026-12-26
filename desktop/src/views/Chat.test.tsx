@@ -159,3 +159,46 @@ it("deleting needs a second click, and says when history is off", async () => {
   fireEvent.click(screen.getByRole("button", { name: "History" }));
   await waitFor(() => expect(screen.getByText(/switched off/)).toBeTruthy());
 });
+
+it("shows a waiting approval even when this chat is not waiting for an answer", async () => {
+  const approve = vi.fn(async () => ({ ok: true }));
+  const client = { approve } as unknown as JarvisClient;
+  const status = { busy: true, request: "", steps: [], pending: { id: "p1", summary: "Open Notepad\nmore" }, paused: false, mode: "assistant" };
+  render(<Chat client={client} status={status} />);
+  expect(screen.getByRole("group", { name: "Approval needed" }).textContent).toContain("Open Notepad\nmore");   // all of it, not the first line
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Allow once" })); });
+  expect(approve).toHaveBeenCalledWith("p1", true);
+});
+
+it("offers the AI Hub when a message failed because of the AI model", async () => {
+  const chatStream = vi.fn(async () => { throw new Error("model 'qwen3.5:9b' not found"); });
+  const onOpen = vi.fn();
+  render(<Chat client={{ chatStream } as unknown as JarvisClient} status={null} onOpen={onOpen} />);
+  fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+  expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Check the AI model" }));
+  expect(onOpen).toHaveBeenCalledWith("ai-hub");
+});
+
+it("does not point at the AI Hub for a failure that is not about the model", async () => {
+  const chatStream = vi.fn(async () => { throw new Error("The PC is locked."); });
+  render(<Chat client={{ chatStream } as unknown as JarvisClient} status={null} onOpen={vi.fn()} />);
+  fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
+  expect(screen.getByRole("button", { name: "Get help" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Check the AI model" })).toBeNull();
+});
+
+it("fills the message box from an example and says when no earlier chat matches a search", async () => {
+  const chatSessions = vi.fn(async () => ({ enabled: true, sessions: [{ id: "a", title: "Plan the trip", updated: "2026-12-01T10:00:00", created: "2026-12-01T10:00:00", count: 2, channel: "desktop" }] }));
+  render(<Chat client={{ chatSessions } as unknown as JarvisClient} status={null} />);
+  fireEvent.click(screen.getByRole("button", { name: "What can you help me with?" }));
+  expect(screen.getByPlaceholderText<HTMLTextAreaElement>(`Message ${BRAND.assistant}`).value).toBe("What can you help me with?");
+  fireEvent.click(screen.getByRole("button", { name: "History" }));
+  await waitFor(() => expect(screen.getByText("Plan the trip")).toBeTruthy());
+  fireEvent.change(screen.getByLabelText("Search chats"), { target: { value: "printer" } });
+  expect(screen.getByText(/No chat has "printer" in its name\./)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Show all chats" }));
+  expect(screen.getByText("Plan the trip")).toBeTruthy();
+});

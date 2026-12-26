@@ -5,6 +5,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 from starlette.routing import Route
 
+import ollama_runtime
 from jarvis_core import (
     brain_profiles, community_catalog, gpu, hardware, model_bench, model_catalog, model_choice, model_downloads, model_import,
     model_measure, model_trust, models, recommend, security_lab, state, tools_misc,
@@ -41,7 +42,12 @@ def _phone_reads(who):
 
 def _installed():
     # Apply the same eligibility checks as LocalEngine.generate.
-    catalog = tools_misc._ollama("/api/tags")["models"]
+    try:
+        reply = tools_misc._ollama("/api/tags")
+    except httpx.ConnectError:  # nothing has needed the local AI since the PC started
+        tools_misc.start_engine()
+        reply = tools_misc._ollama("/api/tags")
+    catalog = reply["models"]
     if not isinstance(catalog, list):
         raise ValueError("unexpected model list from Ollama")
     return {
@@ -69,15 +75,19 @@ async def choices(request):
         return refused
     try:
         return JSONResponse(await run_in_threadpool(_choices))
+    except RuntimeError as error:  # the local AI engine is missing or didn't start: its own sentence
+        return _error(str(error), 502)
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
-        return _error("Couldn't read the local Ollama models.", 502)
+        return _error("Couldn't read the AI models on this PC. Wait a minute, then try again.", 502)
 
 
 def _apply(action, model):
     try:
         installed = _installed()
+    except RuntimeError as error:  # the local AI engine is missing or didn't start: its own sentence
+        return _error(str(error), 502)
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
-        return _error("Couldn't read the local Ollama models.", 502)
+        return _error("Couldn't read the AI models on this PC. Wait a minute, then try again.", 502)
     if model not in installed:
         return _error("Install this model before using it.", 400)
     if state.paused():
@@ -141,6 +151,15 @@ def _hub_view():
     settings = read("settings", {}, state.load_settings)
     hw = read("hardware", {"schema": 1, "models": [], "loaded": None, "errors": []},
               hardware.inventory, settings)
+    engine = (hw.get("engines") or {}).get("ollama") or {}
+    if engine.get("running") is False and ollama_runtime.installed():
+        # Without this the Hub says that no model is installed until the first question after a PC restart.
+        read("engine", None, tools_misc.start_engine)
+        if "engine" not in errors:
+            hw = read("hardware", hw, hardware.inventory, settings)
+    engine = (hw.get("engines") or {}).get("ollama")
+    if isinstance(engine, dict):
+        engine["installed"] = engine.get("running") is True or ollama_runtime.installed()
     if "hardware" in errors:
         hw["errors"].append(errors["hardware"])
     catalog = read("catalog", {}, model_catalog.load)
@@ -255,10 +274,11 @@ def _change_download(body):
     if action in ("start", "retry") and state.paused():
         raise RuntimeError(f"{ASSISTANT_NAME} is paused. Tap Resume first.")
     if action == "start":
-        model_downloads.start(_model(body), confirmed=True)
+        tools_misc.start_pull(_model(body))
     elif action == "cancel":
         model_downloads.cancel()
     else:
+        tools_misc.start_engine()
         model_downloads.retry()
     return model_downloads.status()
 
@@ -296,7 +316,7 @@ async def _mutation(request, permission, operation):
     except RuntimeError as error:
         return _error(str(error), 409)
     except httpx.HTTPError:
-        return _error("Couldn't reach the local Ollama server.", 502)
+        return _error("The local AI engine didn't answer. Wait a minute, then try again.", 502)
 
 
 def _benchmark(body):
@@ -400,8 +420,10 @@ async def community(request):
     full = bool(who.this_pc and web.transport(request) == "local")
     try:
         return JSONResponse(await run_in_threadpool(_community_view, full))
+    except RuntimeError as error:  # the local AI engine is missing or didn't start: its own sentence
+        return _error(str(error), 502)
     except (httpx.HTTPError, KeyError, TypeError, ValueError):
-        return _error("Couldn't read the local Ollama models.", 502)
+        return _error("Couldn't read the AI models on this PC. Wait a minute, then try again.", 502)
 
 
 def _community_select(body):

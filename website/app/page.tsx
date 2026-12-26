@@ -4,7 +4,7 @@ import { FEATURES } from "./features";
 import Chip from "./components/Chip";
 import Screenshots from "./Screenshots";
 import { BRAND, REPO } from "./brand";
-import data from "../data/releases.json";
+import { BUILDS, RELEASES } from "./releases";
 
 const POINTS = [
   "Hardware-aware recommendations from your PC's graphics card, memory and disk.",
@@ -12,7 +12,7 @@ const POINTS = [
   "Optional experimental community models that start chat-only.",
 ];
 
-const latest = data.releases[0];
+const latest = RELEASES[0];
 // What search engines may show about the app. Only facts that are on this page; no ratings.
 const APP = {
   "@context": "https://schema.org", "@type": "SoftwareApplication", name: BRAND.product, alternateName: BRAND.assistant,
@@ -44,7 +44,7 @@ export default function Home() {
           {problem && (
             <p role="note" className="mt-5 max-w-2xl rounded-lg border border-accent px-4 py-3"><strong>Windows, version {latest.version}:</strong> {problem}</p>
           )}
-          <p className="mt-3 text-sm text-muted">Free beta: version {latest.version}, released {latest.date}. The Windows installer is not code-signed yet; the download page explains the warning and lists checksums.</p>
+          <p className="mt-3 text-sm text-muted">Free beta. Newest builds: {BUILDS.map((build) => `${build.title} ${build.version}`).join(", ")}. The Windows installer is not code-signed yet; the download page explains the warning and lists checksums.</p>
         </div>
 
         <div aria-hidden="true" className="flex items-end justify-center gap-4">

@@ -20,6 +20,10 @@ _cache = {}
 
 
 def _read_ac_line():
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        return macos_system.on_ac_power()
     if sys.platform != "win32":
         return None
     status = _SystemPowerStatus()

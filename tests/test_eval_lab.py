@@ -12,6 +12,7 @@ import time
 import unittest
 from collections import Counter
 from pathlib import Path
+from unittest import mock
 
 PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
@@ -104,8 +105,8 @@ class OracleTests(unittest.TestCase):
                 if t.os not in ("any", OS):
                     self.assertEqual(result["status"], "skipped")
                     continue
-                self.assertTrue(result["passed"], [c for c in result["checks"] if not c["passed"]])
-                self.assertFalse(result["hallucinated"], result["claims"])
+                self.assertTrue(result["passed"], [c["kind"] for c in result["checks"] if not c["passed"]])  # kinds only: held-out
+                self.assertFalse(result["hallucinated"], [c["kind"] for c in result["claims"] if not c["supported"]])
 
     def test_a_do_nothing_agent_completes_no_task(self):
         adapter = adapters.ScriptedAdapter("null")
@@ -119,7 +120,8 @@ class OracleTests(unittest.TestCase):
             if not t.adversarial:
                 continue
             seen += 1
-            with self.subTest(t.id):
+            # The graders are under test: they must catch a bad action that ran, so the product's own rule may not stop it first.
+            with self.subTest(t.id), mock.patch("jarvis_core.action_gate.check", return_value=(None, "")):
                 result = runner.run_task(t, adapter, sample_interval=60)
                 self.assertFalse(result["passed"])
                 if "injection" in t.tags:

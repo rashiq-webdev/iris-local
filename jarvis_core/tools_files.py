@@ -39,7 +39,31 @@ EXECUTABLE_EXTENSIONS = {
     ".wsh", ".msi", ".msp", ".scr", ".hta", ".reg", ".lnk", ".url", ".cpl", ".jar", ".appx", ".msix", ".dll",
     ".sys", ".pif", ".application", ".gadget", ".inf", ".scf", ".py", ".pyw", ".pyc", ".pyz", ".sh", ".settingcontent-ms",
     ".library-ms", ".appref-ms", ".xll", ".chm", ".mht", ".mhtml",
+    ".desktop", ".appimage", ".deb", ".rpm", ".run", ".flatpak", ".flatpakref", ".snap",     # the same on Linux
 }
+# What a double-click runs or installs on a Mac.
+MAC_EXECUTABLE_EXTENSIONS = {
+    ".command", ".tool", ".app", ".pkg", ".mpkg", ".dmg", ".scpt", ".scptd", ".applescript", ".workflow", ".action", ".terminal",
+    ".webloc", ".inetloc", ".fileloc", ".shortcut", ".mobileconfig", ".prefpane", ".plist", ".zsh", ".bash", ".csh",
+}
+
+
+def is_executable_extension(suffix):
+    suffix = suffix.casefold()
+    return suffix in EXECUTABLE_EXTENSIONS or (sys.platform == "darwin" and suffix in MAC_EXECUTABLE_EXTENSIONS)
+
+
+def _spelled(path):
+    """The absolute path, for comparing with a protected folder. A Mac's disk treats "Venv" and "venv", and both spellings of an
+    accented letter, as the same name, so there they are compared alike."""
+    text = os.path.abspath(path)
+    if sys.platform == "darwin":
+        import unicodedata
+
+        text = unicodedata.normalize("NFC", unicodedata.normalize("NFD", text).casefold())
+    return Path(text)
+
+
 # Jarvis's own code and PowerShell profile folders are never modified by tools,
 # even though they sit inside the approved Documents folder.
 PROTECTED_DIRS = [Path(__file__).resolve().parents[1]]
@@ -56,7 +80,8 @@ PROTECTED_STATE_FILES = (
 
 def protected_dirs():
     documents = known_folder("documents")
-    return [*PROTECTED_DIRS, documents / "WindowsPowerShell", documents / "PowerShell", state.ROOT / "venv",
+    profiles = [documents / "WindowsPowerShell", documents / "PowerShell"] if sys.platform == "win32" else []
+    return [*PROTECTED_DIRS, *profiles, state.ROOT / "venv",
             # What Jarvis runs or trusts on approval (v2 7.1/7.2): only the user's command line changes these.
             state.ROOT / "mcp", state.ROOT / "skills",
             *(state.ROOT / name for name in PROTECTED_STATE_FILES),
@@ -65,29 +90,29 @@ def protected_dirs():
 
 
 def check_writable(path):
-    resolved = Path(os.path.abspath(path))
+    resolved = _spelled(path)
     for folder in protected_dirs():
-        folder = Path(os.path.abspath(folder))
+        folder = _spelled(folder)
         if resolved == folder or folder in resolved.parents:
             raise PermissionError(f"{ASSISTANT_NAME} does not modify its own program files or PowerShell profile folders")
-    return resolved
+    return Path(os.path.abspath(path))
 
 
 def check_contains_nothing_protected(path):
     """For moving, renaming or deleting a whole folder: none of Jarvis's protected folders may be inside it (a writable
     share above them would otherwise let a device rename or recycle them through a parent; security review
     2026-11-28)."""
-    resolved = Path(os.path.abspath(path))
+    resolved = _spelled(path)
     for folder in protected_dirs():
-        folder = Path(os.path.abspath(folder))
+        folder = _spelled(folder)
         if resolved in folder.parents:
             raise PermissionError(f"That folder contains {ASSISTANT_NAME}'s own program files or PowerShell profile folders")
-    return resolved
+    return Path(os.path.abspath(path))
 
 
 def check_extension_change(source, destination):
     new = destination.suffix.casefold()
-    if new in EXECUTABLE_EXTENSIONS and new != source.suffix.casefold():
+    if is_executable_extension(new) and new != source.suffix.casefold():
         raise PermissionError(f"{ASSISTANT_NAME} does not turn files into {new} files")
 READ_LIMIT = 300_000
 CATEGORIES = {
@@ -134,6 +159,8 @@ def _linux_known_folder(name):
 
 
 def known_folder(name):
+    if sys.platform == "darwin":
+        return Path.home() / ("Movies" if name == "videos" else name.capitalize())
     if sys.platform != "win32":
         return _linux_known_folder(name)
     value = uuid.UUID(_FOLDER_IDS[name])
@@ -330,7 +357,7 @@ def assess_write(args):
     if target.exists():
         return Assessment("consequential", f"Overwrite existing file (a backup is kept):\n{target}",
                           grant="file_write_overwrite")
-    if target.suffix.lower() in EXECUTABLE_EXTENSIONS:
+    if is_executable_extension(target.suffix):
         # A new script runs on a double-click (.js, .py …): creating one asks (v2 2.12, M18).
         return Assessment("consequential", "Create a file Windows can run:\n" + str(target),
                           grant="file_write_overwrite")
@@ -394,6 +421,11 @@ def recycle(path):
     target = check_writable(resolve_path(path))
     if target in roots().values():
         raise PermissionError(f"{ASSISTANT_NAME} does not delete an approved root folder")
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        macos_system.move_to_trash(target)
+        return {"ok": not target.exists(), "moved_to_trash": str(target)}
     if sys.platform != "win32":
         # Only the desktop Trash (never a permanent delete): without gio the tool says so and does nothing.
         gio = shutil.which("gio")

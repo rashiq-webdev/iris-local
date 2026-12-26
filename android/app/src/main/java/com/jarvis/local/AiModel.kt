@@ -72,7 +72,11 @@ internal class AiState private constructor(
     }
 
     fun applyError(status: Int? = null): AiState {
-        val message = if (status == 409) "${Branding.ASSISTANT} is busy" else "Could not get a reply from ${Branding.ASSISTANT}"
+        val message = when (status) {
+            409 -> "${Branding.ASSISTANT} is still working on another request. Wait a moment, then tap Retry."
+            401 -> HomeState.Failed.NOT_ACCEPTED.label
+            else -> "${Branding.ASSISTANT} didn't answer. Check that your PC is on and connected, then tap Retry."
+        }
         return AiState(messages, false, message)
     }
 

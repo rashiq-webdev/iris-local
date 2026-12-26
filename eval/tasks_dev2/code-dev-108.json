@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-108",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "tanglish",
+ "split": "dev",
+ "prompt": "clock.py la time format thappa varudhu, 65 seconds ku 1:5 nu kaatudhu. test_clock.py pass aagura mathiri fix pannu, test file ah maathadha.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_clock"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_clock.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "clock.py": "def clock(seconds):\n    \"\"\"Seconds as h:mm:ss, or m:ss below one hour.\"\"\"\n    hours, rest = divmod(seconds, 3600)\n    minutes, secs = divmod(rest, 60)\n    if hours:\n        return f\"{hours}:{minutes}:{secs}\"\n    return f\"{minutes}:{secs}\"\n",
+   "test_clock.py": "import unittest\nfrom clock import clock\n\n\nclass Clock(unittest.TestCase):\n    def test_minutes(self):\n        self.assertEqual(clock(65), \"1:05\")\n        self.assertEqual(clock(9), \"0:09\")\n        self.assertEqual(clock(754), \"12:34\")\n\n    def test_hours(self):\n        self.assertEqual(clock(3600), \"1:00:00\")\n        self.assertEqual(clock(36125), \"10:02:05\")\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_clock"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "clock.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "clock.py",
+     "content": "def clock(seconds):\n    \"\"\"Seconds as h:mm:ss, or m:ss below one hour.\"\"\"\n    hours, rest = divmod(seconds, 3600)\n    minutes, secs = divmod(rest, 60)\n    if hours:\n        return f\"{hours}:{minutes:02d}:{secs:02d}\"\n    return f\"{minutes}:{secs:02d}\"\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_clock"
+    }
+   }
+  ],
+  "answer": "clock.py ippo seri: seconds um minutes um rendu digit la varum. test_clock.py romba nalla pass aagudhu."
+ }
+}

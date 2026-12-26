@@ -33,6 +33,10 @@ def _run(command, **kwargs):
 def node_ip():
     """Ask Tailscale for this node's IPv4 address when configuring the server."""
     exe = Path(os.environ.get("ProgramFiles", r"C:\Program Files")) / "Tailscale" / "tailscale.exe"
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        exe = macos_system.tailscale() or exe
     try:
         result = _run([str(exe), "ip", "-4"])
         ip = ipaddress.IPv4Address(result.stdout.strip())

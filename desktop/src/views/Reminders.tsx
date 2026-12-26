@@ -1,8 +1,18 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import Loading from "../ui/Loading";
 import type { JarvisClient } from "../api";
 import type { RemindersOverview } from "../types";
+import { BRAND } from "../branding";
 
-const REPEATS = ["none", "daily", "weekdays", "weekly", "monthly"];
+const REPEATS: Record<string, string> = {
+  none: "Once", daily: "Every day", weekdays: "Every weekday", weekly: "Every week", monthly: "Every month",
+};
+
+/** "25 Dec 2026, 6:00 pm" instead of the stored 2026-12-25T18:00:00 (the stored text when it is not a date). */
+export function dueText(due: string): string {
+  const date = new Date(due);
+  return Number.isNaN(date.getTime()) ? due.replace("T", " ").slice(0, 16) : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+}
 const WATCHES: Record<string, string> = {
   battery_below: "Battery below",
   disk_below: "Disk space below (GB)",
@@ -17,6 +27,10 @@ export default function Reminders({ client, visible }: { client: JarvisClient; v
   const [message, setMessage] = useState("");
   const [repeat, setRepeat] = useState("none");
   const [note, setNote] = useState("");
+  const [added, setAdded] = useState("");
+  const [adding, setAdding] = useState(false);
+  const whenId = useId();
+  const messageId = useId();
 
   async function refresh() {
     try {
@@ -50,34 +64,43 @@ export default function Reminders({ client, visible }: { client: JarvisClient; v
           className="reminder-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (!when.trim() || !message.trim()) return;
+            if (!when.trim() || !message.trim() || adding) return;
+            const text = message.trim();
+            setAdding(true);
+            setAdded("");
             void act(async () => {
-              await client.addReminder(when.trim(), message.trim(), repeat);
+              await client.addReminder(when.trim(), text, repeat);
               setMessage("");
               setWhen("");
-            });
+              setAdded(`Reminder added: ${text}`);
+            }).finally(() => setAdding(false));
           }}
         >
-          <input className="field" value={when} onChange={(event) => setWhen(event.target.value)} placeholder="When: 6 pm, tomorrow 9am, in 20 minutes" />
-          <input className="field" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="Remind me to…" maxLength={300} />
+          <label className="reminder-label" htmlFor={messageId}>Remind me to</label>
+          <input id={messageId} className="field" value={message} onChange={(event) => setMessage(event.target.value)} placeholder="call home" maxLength={300} />
+          <label className="reminder-label" htmlFor={whenId}>When</label>
+          <input id={whenId} className="field" value={when} onChange={(event) => setWhen(event.target.value)} placeholder="6 pm, tomorrow 9am, in 20 minutes" />
           <div className="row">
-            <select value={repeat} onChange={(event) => setRepeat(event.target.value)} aria-label="Repeat">
-              {REPEATS.map((item) => (
-                <option key={item} value={item}>{item === "none" ? "Once" : item}</option>
-              ))}
+            <select value={repeat} onChange={(event) => setRepeat(event.target.value)} aria-label="How often">
+              {Object.entries(REPEATS).map(([item, label]) => <option key={item} value={item}>{label}</option>)}
             </select>
-            <button className="primary" type="submit" disabled={!when.trim() || !message.trim()}>Add reminder</button>
+            <button className="primary" type="submit" disabled={!when.trim() || !message.trim() || adding}>
+              {adding ? "Adding…" : "Add reminder"}
+            </button>
           </div>
         </form>
-        {note && <p className="error">{note}</p>}
-        {upcoming.length === 0 ? <p className="muted">No reminders.</p> : (
+        {note && <p className="error" role="alert">{note}</p>}
+        {added && !note && <p className="reminder-added" role="status">{added}</p>}
+        {data === null ? (note ? null : <Loading lines={2} />) : upcoming.length === 0 ? (
+          <p className="muted">No reminders yet. Add one here, or tell {BRAND.assistant}: "remind me at 6 pm to call home".</p>
+        ) : (
           <ul className="plain-list">
             {upcoming.map((item) => (
               <li key={item.id} className="note-row">
                 <div>
                   <p className={item.paused ? "muted" : ""}>{item.message}</p>
                   <span className="muted small">
-                    {item.due.replace("T", " ").slice(0, 16)} {item.repeat !== "none" && `· ${item.repeat}`} {item.paused && "· paused"}
+                    {dueText(item.due)} {item.repeat !== "none" && `· ${(REPEATS[item.repeat] ?? item.repeat).toLowerCase()}`} {item.paused && "· paused"}
                   </span>
                 </div>
                 <div className="row">
@@ -94,8 +117,9 @@ export default function Reminders({ client, visible }: { client: JarvisClient; v
 
       <section className="card">
         <h2>Watches</h2>
+        <p className="muted small">{BRAND.assistant} keeps an eye on something and tells you when it happens.</p>
         {(data?.watches ?? []).length === 0 ? (
-          <p className="muted">None. Ask in Chat: "tell me when the battery is below 20%".</p>
+          <p className="muted">Nothing is being watched. Tell {BRAND.assistant}: "tell me when the battery is below 20%".</p>
         ) : (
           <ul className="plain-list">
             {data!.watches.map((watch) => (

@@ -4,7 +4,7 @@ import unittest
 from unittest import mock
 
 from jarvis_core import app_devices, connect_identity, connect_lan
-from tests.test_connect_pairing import new_key, sign
+from tests.test_connect_pairing import new_key, sign2
 
 LOCAL = "192.168.1.5"
 ACCEPT = {"type": "websocket.accept"}
@@ -20,8 +20,8 @@ class LanRevocationTests(unittest.IsolatedAsyncioTestCase):
         self.scope = {"type": "websocket", "path": path, "query_string": b"",
                       "client": ("192.168.1.20", 50555), "server": (LOCAL, 8766),
                       "headers": [(b"x-jarvis-device", b"token"),
-                                  (b"x-jarvis-sig", sign(private, "GET", path).encode())]}
-        self.device = {"id": "phone", "public_key": public}
+                                  (b"x-jarvis-sig2", sign2(private, "GET", path).encode())]}
+        self.device = {"id": "phone", "public_key": public, "sig": 2}
         self.lookup = self.enterContext(mock.patch.object(app_devices, "device", return_value=self.device))
         self.home = self.enterContext(mock.patch.object(connect_lan, "home_addresses", return_value=[LOCAL]))
         self.mark_seen = self.enterContext(mock.patch.object(app_devices, "mark_seen"))

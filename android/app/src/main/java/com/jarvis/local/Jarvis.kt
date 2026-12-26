@@ -192,11 +192,16 @@ object Jarvis {
         val lan = target.lan
         if (lan != null) {
             try {
-                val reply = send(lan.base + path, method, body, contentType, target.key, null, timeoutMs, lan, path, binary = binary)
+                val reply = HomeCall.run(method, stillThere = { homeAnswers(lan, target.key) }) {
+                    send(lan.base + path, method, body, contentType, target.key, null, timeoutMs, lan, path, binary = binary)
+                }
                 if (!reply.lanRefused) { RouteMemory.worked(appContext, RoutePlan.HOME, lan.base); return reply }
-                LanClient.markDown(10 * 60_000L)  // the PC's guard said no (nothing ran): Tailscale for now
+                SelfHeal.noteRefused(appContext)  // the PC's guard said no (nothing ran): another route now, this one again soon
+            } catch (slow: HomeCall.SlowPc) {
+                LanClient.note("a $method was slow, the home Wi-Fi still works")
+                throw slow.timeout  // the PC is busy, not away: another route leads to the same busy PC
             } catch (error: java.io.IOException) {
-                LanClient.markDown()               // not on the home Wi-Fi, or the PC's connection is off
+                LanClient.markDown(why = "a $method failed: ${ConnectSync.problem(error)}")  // not on the home Wi-Fi, or the PC's connection is off
                 SelfHeal.noteFailure(appContext)   // re-check the route soon (debounced), not in this call
                 // Retry over Tailscale only when nothing reached the PC (or it only read): never run a POST twice.
                 if (error !is LanUnreachable && method != "GET") throw error
@@ -224,12 +229,27 @@ object Jarvis {
     }
 
     /**
-     * The X-Jarvis-Sig header for a request to a VPN address, or null for any other address. The PC's VPN listener
+     * The signature headers for a request to a VPN address, or none for any other address. The PC's VPN listener
      * accepts a device request only with a fresh signature by this phone's Keystore key (like the home network);
      * the app's web view has no such key, so it uses the cookie a signed /app/login gives it.
      */
-    fun vpnSignature(url: String, method: String, pathAndQuery: String): String? =
-        if (PcAddress.isVpnUrl(url)) DeviceIdentity.signRequest(method, pathAndQuery) else null
+    fun vpnSignature(url: String, method: String, pathAndQuery: String, body: ByteArray = ByteArray(0)): Map<String, String> =
+        if (PcAddress.isVpnUrl(url)) DeviceIdentity.signRequest(method, pathAndQuery, body) else emptyMap()
+
+    /** After a late answer: does the PC still answer on the home Wi-Fi? A tiny request the PC never has to work for. The first
+     *  try may get a connection that died while the phone slept, so a silent one is tried once more. */
+    private fun homeAnswers(lan: LanClient.Endpoint, key: String?): Boolean {
+        repeat(2) {
+            try {
+                val reply = send(lan.base + HEALTH, "GET", null, "application/json", key, null, 2_000, lan, HEALTH)
+                return reply.status == 200 && !reply.lanRefused
+            } catch (_: java.net.SocketTimeoutException) {
+            } catch (_: java.io.IOException) { return false }
+        }
+        return false
+    }
+
+    private const val HEALTH = "/api/v1/health"
 
     /** The home-network connection didn't open (nothing was sent). */
     class LanUnreachable(cause: Exception) : java.io.IOException(cause)
@@ -266,19 +286,20 @@ object Jarvis {
                 connection.sslSocketFactory = LanClient.pinnedFactory(pinned)
                 connection.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }  // the pin decides
             }
+            val signed = body ?: ByteArray(0)
             if (lan != null) {
-                val signature = try { DeviceIdentity.signRequest(method, path) } catch (error: Exception) {
+                val signature = try { DeviceIdentity.signRequest(method, path, signed) } catch (error: Exception) {
                     throw LanUnreachable(error)  // no Keystore key: nothing was sent, use Tailscale
                 }
-                connection.setRequestProperty("X-Jarvis-Sig", signature)
+                signature.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             }
             if (lan == null && deviceKey != null) {  // the VPN, and a pinned home address: every device request is signed
                 val signature = try {
-                    if (pinned != null) DeviceIdentity.signRequest(method, path) else vpnSignature(url, method, path)
+                    if (pinned != null) DeviceIdentity.signRequest(method, path, signed) else vpnSignature(url, method, path, signed)
                 } catch (error: Exception) {
                     throw java.io.IOException("This phone's security key isn't available", error)
                 }
-                if (signature != null) connection.setRequestProperty("X-Jarvis-Sig", signature)
+                signature.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             }
             connection.requestMethod = method
             connection.connectTimeout = connectMs ?: if (lan != null) 2_000 else 15_000

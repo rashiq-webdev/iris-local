@@ -20,7 +20,7 @@ PC-screen panel is a web page (`voice_call.html`) that Jarvis's WebView loads fr
   in-memory flag set by `ConnectSync.probe` in the listener service; the window runs in another process, so its calls may
   not see it. The web page never uses `LanClient` at all.
 - Server side already supports this: `LanGuard` accepts any non-CLOSED path, WebSocket upgrades included, from a paired device
-  with `X-Jarvis-Device` and a fresh `X-Jarvis-Sig` (per-request nonce; replays are refused: see the `connect_vpn refused
+  with `X-Jarvis-Device` and a fresh `X-Jarvis-Sig2` over the request and its body (per-request nonce; replays are refused: see the `connect_vpn refused
   replayed /app/events` audit lines). It refuses `Cookie`/`Authorization`/forwarded headers and the paths `/login`,
   `/local-login`, `/app/login`, `/app/register`, `/api/v1/session`, `/api/v1/events`, `/helper/`. So the page cannot
   simply be pointed at the home address: it lives on a cookie from `/app/login`.

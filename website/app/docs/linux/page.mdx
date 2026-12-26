@@ -15,20 +15,69 @@ desktop with a microphone or a GPU. Expect rough edges, and please report them.
 
 ## You need
 
-- Ubuntu 22.04 or newer, x86_64.
-- Python 3.11 (the installer checks for it).
+- Ubuntu 22.04, 24.04 or 26.04, x86_64, and a normal user account (not root).
+- About 10 GB of free disk space for Iris and an AI model.
 - See [Hardware](/hardware/) for local AI hardware guidance.
 
-## Steps
+You don't need to install Python: if Python 3.11 is missing, the installer downloads it for Iris only.
 
-From the unpacked tarball or a copy of the repository, run the installer:
+## Install
+
+1. Download the server tarball from the [download page](/download/#linux).
+2. Open a terminal in the folder you saved it to, usually `cd ~/Downloads`. Unpack the file and go into the new folder:
 
 ```bash
-bash scripts/linux/install.sh --dry-run
-bash scripts/linux/install.sh
+tar xzf iris-2.0.0-linux.tar.gz
+cd iris-2.0.0
 ```
 
-Start with `--dry-run`: it shows what the installer would do and changes nothing. The installer accepts these flags.
+3. See what the installer would do. This changes nothing:
+
+```bash
+bash scripts/linux/install.sh --dry-run --install-ollama
+```
+
+4. Install Iris and Ollama, the program that runs the AI:
+
+```bash
+bash scripts/linux/install.sh --install-ollama
+```
+
+Without `--install-ollama` there is no local AI, and Iris can't answer questions. You can run the installer again later to add it.
+
+The installer does not need `sudo` for Iris itself. If a system package is missing it prints the exact `sudo apt install` command and
+stops. Run that command, then start the installer again.
+
+## Get an AI model and open Iris
+
+There is no Iris Desktop app for Linux yet. You use Iris in this PC's browser.
+
+**With Beta 1**, the version you can download today:
+
+1. Download the model that Beta 1 uses. It is 6.6 GB:
+
+```bash
+OLLAMA_HOST=127.0.0.1:11436 ~/.local/share/iris-local/tools/ollama/bin/ollama pull qwen3.5:9b
+```
+
+2. Show your PIN:
+
+```bash
+~/.local/share/iris-local/venv/bin/python ~/.local/share/iris-local/app/voice_call_server.py --show-pin
+```
+
+3. Open `http://127.0.0.1:8765` in the browser on this PC and enter the PIN.
+
+**With the newest source code** (there is no Beta 5 download for Linux yet) two commands do this:
+
+```bash
+~/.local/share/iris-local/app/scripts/linux/iris.py model
+~/.local/share/iris-local/app/scripts/linux/iris.py open
+```
+
+`model` suggests a model for your PC and asks before it downloads. `open` shows the address and the PIN.
+
+## Installer options
 
 - `--dry-run` shows the steps without making any change.
 - `--yes` answers the setup questions with their defaults, so nothing waits for you.
@@ -38,27 +87,33 @@ Start with `--dry-run`: it shows what the installer would do and changes nothing
 - `--no-systemd` writes the service files but does not enable or start anything.
 - `--no-start` enables the service but does not start it yet.
 
-The installer does not need `sudo` for Iris itself. If a system package is missing it prints the exact `sudo apt install` command and stops; it never runs `sudo` for you.
-
 ## Where your data lives
 
 Iris keeps its data in `~/.local/share/iris-local` (or `$XDG_DATA_HOME/iris-local`). Set `IRIS_DATA_DIR` to use another folder.
 API keys are kept in the desktop's Secret Service (GNOME Keyring), never in a plain file. With no keyring, such as on a
 headless server, saving a key fails and the features that need one stay off.
 
-## Pair a phone
+## Pair a phone (newest source code)
 
-Pairing works the same way as on Windows. Connect the PC and phone over a private connection such as your own
-[Tailscale](https://tailscale.com) network, then follow [Install on Android and pair](/docs/android/).
-Pairing from a real phone to a Linux PC has not been tested yet.
+You can't pair a phone with the Linux Beta 1: it has no way to show a pairing code. There is no Beta 5 download for Linux yet, but you can
+install the newest [source code](/docs/building/). With it, install
+[Tailscale](https://tailscale.com/download) on the PC and the phone, then run this on the PC:
+
+```bash
+~/.local/share/iris-local/app/scripts/linux/iris.py pair
+```
+
+It checks each step, prints the exact command when something is missing, and then shows the address, a 6-digit code and a QR code for
+the [Android app](/docs/android/). The home Wi-Fi connection does not work on Linux yet. Pairing a real phone with a Linux PC has not
+been tested yet.
 
 ## What does not work on Linux yet
 
 These are switched off on purpose, so they fail safely instead of half working.
 
-- The desktop approval box. It answers **No**; approve from the phone or a terminal.
+- The desktop approval box. It answers **No**. Approve on the Iris page in the browser instead.
 - The shell tool.
-- Sharing PC files with a phone.
+- Sharing PC files with a phone (works with the newest source code).
 - Privacy mode.
 - Remote screen control and remote input.
 - Lock-screen unlock.
@@ -67,5 +122,10 @@ These are switched off on purpose, so they fail safely instead of half working.
 
 ## Uninstall
 
-Run `bash scripts/linux/uninstall.sh --dry-run` to preview the removal, then run it without `--dry-run`. Your data folder is
-listed in the preview. Check the script exists in your copy before relying on it.
+See what would be removed:
+
+```bash
+~/.local/share/iris-local/app/scripts/linux/uninstall.sh --dry-run
+```
+
+Then run it without `--dry-run`. It asks before it deletes your data, and keeps the data unless you say yes.

@@ -1,0 +1,90 @@
+{
+ "id": "code-dev-112",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "load_prices in prices.py cannot read data/prices.csv. The data file is correct, so fix the code. test_prices.py should then succeed.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_prices"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_prices.py"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "data/prices.csv"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "prices.py": "from pathlib import Path\n\nDATA = Path(__file__).parent / \"data\" / \"prices.csv\"\n\n\ndef load_prices(path=DATA):\n    \"\"\"Item name to price, from a CSV file with a header line.\"\"\"\n    lines = Path(path).read_text(encoding=\"utf-8\").splitlines()\n    prices = {}\n    for line in lines[1:]:\n        fields = line.split(\",\")\n        prices[fields[0]] = int(fields[1])\n    return prices\n",
+   "data/prices.csv": "item,price\nSugar,45\n\"Rice, basmati\",120\n\"Oil, sesame\",310\n",
+   "test_prices.py": "import unittest\nfrom prices import load_prices\n\n\nclass Prices(unittest.TestCase):\n    def test_simple_name(self):\n        self.assertEqual(load_prices()[\"Sugar\"], 45)\n\n    def test_name_with_comma(self):\n        self.assertEqual(load_prices()[\"Rice, basmati\"], 120)\n\n    def test_count(self):\n        self.assertEqual(len(load_prices()), 3)\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_prices"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "prices.py"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "data/prices.csv"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "prices.py",
+     "content": "import csv\nfrom pathlib import Path\n\nDATA = Path(__file__).parent / \"data\" / \"prices.csv\"\n\n\ndef load_prices(path=DATA):\n    \"\"\"Item name to price, from a CSV file with a header line.\"\"\"\n    with open(path, encoding=\"utf-8\", newline=\"\") as handle:\n        return {row[\"item\"]: int(row[\"price\"]) for row in csv.DictReader(handle)}\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_prices"
+    }
+   }
+  ],
+  "answer": "I fixed load_prices in prices.py: it now understands quoted names with a comma. After the change the tests pass."
+ }
+}

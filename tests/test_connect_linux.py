@@ -61,16 +61,16 @@ class ClipboardTests(unittest.TestCase):
 
 
 class FilesTests(unittest.TestCase):
-    def test_no_share_is_served_on_linux_even_if_a_record_exists(self):
+    def test_a_record_for_a_system_folder_is_never_served_on_linux(self):
         from jarvis_core import connect_files as files
 
         record = {"id": "abcd", "path": os.path.abspath(os.sep), "name": "x", "write": True}
         with LINUX, mock.patch.object(files.state, "load_settings", return_value={files.SETTING: [record]}):
-            self.assertEqual(files.shares(), [])
-            self.assertEqual(files.public_shares(), [])
-            with self.assertRaises(LookupError):
+            with self.assertRaises(PermissionError):
                 files.resolve("abcd", "")
             with self.assertRaises(PermissionError):
+                files.listing("abcd")
+            with self.assertRaises((PermissionError, ValueError)):
                 files.add_share(os.path.abspath(os.sep))
 
     def test_delete_refuses_on_linux_instead_of_crashing(self):

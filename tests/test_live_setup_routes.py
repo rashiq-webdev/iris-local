@@ -17,7 +17,7 @@ class LiveSetupRouteTests(SignedIn):
             self.addCleanup(patch.stop)
 
     def test_unsigned_requests_are_401(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -63,7 +63,7 @@ class LiveSetupRouteTests(SignedIn):
             self.assertEqual(self.desk.post(ROUTE, headers=self.auth, json={"action": "cancel"}).status_code, 200)
 
     def test_a_phone_with_every_grant_cannot_change_it_but_may_read_it(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -80,7 +80,7 @@ class LiveSetupRouteTests(SignedIn):
         self.assertEqual(phone.get(ROUTE, headers=headers).status_code, 200)
 
     def test_a_phone_without_the_assistant_grant_cannot_read(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

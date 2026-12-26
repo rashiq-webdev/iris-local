@@ -897,25 +897,36 @@ def pull_status():
     return model_downloads.status()
 
 
+ENGINE_MISSING = (f"The local AI engine (Ollama) isn't on this PC yet. In {ASSISTANT_NAME} on the PC open Settings, About, and press "
+                  "Add the local AI engine.")
+ENGINE_DOWN = "The local AI engine didn't start. Restart the PC, then try again."
+
+
+def start_engine():
+    """Start Iris's own Ollama listener if it isn't running. RuntimeError with a sentence for the user when it can't."""
+    import ollama_runtime
+
+    try:
+        # The listener (port 11436) is started on demand: on a fresh install, and after a PC restart, nothing else starts it
+        # before the first question (found by the Beta 2 clean-machine test: "The local model server isn't answering").
+        ollama_runtime.ensure_running()
+    except (OSError, RuntimeError) as error:
+        raise RuntimeError(ENGINE_DOWN if ollama_runtime.installed() else ENGINE_MISSING) from error
+
+
 def start_pull(model):
     """Start downloading `model` (a catalog id or tag). ValueError if it isn't in the catalog; RuntimeError if a
     download is running, the disk is too full or Ollama isn't answering. The caller has confirmed it (the
     models.install rule requires confirmed: true)."""
     import httpx
 
-    import ollama_runtime
-
     from . import model_downloads
 
+    start_engine()
     try:
-        # Iris's own Ollama listener (port 11436) is started on demand; on a fresh install nothing else starts it before the
-        # first download (found by the Beta 2 clean-machine test: "The local model server isn't answering").
-        ollama_runtime.ensure_running()
         return model_downloads.start(model, confirmed=True)
-    except (httpx.HTTPError, RuntimeError) as error:
-        if isinstance(error, RuntimeError) and not str(error).startswith(("Ollama executable", "Dedicated Ollama")):
-            raise
-        raise RuntimeError("The local model server isn't answering.") from error
+    except httpx.HTTPError as error:
+        raise RuntimeError(ENGINE_DOWN) from error
 
 
 def grab_screen():

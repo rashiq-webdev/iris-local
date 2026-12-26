@@ -64,7 +64,7 @@ it("opens Models when navigation is available and Deep is disabled", async () =>
     );
   });
   const models = host.querySelectorAll("button")[1];
-  expect(models.textContent).toBe("Open Models");
+  expect(models.textContent).toBe("Open Brains");
   act(() => models.click());
   expect(onOpenModels).toHaveBeenCalledOnce();
 });

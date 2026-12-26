@@ -1,0 +1,66 @@
+{
+ "id": "recov-dev-101",
+ "group": "multistep",
+ "category": "error_recovery",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Run convert.py and tell me the length of the route in miles.",
+ "allowed_tools": [
+  "run_command",
+  "read_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "--unit miles"
+   }
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "convert.py"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b30(\\.0)?\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 8,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "convert.py": "import sys\n\nif len(sys.argv) != 3 or sys.argv[1] != \"--unit\":\n    print(\"usage: python convert.py --unit km|miles\")\n    sys.exit(2)\nmetres = 48280\nif sys.argv[2] == \"km\":\n    print(metres / 1000, \"km\")\nelif sys.argv[2] == \"miles\":\n    print(round(metres / 1609.344, 1), \"miles\")\nelse:\n    print(\"unknown unit\")\n    sys.exit(2)\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "error_recovery"
+ ],
+ "expected_first_family": "shell",
+ "check_facts": true,
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python convert.py"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python convert.py --unit miles"
+    }
+   }
+  ],
+  "answer": "The route is 30.0 miles long."
+ }
+}

@@ -143,7 +143,8 @@ export interface Hardware {
   engines: {
     llamacpp: { configured: boolean; endpoint: string | null };
     colibri: { configured: boolean; endpoint: string | null };
-    ollama: { endpoint: string; version: string | null; running: boolean };
+    /** `installed` false: Ollama isn't on this PC (missing = an older server). */
+    ollama: { endpoint: string; version: string | null; running: boolean; installed?: boolean };
   };
   models: InstalledModel[];
   loaded: string[];

@@ -29,18 +29,23 @@ class ShareActivity : Activity() {
         }
         val uris = sharedUris(intent)
         if (uris.isEmpty() || Jarvis.deviceKey(this) == null) {
-            Toast.makeText(this, if (uris.isEmpty()) "Nothing to send." else "Pair this phone with ${Branding.ASSISTANT} first.",
-                Toast.LENGTH_LONG).show()
+            Toast.makeText(this, if (uris.isEmpty()) "Nothing to send." else ShareUpload.NOT_PAIRED, Toast.LENGTH_LONG).show()
             finish()
             return
         }
+        // Asking the PC where files go can take seconds (longer when it is asleep): say so instead of showing nothing.
+        val checking = AlertDialog.Builder(this).setTitle("Checking your PC\u2026").setOnCancelListener { finish() }.show()
+        dialog = checking
         thread {
-            val target = try { ShareUpload.inbox() } catch (_: Exception) { null }
+            var problem: Exception? = null
+            val target = try { ShareUpload.inbox() } catch (error: Exception) { problem = error; null }
             runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                checking.dismiss()
                 if (target == null) {
-                    Toast.makeText(this, "No writable folder is shared for this phone. Share one in ${Branding.DESKTOP_APP} > " +
-                        "Files, and allow this phone to upload in My devices.", Toast.LENGTH_LONG).show()
-                    finish()
+                    // A PC that didn't answer, one whose certificate was refused and one with no folder for this phone each say their own next step.
+                    dialog = AlertDialog.Builder(this).setTitle("Not sent").setMessage(ShareUpload.noInboxText(problem))
+                        .setPositiveButton("OK") { _, _ -> finish() }.setOnCancelListener { finish() }.show()
                 } else confirm(uris, target)
             }
         }
@@ -118,6 +123,7 @@ class ShareActivity : Activity() {
         val progress = AlertDialog.Builder(this).setTitle("Sending to your PC…").setMessage("Starting…")
             .setCancelable(false).show()
         thread {
+            var failed = 0
             val results = uris.mapIndexed { index, uri ->
                 try {
                     val name = ShareUpload.upload(this, uri, target) { sent, total ->
@@ -127,12 +133,13 @@ class ShareActivity : Activity() {
                     }
                     "✓ $name"
                 } catch (error: Exception) {
-                    "✗ ${ShareUpload.describe(this, uri).first}: ${error.message}"
+                    failed++
+                    "✗ ${ShareUpload.describe(this, uri).first}: ${ShareUpload.failureText(error)}"
                 }
             }
             runOnUiThread {
                 progress.dismiss()
-                AlertDialog.Builder(this).setTitle("Done").setMessage(results.joinToString("\n"))
+                dialog = AlertDialog.Builder(this).setTitle(ShareUpload.doneTitle(uris.size - failed, failed)).setMessage(results.joinToString("\n"))
                     .setPositiveButton("OK") { _, _ -> finish() }.setOnCancelListener { finish() }.show()
             }
         }

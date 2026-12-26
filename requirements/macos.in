@@ -1,0 +1,29 @@
+# What scripts/macos/install.sh installs (Apple silicon, Python 3.11). macos.lock has the exact versions and hashes; the
+# versions come from requirements.lock, the Windows install, through --constraint.
+#
+# To make the lock again after changing a version (any OS, uv 0.13.15, from the project folder):
+#   uv pip compile requirements/macos.in --constraint requirements.lock --python-version 3.11 --python-platform aarch64-apple-darwin \
+#     --only-binary :all: --no-binary http-ece --generate-hashes --no-header -o requirements/macos.lock
+# http-ece is the one package without a ready-made wheel (pure Python): linux-ci-build.lock pins what builds it.
+#
+# Intel Macs: cryptography has no wheel for them since 49.0.0, and the last one that has (48.0.1) has known security holes.
+OpenJarvis[server]==1.0.4
+starlette>=1.10,<2
+uvicorn>=0.54,<1
+anyio>=4.16,<5
+httpx>=0.28,<0.29
+psutil>=7.2,<8
+pillow>=13,<14
+numpy>=2.4,<3
+cryptography>=50,<51
+pywebpush>=2.5,<3
+py-vapid>=1.9,<2
+segno>=1.6,<2
+keyring>=25,<26
+anthropic>=2.12,<3
+# reading and writing Word, Excel, PowerPoint and PDF files
+python-docx
+openpyxl
+pypdf
+python-pptx
+xlsxwriter

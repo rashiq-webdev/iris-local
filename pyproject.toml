@@ -22,7 +22,7 @@ dependencies = [
     "pywebpush>=2.5,<3",
     "py-vapid>=1.9,<2",
     "segno>=1.6,<2",                  # the pairing QR code
-    "keyring>=25,<26; sys_platform == 'linux'",
+    "keyring>=25,<26; sys_platform == 'linux' or sys_platform == 'darwin'",
 ]
 
 [project.optional-dependencies]

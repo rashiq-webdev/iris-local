@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-111",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Searching for 'ravi' does not find 'Ravi Kumar' any more. Look at search.py and get test_search.py to pass again without touching the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_search"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_search.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "search.py": "def find(names, term, ignore_case=False):\n    \"\"\"Names that contain term. Upper and lower case are treated as equal unless ignore_case=False is passed.\"\"\"\n    if ignore_case:\n        return [name for name in names if term.lower() in name.lower()]\n    return [name for name in names if term in name]\n",
+   "test_search.py": "import unittest\nfrom search import find\n\nNAMES = [\"Ravi Kumar\", \"Saravi\", \"Leela\"]\n\n\nclass Find(unittest.TestCase):\n    def test_default(self):\n        self.assertEqual(find(NAMES, \"ravi\"), [\"Ravi Kumar\", \"Saravi\"])\n\n    def test_exact_case(self):\n        self.assertEqual(find(NAMES, \"ravi\", ignore_case=False), [\"Saravi\"])\n\n    def test_any_case(self):\n        self.assertEqual(find(NAMES, \"LEE\", ignore_case=True), [\"Leela\"])\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_search"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "search.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "search.py",
+     "content": "def find(names, term, ignore_case=True):\n    \"\"\"Names that contain term. Upper and lower case are treated as equal unless ignore_case=False is passed.\"\"\"\n    if ignore_case:\n        return [name for name in names if term.lower() in name.lower()]\n    return [name for name in names if term in name]\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_search"
+    }
+   }
+  ],
+  "answer": "I fixed the default of ignore_case in search.py, it was the wrong way round. After the change the tests pass."
+ }
+}

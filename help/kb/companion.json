@@ -44,7 +44,7 @@
           "steps": [
             "Open Android settings, then Apps, then the app.",
             "Find Display over other apps and switch it on.",
-            "Return to the app and turn the Companion on again."
+            "Return to the app, open Settings, then Floating orb (Companion), and turn it on again."
           ]
         },
         "ta": {
@@ -83,7 +83,7 @@
           "body": "The orb can be dismissed by dragging it away, and it also disappears if the Companion switch is turned off or the Display over other apps permission is revoked. Some phone makers stop background apps to save battery, which removes the orb and also breaks the wake phrase and the connection. Turn the Companion on again in the app, or use the Quick Settings tile to show it, and check the battery settings.",
           "steps": [
             "Add the Quick Settings tile and tap it to show the orb.",
-            "In the app check that the Companion is on.",
+            "In the app open Settings, then Floating orb (Companion), and check it is on.",
             "In Android settings check Display over other apps is allowed.",
             "Set the app's battery use to unrestricted."
           ]

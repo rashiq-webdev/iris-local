@@ -13,13 +13,18 @@ import anyio
 import numpy
 import secrets
 import time
-from jarvis_core import state, strict_local
+from jarvis_core import models, speech, state, strict_local
 from starlette.responses import JSONResponse, StreamingResponse
 import voice_call_server as srv
 from jarvis_server import web
 from jarvis_core.branding import ASSISTANT_NAME
 
 _enrolment = {}  # session -> {index: embedding}; kept in memory only until the user saves
+
+
+def _why(error):
+    """What the user reads when a turn fails: the plain sentence where there is one."""
+    return speech.problem(error) or (str(error) if isinstance(error, models.NotReady) else f"{ASSISTANT_NAME} error: {error}")
 
 
 def _brain_name(brain):
@@ -184,7 +189,7 @@ async def turn(request):
     except strict_local.CloudNotAllowed as error:  # the plain sentence, spoken/shown as it is
         return JSONResponse({"error": str(error), "local_only_mode": True}, status_code=403)
     except Exception as error:  # noqa: BLE001 - report failures to the caller
-        return JSONResponse({"error": f"{ASSISTANT_NAME} error: {error}"}, status_code=500)
+        return JSONResponse({"error": _why(error)}, status_code=500)
     finally:
         srv._turn_lock.release()
 
@@ -297,7 +302,7 @@ async def text(request):
     except strict_local.CloudNotAllowed as error:
         return JSONResponse({"error": str(error), "local_only_mode": True}, status_code=403)
     except Exception as error:  # noqa: BLE001
-        return JSONResponse({"error": f"{ASSISTANT_NAME} error: {error}"}, status_code=500)
+        return JSONResponse({"error": _why(error)}, status_code=500)
     finally:
         srv._turn_lock.release()
 
@@ -456,7 +461,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
         except strict_local.CloudNotAllowed as error:
             send({"type": "error", "error": str(error), "local_only_mode": True})
         except Exception as error:  # noqa: BLE001
-            send({"type": "error", "error": f"{ASSISTANT_NAME} error: {error}"})
+            send({"type": "error", "error": _why(error)})
         finally:
             with _streams_lock:
                 if mine and _streams.get(stream_key) is mine[0]:
@@ -526,6 +531,8 @@ async def voice_enroll(request):
         vector, seconds = await anyio.to_thread.run_sync(voiceprint.clip_embedding, audio)
     except ValueError as error:
         return JSONResponse({"error": str(error)}, status_code=422)
+    except ImportError as error:
+        return JSONResponse({"error": _why(error)}, status_code=500)
     _enrolment.setdefault(web.session_token(request), {})[index] = vector
     return JSONResponse({"ok": True, "index": index, "seconds": seconds})
 

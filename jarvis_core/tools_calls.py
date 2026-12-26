@@ -5,6 +5,7 @@ device and waits for your approval. Jarvis only presses the app's own call
 button; whether the other person answers is never claimed.
 """
 import os
+import sys
 import re
 import time
 from urllib.parse import urlsplit
@@ -86,7 +87,12 @@ def join_meeting(url):
         raise ValueError("Use an https Google Meet, Zoom or Microsoft Teams meeting link")
     if parts.username or parts.password or any(char.isspace() for char in url):
         raise ValueError("Unsupported meeting link")
-    os.startfile(url)
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        macos_system.open_link(url)
+    else:
+        os.startfile(url)
     return {"ok": True, "opened": url, "note": "The meeting app or browser opened. You choose camera and microphone "
                                                "and press Join yourself."}
 

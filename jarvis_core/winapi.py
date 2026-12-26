@@ -12,6 +12,11 @@ class NotAvailableHere(OSError):
     """A Windows-only function was called on another operating system."""
 
 
+def system_name():
+    """This system's name for "not available on ... yet" messages off Windows."""
+    return "macOS" if sys.platform == "darwin" else "Linux"
+
+
 class _Stub:
     def __init__(self, name):
         self._name = name

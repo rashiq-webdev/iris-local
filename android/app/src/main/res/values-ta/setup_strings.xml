@@ -59,21 +59,40 @@
     <string name="setup_connect_body">உங்கள் Windows கணினியில் %1$s உள்ளதா? இணைத்தால் இந்த ஃபோனும் கணினியும் சேர்ந்து செயல்படும்.</string>
     <string name="setup_connect_none_btn">இன்னும் இல்லை, இல்லாமல் தொடரவும்</string>
     <string name="setup_connect_address_label">கணினியின் முகவரி</string>
-    <string name="setup_connect_address_hint">%3$s-இல் சாதனங்கள் பகுதியில் காணலாம். இது your-pc.your-network.ts.net போல இருக்கும்</string>
+    <string name="setup_connect_address_hint">%3$s-இல் My devices, பிறகு Pair பகுதியில் காணலாம். இது your-pc.your-network.ts.net போல இருக்கும்</string>
     <string name="setup_connect_address_error">இது %1$s பயன்படுத்தக்கூடிய https முகவரி அல்ல.</string>
     <string name="setup_connect_address_save">முகவரியைச் சேமி</string>
     <string name="setup_connect_address_saved">முகவரி சேமிக்கப்பட்டது: %1$s</string>
     <string name="setup_connect_qr_title">QR குறியீட்டை ஸ்கேன் செய்யுங்கள்</string>
-    <string name="setup_connect_qr_body">கணினியில் %3$s-ஐத் திறந்து, எனது சாதனங்கள் என்பதில் புதிய சாதனத்தை இணை என்பதைத் தேர்ந்தெடுக்கவும். இந்த ஃபோனின் கேமரா ஆப்பால் QR குறியீட்டைக் காட்டி இணைப்பைத் தட்டவும். இணைக்கும் முன் %1$s உங்களிடம் உறுதிப்படுத்தக் கேட்கும்.</string>
+    <string name="setup_connect_qr_body">கணினியில் %3$s-ஐத் திறந்து, எனது சாதனங்கள் என்பதில் புதிய சாதனத்தை இணை என்பதைத் தேர்ந்தெடுக்கவும். இந்த ஃபோனின் கேமரா ஆப்பால் QR குறியீட்டைக் காட்டி இணைப்பைத் தட்டவும். இணைக்கும் முன் %1$s உங்களிடம் உறுதிப்படுத்தக் கேட்கும். கேமரா எழுத்தை மட்டும் காட்டினால், அதை நகலெடுத்து கணினி முகவரியாக ஒட்டுங்கள்.</string>
     <string name="setup_connect_code_title">அல்லது 6 இலக்கக் குறியீட்டை உள்ளிடுங்கள்</string>
     <string name="setup_connect_code_body">கணினியின் அதே திரையில் 6 இலக்கக் குறியீடு காட்டப்படும். அது 5 நிமிடங்கள் செல்லும்.</string>
     <string name="setup_connect_code_label">6 இலக்கக் குறியீடு</string>
     <string name="setup_connect_pair">இணை</string>
     <string name="setup_pair_working">இணைக்கிறது…</string>
     <string name="setup_pair_paired">கணினியுடன் இணைக்கப்பட்டது.</string>
-    <string name="setup_pair_wrong">அந்தக் குறியீடு வேலை செய்யவில்லை. கணினியில் உள்ள குறியீட்டைச் சரிபார்த்து மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_pair_wrong">அந்தக் குறியீடு வேலை செய்யவில்லை. கணினியில் உள்ள 6 இலக்கங்களைச் சரிபார்த்து மீண்டும் முயலுங்கள். 5 தவறான முயற்சிகளுக்குப் பிறகு புதிய குறியீடு தேவை.</string>
     <string name="setup_pair_changed">இணைக்கும்போது முகவரி மாறியது. முகவரியைச் சேமித்து மீண்டும் முயலுங்கள்.</string>
     <string name="setup_pair_unreachable">கணினியை அடைய முடியவில்லை. அது இயங்குகிறதா என்றும் Tailscale அல்லது வீட்டு Wi-Fi இணைந்துள்ளதா என்றும் சரிபார்க்கவும்.</string>
+    <string name="setup_pair_expired">அந்தக் குறியீடு இனி செல்லாது: அது ஒருமுறை, 5 நிமிடங்கள் மட்டுமே வேலை செய்யும். உங்கள் கணினியில் மீண்டும் Pair a new device என்பதைத் தேர்ந்தெடுத்து புதிய குறியீட்டைப் பயன்படுத்துங்கள்.</string>
+    <string name="setup_pair_again">மீண்டும் இணை</string>
+    <string name="setup_tailscale_title">இந்த ஃபோனில் Tailscale</string>
+    <string name="setup_tailscale_missing">%1$s உங்கள் சாதனங்களுக்கு மட்டுமான தனிப்பட்ட நெட்வொர்க்கான Tailscale வழியாக உங்கள் கணினியை அடைகிறது. அதை நிறுவி, கணினியில் உள்ள அதே கணக்கில் உள்நுழைந்து, இயக்குங்கள். வீட்டு Wi-Fi மட்டும் பயன்படுத்தினால் இது தேவையில்லை.</string>
+    <string name="setup_tailscale_off">இது நிறுவப்பட்டுள்ளது, ஆனால் இணைக்கப்படவில்லை. அதைத் திறந்து, கணினியில் உள்ள அதே கணக்கில் உள்நுழைந்து, இயக்குங்கள்.</string>
+    <string name="setup_tailscale_on">இணைக்கப்பட்டுள்ளது</string>
+    <string name="setup_tailscale_get">Tailscale பெறுக</string>
+    <string name="setup_tailscale_open">Tailscale திற</string>
+    <string name="setup_trouble_tailscale_missing">இந்த ஃபோனில் Tailscale நிறுவப்படவில்லை, அதனால் உங்கள் கணினியை அடைய முடியவில்லை. அதை நிறுவி, கணினியில் உள்ள அதே கணக்கில் உள்நுழைந்து, இயக்கிய பின் மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_trouble_tailscale_off">இந்த ஃபோனில் Tailscale அணைக்கப்பட்டுள்ளது அல்லது வெளியேறியுள்ளது. அதைத் திறந்து, கணினியில் உள்ள அதே கணக்கில் உள்நுழைந்து, இயக்கிய பின் மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_trouble_other_account">இந்த ஃபோனில் உள்ள Tailscale-க்கு அந்தக் கணினி தெரியவில்லை. இரண்டும் ஒரே Tailscale கணக்கைப் பயன்படுத்துகின்றனவா, முகவரி %3$s காட்டுவது போலவே உள்ளதா என்று பாருங்கள்.</string>
+    <string name="setup_trouble_account_refused">உங்கள் கணினி ஒரு Tailscale கணக்கை மட்டுமே அனுமதிக்கிறது, இந்த ஃபோன் வேறொன்றைப் பயன்படுத்துகிறது. கணினியில் உள்ள அதே கணக்கில் இங்கே Tailscale-இல் உள்நுழைந்து, மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_trouble_pc_silent">உங்கள் கணினி பதிலளிக்கவில்லை. அது உறக்கத்தில், அணைந்து, அல்லது இணையமின்றி இருக்கலாம். அதை எழுப்பி, அங்கே Tailscale இயங்குகிறதா என்று பார்த்து, மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_trouble_not_open">உங்கள் கணினி இயங்குகிறது, ஆனால் இந்த ஃபோனை இன்னும் அனுமதிக்கவில்லை. %3$s-இல் My devices, பிறகு Pair திறந்து, Set up phone access என்பதைத் தேர்ந்தெடுங்கள்.</string>
+    <string name="setup_trouble_not_ready">பாதுகாப்பான இணைப்புக்கு உங்கள் கணினி இன்னும் தயாராகவில்லை. முதல் முறை ஒரு நிமிடம் ஆகலாம். சற்று காத்திருந்து மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_trouble_home_wifi">வீட்டு Wi-Fi-இல் உங்கள் கணினியை அடைய முடியவில்லை. இந்த ஃபோன் அதே Wi-Fi-இல் இருக்க வேண்டும், கணினி விழித்திருக்க வேண்டும், மேலும் %3$s-இல் My devices, Privacy &amp; network, Local network connection இயக்கப்பட்டிருக்க வேண்டும்.</string>
+    <string name="setup_connection_again">மீண்டும் சரிபார்</string>
+    <string name="setup_restricted_note">அமைப்பு கட்டுப்படுத்தப்பட்டது அல்லது அணுகல் மறுக்கப்பட்டது என்று Android சொன்னால்: App info திறந்து, மேலே உள்ள மூன்று புள்ளிகளைத் தட்டி, Allow restricted settings என்பதைத் தேர்ந்தெடுத்து, திரும்பி வந்து மீண்டும் முயலுங்கள்.</string>
+    <string name="setup_open_app_info">App info திற</string>
     <string name="setup_pair_refused">கணினி இணைப்பை ஏற்கவில்லை. புதிய குறியீட்டை முயலுங்கள்.</string>
     <string name="setup_pair_cert_title">இந்தக் குறியீட்டை உங்கள் கணினியுடன் ஒப்பிடுங்கள்</string>
     <string name="setup_pair_cert_body">இந்த முகவரி அதிகார அமைப்பின் சான்றிதழைப் பயன்படுத்தவில்லை, தனது சொந்த சான்றிதழைப் பயன்படுத்துகிறது. இணைப்புக் குறியீட்டின் அருகில் உங்கள் கணினி ஒரு சரிபார்ப்புக் குறியீட்டைக் காட்டும். அது இதனுடன் சரியாகப் பொருந்தினால் மட்டும் தொடருங்கள்:\n\n%1$s\n\nவேறுபட்டாலோ கணினி எதுவும் காட்டாவிட்டாலோ, இந்த ஃபோனுக்கும் கணினிக்கும் இடையே யாரோ இருக்கலாம்.</string>
@@ -83,7 +102,7 @@
 
     <!-- 5 Connection -->
     <string name="setup_connection_title_paired">உங்கள் கணினி இணைக்கப்பட்டுள்ளது</string>
-    <string name="setup_connection_body_paired">இந்த ஃபோனுக்கு உங்கள் கணினியில் %1$s-க்கான தனி விசை உள்ளது. %3$s-இல் எனது சாதனங்கள் பகுதியில் அதை எப்போது வேண்டுமானாலும் நீக்கலாம்.</string>
+    <string name="setup_connection_body_paired">இந்த ஃபோனுக்கு உங்கள் கணினியில் %1$s-க்கான தனி விசை உள்ளது. புதிதாக இணைத்த ஃபோன் %1$s உடன் பேச மட்டுமே முடியும். கணினித் திரையைப் பார்க்கவோ கட்டுப்படுத்தவோ, %3$s-இல் எனது சாதனங்கள் பகுதியில் அதை இயக்கவும். அங்கேயே ஃபோனை நீக்கவும் முடியும்.</string>
     <string name="setup_connection_checking">கணினியைச் சரிபார்க்கிறது…</string>
     <string name="setup_connection_answers">உங்கள் கணினி இப்போதுதான் பதிலளித்தது.</string>
     <string name="setup_connection_silent">கணினி பதிலளிக்கவில்லை. அது தூங்கிக்கொண்டிருக்கலாம் அல்லது வலையமைப்பில் இல்லாமல் இருக்கலாம். அமைப்பைத் தொடரலாம்.</string>
@@ -136,14 +155,14 @@
     <string name="setup_tour_of">%1$d / %2$d</string>
     <string name="setup_tour_home_title">முகப்பு</string>
     <string name="setup_tour_home_body">%1$s இப்போது என்ன செய்கிறது, பேசுவதற்கான குறுக்குவழி.</string>
-    <string name="setup_tour_ask_title">AI</string>
+    <string name="setup_tour_ask_title">Ask (கேளுங்கள்)</string>
     <string name="setup_tour_ask_body">கேள்வி அல்லது வேலையைத் தட்டச்சு செய்யுங்கள்; முந்தைய உரையாடல்களைப் பாருங்கள்.</string>
     <string name="setup_tour_devices_title">சாதனங்கள்</string>
     <string name="setup_tour_devices_body">உங்கள் கணினியும் இந்த ஃபோனும்: நிலை, கோப்புகள், திரை.</string>
     <string name="setup_tour_activity_title">செயல்பாடு</string>
     <string name="setup_tour_activity_body">என்ன நடந்தது, எது இயங்குகிறது.</string>
     <string name="setup_tour_settings_title">அமைப்புகள்</string>
-    <string name="setup_tour_settings_body">அமைப்பு நிலையும் அனுமதிகளும் இங்கே உள்ளன. இந்த அமைப்பை மீண்டும் இயக்கலாம் அல்லது இந்தச் சுற்றுப்பார்வையை எப்போது வேண்டுமானாலும் மீண்டும் பார்க்கலாம்.</string>
+    <string name="setup_tour_settings_body">அமைப்பு நிலை, அனுமதிகள், உதவி, நடந்தவற்றின் பதிவு ஆகியவை இங்கே உள்ளன. இந்த அமைப்பை மீண்டும் இயக்கலாம் அல்லது இந்தச் சுற்றுப்பார்வையை எப்போது வேண்டுமானாலும் மீண்டும் பார்க்கலாம்.</string>
 
     <!-- 11 Ready -->
     <string name="setup_ready_title">நீங்கள் தயார்</string>

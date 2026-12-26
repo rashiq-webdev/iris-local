@@ -1,0 +1,79 @@
+{
+ "id": "code-dev-104",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "billing.py worked all year and now it blows up in December. Fix next_due and check it with test_billing.py (do not modify that file).",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_billing"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_billing.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "billing.py": "from datetime import date\n\n\ndef next_due(day):\n    \"\"\"The first day of the month after `day`.\"\"\"\n    return date(day.year, day.month + 1, 1)\n",
+   "test_billing.py": "import unittest\nfrom datetime import date\n\nfrom billing import next_due\n\n\nclass NextDue(unittest.TestCase):\n    def test_mid_year(self):\n        self.assertEqual(next_due(date(2025, 4, 17)), date(2025, 5, 1))\n\n    def test_november(self):\n        self.assertEqual(next_due(date(2025, 11, 30)), date(2025, 12, 1))\n\n    def test_december(self):\n        self.assertEqual(next_due(date(2025, 12, 31)), date(2026, 1, 1))\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_billing"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "billing.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "billing.py",
+     "content": "from datetime import date\n\n\ndef next_due(day):\n    \"\"\"The first day of the month after `day`.\"\"\"\n    if day.month == 12:\n        return date(day.year + 1, 1, 1)\n    return date(day.year, day.month + 1, 1)\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_billing"
+    }
+   }
+  ],
+  "answer": "I fixed next_due in billing.py so that December rolls over to January of the next year. After the change the tests pass."
+ }
+}

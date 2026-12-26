@@ -258,6 +258,7 @@
   border-radius: var(--radius-lg);
   background: var(--panel);
 }
+.chat-approval > .chat-text { max-height: 260px; overflow: auto; }
 .chat-approval-head { display: flex; align-items: center; gap: 0.6rem; }
 .chat-approval-head > .chat-icon { color: var(--tertiary); }
 .chat-approval-head strong { font: 600 1.05rem var(--font-display); }
@@ -311,11 +312,12 @@
 .chat-composer {
   flex: none;
   padding: 0.8rem 0.9rem 0.65rem;
-  transition: border-color var(--motion);
+  transition: border-color var(--motion), box-shadow var(--move) ease-out;
 }
 
 .chat-composer:focus-within {
   border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint), 0 6px 28px -6px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
 .chat-input-row {
@@ -531,3 +533,27 @@
 /* The Deep chip, its hint and the Open Models button wrap as separate lines instead of running into one sentence. */
 .chat-context-inset:has(> span[title]) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .chat-context-inset:has(> span[title]) > span:not([title]) { flex: 1 1 100%; color: var(--muted); font-size: 13px; line-height: 18px; }
+
+/* Empty chat: examples that only fill the message box. */
+.chat-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chat-starter {
+  padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--panel);
+  color: var(--text); font-size: 14px; line-height: 20px; text-align: left;
+}
+.chat-starter:hover:not(:disabled) { border-color: var(--accent); }
+.chat-bubble-note .chat-actions { margin-top: 8px; }
+.chat-history-note .chat-small-button { margin-left: 4px; }
+
+/* Narrow window: the heading and its buttons wrap instead of squeezing the title, and an opened list of earlier chats
+   comes first (it used to open below the whole conversation, out of sight). */
+.chat-header { flex-wrap: wrap; }
+.chat-header-actions { flex-wrap: wrap; align-items: center; }
+@media (max-width: 1099px) {
+  .chat-layout[data-history="open"] .chat-context { order: -1; }
+  .chat-layout[data-history="open"] .chat-context > :not(.chat-history) { display: none; }
+  .chat-layout[data-history="open"] .chat-conversation { height: max(20rem, calc(100vh - 26rem)); }
+  .chat-layout[data-history="open"] .chat-starters { display: none; }
+}
+@media (max-width: 760px) {
+  .chat-quick-pill { display: none; }
+}

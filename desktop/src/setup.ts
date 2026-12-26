@@ -8,9 +8,13 @@ export interface SetupState {
   available: boolean;
   nvidia: boolean;
   ollama_installed: boolean;
+  /** The voice packages and models are on this PC. */
+  voice_installed?: boolean;
+  /** False: Windows lacks Microsoft's Visual C++ runtime, so voice can't start yet (missing = an older app). */
+  voice_runtime?: boolean;
   outdated?: boolean;
-  /** "windows" (the PowerShell setup) or "linux" (install.sh). Missing = an older build = Windows. */
-  platform?: "windows" | "linux";
+  /** "windows" (the PowerShell setup), or "linux" or "macos" (install.sh). Missing = an older build = Windows. */
+  platform?: "windows" | "linux" | "macos";
 }
 
 /** What `install.sh` setup looks like for a Linux PC: shown instead of the Windows setup (the app can't run it). */
@@ -19,6 +23,18 @@ export const LINUX_INSTALL = {
   data: "~/.local/share/iris-local",
   service: "systemctl --user status iris-server",
 };
+
+/** The same for a Mac (scripts/macos/install.sh). */
+export const MACOS_INSTALL = {
+  command: "bash scripts/macos/install.sh",
+  data: "~/Library/Application Support/iris-local",
+};
+
+/** The computer's system as people know it, for wording only; the Rust side decides what actually happens. */
+export function systemName(): "Windows" | "Linux" | "Mac" {
+  if (onLinux()) return "Linux";
+  return typeof navigator !== "undefined" && /Macintosh/i.test(navigator.userAgent) ? "Mac" : "Windows";
+}
 
 /** True when the page runs on Linux (not Android): used for wording only; the Rust side decides what actually happens. */
 export function onLinux(): boolean {
@@ -60,7 +76,8 @@ export async function updateServer(onLine: (line: string) => void): Promise<void
 
 export type SetupOptions = { speech: boolean; gpu: boolean; ollama: boolean };
 
-/** Runs the bundled installer; `onLine` gets each progress line. Resolves when it succeeded, rejects with the reason. */
+/** Runs the bundled installer; `onLine` gets each progress line. Resolves when it succeeded, rejects with the reason.
+ *  On a PC where Iris is already set up it repairs (program files, sign-in task, restart) and adds the parts asked for. */
 export async function runSetup(onLine: (line: string) => void, { speech, gpu, ollama }: SetupOptions): Promise<void> {
   const [{ invoke }, { listen }] = await Promise.all([import("@tauri-apps/api/core"), import("@tauri-apps/api/event")]);
   const stop = await listen<string>("setup-progress", (event) => onLine(event.payload));

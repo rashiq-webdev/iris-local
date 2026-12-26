@@ -18,7 +18,7 @@ HW = {"schema": 1, "os": {}, "cpu": {"arch": "x64", "features": {"avx2": True}},
 class PhoneHubTests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -26,6 +26,7 @@ class PhoneHubTests(IsolatedState):
                       mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")),
                       mock.patch.object(server, "pc_locked", return_value=False),
                       mock.patch.object(hardware, "inventory", return_value=HW),
+                      mock.patch("ollama_runtime.ensure_running"),  # never start the real one
                       mock.patch.object(model_measure, "_ps", return_value=[]),
                       mock.patch.object(model_downloads, "storage",
                                         return_value={"model_dir": r"C:\Users\someone\.ollama\models",

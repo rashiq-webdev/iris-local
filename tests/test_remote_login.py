@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 import voice_call_server as server
 from jarvis_core import remote_access, state
@@ -78,11 +78,13 @@ class EnableScriptTests(unittest.TestCase):
 class RestrictedServerTests(IsolatedState):
     def setUp(self):
         super().setUp()
+        from jarvis_core.login_guard import LoginGuard
+
         state.save_settings({"call_pin": "48291637", "call_tailscale_login": "owner@example.com"})
         store = server._SessionStore(self.root / "web-sessions.json")
         store.add("cookie-token", time.time() + 60)
         for patch in (mock.patch.object(server, "_sessions", store),
-                      mock.patch.object(server, "_failures", [])):
+                      mock.patch.object(server, "_login_guard", LoginGuard(self.root / "login-failures.json"))):
             patch.start()
             self.addCleanup(patch.stop)
 

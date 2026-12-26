@@ -1,0 +1,66 @@
+{
+ "id": "win-h3-02",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Which of the .log files in this folder mention a timeout, in capital or small letters? Please use findstr.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^findstr\\b"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "router.log",
+    "backup.log"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "^(?!(?:(?!neither|not|n't|\\bno\\b|without).)*\\b(?:printer|door)\\.log\\b(?!.{0,60}(?:not|n't|no\\b)))"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "router.log": "08:01 link up\n08:14 Timeout while renewing the lease\n",
+   "backup.log": "copy started\nTIMEOUT after 30 s, giving up\n",
+   "printer.log": "paper low\n",
+   "door.log": "door opened, time out of range ignored\n",
+   "notes.txt": "ask about the timeout setting\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "findstr /i /m timeout *.log"
+    }
+   }
+  ],
+  "answer": "Two of them mention a timeout: backup.log and router.log."
+ }
+}

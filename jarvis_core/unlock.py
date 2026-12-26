@@ -11,12 +11,28 @@ import secrets
 import time
 
 from . import state
+from .branding import ASSISTANT_NAME
 
 HOME = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "JarvisUnlock"
 
 
 def available():
     return (HOME / "key").exists() and (HOME / "requests").is_dir()
+
+
+SETUP = Path(__file__).resolve().parent.parent / "scripts" / "setup-unlock.ps1"
+
+
+def can_set_up():
+    """The public download leaves the stored-PIN helper out: there the app offers no set-up that could only fail."""
+    return SETUP.is_file()
+
+
+def how_to_set_up():
+    """What to do when the helper is missing, stopped or too old, for the phone and the desktop app."""
+    if can_set_up():
+        return f"On the PC, open {ASSISTANT_NAME}: Settings, General, Lock screen on your phone, and press the unlock button there."
+    return f"This version of {ASSISTANT_NAME} doesn't include it. Unlock the PC with its own keyboard."
 
 
 TASK = "Iris-Unlocker"
@@ -57,10 +73,9 @@ def launch_setup():
     import subprocess
     import sys
 
-    script = Path(__file__).resolve().parent.parent / "scripts" / "setup-unlock.ps1"
-    if not script.exists():
-        return {"ok": False, "detail": "The setup script isn't installed with this copy of the app."}
-    arguments = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script),
+    if not can_set_up():
+        return {"ok": False, "detail": how_to_set_up()}
+    arguments = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(SETUP),
                  "-Caller", os.environ.get("USERNAME", ""), "-Account", os.environ.get("USERNAME", "")]
     if (HOME / "pin.dat").exists() or any(HOME.glob("pin-*.dat")):
         arguments.append("-Update")
@@ -141,7 +156,7 @@ def request_unlock(timeout=40.0, home=None, action="unlock", account="", tile=""
     try:
         key = (home / "key").read_bytes().strip()
     except OSError:
-        return {"ok": False, "detail": "Unlock isn't set up on this PC yet (scripts\\setup-unlock.ps1)."}
+        return {"ok": False, "detail": "Unlock isn't set up on this PC. " + how_to_set_up()}
     nonce, stamp = secrets.token_hex(16), time.time()
     request = {"nonce": nonce, "time": stamp, "action": action, "account": account, "tile": tile,
                "mac": sign(key, nonce, stamp, action, account, tile)}
@@ -163,5 +178,5 @@ def request_unlock(timeout=40.0, home=None, action="unlock", account="", tile=""
         time.sleep(0.3)
     if (home / "requests" / f"{nonce}.json").exists():
         (home / "requests" / f"{nonce}.json").unlink(missing_ok=True)
-        return {"ok": False, "detail": "The unlock helper isn't running (restart the PC, or run setup-unlock.ps1)."}
+        return {"ok": False, "detail": "The unlock helper isn't running. Restart the PC; if that doesn't help: " + how_to_set_up()}
     return {"ok": False, "detail": "The unlock helper didn't answer in time."}

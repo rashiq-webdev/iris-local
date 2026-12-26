@@ -1,0 +1,14 @@
+/* Security: the audit list in plain words; every record stays, and the raw line is one press away. */
+.sec-audit-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.sec-audit-head h2, .sec-audit-head p { margin: 0; }
+.sec-audit-head p { margin-top: 4px; }
+.sec-audit { display: grid; gap: 0; max-height: 420px; margin: 0; padding: 0; overflow: auto; list-style: none; border-radius: var(--radius-sm); }
+.sec-audit:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.sec-audit li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 12px; padding: 8px 4px; border-top: 1px solid var(--line); font-size: 14px; line-height: 20px; }
+.sec-audit li:first-child { border-top: 0; }
+.sec-time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.sec-line { overflow-wrap: anywhere; }
+.sec-line.mono { font-size: 13px; }
+.sec-good { color: var(--muted); }
+.sec-bad { color: var(--warn); font-weight: 500; }
+@media (max-width: 760px) { .sec-audit li { grid-template-columns: minmax(0, 1fr); gap: 0; } }

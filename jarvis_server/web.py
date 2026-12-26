@@ -91,18 +91,19 @@ def caller(request):
 
 def capability_refused(request, capability):
     """For routes that aren't direct actions (viewing the screen, talking to the assistant): a paired device needs
-    its grant (Jarvis Connect C1). None to go ahead, or the refusal."""
-    from jarvis_core import app_devices
+    its grant (Jarvis Connect C1), and a browser signed in with the PIN from another device needs it in its own set. None to go ahead, or the refusal."""
+    from jarvis_core import permissions
 
     who = caller(request)
     if who.unpaired:  # a device key that resolves to no paired device (removed, or never paired): refuse, never fall through
         state.audit("direct_action", "refused", {"action": capability, "channel": who.channel, "why": "unknown device"})
         return JSONResponse({"error": f"This device isn't paired with {ASSISTANT_NAME} any more."}, status_code=403)
-    if who.device and not app_devices.allowed(who.device, capability):
+    if permissions.remote_web(who) and not authorized(request):
+        return denied()  # nobody signed in: say so, not "a browser signed in with the PIN isn't allowed"
+    if not permissions.granted(who, capability):
         state.audit("direct_action", "refused", {"action": capability, "channel": who.channel, "device": who.device,
                                                   "why": "not granted"})
-        return JSONResponse({"error": f"This device isn't allowed to: {app_devices.CAPABILITIES[capability].lower()}. "
-                                      f"Change it in {ASSISTANT_NAME} Desktop > Devices."}, status_code=403)
+        return JSONResponse({"error": permissions.not_granted(who, capability)}, status_code=403)
     return None
 
 
@@ -267,11 +268,14 @@ def device_ok(request, key):
     item = app_devices.device(key) if ok else None
     via = transport(request)
     if ok and via in ("lan", "vpn"):
-        pinned = (item or {}).get("public_key") or ""
-        good, why = (connect_identity.verify(pinned, request.scope.get("method", "GET"),
-                                             connect_identity.path_of(request.scope),
-                                             request.headers.get(connect_identity.HEADER))
-                     if pinned else (False, "no pinned key"))
+        # The listeners' guards normally did this already and checked the body (jarvis_device_ok). Here the body has not
+        # been read, so a signature over a body is not good enough.
+        good, why, body_hash = (connect_identity.check_request(item, request.scope.get("method", "GET"),
+                                                               connect_identity.path_of(request.scope),
+                                                               connect_identity.text_headers(request.scope.get("headers")))
+                                if (item or {}).get("public_key") else (False, "no pinned key", ""))
+        if good and body_hash not in (None, connect_identity.EMPTY_BODY):
+            good, why = False, "the body was not checked"
         if not good:
             state.audit("connect_lan" if via == "lan" else "connect_vpn", "refused",
                         {"device": (item or {}).get("id", ""), "why": why})
@@ -309,7 +313,12 @@ def authorized(request):
         from jarvis_core import app_devices
 
         return app_devices.exists(entry["device"])  # removed device: its web sessions end too
-    return True
+    return helper_local(request) or remote_pin_allowed()  # decided now, so sessions made before the switch end too
+
+
+def remote_pin_allowed():
+    """Whether the call PIN may sign a browser in from another device (changed only from this PC)."""
+    return state.load_settings().get("remote_pin_sign_in") is True
 
 
 def denied():

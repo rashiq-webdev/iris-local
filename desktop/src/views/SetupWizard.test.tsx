@@ -319,9 +319,11 @@ describe("voice", () => {
   });
 
   it("a blocked microphone is explained and Skip still works", async () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Windows NT 10.0");
     const f = at(async () => { throw new Error("permission denied"); });
     await click("Test microphone");
-    expect(screen.getByText(/couldn't be opened: permission denied/)).toBeTruthy();
+    expect(screen.getByText("permission denied")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Windows microphone settings" })).toBeTruthy();
     await click("Skip for now");
     expect(steps(f)).toContain("voice:skipped");
   });
@@ -387,6 +389,6 @@ describe("first conversation, privacy and ready", () => {
   it("Easy gets a shorter tour", () => {
     mount(at("ready", { level: "easy" }));
     expect(screen.queryByRole("button", { name: "Open AI Hub" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Open Chat" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Open Ask Iris" })).toBeTruthy();
   });
 });

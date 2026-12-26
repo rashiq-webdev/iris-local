@@ -40,15 +40,21 @@ pub struct SetupState {
     nvidia: bool,
     /// Ollama is present in its per-user install folder or on PATH.
     ollama_installed: bool,
+    /// The voice packages and the speech recognition model are in the data folder.
+    voice_installed: bool,
+    /// Windows has Microsoft's Visual C++ runtime, which the voice packages load (a brand-new PC may not have it).
+    voice_runtime: bool,
     /// Set up by the installer, but the installed server isn't the version this app ships (the app was updated).
     outdated: bool,
-    /// "windows" or "linux": the page shows the Windows setup flow or the install.sh instructions.
+    /// "windows", "linux" or "macos": the page shows the Windows setup flow or the install.sh instructions.
     platform: &'static str,
 }
 
 #[cfg(windows)]
 const PLATFORM: &str = "windows";
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+const PLATFORM: &str = "macos";
+#[cfg(not(any(windows, target_os = "macos")))]
 const PLATFORM: &str = "linux";
 
 use crate::data_folder;
@@ -87,7 +93,8 @@ mod plain_path_tests {
     }
 }
 
-/// Linux: the app does not ship the server; `install.sh` (docs/linux) sets it up, so the app has no installer to run.
+/// Linux and macOS: the app does not ship the server; `install.sh` (docs/linux, docs/macos) sets it up, so the app has no
+/// installer to run.
 #[cfg(not(windows))]
 fn installer(_app: &AppHandle) -> Option<PathBuf> {
     None
@@ -107,7 +114,8 @@ fn has_nvidia_driver() -> bool {
 
 #[cfg(not(windows))]
 fn has_ollama() -> bool {
-    on_path("ollama") || ["/usr/local/bin/ollama", "/usr/bin/ollama"].iter().any(|path| PathBuf::from(path).is_file())
+    // The last two are for a Mac: Ollama's own app, and Homebrew.
+    on_path("ollama") || ["/usr/local/bin/ollama", "/usr/bin/ollama", "/Applications/Ollama.app/Contents/Resources/ollama", "/opt/homebrew/bin/ollama"].iter().any(|path| PathBuf::from(path).is_file())
 }
 
 #[cfg(windows)]
@@ -134,6 +142,25 @@ fn has_ollama() -> bool {
         })
 }
 
+/// The voice step of install.ps1 (requirements/speech.txt and speech-models.json) has been done.
+fn has_voice(data: &std::path::Path) -> bool {
+    data.join("venv").join("Lib").join("site-packages").join("faster_whisper").is_dir()
+        && data.join("speech-model").join("model.bin").is_file()
+}
+
+/// The files of Microsoft's Visual C++ runtime that onnxruntime and ctranslate2 load by name. Python's own copy covers only the C part.
+#[cfg(windows)]
+fn has_voice_runtime() -> bool {
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".to_string());
+    let folder = std::path::Path::new(&root).join("System32");
+    ["msvcp140.dll", "msvcp140_1.dll"].iter().all(|name| folder.join(name).is_file())
+}
+
+#[cfg(not(windows))]
+fn has_voice_runtime() -> bool {
+    true
+}
+
 /// True when this app ships a server payload with a BUILD stamp and the installed server's stamp is missing or
 /// different. A payload without a stamp (a development build) never reports outdated.
 fn server_outdated(app: &AppHandle, data: &PathBuf) -> bool {
@@ -152,6 +179,8 @@ fn state(app: &AppHandle) -> Result<SetupState, String> {
         available: installer(app).is_some(),
         nvidia: has_nvidia_driver(),
         ollama_installed: has_ollama(),
+        voice_installed: has_voice(&data),
+        voice_runtime: has_voice_runtime(),
         outdated: installed && server_outdated(app, &data),
         platform: PLATFORM,
     })
@@ -168,6 +197,9 @@ pub fn setup_state(app: AppHandle) -> Result<SetupState, String> {
 #[tauri::command]
 pub async fn start_server() -> Result<(), String> {
     use std::os::windows::process::CommandExt;
+    if RUNNING.load(Ordering::SeqCst) {
+        return Ok(()); // the installer has stopped Iris to change its files, and starts it itself
+    }
     tauri::async_runtime::spawn_blocking(|| {
         for task in ["Iris-Server", "Iris-LocalDashboard"] {
             let started = Command::new("schtasks.exe")
@@ -190,7 +222,7 @@ pub async fn start_server() -> Result<(), String> {
 /// Linux: starts the server through its systemd user service `iris-server` (what install.sh sets up); if the service
 /// is missing, runs the installed venv's python on the installed scripts/linux/iris_server.py (the same launcher) directly, detached, the way
 /// the Windows sign-in task does. Both paths are fixed locations under the data folder; the page supplies nothing.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 #[tauri::command]
 pub async fn start_server() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
@@ -209,7 +241,44 @@ pub async fn start_server() -> Result<(), String> {
     .map_err(|error| error.to_string())?
 }
 
-#[cfg(not(windows))]
+/// macOS: starts the server through its LaunchAgent (what scripts/macos/install.sh sets up). When launchd doesn't have the job
+/// (switched off, or installed with --no-start), it is given the installed file again. The page supplies nothing.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn start_server() -> Result<(), String> {
+    fn launchctl(args: &[&str]) -> bool {
+        Command::new("/bin/launchctl")
+            .args(args)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .status()
+            .is_ok_and(|status| status.success())
+    }
+    tauri::async_runtime::spawn_blocking(|| {
+        let user = Command::new("/usr/bin/id").arg("-u").output().map_err(|error| error.to_string())?;
+        let domain = format!("gui/{}", String::from_utf8_lossy(&user.stdout).trim());
+        if launchctl(&["kickstart", &format!("{domain}/{LAUNCH_AGENT}")]) {
+            return Ok(());
+        }
+        let home = std::env::var_os("HOME").map(PathBuf::from).ok_or("HOME is not set")?;
+        let file = home.join("Library").join("LaunchAgents").join(format!("{LAUNCH_AGENT}.plist"));
+        if !file.is_file() {
+            return Err("Iris has no server installed for this account (run install.sh).".to_string());
+        }
+        if launchctl(&["bootstrap", &domain, &file.to_string_lossy()]) {
+            return Ok(());
+        }
+        Err("macOS did not start the Iris server.".to_string())
+    })
+    .await
+    .map_err(|error| error.to_string())?
+}
+
+/// The name scripts/macos/launch_agent.py gives the job.
+#[cfg(target_os = "macos")]
+const LAUNCH_AGENT: &str = "local.iris.server";
+
+#[cfg(not(any(windows, target_os = "macos")))]
 fn spawn_direct(data: &std::path::Path) -> Result<(), String> {
     use std::os::unix::process::CommandExt;
 
@@ -254,6 +323,10 @@ pub async fn update_server(app: AppHandle) -> Result<(), String> {
 
 /// Runs the bundled installer for this Windows user and streams its lines as "setup-progress" events. Returns
 /// when it ends: Ok(()) when it succeeded, Err with the reason otherwise.
+///
+/// On a PC where Iris is already set up by this installer it repairs: the same script puts the program files and the sign-in
+/// task back, starts the server, and adds the parts asked for (voice, Ollama). The user's data is not touched. Without this a
+/// set-up that failed at the last step, or an app that was uninstalled and installed again, could never be finished.
 #[tauri::command]
 pub async fn run_setup(app: AppHandle, speech: bool, gpu: bool, ollama: bool) -> Result<(), String> {
     if RUNNING.swap(true, Ordering::SeqCst) {
@@ -261,8 +334,8 @@ pub async fn run_setup(app: AppHandle, speech: bool, gpu: bool, ollama: bool) ->
     }
     let running = RunningSetup;
     let now = state(&app)?;
-    if now.installed || now.other_setup {
-        return Err(format!("{} is already set up on this PC.", crate::branding::ASSISTANT_NAME));
+    if now.other_setup {
+        return Err(format!("{} was set up by hand on this PC, so this app leaves it alone.", crate::branding::ASSISTANT_NAME));
     }
     let script = installer(&app).ok_or_else(|| format!("This copy of {} doesn't include the {} server files.", crate::branding::DESKTOP_APP_NAME, crate::branding::ASSISTANT_NAME))?;
     let gpu_speech = speech && gpu && now.nvidia;
@@ -275,12 +348,53 @@ pub async fn run_setup(app: AppHandle, speech: bool, gpu: bool, ollama: bool) ->
     .map_err(|error| error.to_string())?
 }
 
+/// Keeps the PC from going to sleep while set-up downloads (gigabytes, unattended). Screens may still turn off. Ends with the value.
+#[cfg(windows)]
+struct StayAwake;
+
+#[cfg(windows)]
+#[link(name = "kernel32")]
+extern "system" {
+    fn SetThreadExecutionState(flags: u32) -> u32;
+}
+
+#[cfg(windows)]
+impl StayAwake {
+    fn new() -> Self {
+        unsafe { SetThreadExecutionState(0x8000_0001) }; // ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+        StayAwake
+    }
+}
+
+#[cfg(windows)]
+impl Drop for StayAwake {
+    fn drop(&mut self) {
+        unsafe { SetThreadExecutionState(0x8000_0000) }; // ES_CONTINUOUS: back to normal
+    }
+}
+
 /// Why set-up stopped: the line install.ps1 marks, else the first line of PowerShell's error output. An earlier error that did
 /// not stop set-up ("The term 'py' is not recognized") must not hide the real reason.
 #[cfg(any(windows, test))]
 fn failure_reason(errors: &[String]) -> Option<String> {
     errors.iter().find_map(|line| line.trim().strip_prefix("SETUP FAILED: ").map(str::to_string))
         .or_else(|| errors.iter().find(|line| !line.trim().is_empty()).cloned())
+}
+
+#[cfg(test)]
+mod voice_tests {
+    use super::has_voice;
+
+    #[test]
+    fn voice_needs_its_packages_and_its_model() {
+        let data = std::env::temp_dir().join(format!("iris-voice-test-{}", std::process::id()));
+        std::fs::create_dir_all(data.join("venv").join("Lib").join("site-packages").join("faster_whisper")).unwrap();
+        assert!(!has_voice(&data));
+        std::fs::create_dir_all(data.join("speech-model")).unwrap();
+        std::fs::write(data.join("speech-model").join("model.bin"), b"x").unwrap();
+        assert!(has_voice(&data));
+        std::fs::remove_dir_all(&data).unwrap();
+    }
 }
 
 #[cfg(test)]
@@ -311,13 +425,14 @@ fn read_line_lossy(reader: &mut impl BufRead, buffer: &mut Vec<u8>) -> Option<St
 
 #[cfg(not(windows))]
 fn run(_app: &AppHandle, _script: &PathBuf, _speech: bool, _gpu_speech: bool, _install_ollama: bool) -> Result<(), String> {
-    Err("On Linux, set up Iris with install.sh (see docs/linux).".to_string())
+    Err("On Linux and macOS, set up Iris with install.sh (see docs/linux and docs/macos).".to_string())
 }
 
 #[cfg(windows)]
 fn run(app: &AppHandle, script: &PathBuf, speech: bool, gpu_speech: bool, install_ollama: bool) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
+    let _awake = StayAwake::new();
     let source = script.parent().and_then(|folder| folder.parent()).ok_or("bad installer path")?;
     let mut command = Command::new("powershell.exe");
     command

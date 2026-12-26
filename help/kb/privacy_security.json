@@ -14,16 +14,16 @@
           "summary": "On your own devices. There is no {product} account, no {product} server and no telemetry.",
           "body": "On the PC, settings, conversation history, memory, the audit log of actions and paired devices are in the folder OpenJarvisLocal inside %LOCALAPPDATA%. API keys you add are kept in Windows Credential Manager, never in files or logs. Downloaded models are stored by Ollama (by default its models folder in your user folder, or where OLLAMA_MODELS points). On the phone, data lives in the app's private storage and its device key is protected by the Android Keystore. Optional and off by default: voice debug (the newest 30 voice requests, each deleted after 7 days) and voice lock (a voiceprint of numbers, not audio).",
           "steps": [
-            "To delete your data, use the uninstall script with the remove-data option; it backs the folder up to Documents first unless you say not to.",
-            "Or remove the data folder yourself."
+            "To delete your data, first uninstall the app in Windows Settings, Apps, Installed apps.",
+            "Then open File Explorer, type %LOCALAPPDATA% in the address bar, press Enter, and delete the folder OpenJarvisLocal. This cannot be undone."
           ]
         },
         "ta": {
           "summary": "உங்கள் சொந்தச் சாதனங்களில். {product} கணக்கு இல்லை, {product} சேவையகம் இல்லை, டெலிமெட்ரி இல்லை.",
           "body": "கணினியில் அமைப்புகள், உரையாடல் வரலாறு, நினைவகம், செயல்களின் தணிக்கைப் பதிவு, இணைக்கப்பட்ட சாதனங்கள் ஆகியவை %LOCALAPPDATA% உள்ளே OpenJarvisLocal கோப்புறையில் உள்ளன. நீங்கள் சேர்க்கும் API key-கள் Windows Credential Manager-இல் வைக்கப்படும்; கோப்புகளிலோ பதிவுகளிலோ இருக்காது. பதிவிறக்கிய மாடல்களை Ollama சேமிக்கும். தொலைபேசியில் தரவு செயலியின் தனிப்பட்ட சேமிப்பில் இருக்கும்; சாதன விசை Android Keystore-ஆல் பாதுகாக்கப்படும். விருப்பத்திற்குரியவை, இயல்பாக அணைந்தவை: voice debug (சமீபத்திய 30 குரல் கோரிக்கைகள், ஒவ்வொன்றும் 7 நாளில் அழிக்கப்படும்) மற்றும் voice lock (ஒலி அல்ல, எண்களால் ஆன குரல் அடையாளம்).",
           "steps": [
-            "தரவை அழிக்க uninstall script-ஐ remove-data விருப்பத்துடன் பயன்படுத்தவும்; வேண்டாம் என்று சொல்லாவிட்டால் முதலில் Documents-இல் காப்புப் பிரதி எடுக்கும்.",
-            "அல்லது தரவுக் கோப்புறையை நீங்களே நீக்கலாம்."
+            "தரவை அழிக்க, முதலில் Windows Settings > Apps > Installed apps-இல் செயலியை நீக்கவும் (Uninstall).",
+            "பிறகு File Explorer-ஐத் திறந்து, முகவரிப் பட்டியில் %LOCALAPPDATA% என்று தட்டச்சு செய்து Enter அழுத்தி, OpenJarvisLocal கோப்புறையை நீக்கவும். இதைத் திரும்பப் பெற முடியாது."
           ]
         }
       },
@@ -86,7 +86,7 @@
           "summary": "Safe is read-only, Assistant (the default) asks before consequential actions, Advanced also allows shell commands with confirmation.",
           "body": "Safe allows read-only inspection. Assistant runs routine, reversible actions at once and shows an approval dialog with the exact target for consequential ones. Advanced additionally allows arbitrary PowerShell or cmd commands and opening shells, each confirmed. The permission checks are enforced by the broker outside the model, so a prompt cannot change the mode, folders or grants. Standing approvals can skip specific prompts; calls, messages, installs, deletion, power actions and shell commands are never skippable.",
           "steps": [
-            "Open Security to see and change the mode.",
+            "Open Settings, General and find Permission mode to see and change it.",
             "Prefer Assistant unless you have a reason to change it."
           ]
         }
@@ -95,7 +95,7 @@
       "related_questions": ["What are the permission modes?", "Can the AI delete my files?"],
       "related": ["sec.asks-before-acting", "sec.emergency-stop"],
       "troubleshooting": [],
-      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "security"}, "label": {"en": "Open Security"}}],
+      "nav_actions": [{"action": "desktop.open_settings", "params": {"tab": "general"}, "label": {"en": "Open Settings"}}],
       "experimental": false,
       "last_verified_commit": "4864226",
       "tamil_reviewed": false
@@ -111,7 +111,7 @@
       "content": {
         "en": {
           "summary": "Press Ctrl+Alt+Shift+J on the PC, use the tray or the red button, or say Stop everything.",
-          "body": "An emergency stop pauses {product}: it cancels the active request and what it started, and the engine, broker and helpers refuse new work. It does not undo actions that already finished. Ways to trigger it: the global shortcut Ctrl+Alt+Shift+J (works in any app), the tray menu Pause, the dashboard Stop button, the phrase Stop everything, or the Stop button in a phone call. On the phone the Pause and Emergency stop actions are in the Companion. Resume is always explicit. If another program already uses the shortcut, use the tray.",
+          "body": "An emergency stop pauses {product}: it cancels the active request and what it started, and the engine, broker and helpers refuse new work. It does not undo actions that already finished. Ways to trigger it: the global shortcut Ctrl+Alt+Shift+J (works in any app), the tray menu Pause, the Emergency stop button on the Home screen, the phrase Stop everything, or the Stop button in a phone call. On the phone the Pause and Emergency stop actions are in the Companion. Resume is always explicit. If another program already uses the shortcut, use the tray.",
           "steps": [
             "Press Ctrl+Alt+Shift+J, or choose Pause in the tray.",
             "Check what already happened in the audit log if needed.",
@@ -120,7 +120,7 @@
         },
         "ta": {
           "summary": "கணினியில் Ctrl+Alt+Shift+J அழுத்துங்கள், tray அல்லது சிவப்பு பொத்தானைப் பயன்படுத்துங்கள், அல்லது 'Stop everything' என்று சொல்லுங்கள்.",
-          "body": "அவசர நிறுத்தம் {product}-ஐ இடைநிறுத்தும்: இயங்கும் கோரிக்கையையும் அது தொடங்கியவற்றையும் ரத்து செய்யும்; புதிய வேலையை இயந்திரமும் பிற பகுதிகளும் மறுக்கும். ஏற்கனவே முடிந்த செயல்களை அது மீட்டெடுக்காது. தூண்டும் வழிகள்: எந்தச் செயலியிலும் வேலை செய்யும் Ctrl+Alt+Shift+J, tray மெனுவில் Pause, dashboard-இல் Stop பொத்தான், 'Stop everything' என்ற சொல், தொலைபேசி அழைப்பில் Stop பொத்தான். மீண்டும் தொடங்குவது எப்போதும் நீங்கள் வெளிப்படையாகச் செய்ய வேண்டும்.",
+          "body": "அவசர நிறுத்தம் {product}-ஐ இடைநிறுத்தும்: இயங்கும் கோரிக்கையையும் அது தொடங்கியவற்றையும் ரத்து செய்யும்; புதிய வேலையை இயந்திரமும் பிற பகுதிகளும் மறுக்கும். ஏற்கனவே முடிந்த செயல்களை அது மீட்டெடுக்காது. தூண்டும் வழிகள்: எந்தச் செயலியிலும் வேலை செய்யும் Ctrl+Alt+Shift+J, tray மெனுவில் Pause, Home திரையில் Emergency stop பொத்தான், 'Stop everything' என்ற சொல், தொலைபேசி அழைப்பில் Stop பொத்தான். மீண்டும் தொடங்குவது எப்போதும் நீங்கள் வெளிப்படையாகச் செய்ய வேண்டும்.",
           "steps": [
             "Ctrl+Alt+Shift+J அழுத்துங்கள், அல்லது tray-இல் Pause-ஐத் தேர்ந்தெடுங்கள்.",
             "தேவையானால் ஏற்கனவே என்ன நடந்தது என்று audit log-இல் பாருங்கள்.",
@@ -133,7 +133,7 @@
       "related_questions": ["How do I stop everything?", "How do I pause the assistant?"],
       "related": ["sec.asks-before-acting", "gs.quick-ask"],
       "troubleshooting": [],
-      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "overview"}, "label": {"en": "Open Overview", "ta": "Overview-ஐத் திற"}}],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "overview"}, "label": {"en": "Open Home", "ta": "Home-ஐத் திற"}}],
       "experimental": false,
       "last_verified_commit": "4864226",
       "tamil_reviewed": false
@@ -148,8 +148,8 @@
       "difficulty": "standard",
       "content": {
         "en": {
-          "summary": "Consequential actions show the exact target and wait for your click or tap. Spoken words never approve one.",
-          "body": "Before a consequential tool call the approval dialog shows the real target: the phone number and device, the file path and size, or the exact command. An approval is single-use: only the call you approved can run, and the emergency stop flag is checked again before it does. Spoken words and non-interactive runs cannot approve consequential actions (on the phone call page you tap Approve, which shows the exact action), and background jobs are read-only. Every decision is written to the audit log with phone numbers masked. Each paired device gets only the abilities you enabled.",
+          "summary": "Consequential actions show the exact target and wait for your yes: a click, a tap, or a spoken yes in a live call on the PC.",
+          "body": "Before a consequential tool call the approval dialog shows the real target: the phone number and device, the file path and size, or the exact command. An approval is single-use: only the call you approved can run, and the emergency stop flag is checked again before it does. A spoken yes counts only in a live call in {assistant} Desktop. Everywhere else you click or tap Approve, which shows the exact action. Non-interactive runs cannot approve, and background jobs are read-only. Every decision is written to the audit log with phone numbers masked. Each paired device gets only the abilities you enabled.",
           "steps": [
             "Read the target in the approval dialog before you click Approve.",
             "Refuse anything you do not recognise."

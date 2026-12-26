@@ -1,0 +1,26 @@
+# What the Linux CI job installs (appveyor.yml, Ubuntu 22.04, Python 3.11). linux-ci.lock has the exact versions and hashes.
+# requirements.lock can't be used there: it is the Windows install (Windows-only packages, no hashes, no dependency check).
+# It is still what decides the versions here, through --constraint.
+#
+# To make both locks again after changing a version (any OS, uv 0.13.15, from the project folder):
+#   uv pip compile requirements/linux-ci.in --constraint requirements.lock --python-version 3.11 \
+#     --python-platform x86_64-manylinux_2_35 --generate-hashes --no-header -o requirements/linux-ci.lock
+#   uv pip compile requirements/linux-ci-build.in --python-version 3.11 \
+#     --python-platform x86_64-manylinux_2_35 --generate-hashes --no-header -o requirements/linux-ci-build.lock
+# To install:
+#   uv pip install --require-hashes --build-constraint requirements/linux-ci-build.lock -r requirements/linux-ci.lock
+OpenJarvis[server]==1.0.4
+starlette>=1.10,<2
+uvicorn>=0.54,<1
+anyio>=4.16,<5
+httpx>=0.28,<0.29
+psutil>=7.2,<8
+pillow>=13,<14
+numpy>=2.4,<3
+cryptography>=50,<51
+pywebpush>=2.5,<3
+py-vapid>=1.9,<2
+segno>=1.6,<2
+keyring>=25,<26
+anthropic>=2.12,<3
+av

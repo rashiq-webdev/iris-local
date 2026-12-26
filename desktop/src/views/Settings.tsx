@@ -1,10 +1,12 @@
 import "./Settings.css";
-import { useEffect, useState } from "react";
+import Loading from "../ui/Loading";
+import { useEffect, useRef, useState } from "react";
 import { disable as autostartOff, enable as autostartOn, isEnabled as autostartEnabled } from "@tauri-apps/plugin-autostart";
 import type { JarvisClient } from "../api";
 import type { SecurityReport, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
 import SecureScreen from "./SecureScreen";
+import { PartsPanel, VoiceRuntime } from "./SetupPanel";
 import ActMode from "./ActMode";
 import VideoEngine from "./VideoEngine";
 import AgentLoopSwitch from "./AgentLoopSwitch";
@@ -39,6 +41,42 @@ const ICON_PATHS = {
   pc: "M3 4h18v13H3zM12 17v3m-5 1h10",
   voice: "M3 10v4m4-8v12m5-16v20m5-16v12m4-8v4",
 };
+
+/** The headings of a long tab as a row of buttons: one press brings that card into view. It lists what is really on the page. */
+function OnThisPage({ active }: { active: boolean }) {
+  const row = useRef<HTMLElement>(null);
+  const [names, setNames] = useState<string[]>([]);
+  const headings = () => Array.from(row.current?.parentElement?.querySelectorAll<HTMLElement>(".card h2") ?? []);
+
+  useEffect(() => {
+    const page = row.current?.parentElement;
+    if (!page) return;
+    const read = () => setNames((before) => {
+      const now = headings().map((heading) => heading.textContent?.trim() ?? "").filter(Boolean);
+      return now.join("|") === before.join("|") ? before : now;
+    });
+    read();
+    const watch = new MutationObserver(read);    // the cards load on their own, and some appear only when they apply
+    watch.observe(page, { childList: true, subtree: true });
+    return () => watch.disconnect();
+  }, []);
+
+  function go(name: string) {
+    const heading = headings().find((item) => item.textContent?.trim() === name);
+    const fold = heading?.closest("details");
+    if (fold) fold.open = true;
+    heading?.scrollIntoView?.({ block: "start" });
+    heading?.setAttribute("tabindex", "-1");
+    heading?.focus({ preventScroll: true });
+  }
+
+  return (
+    <nav ref={row} className="settings-jump" aria-label="On this page" hidden={!active || names.length < 4}>
+      <span className="muted small">On this page</span>
+      {names.map((name) => <button key={name} type="button" className="small-button" onClick={() => go(name)}>{name}</button>)}
+    </nav>
+  );
+}
 
 function SectionTitle({ icon, children }: { icon: keyof typeof ICON_PATHS; children: string }) {
   return (
@@ -91,7 +129,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
   if (!report) {
     return (
       <div className="settings-page">
-        <p className="settings-loading">Loading…</p>
+        <Loading className="settings-loading" />
         {message && <p className="settings-message">{message}</p>}
       </div>
     );
@@ -126,10 +164,12 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
 
       <Tabs tabs={SETTINGS_TABS} active={activeTab} onChange={selectTab} label="Settings sections">
         <div className="tab-content settings-sections" hidden={activeTab !== "general"}>
+          <OnThisPage active={activeTab === "general"} />
           <div className="settings-column">
             <Appearance />
             <section className="card">
               <SectionTitle icon="shield">Permission mode</SectionTitle>
+              <p className="settings-description">How much {BRAND.assistant} may do on this PC.</p>
               <div className="settings-options">
                 {report.modes.map((mode) => (
                   <label key={mode} className={report.mode === mode ? "option on" : "option"}>
@@ -246,6 +286,8 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
         </div>
 
         <div className="tab-content settings-sections" hidden={activeTab !== "voice"}>
+          <PartsPanel part="voice" />
+          <VoiceRuntime />
           <VoiceLock client={client} />
           <div className="card"><LiveSetup client={client} /></div>
           <section className="card">
@@ -267,7 +309,8 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
             <section className="card">
               <SectionTitle icon="folder">{`Folders ${BRAND.assistant}'s file tools may use`}</SectionTitle>
               <p className="settings-description">
-                Downloads, Documents, Desktop, Pictures, Music, Videos and the workspace are always available. Add others here.
+                Downloads, Documents, Desktop, Pictures, Music, Videos and the workspace are always available. To add another: in
+                File Explorer, right-click the folder, choose Copy as path, and paste it here.
               </p>
               {report.approved_roots.length > 0 && (
                 <ul className="settings-folders">
@@ -284,7 +327,7 @@ export default function Settings({ client, status, requestedTab }: { client: Jar
               <form className="settings-folder-form" onSubmit={(event) => {
                 event.preventDefault();
                 const input = event.currentTarget.elements.namedItem("folder") as HTMLInputElement;
-                const folder = input.value.trim();
+                const folder = input.value.trim().replace(/^"(.*)"$/, "$1");  // Windows' "Copy as path" adds quotes
                 if (!folder) return;
                 void run(() => client.approvedFolder("add", folder), "Folder added.").then(() => (input.value = ""));
               }}>

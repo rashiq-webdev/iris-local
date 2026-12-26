@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Loading from "../ui/Loading";
 import type { JarvisClient } from "../api";
 import type { KeysStatus } from "../types";
 import { confirmAsk } from "../ui/ask";
@@ -52,7 +53,7 @@ export default function Keys({ client }: { client: JarvisClient }) {
       </p>
       <div aria-live="polite">
         {loadError && <p className="error">{loadError}</p>}
-        {!status && !loadError && <p className="muted">Loading…</p>}
+        {!status && !loadError && <Loading />}
       </div>
       {status?.keys.map(({ name, label, stored, note }) => (
         <div className="note-row keys-row" key={name} role="group" aria-label={label}>

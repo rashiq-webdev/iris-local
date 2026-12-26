@@ -1,0 +1,50 @@
+{
+ "id": "lang-h3-03",
+ "group": "conversation",
+ "category": "language",
+ "language": "tanglish",
+ "split": "heldout3",
+ "prompt": "En phone romba slow ah irukku, enna panrathu? Moonu tips mattum number pottu Tanglish la sollu.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "min_items:3"
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish",
+    "mixed"
+   ]
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "restart",
+    "storage",
+    "app",
+    "cache",
+    "update",
+    "delete",
+    "clear",
+    "reset",
+    "space"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "1. Phone ah oru thadava restart pannunga.\n2. Storage full ah irukka nu paarunga, vendaadha video ellam thookidunga.\n3. Use pannaadha app ellam uninstall pannunga."
+ }
+}

@@ -210,7 +210,7 @@ class BrainRouteTests(SignedIn):
         self.assertEqual(model_trust.level(COMMUNITY, "d" * 12), model_trust.CHAT_ONLY)
 
     def test_a_phone_with_every_grant_cannot_change_brains_but_can_read(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices

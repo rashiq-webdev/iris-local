@@ -1,4 +1,5 @@
 import "./AiWorkspace.css";
+import Loading from "../ui/Loading";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { JarvisClient } from "../api";
 import {
@@ -182,7 +183,7 @@ export default function AiWorkspace({ client, visible, onOpen }: {
         <p>Bigger jobs {BRAND.assistant} does on its own: the plan, each step, what it is doing now, and where it needs you.</p>
       </header>
 
-      {agent === null && !error && <p className="aiw-empty" role="status">Loading…</p>}
+      {agent === null && !error && <Loading announce />}
       {error && <p className="aiw-error" role="alert">{error}</p>}
       {notice && <p className="aiw-notice" role="status">{notice}</p>}
 
@@ -225,7 +226,7 @@ export default function AiWorkspace({ client, visible, onOpen }: {
                   </label>
                 </div>
               )}
-              {list === null ? <p className="aiw-empty" role="status">Loading…</p>
+              {list === null ? <Loading announce />
                 : list.length === 0 ? (
                   <p className="aiw-empty">{view === "history" ? "No finished tasks match." : "Nothing running. Ask for something bigger in Ask Iris and it will show up here."}</p>
                 ) : (
@@ -248,7 +249,7 @@ export default function AiWorkspace({ client, visible, onOpen }: {
 
           <div className="aiw-main">
             {!selected ? <p className="card aiw-empty">Select a task to see its plan and progress.</p>
-              : !detail ? <p className="card aiw-empty" role="status">Loading task…</p>
+              : !detail ? <Loading announce className="card" label="Loading task…" />
               : <TaskPanel task={detail} wired={wired} busy={busy}
                   onPause={() => void act(() => pauseAgentTask(client, detail.id), "Pausing at the next safe point.")}
                   onResume={() => void act(() => resumeAgentTask(client, detail.id), "Continuing.")}

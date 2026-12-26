@@ -1,4 +1,6 @@
 import "./Devices.css";
+import Loading from "../ui/Loading";
+import RefreshButton from "../ui/RefreshButton";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { InputShareEdge, InputShareStatus, JarvisClient, PrivacyStatus } from "../api";
@@ -7,6 +9,7 @@ import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
 import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
 import { BRAND } from "../branding";
+import PinSignIn from "./PinSignIn";
 import { OtherWaysPanel, PhoneAddressesPanel } from "./ConnectAlt";
 
 const DEVICE_TABS = [
@@ -387,6 +390,9 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
           <label><input type="checkbox" className="dev-switch" checked={device.preferred}
             onChange={(event) => void save({ preferred: event.target.checked })} /> Preferred device</label>
         </div>
+        {device.by_pin && (
+          <p className="dev-caption">This device signed in with only the PIN, so it can say no but not approve anything. If it is yours, turn on Trusted.</p>
+        )}
       </div>
 
       <BulkPermissions device={device} labels={labels} client={client} onChange={onChange} onPcChanged={onPcChanged} />
@@ -547,14 +553,14 @@ function NewPhone({ client, first }: { client: JarvisClient; first: boolean }) {
             : "download it with the phone's browser."} Android asks to allow installs from the browser: allow it for this one.</li>
           <li>Install Tailscale from the Play Store, sign in with the same account as on this PC, and switch it on. (Not needed when you
             use only the home Wi-Fi connection.)</li>
-          <li>Then press Pair a new device.</li>
+          <li>Then press Pair a new device below, and scan the code it shows with the phone.</li>
         </ol>
       </div>
     </details>
   );
 }
 
-export function PairPanel({ client, onPaired, count }: { client: JarvisClient; onPaired: () => void; count: number }) {
+export function PairPanel({ client, onPaired, count, step }: { client: JarvisClient; onPaired: () => void; count: number; step?: string }) {
   const [pairing, setPairing] = useState<PairingStart | null>(null);
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState("");
@@ -572,7 +578,7 @@ export function PairPanel({ client, onPaired, count }: { client: JarvisClient; o
   useEffect(() => {
     if (pairing && count > startCount) {
       setPairing(null);
-      setNote("Paired. Choose what the new device may do in the Devices tab.");
+      setNote(`Paired. It can only talk to ${BRAND.assistant} for now. To let it see or control this PC, switch that on in the Devices tab.`);
     }
   }, [count]);
 
@@ -604,9 +610,8 @@ export function PairPanel({ client, onPaired, count }: { client: JarvisClient; o
   return (
     <section className="dev-panel">
       <div className="dev-spread">
-        <h2>Pair a device</h2>
-        {pairing ? <button onClick={() => void cancel()}>Cancel</button>
-          : <button className="primary dev-action" data-tour="devices-pair" onClick={() => void start()}><Icon name="plus" />Pair a new device</button>}
+        <div className="dev-step-head">{step && <span className="dev-step">{step}</span>}<h2>Pair a device</h2></div>
+        {pairing && <button onClick={() => void cancel()}>Cancel</button>}
       </div>
       {pairing ? (
         <div className="pair-panel">
@@ -640,16 +645,23 @@ export function PairPanel({ client, onPaired, count }: { client: JarvisClient; o
           </div>
         </div>
       ) : (<>
-        <p className="dev-caption">{note || "Gives a new phone or tablet its own key. It starts with the usual phone abilities; you choose the rest."}</p>
+        {note && <p className="dev-note" role="status">{note}</p>}
         <NewPhone client={client} first={count === 0} />
+        <div className="dev-pair-start">
+          <button className="primary dev-action" data-tour="devices-pair" onClick={() => void start()}><Icon name="plus" />Pair a new device</button>
+          <p className="dev-caption">Shows a code for the phone to scan. The code works once and only for a few minutes. At first it can only
+            talk to {BRAND.assistant}. Switch on what else it may do in the Devices tab.</p>
+        </div>
       </>)}
     </section>
   );
 }
 
 /** One button for the whole Tailscale set-up. The PC does the work (jarvis_core/phone_access.py); this shows how it goes. */
-export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500 }: {
-  client: JarvisClient; onReady: () => void; needed?: boolean; every?: number;
+export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500, label = "Set up phone access", onlyRestrict = false }: {
+  client: JarvisClient; onReady: () => void; needed?: boolean; every?: number; label?: string;
+  /** Already published: the press only limits who gets in, so the question says that. */
+  onlyRestrict?: boolean;
 }) {
   const [job, setJob] = useState<PhoneAccessJob | null>(null);
   const [note, setNote] = useState("");
@@ -671,9 +683,12 @@ export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500 
 
   async function send(stop: boolean) {
     setNote("");
-    if (!stop && !await confirmAsk(`Set up phone access? This installs Tailscale if it's missing, asks you to sign in on Tailscale's page, and ` +
-      `lets devices signed in with your own Tailscale account reach ${BRAND.assistant} on this PC. Nobody on the internet can.`,
-      { title: "Phone access", action: "Set up" })) return;
+    if (!stop && !await (onlyRestrict
+      ? confirmAsk(`Let in only your own Tailscale account? After this, only devices signed in with the account this PC uses can open ` +
+        `${BRAND.assistant}'s sign-in page. Other accounts on your Tailscale network are refused.`, { title: "Phone access", action: "Let in only my account" })
+      : confirmAsk(`Set up phone access? This installs Tailscale if it's missing, asks you to sign in on Tailscale's page, and ` +
+        `lets devices signed in with your own Tailscale account reach ${BRAND.assistant} on this PC. Nobody on the internet can.`,
+        { title: "Phone access", action: "Set up" }))) return;
     try {
       take(await client.changePhoneAccessSetup(stop));
     } catch (error) {
@@ -690,13 +705,13 @@ export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500 
     </> : <>
       {job?.error && <p className="error" role="alert">{job.error}</p>}
       {job?.error && job.link && <p className="dev-caption">Page that helps: <code className="dev-address">{job.link}</code></p>}
-      <button className="primary dev-action" onClick={() => void send(false)}>{job?.error ? "Continue" : "Set up phone access"}</button>
+      <button className="primary dev-action" onClick={() => void send(false)}>{job?.error ? "Continue" : label}</button>
     </>}
     {note && <p className="error">{note}</p>}
   </div>;
 }
 
-export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
+export function PhoneAccessPanel({ client, step }: { client: JarvisClient; step?: string }) {
   const [access, setAccess] = useState<RemoteAccess | null>(null);
   const [note, setNote] = useState("");
 
@@ -704,8 +719,10 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
     setNote("");
     try {
       setAccess(await client.remoteAccess());
+      return true;
     } catch (error) {
       setNote(message(error));
+      return false;
     }
   }
 
@@ -721,23 +738,36 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
     }
   }
 
+  // The step that is a command to type (let in only the owner's login) has a button here; the command stays for those who want it.
+  // The server lists it just before the last line, the one about the phone; a missing certificate comes earlier and stays in view.
+  const byHand = access?.address && access.open_to_tailnet ? access.next.slice(-2, -1) : [];
+  const rest = access ? access.next.filter((line) => !byHand.includes(line)) : [];
+  // With an address, a single line left is the one about the phone. Only then is nothing missing on this PC.
+  const onlyPhoneLeft = !!access?.address && rest.length <= 1;
+  const ready = onlyPhoneLeft && !access?.other_login && !access?.open_to_tailnet;
+  const steps = step && onlyPhoneLeft ? [] : rest;      // in the two-step flow, step 2 says what to do on the phone
+
   return (
     <section className="dev-panel">
       <div className="dev-spread">
-        <h2>Phone access</h2>
-        <button onClick={() => void refresh()}>Check again</button>
+        <div className="dev-step-head">{step && <span className="dev-step">{step}</span>}<h2>Phone access</h2></div>
+        <RefreshButton label="Check again" onRefresh={refresh} />
       </div>
-      {!access && !note && <p className="muted">Checking…</p>}
+      {!access && !note && <Loading label="Checking…" lines={2} />}
       {access && (
         access.address ? (
           <>
-            <p>Enter this address in the {BRAND.assistant} app's setup on your phone:</p>
+            {ready && <p className="dev-ready"><span className="dev-ready-mark" aria-hidden="true">✓</span> Ready: your phone can reach this PC.</p>}
+            <p className="dev-caption">The pairing code gives the phone this address. If the app asks for the computer's address, type:</p>
             <div className="dev-actions">
               <code className="dev-address" aria-label="This PC's address">{access.address}</code>
               <button onClick={() => void copy()}>Copy</button>
             </div>
             <p className="dev-caption">Reachable only from devices signed in to your own Tailscale, never from the internet, and only while
               this PC is on and awake.</p>
+            {access.open_to_tailnet && <p className="dev-warning" role="alert"><strong>One thing left.</strong> Right now anyone signed in
+              to your Tailscale network can open {BRAND.assistant}'s sign-in page. Press the button below so that only your own account
+              gets in.</p>}
           </>
         ) : (
           <p className="muted">
@@ -748,11 +778,17 @@ export function PhoneAccessPanel({ client }: { client: JarvisClient }) {
       )}
       {access?.other_login && <p className="error" role="alert">Only {access.other_login} is let in, but this PC now uses another Tailscale
         account, so your phone is refused. Press Set up phone access to let in the account this PC uses.</p>}
-      {access && <PhoneAccessSetup client={client} needed={!access.address || !!access.other_login} onReady={() => void refresh()} />}
-      {access && access.next.length > 0 && (access.address
-        ? <ol className="small">{access.next.map((step) => <li key={step}>{step}</li>)}</ol>
+      {access && <PhoneAccessSetup client={client} needed={!access.address || !!access.other_login || !!access.open_to_tailnet}
+        label={access.address && access.open_to_tailnet ? "Let in only my account" : undefined}
+        onlyRestrict={!!access.address && !!access.open_to_tailnet && !access.other_login} onReady={() => void refresh()} />}
+      {byHand.length > 0 && (
+        <details className="small"><summary>Do it by hand instead</summary>
+          <ol>{byHand.map((line) => <li key={line}>{line}</li>)}</ol></details>
+      )}
+      {access && steps.length > 0 && (access.address
+        ? (steps.length === 1 ? <p className="small">{steps[0]}</p> : <ol className="small">{steps.map((line) => <li key={line}>{line}</li>)}</ol>)
         : <details className="small"><summary>Do it by hand instead</summary>
-            <ol>{access.next.map((step) => <li key={step}>{step}</li>)}</ol></details>
+            <ol>{steps.map((line) => <li key={line}>{line}</li>)}</ol></details>
       )}
       {access?.error && <p className="error">Tailscale: {access.error}</p>}
       <p className="dev-caption" aria-live="polite">{note}</p>
@@ -895,6 +931,12 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
     if (requestedTab && DEVICE_TABS.some((tab) => tab.id === requestedTab.tab)) selectTab(requestedTab.tab);
   }, [requestedTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [pcReload, setPcReload] = useState(0);
+  const [moreOpen, setMoreOpen] = useState(() => {
+    try { return window.localStorage.getItem("jarvis.pair.more") === "1"; } catch { return false; }
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem("jarvis.pair.more", moreOpen ? "1" : "0"); } catch { /* still works for this visit */ }
+  }, [moreOpen]);
   const [selectedId, setSelectedId] = useState<ConnectDevice["id"]>();
   const selected = data?.devices.find((device) => device.id === selectedId) ?? data?.devices[0];
   const privacy = usePrivacy(client);
@@ -917,8 +959,10 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
       setSelectedId((previous) => result.devices.some((device) => device.id === previous)
         ? previous : result.devices[0]?.id);
       setData(result);
+      return true;
     } catch (error) {
       setNote(message(error));
+      return false;
     }
   }
 
@@ -1000,7 +1044,7 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
           </p>
         </div>
         <div className="dev-actions">
-          <button className="dev-action" onClick={() => void refresh()}><Icon name="refresh" />Refresh</button>
+          <RefreshButton className="dev-action" onRefresh={() => { setNote(""); return refresh(); }} />
           {activeTab !== "pair" && (
             <button className="primary dev-action" onClick={() => selectTab("pair")}><Icon name="plus" />Pair a new device</button>
           )}
@@ -1026,8 +1070,11 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
       )}
       <Tabs tabs={DEVICE_TABS} active={activeTab} onChange={selectTab} label="Device sections">
         <div className="tab-content" hidden={activeTab !== "devices"}>
-          {data === null ? <p className="muted">Loading…</p> : data.devices.length === 0 ? (
-            <p className="muted">No devices paired yet. Use Pair a new device in the Pair tab.</p>
+          {data === null ? <Loading /> : data.devices.length === 0 ? (
+            <div className="dev-panel dev-empty">
+              <p>No phone or tablet is paired yet.</p>
+              <button type="button" className="dev-action" onClick={() => selectTab("pair")}><Icon name="plus" />Pair your first device</button>
+            </div>
           ) : (
             <>
               <div className="dev-device-grid">
@@ -1057,10 +1104,21 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
           </section>
         </div>
         <div className="tab-content" hidden={activeTab !== "pair"}>
-          <PhoneAccessPanel client={client} />
-          <PairPanel client={client} onPaired={() => void refresh()} count={data?.devices.length ?? 0} />
-          <OtherWaysPanel client={client} />
-          <PhoneAddressesPanel client={client} />
+          <p className="dev-lead">Two steps: let your phone reach this PC, then pair it with a code. It takes a few minutes.</p>
+          <PhoneAccessPanel client={client} step="Step 1" />
+          <PairPanel client={client} onPaired={() => void refresh()} count={data?.devices.length ?? 0} step="Step 2" />
+          <details className="dev-more" open={moreOpen} onToggle={(event) => setMoreOpen(event.currentTarget.open)}>
+            <summary>
+              <span className="dev-more-title">More ways to connect</span>
+              <span className="dev-caption">Other ways to connect (WireGuard, without Tailscale) and Phone addresses (every address of this
+                PC). Most people never need these.</span>
+            </summary>
+            <div className="dev-more-body">
+              <OtherWaysPanel client={client} />
+              <PhoneAddressesPanel client={client} />
+            </div>
+          </details>
+          <PinSignIn key={data?.devices.length ?? 0} client={client} />
         </div>
         <div className="tab-content" hidden={activeTab !== "privacy"}>
           {activeTab === "privacy" && <PrivacyPanel {...privacy} />}

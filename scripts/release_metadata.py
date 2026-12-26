@@ -7,7 +7,8 @@ files attached to it, at their real GitHub download URLs, and records each one's
 checksum of the asset (its "digest"), or with --download, the hash of the downloaded file (also checked against the
 digest when there is one). Nothing is typed in by hand, drafts are refused, and files the website doesn't list (source
 archives, checksum files) are skipped. The newest release comes first; an existing entry for the same version is
-replaced.
+replaced. When the release has a SHA256SUMS.txt, its address is recorded too, and each file it lists is marked; a checksum
+there that differs from GitHub's stops the run.
 """
 import argparse
 import hashlib
@@ -23,6 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "website" / "data" / "releases.json"
+CHECKSUMS = "SHA256SUMS.txt"
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 # What the download page lists: file name pattern -> (platform, kind, requirements).
@@ -78,6 +80,27 @@ def entry(release, repo, channel, download=False, fetch=_download_sha256):
             "channel": channel, "notes_url": release["html_url"], "assets": assets}
 
 
+def _download_text(url):
+    with urllib.request.urlopen(url, timeout=60) as response:  # noqa: S310 - a GitHub Release asset URL
+        return response.read(1 << 20).decode("utf-8")
+
+
+def add_checksums(item, release, repo, fetch=_download_text):
+    """Record the release's own checksum file, and which of the listed files it really covers."""
+    url = next((asset["browser_download_url"] for asset in release.get("assets", []) if asset["name"] == CHECKSUMS), "")
+    if not url:
+        return item
+    if not url.startswith(f"https://github.com/{repo}/releases/download/"):
+        raise SystemExit(f"{CHECKSUMS}: its URL isn't a {repo} release download.")
+    lines = re.findall(r"^([0-9a-fA-F]{64}) [ *](.+?)\s*$", fetch(url), re.M)
+    listed = {name: digest.lower() for digest, name in lines}
+    for asset in item["assets"]:
+        if asset["name"] in listed and listed[asset["name"]] != asset["sha256"]:
+            raise SystemExit(f"{asset['name']}: {CHECKSUMS} doesn't match GitHub's checksum.")
+    assets = [{**asset, "in_checksums_file": asset["name"] in listed} for asset in item["assets"]]
+    return {**item, "checksums_url": url, "assets": assets}
+
+
 def merge(existing, new):
     """Newest first; an existing entry for the same version is replaced."""
     kept = [item for item in existing.get("releases", []) if item.get("version") != new["version"]]
@@ -106,7 +129,8 @@ def main(argv=None):
     repo = args.repo or subprocess.run(["gh", "repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"],
                                        capture_output=True, text=True, check=True, cwd=ROOT,
                                        creationflags=NO_WINDOW).stdout.strip()
-    new = entry(gh_release(repo, args.tag), repo, args.channel, args.download)
+    release = gh_release(repo, args.tag)
+    new = add_checksums(entry(release, repo, args.channel, args.download), release, repo)
     existing = json.loads(OUT.read_text(encoding="utf-8"))
     write_releases(OUT, merge(existing, new))
     print(f"{OUT.relative_to(ROOT)}: {new['version']} with {len(new['assets'])} file(s).")

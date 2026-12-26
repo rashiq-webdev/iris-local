@@ -9,6 +9,12 @@
   border-radius: var(--radius);
   background: var(--panel-2);
 }
+/* A long name or the message field must never push the state and Send out of the card. */
+.developer .session, .developer .session-list { grid-template-columns: minmax(0, 1fr); }
+.developer .session-head { align-items: flex-start; }
+.developer .session-head strong { min-width: 0; overflow-wrap: anywhere; }
+.developer .session .state { flex: none; white-space: nowrap; }
+.developer .session .row > button { flex: none; }
 .developer .state {
   padding: 2px 10px;
   border: 1px solid var(--line);

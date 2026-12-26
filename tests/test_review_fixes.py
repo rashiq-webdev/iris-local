@@ -41,7 +41,7 @@ class ProtectedFolderTests(IsolatedState):
 class RouteTests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -166,7 +166,7 @@ class SessionCookieSecurityTests(unittest.TestCase):
 
         from starlette.applications import Starlette
         from starlette.routing import Route
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         from jarvis_server import pages
 
@@ -179,7 +179,7 @@ class SessionCookieSecurityTests(unittest.TestCase):
             ("HTTPS", "https", {}, True),
         )
         with mock.patch.object(pages.srv, "_sessions", {}), \
-                mock.patch.object(pages.srv, "_failures", []), \
+                mock.patch.object(pages.srv, "_login_guard", mock.Mock(attempt=lambda who: (True, None))), \
                 mock.patch.object(pages.srv, "settings", return_value={"call_pin": "1234"}), \
                 mock.patch.object(pages.state, "audit"):
             for name, scheme, headers, secure in cases:

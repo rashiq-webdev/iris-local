@@ -1,0 +1,3 @@
+# What builds the one package that has no ready-made wheel (http-ece). See linux-ci.in.
+setuptools==78.1.0
+wheel==0.48.0

@@ -21,7 +21,28 @@ object DeviceIdentity {
     private const val ALIAS = "jarvis-connect-identity"
     private val random = SecureRandom()
 
-    /** What gets signed: exactly connect_identity.message on the PC. */
+    /** What gets signed: exactly connect_identity.message_v2 on the PC. It covers the body too. */
+    fun messageV2(method: String, path: String, stamp: Long, nonce: String, bodyHash: String): ByteArray =
+        "jarvis-connect-v2\n$stamp\n$nonce\n${method.uppercase()}\n$path\n$bodyHash".toByteArray(Charsets.UTF_8)
+
+    fun bodyHash(body: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(body).joinToString("") { "%02x".format(it) }
+
+    /**
+     * The headers that sign one request. X-Jarvis-Sig2 covers the body: "<unix seconds>.<nonce>.<body SHA-256>.<signature>".
+     * X-Jarvis-Sig is the older form for a PC that was not updated yet; an updated PC ignores it when X-Jarvis-Sig2 is there.
+     * Both use the same nonce, so the pair works once. The older one goes away in the next release.
+     */
+    fun headers(method: String, path: String, body: ByteArray, stamp: Long, nonce: String, signer: (ByteArray) -> ByteArray): Map<String, String> {
+        val hash = bodyHash(body)
+        val signature = Base64.getEncoder().encodeToString(signer(messageV2(method, path, stamp, nonce, hash)))
+        return linkedMapOf(
+            "X-Jarvis-Sig" to header(method, path, stamp, nonce, signer),
+            "X-Jarvis-Sig2" to "$stamp.$nonce.$hash.$signature",
+        )
+    }
+
+    /** The older message, without the body: connect_identity.message on the PC. */
     fun message(method: String, path: String, stamp: Long, nonce: String): ByteArray =
         "jarvis-connect-v1\n$stamp\n$nonce\n${method.uppercase()}\n$path".toByteArray(Charsets.UTF_8)
 
@@ -68,9 +89,9 @@ object DeviceIdentity {
     /** A DER ECDSA SHA-256 signature by this phone's Keystore key over [data] (lock screen control signs its own message). */
     fun signBytes(data: ByteArray): ByteArray = sign(data, keyPair().private)
 
-    /** A fresh signature header for this request. */
-    fun signRequest(method: String, path: String): String {
+    /** Fresh signature headers for this request. [body] is exactly what is sent (nothing for a GET or a WebSocket). */
+    fun signRequest(method: String, path: String, body: ByteArray = ByteArray(0)): Map<String, String> {
         val private = keyPair().private
-        return header(method, path, System.currentTimeMillis() / 1000, newNonce()) { sign(it, private) }
+        return headers(method, path, body, System.currentTimeMillis() / 1000, newNonce()) { sign(it, private) }
     }
 }

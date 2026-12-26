@@ -8,6 +8,14 @@ build: off
 environment:
   HOME_TEST: /tmp/iris-home
   CI: "true"
+  # Fixed versions with the SHA-256 published with each official release. To update one, change both lines together:
+  #   uv      https://github.com/astral-sh/uv/releases/download/<version>/uv-x86_64-unknown-linux-gnu.tar.gz.sha256
+  #   rustup  https://static.rust-lang.org/rustup/archive/<version>/x86_64-unknown-linux-gnu/rustup-init.sha256
+  UV_VERSION: "0.13.15"
+  UV_SHA256: "0bfe1e1319fcf977189b2cae1e39de6525f9412714a580b5c6d209d03e7dceab"
+  RUSTUP_VERSION: "1.29.4"
+  RUSTUP_SHA256: "dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13"
+  RUST_VERSION: "1.100.1"
 install:
   - sh: |
       set -eux
@@ -20,18 +28,18 @@ test_script:
       cd "$APPVEYOR_BUILD_FOLDER"
       # 1. Linux test suite with a managed Python 3.11 (the project requires 3.11).
       mkdir -p "$HOME/uvbin"; cd "$HOME/uvbin"
-      curl -fsSL -o uv.tgz https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz
-      curl -fsSL -o uv.sha https://github.com/astral-sh/uv/releases/latest/download/uv-x86_64-unknown-linux-gnu.tar.gz.sha256
-      [ "$(sha256sum uv.tgz | cut -d' ' -f1)" = "$(cut -d' ' -f1 uv.sha)" ]
+      curl -fsSL -o uv.tgz "https://github.com/astral-sh/uv/releases/download/$UV_VERSION/uv-x86_64-unknown-linux-gnu.tar.gz"
+      echo "$UV_SHA256  uv.tgz" | sha256sum -c -
       tar xzf uv.tgz && export PATH="$HOME/uvbin/uv-x86_64-unknown-linux-gnu:$PATH"
       cd "$APPVEYOR_BUILD_FOLDER"
       uv venv --python 3.11 /tmp/venv
-      uv pip install --python /tmp/venv/bin/python "OpenJarvis[server]==1.0.4" "starlette>=1.10,<2" "uvicorn>=0.54,<1" \
-        "anyio>=4.16,<5" "httpx>=0.28,<0.29" "psutil>=7.2,<8" "pillow>=13,<14" "numpy>=2.4,<3" "cryptography>=50,<51" \
-        "pywebpush>=2.5,<3" "py-vapid>=1.9,<2" "segno>=1.6,<2" "keyring>=25,<26" "anthropic>=2.12,<3" av
+      # Exact versions with hashes, made from requirements.lock (which is the Windows install): see requirements/linux-ci.in.
+      uv pip install --python /tmp/venv/bin/python --require-hashes \
+        --build-constraint requirements/linux-ci-build.lock -r requirements/linux-ci.lock
       export IRIS_DATA_DIR="$(mktemp -d)"
       set +e; /tmp/venv/bin/python -m unittest discover -s tests > linux-tests.log 2>&1; rc=$?; set -e
-      grep -E "^(Ran|OK|FAILED)" linux-tests.log
+      grep -E "^(Ran|OK|FAILED|ERROR:|FAIL:)" linux-tests.log
+      [ "$rc" -eq 0 ] || grep -E -A 30 "^(ERROR|FAIL):" linux-tests.log | head -150  # say which test and why
       [ "$rc" -eq 0 ]  # a failing test fails the build
       # 2. The installer for real, in a temporary home, without systemd or Ollama.
       mkdir -p "$HOME_TEST" && HOME="$HOME_TEST" bash scripts/linux/install.sh --yes --no-systemd
@@ -39,7 +47,9 @@ test_script:
       set -eux
       cd "$APPVEYOR_BUILD_FOLDER"
       # 3. The desktop app: .deb and AppImage.
-      curl -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal
+      curl -fsSL -o /tmp/rustup-init "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/x86_64-unknown-linux-gnu/rustup-init"
+      echo "$RUSTUP_SHA256  /tmp/rustup-init" | sha256sum -c -
+      chmod +x /tmp/rustup-init && /tmp/rustup-init -y --profile minimal --default-toolchain "$RUST_VERSION"
       . "$HOME/.cargo/env"
       export NVM_DIR="$HOME/.nvm"; [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"; nvm install 22
       cd desktop && npm ci && npm run test -- --run && npx tauri build --bundles deb,appimage

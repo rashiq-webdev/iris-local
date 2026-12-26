@@ -46,16 +46,17 @@ object LanClient {
 
     fun pinnedFactory(pin: String): SSLSocketFactory = factories.getOrPut(pin) { buildPinnedFactory(pin) }
 
-    private fun buildPinnedFactory(pin: String): SSLSocketFactory {
-        val trust = object : X509TrustManager {
-            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) =
-                throw CertificateException("not a server")
+    private fun buildPinnedFactory(pin: String): SSLSocketFactory =
+        SSLContext.getInstance("TLS").apply { init(null, arrayOf(pinnedTrust(pin)), null) }.socketFactory
 
-            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = checkPin(chain, pin)
+    /** Trusts exactly the certificate with this fingerprint, and nothing else. */
+    fun pinnedTrust(pin: String): X509TrustManager = object : X509TrustManager {
+        override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) =
+            throw CertificateException("not a server")
 
-            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-        }
-        return SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }.socketFactory
+        override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) = checkPin(chain, pin)
+
+        override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
     }
 
     private fun file(context: Context) = File(context.filesDir, FILE)
@@ -164,9 +165,23 @@ object LanClient {
 
     /** A signed probe's result. A probe that worked also ends any earlier "down" mark: before, a failure seen a moment ago
      *  (the Wi-Fi was still joining, a refused call) kept the home route off for minutes after the PC answered again. */
-    fun setVerified(ok: Boolean) {
+    fun setVerified(ok: Boolean, why: String = "") {
+        if (ok != verified) note(if (ok) "home Wi-Fi works" else "home Wi-Fi off: $why")
         verified = ok
-        if (ok) downUntil = 0L
+        if (ok) { downUntil = 0L; refusals = 0; refusedAt = 0L }
+    }
+
+    @Volatile private var refusals = 0
+    @Volatile private var refusedAt = 0L
+
+    /** The PC answered on the home Wi-Fi but its guard said no (nothing ran). Often this passes by itself: Windows had not said
+     *  yet that the network is Private. Off for a short time that grows while the PC keeps saying no; returns that time. */
+    @Synchronized fun markRefused(now: Long = System.currentTimeMillis()): Long {
+        if (refusals == 0 || now - refusedAt > 10_000L) refusals++  // several calls refused together count once
+        refusedAt = now
+        val wait = RecoveryPolicy.refusedWait(refusals)
+        markDown(wait, "the PC refused it")
+        return wait
     }
 
     /** Test seam: the saved endpoint without a context (the real one is read from connect.json by [load]). */
@@ -174,7 +189,11 @@ object LanClient {
 
     fun isVerified() = verified
 
-    fun markDown(millis: Long = 120_000) {
+    /** Which way the phone goes and why, in the phone's own log (tag IrisRoute). Never an address, a key or a path. */
+    internal fun note(text: String) { try { android.util.Log.i("IrisRoute", text) } catch (_: RuntimeException) { } }
+
+    fun markDown(millis: Long = 120_000, why: String = "") {
+        if (millis > 0) note("home Wi-Fi rests ${millis / 1000} s: $why")
         downUntil = System.currentTimeMillis() + millis
         verified = false
     }

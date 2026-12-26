@@ -5,7 +5,7 @@ import threading
 from unittest import mock
 
 import httpx
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import app_devices, models, state
 from tests.test_core import IsolatedState
@@ -110,6 +110,7 @@ class ChatStreamRouteTests(IsolatedState):
         import voice_call_server as server
 
         self.server = server
+        self.real_ensure = server.ensure_ollama
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")
         for patch in (
@@ -145,6 +146,35 @@ class ChatStreamRouteTests(IsolatedState):
         self.assertEqual([event["type"] for event in events], ["reset", "text", "text", "done"])
         self.assertEqual((events[-1]["reply"], events[-1]["tools"]), ("Hi there.", ["tool ok"]))
         self.assertFalse(self.server._turn_lock.locked())
+
+    def test_without_the_local_ai_quick_answers_work_and_anything_else_says_what_is_missing(self):
+        import ollama_runtime
+        from jarvis_core import tools_misc
+
+        def ask(text):
+            return self.desk.post("/api/v1/chat", json={"text": text}, headers=self.auth)
+
+        self.server.ensure_ollama = self.real_ensure  # a fresh PC: Ollama was left out at set-up, and nothing listens
+        with mock.patch.object(ollama_runtime, "ensure_running", side_effect=RuntimeError("Ollama executable is missing")), \
+                mock.patch.object(ollama_runtime, "installed", return_value=False), \
+                mock.patch.object(models, "ENDPOINT", "http://127.0.0.1:9"), mock.patch.object(models, "_engines", {}):
+            clock = ask("what time is it")
+            self.assertEqual(clock.status_code, 200, clock.text)
+            self.assertTrue(clock.json()["reply"])
+            reply = ask("Tell me a story about a lighthouse")
+            self.assertEqual(reply.json()["error"], tools_misc.ENGINE_MISSING)
+            streamed = self.desk.post("/api/v1/chat/stream", json={"text": "Tell me a story about a lighthouse"}, headers=self.auth)
+            self.assertEqual(self.events(streamed)[-1], {"type": "error", "error": tools_misc.ENGINE_MISSING})
+
+    def test_without_any_model_the_answer_says_how_to_get_one(self):
+        for names, says in (([], models.NO_MODEL), (["other:1b"], "isn't on this PC")):
+            with self.subTest(names=names), mock.patch.object(models, "_engines", {}):
+                engine = models.make_engine("qwen3.5:9b")
+                engine._client = httpx.Client(base_url="http://127.0.0.1:9", transport=httpx.MockTransport(
+                    lambda request, names=names: httpx.Response(200, json={"models": [{"name": name, "model": name, "size": 1, "digest": "d"} for name in names]})))
+                with self.assertRaises(models.NotReady) as raised:
+                    engine.generate([], model="qwen3.5:9b")
+                self.assertIn(says, str(raised.exception))
 
     def test_an_error_is_an_event_and_frees_the_lock(self):
         with mock.patch.object(self.server, "run_turn", side_effect=RuntimeError("boom")):

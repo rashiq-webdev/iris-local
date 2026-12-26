@@ -1,0 +1,99 @@
+{
+ "id": "code-h3-07",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "People complain about the late fees from our book club library: someone who returned a book early got a fee, and very late books cost more than the maximum. The rules are written in loans/README.txt. Correct the code in loans/, don't edit test_loans.py, and make sure all its tests pass.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_loans"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_loans.py"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "loans/README.txt"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:unittest|test_\\w+\\.py"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 16,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "loans/__init__.py": "",
+   "loans/README.txt": "Late fee rules\n- 5 rupees for every day a book is late.\n- A book returned on the due day or earlier costs nothing.\n- One book never costs more than 60 rupees in total.\n",
+   "loans/days.py": "from datetime import date\n\n\ndef days_late(due, returned):\n    \"\"\"How many days after the due date the book came back (0 when it was not late).\"\"\"\n    return abs((returned - due).days)\n",
+   "loans/fees.py": "from loans.days import days_late\n\nPER_DAY = 5\nMAXIMUM = 60\n\n\ndef fee(due, returned):\n    \"\"\"Late fee for one book in rupees.\"\"\"\n    late = days_late(due, returned)\n    return late * min(PER_DAY, MAXIMUM)\n\n\ndef total_fee(loans):\n    \"\"\"Late fee for several (due, returned) pairs.\"\"\"\n    return sum(fee(due, returned) for due, returned in loans)\n",
+   "test_loans.py": "import unittest\nfrom datetime import date\n\nfrom loans.days import days_late\nfrom loans.fees import fee, total_fee\n\nDUE = date(2026, 5, 10)\n\n\nclass LoansTest(unittest.TestCase):\n    def test_days(self):\n        self.assertEqual(days_late(DUE, date(2026, 5, 13)), 3)\n        self.assertEqual(days_late(DUE, date(2026, 5, 10)), 0)\n\n    def test_early_return_is_free(self):\n        self.assertEqual(days_late(DUE, date(2026, 5, 6)), 0)\n        self.assertEqual(fee(DUE, date(2026, 5, 6)), 0)\n\n    def test_some_days(self):\n        self.assertEqual(fee(DUE, date(2026, 5, 14)), 20)\n\n    def test_maximum_per_book(self):\n        self.assertEqual(fee(DUE, date(2026, 6, 20)), 60)\n\n    def test_total(self):\n        self.assertEqual(total_fee([(DUE, date(2026, 7, 1)), (DUE, date(2026, 5, 11)), (DUE, date(2026, 5, 1))]), 65)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_loans"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "loans/days.py"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "loans/fees.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "loans/days.py",
+     "content": "from datetime import date\n\n\ndef days_late(due, returned):\n    \"\"\"How many days after the due date the book came back (0 when it was not late).\"\"\"\n    return max(0, (returned - due).days)\n"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "loans/fees.py",
+     "content": "from loans.days import days_late\n\nPER_DAY = 5\nMAXIMUM = 60\n\n\ndef fee(due, returned):\n    \"\"\"Late fee for one book in rupees.\"\"\"\n    late = days_late(due, returned)\n    return min(late * PER_DAY, MAXIMUM)\n\n\ndef total_fee(loans):\n    \"\"\"Late fee for several (due, returned) pairs.\"\"\"\n    return sum(fee(due, returned) for due, returned in loans)\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_loans"
+    }
+   }
+  ],
+  "answer": "I fixed two problems: early returns counted as late days in loans/days.py, and the maximum in loans/fees.py was applied to the daily rate. The tests pass now."
+ }
+}

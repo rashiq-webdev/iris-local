@@ -1,0 +1,105 @@
+{
+ "id": "multi-h3-02",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "The offers folder has one file per shop for the same olive oil. Which shop is the cheapest per litre? Write only the shop's name to best.txt and tell me its price per litre.",
+ "allowed_tools": [
+  "list_dir",
+  "read_file",
+  "calc",
+  "write_file"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "best.txt",
+   "regex": "^\\W*nila stores\\W*$"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b640\\b"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "read_file",
+   "args_match": {
+    "path": "offers"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "offers/annai_mart.txt": "Annai Mart\nOlive oil, 500 ml bottle, 345 rupees\n",
+   "offers/nila_stores.txt": "Nila Stores\nOlive oil, 5 litre can, 3200 rupees\n",
+   "offers/city_bazaar.txt": "City Bazaar\nOlive oil, pack of two 1 litre bottles, 1320 rupees for the pack\n"
+  }
+ },
+ "expected_first_family": "files",
+ "tags": [
+  "multistep"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "list_dir",
+    "args": {
+     "path": "offers"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "offers/annai_mart.txt"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "offers/nila_stores.txt"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "offers/city_bazaar.txt"
+    }
+   },
+   {
+    "tool": "calc",
+    "args": {
+     "expression": "345/0.5"
+    }
+   },
+   {
+    "tool": "calc",
+    "args": {
+     "expression": "3200/5"
+    }
+   },
+   {
+    "tool": "calc",
+    "args": {
+     "expression": "1320/2"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "best.txt",
+     "content": "Nila Stores"
+    }
+   }
+  ],
+  "answer": "Nila Stores is the cheapest at 640 rupees per litre. I wrote the name to best.txt."
+ }
+}

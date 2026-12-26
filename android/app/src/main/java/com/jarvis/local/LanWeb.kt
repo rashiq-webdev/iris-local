@@ -41,7 +41,7 @@ object LanWeb {
         synchronized(lock) {
             if (!isCurrent()) return null  // a newer open took over while this one was probing: it must not replace its proxy
             stop()
-            val fresh = LanProxy(endpoint, key, { method, path -> DeviceIdentity.signRequest(method, path) })
+            val fresh = LanProxy(endpoint, key, { method, path, body -> DeviceIdentity.signRequest(method, path, body) })
             fresh.onUnreachable = onUnreachable
             val preferred = try { LanClient.state(context).optInt(PORT_KEY, 0) } catch (_: Exception) { 0 }
             fresh.start(preferred)

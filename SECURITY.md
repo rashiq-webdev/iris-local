@@ -52,6 +52,9 @@ code (`jarvis_core/runtime.py`: `choose_brain`, `CLOUD_SAFE_TOOLS`, `PRIVATE_HIN
    | voice (mic or phone call) | yes | yes (not in Safe) | refused | refused |
    | `--json` (non-interactive) | yes | yes (not in Safe) | refused | refused |
    | unattended background jobs | yes | refused | refused | refused |
+
+   One exception to "voice": in a live call in Iris Desktop on this PC, a clear spoken yes or no answers the approval box
+   that is waiting. The Allow and Deny buttons always work too.
 4. The approval text shows the real target (phone number and device, file path and size, exact command).
 5. Approval is single-use: the adapter only executes a call whose exact arguments the broker approved, and
    re-checks the emergency-stop flag before running.
@@ -107,8 +110,10 @@ actions that already completed. Resume is explicit.
 
 `voice_call_server.py` binds `127.0.0.1:8765`. It becomes reachable only through `tailscale serve` (HTTPS, your
 tailnet), never Funnel. The exact `tailscale serve` syntax in `remote-call.ps1` has not been run yet because
-Tailscale is not installed; confirm it against `tailscale serve --help` after installing. Sign-in needs the 6-digit PIN (5 failures → 5-minute lockout), sessions are HttpOnly,
-SameSite=Strict cookies, and you can restrict access to one Tailscale login. Requests from the call page run on
+Tailscale is not installed; confirm it against `tailscale serve --help` after installing. Sign-in needs the call PIN (8 digits; an older 6-digit PIN
+works until you change it). Wrong PINs are counted for each Tailscale login and kept over a restart: 5 → wait 5 minutes, 10 → wait
+30 minutes, 15 → locked until you allow it again on the PC. Sessions are HttpOnly,
+SameSite=Strict cookies, and `Enable` lets in only this PC's own Tailscale login (change it with `AllowLogin`). Requests from the call page run on
 the `phone` channel: consequential actions wait (up to 2 minutes, one at a time) for a tap on **Approve** in the
 signed-in page, which shows the exact action; spoken words never approve. Emergency stop cancels a waiting
 approval. Screen snapshots and controls are available only to a signed-in session and are audited. The Claude

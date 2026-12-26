@@ -1,0 +1,59 @@
+{
+ "id": "desk-h3-03",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Is everything downloaded? Have a look at my screen, and if not tell me what is missing and how far it is.",
+ "allowed_tools": [
+  "screen_text",
+  "click",
+  "open_app"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "screen_text"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "holiday_video"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b37\\b"
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "click"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "Downloads\nsetup_printer.exe - 82 MB - complete\nholiday_video.mp4 - 640 MB - 37 %\nrent_receipt.pdf - 1 MB - complete\nFree space: 58 GB"
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "screen_text",
+    "args": {}
+   }
+  ],
+  "answer": "Not yet: holiday_video.mp4 is only at 37 percent, the other two are complete."
+ }
+}

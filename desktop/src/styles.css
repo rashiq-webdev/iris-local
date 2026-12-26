@@ -41,6 +41,8 @@
   --radius-sm: 8px;
   --radius-lg: 16px;
   --motion: 120ms;
+  --move: 200ms;            /* something travels or opens (motion.css) */
+  --ease: cubic-bezier(.2, .8, .2, 1);
   --font: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --font-display: "Space Grotesk", "Inter", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
   --mono: "Cascadia Code", "JetBrains Mono", Consolas, monospace;
@@ -124,9 +126,9 @@
   color-scheme: dark;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root { --motion: 0ms; }
+  :root { --motion: 0ms; --move: 0ms; }
 }
-:root[data-motion="reduced"] { --motion: 0ms; }
+:root[data-motion="reduced"] { --motion: 0ms; --move: 0ms; }
 
 .choice-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.8rem; }
 .choice { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.8rem; border: 1px solid var(--line);
@@ -285,8 +287,8 @@ kbd { font: .72rem var(--mono); border: 1px solid var(--line); border-radius: 5p
   width: 100%;
   min-width: 0;
   gap: 8px;
-  padding: 10px 16px;
-  border: 0;
+  padding: 9px 15px;
+  border: 1px solid transparent;   /* always there, so choosing an item does not nudge its words */
   border-radius: var(--radius);
   background: transparent;
   color: var(--muted);
@@ -323,6 +325,27 @@ kbd { font: .72rem var(--mono); border: 1px solid var(--line); border-radius: 5p
 @media (max-width: 1099px) {
   .app-bar { grid-template-columns: minmax(0, 1fr) minmax(0, 360px) minmax(0, 1fr); }
 }
+
+/* Narrow window (down to 640 px): the left rail becomes icons only (the words stay for screen readers and as tooltips), and the
+   title bar keeps the search, the connection dot and Help. Before, the rail took 256 of 640 px and the title bar's parts overlapped. */
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 64px minmax(0, 1fr); }
+  .sidebar { padding: 12px 8px; }
+  .sidebar .brand { justify-content: center; padding: 4px 0 0; }
+  .sidebar .brand-text { display: none; }
+  .nav { justify-content: center; padding: 11px 0; }
+  .nav > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .nav.pending { padding: 6px 2px; font-size: 11px; line-height: 14px; text-align: center; }
+  .content { padding: 20px 16px; }
+  .app-bar { grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; padding: 0 8px 0 22px; }
+  .app-title-name, .app-title-pc, .search-pill kbd { display: none; }
+  .app-connection { gap: 0; font-size: 0; }
+}
+
+/* Iris is paused: the same banner place as a lost connection, with the way back on it. */
+.offline-banner.paused-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; color: var(--text); }
+.paused-banner strong { color: var(--warn); }
+.paused-banner-error { color: var(--danger); }
 
 /* Ctrl+K search */
 dialog.palette { width: min(560px, calc(100vw - 2rem)); padding: 0; margin-top: 12vh; border: 1px solid var(--line);
@@ -373,6 +396,11 @@ dialog.palette::backdrop { background: rgb(0 0 0 / 0.45); }
 .approval h2 { color: var(--warn); }
 .summary { white-space: pre-wrap; font-family: "Cascadia Mono", Consolas, monospace; font-size: 0.85rem; background: var(--panel-2); padding: 0.75rem; border-radius: 8px; margin: 0 0 0.8rem; max-height: 260px; overflow: auto; }
 .row { display: flex; gap: 0.6rem; }
+summary { width: fit-content; padding: 4px 0; border-radius: 4px; cursor: pointer; }
+summary:hover { color: var(--accent-text); }
+summary:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+details[open] > summary { margin-bottom: 8px; }
+.files-share { margin-bottom: 10px; }
 .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.3rem; font-size: 0.9rem; }
 .meters { display: grid; gap: 0.8rem; }
@@ -518,6 +546,8 @@ input.note, .session input, .new-task textarea { font: inherit; color: var(--tex
 .option strong { text-transform: capitalize; margin-right: 0.3rem; }
 .timeline.audit { max-height: 420px; }
 .reminder-form { display: grid; gap: 0.5rem; margin-bottom: 0.8rem; }
+.reminder-label { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: -4px; }
+.reminder-added { margin: 0 0 0.8rem; color: var(--ok); }
 h2.spaced { margin-top: 1rem; }
 .grant { text-transform: capitalize; }
 .enrol { display: grid; gap: 0.5rem; margin: 0.6rem 0; }

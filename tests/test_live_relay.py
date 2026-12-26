@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 
 from starlette.applications import Starlette
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import livekit_server as lk

@@ -60,21 +60,40 @@
     <string name="setup_connect_body">Do you have %1$s on your Windows computer? Connecting lets this phone and your computer work together.</string>
     <string name="setup_connect_none_btn">Not yet, continue without it</string>
     <string name="setup_connect_address_label">Computer address</string>
-    <string name="setup_connect_address_hint">Find it in %3$s under Devices. It looks like your-pc.your-network.ts.net</string>
+    <string name="setup_connect_address_hint">Find it in %3$s: My devices, then Pair. It looks like your-pc.your-network.ts.net</string>
     <string name="setup_connect_address_error">That isn\'t an https address %1$s can use.</string>
     <string name="setup_connect_address_save">Save address</string>
     <string name="setup_connect_address_saved">Address saved: %1$s</string>
     <string name="setup_connect_qr_title">Scan the QR code</string>
-    <string name="setup_connect_qr_body">On your computer open %3$s, go to My devices, then Pair a new device. Point this phone\'s camera app at the QR code and tap the link. %1$s asks you to confirm before pairing.</string>
+    <string name="setup_connect_qr_body">On your computer open %3$s, go to My devices, then Pair a new device. Point this phone\'s camera app at the QR code and tap the link. %1$s asks you to confirm before pairing. If the camera shows only text, copy it and paste it as the computer address.</string>
     <string name="setup_connect_code_title">Or type the 6-digit code</string>
     <string name="setup_connect_code_body">The same screen on your computer shows a 6-digit code. It works for 5 minutes.</string>
     <string name="setup_connect_code_label">6-digit code</string>
     <string name="setup_connect_pair">Pair</string>
     <string name="setup_pair_working">Pairing…</string>
     <string name="setup_pair_paired">Paired with your computer.</string>
-    <string name="setup_pair_wrong">That code didn\'t work. Check the code on your computer and try again.</string>
+    <string name="setup_pair_wrong">That code didn\'t work. Check the 6 digits on your computer and try again. After 5 wrong tries you need a new code.</string>
     <string name="setup_pair_changed">The address changed while pairing. Save the address and try again.</string>
     <string name="setup_pair_unreachable">Couldn\'t reach your computer. Check that it is on and that Tailscale or your home Wi-Fi is connected.</string>
+    <string name="setup_pair_expired">That code is no longer valid: it works once, for 5 minutes. On your computer, choose Pair a new device again and use the new code.</string>
+    <string name="setup_pair_again">Pair again</string>
+    <string name="setup_tailscale_title">Tailscale on this phone</string>
+    <string name="setup_tailscale_missing">%1$s reaches your computer through Tailscale, a private network of your own devices. Install it, sign in with the same account as on your computer, and switch it on. You don\'t need it if you use only your home Wi-Fi.</string>
+    <string name="setup_tailscale_off">It is installed but not connected. Open it, sign in with the same account as on your computer, and switch it on.</string>
+    <string name="setup_tailscale_on">Connected</string>
+    <string name="setup_tailscale_get">Get Tailscale</string>
+    <string name="setup_tailscale_open">Open Tailscale</string>
+    <string name="setup_trouble_tailscale_missing">Tailscale isn\'t installed on this phone, so it can\'t reach your computer. Install it, sign in with the same account as on your computer, switch it on, then try again.</string>
+    <string name="setup_trouble_tailscale_off">Tailscale is off or signed out on this phone. Open it, sign in with the same account as on your computer, switch it on, then try again.</string>
+    <string name="setup_trouble_other_account">Tailscale on this phone doesn\'t know that computer. Check that both use the same Tailscale account, and that the address is typed exactly as %3$s shows it.</string>
+    <string name="setup_trouble_account_refused">Your computer lets in only one Tailscale account, and this phone uses a different one. Sign in to Tailscale here with the same account as on your computer, then try again.</string>
+    <string name="setup_trouble_pc_silent">Your computer didn\'t answer. It may be asleep, off, or without internet. Wake it, check that Tailscale is on there, then try again.</string>
+    <string name="setup_trouble_not_open">Your computer is on, but it doesn\'t let this phone in yet. In %3$s, open My devices, then Pair, and choose Set up phone access.</string>
+    <string name="setup_trouble_not_ready">Your computer isn\'t ready for a secure connection yet. The first time can take a minute. Wait a moment, then try again.</string>
+    <string name="setup_trouble_home_wifi">Couldn\'t reach your computer on the home Wi-Fi. This phone must be on the same Wi-Fi, the computer must be awake, and in %3$s, My devices, Privacy &amp; network, the Local network connection must be on.</string>
+    <string name="setup_connection_again">Check again</string>
+    <string name="setup_restricted_note">If Android says the setting is restricted or that access was denied: open App info, tap the three dots at the top, choose Allow restricted settings, then come back and try again.</string>
+    <string name="setup_open_app_info">Open app info</string>
     <string name="setup_pair_refused">Your computer didn\'t accept the pairing. Try a new code.</string>
     <string name="setup_pair_cert_title">Compare this code with your computer</string>
     <string name="setup_pair_cert_body">This address uses its own certificate, not one from an authority. Your computer shows a check code next to the pairing code. Continue only if it is exactly:\n\n%1$s\n\nIf it differs, or your computer shows none, someone may be between this phone and your computer.</string>
@@ -84,7 +103,7 @@
 
     <!-- 5 Connection -->
     <string name="setup_connection_title_paired">Your computer is connected</string>
-    <string name="setup_connection_body_paired">This phone has its own key for %1$s on your computer. You can remove it any time in %3$s under My devices.</string>
+    <string name="setup_connection_body_paired">This phone has its own key for %1$s on your computer. A newly paired phone can only talk to %1$s. To let it see or control the computer, open %3$s, go to My devices and switch that on. You can remove the phone there too.</string>
     <string name="setup_connection_checking">Checking your computer…</string>
     <string name="setup_connection_answers">Your computer answered just now.</string>
     <string name="setup_connection_silent">Your computer didn\'t answer. It may be asleep or off the network. Setup can carry on.</string>
@@ -137,14 +156,14 @@
     <string name="setup_tour_of">%1$d of %2$d</string>
     <string name="setup_tour_home_title">Home</string>
     <string name="setup_tour_home_body">What %1$s is doing now, and the shortcut to talk.</string>
-    <string name="setup_tour_ask_title">AI</string>
+    <string name="setup_tour_ask_title">Ask</string>
     <string name="setup_tour_ask_body">Type a question or a task, and see your earlier chats.</string>
     <string name="setup_tour_devices_title">Devices</string>
     <string name="setup_tour_devices_body">Your computer and this phone: status, files and screen.</string>
     <string name="setup_tour_activity_title">Activity</string>
     <string name="setup_tour_activity_body">What happened and what is running.</string>
     <string name="setup_tour_settings_title">Settings</string>
-    <string name="setup_tour_settings_body">Setup status and permissions live here. You can run this setup again or replay this tour any time.</string>
+    <string name="setup_tour_settings_body">Setup status, permissions, Help and the record of what happened live here. You can run this setup again or replay this tour any time.</string>
 
     <!-- 11 Ready -->
     <string name="setup_ready_title">You\'re ready</string>

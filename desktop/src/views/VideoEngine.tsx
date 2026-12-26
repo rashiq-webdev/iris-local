@@ -57,7 +57,12 @@ export default function VideoEngine({ client }: { client: JarvisClient }) {
   if (!status) return message ? <p className="settings-message">{message}</p> : null;
   return (
     <section className="card">
-      <h2>Screen video engine</h2>
+      <details className="settings-fold" open={status.engine !== "python" || undefined}>
+      <summary>
+        <h2>Screen video engine</h2>
+        <span className="muted small">Advanced: how the PC screen is sent to your phone. Most people never change this.
+          Now: {CHOICES.find((choice) => choice.id === status.engine)?.label ?? status.engine}.</span>
+      </summary>
       <div className="settings-options">
         {CHOICES.map((choice) => (
           <label key={choice.id} className={status.engine === choice.id ? "option on" : "option"}>
@@ -69,6 +74,7 @@ export default function VideoEngine({ client }: { client: JarvisClient }) {
       </div>
       <p className="muted small">{describe(status)}{status.reason ? ` (${status.reason}.)` : ""}</p>
       {message && <p className="settings-message">{message}</p>}
+      </details>
     </section>
   );
 }

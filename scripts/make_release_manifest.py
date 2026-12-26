@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from jarvis_core.version import current as full_version  # noqa: E402  (standard library only)
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SUMS = "SHA256SUMS.txt"
 MANIFEST = "manifest.json"
@@ -120,10 +122,9 @@ def build_commit():
 def make_manifest(folder, commit=None, note=None, now=None):
     files, problems = verify(folder)
     sha, dirty = (commit, None) if commit else build_commit()
-    version = (ROOT / "VERSION").read_text(encoding="utf-8").strip() if (ROOT / "VERSION").is_file() else None
     return {
         "product": "Jarvis",
-        "version": version,
+        "version": full_version()[0] or None,
         "build_commit": sha,
         "build_tree_dirty": dirty,
         "build_time_utc": (now or datetime.datetime.now(datetime.timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ"),

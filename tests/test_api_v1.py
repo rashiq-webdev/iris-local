@@ -17,7 +17,7 @@ LOCAL = ("127.0.0.1", 50123)
 class ApiV1Tests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

@@ -1,11 +1,15 @@
 """Phone access status (public launch): read from the user's own Tailscale; never changes anything. Tailscale is
 replaced by canned JSON (made-up names), so the suite never runs the real one."""
 import json
+import subprocess
+import sys
+from pathlib import Path
 from unittest import mock
 
 from jarvis_core import remote_access, state
 from tests.test_core import IsolatedState
 
+ROOT = Path(__file__).resolve().parents[1]
 HOST = "my-pc.example-tailnet.ts.net"
 RUNNING = {"BackendState": "Running", "Self": {"DNSName": HOST + "."}, "CertDomains": [HOST]}
 SERVING = {"TCP": {"443": {"HTTPS": True}}, "Web": {f"{HOST}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8765"}}}}}
@@ -31,6 +35,12 @@ class RemoteAccessTests(IsolatedState):
         self.assertEqual((found["running"], found["certificates"], found["serving"], found["address"]),
                          (True, True, True, f"https://{HOST}"))
         self.assertEqual(found["next"], [remote_access.STEPS["phone"]])
+        self.assertNotIn("open_to_tailnet", found)
+
+    def test_published_without_a_chosen_login_is_flagged_so_the_app_can_offer_its_button(self):
+        found = self.check()
+        self.assertIs(found["open_to_tailnet"], True)
+        self.assertEqual(found["next"], [remote_access.STEPS["restrict"], remote_access.STEPS["phone"]])
 
     def test_a_login_of_another_account_is_named_because_the_owners_phone_is_refused(self):
         me = {**RUNNING, "Self": {"DNSName": HOST + ".", "UserID": 7}, "User": {"7": {"LoginName": "Owner@example.com"}}}
@@ -38,6 +48,16 @@ class RemoteAccessTests(IsolatedState):
         self.assertNotIn("other_login", self.check(status=me))
         state.save_settings({"call_tailscale_login": "old@example.com"})
         self.assertEqual(self.check(status=me)["other_login"], "old@example.com")
+
+    def test_a_linux_pc_is_never_told_to_use_powershell(self):
+        code = ("import sys; sys.platform = 'linux'\nfrom jarvis_core import remote_access as r, phone_access as p, connect_pairing as c\n"
+                "print(*r.STEPS.values(), p.DOWNLOAD, c.NOT_OPEN, sep='\\n')")
+        said = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=ROOT, check=True).stdout
+        self.assertNotIn("powershell", said.lower())
+        self.assertIn("sudo tailscale up", said)
+        self.assertIn('iris.py" pair', said)
+        self.assertIn("download/linux", said)
+        self.assertIn("or run iris.py pair", said)
 
     def test_nothing_ever_published_reads_as_empty(self):
         done = mock.Mock(returncode=0, stdout="null\n", stderr="")

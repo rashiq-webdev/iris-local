@@ -1,0 +1,53 @@
+AppVeyor iris-beta5-run1-69 and iris-beta5-run2-70, hosted VMs, 2026-12-26. Installer SHA-256 59d8aa426a74dde960837088f9fa58eb192f50caae2444c463f18d87a78bba18 (built from 87d9e46)
+
+Run 1
+[00:00:15] RESULT pass      2.6s  machine :: Microsoft Windows Server 2019 Datacenter; Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz; RAM 5.9 GB; no GPU: True
+[00:00:18] RESULT pass      2.7s  fetch the Beta 5 candidate and verify SHA-256 :: ok 59D8AA426A74DDE960837088F9FA58EB192F50CAAE2444C463F18D87A78BBA18
+[00:00:19] RESULT pass      0.6s  fetch published Beta 1 and verify against its manifest :: ok
+[00:00:19] --- PART A: clean install of the Beta 5 candidate ---
+[00:00:21] RESULT pass      2.1s  A1 silent install (Beta 5) :: installed
+[00:00:21] RESULT pass        0s  A2 payload contains the catalogs and the download fix :: config: community_catalog.json, config.example.toml, model_catalog.json; ProgressPreference fix: True
+[00:01:33] RESULT pass     72.2s  A3 install.ps1 server set-up (no Ollama) :: Iris is installed in C:\Users\appveyor\AppData\Local\OpenJarvisLocal.; no py on this PC, own Python downloaded; progress lines 13, only rising, ends at 100
+[00:01:34] RESULT pass      0.8s  A3b server log :: printed above
+[00:01:34] RESULT pass      0.2s  A4 server health :: ok over http build=1798219504
+[00:01:35] RESULT pass      0.9s  A4b the installed helper scripts find Python without py :: found C:\Users\appveyor\AppData\Local\OpenJarvisLocal\venv\Scripts\python.exe
+[00:01:37] RESULT pass      2.3s  A4c Windows is asked directly which networks are Private, same answer as PowerShell :: networks 2 kinds [0, 0] direct 0 powershell 0 SAME
+[00:01:38] RESULT pass      0.2s  A4d the PIN alone can refuse an action but not approve it :: PIN browser yes 403 403 no 200 this PC yes 200 GOOD
+[00:01:39] RESULT pass      1.6s  A5 sign-in + hardware recommendation :: tier=lite model=qwen3.5:4b profile=eco
+[00:01:40] RESULT pass      1.1s  A6 unknown model refused WITHOUT the catalog error :: refused: HTTP 409 {"error":"The local AI engine (Ollama) isn't on this PC yet. In Iris on the PC open Settings, About, and press Add the local AI engine
+[00:01:41] RESULT pass      0.4s  A6b the update check knows this version and sees betas :: installed 2.0.0-beta.5; newest published 2.0.0-beta.4.1; newer: False
+[00:01:47] RESULT pass      6.6s  A7 kill server, start-up task brings it back :: recovered
+[00:02:02] RESULT pass     15.1s  A8 app restart keeps the server :: ok build=1798219504
+[00:02:20] RESULT pass     17.3s  A9 uninstall removes the app, the start-up task and the server process (data kept) :: app gone: True; task left: False; server processes left: 0; data kept: True
+[00:02:21] RESULT pass        1s  A10 reinstall :: ok
+[00:02:21] --- PART D: Beta 4.1 updated to Beta 5 ---
+[00:02:38] RESULT pass     16.9s  D0 reset the sandbox to a clean state (app, task, data folder) :: app present: False; data present: False
+[00:03:40] RESULT pass     62.4s  D1 install published Beta 4.1 and set it up :: the published version answers
+[00:03:50] RESULT pass     10.4s  D2 install Beta 5 over it and update the server :: server answers; data kept
+[00:03:54] --- PART P: phone access and pairing (as in Beta 4.1) ---
+[00:03:54] RESULT pass      0.1s  P1 pairing says a new phone cannot reach this PC yet :: reachable: False; code has 6 digits
+[00:03:57] RESULT pass      3.2s  P2 Set up phone access on a PC without Tailscale :: winget here: False; Tailscale before: False, after: False; step=install; running=False; error=Install Tailscale from its own page, then press Continue.; p
+[00:04:17] RESULT pass     19.5s  P2b install Tailscale by hand if the button could not (as its message says) :: installed, signed by Tailscale
+[00:04:24] RESULT pass      7.1s  P3 Continue reaches the Tailscale sign-in page; Stop stops :: sign-in page offered on login.tailscale.com (not printed); said: Sign in on the Tailscale page in your browser. Use the same account on your pho
+[00:04:26] RESULT pass      1.6s  P4 the window on this PC keeps working when only one Tailscale login is let in; others are refused :: this PC: 200; another login: 401
+[00:04:36] RESULT pass     10.8s  P5 remove Tailscale from this test machine :: left: False
+
+Run 2
+[00:00:11] RESULT pass      2.9s  machine :: Microsoft Windows Server 2019 Datacenter; Intel(R) Xeon(R) CPU E5-2697 v3 @ 2.60GHz; RAM 5.9 GB; no GPU: True
+[00:00:13] RESULT pass      1.7s  fetch the Beta 5 candidate and verify SHA-256 :: ok 59D8AA426A74DDE960837088F9FA58EB192F50CAAE2444C463F18D87A78BBA18
+[00:00:14] RESULT pass      0.5s  fetch published Beta 1 and verify against its manifest :: ok
+[00:00:14] --- PART A: clean install of the Beta 5 candidate ---
+[00:00:16] RESULT pass      2.2s  A1 silent install (Beta 5) :: installed
+[00:00:16] --- PART C: Ollama, model download, first answer (Beta 5) ---
+[00:06:17] RESULT pass    361.5s  C1 first set-up with voice and Ollama, no py, timed (up to 28 min) :: exit 0. until Ollama's installer starts 186 s; it and the start 165 s; voice packages import; cache left: False; progress lines 136, onl
+[00:06:18] RESULT pass      0.1s  C2 ollama present and answering :: ollama version is 0.40.26
+[00:06:22] RESULT pass        4s  C2b stop every Ollama, as on a PC where nothing has started it yet :: none running
+[00:11:12] RESULT pass    290.6s  C3 model download of the recommended model (up to 15 min) :: downloaded qwen3.5:4b
+[00:15:59] RESULT pass    286.9s  C4 select the downloaded model (as the wizard does) and get the first local AI answer (CPU only) :: after 286.6 s: {"heard":"Reply with the single word: ready","reply":"ready","tools":[],"audio":"","more_au
+[00:16:15] RESULT pass     16.1s  C5 update the server while the Ollama that Iris started is running :: ollama servers running: 1; server answers
+[00:16:15] --- PART B: update Beta 1 to Beta 5 ---
+[00:16:42] RESULT pass     26.6s  B0 reset the sandbox to a clean state (app, task, data folder) :: app present: False; data present: False
+[00:18:19] RESULT pass     96.9s  B1 install published Beta 1 and set up its server :: beta1 server up build=1796835006; catalog present: False (expected False)
+[00:18:21] RESULT pass      2.2s  B2 mark user data, record Beta 1 server BUILD stamp, install Beta 5 over Beta 1 :: installed over Beta 1. server BUILD ; shipped BUILD 6ec244ad8d52; app would show 'server outdated': True
+[00:18:21] RESULT pass        0s  B2b hold the server folder open, as the Ollama started by Beta 1 does :: process 6752 sits in the server folder
+[00:18:44] RESULT pass     23.5s  B3 server update (the same installer script the app runs for Update server) :: updated: BUILD now matches the shipped one; catalog present: True; data kept: True; server answers

@@ -35,6 +35,42 @@ class SelfHealTest {
         assertTrue(LanClient.isDown())
     }
 
+    // ---- the PC's guard said no: rest briefly, longer while it keeps saying no --------------------------------------
+    @Test fun aRefusalRestsShortlyAndGrowsToFiveMinutes() {
+        assertEquals(listOf(30_000L, 60_000L, 120_000L, 240_000L, 300_000L, 300_000L), (1..6).map(RecoveryPolicy::refusedWait))
+        assertEquals(300_000L, RecoveryPolicy.refusedWait(1000))
+    }
+
+    @Test fun refusalsInARowGrowTheRestAndAWorkingProbeEndsIt() {
+        LanClient.useEndpointForTest(endpoint)
+        LanClient.setVerified(true)
+        val now = System.currentTimeMillis()
+        assertEquals(30_000L, LanClient.markRefused(now))
+        assertNull(LanClient.current(null))
+        assertEquals("refused together counts once", 30_000L, LanClient.markRefused(now + 500))
+        assertEquals(60_000L, LanClient.markRefused(now + 31_000))
+        LanClient.setVerified(true)
+        assertNotNull(LanClient.current(null))
+        assertEquals(30_000L, LanClient.markRefused(now + 32_000))
+    }
+
+    // ---- the live view's way to the PC ------------------------------------------------------------------------------
+    @Test fun theLiveViewMovesHomeOnceProvenButNotToAWifiThatKeepsFailing() {
+        assertTrue(LiveRoute.moveHome(onHome = false, homeProven = true, failures = 1))
+        assertFalse(LiveRoute.moveHome(onHome = true, homeProven = true, failures = 0))
+        assertFalse(LiveRoute.moveHome(onHome = false, homeProven = false, failures = 0))
+        assertFalse(LiveRoute.moveHome(onHome = false, homeProven = true, failures = LiveRoute.MAX_HOME_FAILURES))
+    }
+
+    @Test fun theLiveViewLeavesHomeWhenItFailedAndNotWhenItWasStopped() {
+        assertTrue(LiveRoute.leaveHome(-1, frames = 0))      // no connection
+        assertTrue(LiveRoute.leaveHome(4403, frames = 50))   // the guard closed it: the saved address gives the real answer
+        assertTrue(LiveRoute.leaveHome(403, frames = 0))
+        assertFalse(LiveRoute.leaveHome(-1, frames = 50))    // a drop: the usual reconnect
+        assertFalse(LiveRoute.leaveHome(4000, frames = 0))   // stopped on purpose
+        assertFalse(LiveRoute.leaveHome(4010, frames = 0))   // no video on this PC: pictures instead
+    }
+
     @Test fun nothingIsUsedUntilProbed() {
         LanClient.useEndpointForTest(endpoint)
         assertNull(LanClient.current(null))

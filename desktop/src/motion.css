@@ -1,0 +1,52 @@
+/* Movement and feedback shared by every screen. Each rule here only explains a change the person made (what is chosen, what is
+   loading, what was pressed); --move and --press are 0ms with reduced motion, and the two endless loops are switched off there. */
+
+/* The sliding highlight (ui/SlideMark.tsx) */
+.tabs, .nav-list { position: relative; }
+.slide-mark {
+  display: none; position: absolute; top: 0; left: 0; z-index: 0; box-sizing: border-box; pointer-events: none;
+  border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent-container);
+  transition: transform var(--move) var(--ease), width var(--move) var(--ease), height var(--move) var(--ease);
+}
+[data-marked] > .slide-mark { display: block; }
+.tabs[data-marked] > .tab, .nav-list[data-marked] > .nav { position: relative; z-index: 1; }
+.tabs.tabs[data-marked] > .tab.tab[aria-selected="true"],
+.nav-list[data-marked] > .nav.active, .nav-list[data-marked] > .nav.active:hover:not(:disabled) {
+  background: transparent; border-color: transparent;
+}
+.nav-list > .slide-mark { border-radius: var(--radius); }
+/* Sub-pages have a line under the chosen name, not a filled shape. */
+.subnav > .slide-mark { border-width: 0 0 2px; border-radius: 0; background: transparent; }
+.subnav[data-marked] > .tab[aria-current="page"] { border-bottom-color: transparent; }
+
+/* A screen or tab that opens fades in. */
+@keyframes screen-in { from { opacity: 0; transform: translateY(4px); } }
+.content > *:not(.subnav, .offline-banner) { animation: screen-in var(--move) var(--ease); }
+@keyframes window-in { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+dialog.palette[open], dialog.ask[open] { animation: window-in var(--move) var(--ease); }
+@keyframes shade-in { from { opacity: 0; } }
+dialog.palette[open]::backdrop, dialog.ask[open]::backdrop { animation: shade-in var(--move) ease-out; }
+
+/* A press is felt at once. */
+button:active:not(:disabled, .nav, .tab, .ov-action) { scale: .97; }
+.ov-action:active:not(:disabled) { scale: .99; }
+
+/* Refresh: turns while it works, then says so. */
+.refresh { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.refresh[data-state="done"] > .icon { color: var(--ok); }
+.refresh-words { display: inline-grid; }
+.refresh-words > span { grid-area: 1 / 1; opacity: 0; transition: opacity var(--motion) ease-out; }
+.refresh-words > span[data-on="true"] { opacity: 1; }
+@keyframes turn { to { rotate: 360deg; } }
+.refresh[data-state="busy"] > .icon { animation: turn .8s linear infinite; }
+
+/* Loading: quiet lines where the content will be. */
+.loading { display: grid; gap: 10px; }
+.loading p { margin: 0 0 2px; color: var(--muted); font-size: .88rem; }
+.loading-line { height: 12px; border-radius: 6px; background: var(--panel-3); animation: breathe 1.6s ease-in-out infinite alternate; }
+.loading-line:nth-of-type(2) { width: 82%; animation-delay: .15s; }
+.loading-line:nth-of-type(3) { width: 58%; animation-delay: .3s; }
+@keyframes breathe { from { opacity: .95; } to { opacity: .5; } }
+
+@media (prefers-reduced-motion: reduce) { .loading-line, .refresh[data-state="busy"] > .icon { animation: none; } }
+:root[data-motion="reduced"] :is(.loading-line, .refresh[data-state="busy"] > .icon) { animation: none; }

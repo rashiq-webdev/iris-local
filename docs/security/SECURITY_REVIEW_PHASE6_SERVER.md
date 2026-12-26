@@ -45,7 +45,7 @@ already-trusted caller or a second failure; Low = hardening; Info = design note.
 * Turning viewing or control on needs the PC itself and a confirmation; the three grants `screen.view`, `screen.secure`,
   `screen.secure.control` are off by default (`screen.secure*` are not in `DEFAULT_GRANTS`). Finding #1 broke the "PC itself"
   rule for the two settings; it is fixed and tested.
-* Residual: `pc.power` (unlock / switch account) **is** in `DEFAULT_GRANTS`. In a public build it does nothing for the same
+* Residual (closed 2026-12-24: `DEFAULT_GRANTS` is now `assistant` only): `pc.power` (unlock / switch account) **is** in `DEFAULT_GRANTS`. In a public build it does nothing for the same
   reason, but the Devices screen still lists it. A planted `C:\ProgramData\JarvisUnlock` folder on a public install would
   make `available()` true, and requests would sit in a folder nothing reads (no helper). Recommend hiding `pc.power` and
   `screen.secure*` from the grants list when `available()` is false, and an Android build flag for the lock-control UI.

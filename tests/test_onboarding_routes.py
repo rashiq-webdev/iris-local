@@ -1,7 +1,7 @@
 """The setup routes (/api/v1/setup): sign-in first, this-PC-only changes, bodies read by the shared reader, no file for an anonymous call."""
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import onboarding, permissions, state
 from tests.test_models_recommendation import SignedIn

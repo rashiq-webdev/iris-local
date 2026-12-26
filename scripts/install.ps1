@@ -112,16 +112,38 @@ function Complete-Work($item) { $item.done = 1.0; Show-Progress }
 # </progress>
 
 # <downloads>
-# Downloads that run side by side, each into "<file>.partial" and renamed when complete.
+# Downloads that run side by side, each into "<file>.partial" and renamed when complete. A dropped connection, or set-up run
+# again, carries on from what has arrived ("<file>.partial.tag" holds the server's ETag, so a file that changed starts over).
 $downloads = New-Object System.Collections.ArrayList
 $stallSeconds = 90
+if (-not $retrySeconds) { $retrySeconds = 2, 4, 8, 16 }  # the waits between tries; the count starts again when something arrived
 [Net.ServicePointManager]::DefaultConnectionLimit = 16
+function Get-Size([string]$file) {
+    $info = New-Object IO.FileInfo $file
+    if ($info.Exists) { return $info.Length } else { return [long]0 }
+}
 function Open-Download($download) {
-    $download.tries++
-    $download.client = New-Object Net.WebClient
-    $download.client.Headers.Add('User-Agent', 'Iris-Setup')
-    $download.bytes = 0; $download.moved = Get-Date
-    $download.task = $download.client.DownloadFileTaskAsync([Uri]$download.url, "$($download.file).partial")
+    $partial = "$($download.file).partial"
+    $download.have = [long]0; $download.stage = 'answer'; $download.moved = Get-Date
+    $request = [Net.WebRequest]::Create($download.url)
+    $request.UserAgent = 'Iris-Setup'
+    $tag = if (Test-Path -LiteralPath "$partial.tag") { "$(Get-Content -LiteralPath "$partial.tag" -TotalCount 1)" } else { '' }
+    if ($tag -and (Get-Size $partial) -gt 0) {
+        $download.have = Get-Size $partial
+        $request.AddRange($download.have)
+        $request.Headers.Add('If-Range', $tag)
+    }
+    $download.request = $request
+    $download.start = $download.have
+    $download.task = $request.GetResponseAsync()
+}
+function Close-Download($download) {
+    if ($download.request) { try { $download.request.Abort() } catch { } }
+    if ($download.stage -eq 'body') {
+        try { [void]$download.task.Wait(5000) } catch { }  # it ends with an error once aborted; then the file can be closed
+        $download.out.Dispose(); $download.response.Dispose()
+    }
+    $download.stage = ''
 }
 function Start-Download($item, [string]$url, [string]$file, [double]$size) {
     $download = @{ item = $item; url = $url; file = $file; size = $size; tries = 0; ended = $false; problem = '' }
@@ -130,47 +152,65 @@ function Start-Download($item, [string]$url, [string]$file, [double]$size) {
     else { New-Item -ItemType Directory -Force -Path (Split-Path $file) | Out-Null; Open-Download $download }
     return $download
 }
-function Update-Downloads {
-    foreach ($download in $downloads) {
-        if ($download.ended) { continue }
-        if ($download.task.IsCompleted) {
-            if ($download.task.Status -eq 'RanToCompletion') {
-                Move-Item -LiteralPath "$($download.file).partial" -Destination $download.file -Force
-                $download.ended = $true; $download.item.done = 1.0
-            } elseif ($download.tries -lt 4) {
-                $download.client.Dispose(); Start-Sleep -Seconds 2; Open-Download $download
-            } else {
-                $why = if ($download.task.Exception) { $download.task.Exception.GetBaseException().Message } else { 'it stopped moving' }
-                $download.problem = $why; $download.ended = $true
-            }
-            continue
-        }
-        $partial = New-Object IO.FileInfo "$($download.file).partial"
-        $bytes = if ($partial.Exists) { $partial.Length } else { 0 }
-        $size = $download.size
-        try { $said = [double]$download.client.ResponseHeaders['Content-Length']; if ($said -gt 0) { $size = $said } } catch { }
-        $download.item.done = [Math]::Min(0.99, $bytes / $size)
-        if ($bytes -ne $download.bytes) { $download.bytes = $bytes; $download.moved = Get-Date }
-        elseif (((Get-Date) - $download.moved).TotalSeconds -gt $stallSeconds) { $download.client.CancelAsync(); $download.moved = Get-Date }
+function Update-Download($download) {
+    $partial = "$($download.file).partial"
+    if ($download.stage -eq 'wait') { if ((Get-Date) -ge $download.again) { Open-Download $download }; return }
+    if (-not $download.task.IsCompleted) {
+        $bytes = Get-Size $partial
+        if ($download.stage -eq 'body') { $download.item.done = [Math]::Min(0.99, $bytes / $download.size) }
+        if ($bytes -ne $download.have) { $download.have = $bytes; $download.moved = Get-Date }
+        elseif (((Get-Date) - $download.moved).TotalSeconds -gt $stallSeconds) { $download.request.Abort(); $download.moved = Get-Date }
+        return
     }
+    $good = $download.task.Status -eq 'RanToCompletion'
+    if ($good -and $download.stage -eq 'answer') {
+        $download.response = $download.task.Result
+        $carryOn = [int]$download.response.StatusCode -eq 206
+        if (-not $carryOn) { $download.have = $download.start = [long]0 }
+        $length = $download.response.ContentLength
+        $download.total = if ($length -ge 0) { $download.have + $length } else { -1 }
+        if ($download.total -gt 0) { $download.size = $download.total }
+        $tag = "$($download.response.Headers['ETag'])"
+        if ($tag -and -not $tag.StartsWith('W/')) { Set-Content -LiteralPath "$partial.tag" -Value $tag -Encoding ascii }
+        else { Remove-Item -LiteralPath "$partial.tag" -Force -ErrorAction SilentlyContinue }
+        $mode = if ($carryOn) { [IO.FileMode]::Append } else { [IO.FileMode]::Create }
+        $download.out = New-Object IO.FileStream $partial, $mode, ([IO.FileAccess]::Write), ([IO.FileShare]::ReadWrite)
+        $download.stage = 'body'; $download.moved = Get-Date
+        $download.task = $download.response.GetResponseStream().CopyToAsync($download.out, 1MB)
+        return
+    }
+    $why = if ($download.task.Exception) { $download.task.Exception.GetBaseException().Message } else { 'it stopped moving' }
+    $status = 0
+    try { $status = [int]$download.task.Exception.GetBaseException().Response.StatusCode } catch { }
+    Close-Download $download
+    $bytes = Get-Size $partial
+    if ($good -and $download.total -ge 0 -and $bytes -ne $download.total) { $good = $false; $why = 'the connection was cut' }
+    if ($good) {
+        for ($i = 0; ; $i++) {
+            try { Move-Item -LiteralPath $partial -Destination $download.file -Force; break }
+            catch { if ($i -ge 40) { throw }; Start-Sleep -Milliseconds 250 }  # a virus scanner reads new files first
+        }
+        Remove-Item -LiteralPath "$partial.tag" -Force -ErrorAction SilentlyContinue
+        $download.ended = $true; $download.item.done = 1.0
+        return
+    }
+    if ($status -eq 416) { Remove-Item -LiteralPath $partial, "$partial.tag" -Force -ErrorAction SilentlyContinue }  # not a part of this file
+    if ($bytes -gt $download.start) { $download.tries = 0 }
+    if ($download.tries -lt $retrySeconds.Count) {
+        $download.again = (Get-Date).AddSeconds($retrySeconds[$download.tries]); $download.tries++; $download.stage = 'wait'
+    } else { $download.problem = $why; $download.ended = $true }
+}
+function Update-Downloads {
+    foreach ($download in $downloads) { if (-not $download.ended) { Update-Download $download } }
     Show-Progress
 }
 function Wait-Download($download, [string]$what) {
     while (-not $download.ended) { Update-Downloads; Start-Sleep -Milliseconds 400 }
     if ($download.problem) {
-        throw "$what couldn't be downloaded. Check your internet connection, then press Set up again: it keeps what is already here. ($($download.problem))"
+        throw "$what couldn't be downloaded. Check your internet connection, then try again: it carries on from what is already here. ($($download.problem))"
     }
 }
-function Stop-Downloads {
-    $open = @($downloads | Where-Object { -not $_.ended })
-    foreach ($download in $open) { try { $download.client.CancelAsync() } catch { } }
-    foreach ($download in $downloads) {
-        for ($i = 0; $i -lt 20 -and (Test-Path -LiteralPath "$($download.file).partial"); $i++) {
-            Remove-Item -LiteralPath "$($download.file).partial" -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 100
-        }
-    }
-}
+function Stop-Downloads { foreach ($download in $downloads) { if (-not $download.ended) { Close-Download $download } } }
 # </downloads>
 
 # <packages>
@@ -203,7 +243,7 @@ function Install-Packages([string]$what, [string[]]$lists, $item, [double]$befor
         $arguments = @('-m', 'pip', '--isolated', '--disable-pip-version-check', 'install', '--no-deps', '--index-url', 'https://pypi.org/simple')
         foreach ($list in $lists) { $arguments += @('-r', $list) }
         try { Invoke-Native $venvPython $arguments }
-        catch { throw "$what couldn't be installed. Check your internet connection, then press Set up again. The lines above say more. ($($_.Exception.Message))" }
+        catch { throw "$what couldn't be installed. Check your internet connection, then try again. ($($_.Exception.Message))" }
     }
     Complete-Work $item
 }
@@ -230,6 +270,32 @@ function Move-Code([string]$from, [string]$to) {
 }
 # </move-code>
 
+# <start>
+if (-not $port) { $port = 8765; $startSeconds = 240; $goneSeconds = 20 }
+function Get-IrisProcess { Get-CimInstance Win32_Process -Filter "Name='pythonw.exe' OR Name='python.exe'" | Where-Object { $_.CommandLine -and $_.CommandLine.ToLowerInvariant().Contains($server.ToLowerInvariant()) } }
+function Wait-Iris($item) {
+    # The first start on a slow PC takes minutes (a virus scanner reads every new file), so wait as long as it is running.
+    # $startedAt is set just before the start: a server that stops at once has written its reason before this line runs.
+    $began = Get-Date; $seen = Get-Date
+    while (((Get-Date) - $began).TotalSeconds -lt $startSeconds) {
+        try { if ((Invoke-RestMethod "http://127.0.0.1:$port/api/v1/health" -TimeoutSec 2).ok) { return } } catch { }
+        if (Get-IrisProcess) { $seen = Get-Date } elseif (((Get-Date) - $seen).TotalSeconds -gt $goneSeconds) { break }
+        $item.done = [Math]::Min(0.95, 0.3 + ((Get-Date) - $began).TotalSeconds / 100); Show-Progress
+        Start-Sleep -Milliseconds 700
+    }
+    $running = Get-IrisProcess
+    $taken = Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue | Where-Object { @($running | ForEach-Object { $_.ProcessId }) -notcontains $_.OwningProcess } | Select-Object -First 1
+    if ($taken) {
+        $name = (Get-Process -Id $taken.OwningProcess -ErrorAction SilentlyContinue).ProcessName
+        throw "Everything is installed, but another program ($name) uses the connection Iris needs (port $port). Close that program or restart the PC, then try again."
+    }
+    if ($running) { throw 'Everything is installed, but Iris is taking very long to start. Restart the PC, then open Iris again.' }
+    $log = Get-Item -LiteralPath (Join-Path $Root 'voice-call.log') -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $startedAt }
+    $said = if ($log) { Get-Content -LiteralPath $log.FullName -Tail 40 -Encoding UTF8 -ErrorAction SilentlyContinue | Where-Object { $_ -match '^\S*(Error|Exception)\b' } | Select-Object -Last 1 }
+    throw "Everything is installed, but Iris stopped while it was starting$(if ($said) { " ($said)" }). Restart the PC and try again."
+}
+# </start>
+
 # 1. Never touch someone else's install
 if ((Test-Path -LiteralPath $venv) -and -not (Test-Path -LiteralPath $marker) -and -not (Test-Path -LiteralPath $started)) {
     throw "$Root already holds an Iris setup that this installer didn't make. Nothing was changed."
@@ -243,7 +309,9 @@ if (-not $NoStart -and -not (Test-Path -LiteralPath $marker)) {
     # A first install must start its own server; another Iris answering on the port would make that look done.
     $answering = $false
     try { $answering = [bool](Invoke-RestMethod 'http://127.0.0.1:8765/api/v1/health' -TimeoutSec 2).ok } catch { }
-    if ($answering) { throw 'Another Iris is already running on this PC (127.0.0.1:8765). Stop it first, or use -NoStart.' }
+    if ($answering) {
+        throw 'Iris is already running on this PC, probably in another Windows account. Sign out of that account (or restart the PC), then try again.'
+    }
 }
 New-Item -ItemType Directory -Force -Path $Root | Out-Null
 if (-not (Test-Path -LiteralPath $marker)) { Set-Content -LiteralPath $started -Value (Get-Date -Format s) -Encoding utf8 }
@@ -269,12 +337,19 @@ if (-not $Python -and -not $DownloadPython -and (Get-Command py -ErrorAction Sil
 # </find-python>
 # 2b. What there is to do, and the big downloads started straight away, side by side
 $firstTime = -not (Test-Path -LiteralPath $marker)   # an update keeps pip: Iris is running from these files, and uv can't replace a file in use
+# An update keeps the voice parts right too: their package list and models can change with a version.
+$hadVoice = Test-Path -LiteralPath (Join-Path $venv 'Lib\site-packages\faster_whisper')
+$hadGpu = Test-Path -LiteralPath (Join-Path $venv 'Lib\site-packages\nvidia\cublas')
+if (-not $firstTime -and $hadVoice) {
+    $Speech = $true
+    if ($hadGpu) { $GpuSpeech = $true }
+}
 $pythonItem = Add-Work 'python' 20
 $coreItem = Add-Work 'iris' $(if ($firstTime) { 400 } else { 60 })
 $wantOllama = $Ollama -and -not (Get-Command ollama -ErrorAction SilentlyContinue)
 $missing = @()
 if ($Speech) {
-    $speechItem = Add-Work 'voice' $(if ($GpuSpeech) { 2900 } else { 700 })
+    $speechItem = Add-Work 'voice' ($(if ($hadVoice) { 60 } else { 700 }) + $(if ($GpuSpeech -and -not $hadGpu) { 2200 } else { 0 }))
     $manifest = Get-Content -Raw (Join-Path $Source 'requirements\speech-models.json') | ConvertFrom-Json
     foreach ($model in $manifest.models) {
         $target = Join-Path $Root ($model.path -replace '/', '\')
@@ -284,11 +359,11 @@ if ($Speech) {
 }
 if ($wantOllama) { $ollamaItem = Add-Work 'ai' 1950; $ollamaRun = Add-Work 'ai' 250 }
 $startItem = Add-Work 'start' 40
-$needMB = 700
+$needMB = if ($firstTime) { 700 } else { 300 }
 foreach ($item in $items) { $needMB += $item.weight * $(if ($item.part -eq 'ai') { 2 } else { 1.2 }) }
 try { $freeMB = (New-Object IO.DriveInfo ([IO.Path]::GetPathRoot($Root))).AvailableFreeSpace / 1MB } catch { $freeMB = $null }
-if ($firstTime -and $null -ne $freeMB -and $freeMB -lt $needMB) {
-    throw "Not enough free space: this set-up needs about $([Math]::Ceiling($needMB / 1024)) GB and this drive has $([Math]::Round($freeMB / 1024, 1)) GB. Free some space or choose fewer parts, then press Set up again."
+if ($null -ne $freeMB -and $freeMB -lt $needMB) {
+    throw "Not enough free space: this needs about $([Math]::Ceiling($needMB / 1024)) GB and this drive has $([Math]::Round($freeMB / 1024, 1)) GB. Free some space (Windows Settings, System, Storage), or choose fewer parts, then try again."
 }
 New-Item -ItemType Directory -Force -Path $cache | Out-Null
 Show-Progress
@@ -353,6 +428,17 @@ if (-not (Test-Path -LiteralPath (Join-Path $venv 'Scripts\python.exe'))) {
     if ($uv) { Invoke-Native $Python @('-m', 'venv', '--without-pip', $venv) } else { Invoke-Native $Python @('-m', 'venv', $venv) }
 }
 $venvPython = Join-Path $venv 'Scripts\python.exe'
+# <venv-repair>
+# The environment points at the Python it was made from. When that Python has been removed from the PC, point it at this one.
+$ErrorActionPreference = 'Continue'
+& $venvPython -c 'pass' 2>&1 | Out-Null
+$works = $LASTEXITCODE -eq 0
+$ErrorActionPreference = 'Stop'
+if (-not $works) {
+    Step 'Repairing the Python environment'
+    Invoke-Native $Python @('-m', 'venv', '--upgrade', '--without-pip', $venv)
+}
+# </venv-repair>
 Step 'Installing Iris''s packages (PyPI, exact versions)'
 # pip and setuptools: what "python -m venv" would have put there (Iris Live's set-up uses pip)
 Install-Packages 'Iris''s packages' @(Join-Path $Source 'requirements\core.txt') $coreItem 0 370 @('pip==24.0', 'setuptools==65.5.0')
@@ -442,8 +528,12 @@ if (-not $NoTask) {
     $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::Zero) -AllowStartIfOnBatteries `
         -DontStopIfGoingOnBatteries -MultipleInstances IgnoreNew
-    Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
-        -Settings $settings -Force | Out-Null
+    try {
+        Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $principal `
+            -Settings $settings -Force -ErrorAction Stop | Out-Null
+    } catch {
+        throw "Windows didn't let Iris start by itself when you sign in ($($_.Exception.Message.Trim())). On a work or school PC, ask the person who manages it to allow scheduled tasks for your account."
+    }
     # Two sign-in tasks would start two servers: drop the pre-rename one now that the new one exists.
     if (Get-ScheduledTask -TaskName $OldTaskName -ErrorAction SilentlyContinue) {
         try { Unregister-ScheduledTask -TaskName $OldTaskName -Confirm:$false -ErrorAction Stop }
@@ -461,16 +551,10 @@ Remove-Item -LiteralPath $cache -Recurse -Force -ErrorAction SilentlyContinue
 
 # 7. Start and check
 if (-not $NoStart) {
-    Step 'Starting Iris'
+    Step 'Starting Iris'; $startedAt = Get-Date
     if ($NoTask) { Start-Process $pythonw -ArgumentList "`"$main`"" -WorkingDirectory $server }
     else { Start-ScheduledTask -TaskName $TaskName }
-    $ready = $false
-    for ($i = 0; $i -lt 60; $i++) {
-        Start-Sleep -Seconds 1
-        $startItem.done = [Math]::Min(0.95, 0.3 + $i / 40); Show-Progress
-        try { if ((Invoke-RestMethod 'http://127.0.0.1:8765/api/v1/health' -TimeoutSec 2).ok) { $ready = $true; break } } catch { }
-    }
-    if (-not $ready) { throw 'Iris was installed but did not answer on 127.0.0.1:8765. See voice-call.log in the install folder.' }
+    Wait-Iris $startItem
 }
 Show-Progress -Finished
 Write-Output "Iris is installed in $Root."

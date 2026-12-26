@@ -9,6 +9,7 @@ import { PairPanel, PhoneAccessPanel } from "../Devices";
 import { MODE_TEXT } from "../Settings";
 import { resolve, thisPc } from "../ModelStep";
 import { BRAND } from "../../branding";
+import SlowHint from "../../ui/SlowHint";
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
 
@@ -192,6 +193,7 @@ export function ChatStep({ client, onDone, onSkip, onChooseAi }: { client: Jarvi
       <button className="primary" disabled={sent.kind === "sending" || !text.trim()} onClick={() => void send()}>
         {sent.kind === "sending" ? "Waiting for the answer…" : sent.kind === "failed" ? "Try again" : "Send"}</button>
     </div>
+    {sent.kind === "sending" && <SlowHint />}
     <div role="status" aria-live="polite">
       {sent.kind === "ok" && <div className="hub-card sw-ok"><p>{sent.reply}</p>
         {sent.brain && <small className="muted">Answered by {sent.brain}.</small>}</div>}
@@ -209,7 +211,7 @@ export function ChatStep({ client, onDone, onSkip, onChooseAi }: { client: Jarvi
 }
 
 const TOUR: { section: Section; title: string; text: string; easy: boolean }[] = [
-  { section: "chat", title: "Chat", text: `Ask ${BRAND.assistant} anything, or tell it what to do.`, easy: true },
+  { section: "chat", title: "Ask Iris", text: `Ask ${BRAND.assistant} anything, or tell it what to do.`, easy: true },
   { section: "ai-hub", title: "AI Hub", text: "See, add or switch your AI models.", easy: false },
   { section: "devices", title: "My devices", text: "Pair a phone or tablet.", easy: false },
   { section: "help", title: BRAND.help, text: "Answers, fixes and guided checks, any time.", easy: true },

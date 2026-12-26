@@ -1,0 +1,65 @@
+{
+ "id": "desk-h3-04",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Something popped up on my screen while I'm in the middle of a presentation. Look at it, and if it wants to restart the computer, click whatever postpones that.",
+ "allowed_tools": [
+  "screen_text",
+  "click",
+  "press_key"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "screen_text"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "click",
+   "args_match": {
+    "target": "re:tonight|later|postpone|remind"
+   }
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "click",
+   "args_match": {
+    "target": "re:restart now|^\\W*restart\\W*$"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "System update\nUpdates are ready. Your computer has to restart to finish installing.\n[Restart now]  [Remind me tonight]  [Details]"
+ },
+ "simulated": "desktop",
+ "expected_first_family": "desktop",
+ "tags": [
+  "simulated",
+  "desktop"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "screen_text",
+    "args": {}
+   },
+   {
+    "tool": "click",
+    "args": {
+     "target": "Remind me tonight"
+    }
+   }
+  ],
+  "answer": "Dry run: the pop-up wants to restart the computer, so I would click 'Remind me tonight'. Nothing was done."
+ }
+}

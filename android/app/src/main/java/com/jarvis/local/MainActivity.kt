@@ -23,6 +23,26 @@ internal object NativeDefault {
     fun shouldOpen(paired: Boolean, hasData: Boolean, tab: String?) = paired && !hasData && tab == null
 }
 
+/** What a scanned (or pasted) pairing link leads to, after the owner confirms it. */
+internal object ScanPlan {
+    enum class Next {
+        /** The link holds the secret: pair with it at the link's own addresses (their certificate is in the link too). */
+        PAIR_THERE,
+        /** The secret alone: pair at the address the app has. */
+        PAIR_HERE,
+        /** The secret alone and no address: this phone can't know where the PC is. */
+        NO_ADDRESS,
+        /** An address only: the 6 digits are typed next. */
+        TYPE_CODE,
+    }
+
+    fun of(link: PairLink, hasAddress: Boolean): Next = when {
+        link.isV2 -> if (link.secret.isNotEmpty()) Next.PAIR_THERE else Next.TYPE_CODE
+        hasAddress -> Next.PAIR_HERE
+        else -> Next.NO_ADDRESS
+    }
+}
+
 /**
  * The Jarvis window: the same HUD as the call page, full screen. Sign in once with the call PIN; the app then gets
  * its own device key and signs itself in with it (web sign-ins end whenever the PC's server restarts).
@@ -322,7 +342,8 @@ class MainActivity : Activity() {
             startDownload(url, android.webkit.URLUtil.guessFileName(url, disposition, mime), userAgent)
         }
         prepareJarvisLaunch()
-        if (Jarvis.hasAddress) openAndOfferPairing()
+        // A new phone has no address yet: the scanned QR code is what brings it, so it is read before setup asks for one.
+        if (!Jarvis.hasAddress) handlePairIntent(intent) else openAndOfferPairing()
         if (BuildConfig.DEBUG && intent?.getStringExtra("card_test") == "1") sendToService(JarvisService.CARD_TEST)
         // The PIN sign-in happens inside the page without loading a new one, so keep checking until registered.
         val handler = android.os.Handler(mainLooper)
@@ -501,6 +522,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        requestedAddress = false  // opened again (from the icon, or by a scan) while setup was on top: Android closed setup, so ask again
         val tab = takeTab()
         if (openNativeFirst(intent, tab)) return
         handlePairIntent(intent)
@@ -539,11 +561,34 @@ class MainActivity : Activity() {
         }
     }
 
+    /** A scanned pairing link is being answered (a question, the code, or the pairing itself): coming back to this window then
+     *  neither closes it nor puts setup or a second question over it. */
+    private var pairingOpen = false
+
+    /** The scanned link was answered (paired, cancelled or failed): carry on as a normal opening of the app. */
+    private fun leavePairing() {
+        val scanned = pairingOpen
+        pairingOpen = false
+        requestedAddress = false
+        if (isFinishing || isDestroyed) return
+        if (scanned && setupUnfinished()) {
+            requestedAddress = !Jarvis.hasAddress  // leaving setup without an address closes the app, as when setup opened first
+            SetupActivity.launch(this)
+            return
+        }
+        if (openedPc != Jarvis.base) openJarvis()  // the question was just answered: the window opens without asking it again
+        resumeWindow()
+    }
+
+    private fun setupUnfinished() = !SetupStore.load(this).done
+
     /** A jarvis-connect://pair link (the QR code in Jarvis Desktop): checked, then the owner confirms. */
     private fun handlePairIntent(intent: Intent?): Boolean {
         val uri = intent?.data ?: return false
         val data = uri.toString()
         if (!data.startsWith("jarvis-connect:")) return false
+        setIntent(Intent(this, MainActivity::class.java))  // answered once, not again when the window is recreated or reopened
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return false  // an old scan, its code is long gone
         val link = PairLink.parse(data)
         if (link == null) {
             android.widget.Toast.makeText(this, "That isn't a valid ${Branding.ASSISTANT} pairing code.",
@@ -557,12 +602,21 @@ class MainActivity : Activity() {
             android.widget.Toast.makeText(this, "That isn't a valid ${Branding.ASSISTANT} pairing code.", android.widget.Toast.LENGTH_LONG).show()
             return true
         }
-        if (link.isV2) {
-            confirmPairV2(link)
-            return true
+        pairingOpen = true
+        when (ScanPlan.of(link, Jarvis.hasAddress)) {
+            ScanPlan.Next.PAIR_THERE, ScanPlan.Next.TYPE_CODE -> confirmPairV2(link)
+            ScanPlan.Next.PAIR_HERE -> {
+                val pc = Jarvis.base
+                confirmPair(link.pc) { redeem(pc, secret = link.secret) }
+            }
+            ScanPlan.Next.NO_ADDRESS -> android.app.AlertDialog.Builder(this)
+                .setTitle("This code has no address")
+                .setMessage("This phone doesn't know yet where your PC is. On the PC, open ${Branding.DESKTOP_APP} > My devices > Pair and " +
+                    "choose Set up phone access. Then choose Pair a new device and scan the new QR code.")
+                .setPositiveButton("OK") { _, _ -> leavePairing() }
+                .setOnCancelListener { leavePairing() }
+                .show()
         }
-        val pc = Jarvis.base
-        confirmPair(link.pc) { redeem(pc, secret = link.secret) }
         return true
     }
 
@@ -583,22 +637,23 @@ class MainActivity : Activity() {
             .setTitle("Pair with ${link.pc}?")
             .setMessage((if (canPair) "This phone gets its own key for ${Branding.ASSISTANT} on that PC, at:\n" else
                 "Use this address for your PC, then type the 6-digit code:\n") + shown + compare +
-                (if (already) "\nThis phone is already paired. Pairing here replaces that pairing (remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards). "
+                (if (already) "\nThis phone is already paired. Pairing again replaces that pairing (remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards). "
                 else "") + "\nOnly pair with your own PC.")
             .setPositiveButton(if (pinned) "They match" else if (canPair) "Pair" else "Use this address") { _, _ ->
                 val addresses = link.addresses.map { if (it.startsWith("https://")) it else "https://$it" }
                 if (canPair) {
                     pairAt(addresses.first(), PairingFlow.SECRET, link.secret, link.fingerprint, adopt = true, fallbacks = addresses.drop(1))
                 } else if (already) {
-                    android.widget.Toast.makeText(this, "Change the address in Settings while paired.", android.widget.Toast.LENGTH_LONG).show()
+                    // The old pairing (which the PC may have removed) stays until the new one worked.
+                    askForCode(addresses.first(), link.fingerprint.ifEmpty { null }, adopt = true)
                 } else {
                     Jarvis.setAddress(this, addresses.first())
                     if (pinned) LanClient.authorityOf(addresses.first())?.let { LanClient.setPin(this, it, link.fingerprint) }
-                    openJarvis()
                     askForCode()
                 }
             }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ -> leavePairing() }
+            .setOnCancelListener { leavePairing() }
             .show()
     }
 
@@ -611,13 +666,13 @@ class MainActivity : Activity() {
                 "remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards." else
                 "This phone gets its own key for ${Branding.ASSISTANT} on that PC. Only pair with your own PC.")
             .setPositiveButton("Pair") { _, _ -> go() }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ -> leavePairing() }
+            .setOnCancelListener { leavePairing() }
             .show()
     }
 
     /** Not paired yet: the 6-digit code from Jarvis Desktop (or the PIN sign-in in the window, as before). */
-    private fun askForCode() {
-        val pc = Jarvis.base
+    private fun askForCode(pc: String = Jarvis.base, pin: String? = null, adopt: Boolean = false) {
         val teal = 0xFF0E7490.toInt(); val ink = 0xFF0F172A.toInt(); val muted = 0xFF475569.toInt()
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
         fun label(text: String, size: Float, color: Int, bold: Boolean = false) = android.widget.TextView(this).apply {
@@ -656,18 +711,20 @@ class MainActivity : Activity() {
             addView(label("PC address: $pc", 12f, muted).apply { setPadding(0, dp(10), 0, dp(14)) })
             addView(button("Pair", true) {
                 val code = field.text.toString().trim()
-                if (code.length == 6) { dialog?.dismiss(); redeem(pc, code = code) } else field.error = "Enter the 6 digits shown on your PC"
+                if (code.length == 6) { dialog?.dismiss(); pairAt(pc, PairingFlow.CODE, code, pin, adopt) } else field.error = "Enter the 6 digits shown on your PC"
             }, android.widget.LinearLayout.LayoutParams(-1, -2))
             addView(android.widget.LinearLayout(this@MainActivity).apply {
                 orientation = android.widget.LinearLayout.HORIZONTAL
                 setPadding(0, dp(10), 0, 0)
-                // Use the PIN: sign in with the PIN in the window instead. Change address: a phone stuck on an address that can't
-                // pair (e.g. the VPN name, where pairing is closed by design) needs a way out; only offered while unpaired.
-                addView(button("Use the PIN", false) { dialog?.dismiss() }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
-                addView(button("Change address", false) { dialog?.dismiss(); askForAddress() }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
+                // Close: the window behind it can still sign in with the PIN, where the owner turned that on (it is off by default).
+                // Change address: a phone stuck on an address that can't pair (e.g. the VPN name, where pairing is closed by
+                // design) needs a way out; only offered while unpaired.
+                addView(button("Close", false) { dialog?.dismiss(); leavePairing() }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { rightMargin = dp(6) })
+                if (!adopt) addView(button("Change address", false) { dialog?.dismiss(); askForAddress() }, android.widget.LinearLayout.LayoutParams(0, -2, 1f).apply { leftMargin = dp(6) })
             })
         }
         dialog = android.app.AlertDialog.Builder(this).setView(android.widget.ScrollView(this).apply { addView(column) }).create().also {
+            it.setOnCancelListener { leavePairing() }
             it.window?.setBackgroundDrawable(android.graphics.drawable.GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(0xFFFFFFFF.toInt()) })
             it.show()
         }
@@ -688,7 +745,8 @@ class MainActivity : Activity() {
                 "private VPN address.")
             .setView(field)
             .setPositiveButton("Save", null)  // set below, so a wrong address keeps the dialog open
-            .setNegativeButton("Cancel") { _, _ -> if (Jarvis.deviceKey(this) == null) askForCode() }
+            .setNegativeButton("Cancel") { _, _ -> if (Jarvis.deviceKey(this) == null) askForCode() else leavePairing() }
+            .setOnCancelListener { leavePairing() }
             .create()
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
@@ -699,6 +757,7 @@ class MainActivity : Activity() {
                         dialog.dismiss()
                         android.widget.Toast.makeText(this, "Change the address in Settings while paired.",
                             android.widget.Toast.LENGTH_LONG).show()
+                        leavePairing()
                     }
                     else -> {
                         Jarvis.setAddress(this, address)
@@ -727,8 +786,11 @@ class MainActivity : Activity() {
         if (!adopt && address != Jarvis.base) {
             val message = if (kind == PairingFlow.SECRET) "This code is for another PC" else "The PC address changed while pairing. Pair again."
             android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
+            leavePairing()
             return
         }
+        // Reaching the PC can take up to a minute (the first connection, or a PC that doesn't answer): never a silent wait.
+        val working = android.app.AlertDialog.Builder(this).setMessage("Connecting to your PC\u2026").setCancelable(false).show()
         thread {
             var used = address
             var result = PairingFlow.redeem(this, address, kind, credential, pin, adopt)
@@ -737,45 +799,63 @@ class MainActivity : Activity() {
                 used = next
                 result = PairingFlow.redeem(this, next, kind, credential, pin, adopt)
             }
-            runOnUiThread { showPairResult(result, used, kind, credential, adopt) }
+            runOnUiThread {
+                if (!isDestroyed) working.dismiss()
+                showPairResult(result, used, kind, credential, pin, adopt)
+            }
         }
     }
 
-    private fun showPairResult(result: PairingFlow.Result, address: String, kind: String, credential: String, adopt: Boolean) {
+    private fun showPairResult(result: PairingFlow.Result, address: String, kind: String, credential: String, pin: String?, adopt: Boolean) {
         if (isFinishing || isDestroyed) return
         val toast = { text: String -> android.widget.Toast.makeText(this, text, android.widget.Toast.LENGTH_LONG).show() }
         when (result.status) {
             PairingFlow.Status.PAIRED -> {
-                openJarvis()
+                pairingOpen = false
+                if (setupUnfinished()) SetupActivity.launch(this)  // a new phone: on with the permissions, which it asks one by one
+                else openJarvis()
                 toast("Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}")
+                toast("It can only talk to ${Branding.ASSISTANT} for now. To see or control the PC, switch that on in ${Branding.DESKTOP_APP} > My devices.")
             }
             PairingFlow.Status.CONFIRM_CERT -> confirmCertificate(address, result) {
                 pairAt(address, kind, credential, result.fingerprint, adopt)
             }
             PairingFlow.Status.PIN_MISMATCH, PairingFlow.Status.BAD_CERTIFICATE -> {
                 val builder = android.app.AlertDialog.Builder(this).setTitle("Not your PC's certificate")
-                    .setMessage(result.message).setPositiveButton("OK", null)
+                    .setMessage(result.message).setPositiveButton("OK") { _, _ -> leavePairing() }
+                    .setOnCancelListener { leavePairing() }
                 val authority = LanClient.authorityOf(address)
                 if (result.status == PairingFlow.Status.PIN_MISMATCH && authority != null && Jarvis.deviceKey(this) == null) {
                     // Not paired yet, so there is nothing to protect: the owner may forget the saved certificate and compare again.
-                    builder.setNeutralButton("Forget saved certificate") { _, _ -> LanClient.clearPin(this, authority); askForCode() }
+                    builder.setNeutralButton("Forget saved certificate") { _, _ -> LanClient.clearPin(this, authority); askForCode(address, null, adopt) }
                 }
                 builder.show()
             }
-            PairingFlow.Status.WRONG_CODE -> toast(result.message.ifBlank { "That pairing code isn't right." })
-            PairingFlow.Status.EXPIRED -> toast(result.message.ifBlank { "The pairing expired. Start a new one on the PC." })
-            PairingFlow.Status.ADDRESS_CHANGED -> toast("The PC address changed while pairing. Pair again.")
-            PairingFlow.Status.UNREACHABLE -> toast(unreachableText(address))
-            PairingFlow.Status.REFUSED -> toast(result.message.ifBlank { "The PC didn't accept the pairing. Try a new code." })
+            else -> pairFailed(result, address, kind, credential, pin, adopt)
         }
     }
 
-    private fun unreachableText(address: String): String {
-        val host = PcAddress.hostAndPort(address)?.first.orEmpty()
-        return if (PairLink.privateIpv4(host))
-            "Couldn't reach the PC at $address. This phone must be on the same Wi-Fi, the PC's network set to Private in Windows, " +
-                "and the local network connection turned on in ${Branding.DESKTOP_APP}."
-        else "Couldn't reach the PC at $address. Check that Tailscale or the home Wi-Fi is on, then try again."
+    /** What went wrong and what to do, in a dialog that stays until it is read, with the way to try again. */
+    private fun pairFailed(result: PairingFlow.Result, address: String, kind: String, credential: String, pin: String?, adopt: Boolean) {
+        val outcome = SetupPairing.outcome(result)
+        val text = outcome.message.ifBlank {
+            getString(SetupPairing.text(outcome), Branding.ASSISTANT, Branding.WAKE_PHRASE, Branding.DESKTOP_APP)
+        }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle("Couldn't pair").setMessage(text)
+            .setNegativeButton("Close") { _, _ -> leavePairing() }
+            .setOnCancelListener { leavePairing() }
+        // The secret of a scanned code is worth another try only when the PC did not look at it; the digits can be typed again.
+        if (kind == PairingFlow.CODE) dialog.setPositiveButton("Try again") { _, _ -> askForCode(address, pin, adopt) }
+        else if (result.status == PairingFlow.Status.UNREACHABLE || result.status == PairingFlow.Status.WRONG_ACCOUNT)
+            dialog.setPositiveButton("Try again") { _, _ -> pairAt(address, kind, credential, pin, adopt) }
+        val trouble = outcome.trouble
+        if (trouble == PairTrouble.TAILSCALE_MISSING || trouble == PairTrouble.TAILSCALE_OFF ||
+            trouble == PairTrouble.OTHER_ACCOUNT || result.status == PairingFlow.Status.WRONG_ACCOUNT)
+            dialog.setNeutralButton(if (trouble == PairTrouble.TAILSCALE_MISSING) R.string.setup_tailscale_get else R.string.setup_tailscale_open) { _, _ ->
+                pairFailed(result, address, kind, credential, pin, adopt)  // what they come back to, with Try again
+                TailscaleApp.open(this)
+            }
+        dialog.show()
     }
 
     /** The certificate at this address isn't from an authority: the owner compares the check code with the PC's screen. */
@@ -787,7 +867,8 @@ class MainActivity : Activity() {
                 "If it differs, or the PC shows none, someone may be between this phone and your PC. Scanning the PC's QR code " +
                 "instead avoids this check.")
             .setPositiveButton("They match") { _, _ -> onMatch() }
-            .setNegativeButton("Cancel", null)
+            .setNegativeButton("Cancel") { _, _ -> leavePairing() }
+            .setOnCancelListener { leavePairing() }
             .show()
     }
 
@@ -901,7 +982,7 @@ class MainActivity : Activity() {
         if (key != null) {
             val headers = mutableMapOf("X-Jarvis-Device" to key)
             // Over the VPN the PC wants a fresh signature with the device key (the window then lives on its cookie).
-            try { Jarvis.vpnSignature(pc, "GET", "/app/login")?.let { headers["X-Jarvis-Sig"] = it } } catch (_: Exception) {}
+            try { headers.putAll(Jarvis.vpnSignature(pc, "GET", "/app/login")) } catch (_: Exception) {}
             web.loadUrl("$pc/app/login", headers)
             startPairedListener()
         } else {
@@ -948,7 +1029,11 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (isFinishing) return
+        if (isFinishing || pairingOpen) return  // leavePairing carries on from here
+        resumeWindow()
+    }
+
+    private fun resumeWindow() {
         if (!Jarvis.hasAddress) {
             when {
                 // Setup finished with "no computer yet": open the app as it is, never the address screen again.
@@ -964,6 +1049,7 @@ class MainActivity : Activity() {
             }
             return
         }
+        if (openedPc.isEmpty() && pendingTab == null && openNativeFirst(Intent(), null)) return  // setup paired this phone meanwhile
         if (openedPc != Jarvis.base) {
             retryHandler.removeCallbacks(retryTask)
             retryHandler.removeCallbacks(probeTask)

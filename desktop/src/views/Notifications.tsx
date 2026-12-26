@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Loading from "../ui/Loading";
 import type { JarvisClient } from "../api";
 import type { CallsOverview, ClipboardState, ConnectDevice, PhoneNotifications } from "../types";
 import { relative } from "../time";
@@ -107,7 +108,7 @@ export default function Notifications({ client }: { client: JarvisClient }) {
           {info.last && <p className="muted small">Last: {info.last.command} — {RESULT[info.last.result] ?? info.last.result}</p>}
         </section>
       ))}
-      {!data ? <p className="muted">Loading…</p> : total === 0 ? (
+      {!data ? <Loading /> : total === 0 ? (
         <p className="muted">
           Nothing yet. On the phone, open the {BRAND.assistant} app and turn on "Share notifications" (and give it notification
           access); here, allow "Show phone notifications on the PC" for it in My devices.

@@ -27,6 +27,8 @@ internal object PairingFlow {
         /** A name that always has a real certificate shows an untrusted one: refused. */
         BAD_CERTIFICATE,
         EXPIRED,
+        /** This phone's Tailscale uses another account than the PC lets in. */
+        WRONG_ACCOUNT,
     }
 
     class Result(
@@ -34,6 +36,8 @@ internal object PairingFlow {
         val message: String = "",
         val fingerprint: String = "",
         val checkCode: String = "",
+        /** Set for UNREACHABLE: what is probably wrong. */
+        val trouble: PairTrouble? = null,
     )
 
     /** Kinds the PC knows: the typed code, or the secret from a QR code. */
@@ -63,10 +67,13 @@ internal object PairingFlow {
             else redeemChecked(context, startBase, address, kind, credential)
         } catch (error: Jarvis.PinMismatch) {
             Result(Status.PIN_MISMATCH, mismatchMessage(address))
-        } catch (_: Exception) {
-            Result(Status.UNREACHABLE)
+        } catch (error: Exception) {
+            unreachable(context, address, error)
         }
     }
+
+    private fun unreachable(context: Context, address: String, error: Exception?) = Result(Status.UNREACHABLE,
+        trouble = PairTrouble.of(error, PcAddress.hostAndPort(address)?.first.orEmpty(), TailscaleApp.state(context)))
 
     private fun mismatchMessage(address: String) =
         "This isn't the PC this phone expected at $address: its certificate is different. Nothing was sent. If you reset " +
@@ -88,20 +95,21 @@ internal object PairingFlow {
         val reply = try {
             Jarvis.send("$address$path", "POST", body, "application/json", null, null, 30_000, null, path, followRedirects = false)
         } catch (error: javax.net.ssl.SSLException) {
-            return untrusted(address)
+            return untrusted(context, address, error)
         }
         return finish(context, startBase, address, reply, null)
     }
 
     /** Case 3, step one: look at the certificate (nothing is sent) and ask the owner to compare. */
-    private fun untrusted(address: String): Result {
+    private fun untrusted(context: Context, address: String, error: Exception): Result {
         val (host, port) = PcAddress.hostAndPort(address) ?: return Result(Status.UNREACHABLE)
         if (PcAddress.alwaysHasRealCertificate(host)) {
+            if (!PairTrouble.certificateRefused(error)) return unreachable(context, address, error)  // it showed none at all
             return Result(Status.BAD_CERTIFICATE,
                 "$host should have a normal certificate, but it showed one the phone doesn't trust. Pairing was stopped: " +
                     "someone on this network may be in the way. Try again on another network.")
         }
-        val fingerprint = CertCapture.fetch(host, port) ?: return Result(Status.UNREACHABLE)
+        val fingerprint = CertCapture.fetch(host, port) ?: return unreachable(context, address, null)
         return Result(Status.CONFIRM_CERT, fingerprint = fingerprint, checkCode = PairingProof.checkCode(fingerprint))
     }
 
@@ -123,8 +131,14 @@ internal object PairingFlow {
 
     private fun parse(text: String): JSONObject = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
 
-    private fun failure(status: Int, answer: JSONObject): Result = when (status) {
-        400, 401, 403, 404 -> Result(Status.WRONG_CODE, answer.optString("error"))
+    internal fun failure(status: Int, answer: JSONObject): Result = when {
+        answer.optString("reason") == "account" -> Result(Status.WRONG_ACCOUNT, answer.optString("error"))
+        else -> failureByStatus(status, answer)
+    }
+
+    private fun failureByStatus(status: Int, answer: JSONObject): Result = when (status) {
+        401 -> Result(Status.WRONG_ACCOUNT, answer.optString("error"))  // how a PC before Beta 5 refuses another Tailscale login
+        403 -> Result(Status.WRONG_CODE, answer.optString("error"))
         410 -> Result(Status.EXPIRED, answer.optString("error"))
         else -> Result(Status.REFUSED, answer.optString("error"))
     }

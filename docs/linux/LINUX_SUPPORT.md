@@ -1,6 +1,6 @@
 # Linux support (Ubuntu): status
 
-State of 2026-12-15. Work in progress on branch `feat/linux-support`; nothing here is released. Target: Ubuntu LTS,
+State of 2026-12-24. Released so far: the server tarball of Beta 1. Target: Ubuntu LTS,
 the PC server first, then the desktop app.
 
 ## What works now (tested in WSL Ubuntu, no GPU, no microphone, no desktop)
@@ -32,19 +32,28 @@ the PC server first, then the desktop app.
 - Still to check on a real machine: a pop-up from the systemd service, a real battery, a finished background process, and
   a push to a real phone. Tests: `tests/test_linux_reminders.py`.
 
+## Sharing files with a phone (2026-12-24, tested in WSL Ubuntu, no real phone)
+
+- Only folders inside your home folder can be shared (not the home folder itself, and no USB drives yet). Everything else is
+  refused, whatever it is called.
+- Inside a share, dot-files and dot-folders (`.ssh`, `.config`, `.local`), `snap` (browser profiles), a `keys` folder and
+  Iris's own data are not shown and cannot be opened. Links, pipes and devices are refused.
+- The phone can send files to a writable share; programs and scripts are refused and nothing arrives executable.
+- Tests: `tests/test_connect_files_linux.py`.
+
 ## Off on purpose on Linux (fail closed)
 
 - The desktop approval box answers No. Approve from the phone or a terminal.
 - The PowerShell / cmd shell tool.
-- Sharing PC files with a phone: its private-folder lists describe Windows and Linux has none yet.
+- Deleting a shared file from the phone (sharing itself works since 2026-12-24, see above).
 - Privacy mode, lock-screen unlock, remote input and screen control, clipboard sync, native video: Windows-only.
   Their tests are skipped on Linux (counted as skips, not passes).
 
 ## Not done yet
 
-- Installer (`install.sh`), systemd user service, Ollama listener setup (phase 2).
 - Linux versions of common tools: open an app, volume, screenshots (phase 3).
-- Desktop app: Tauri `.deb` and AppImage, tray, autostart (phase 4).
+- Desktop app: the `.deb` and AppImage were built and started, but none is released. Until then use the browser and
+  `scripts/linux/iris.py` (from Beta 5) for the model and pairing.
 - Open Linux test failures (about 46 of 2,260 in the last WSL run): tests of Windows internals still waiting for a skip
   marker or a Linux code path, and a few optional packages. See the commit history for the current list.
 - Nothing has been run on a real Ubuntu desktop, with a microphone or with a GPU.

@@ -5,7 +5,7 @@ import sys
 from datetime import datetime, timedelta
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import app_devices, state
 from jarvis_core import companion_briefing as briefing

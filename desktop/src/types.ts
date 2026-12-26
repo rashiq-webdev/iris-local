@@ -2,8 +2,11 @@
 
 export interface UpdateCheck {
   current: string;
+  /** False (or missing, from an older server): this copy can't say which beta it is. */
+  known?: boolean;
   latest: string | null;
-  newer: boolean;
+  /** Null: it can't be told whether `latest` is newer than this copy. */
+  newer: boolean | null;
   url: string | null;
   assets: { name: string; size: number; sha256: string; url: string }[];
 }
@@ -344,6 +347,8 @@ export interface ConnectDevice {
   expires: string;
   last_seen?: string;
   trusted: boolean;
+  /** It got its key with only the call PIN and is not trusted yet: it can refuse a waiting action but not approve it. */
+  by_pin?: boolean;
   preferred: boolean;
   grants: string[];
   status?: { battery?: number; charging?: boolean; os?: string; model?: string; app_version?: string; network?: string; at?: string };
@@ -374,6 +379,8 @@ export interface RemoteAccess {
   error?: string;
   /** Only this Tailscale login gets in, and it is not the one this PC uses now: the owner's phone is refused. */
   other_login?: string;
+  /** Published, but no login was chosen yet: every account on the tailnet reaches the sign-in page (absent from an older server). */
+  open_to_tailnet?: boolean;
   /** Where a new phone gets the app, and that address as a QR code (absent from an older server). */
   app_page?: string;
   app_qr_svg?: string;
@@ -430,6 +437,18 @@ export interface AddressCheck {
   fingerprint?: string;
   check_code?: string;
   qr_svg?: string;
+}
+
+/** Signing in with the call PIN from another device (GET/POST /api/v1/connect/pin). */
+export interface PinAccess {
+  remote_sign_in: boolean;
+  grants: string[];
+  choices: Record<string, string>;
+  suggest_off: boolean;
+  /** The call PIN is an old one with fewer than 8 digits. */
+  short_pin?: boolean;
+  /** Who must wait after too many wrong PINs; until is null when only the owner can end it. */
+  locked?: { who: string; until: number | null }[];
 }
 
 export interface LanStatus {

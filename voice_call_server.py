@@ -39,7 +39,7 @@ import time
 import numpy
 
 import assistant
-from jarvis_core import live_progress, state
+from jarvis_core import live_progress, login_guard, state
 from jarvis_core.branding import ASSISTANT_NAME
 from jarvis_core.reply_language import mostly_tamil
 import ollama_runtime
@@ -136,7 +136,13 @@ def change_pin(pin):
     app_devices.revoke_all()
     _sessions.clear()
     state.audit("voice_call", "pin_changed", {"signed_out": "all devices and web sessions"})
-_failures = []
+
+
+def new_pin():
+    return f"{secrets.randbelow(10**8):08d}"
+
+
+_login_guard = login_guard.LoginGuard()
 _turn_lock = threading.Lock()
 _ollama = {}
 _ollama_lock = threading.Lock()
@@ -523,9 +529,15 @@ def metrics_loop():
 
 # ---------------------------------------------------------------- local model and speech
 def ensure_ollama():
-    """The local model's listener must be running (started once, then left running: ollama_runtime.ensure_running)."""
+    """Start the local model's listener if it isn't running (once, then left running: ollama_runtime.ensure_running). A PC without
+    it still does quick commands, tells the time and uses a cloud brain, so a failure stops nothing here: a request that does need
+    the local AI gets the plain reason from its engine (jarvis_core.models.NotReady)."""
     with _ollama_lock:
-        process = ollama_runtime.ensure_running()
+        try:
+            process = ollama_runtime.ensure_running()
+        except (OSError, RuntimeError) as error:
+            state.audit("engine", "start_failed", {"error": str(error)[:120]})
+            return
         if process is not None:
             _ollama["process"] = process
 
@@ -592,7 +604,7 @@ def emergency_hotkey_probe():
 def settings():
     data = state.load_settings()
     if not data.get("call_pin"):
-        data = state.save_settings({"call_pin": f"{secrets.randbelow(10**6):06d}"})
+        data = state.save_settings({"call_pin": new_pin()})
     return data
 
 
@@ -922,6 +934,7 @@ def build_app(*, manage_displays=False):
     from starlette.routing import Mount, Route, WebSocketRoute
     from starlette.staticfiles import StaticFiles
 
+    from jarvis_core.host_guard import HostGuard
     from starlette.middleware import Middleware
     from starlette.middleware.cors import CORSMiddleware
 
@@ -931,14 +944,14 @@ def build_app(*, manage_displays=False):
     # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
-    return Starlette(middleware=[cors], exception_handlers={web.BodyError: web.body_error_response}, lifespan=extended_display.lifespan if manage_displays else None, routes=[
+    return Starlette(middleware=[Middleware(HostGuard, port=PORT), cors], exception_handlers={web.BodyError: web.body_error_response}, lifespan=extended_display.lifespan if manage_displays else None, routes=[
         *api_v1.ROUTES, *help_routes.ROUTES, *onboarding_routes.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
         *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
-        Route("/local-login", pages.local_login), Mount("/static", StaticFiles(directory=STATIC), name="static"),
-        Route("/push/key", push.push_key), Route("/push/subscribe", push.push_subscribe, methods=["POST"]),
+        Route("/local-login", pages.local_login, methods=["POST"]), Mount("/static", StaticFiles(directory=STATIC), name="static"),
+        Route("/push/key", push.push_key), Route("/push/subscribe", web.needs("assistant", push.push_subscribe), methods=["POST"]),
         Route("/push/unsubscribe", push.push_unsubscribe, methods=["POST"]),
-        Route("/push/settings", push.push_settings, methods=["POST"]), Route("/push/test", push.push_test, methods=["POST"]),
+        Route("/push/settings", web.needs("assistant", push.push_settings), methods=["POST"]), Route("/push/test", web.needs("assistant", push.push_test), methods=["POST"]),
         Route("/login", pages.login, methods=["POST"]), Route("/status", pages.status),
         Route("/live", live.live), Route("/approve", live.approve, methods=["POST"]), Route("/turn", voice.turn, methods=["POST"]),
         Route("/turn/preview", voice.turn_preview, methods=["POST"]), Route("/turn/audio", web.needs("assistant", voice.turn_audio)),
@@ -1108,7 +1121,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--show-pin", action="store_true", help="Print the pairing PIN and exit.")
     parser.add_argument("--new-pin", action="store_true", help="Generate a new pairing PIN and exit.")
-    parser.add_argument("--set-pin", metavar="DIGITS", help="Set your own 6-digit pairing PIN and exit.")
+    parser.add_argument("--set-pin", metavar="DIGITS", help="Set your own pairing PIN (8 to 12 digits) and exit.")
     parser.add_argument("--allow-login", help="Only allow this Tailscale login (email). Use '' to clear.")
     parser.add_argument("--restrict-login", action="store_true",
                         help="Allow only this PC's own Tailscale login, unless one is set already (used by remote-call.ps1 Enable).")
@@ -1117,10 +1130,10 @@ def main():
                              "serve the phone until this account signs in, then hand over to the sign-in copy.")
     args = parser.parse_args()
     if args.new_pin:
-        change_pin(f"{secrets.randbelow(10**6):06d}")
+        change_pin(new_pin())
     if args.set_pin is not None:
-        if not (len(args.set_pin) == 6 and args.set_pin.isascii() and args.set_pin.isdigit()):
-            parser.error("The PIN must be exactly 6 digits")
+        if not (8 <= len(args.set_pin) <= 12 and args.set_pin.isascii() and args.set_pin.isdigit()):
+            parser.error("The PIN must be 8 to 12 digits")
         change_pin(args.set_pin)
         args.show_pin = True
     if args.allow_login is not None:

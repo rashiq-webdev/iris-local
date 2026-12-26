@@ -6,9 +6,12 @@ import Compact from "./views/Compact";
 import ConfirmPill from "./views/ConfirmPill";
 import Overlay from "./views/Overlay";
 import "./styles.css";
+import "./motion.css";
 import { applyAppearance } from "./theme";
+import { handleLinks } from "./links";
 
 applyAppearance();  // the saved theme, before the first paint
+handleLinks();
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

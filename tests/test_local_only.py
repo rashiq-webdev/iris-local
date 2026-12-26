@@ -282,7 +282,7 @@ class RouteTests(IsolatedState):
     def setUp(self):
         super().setUp()
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         self.server = server
         self.client = TestClient(server.build_app(), client=("127.0.0.1", 50123), raise_server_exceptions=False)
@@ -460,7 +460,7 @@ class VoiceRouteTests(IsolatedState):
     def setUp(self):
         super().setUp()
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
         from jarvis_server import web
 
         self.server = server

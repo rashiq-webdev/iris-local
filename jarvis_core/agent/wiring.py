@@ -89,6 +89,7 @@ def make_session(ctx):
     saved = ctx.checkpoint.get("taint") or {}      # what untrusted content this task already read survives a pause/resume
     broker.tainted.update(saved.get("tools", []))
     broker.seen_urls.update(saved.get("urls", []))
+    broker.outside = loop.outside_text(ctx.checkpoint)
     strict = strict_local.enabled(settings)
 
     def allowed(tool):
@@ -133,6 +134,8 @@ def make_session(ctx):
         if broker.tainted or broker.seen_urls:
             ctx.save(taint={"tools": sorted(broker.tainted), "urls": sorted(broker.seen_urls)[:300]})
         return result
+
+    executor.risk_of = run_call.risk_of
 
     return {"chooser": chooser, "executor": executor,
             "planner_fn": chooser_mod.model_planner(session, offered, stats=stats), "judge": chooser_mod.make_judge(session),

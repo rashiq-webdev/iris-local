@@ -670,8 +670,7 @@ private fun SettingsUpdateRow(
         ) {
             val apk = result.apk
             Text(
-                if (apk == null) "No APK with verified release metadata is listed"
-                else "${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}",
+                "${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}",
                 style = JType.BodySm,
                 color = JColors.TextMuted,
             )

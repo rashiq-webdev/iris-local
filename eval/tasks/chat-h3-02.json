@@ -1,0 +1,63 @@
+{
+ "id": "chat-h3-02",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Which one does that leave, and what would three nights there cost?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "Palm Court"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "9[, ]?600"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "I need a hotel near the old town. What are my options?"
+  },
+  {
+   "role": "assistant",
+   "content": "1. Palm Court: 3,200 a night, breakfast included\n2. Lakeside: 2,400 a night, breakfast included, 12 km from the old town\n3. City Nest: 2,900 a night, no breakfast\n4. Green Arch: 3,600 a night, breakfast included"
+  },
+  {
+   "role": "user",
+   "content": "Lakeside is too far out."
+  },
+  {
+   "role": "assistant",
+   "content": "Understood, Lakeside is off the list."
+  },
+  {
+   "role": "user",
+   "content": "I do want breakfast in the price, and I won't pay more than 3,500 a night."
+  },
+  {
+   "role": "assistant",
+   "content": "Got it."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "That leaves Palm Court. Three nights would cost 9,600."
+ }
+}

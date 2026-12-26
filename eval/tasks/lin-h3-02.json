@@ -1,0 +1,63 @@
+{
+ "id": "lin-h3-02",
+ "group": "system",
+ "category": "os_linux",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Show me only the last entry of doorbell.log with the tail command. Who rang last, and when?",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^tail\\b"
+   }
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "courier"
+   ]
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "18:52"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "doorbell.log": "07:05 milkman\n09:30 neighbour\n11:14 courier\n12:40 plumber\n15:02 neighbour\n17:25 children\n18:52 courier\n"
+  }
+ },
+ "os": "linux",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "tail -n 1 doorbell.log"
+    }
+   }
+  ],
+  "answer": "The courier rang last, at 18:52."
+ }
+}

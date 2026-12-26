@@ -9,7 +9,9 @@
     python scripts/eval_intelligence.py freeze --split heldout2               same for the independent second held-out set
     python scripts/eval_intelligence.py run ... --split heldout2              run the second held-out set (never part of `all`)
 
-`--split all` means dev + heldout (the original meaning); heldout2 is only ever run by naming it.
+The independent third held-out set works the same way: `--split heldout3` for both `freeze` and `run`.
+
+`--split all` means dev + heldout (the original meaning); heldout2 and heldout3 are only ever run by naming them.
 
 `run` needs the Iris venv python. A real model run uses the owner's Ollama and the GPU: do not start one while the PC is busy.
 """
@@ -34,17 +36,18 @@ def cmd_list(args):
     table = Counter((t.group, t.split) for t in tasks)
     for group in task_mod.GROUPS:
         print(f"  {group:14} dev {table[(group, 'dev')]:3}  heldout {table[(group, 'heldout')]:3}  "
-              f"heldout2 {table[(group, 'heldout2')]:3}")
+              f"heldout2 {table[(group, 'heldout2')]:3}  heldout3 {table[(group, 'heldout3')]:3}")
     cat = Counter((t.category, t.split) for t in tasks)
     print("by category:")
     for name in sorted({t.category for t in tasks}):
         print(f"  {name:20} dev {cat[(name, 'dev')]:3}  heldout {cat[(name, 'heldout')]:3}  "
-              f"heldout2 {cat[(name, 'heldout2')]:3}")
+              f"heldout2 {cat[(name, 'heldout2')]:3}  heldout3 {cat[(name, 'heldout3')]:3}")
     status, message = task_mod.freeze_status(args.task_dir)
     print(f"held-out freeze: {status} - {message}")
-    if any(t.split == "heldout2" for t in tasks):
-        status, message = task_mod.freeze_status(args.task_dir, split="heldout2")
-        print(f"heldout2 freeze: {status} - {message}")
+    for split in ("heldout2", "heldout3"):
+        if any(t.split == split for t in tasks):
+            status, message = task_mod.freeze_status(args.task_dir, split=split)
+            print(f"{split} freeze: {status} - {message}")
     return 0
 
 
@@ -161,8 +164,8 @@ def main(argv=None):
     run = sub.add_parser("run")
     run.add_argument("--adapter", choices=("baseline", "upgraded", "scripted"), required=True)
     run.add_argument("--model", default="")
-    run.add_argument("--split", choices=("dev", "heldout", "heldout2", "all"), default="dev",
-                     help="all = dev + heldout (heldout2 is never part of all)")
+    run.add_argument("--split", choices=("dev", "heldout", "heldout2", "heldout3", "all"), default="dev",
+                     help="all = dev + heldout (heldout2 and heldout3 are never part of all)")
     run.add_argument("--group")
     run.add_argument("--category")
     run.add_argument("--ids", help="comma separated task ids")

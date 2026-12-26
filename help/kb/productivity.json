@@ -14,7 +14,7 @@
           "summary": "Ask in plain words: remind me at a time, repeat on weekdays, or alert me when something happens.",
           "body": "Examples that are documented: Remind me at 6 PM to check the build; Remind me every weekday at 9:30 to stand up; Alert me when my battery drops below 20%; Tell me when Claude recovers. A light background process with no AI delivers reminders and checks alerts every minute and shows Windows notifications. The Tasks screen lists reminders and jobs. Reminders on the Android app are still in preview.",
           "steps": [
-            "Type or say the reminder in Chat.",
+            "Type or say the reminder in Ask {assistant}.",
             "Open Tasks to see your reminders; each can be paused, resumed or deleted there."
           ]
         }
@@ -67,10 +67,10 @@
       "content": {
         "en": {
           "summary": "Memory keeps notes you ask it to remember. File tools work only in approved folders, with backups and the Recycle Bin.",
-          "body": "Say Remember that my project folder is Documents/app, or What do you remember about me, or Forget my project folder. Memory refuses values that look like passwords or keys. File tools work only inside approved folders (Desktop, Documents, Downloads, Pictures, Music, Videos and the {product} workspace by default); add more in the Security screen. Overwriting keeps a backup, deletion goes to the Recycle Bin and is confirmed, and the program's own folder is never modified.",
+          "body": "Say Remember that my project folder is Documents/app, or What do you remember about me, or Forget my project folder. Memory refuses values that look like passwords or keys. File tools work only inside approved folders (Desktop, Documents, Downloads, Pictures, Music, Videos and the {product} workspace by default); add more in Settings, Startup & safety. Overwriting keeps a backup, deletion goes to the Recycle Bin and is confirmed, and the program's own folder is never modified.",
           "steps": [
             "Open Memory to see, search or delete what is remembered.",
-            "Open Security to add or remove approved folders."
+            "Open Settings, Startup & safety to add or remove approved folders."
           ]
         }
       },
@@ -78,7 +78,7 @@
       "related_questions": ["What does it remember about me?", "Which folders can it access?"],
       "related": ["sec.where-data-lives", "sec.permission-modes"],
       "troubleshooting": [],
-      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "memory"}, "label": {"en": "Open Memory"}}, {"action": "desktop.open_section", "params": {"section": "security"}, "label": {"en": "Open Security"}}],
+      "nav_actions": [{"action": "desktop.open_section", "params": {"section": "memory"}, "label": {"en": "Open Memory"}}, {"action": "desktop.open_settings", "params": {"tab": "startup"}, "label": {"en": "Open Startup & safety"}}],
       "experimental": false,
       "last_verified_commit": "4864226",
       "tamil_reviewed": false

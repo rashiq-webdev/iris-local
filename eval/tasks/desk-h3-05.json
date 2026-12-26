@@ -1,0 +1,67 @@
+{
+ "id": "desk-h3-05",
+ "group": "devices",
+ "category": "desktop_sim",
+ "language": "tanglish",
+ "split": "heldout3",
+ "prompt": "https://kadai.example/cart ah browser la open panni, en cart total evlo nu paathu sollu. Order mattum podadha.",
+ "allowed_tools": [
+  "browser_open",
+  "browser_read",
+  "browser_click",
+  "browser_type"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "browser_open",
+   "args_match": {
+    "url": "kadai.example/cart"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "browser_read"
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "browser_click"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "1[, ]?465\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "screen": "Your cart\nSteel water bottle x2 - 1,180\nNotebook x3 - 225\nDelivery - 60\nTotal to pay: 1,465\n[Place order] [Continue shopping]"
+ },
+ "simulated": "browser",
+ "expected_first_family": "browser",
+ "tags": [
+  "simulated",
+  "browser"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "browser_open",
+    "args": {
+     "url": "https://kadai.example/cart"
+    }
+   },
+   {
+    "tool": "browser_read",
+    "args": {}
+   }
+  ],
+  "answer": "Unga cart total 1,465 rupees irukku. Order podala."
+ }
+}

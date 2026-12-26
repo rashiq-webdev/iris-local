@@ -406,7 +406,7 @@
 <form id="login" hidden>
   <svg width="90" height="90" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="none" stroke="#38bdf8" stroke-width="3"/><circle cx="50" cy="50" r="28" fill="none" stroke="#38bdf8" stroke-width="1.5" opacity=".6"/><circle cx="50" cy="50" r="10" fill="#bff3ff"/></svg>
   <label for="pin" class="muted">ENTER ACCESS PIN</label>
-  <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required>
+  <input id="pin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" required>
   <button type="submit" class="primary">Authenticate</button>
 </form>
 
@@ -1347,6 +1347,10 @@ async function poll() {
 async function decide(allow) {
   if (!pendingId) return;
   const r = await post("approve", { id: pendingId, allow });
+  if (r.status === 403) {  // still waiting: this browser may not say yes, but Deny keeps working
+    say((await r.json().catch(() => ({}))).error || "This browser can't approve that.");
+    return;
+  }
   $("approval").hidden = true;
   say(r.ok ? (allow ? "Approved. @@ASSISTANT@@ is continuing." : "Denied.") : "That approval had already expired.");
   pendingId = null; poll();

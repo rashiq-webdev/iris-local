@@ -78,7 +78,7 @@ internal class PcTalkStream(private val context: Context, private val onChange: 
             val url = base.newBuilder().addPathSegments("api/v1/connect/speak").build()
             val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
             Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-                ?.let { builder.header("X-Jarvis-Sig", it) }
+                .forEach { (name, value) -> builder.header(name, value) }
             socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     if (generation != mine) return

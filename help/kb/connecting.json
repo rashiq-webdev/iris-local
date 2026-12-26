@@ -11,23 +11,23 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "On the PC open My devices and choose Pair, then scan the QR code in the Android app, or type the PC's address and the six-digit code.",
-          "body": "Pairing starts on your PC, never on the phone. The PC shows a QR code and a six-digit code. Each works once and lasts 5 minutes. The easiest way is to scan the QR code in the Android app: it also tells the phone it is talking to your own PC. If you type the code instead, the phone may show a check code. Compare it with the one on the PC and tap They match only if they are exactly the same. After pairing, you can choose what the phone is allowed to do from the PC. Your phone and PC must be able to reach each other, either over your private link or on the same home Wi-Fi once you switch that on at the PC. The Android app needs Android 8 or later.",
+          "summary": "On the PC open My devices and choose Pair, then scan the QR code with the phone's camera, or type the PC's address and the six-digit code in the app.",
+          "body": "Pairing starts on your PC, never on the phone. The PC shows a QR code and a six-digit code. Each works once and lasts 5 minutes. The easiest way is to point the phone's own camera app at the QR code and tap the link: {product} opens with the PC's address filled in. The app itself has no QR scanner. It may still ask for the six-digit code. If you type the code instead, the phone may show a check code. Compare it with the one on the PC and tap They match only if they are exactly the same. A new phone can only talk to {product} at first; switch on anything else, such as seeing or controlling the PC screen, in My devices on the PC. Your phone and PC must be able to reach each other, either through Tailscale or on the same home Wi-Fi once you switch that on at the PC. For Tailscale, press Set up phone access on the Pair tab once: having Tailscale on both devices is not enough. The Android app needs Android 8 or later.",
           "steps": [
             "On the PC open My devices and go to the Pair tab.",
-            "Make sure the PC and phone can reach each other (see the network routes article).",
-            "In the Android app scan the QR code, or enter the PC address from Phone addresses and then the six-digit code.",
+            "The first time, press Set up phone access there, then install Tailscale on the phone and sign in with the same account.",
+            "Press Pair a new device. Scan the QR code with the phone's camera app and tap the link, or type the PC address in the Android app. Enter the six-digit code if the app asks for it.",
             "If the phone shows a check code, compare it with the one on the PC and tap They match only if it is exactly the same.",
-            "Back on the PC, open the Devices tab and choose what the new device may do."
+            "Back on the PC, open the Devices tab and switch on what else the new device may do."
           ]
         },
         "ta": {
-          "summary": "கணினியில் My devices-ஐத் திறந்து Pair-ஐத் தேர்ந்தெடுக்கவும்; பிறகு Android செயலியில் QR குறியீட்டை ஸ்கேன் செய்யவும் அல்லது ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
-          "body": "இணைப்பு கணினியில் மட்டுமே தொடங்கப்படும்; {product} இடைநிறுத்தப்பட்டிருக்கும்போது முடியாது. உங்களுக்கு ஆறு இலக்கக் குறியீடும் QR குறியீடும் கிடைக்கும்; அவை ஒரு முறை மட்டுமே வேலை செய்யும், 5 நிமிடம் செல்லும். தொலைபேசி தன் பாதுகாப்பான சேமிப்பில் சொந்த விசையை உருவாக்கும், கணினி அதை நினைவில் கொள்ளும். புதிய சாதனம் வழக்கமான தொலைபேசி அனுமதிகளுடன் தொடங்கும்; மற்றவற்றை நீங்கள் தேர்ந்தெடுக்கலாம். தொலைபேசி கணினியை அடைய முடிய வேண்டும்: உங்கள் சொந்த Tailscale நெட்வொர்க் வழியாக, அல்லது உள்ளூர் நெட்வொர்க் வழியை இயக்கியிருந்தால் அதே Wi-Fi வழியாக. Android செயலிக்கு Android 8 அல்லது புதியது வேண்டும்.",
+          "summary": "கணினியில் My devices-ஐத் திறந்து Pair-ஐத் தேர்ந்தெடுக்கவும்; பிறகு தொலைபேசியின் கேமராவால் QR குறியீட்டை ஸ்கேன் செய்யவும் அல்லது செயலியில் ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
+          "body": "இணைப்பு கணினியில் மட்டுமே தொடங்கப்படும்; {product} இடைநிறுத்தப்பட்டிருக்கும்போது முடியாது. உங்களுக்கு ஆறு இலக்கக் குறியீடும் QR குறியீடும் கிடைக்கும்; அவை ஒரு முறை மட்டுமே வேலை செய்யும், 5 நிமிடம் செல்லும். தொலைபேசி தன் பாதுகாப்பான சேமிப்பில் சொந்த விசையை உருவாக்கும், கணினி அதை நினைவில் கொள்ளும். புதிய சாதனம் முதலில் {product} உடன் பேச மட்டுமே முடியும்; கணினித் திரையைப் பார்ப்பது போன்ற மற்றவற்றை My devices-இல் நீங்கள் இயக்க வேண்டும். தொலைபேசி கணினியை அடைய முடிய வேண்டும்: உங்கள் சொந்த Tailscale நெட்வொர்க் வழியாக, அல்லது உள்ளூர் நெட்வொர்க் வழியை இயக்கியிருந்தால் அதே Wi-Fi வழியாக. Android செயலிக்கு Android 8 அல்லது புதியது வேண்டும்.",
           "steps": [
             "கணினியில் My devices > Pair தாவலைத் திறக்கவும்.",
-            "கணினியும் தொலைபேசியும் ஒன்றையொன்று அடைய முடியும் என்பதை உறுதிசெய்யவும்.",
-            "Android செயலியில் காட்டப்படும் கணினி முகவரியை உள்ளிட்டு, QR குறியீட்டை ஸ்கேன் செய்யவும் அல்லது ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
+            "முதல் முறை அங்கே Set up phone access-ஐ அழுத்தவும்; பிறகு தொலைபேசியில் Tailscale-ஐ நிறுவி அதே கணக்கில் உள்நுழையவும்.",
+            "Pair a new device-ஐ அழுத்தவும். தொலைபேசியின் கேமரா செயலியால் QR குறியீட்டை ஸ்கேன் செய்து இணைப்பைத் தட்டவும், அல்லது Android செயலியில் கணினி முகவரியை உள்ளிடவும். செயலி கேட்டால் ஆறு இலக்கக் குறியீட்டை உள்ளிடவும்.",
             "கணினியில் Devices தாவலில் புதிய சாதனம் என்ன செய்யலாம் என்று தேர்ந்தெடுக்கவும்."
           ]
         }
@@ -56,12 +56,12 @@
       "content": {
         "en": {
           "summary": "Check that the PC is on and {product} is running, that both devices are online, and that the pairing is still valid.",
-          "body": "A phone can only reach the PC while the PC is awake, {product} is running, and a private route exists between them (your own Tailscale network, the same Wi-Fi if the local route is on, or your own WireGuard). Tailscale must be installed and signed in on both devices; the app says so when it is missing on the PC. A refused connection means nothing is listening at that address. A revoked or expired pairing is a sign-in problem, not a network problem. The app re-checks its route by itself, with no pairing again: when the Wi-Fi changes, when you open the app, after a failed request, and when the PC says its address changed. It tries the home Wi-Fi first, then the address saved in Settings, then the PC's other addresses. The Home screen shows which one is in use (Home Wi-Fi, Tunnel, Tailscale or Offline) with a Retry now button. \"Not connected\" means the PC did not answer on any route: it is off or asleep, {product} is not running, the router isolates Wi-Fi devices from each other, or a VPN on the phone blocks local traffic. If the home Wi-Fi shows a certificate message, the PC's certificate is not the one this phone paired with and the app refuses it: leave that network and check My devices.",
+          "body": "A phone can only reach the PC while the PC is awake, {product} is running, and a private route exists between them (your own Tailscale network, the same Wi-Fi if the local route is on, or your own WireGuard). Tailscale must be installed and signed in on both devices, and the PC must let the phone in: that is what Set up phone access on the Pair tab of My devices does. A refused connection means nothing is listening at that address. A revoked or expired pairing is a sign-in problem, not a network problem. The app re-checks its route by itself, with no pairing again: when the Wi-Fi changes, when you open the app, after a failed request, and when the PC says its address changed. It tries the home Wi-Fi first, then the address saved in Settings, then the PC's other addresses. The Home screen shows which one is in use (Home Wi-Fi, Tunnel, Tailscale or Offline) with a Retry now button. \"Not connected\" means the PC did not answer on any route: it is off or asleep, {product} is not running, the router isolates Wi-Fi devices from each other, or a VPN on the phone blocks local traffic. If the home Wi-Fi shows a certificate message, the PC's certificate is not the one this phone paired with and the app refuses it: leave that network and check My devices.",
           "steps": [
             "Check the PC is on, awake, and {product} is running.",
             "Check the phone has Wi-Fi or mobile data.",
             "On the phone Home screen, tap Retry now and read the Connection line.",
-            "If you use Tailscale, check it is signed in on both devices.",
+            "If you use Tailscale, check it is signed in with the same account and switched on, on both devices. On the PC open My devices, Pair, and press Set up phone access if it is shown.",
             "Check the PC address in the phone app is the one shown on the PC.",
             "Open My devices on the PC and check the phone is still listed; pair again if it is not."
           ]
@@ -72,7 +72,7 @@
           "steps": [
             "கணினி இயங்குகிறதா, விழித்திருக்கிறதா, {product} திறந்திருக்கிறதா என்று பாருங்கள்.",
             "தொலைபேசியில் Wi-Fi அல்லது மொபைல் டேட்டா உள்ளதா என்று பாருங்கள்.",
-            "Tailscale பயன்படுத்தினால், இரண்டு சாதனங்களிலும் உள்நுழைந்திருக்கிறதா என்று பாருங்கள்.",
+            "Tailscale பயன்படுத்தினால், இரண்டு சாதனங்களிலும் ஒரே கணக்கில் உள்நுழைந்திருக்கிறதா என்று பாருங்கள். கணினியில் My devices > Pair-இல் Set up phone access தெரிந்தால் அதை அழுத்துங்கள்.",
             "தொலைபேசிச் செயலியில் உள்ள கணினி முகவரி, கணினியில் காட்டப்படுவதுதானா என்று பாருங்கள்.",
             "கணினியில் My devices-இல் தொலைபேசி இன்னும் பட்டியலில் உள்ளதா என்று பாருங்கள்; இல்லையென்றால் மீண்டும் இணையுங்கள்."
           ]
@@ -149,7 +149,7 @@
           "summary": "Through your own private network: Tailscale (recommended), the same Wi-Fi (off by default), or your own WireGuard (advanced).",
           "body": "{product} has no cloud relay and no account of its own. Tailscale is the usual route: only devices signed in to your own Tailscale network can reach the PC, and traffic is end-to-end encrypted; it is never opened to the internet. The same-Wi-Fi route is faster at home and works without Tailscale, but it is off by default. There are two WireGuard options, both advanced and off by default: WireGuard through a server you control (experimental), and a guided direct setup under Other ways to connect on the Pair tab of My devices, which uses your own free DuckDNS name and a port forward on your router. Most people should simply use Tailscale. The route is chosen by you, not silently by the app. Speed on each route has not been measured on a phone except over home Wi-Fi.",
           "steps": [
-            "For away-from-home access install Tailscale on the PC and the phone and sign in to the same network.",
+            "On the PC open My devices, Pair, and press Set up phone access. It installs Tailscale if needed and lets in only your own login. On the phone install Tailscale and sign in with the same account.",
             "For home use you may turn on the local network route in My devices, Privacy and network.",
             "Use the PC address shown in My devices in the phone app (see the phone addresses article).",
       "Only if you want it: open Pair, then Other ways to connect, for the advanced WireGuard setup."
@@ -175,8 +175,8 @@
       "difficulty": "standard",
       "content": {
         "en": {
-          "summary": "Every paired device has its own permissions. New abilities start off, and you can revoke a device at once.",
-          "body": "In My devices you choose, per device, abilities such as viewing the screen, typing, files, clipboard, notifications and models. A device without a permission is refused, and anything consequential still asks you first. Revoking a device in My devices stops it working at once; if a phone is lost, revoke it from the PC. A 403 error means the PC understood the request and refused it, so check the device's permission before you retry.",
+          "summary": "Every paired device has its own permissions. A new device can only talk to {product} until you switch on more, and you can revoke a device at once.",
+          "body": "A newly paired device can only talk to {product}. A phone you paired before this rule keeps what it was allowed to do. In My devices you choose, per device, abilities such as viewing the screen, typing, files, clipboard, notifications and models. A device without a permission is refused, and anything consequential still asks you first. Revoking a device in My devices stops it working at once; if a phone is lost, revoke it from the PC. A 403 error means the PC understood the request and refused it, so check the device's permission before you retry.",
           "steps": [
             "Open My devices and the Devices tab.",
             "Switch on only the abilities you want for each device.",
@@ -377,8 +377,8 @@
           "body": "My devices, Pair, Phone addresses lists every address the PC can be reached at, each with Pair here, Copy, QR and Check. Pair here: yes means the phone can pair at that address. The Tailscale address has a normal certificate. The home Wi-Fi address (for example 192.168.1.20:8766, with the local network route on) uses the PC's own certificate: its QR code carries the certificate fingerprint, so scanning it is safe; if you type it instead, the phone shows a check code to compare with the PC. A custom address you add shows Pair here only after you press Check, which tells whether it has a normal certificate or is this PC's own. The in-tunnel name of the private-VPN listener, a bare tunnel address and your public DuckDNS name show Pair here: no (pairing is closed there on purpose); pair elsewhere first and the phone learns the in-tunnel name by itself. The phone learns the PC's addresses right after pairing and every time it connects. If the tunnel name is not offered yet, close and reopen {product} on the phone once so it syncs. Check asks the address from this PC, so it cannot prove what the phone sees from another network. Pairing always needs the six-digit code made at this PC.",
           "steps": [
             "On the PC open My devices and go to the Pair tab.",
-            "Find Phone addresses and pick an address marked Pair here: yes. Use Copy to type it, or QR to scan it with the app (the QR carries the fingerprint, never a code).",
-            "Start a pairing, then pair in the phone app: scan the pairing QR code, or enter the address and the six-digit code.",
+            "Find Phone addresses and pick an address marked Pair here: yes. Use Copy to type it, or QR to scan it with the phone's camera (the QR carries the fingerprint, never a code).",
+            "Start a pairing, then scan the pairing QR code with the phone's camera, or enter the address and the six-digit code in the app.",
             "If the phone shows a check code, compare it with the one on the PC.",
             "After pairing, the phone can switch among the PC's own addresses (Tailscale, home Wi-Fi, tunnel name) without pairing again.",
             "Press Check to test an address from the PC."
@@ -538,13 +538,13 @@
       "difficulty": "advanced",
       "content": {
         "en": {
-          "summary": "The private-VPN listener's certificate lasts about 90 days. A weekly task renews it for you once you store your DuckDNS token and install the task.",
+          "summary": "The private-VPN listener's certificate lasts about 90 days. Renewing it needs two scripts that come only with the source code, not with the installed app.",
           "body": "Other ways to connect, in My devices, shows the certificate name, the days left, the result of the last renewal check and, when needed, Token not stored. Renewal uses the same DuckDNS token as the DuckDNS updater and only adds a temporary proof record to your DuckDNS name; it never changes where that name points, so it keeps pointing at the private tunnel. The token is kept in Windows Credential Manager and is never put on a command line, in a file, in a log or on screen. When 30 days or fewer are left, a renewal runs, and the private-VPN listener starts using the new certificate by itself within about 15 seconds, with no restart of {product}. If a renewal fails, the old certificate stays in place and the result is shown here.",
           "steps": [
-            "In PowerShell, in the {product} folder, run scripts\\iris-cert.ps1 store-token and paste the DuckDNS token at the hidden prompt.",
-            "Run scripts\\install-cert-renew-task.ps1 once. It adds a weekly task named {product}-CertRenew for your Windows user only; no administrator rights are needed and it runs only while you are signed in.",
-            "Check any time with scripts\\iris-cert.ps1 status, or look at the certificate line in Other ways to connect.",
-            "To renew right away, run scripts\\iris-cert.ps1 renew --force. To remove the task, run scripts\\install-cert-renew-task.ps1 -Uninstall."
+            "In My devices, Pair, Other ways to connect, choose WireGuard + DuckDNS, and save your DuckDNS name and token.",
+            "Add the weekly task {product}-CertRenew (for your Windows user only, no administrator rights, runs only while you are signed in): press Windows key + R, paste this line and press Enter: powershell -NoExit -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OpenJarvisLocal\\server\\scripts\\install-cert-renew-task.ps1\"",
+            "Renewing also needs the free tool lego, version 5 (project go-acme/lego on GitHub), which is not part of {product}. If the last check says it was not found, put lego.exe in the folder %LOCALAPPDATA%\\OpenJarvisLocal\\tools.",
+            "To renew right away, press Windows key + R, paste this line and press Enter: powershell -NoExit -ExecutionPolicy Bypass -File \"%LOCALAPPDATA%\\OpenJarvisLocal\\server\\scripts\\iris-cert.ps1\" renew --force"
           ]
         }
       },
@@ -574,13 +574,13 @@
       ],
       "troubleshooting": [
         {
-          "en": "Token not stored: run scripts\\iris-cert.ps1 store-token. If the token was lost or leaked, make a new one on the DuckDNS site and store it again."
+          "en": "Token not stored: save it under WireGuard + DuckDNS in Other ways to connect. If the token was lost or leaked, make a new one on the DuckDNS site and store it again."
         },
         {
-          "en": "The renewal failed and the old certificate was kept: check the internet connection and the token, then run scripts\\iris-cert.ps1 renew --force."
+          "en": "The renewal failed and the old certificate was kept: check the internet connection and the token, then renew right away (step 4)."
         },
         {
-          "en": "If the certificate already expired, renew it now with --force; the listener picks the new one up by itself."
+          "en": "If the certificate already expired, renew it right away (step 4); the listener picks the new one up by itself."
         }
       ],
       "nav_actions": [

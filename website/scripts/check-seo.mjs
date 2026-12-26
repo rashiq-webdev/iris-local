@@ -1,4 +1,5 @@
 // After `next build`: every page needs its own title and description, its own address, and a place in the sitemap.
+// Also: security.txt must be in the site, with a date that has not passed (a warning, so an old date never blocks an urgent fix).
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 
@@ -29,6 +30,9 @@ for (const file of pages) {
 const listed = (sitemap.match(/<loc>/g) ?? []).length;
 if (listed !== pages.length) problems.push(`the sitemap lists ${listed} pages, the site has ${pages.length}`);
 if (!pages.length) problems.push("no pages were built");
+const contact = readFileSync(join(out, ".well-known", "security.txt"), "utf8");
+const days = (Date.parse(one(contact, /^Expires: (\S+)/m)) - Date.now()) / 86_400_000;
+if (!(days > 30 && days < 365)) console.warn(`WARNING: renew Expires in public/.well-known/security.txt (${Math.floor(days)} days left; keep it under a year)`);
 if (problems.length) {
   console.error("SEO check failed:\n" + problems.join("\n"));
   process.exit(1);

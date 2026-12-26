@@ -263,7 +263,7 @@ class Routes(SignedIn):
         self.assertFalse(rule.allowed_paused({}))
 
     def test_anonymous_and_remote_callers_are_refused(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
         import voice_call_server as server
 
         self.assertEqual(self.desk.get(self.BASE).status_code, 401)

@@ -2,7 +2,7 @@
 Content-Security-Policy allows scripts only from this server."""
 import re
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from tests.test_core import IsolatedState
 

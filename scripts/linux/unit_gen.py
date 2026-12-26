@@ -32,6 +32,7 @@ OLLAMA_SETTINGS = {  # mirrors ollama_runtime.SETTINGS (a test keeps them equal)
     "OLLAMA_KEEP_ALIVE": "5m",
     "OLLAMA_FLASH_ATTENTION": "1",
     "OLLAMA_KV_CACHE_TYPE": "q8_0",
+    "LLAMA_ARG_CACHE_RAM": "512",
 }
 
 

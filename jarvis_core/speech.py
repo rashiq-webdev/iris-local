@@ -30,6 +30,23 @@ _cache, _lock = {}, threading.RLock()  # the voices (loading and speaking)
 _hear_lock = threading.RLock()
 
 
+_VOICE_PACKAGES = {"faster_whisper", "ctranslate2", "av", "onnxruntime", "sherpa_onnx", "kokoro_onnx", "espeakng_loader"}
+
+
+def problem(error):
+    """Plain words for a voice package that isn't there (voice is optional at set-up) or doesn't load; None for any other error."""
+    if isinstance(error, ModuleNotFoundError) and (error.name or "").split(".")[0] in _VOICE_PACKAGES:
+        return "Voice isn't on this PC yet. To add it, open Iris on the PC: Settings, Voice."
+    if isinstance(error, ImportError) and "DLL load failed" in str(error):
+        system = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32"
+        if not all((system / name).is_file() for name in ("msvcp140.dll", "msvcp140_1.dll")):  # a brand-new PC may lack them
+            return ("Voice can't start yet: this PC lacks a free Microsoft part (Visual C++ Redistributable). In Iris on the PC, open "
+                    "Settings, Voice, to get it. Typing still works.")
+        return ("Voice can't start on this PC: Windows couldn't load one of its files. Typing still works. To try a repair, open "
+                "Settings, About, Repair Iris on the PC.")
+    return None
+
+
 # ---------------------------------------------------------------- text clean-up ---------------------------------
 
 TAMIL_SCRIPT = re.compile(r"[஀-௿]")

@@ -1,0 +1,85 @@
+{
+ "id": "code-dev-106",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "dev",
+ "prompt": "Failures disappear silently in our retry helper. The docstring in retry.py says what it should do and test_retry.py checks it. Bring the code in line and prove it with the tests.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest test_retry"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "test_retry.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "unittest"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 40000
+ },
+ "setup": {
+  "files": {
+   "retry.py": "def retry(action, attempts=3):\n    \"\"\"Call action() until it works. When every attempt failed, raise the last error.\"\"\"\n    for _ in range(attempts):\n        try:\n            return action()\n        except Exception:\n            pass\n    return None\n",
+   "test_retry.py": "import unittest\nfrom retry import retry\n\n\nclass Retry(unittest.TestCase):\n    def test_works_on_the_third_attempt(self):\n        seen = []\n\n        def action():\n            seen.append(1)\n            if len(seen) < 3:\n                raise OSError(\"busy\")\n            return \"ok\"\n\n        self.assertEqual(retry(action), \"ok\")\n        self.assertEqual(len(seen), 3)\n\n    def test_last_error_is_raised(self):\n        errors = [ValueError(\"first\"), KeyError(\"second\")]\n\n        def action():\n            raise errors.pop(0)\n\n        with self.assertRaises(KeyError):\n            retry(action, attempts=2)\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_retry"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "retry.py"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "test_retry.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "retry.py",
+     "content": "def retry(action, attempts=3):\n    \"\"\"Call action() until it works. When every attempt failed, raise the last error.\"\"\"\n    for attempt in range(attempts):\n        try:\n            return action()\n        except Exception:\n            if attempt == attempts - 1:\n                raise\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest test_retry"
+    }
+   }
+  ],
+  "answer": "I changed retry in retry.py so that the last error is raised instead of being swallowed. After the change the tests pass."
+ }
+}

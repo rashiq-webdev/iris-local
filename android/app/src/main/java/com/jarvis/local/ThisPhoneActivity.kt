@@ -174,16 +174,16 @@ private sealed interface UpdateCheckState {
 }
 
 private fun fetchAndroidUpdate(): AndroidUpdates.Result {
-    val connection = AndroidUpdates.openLatest("Jarvis-Android")
+    val connection = AndroidUpdates.openLatest("Jarvis-Android", BuildConfig.VERSION_NAME)
     try {
         val status = connection.responseCode
-        val release = if (status == HttpURLConnection.HTTP_OK) {
+        val releases = if (status == HttpURLConnection.HTTP_OK) {
             val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            org.json.JSONObject(body).toUpdateMetadata()
+            updateReleases(body)
         } else {
             null
         }
-        return AndroidUpdates.evaluate(BuildConfig.VERSION_NAME, status, release)
+        return AndroidUpdates.evaluate(BuildConfig.VERSION_NAME, status, releases)
     } finally {
         connection.disconnect()
     }
@@ -211,8 +211,7 @@ private fun UpdateCheckRow(
                     is AndroidUpdates.Result.Available -> Column {
                         Text("${Branding.ASSISTANT} ${result.version} is available")
                         val apk = result.apk
-                        if (apk == null) Text("No APK with verified release metadata is listed")
-                        else Text("${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}")
+                        Text("${apk.sizeBytes} bytes\nSHA-256: ${apk.sha256}")
                         TextButton(onClick = { onOpenRelease(result.releaseUrl) }) {
                             Text("Open release page")
                         }

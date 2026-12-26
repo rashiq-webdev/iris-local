@@ -25,18 +25,25 @@ async def app_register(request):
         return JSONResponse({"error": "Pair over Tailscale or the home network."}, status_code=403)
     if not web.authorized(request) or request.headers.get("x-jarvis-device"):
         return web.denied()
-    from jarvis_core import app_devices
+    from jarvis_core import app_devices, permissions
 
+    who = web.caller(request)
+    if who.device:  # a window a paired device opened: it already has its own key and must not mint another
+        state.audit("app_device", "refused", {"why": "a paired device asked for another key", "device": who.device})
+        return JSONResponse({"error": "This device is already paired."}, status_code=403)
+    # A PIN session from another device passes on what it may do itself, and nothing more.
+    by_pin = permissions.remote_web(who)
+    grants = list(permissions.remote_web_grants()) if by_pin else None
     data = await web.json_body(request)
     try:
         name = str(data.get("name", "Android"))[:60]
         if data.get("public_key"):  # Connect C2: the app sends the public half of its Keystore key; pin it now
             from jarvis_core import connect_identity
 
-            token, _ = app_devices.register(name, kind="phone",
+            token, _ = app_devices.register(name, kind="phone", grants=grants, by_pin=by_pin,
                                             public_key=connect_identity.normalize(str(data["public_key"])[:400]))
         else:
-            token = app_devices.register(name)
+            token = app_devices.register(name, grants=grants, by_pin=by_pin)
     except ValueError as error:
         return JSONResponse({"error": str(error)}, status_code=409)
     srv.record_step("done", "Android app connected")
@@ -189,6 +196,7 @@ def _pair_refusal(request):
     login = request.headers.get("tailscale-user-login", "")
     if (allowed and web.transport(request) != "lan" and not web.helper_local(request)  # also a forwarded request with no login
             and login.casefold() != allowed.casefold()):
+        state.audit_capped("connect_pairing", "refused", {"why": "another Tailscale login"})
         return JSONResponse({"reason": "account", "error": "This phone is signed in to Tailscale with a different account than your PC. In "
                              "the Tailscale app, sign in with the account your PC uses, then pair again."}, status_code=403)
     return None
@@ -344,12 +352,10 @@ async def app_events(request):
     notifications, commands such as dismissing one (the "notifications" grant, Connect C6)."""
     if not web.authorized(request):
         return web.denied()
-    from jarvis_core import app_devices, connect_notifications
-
-    from jarvis_core import connect_clipboard, device_commands
+    from jarvis_core import app_devices, connect_clipboard, device_commands, permissions
 
     who = web.caller(request)
-    alerts = not who.device or app_devices.allowed(who.device, "assistant")
+    alerts = permissions.granted(who, "assistant")
     commands = bool(who.device) and any(app_devices.allowed(who.device, grant)
                                         for grant in device_commands.grants())  # each kind re-checked in take()
     clips = bool(who.device) and app_devices.allowed(who.device, "clipboard")

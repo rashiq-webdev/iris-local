@@ -77,7 +77,7 @@ export function DeepBrainToggle({ selected, onChange, getStatus, onOpenModels }:
       {unavailable && <span id={hintId}>{stranded ? `Deep was turned off: the deep brain isn't running, so ${BRAND.assistant} uses your normal model.` : startHint}</span>}
       {unavailable && onOpenModels && (
         <button type="button" onClick={onOpenModels}>
-          Open Models
+          Open Brains
         </button>
       )}
     </>

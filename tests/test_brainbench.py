@@ -24,6 +24,42 @@ class FakeMonitor:
         return self.ollama_ram
 
 
+class MemoryGrowthTests(unittest.TestCase):
+    """The three local runs of 2026-12-21 ran out of memory and their records could not say which program took it."""
+
+    def test_the_program_that_grew_is_named_at_the_lowest_free_memory(self):
+        monitor = FakeMonitor(free_ram=9000)
+        monitor.programs, monitor.reads = {"chrome.exe": {"ram": 900.0, "reserved": 1000.0, "n": 9}}, 0
+
+        def programs_mb():
+            monitor.reads += 1
+            return {name: dict(entry) for name, entry in monitor.programs.items()}
+
+        monitor.programs_mb = programs_mb
+        watch = bb.Watch(monitor, on_abort=lambda: None)
+        watch.sample()
+        watch.sample()  # nothing changed: the process list is not read again
+        self.assertEqual(monitor.reads, 1)
+        monitor.programs["vmmemwsl"] = {"ram": 7000.0, "reserved": 7100.0, "n": 1}
+        monitor.free_ram = 1100
+        watch.sample()
+        monitor.free_ram, monitor.programs = 9000, {}
+        watch.sample()
+        self.assertEqual(watch.memory_growth()[0], {"program": "vmmemwsl", "n": 1, "ram_mb": 7000, "grew_mb": 7000,
+                                                    "reserved_mb": 7100, "reserved_grew_mb": 7100})
+        self.assertTrue(watch.abort.is_set())
+
+    def test_a_monitor_without_a_process_list_still_works(self):
+        watch = bb.Watch(FakeMonitor(), on_abort=lambda: None)
+        watch.sample()
+        self.assertEqual(watch.memory_growth(), [])
+
+    def test_the_real_list_has_this_process_and_no_paths(self):
+        programs = bb.SystemMonitor().programs_mb()
+        self.assertTrue(any(name.startswith("python") and entry["ram"] > 5 for name, entry in programs.items()), programs)
+        self.assertFalse([name for name in programs if "\\" in name or "/users/" in name])
+
+
 class FakeEngine:
     def __init__(self, rows, monitor=None, answers=None, fail_load=(), on_chat=None):
         self.rows, self.monitor, self.answers = rows, monitor, answers or {}

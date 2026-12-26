@@ -381,7 +381,7 @@ async def chat(request):
         # "stop" after "yes" reaches the approved request, which runs on in its own turn.
         _turns[owner[1]] = turn
     if voice.approval_waiting():
-        spoken = await _spoken_answer(request, key)
+        spoken = await _spoken_answer(request, key, who)
         if spoken is not None:
             return spoken
         # Another caller's approval, or not asked on a call: the agent says so (423), the request keeps waiting.
@@ -421,7 +421,7 @@ def _say(*texts):
 ANSWER_WAIT = 60.0  # seconds to wait for the approved action's reply
 
 
-async def _spoken_answer(request, key):
+async def _spoken_answer(request, key, who):
     """The caller answered the question Jarvis asked on this call ("I need your OK to ... Shall I go ahead?").
     Only the call that asked may answer, and only with a clear yes or no (jarvis_core/voice_answer.py: the whole
     utterance must be an answer, so "yes, but first ..." doesn't approve). Any voice is taken, as with Jarvis
@@ -442,6 +442,10 @@ async def _spoken_answer(request, key):
         answer = voice_answer.classify(text if isinstance(text, str) else "")
         if answer is None:
             return _say("Please say yes or no. You can also tap Allow or Deny.")
+        if answer == "yes":  # the same rule as the Allow button: a refused yes leaves the question waiting
+            refused = permissions.authorize("approval.answer", {"allow": True}, who, quiet=True)
+            if refused:
+                return _say(refused[0])
         before = voice.srv.LIVE["last_reply"]
         pending["answer"] = answer == "yes"
         pending["event"].set()

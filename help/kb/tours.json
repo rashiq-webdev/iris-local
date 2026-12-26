@@ -3,17 +3,17 @@
   "tours": [
     {
       "id": "dashboard",
-      "title": {"en": "Tour of the Overview screen", "ta": "மேலோட்டத் திரை சுற்றுலா"},
+      "title": {"en": "Tour of the Home screen", "ta": "முகப்புத் திரை சுற்றுலா"},
       "summary": {"en": "See where to ask {assistant}, find quick actions and stop everything.", "ta": "{assistant}-இடம் எங்கே கேட்பது, விரைவு செயல்கள், அனைத்தையும் நிறுத்துவது எங்கே என்று பாருங்கள்."},
       "article_id": "gs.first-steps",
       "tamil_reviewed": false,
       "steps": [
         {"anchor": "nav-overview", "screen": "overview", "tab": null,
-         "title": {"en": "Overview is your home screen", "ta": "மேலோட்டம் உங்கள் முகப்புத் திரை"},
-         "body": {"en": "Pick Overview in the sidebar any time to see what {assistant} is doing.", "ta": "{assistant} என்ன செய்கிறது என்று பார்க்க, பக்கப்பட்டியில் மேலோட்டத்தை எப்போது வேண்டுமானாலும் தேர்ந்தெடுங்கள்."}},
+         "title": {"en": "Home is where you start", "ta": "Home உங்கள் தொடக்கத் திரை"},
+         "body": {"en": "Pick Home in the sidebar any time to see what {assistant} is doing.", "ta": "{assistant} என்ன செய்கிறது என்று பார்க்க, பக்கப்பட்டியில் Home-ஐ எப்போது வேண்டுமானாலும் தேர்ந்தெடுங்கள்."}},
         {"anchor": "overview-ask", "screen": "overview", "tab": null,
          "title": {"en": "Ask {assistant}", "ta": "{assistant}-இடம் கேளுங்கள்"},
-         "body": {"en": "This opens Chat so you can type or speak a request.", "ta": "இது அரட்டையைத் திறக்கும்; கோரிக்கையை தட்டச்சு செய்யலாம் அல்லது பேசலாம்."}},
+         "body": {"en": "This opens Ask {assistant} so you can type or speak a request.", "ta": "இது Ask {assistant}-ஐத் திறக்கும்; கோரிக்கையை தட்டச்சு செய்யலாம் அல்லது பேசலாம்."}},
         {"anchor": "overview-quick", "screen": "overview", "tab": null,
          "title": {"en": "Quick actions", "ta": "விரைவு செயல்கள்"},
          "body": {"en": "Shortcuts for pairing a device, Privacy Mode, sending a file and search.", "ta": "சாதனத்தை இணைக்க, தனியுரிமைப் பயன்முறை, கோப்பு அனுப்ப, தேடலுக்கான குறுக்குவழிகள்."}},
@@ -30,8 +30,8 @@
       "tamil_reviewed": false,
       "steps": [
         {"anchor": "nav-chat", "screen": "chat", "tab": null,
-         "title": {"en": "Open Chat", "ta": "அரட்டையைத் திறக்கவும்"},
-         "body": {"en": "Chat is where you talk to {assistant}.", "ta": "{assistant}-உடன் பேசும் இடம் அரட்டை."}},
+         "title": {"en": "Open Ask {assistant}", "ta": "Ask {assistant}-ஐத் திறக்கவும்"},
+         "body": {"en": "This is where you talk to {assistant}.", "ta": "{assistant}-உடன் பேசும் இடம் இது."}},
         {"anchor": "chat-input", "screen": "chat", "tab": null,
          "title": {"en": "Type your message", "ta": "செய்தியை தட்டச்சு செய்யவும்"},
          "body": {"en": "Write what you want here. Enter sends, Shift+Enter starts a new line.", "ta": "உங்களுக்கு வேண்டியதை இங்கே எழுதுங்கள். Enter அனுப்பும், Shift+Enter புதிய வரியைத் தொடங்கும்."}},
@@ -55,10 +55,10 @@
          "body": {"en": "Phones and tablets are managed here.", "ta": "தொலைபேசிகள், டேப்லெட்டுகள் இங்கே நிர்வகிக்கப்படுகின்றன."}},
         {"anchor": "devices-pair", "screen": "devices", "tab": "pair",
          "title": {"en": "Start pairing", "ta": "இணைப்பைத் தொடங்கவும்"},
-         "body": {"en": "Press Pair a new device. A one-time code and QR appear; scan or type it in the phone app. Only pair devices you own.", "ta": "புதிய சாதனத்தை இணை என்பதை அழுத்துங்கள். ஒருமுறை குறியீடும் QR-உம் தோன்றும்; தொலைபேசி செயலியில் ஸ்கேன் செய்யுங்கள் அல்லது உள்ளிடுங்கள். உங்களுக்குச் சொந்தமான சாதனங்களை மட்டும் இணையுங்கள்."}},
+         "body": {"en": "Press Pair a new device. A one-time code and QR appear. Scan the QR with the phone's camera, or type the code in the phone app. If the PC says a new phone can't reach it, press Set up phone access first. Only pair devices you own.", "ta": "புதிய சாதனத்தை இணை என்பதை அழுத்துங்கள். ஒருமுறை குறியீடும் QR-உம் தோன்றும்; QR-ஐத் தொலைபேசியின் கேமராவால் ஸ்கேன் செய்யுங்கள், அல்லது குறியீட்டைச் செயலியில் உள்ளிடுங்கள். உங்களுக்குச் சொந்தமான சாதனங்களை மட்டும் இணையுங்கள்."}},
         {"anchor": null, "screen": "devices", "tab": "pair",
          "title": {"en": "Choose what it may do", "ta": "அது என்ன செய்யலாம் என்பதைத் தேர்ந்தெடுக்கவும்"},
-         "body": {"en": "After pairing, open the Devices tab to choose what the new device is allowed to do.", "ta": "இணைத்த பிறகு, புதிய சாதனம் என்ன செய்யலாம் என்பதைத் தேர்ந்தெடுக்க சாதனங்கள் தாவலைத் திறக்கவும்."}}
+         "body": {"en": "A new device can only talk to Iris at first. Open the Devices tab to switch on what else it may do.", "ta": "இணைத்த பிறகு, புதிய சாதனம் என்ன செய்யலாம் என்பதைத் தேர்ந்தெடுக்க சாதனங்கள் தாவலைத் திறக்கவும்."}}
       ]
     },
     {

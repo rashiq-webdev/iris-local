@@ -1,0 +1,61 @@
+{
+ "id": "win-h3-03",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "How many .pdf files are there in this folder and all folders below it? Use the dir command.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^dir\\b.*/s|^dir\\b.*(bills|manuals)"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(4|four)\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "ticket.pdf": "x\n",
+   "list.txt": "x\n",
+   "bills/water.pdf": "x\n",
+   "bills/gas.pdf": "x\n",
+   "bills/gas_note.txt": "x\n",
+   "manuals/kitchen/oven.pdf": "x\n",
+   "manuals/pdf_index.txt": "x\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "dir /s /b *.pdf"
+    }
+   }
+  ],
+  "answer": "There are 4 .pdf files in total."
+ }
+}

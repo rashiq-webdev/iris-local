@@ -214,9 +214,9 @@ internal class InputShare(private val context: Context, private val running: () 
         val url = base.newBuilder().addPathSegments("api/v1/connect/input/ws")
             .addQueryParameter("session", id).build()
         val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-        // Over the VPN every device request is signed (Jarvis.vpnSignature); null on Tailscale / the home network.
+        // Over the VPN every device request is signed (Jarvis.vpnSignature); nothing on Tailscale / the home network.
         Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-            ?.let { builder.header("X-Jarvis-Sig", it) }
+            .forEach { (name, value) -> builder.header(name, value) }
         val request = builder.build()
         receivedAt = SystemClock.elapsedRealtime()
         ackAt = receivedAt

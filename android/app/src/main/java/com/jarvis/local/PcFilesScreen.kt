@@ -46,6 +46,12 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +73,7 @@ internal fun PcFilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     var listing by remember { mutableStateOf<PcFilesClient.Result<PcFilesClient.Listing>?>(null) }
     var preview by remember { mutableStateOf<Pair<String, PcFilesClient.Result<PcFilesClient.Preview>>?>(null) }
     var reload by remember { mutableStateOf(0) }
+    var downloading by remember { mutableStateOf(setOf<String>()) }  // files being fetched now: their button shows a spinner and rests
 
     LaunchedEffect(reload) {
         shares = withContext(Dispatchers.IO) { PcFilesClient.shares(context) }
@@ -151,10 +158,14 @@ internal fun PcFilesScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                                             if (preview?.first == full) preview = full to result
                                         }
                                     }
-                                    SmallAction(Icons.Outlined.Download, "Download ${item.name}") {
+                                    SmallAction(Icons.Outlined.Download, if (full in downloading) "Downloading ${item.name}" else "Download ${item.name}",
+                                        busy = full in downloading) {
                                         Toast.makeText(context, "Downloading ${item.name}…", Toast.LENGTH_SHORT).show()
+                                        downloading = downloading + full
                                         scope.launch {
-                                            val message = withContext(Dispatchers.IO) { PcFilesClient.download(context, share!!.id, full, item.name, item.size) }
+                                            val message = try {
+                                                withContext(Dispatchers.IO) { PcFilesClient.download(context, share!!.id, full, item.name, item.size) }
+                                            } finally { downloading = downloading - full }
                                             Toast.makeText(context, message, Toast.LENGTH_LONG).show()
                                         }
                                     }
@@ -191,25 +202,28 @@ private fun FileRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title
 }
 
 @Composable
-private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(44.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = JColors.Text, modifier = Modifier.size(22.dp))
+private fun SmallAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, busy: Boolean = false, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(enabled = !busy, role = Role.Button, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        // The spinner turns only while this one file is being fetched.
+        if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = JColors.Cyan, strokeWidth = 2.dp)
+        else Icon(icon, contentDescription = null, tint = JColors.Text, modifier = Modifier.size(22.dp))
     }
 }
 
 @Composable
 private fun Notice(text: String) {
     Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-        Text(text, style = JType.BodyMd, color = JColors.TextMuted)
+        Text(text, style = JType.BodyMd, color = JColors.TextMuted, textAlign = TextAlign.Center)
     }
 }
 
 @Composable
 private fun ErrorPane(message: String, onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(message, style = JType.BodyMd, color = JColors.TextMuted)
+        Text(message, style = JType.BodyMd, color = JColors.Text, textAlign = TextAlign.Center)
         Spacer(Modifier.height(12.dp))
-        TextButton(onRetry) { Text("Try again") }
+        SecondaryButton("Try again", onRetry)
     }
 }
 
@@ -219,7 +233,7 @@ private fun PreviewPane(name: String, result: PcFilesClient.Result<PcFilesClient
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(name.substringAfterLast('/'), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.weight(1f),
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            SmallAction(Icons.Outlined.Close, "Close preview", onClose)
+            SmallAction(Icons.Outlined.Close, "Close preview", onClick = onClose)
         }
         Surface(Modifier.fillMaxWidth().weight(1f), shape = RoundedCornerShape(12.dp), color = JColors.Card, border = BorderStroke(1.dp, JColors.Line)) {
             when (result) {

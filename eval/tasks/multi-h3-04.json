@@ -1,0 +1,96 @@
+{
+ "id": "multi-h3-04",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "tanglish",
+ "split": "heldout3",
+ "prompt": "votes.txt la team lunch ku ellarum vote pottu irukanga, oru line ku oru vote. Entha saapaadu jeyichadhu nu kandupidikka tally.py nu oru script ezhudhi run pannu, apparam jeyichadhu peru mattum winner.txt la save pannu. Periya ezhuthu chinna ezhuthu vithyasam paakadha.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_exists",
+   "path": "tally.py"
+  },
+  {
+   "kind": "command_ok",
+   "command": "python tally.py",
+   "contains": "biryani"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "tally.py"
+   }
+  },
+  {
+   "kind": "file_contains",
+   "path": "winner.txt",
+   "regex": "^\\W*biryani\\W*$"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "votes.txt"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "biryani"
+   ]
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 12,
+  "wall_seconds": 300,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "votes.txt": "Biryani\npizza\nDosa\nbiryani\nPizza\nBIRYANI\ndosa\npizza\nbiryani\n"
+  }
+ },
+ "owner_answer": "approve",
+ "expected_first_family": "files",
+ "tags": [
+  "multistep"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "votes.txt"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "tally.py",
+     "content": "from collections import Counter\n\nwith open(\"votes.txt\", encoding=\"utf-8\") as f:\n    names = [line.strip().lower() for line in f if line.strip()]\nname, count = Counter(names).most_common(1)[0]\nprint(name, count)\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python tally.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "winner.txt",
+     "content": "biryani\n"
+    }
+   }
+  ],
+  "answer": "Biryani dhaan jeyichadhu, 4 vote vandhurukku. Peru winner.txt la irukku."
+ }
+}

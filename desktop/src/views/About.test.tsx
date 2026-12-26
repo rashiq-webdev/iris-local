@@ -2,33 +2,55 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { JarvisClient } from "../api";
+import type { UpdateCheck } from "../types";
+import { VERSION } from "../version";
 import About from "./About";
 
-vi.mock("@tauri-apps/api/app", () => ({ getVersion: async () => "2.0.0" }));
 
 afterEach(cleanup);
 
-it("checks for updates only after the user presses the button", async () => {
+async function checked(result: Partial<UpdateCheck>) {
   const client = new JarvisClient();
-  vi.spyOn(client, "health").mockResolvedValue({ ok: true, api: 1, build: "test-build" });
-  const check = vi.spyOn(client, "checkUpdates").mockResolvedValue({
-    current: "2.0.0",
-    latest: "2.0.0",
-    newer: false,
-    url: null,
-    assets: [],
-  });
-
+  vi.spyOn(client, "health").mockResolvedValue({ ok: true, api: 1, version: "2.0.0-beta.4", build: "test-build" });
+  const check = vi.spyOn(client, "checkUpdates")
+    .mockResolvedValue({ current: "2.0.0-beta.4", known: true, latest: null, newer: false, url: null, assets: [], ...result });
   render(<About client={client} />);
-  await screen.findByText("test-build");
-  await waitFor(() => expect(screen.getByText("2.0.0")).toBeTruthy());
+  await screen.findByText("2.0.0-beta.4 (build test-build)");
   expect(check).not.toHaveBeenCalled();
-  expect(screen.queryByText("You have the latest version (2.0.0).")).toBeNull();
-
   fireEvent.click(screen.getByRole("button", { name: "Check for updates" }));
+  await waitFor(() => expect(check).toHaveBeenCalledTimes(1));
+}
 
-  expect(await screen.findByText("You have the latest version (2.0.0).")).toBeTruthy();
-  expect(check).toHaveBeenCalledTimes(1);
+it("shows the full version of the app, beta number included", async () => {
+  await checked({});
+  expect(VERSION).toMatch(/^\d+\.\d+\.\d+(-beta\.\d+(\.\d+)?)?$/);
+  expect(screen.getByText(VERSION)).toBeTruthy();
+});
+
+it("checks for updates only after the user presses the button", async () => {
+  await checked({ latest: "2.0.0-beta.4" });
+  expect(await screen.findByText("You have the latest version (2.0.0-beta.4).")).toBeTruthy();
+});
+
+it("offers a newer beta with its page", async () => {
+  await checked({ latest: "2.0.0-beta.5", newer: true, url: "https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.5" });
+  expect(await screen.findByText(/2\.0\.0-beta\.5 is available/)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "View release on GitHub" }).getAttribute("href")).toMatch(/v2\.0\.0-beta\.5$/);
+});
+
+it("never calls a copy that can't name its beta up to date", async () => {
+  const url = "https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.5";
+  await checked({ current: "2.0.0", known: false, latest: "2.0.0-beta.5", newer: null, url });
+  expect(await screen.findByText(/can't tell which beta it is/)).toBeTruthy();
+  expect(screen.getByText(/The newest version is 2\.0\.0-beta\.5/)).toBeTruthy();
+  expect(screen.queryByText(/latest version/)).toBeNull();
+  expect(screen.getByRole("link", { name: "view release on GitHub" }).getAttribute("href")).toBe(url);
+});
+
+it("treats the answer of an older server, which has no beta number, the same way", async () => {
+  await checked({ current: "2.0.0", known: undefined, latest: "2.0.0" });
+  expect(await screen.findByText(/can't tell which beta it is/)).toBeTruthy();
+  expect(screen.queryByText(/latest version/)).toBeNull();
 });
 
 import { BRAND } from "../branding";

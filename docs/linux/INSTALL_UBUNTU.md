@@ -1,7 +1,7 @@
 # Install the Iris server on Ubuntu
 
-State of 2026-12-15: phase 2 of Linux support, on branch `linux/installer`. Server only: no speech, no GPU libraries,
-no desktop app. Read [LINUX_SUPPORT.md](LINUX_SUPPORT.md) for what works and what is off on Linux.
+State of 2026-12-24. Server only: no speech, no GPU libraries, no desktop app. Beta 1 is the only published tarball; steps marked
+"from Beta 5" need a newer one or this source code. Read [LINUX_SUPPORT.md](LINUX_SUPPORT.md) for what works and what is off on Linux.
 
 ## Requirements
 
@@ -12,12 +12,25 @@ no desktop app. Read [LINUX_SUPPORT.md](LINUX_SUPPORT.md) for what works and wha
   checks its SHA-256 against the `.sha256` file published with the release, and lets uv install a managed Python 3.11
   into the Iris tools folder. Nothing is installed system-wide.
 
-## Install from a checkout
+## Install
 
-    git clone <the Iris repository> && cd <it>
-    scripts/linux/install.sh --dry-run      # prints every action, changes nothing
-    scripts/linux/install.sh                # asks once, then installs
-    scripts/linux/install.sh --yes --with-cloud --install-ollama
+Open a terminal. From the release tarball (in the folder you downloaded it to):
+
+    tar xzf iris-2.0.0-linux.tar.gz
+    cd iris-2.0.0
+
+or from the source code:
+
+    git clone https://github.com/rashiq-webdev/iris-local
+    cd iris-local
+
+Then, in that folder:
+
+    bash scripts/linux/install.sh --dry-run --install-ollama   # prints every action, changes nothing
+    bash scripts/linux/install.sh --install-ollama             # asks once, then installs
+
+Without `--install-ollama` there is no local AI, so Iris cannot answer questions. You can add it later: run the installer again
+with it.
 
 | Flag | Meaning |
 | --- | --- |
@@ -44,17 +57,33 @@ starts it again). Your data is not touched.
 
 The server listens on `127.0.0.1:8765` only, exactly like on Windows. `iris-server.service` runs
 `scripts/linux/iris_server.py`, a small Linux launcher: `voice_call_server.main()` still has Windows-only parts, so the
-launcher runs the same app with the Linux subset of its start-up. Reach it from a phone through Tailscale (see
-`docs/connect/NETWORK_ROUTES.md`).
+launcher runs the same app with the Linux subset of its start-up. Reach it from a phone through
+your own Tailscale (`iris.py pair`, below).
 
-## Check, pair, logs
+## First steps (from Beta 5)
+
+    ~/.local/share/iris-local/app/scripts/linux/iris.py model   # downloads an AI model (3.3 or 6.6 GB, asks first) and uses it
+    ~/.local/share/iris-local/app/scripts/linux/iris.py open    # the address and PIN to use Iris in this PC's browser
+    ~/.local/share/iris-local/app/scripts/linux/iris.py pair    # shows a pairing code and QR code for your phone
+
+`pair` works over your own Tailscale. It checks each step and prints the one command that is missing (`sudo tailscale up`,
+`sudo tailscale serve ...`); it never runs `sudo` itself. Before anything is published, only your own Tailscale login is let in.
+Tested with unit tests against the server's real routes; not yet with a real phone and a Linux PC.
+
+With the Beta 1 tarball these commands do not exist. Get its model by hand:
+
+    OLLAMA_HOST=127.0.0.1:11436 ~/.local/share/iris-local/tools/ollama/bin/ollama pull qwen3.5:9b
+
+Beta 1 uses `qwen3.5:9b` (6.6 GB) unless Iris Desktop chose another model. It has no way to show a pairing code on Linux.
+
+## Check and logs
 
     systemctl --user status iris-server
     curl http://127.0.0.1:8765/api/v1/health            # {"ok": true, "api": 1}
     journalctl --user -u iris-server -f
-    <data>/venv/bin/python <data>/app/voice_call_server.py --show-pin     # the pairing PIN
+    <data>/venv/bin/python <data>/app/voice_call_server.py --show-pin     # the PIN for this PC's browser
 
-Pairing a phone follows `docs/onboarding/ANDROID_FLOW.md`. To start the server at boot instead of at your first
+To start the server at boot instead of at your first
 login, run `loginctl enable-linger "$USER"` yourself (the installer only prints this).
 
 Without systemd (WSL without systemd, containers) use `--no-systemd` and start the server by hand with

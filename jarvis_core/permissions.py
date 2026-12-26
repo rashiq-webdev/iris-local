@@ -20,6 +20,9 @@ Rules for a direct action (all enforced here, audited with the caller):
 - confirm: the screen must have shown the user what will happen and sent `confirmed: true`;
 - this PC only: some settings change only from the PC itself (Jarvis Desktop or the HUD at the PC), never over
   Tailscale or from a paired phone (device scope);
+- remote web sessions: a browser signed in with the call PIN from another device has no device, so it has one shared grant
+  set of its own (setting remote_web_grants, "assistant" unless the owner adds more at this PC), and none at all while
+  the owner has turned PIN sign-in from other devices off (remote_pin_sign_in);
 - device grants (Jarvis Connect C1): a request from a paired device needs that device's grant for the capability the
   action uses (app_devices.CAPABILITIES). Stopping Jarvis or taking access away never needs a grant.
 """
@@ -38,12 +41,13 @@ class Rule:
     in_safe_mode: bool = True
     this_pc_only: bool | Callable[[dict], bool] = False
     capability: str | Callable[[dict], str | None] | None = None  # the device grant this action uses
+    not_by_pin: Callable[[dict], bool] | None = None  # never by someone who only knows the PIN (see only_pin)
 
     def reads_data(self):
         """Whether the rule looks at the request (a function of it, or a confirmation, which is read from it)."""
         return any(callable(value) or (name == "confirm" and value) for name, value in
                    (("confirm", self.confirm), ("while_paused", self.while_paused), ("this_pc_only", self.this_pc_only),
-                    ("capability", self.capability)))
+                    ("capability", self.capability), ("not_by_pin", self.not_by_pin)))
 
     def needs_capability(self, data):
         return self.capability(data) if callable(self.capability) else self.capability
@@ -64,6 +68,16 @@ class Caller:
     device: str = ""              # the paired device id, when there is one
     this_pc: bool = False         # the request comes from this PC itself (not Tailscale, not another machine)
     unpaired: bool = False        # sent a device key that names no paired device: every action is refused
+
+
+def _says_yes(data):
+    """A PIN can be watched or guessed; a yes to a risky action needs this PC or a paired device. Saying no is always fine."""
+    return data.get("allow") is not False
+
+
+def _says_yes_to_an_agent(data):
+    """The same for a Claude Code or Codex prompt. Only a plain no is a no: picking an answer also tells it to go on."""
+    return "answers" in data or data.get("decision") not in ("deny", "no", "reject", "keep")
 
 
 def _control_capability(data):
@@ -91,18 +105,18 @@ ACTIONS = {
     "claude.send": Rule(confirm=True, in_safe_mode=False, capability="agents"),
     "codex.send": Rule(confirm=True, in_safe_mode=False, capability="agents"),
     "agent.answer": Rule(while_paused=lambda data: data.get("decision") in ("deny", "no", "reject"),
-                         capability="agents"),
+                         capability="agents", not_by_pin=_says_yes_to_an_agent),
     "screen.input": Rule(in_safe_mode=False, capability="screen.input"),
     "pc.unlock": Rule(confirm=True, capability="pc.power"),
     "pc.switch": Rule(confirm=True, capability="pc.power"),
     "dev.stop": Rule(confirm=True, while_paused=True),
     # Jarvis's own requests and approvals
-    "approval.answer": Rule(while_paused=True, capability="assistant"),
+    "approval.answer": Rule(while_paused=True, capability="assistant", not_by_pin=_says_yes),
     "request.stop": Rule(while_paused=True),
     "control": Rule(confirm=lambda data: data.get("action") == "scope_set" and data.get("scope") == "all",
                     while_paused=_control_paused, capability=_control_capability),
     "task.cancel": Rule(while_paused=True),
-    "task.answer": Rule(while_paused=lambda data: data.get("allow") is False, capability="assistant"),
+    "task.answer": Rule(while_paused=lambda data: data.get("allow") is False, capability="assistant", not_by_pin=_says_yes),
     # The AI workspace (jarvis_server/agent_api.py). Stop and approval reuse task.cancel / task.answer, choosing a brain
     # reuses models.brains. Pausing only stops work, so it works during an emergency stop; resume and retry do not.
     "agent.pause": Rule(while_paused=True, capability="assistant"),
@@ -259,6 +273,7 @@ ACTIONS = {
     # Install Tailscale and publish Iris to the owner's own tailnet: this PC only, confirmed. Stopping it always works.
     "connect.remote.setup": Rule(this_pc_only=True, confirm=lambda data: data.get("stop") is not True,
                                  while_paused=lambda data: data.get("stop") is True),
+    "connect.pin": Rule(this_pc_only=True, while_paused=lambda data: data.get("adds") is False),  # PIN sign-in from other devices
     "connect.pair.cancel": Rule(this_pc_only=True, while_paused=True),
     "device.identity": Rule(while_paused=True),  # only an offer: the owner accepts it at the PC
     # The local-network listener: only at the PC; while paused it can only be turned off
@@ -301,7 +316,7 @@ ACTIONS = {
 # (a request to the assistant: the broker checks each tool call), "sign-in" (it is the sign-in or the helper's own
 # signed channel) or "read" (looks something up, changes nothing).
 ROUTES = {
-    "/api/v1/session": "sign-in", "/login": "sign-in", "/app/register": "sign-in",
+    "/api/v1/session": "sign-in", "/local-login": "sign-in", "/login": "sign-in", "/app/register": "sign-in",
     "/helper/poll": "sign-in", "/helper/result": "sign-in",
     "/push/subscribe": "sign-in", "/push/unsubscribe": "sign-in", "/push/settings": "sign-in", "/push/test": "sign-in",
     "/api/v1/chat": "assistant", "/api/v1/voice": "assistant", "/text": "assistant", "/turn": "assistant",
@@ -372,6 +387,7 @@ ROUTES = {
     "/api/v1/watches/{watch_id}/delete": "watches.delete",
     "/wake/samples": "phone.wake_samples", "/app/google-key": "phone.google_key",
     "/app/status": "device.status", "/api/v1/connect/devices/{device_id}": "connect.device",
+    "/api/v1/connect/pin": "connect.pin",
     "/api/v1/connect/remote/setup": "connect.remote.setup",
     "/api/v1/connect/pair/start": "connect.pair", "/api/v1/connect/pair/cancel": "connect.pair.cancel",
     "/connect/pair": "sign-in",  # redeeming a pairing code: single use, attempt-capped, rate-limited
@@ -394,6 +410,58 @@ ROUTES = {
     "/api/v1/guide/state": "guide.state", "/api/v1/guide/clear": "guide.clear",
 }
 
+# What the owner may let a remote PIN session do: the things the call page has screens for. Everything else (files, clipboard,
+# microphone, lock screen...) needs a paired device and is never given to a browser.
+REMOTE_WEB_CHOICES = ("assistant", "screen.view", "screen.input", "agents", "pc.power")
+# Actions without a capability of their own. A remote PIN session needs "assistant" for them ("agents" to stop a process),
+# except the ones that only stop Iris or take access away.
+_REMOTE_WEB_FREE = ("request.stop", "task.cancel", "devices.revoke", "connect.input.stop", "control")
+_REMOTE_WEB_NEEDS = {"dev.stop": "agents"}
+
+
+def remote_web(caller):
+    """A browser signed in with the PIN from another device: not this PC, and no paired device behind it."""
+    return not caller.this_pc and not caller.device
+
+
+PIN_CANT_APPROVE = ("Signed in with only the PIN, you can say no but not yes. Approve it on the PC or on a paired phone. "
+                    f"If this is your phone, turn on Trusted for it in {ASSISTANT_NAME} Desktop > My devices.")
+
+
+def only_pin(caller):
+    """Nothing but the PIN stands behind this caller: a browser signed in with it from another device, or a phone that got its
+    key that way and that the owner has not marked Trusted at the PC. (Otherwise the browser would register as a phone first.)"""
+    from . import app_devices
+
+    return remote_web(caller) or bool(caller.device and app_devices.by_pin(caller.device))
+
+
+def remote_web_grants():
+    """What a remote PIN session may do right now. Anything unexpected in the setting gives nothing."""
+    settings = state.load_settings()
+    stored = settings.get("remote_web_grants")
+    if settings.get("remote_pin_sign_in") is not True or not isinstance(stored, (list, tuple)):
+        return ()
+    return tuple(name for name in REMOTE_WEB_CHOICES if name in stored)
+
+
+def granted(caller, capability):
+    """Whether this caller has this capability: the one answer for actions, read routes and running streams."""
+    if caller.unpaired:
+        return False
+    if caller.device:
+        return _granted(caller.device, capability)
+    return caller.this_pc or capability in remote_web_grants()
+
+
+def not_granted(caller, capability):
+    """The sentence for a refusal: whose permission is missing and where the owner changes it."""
+    if remote_web(caller):
+        return (f"A browser signed in with the PIN isn't allowed to: {_label(capability)}. Change it on the PC in "
+                f"{ASSISTANT_NAME} Desktop > My devices > Pair, or pair this device.")
+    return f"This device isn't allowed to: {_label(capability)}. Change it in {ASSISTANT_NAME} Desktop > Devices."
+
+
 CODE_ACTIONS_LABEL = f"Safe mode is on: {ASSISTANT_NAME} doesn't control the PC or message coding agents. Change the mode at the PC."
 
 
@@ -406,12 +474,16 @@ def authorize(action, data=None, caller=None, *, quiet=False):
     caller = caller or Caller()
     reason = None
     capability = rule.needs_capability(data)
+    if not capability and remote_web(caller) and action not in _REMOTE_WEB_FREE:
+        capability = _REMOTE_WEB_NEEDS.get(action, "assistant")
     if caller.unpaired:  # a device key that resolves to no paired device (removed, never paired): never an empty device id
         reason = (f"This device isn't paired with {ASSISTANT_NAME} any more.", 403)
     elif rule.needs_this_pc(data) and not caller.this_pc:
         reason = (f"This setting can only be changed on the PC itself ({ASSISTANT_NAME} Desktop or the HUD there).", 403)
-    elif capability and caller.device and not _granted(caller.device, capability):
-        reason = (f"This device isn't allowed to: {_label(capability)}. Change it in {ASSISTANT_NAME} Desktop > Devices.", 403)
+    elif capability and not granted(caller, capability):
+        reason = (not_granted(caller, capability), 403)
+    elif rule.not_by_pin and only_pin(caller) and rule.not_by_pin(data):
+        reason = (PIN_CANT_APPROVE, 403)
     elif action in strict_local.EXTERNAL_AI_ACTIONS and strict_local.enabled():
         reason = (strict_local.SENTENCE + " Sending to Claude Code or Codex would leave this PC.", 403)
         strict_local.audit_block("external_ai_action", action)

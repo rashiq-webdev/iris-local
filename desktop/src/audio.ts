@@ -35,6 +35,22 @@ export function resample(input: Float32Array, from: number, to: number = SAMPLE_
   return out;
 }
 
+/** Why the microphone didn't open, in plain words with the next step (the browser's own texts say neither). */
+export function microphoneProblem(error: unknown): Error {
+  const name = error && typeof error === "object" && "name" in error ? String(error.name) : "";
+  if (/^(NotFound|DevicesNotFound|Overconstrained)Error$/.test(name)) {
+    return new Error("No microphone was found. Plug one in or connect a headset, then try again.");
+  }
+  if (/^(NotAllowed|Security|PermissionDenied)Error$/.test(name)) {
+    return new Error("Windows is blocking the microphone. Open Windows Settings, Privacy & security, Microphone, and turn on "
+      + "“Microphone access” and “Let desktop apps access your microphone”. Then try again.");
+  }
+  if (/^(NotReadable|TrackStart|Abort)Error$/.test(name)) {
+    return new Error("Another program may be using the microphone. Close other calls and recorders, then try again.");
+  }
+  return error instanceof Error ? error : new Error(String(error));
+}
+
 /** The microphone, or a clear error within 8 s (a prompt nobody answers, or this account isn't on screen). */
 export async function openMicrophone(): Promise<MediaStream> {
   const request = navigator.mediaDevices.getUserMedia({
@@ -43,7 +59,7 @@ export async function openMicrophone(): Promise<MediaStream> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
     timer = setTimeout(
-      () => reject(new Error("the microphone didn't respond; is this Windows account the one on screen?")),
+      () => reject(new Error("The microphone didn't answer. Unplug it and plug it in again, or choose another one in Windows Settings, System, Sound.")),
       8000,
     );
   });
@@ -52,7 +68,7 @@ export async function openMicrophone(): Promise<MediaStream> {
     return stream;
   } catch (error) {
     request.then((late) => late.getTracks().forEach((track) => track.stop()), () => undefined);  // answered too late
-    throw error;
+    throw microphoneProblem(error);
   } finally {
     clearTimeout(timer);
   }

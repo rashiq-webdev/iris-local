@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8"><title>stage</title>
+<style>
+@font-face{font-family:"Space Grotesk";src:url(/site/fonts/SpaceGrotesk-Variable.woff2);font-weight:300 700}
+@font-face{font-family:Inter;src:url(/site/fonts/Inter-Regular.woff2);font-weight:400}
+@font-face{font-family:Inter;src:url(/site/fonts/Inter-SemiBold.woff2);font-weight:600 700}
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:800px;overflow:hidden;background:#080f1d;color:#edf0ff;font:16px Inter}
+#win{position:absolute;left:40px;top:20px;width:1200px;height:676px;border:1px solid #2a3040;border-radius:12px;overflow:hidden;background:#0e1627}
+#bar{height:30px;display:flex;align-items:center;padding:0 14px;font-size:13px;color:#a4abbe;border-bottom:1px solid #2a3040}
+iframe{border:0;width:1000px;height:538px;transform:scale(1.2);transform-origin:0 0;display:block}
+.scene{position:absolute;inset:30px 0 0 0;display:grid;place-items:center;background:#0b1424}
+[hidden]{display:none!important}
+#cap{position:absolute;left:40px;right:40px;top:712px;height:72px;display:flex;align-items:center;gap:18px}
+#n{flex:none;width:44px;height:44px;border-radius:12px;background:#22d3ee;color:#001f25;display:grid;place-items:center;font:700 22px "Space Grotesk"}
+#t{font:600 26px/1.2 "Space Grotesk";flex:1}
+#tag{flex:none;font-size:15px;color:#a4abbe}
+#ptr,#ring{pointer-events:none}
+#ptr{position:absolute;left:0;top:0;width:26px;height:26px;z-index:9;transition:transform .7s cubic-bezier(.3,.1,.2,1);filter:drop-shadow(0 2px 3px #000a)}
+#ring{position:absolute;width:36px;height:36px;margin:-18px;border-radius:50%;border:3px solid #22d3ee;opacity:0;z-index:8}
+#ring.go{animation:r .45s ease-out}@keyframes r{from{opacity:1;transform:scale(.3)}to{opacity:0;transform:scale(1.5)}}
+/* Drawn, not recorded: Windows's own warning can't be filmed from the app. The caption says so. */
+.ss{width:560px;padding:34px 38px 26px;background:#0067b8;color:#fff;font-family:"Segoe UI",sans-serif}
+.ss h2{font-weight:400;font-size:28px;margin-bottom:16px}.ss p{font-size:16px;line-height:1.45;margin-bottom:12px}
+.ss u{cursor:pointer}.ss .b{display:flex;justify-content:flex-end;gap:10px;margin-top:34px}.ss .b span{border:2px solid #fff;padding:7px 22px}
+</style>
+<div id="win"><div id="bar">Iris</div><iframe id="app"></iframe>
+<div class="scene" id="ss" hidden><div class="ss"><h2>Windows protected your PC</h2>
+<p>Microsoft Defender SmartScreen prevented an unrecognized app from starting. Running this app might put your PC at risk.</p>
+<p id="more"><u>More info</u></p><p id="det" hidden>App: Iris_2.0.0_x64-setup.exe<br>Publisher: Unknown publisher</p>
+<div class="b"><span id="run" hidden>Run anyway</span><span>Don't run</span></div></div></div></div>
+<div id="cap"><div id="n">1</div><div id="t"></div><div id="tag"></div></div>
+<svg id="ptr" viewBox="0 0 24 24"><path d="M4 2l15 11h-7l-4 7z" fill="#fff" stroke="#000" stroke-width="1.3"/></svg><div id="ring"></div>
+<script>
+const $=i=>document.getElementById(i);
+cap=(n,t,tag="")=>{$("n").textContent=n;$("t").textContent=t;$("tag").textContent=tag};
+ptr=(x,y)=>{$("ptr").style.transform=`translate(${x-4}px,${y-2}px)`;window.pos=[x,y]};
+ring=()=>{const r=$("ring");r.style.left=pos[0]+"px";r.style.top=pos[1]+"px";r.classList.remove("go");void r.offsetWidth;r.classList.add("go")};
+ptr(1100,620);
+</script>

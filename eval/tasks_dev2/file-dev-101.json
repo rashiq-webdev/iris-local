@@ -1,0 +1,56 @@
+{
+ "id": "file-dev-101",
+ "group": "files_coding",
+ "category": "file_manipulation",
+ "language": "en",
+ "split": "dev",
+ "prompt": "In player.ini set the volume to 35. Nothing else in the file may change.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_equals",
+   "path": "player.ini",
+   "text": "[display]\nbrightness=70\ntheme=light\n\n[sound]\nvolume=35\nmute=no\n"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 8,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "player.ini": "[display]\nbrightness=70\ntheme=light\n\n[sound]\nvolume=70\nmute=no\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "editing"
+ ],
+ "expected_first_family": "files",
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "player.ini"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "player.ini",
+     "content": "[display]\nbrightness=70\ntheme=light\n\n[sound]\nvolume=35\nmute=no\n"
+    }
+   }
+  ],
+  "answer": "I updated the volume in player.ini to 35."
+ }
+}

@@ -95,6 +95,18 @@ class FakePc(IsolatedState):
         self.assertEqual(self.go()["link"], phone_access.DOWNLOAD)
         self.assertEqual(self.opened, [phone_access.DOWNLOAD])      # "the page that opens" does open
 
+    def test_on_linux_each_stop_names_a_command_that_works_there(self):
+        with mock.patch.object(remote_access, "LINUX", True), mock.patch.object(remote_access, "TAILSCALE_UP", "sudo tailscale up"):
+            self.installed, self.fail = True, "up"
+            self.assertIn("run: sudo tailscale up", self.go()["error"])
+            self.backend, self.shields = "Running", True
+            self.assertIn("sudo tailscale set --shields-up=false", self.go()["error"])
+            self.shields = False
+            with mock.patch.object(phone_access, "_run", return_value=(1, "Access denied: serve config denied\n\nUse 'sudo tailscale serve'.")):
+                self.assertIn("sudo tailscale serve --bg --https=443", self.go()["error"])
+            self.serve = {"Web": {f"{HOST}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3000"}}}}}
+            self.assertIn("sudo tailscale serve --https=443 off", self.go()["error"])
+
     def test_another_programs_page_is_never_replaced(self):
         self.installed, self.backend = True, "Running"
         self.serve = {"Web": {f"{HOST}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:3000"}}}}}

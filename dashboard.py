@@ -10,6 +10,7 @@ the tray's "Jarvis Desktop" item opens the new app.
 import argparse
 import ctypes
 from ctypes import wintypes
+import json
 import msvcrt
 import os
 from pathlib import Path
@@ -76,6 +77,13 @@ def new_token():
     return token
 
 
+def sign_in_script(token):
+    """Run once in the window's own page: the token goes in the body of a same-origin request, never in an address."""
+    body = json.dumps(json.dumps({"token": token}))
+    return ('fetch("/local-login", {method: "POST", headers: {"Content-Type": "application/json"}, body: ' + body + '})'
+            '.then((reply) => { if (reply.ok) location.replace("/?pc=1"); });')
+
+
 class Desktop:
     def __init__(self, smoke=False):
         import webview
@@ -84,8 +92,9 @@ class Desktop:
         self.smoke = smoke
         self.smoke_result = None
         self.quitting = False
+        self.signed_in = False
         self.window = webview.create_window(
-            ASSISTANT_NAME, f"{BASE}/local-login?token={new_token()}", width=1440, height=920, min_size=(960, 640),
+            ASSISTANT_NAME, f"{BASE}/", width=1440, height=920, min_size=(960, 640),
             background_color="#02060d", text_select=True)
         self.window.events.closing += self.on_closing
         self.window.events.loaded += self.on_loaded
@@ -101,6 +110,9 @@ class Desktop:
         return False
 
     def on_loaded(self):
+        if not self.signed_in and (self.window.get_current_url() or "").startswith(f"{BASE}/"):
+            self.signed_in = True
+            self.window.run_js(sign_in_script(new_token()))  # not evaluate_js: the page's policy refuses its eval()
         if not self.smoke:
             return
 

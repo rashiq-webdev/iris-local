@@ -23,12 +23,16 @@ import hashlib
 import hmac
 import re
 import secrets
+import sys
 import threading
 import time
 
 from . import state
 from .branding import ASSISTANT_NAME
 
+# A Linux PC may run the server without the desktop app.
+NOT_OPEN = f"No pairing is open. Start one on the PC: {ASSISTANT_NAME} Desktop > My devices" + (
+    ", or run iris.py pair." if sys.platform.startswith("linux") else ".")
 CODE_SECONDS = 300
 MAX_TRIES = 5
 GLOBAL_FAILS = 20
@@ -133,7 +137,7 @@ def begin(now=None):
             del _nonces[old]
         if not _current or _current["until"] <= now:
             _current.clear()
-            raise PairingError(f"No pairing is open. Start one in {ASSISTANT_NAME} Desktop > My devices.", 410)
+            raise PairingError(NOT_OPEN, 410)
         if len(_nonces) >= MAX_NONCES:
             raise PairingError("Too many pairing attempts at once. Wait a minute.", 429)
         nonce = secrets.token_urlsafe(18)
@@ -182,7 +186,7 @@ def redeem_proof(*, kind="", proof="", nonce="", listener_fingerprint="", name="
             raise PairingError("Too many wrong pairing codes. Wait 10 minutes, then start a new pairing at the PC.", 429)
         if not _current or _current["until"] <= now:
             _current.clear()
-            raise PairingError(f"No pairing is open. Start one in {ASSISTANT_NAME} Desktop > My devices.", 410)
+            raise PairingError(NOT_OPEN, 410)
         until = _nonces.pop(str(nonce), 0)  # used up whatever the proof says
         if until <= now:
             raise PairingError("That pairing attempt expired. Try again.", 403)
@@ -222,7 +226,7 @@ def redeem(*, code="", secret="", name="", kind="phone", public_key="", now=None
             raise PairingError("Too many wrong pairing codes. Wait 10 minutes, then start a new pairing at the PC.", 429)
         if not _current or _current["until"] <= now:
             _current.clear()
-            raise PairingError(f"No pairing is open. Start one in {ASSISTANT_NAME} Desktop > My devices.", 410)
+            raise PairingError(NOT_OPEN, 410)
         given = _hash(secret) if secret else _hash(code) if code else ""
         expected = _current["secret"] if secret else _current["code"]
         if not given or not hmac.compare_digest(given, expected):

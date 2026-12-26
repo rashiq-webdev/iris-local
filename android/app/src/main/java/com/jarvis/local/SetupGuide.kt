@@ -28,8 +28,16 @@ internal object SetupGuide {
 
     const val STAGE_COUNT = 11
 
-    /** The Windows app's download page (the releases of the project): opened in the browser, never fetched here. */
-    const val DOWNLOAD_URL = "https://github.com/rashiq-webdev/jarvis/releases"
+    /** The project's download page: opened in the browser, never fetched here. */
+    const val DOWNLOAD_URL = "https://openiris.in/download/"
+
+    /** Android 13 and later refuse some accesses to an app that was not installed from a store, until the owner allows
+     *  "restricted settings" in App info. The screen for such an access says how. */
+    fun mayBeRestricted(step: Step, sdk: Int): Boolean = when (step) {
+        Step.PHONE_CONTROL, Step.PC_NOTIFICATIONS -> sdk >= 33
+        Step.COMPANION -> sdk >= 35
+        else -> false
+    }
 
     /** Screens, in order. The four permission screens are the one "Permissions" stage. */
     enum class Step(val stage: Stage, val optional: Boolean) {

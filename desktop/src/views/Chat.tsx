@@ -6,9 +6,12 @@ import { inline } from "../markdown";
 import { describeTool } from "../tools";
 import { pickVoice } from "../speechVoice";
 import type { ChatSessionSummary, Status, TurnResult } from "../types";
+import SlowHint from "../ui/SlowHint";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 import { DeepBrainToggle } from "./DeepBrainToggle";
 import { BRAND } from "../branding";
+import type { Section } from "../nav";
+import { toggleHelpPanel } from "../help";
 
 interface Message {
   id: number;
@@ -114,6 +117,14 @@ function ToolSteps({ tools }: { tools: string[] }) {
   );
 }
 
+/** A failed message that is about the AI model itself (none installed, not found, Ollama not answering): the way on is the AI Hub. */
+export function isModelProblem(message: string): boolean {
+  return /model .{0,60}(not found|not installed|isn't installed)|no such model|no (ai )?model|ollama/i.test(message);
+}
+
+// Shown in an empty chat; pressing one only fills the box, so nothing is sent by surprise.
+const STARTERS = ["What can you help me with?", "Remind me in 20 minutes to take a break", "How much free space does this PC have?"];
+
 function brainLabel(result: TurnResult): string | undefined {
   const brain = result.brain as { label?: unknown; model?: unknown; brain?: unknown } | undefined;
   for (const name of [brain?.label, brain?.model]) {
@@ -122,7 +133,11 @@ function brainLabel(result: TurnResult): string | undefined {
   return brain?.brain === "local" ? "Local" : undefined;
 }
 
-export default function Chat({ client, status }: { client: JarvisClient; status: Status | null }) {
+export default function Chat({ client, status, onOpen }: {
+  client: JarvisClient; status: Status | null; onOpen?: (section: Section, tab?: string) => void;
+}) {
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [deciding, setDeciding] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [text, setText] = useState("");
   const [waiting, setWaiting] = useState(false);
@@ -202,6 +217,8 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
       chatId.current = session.id;
       pendingResume.current = session.id;
       setHistoryNote("");
+      // In a narrow window the list sits above the conversation: close it so the opened chat is what you see.
+      if (window.matchMedia?.("(max-width: 1099px)").matches) setHistoryOpen(false);
     } catch (error) {
       setHistoryNote(error instanceof Error ? error.message : String(error));
     }
@@ -324,11 +341,14 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
 
   async function decide(allow: boolean) {
     const pending = status?.pending;
-    if (!pending) return;
+    if (!pending || deciding) return;
+    setDeciding(true);
     try {
       await client.approve(pending.id, allow);
     } catch (error) {
       add({ from: "note", text: error instanceof Error ? error.message : String(error) });
+    } finally {
+      setDeciding(false);
     }
   }
 
@@ -520,12 +540,32 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
     } catch (error) {
       add({
         from: "note",
-        text: `Can't use the microphone: ${error instanceof Error ? error.message : String(error)} (also check Windows Settings > Privacy & security > Microphone).`,
+        text: error instanceof Error ? error.message : String(error),
       });
     }
   }
 
-  const steps = status?.busy ? status.steps.slice(-4) : [];
+  const shownSessions = sessions.filter((item) => item.title.toLowerCase().includes(search.trim().toLowerCase()));
+  // The approval is shown whenever one is waiting, not only while this chat waits for its own answer: a request from the phone,
+  // Quick ask or a background task used to leave this screen silent.
+  const approval = status?.pending ? (
+    <div className="chat-approval" role="group" aria-label="Approval needed">
+      <div className="chat-approval-head">
+        <ChatIcon name="shield" />
+        <strong>{BRAND.assistant} is asking first</strong>
+        <span className="chat-badge">Waiting for you</span>
+      </div>
+      <div className="chat-text">
+        {/* All of it: the first line alone does not say what is being allowed. */}
+        {status.pending.summary}
+        {inCall ? " (say yes or no, or press a button)" : ""}
+      </div>
+      <div className="chat-actions">
+        <button type="button" className="primary chat-small-button" disabled={deciding} onClick={() => void decide(true)}>Allow once</button>
+        <button type="button" className="chat-small-button" disabled={deciding} onClick={() => void decide(false)}>Deny</button>
+      </div>
+    </div>
+  ) : null;
 
   return (
     <div className="chat-view">
@@ -541,16 +581,24 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
         </div>
       </header>
 
-      <div className="chat-layout">
+      <div className="chat-layout" data-history={historyOpen ? "open" : undefined}>
         <div className="chat-conversation">
           <div className="chat-transcript" aria-live="polite">
             {messages.length === 0 && (
               <div className="chat-empty">
                 <JarvisCore />
                 <p>
-                  Ask anything, or press the microphone and talk. {BRAND.assistant} asks you first before anything consequential, here
-                  and on your phone.
+                  Type a question below, or press the microphone and talk. {BRAND.assistant} asks you first before anything
+                  important, such as sending or deleting.
                 </p>
+                <div className="chat-starters" aria-label="Examples to try">
+                  {STARTERS.map((starter) => (
+                    <button key={starter} type="button" className="chat-starter" disabled={recording}
+                            onClick={() => { setText(starter); input.current?.focus(); }}>
+                      {starter}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
 
@@ -569,14 +617,20 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                     </div>
                   )}
                   {message.retryText !== undefined && index === messages.length - 1 && (
-                    <button
-                      type="button"
-                      className="chat-small-button"
-                      disabled={waiting || stoppingReply || recording}
-                      onClick={() => void send(message.retryText)}
-                    >
-                      Retry
-                    </button>
+                    <div className="chat-actions">
+                      <button
+                        type="button"
+                        className="chat-small-button"
+                        disabled={waiting || stoppingReply || recording}
+                        onClick={() => void send(message.retryText)}
+                      >
+                        Retry
+                      </button>
+                      {onOpen && isModelProblem(message.text) && (
+                        <button type="button" className="chat-small-button" onClick={() => onOpen("ai-hub")}>Check the AI model</button>
+                      )}
+                      <button type="button" className="chat-small-button" onClick={toggleHelpPanel}>Get help</button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -589,40 +643,28 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                   {draftReply !== null && (
                     <div className="chat-text" aria-live="polite">{draftReply || (status?.pending ? "" : "Working…")}</div>
                   )}
-                  {status?.pending ? (
-                    <div className="chat-approval">
-                      <div className="chat-approval-head">
-                        <ChatIcon name="shield" />
-                        <strong>Needs approval</strong>
-                        <span className="chat-badge">Waiting</span>
-                      </div>
-                      <div className="chat-text">
-                        {BRAND.assistant} needs your approval: {status.pending.summary.split("\n")[0]}
-                        {inCall ? " (say yes or no, or tap)" : ""}
-                      </div>
-                      <div className="chat-actions">
-                        <button type="button" className="primary chat-small-button" onClick={() => void decide(true)}>Allow</button>
-                        <button type="button" className="chat-small-button" onClick={() => void decide(false)}>Deny</button>
-                      </div>
-                    </div>
-                  ) : draftReply === null && (
+                  {approval ?? (draftReply === null && (
                     <div className="chat-text">Working…</div>
-                  )}
+                  ))}
                   {draftReply !== null && (
                     <button type="button" className="chat-small-button" disabled={stoppingReply} onClick={() => void stopReply()}>
                       Stop
                     </button>
                   )}
-                  {steps.length > 0 && (
-                    <div className="meta chat-meta">{steps.map((_, i) => <span key={i}>step {i + 1}</span>)}</div>
-                  )}
+                  {!draftReply && !status?.pending && <SlowHint />}
                 </div>
+              </div>
+            )}
+            {!waiting && approval && (
+              <div className="chat-turn chat-turn-jarvis">
+                <JarvisByline />
+                <div className="bubble chat-bubble chat-bubble-jarvis">{approval}</div>
               </div>
             )}
             <div className="chat-end" ref={end} />
           </div>
 
-          <Visualizer inCall={inCall} status={callState} readLevel={readCallLevel.current} />
+          {inCall && <Visualizer inCall={inCall} status={callState} readLevel={readCallLevel.current} />}
 
           <form
             className="chat-composer"
@@ -634,6 +676,8 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
             <div className="chat-input-row">
               <ChatIcon name="prompt" />
               <textarea
+                ref={input}
+                aria-label={`Message ${BRAND.assistant}`}
                 data-tour="chat-input"
                 value={text}
                 rows={2}
@@ -682,18 +726,19 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
           <h2><ChatIcon name="context" />Context</h2>
           {historyOpen && (
             <div className="chat-context-section chat-history" aria-label="Chat history">
-              <h3>History</h3>
+              <h3>Earlier chats</h3>
               {!historyOn && <p className="chat-history-note">Chat history is switched off, so new chats are not kept.</p>}
               {historyNote && <p className="chat-history-note" role="alert">{historyNote}</p>}
               <input
                 type="search"
+                className="field"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search chats"
                 aria-label="Search chats"
               />
               <ul className="chat-history-list">
-                {sessions.filter((item) => item.title.toLowerCase().includes(search.trim().toLowerCase())).map((item) => (
+                {shownSessions.map((item) => (
                   <li key={item.id} className={item.id === chatId.current ? "chat-history-current" : ""}>
                     <button type="button" className="chat-history-open" onClick={() => void openSession(item.id)} title="Open and continue this chat">
                       <strong>{item.title}</strong>
@@ -705,7 +750,15 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
                   </li>
                 ))}
               </ul>
-              {sessions.length === 0 && <p className="chat-history-note">No saved chats yet.</p>}
+              {sessions.length === 0 && !historyNote && (
+                <p className="chat-history-note">No saved chats yet. Your chats appear here after you send a message.</p>
+              )}
+              {sessions.length > 0 && shownSessions.length === 0 && (
+                <p className="chat-history-note" role="status">
+                  No chat has "{search.trim()}" in its name.{" "}
+                  <button type="button" className="chat-small-button" onClick={() => setSearch("")}>Show all chats</button>
+                </p>
+              )}
               {sessions.length > 0 && (
                 <button type="button" className="chat-small-button" onClick={() => void removeAll()}>
                   {confirming === "all" ? "Really delete ALL chats?" : "Delete all chats"}
@@ -715,9 +768,10 @@ export default function Chat({ client, status }: { client: JarvisClient; status:
             </div>
           )}
           <div className="chat-context-section">
-            <h3>Brain</h3>
+            <h3>Deep brain (optional)</h3>
             <div className="chat-context-inset">
-              <DeepBrainToggle selected={deep} onChange={setDeep} getStatus={deepStatus} />
+              <DeepBrainToggle selected={deep} onChange={setDeep} getStatus={deepStatus}
+                               onOpenModels={onOpen ? () => onOpen("ai-hub", "brains") : undefined} />
             </div>
           </div>
           <div className="chat-context-section">

@@ -11,7 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 from starlette.routing import Mount, Route, WebSocketRoute
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import permissions, state

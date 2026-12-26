@@ -98,8 +98,12 @@ class IsolatedState(unittest.TestCase):
         patches = [mock.patch.object(state, "ROOT", root), mock.patch.object(state, "SETTINGS", root / "settings.json"),
                    mock.patch.object(conversation, "PATH", root / "conversation.json"),  # never the real chat history
                    mock.patch.object(state, "AUDIT", root / "audit.jsonl"),
-                    # Never ask the real Tailscale from a test.
-                    mock.patch("jarvis_core.remote_access._tailscale", return_value=None),
+                   # Never ask the real Tailscale from a test: this PC is published as jarvis-pc.example.ts.net.
+                   mock.patch("jarvis_core.remote_access._tailscale", return_value=None),
+                   mock.patch("jarvis_core.remote_access.served_hosts",
+                              return_value={"jarvis-pc.example.ts.net", "jarvis-pc.example.ts.net:443"}),
+                   mock.patch.dict(state._capped, clear=True),  # each test has its own audit allowance
+                   mock.patch.dict("jarvis_core.host_guard._known", {"names": frozenset(), "at": -1e9}),
                    # Never look at the real running Claude Code sessions from a test.
                    mock.patch.object(tools_misc, "live_claude_sessions", return_value=None),
                    # The same results plugged in or not: battery behaviour has its own tests (test_power_battery).
@@ -546,12 +550,13 @@ class HardeningTests(IsolatedState):
 
     def test_other_sites_cannot_use_the_sign_in_cookie_and_bad_input_is_a_400(self):
         # v2 2.12 (L1, L12): a page on another origin (even another port on this PC) could POST with the cookie.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
         with mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")):
             server._sessions.add("cookie-token", time.time() + 60)
+            state.save_settings({"remote_web_grants": ["assistant", "screen.input"]})  # a PIN session gets the mouse only when the owner says so
             client = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
             client.cookies.set("jarvis_call", "cookie-token")
             ok = {"action": "keep_awake_off"}
@@ -569,7 +574,7 @@ class HardeningTests(IsolatedState):
 
     def test_live_status_warns_while_sign_in_at_power_on_is_on(self):
         # v2 2.13 (H6): the owner's opt-in stays, but it is always visible in Settings while on.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices
@@ -597,7 +602,7 @@ class HardeningTests(IsolatedState):
 
         async def both():
             app = server.build_app()
-            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1:8765") as client:
                 headers = {"X-Jarvis-Device": "p"}
                 started = time.monotonic()
                 slow = asyncio.create_task(client.get("/live", headers=headers))
@@ -654,7 +659,7 @@ class HardeningTests(IsolatedState):
     def test_direct_actions_go_through_one_server_side_check(self):
         # v2 3.3 (M7): starting/messaging coding agents, unlock, switch and remote input were confirmed only by the
         # page's own dialog; the server checked nothing but the sign-in.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices, tools_misc, unlock
@@ -809,7 +814,7 @@ class HardeningTests(IsolatedState):
 
     def test_phone_relay_only_takes_what_the_phone_brain_sends(self):
         # v2 2.12 (M4/M5): any field went through to Claude with the PC's key, with no token cap or rate limit.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices
@@ -963,7 +968,7 @@ class OllamaFreshInstallTests(unittest.TestCase):
             tools_misc.start_pull("qwen3.5:4b")
         self.assertEqual(order, ["listener", "pull"])
         with mock.patch.object(ollama_runtime, "ensure_running", side_effect=RuntimeError("Dedicated Ollama failed to start")):
-            with self.assertRaisesRegex(RuntimeError, "isn't answering"):
+            with self.assertRaisesRegex(RuntimeError, "local AI engine"):
                 tools_misc.start_pull("qwen3.5:4b")
 
 
@@ -1484,7 +1489,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
     def test_devices_are_listed_revoked_one_by_one_and_a_new_pin_signs_everything_out(self):
         # Security (v2 2.8, M3): any session could mint unlimited 180-day keys; there was no per-device revoke,
         # last_seen was never updated, and a new PIN left every device and web session signed in.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices
@@ -1700,7 +1705,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
 
     def test_phone_answer_route_hands_the_whole_decision_to_screen_control(self):
         # Regression (2026-11-26): the route passed only the question picks, so every phone answer failed.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import agent_prompts, app_devices
@@ -1740,7 +1745,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
         # the Claude relay and the Google key all worked during an emergency stop.
         import threading
 
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import assistant
         import voice_call_server as server
@@ -1801,7 +1806,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
         import json as json_lib
 
         from PIL import Image, ImageDraw
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices, remote_screen
@@ -1851,7 +1856,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
                 socket.receive_bytes()
 
     def test_phone_brain_relay_only_for_the_phone_and_its_models(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices
@@ -1865,7 +1870,7 @@ class ClaudePhoneApprovalTests(IsolatedState):
                 self.assertEqual(reply.status_code, 400)  # refused before anything is sent to Claude
 
     def test_google_key_only_goes_to_the_paired_phone_app(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices, secret_store
@@ -2179,7 +2184,7 @@ class CloudBrainGuardTests(IsolatedState):
     def test_cloud_for_everything_needs_recorded_consent_and_sends_history_only_from_then(self):
         # Security (v2 2.11, M10/M11): widening was one request, the whole history (local turns included) then went
         # to the cloud, and a Gemini voice spoke replies of local turns through Google.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
         from jarvis_core import app_devices, conversation, runtime
@@ -2900,7 +2905,7 @@ class SessionHelperTests(IsolatedState):
         # account's helper (receiving its commands, screen and typed text) or answer another helper's commands.
         import json as json_lib
 
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import session_agent
         import voice_call_server as server

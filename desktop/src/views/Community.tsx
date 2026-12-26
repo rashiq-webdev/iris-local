@@ -1,4 +1,5 @@
 import "./AiHub.css";
+import Loading from "../ui/Loading";
 import "./Community.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
@@ -185,7 +186,7 @@ export default function Community({ client, poll }: Props) {
       <Banner />
       {loadError ? <div className="hub-card hub-error" role="alert">{loadError}{" "}
         <button onClick={() => void reload()}>Retry</button></div>
-        : <p className="hub-card" role="status">Loading community models…</p>}
+        : <Loading announce className="hub-card" label="Loading community models…" />}
     </div>;
   }
 

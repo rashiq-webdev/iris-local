@@ -13,7 +13,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
 from jarvis_core import app_devices, connect_identity, connect_lan, state  # noqa: E402
-from tests.test_connect_pairing import new_key, sign  # noqa: E402
+from tests.test_connect_pairing import new_key, sign2  # noqa: E402
 from tests.test_core import IsolatedState  # noqa: E402
 
 HOME = ("192.168.1.20", 50555)
@@ -22,7 +22,7 @@ HOME = ("192.168.1.20", 50555)
 class LanBase(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -44,9 +44,9 @@ class LanBase(IsolatedState):
         self.private, self.public = new_key()
         self.key, self.device_id = app_devices.register("Pixel", kind="phone", public_key=self.public)
 
-    def signed(self, path, method="GET", nonce=None):
+    def signed(self, path, method="GET", nonce=None, body=b""):
         nonce = nonce or hashlib.sha256(f"{path}{method}{id(self)}".encode()).hexdigest()[:24]
-        return {"X-Jarvis-Device": self.key, "X-Jarvis-Sig": sign(self.private, method, path, nonce=nonce)}
+        return {"X-Jarvis-Device": self.key, "X-Jarvis-Sig2": sign2(self.private, method, path, body, nonce=nonce)}
 
 
 class GuardTests(LanBase):
@@ -69,7 +69,8 @@ class GuardTests(LanBase):
         self.assertEqual(self.lan.get("/api/v1/status").status_code, 401)
 
     def test_nothing_on_a_public_network(self):
-        with mock.patch.object(connect_lan, "home_addresses", return_value=[]):          # the Wi-Fi is Public
+        with mock.patch.object(connect_lan, "home_addresses", return_value=[]), \
+                mock.patch.object(connect_lan, "refresh_home_addresses", return_value=[]):   # the Wi-Fi is Public
             self.assertEqual(self.lan.get("/api/v1/status", headers=self.signed("/api/v1/status")).status_code, 403)
             self.assertEqual(self.lan.get("/api/v1/health").status_code, 403)
 
@@ -89,7 +90,8 @@ class GuardTests(LanBase):
 
     def test_every_route_without_a_valid_signed_key_is_closed(self):
         for headers in ({}, {"X-Jarvis-Device": "junk"}, {"X-Jarvis-Device": self.key},
-                        {"X-Jarvis-Device": self.key, "X-Jarvis-Sig": "1.abcdefghijklmnop.AAAA"}):
+                        {"X-Jarvis-Device": self.key, "X-Jarvis-Sig": "1.abcdefghijklmnop.AAAA"},
+                        {"X-Jarvis-Device": self.key, "X-Jarvis-Sig2": f"1.abcdefghijklmnop.{'0' * 64}.AAAA"}):
             self.assertEqual(self.open_routes(headers), [], headers)
 
     def test_refusals_say_nothing_ran(self):
@@ -160,6 +162,189 @@ class HomeAddressTests(unittest.TestCase):
         connect_lan._profile_cache.update(at=-1e9, addresses=[], busy=False)
 
 
+class WindowsAnswerTests(IsolatedState):
+    """What Windows says about the networks, and what happens when it says nothing."""
+
+    def setUp(self):
+        super().setUp()
+        self.old = dict(connect_lan._profile_cache)
+        self.addCleanup(lambda: connect_lan._profile_cache.update(self.old))
+        self.set(good_ago=30, addresses=["192.168.1.5"])
+
+    def set(self, good_ago, addresses):
+        import time
+
+        now = time.monotonic()
+        connect_lan._profile_cache.update(at=now - 100, addresses=addresses, busy=True, good_at=now - good_ago, tried_at=now - 100,
+                                          silent=False)
+
+    def ask(self, **run):
+        """The answer through PowerShell: Windows itself does not answer the direct question."""
+        with mock.patch.object(connect_lan, "_read_networks", side_effect=OSError("no answer")), \
+                mock.patch("subprocess.run", **run), mock.patch("sys.platform", "win32"):
+            return connect_lan.refresh_home_addresses()
+
+    def test_no_answer_keeps_the_last_real_one_for_a_short_time_and_asks_again_soon(self):
+        import subprocess
+        import time
+
+        late = subprocess.TimeoutExpired("powershell.exe", 20)
+        self.assertEqual(self.ask(side_effect=late), ["192.168.1.5"])
+        cache = connect_lan._profile_cache
+        self.assertFalse(cache["busy"])
+        due = cache["at"] + connect_lan.PROFILE_SECONDS - time.monotonic()
+        self.assertTrue(0 < due <= connect_lan.RETRY_SECONDS, due)
+        self.set(good_ago=connect_lan.GRACE_SECONDS + 1, addresses=["192.168.1.5"])
+        self.assertEqual(self.ask(side_effect=late), [])               # too long without an answer: nothing is home
+
+    def test_an_unreadable_answer_never_stops_the_asking(self):
+        for run in ({"side_effect": UnicodeDecodeError("cp1252", b"\x81", 0, 1, "undefined")}, {"return_value": mock.Mock(stdout=None)}):
+            self.set(good_ago=30, addresses=["192.168.1.5"])
+            self.assertEqual(self.ask(**run), ["192.168.1.5"])
+            self.assertFalse(connect_lan._profile_cache["busy"])
+
+    def test_a_silence_is_noted_once_with_its_reason(self):
+        import subprocess
+
+        with mock.patch.object(connect_lan.state, "audit") as audit:
+            for _ in range(3):
+                self.ask(side_effect=subprocess.TimeoutExpired("powershell.exe", 20))
+        self.assertEqual(audit.call_count, 1)
+        self.assertEqual(audit.call_args.args[2], {"why": "TimeoutExpired"})
+
+    def test_an_answer_on_its_way_is_waited_for_not_asked_for_twice(self):
+        import threading
+
+        connect_lan._profile_cache["busy"] = True
+        threading.Timer(0.2, lambda: connect_lan._profile_cache.update(busy=False)).start()
+        with mock.patch.object(connect_lan, "refresh_home_addresses") as refresh:
+            connect_lan._ask_now()
+        refresh.assert_not_called()
+        self.assertFalse(connect_lan._profile_cache["busy"])
+
+    def test_a_script_that_broke_off_is_no_answer_and_none_is_one(self):
+        self.assertEqual(self.ask(return_value=mock.Mock(stdout="")), ["192.168.1.5"])              # it never finished
+        self.assertEqual(self.ask(return_value=mock.Mock(stdout="answered\n")), [])                # the network is Public now
+        self.assertEqual(self.ask(return_value=mock.Mock(stdout="192.168.1.7\n8.8.8.8\nanswered\n")), ["192.168.1.7"])
+
+
+class DirectAnswerTests(IsolatedState):
+    """Windows is asked directly: no program is started, so a busy PC still knows its own Wi-Fi."""
+
+    ADAPTERS = {"wifi": ["192.168.1.7"], "vpn": ["10.77.0.2"], "lan": ["192.168.5.2", "8.8.8.8"], "off": ["192.168.9.9"]}
+
+    def setUp(self):
+        super().setUp()
+        old = dict(connect_lan._profile_cache)
+        self.addCleanup(lambda: connect_lan._profile_cache.update(old))
+        self.addCleanup(lambda: connect_lan._native.update(thread=None))
+        connect_lan._native["thread"] = None
+        connect_lan._profile_cache.update(at=-1e9, addresses=[], busy=True, good_at=-1e9, tried_at=-1e9, silent=False)
+
+    def test_only_private_networks_that_are_connected_count(self):
+        pick = connect_lan._private_addresses
+        self.assertEqual(pick([("wifi", 1), ("vpn", 0), ("lan", 1)], self.ADAPTERS), ["192.168.1.7", "192.168.5.2"])
+        self.assertEqual(pick([("wifi", 0)], self.ADAPTERS), [])
+        self.assertEqual(pick([("wifi", 2)], self.ADAPTERS), [])               # a work domain was never "home"
+        self.assertEqual(pick([("wifi", 1), ("wifi", 0)], self.ADAPTERS), [])  # one Public network on it: refused
+        self.assertEqual(pick([("unknown", 1)], self.ADAPTERS), [])
+        self.assertEqual(pick([], self.ADAPTERS), [])
+
+    def test_no_program_is_started_when_windows_answers(self):
+        for networks, expected in (([("wifi", 1)], ["192.168.1.7"]), ([("wifi", 0)], [])):  # "none" is an answer too
+            with mock.patch.object(connect_lan, "_read_networks", return_value=(networks, self.ADAPTERS)), \
+                    mock.patch("subprocess.run") as run, mock.patch("sys.platform", "win32"):
+                self.assertEqual(connect_lan.refresh_home_addresses(), expected)
+            run.assert_not_called()
+
+    def test_powershell_is_asked_when_the_direct_question_fails(self):
+        with mock.patch.object(connect_lan, "_read_networks", side_effect=OSError("no answer")), \
+                mock.patch("subprocess.run", return_value=mock.Mock(stdout="192.168.1.7\nanswered\n")) as run, \
+                mock.patch("sys.platform", "win32"):
+            self.assertEqual(connect_lan.refresh_home_addresses(), ["192.168.1.7"])
+        run.assert_called_once()
+
+    def test_a_call_that_hangs_ends_and_is_not_started_again(self):
+        import threading
+
+        release = threading.Event()
+        self.addCleanup(release.set)
+        with mock.patch.object(connect_lan, "NATIVE_WAIT", 0.1), \
+                mock.patch.object(connect_lan, "_read_networks", side_effect=lambda: release.wait(10)) as read:
+            self.assertEqual(connect_lan._private_from_windows(), (None, "TimeoutExpired"))
+            self.assertEqual(connect_lan._private_from_windows(), (None, "still waiting"))
+        self.assertEqual(read.call_count, 1)
+
+    @unittest.skipUnless(sys.platform == "win32", "asks the real Windows")
+    def test_the_real_windows_answers(self):
+        connections, adapters = connect_lan._read_networks()
+        self.assertTrue(adapters)
+        self.assertTrue(all(category in (0, 1, 2) for _, category in connections), connections)
+
+
+class LiveViewTests(LanBase):
+    def test_the_phones_live_view_is_let_through_at_home_with_its_options_signed(self):
+        """What the phone app opens on the home Wi-Fi: /screen/video?q=...&m=... with the whole address signed."""
+        passed = []
+
+        async def app(scope, receive, send):
+            passed.append(scope["jarvis_transport"])
+            await receive()
+            await send({"type": "websocket.accept"})
+            await send({"type": "websocket.close", "code": 1000})
+
+        lan = self.TestClient(connect_lan.LanGuard(app), client=HOME, base_url="https://192.168.1.5:8766")
+        pc = "wss://192.168.1.5:8766"
+        for path in ("/screen/video?q=auto&m=0", "/screen/ws?q=low"):
+            with lan.websocket_connect(pc + path, headers=self.signed(path)):
+                pass
+        self.assertEqual(passed, ["lan", "lan"])
+        from starlette.websockets import WebSocketDisconnect
+
+        signed = self.signed("/screen/video?q=auto&m=0", nonce="x" * 24)
+        with self.assertRaises(WebSocketDisconnect) as closed, \
+                lan.websocket_connect(pc + "/screen/video?q=high&m=1", headers=signed):
+            pass
+        self.assertEqual(closed.exception.code, 4403)
+        self.assertEqual(len(passed), 2)      # other options than the signed ones: refused
+
+
+class RecheckTests(LanBase):
+    def setUp(self):
+        super().setUp()
+        old = dict(connect_lan._profile_cache)
+        self.addCleanup(lambda: connect_lan._profile_cache.update(old))
+        self.answers = []
+        self.asked = 0
+        self.enterContext(mock.patch.object(connect_lan, "home_addresses", side_effect=lambda *a: list(self.answers)))
+        connect_lan._profile_cache.update(tried_at=-1e9, addresses=[], busy=False)
+
+    def refresh(self, result):
+        def run():
+            self.asked += 1
+            connect_lan._profile_cache.update(busy=False)
+            self.answers = result
+            return result
+        return mock.patch.object(connect_lan, "refresh_home_addresses", side_effect=run)
+
+    def test_the_home_wifi_is_checked_again_before_a_phone_is_refused(self):
+        with self.refresh(["192.168.1.5"]):
+            self.assertEqual(self.lan.get("/api/v1/status", headers=self.signed("/api/v1/status")).status_code, 200)
+        self.assertEqual(self.asked, 1)
+
+    def test_a_public_network_stays_refused_and_is_not_asked_about_for_every_request(self):
+        with self.refresh([]):
+            for _ in range(5):
+                self.assertEqual(self.lan.get("/api/v1/health").status_code, 403)
+        self.assertEqual(self.asked, 1)
+
+    def test_a_stranger_outside_a_home_network_never_makes_the_pc_ask(self):
+        client = self.TestClient(connect_lan.LanGuard(self.server.build_app()), client=("8.8.8.8", 5000))
+        with self.refresh(["192.168.1.5"]):
+            self.assertEqual(client.get("/api/v1/health").status_code, 403)
+        self.assertEqual(self.asked, 0)
+
+
 class StartupTests(LanBase):
     """serve_with_lan (what main() runs): the main server answers, the listener starts with it when on, and both
     stop cleanly."""
@@ -174,6 +359,9 @@ class StartupTests(LanBase):
         with socket.socket() as probe:
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
+        patch = mock.patch.object(self.server, "PORT", port)  # the server answers only to its own port
+        patch.start()
+        self.addCleanup(patch.stop)
         server = uvicorn.Server(uvicorn.Config(self.server.build_app(), host="127.0.0.1", port=port,
                                                log_level="warning", log_config=None, lifespan="off"))
         address = home_address()

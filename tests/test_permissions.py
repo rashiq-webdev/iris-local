@@ -35,7 +35,7 @@ class RouteInventoryTests(IsolatedState):
 
     def test_every_action_route_goes_through_authorize(self):
         # Each action route, signed in, must reach permissions.authorize with its own action before doing anything.
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         from jarvis_server import web
 

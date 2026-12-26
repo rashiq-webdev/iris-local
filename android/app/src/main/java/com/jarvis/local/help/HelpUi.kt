@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -162,9 +164,14 @@ private fun HelpHeader(session: HelpSession, onBack: () -> Unit, onLang: (String
 
 @Composable
 private fun LangChip(text: String, selected: Boolean, onClick: () -> Unit) {
-    Box(Modifier.clip(CircleShape).background(if (selected) HelpPrimary else JColors.CardHigh).clickable(onClick = onClick)
-        .padding(horizontal = 10.dp, vertical = 6.dp)) {
-        Text(text, style = JType.Label, color = if (selected) OnPrimary else JColors.TextMuted)
+    // The pill looks the same; the area that takes the tap around it is 48 dp, and a screen reader hears which one is chosen.
+    Box(Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp).clip(CircleShape)
+        .selectable(selected, role = androidx.compose.ui.semantics.Role.RadioButton, onClick = onClick),
+        contentAlignment = Alignment.Center) {
+        Box(Modifier.clip(CircleShape).background(if (selected) HelpPrimary else JColors.CardHigh)
+            .padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Text(text, style = JType.Label, color = if (selected) OnPrimary else JColors.TextMuted)
+        }
     }
 }
 

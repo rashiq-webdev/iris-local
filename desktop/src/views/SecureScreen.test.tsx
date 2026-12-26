@@ -29,6 +29,17 @@ describe("SecureScreen", () => {
     expect(screen.getByText(/Nothing about the lock screen is shown/)).toBeTruthy();
   });
 
+  it("is left out where this version has no unlock helper to set up", async () => {
+    const c = client({ on: false, installed: false, helper: "missing", can_set_up: false });
+    render(<SecureScreen client={c} />);
+    await waitFor(() => expect(c.secureScreen).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.queryByText("Lock screen on your phone")).toBeNull();
+    cleanup();
+    render(<SecureScreen client={client({ on: false, installed: false, helper: "missing", can_set_up: true })} />);
+    expect(await screen.findByRole("button", { name: "Set up unlock" })).toBeTruthy();
+  });
+
   it("asks before turning on, and does nothing when declined", async () => {
     vi.mocked(confirmAsk).mockResolvedValue(false);
     const c = client();

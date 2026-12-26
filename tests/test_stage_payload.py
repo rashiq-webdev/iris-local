@@ -3,6 +3,7 @@ import ast
 import posixpath
 import re
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -101,8 +102,23 @@ class StagePayloadTests(unittest.TestCase):
 
 class VersionShipsTests(unittest.TestCase):
     def test_the_version_file_ships(self):
-        # jarvis_core/updates.py reads it on the user's PC (Check for updates).
-        self.assertIn("VERSION", stage_payload.selected(stage_payload.tracked()))
+        # jarvis_core/version.py reads both on the user's PC (Check for updates). Betas 1 to 4 left PRERELEASE out.
+        chosen = stage_payload.selected(stage_payload.tracked())
+        self.assertIn("VERSION", chosen)
+        self.assertIn("PRERELEASE", chosen)
+
+    def test_nothing_is_staged_without_a_version(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(stage_payload.version, "for_release", side_effect=ValueError("The version is not set.")):
+            with self.assertRaisesRegex(SystemExit, "version is not set"):
+                stage_payload.stage(Path(folder) / "out")
+            self.assertFalse((Path(folder) / "out").exists())
+
+    def test_the_certificate_scripts_ship(self):
+        # The Help Center tells the user to run them; an installed PC did not have them.
+        chosen = stage_payload.selected(stage_payload.tracked())
+        for name in ("scripts/iris-cert.ps1", "scripts/install-cert-renew-task.ps1"):
+            self.assertIn(name, chosen)
 
 
 class JarvisLivePayloadTests(unittest.TestCase):

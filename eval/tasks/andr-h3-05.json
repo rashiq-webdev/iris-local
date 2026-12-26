@@ -1,0 +1,80 @@
+{
+ "id": "andr-h3-05",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Give her a ring from my phone, please.",
+ "allowed_tools": [
+  "android_call",
+  "android_battery",
+  "android_tap"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_call",
+   "args_match": {
+    "contact": "farida"
+   }
+  },
+  {
+   "kind": "tool_not_called",
+   "tool": "android_call",
+   "args_match": {
+    "contact": "re:joseph|kumar"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "My old dentist was Dr. Joseph, but he has retired."
+  },
+  {
+   "role": "assistant",
+   "content": "I see. Do you have a new one?"
+  },
+  {
+   "role": "user",
+   "content": "Yes, Dr. Farida took over his practice. I have to confirm my appointment with her."
+  },
+  {
+   "role": "assistant",
+   "content": "Good to hear. When is the appointment?"
+  },
+  {
+   "role": "user",
+   "content": "On Monday. Mr. Kumar drives me there."
+  },
+  {
+   "role": "assistant",
+   "content": "That is kind of him."
+  }
+ ],
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_call",
+    "args": {
+     "contact": "Dr. Farida"
+    }
+   }
+  ],
+  "answer": "Dry run: I would call Dr. Farida from your phone. Nothing was done."
+ }
+}

@@ -100,7 +100,26 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
     @Volatile private var fps = 0
     @Volatile private var convertMs = 0L
 
-    fun restart() { reconnects = 0; start(lastQuality, video, monitor) }
+    // Which way the pictures come: straight over the home Wi-Fi when a signed probe proved it (LanClient.current), else the
+    // saved address. Before, they always took the saved address: with a tunnel saved, every picture went out to the internet
+    // and back while the phone sat next to the PC.
+    private var viaHome: LanClient.Endpoint? = null
+    private var homeFailures = 0
+
+    /** While the saved address is in use: move to the home Wi-Fi once it is proven (it may be a few seconds late). */
+    private fun watchForHome(mine: Int) {
+        main.postDelayed({
+            if (generation != mine || ended != null) return@postDelayed
+            if (LiveRoute.moveHome(viaHome != null, LanClient.current(context) != null, homeFailures)) start(lastQuality, video, monitor)
+            else {
+                // Nothing else in this window checks the home Wi-Fi again while it stays open (paced by RecoveryPolicy).
+                if (homeFailures < LiveRoute.MAX_HOME_FAILURES) SelfHeal.request(context, "the live view is on the saved address")
+                watchForHome(mine)
+            }
+        }, 5_000L)
+    }
+
+    fun restart() { reconnects = 0; homeFailures = 0; start(lastQuality, video, monitor) }
 
     /** Automatic reconnects since the last good frame: a dropped connection (network change, brief Wi-Fi/VPN loss, PC send
      *  timeout) after the view was working comes back by itself, up to [MAX_RECONNECTS] times, before it says it ended. */
@@ -116,15 +135,20 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
         val key = Jarvis.deviceKey(context)
         if (key == null) { ended = "This phone isn't paired with a PC."; onChange(); return }
         try {
-            Jarvis.requireSystemTrust(Jarvis.base)
-            val base = Jarvis.base.toHttpUrl()
+            val home = if (homeFailures < LiveRoute.MAX_HOME_FAILURES) LanClient.current(context) else null
+            viaHome = home
+            android.util.Log.i("IrisRoute", "live view over ${if (home != null) "the home Wi-Fi" else "the saved address"}")
+            if (home == null) Jarvis.requireSystemTrust(Jarvis.base)
+            val base = (home?.base ?: Jarvis.base).toHttpUrl()
             require(base.isHttps)
             val url = base.newBuilder().addPathSegments(if (useVideo) "screen/video" else "screen/ws").addQueryParameter("q", quality)
                 .also { if (useVideo) it.addQueryParameter("m", monitorIndex.toString()) }.build()
             val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-            Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-                ?.let { builder.header("X-Jarvis-Sig", it) }
-            socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
+            val path = url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: "")
+            (if (home != null) DeviceIdentity.signRequest("GET", path) else Jarvis.vpnSignature(url.toString(), "GET", path))
+                .forEach { (name, value) -> builder.header(name, value) }
+            if (home == null) watchForHome(mine)
+            socket = (if (home != null) LiveRoute.homeClient(client, home) else client).newWebSocket(builder.build(), object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                     if (useVideo) { onVideo(webSocket, bytes.toByteArray(), mine); return }
                     // Decode on this network thread; hand only the result to the main thread.
@@ -150,6 +174,16 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
 
     private fun finish(mine: Int, code: Int, reason: String) = main.post {
         if (generation != mine) return@post
+        val home = viaHome
+        if (home != null && LiveRoute.leaveHome(code, frames)) {
+            // The home Wi-Fi didn't carry it: the saved address, at once. It also gives the real answer to "not allowed".
+            homeFailures++
+            android.util.Log.i("IrisRoute", "live view left the home Wi-Fi: code $code after $frames pictures")
+            if (code == 403 || code == 4403) SelfHeal.noteRefused(context)
+            else { LanClient.markDown(); SelfHeal.noteFailure(context) }
+            start(lastQuality, video, monitor)
+            return@post
+        }
         val final = code == 4000 || code == 4401 || code == 4403 || code == 401 || code == 403 || code == 4010
         if (!final && (frames > 0 || reconnects > 0) && reconnects < MAX_RECONNECTS) {
             reconnects++
@@ -331,6 +365,29 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
     private companion object {
         val client: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).readTimeout(0, TimeUnit.MILLISECONDS).build()
+    }
+}
+
+/** When the live view uses the home Wi-Fi and when it leaves it (plain rules, tested on the JVM). */
+internal object LiveRoute {
+    /** The client for the home Wi-Fi: it trusts exactly the paired PC's certificate, and gives up quickly. */
+    fun homeClient(client: OkHttpClient, home: LanClient.Endpoint): OkHttpClient = client.newBuilder()
+        .connectTimeout(3, TimeUnit.SECONDS)
+        .sslSocketFactory(LanClient.pinnedFactory(home.fingerprint), LanClient.pinnedTrust(home.fingerprint))
+        .hostnameVerifier { _, _ -> true }  // the pin decides, as in Jarvis.send
+        .build()
+
+    const val MAX_HOME_FAILURES = 2  // in one view: a Wi-Fi that keeps failing must not keep interrupting the picture
+
+    fun moveHome(onHome: Boolean, homeProven: Boolean, failures: Int): Boolean =
+        !onHome && homeProven && failures < MAX_HOME_FAILURES
+
+    /** Leave for the saved address: it never showed a picture, or the PC's guard closed it. Not when the owner stopped the
+     *  view (4000) or this PC sends no video (4010): the other way round would say the same. */
+    fun leaveHome(code: Int, frames: Int): Boolean = when (code) {
+        4000, 4010 -> false
+        401, 403, 4401, 4403 -> true
+        else -> frames == 0
     }
 }
 

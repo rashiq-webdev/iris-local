@@ -1,4 +1,6 @@
 import "./ConnectAlt.css";
+import Loading from "../ui/Loading";
+import RefreshButton from "../ui/RefreshButton";
 import { useEffect, useId, useState } from "react";
 import type { JarvisClient } from "../api";
 import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CertificateStatus, CheckState, PhoneAddress, PhoneAddresses } from "../types";
@@ -49,7 +51,7 @@ function CertificateLine({ cert }: { cert: CertificateStatus }) {
       <p className="small">
         Renewal: {cert.token_stored
           ? <span>token stored, renews on its own when {cert.renew_days} or fewer days are left.</span>
-          : <span><strong>Token not stored.</strong> Store the DuckDNS token once so it can renew: run <code>scripts\iris-cert.ps1 store-token</code> in PowerShell.</span>}
+          : <span><strong>Token not stored.</strong> To let it renew, choose WireGuard + DuckDNS and save your DuckDNS name and token there.</span>}
         {" "}Last renewal check: {cert.last ? `${cert.last.at.replace("T", " ")}, ${cert.last.message}` : "never."}
       </p>
     </div>
@@ -310,8 +312,10 @@ export function PhoneAddressesPanel({ client }: { client: JarvisClient }) {
   async function load() {
     try {
       setList(await client.phoneAddresses());
+      return true;
     } catch (error) {
       setNote(message(error));
+      return false;
     }
   }
 
@@ -342,15 +346,15 @@ export function PhoneAddressesPanel({ client }: { client: JarvisClient }) {
     <section className="dev-panel alt-panel" aria-labelledby={`${inputId}-title`}>
       <div className="dev-spread">
         <h2 id={`${inputId}-title`}>Phone addresses</h2>
-        <button onClick={() => void load()}>Refresh</button>
+        <RefreshButton onRefresh={() => { setNote(""); return load(); }} />
       </div>
       <p className="dev-caption">Every address this PC can be reached at, and whether the {BRAND.assistant} app can be given it. The app takes one
         address and pairs there with the 6-digit code, at any address marked Pair here: yes. Scan an address's QR code with the app: it
         carries the address and this PC's certificate fingerprint (never a code), so nothing in the middle can pose as the PC. If you type
         the home Wi-Fi address instead, the phone shows a check code to compare with the one in Pair a device. After pairing the phone learns
-        the other addresses by itself, so switching among them keeps the pairing; if the in-tunnel name isn't offered yet, close and reopen {BRAND.assistant}
-        on the phone once.</p>
-      {!list && !note && <p className="muted">Loading…</p>}
+        the other addresses by itself, so switching among them keeps the pairing; if the in-tunnel name isn't offered yet, close and reopen{" "}
+        {BRAND.assistant} on the phone once.</p>
+      {!list && !note && <Loading />}
       <ul className="alt-addresses">
         {list?.addresses.map((item) => {
           const result = checks[item.id];
@@ -384,7 +388,7 @@ export function PhoneAddressesPanel({ client }: { client: JarvisClient }) {
       </ul>
       <form className="alt-fields" onSubmit={(event) => { event.preventDefault(); void change("add", custom); }}>
         <label htmlFor={`${inputId}-add`}>Add an address
-          <input id={`${inputId}-add`} value={custom} onChange={(event) => setCustom(event.target.value)}
+          <input id={`${inputId}-add`} className="field" value={custom} onChange={(event) => setCustom(event.target.value)}
             placeholder="my-pc.example.net:8443" autoComplete="off" spellCheck={false} />
         </label>
         <button type="submit" disabled={!custom.trim()}>Add</button>

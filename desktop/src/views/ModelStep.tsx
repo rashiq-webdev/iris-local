@@ -8,6 +8,7 @@ import { selectModel } from "../modelApi";
 import { confirmAsk } from "../ui/ask";
 import { Bar, blocked, Chip, gb, purposes, sentences, size, tag } from "./AiHub";
 import { BRAND } from "../branding";
+import { AddEngine } from "./SetupPanel";
 import type { Intent, SetupLevel } from "../onboardingApi";
 
 const message = (e: unknown) => e instanceof Error ? e.message : String(e);
@@ -225,6 +226,7 @@ export default function ModelStep({ client, onDone, wizard }: {
     }
   }
 
+  const noEngine = view?.hardware.engines.ollama.installed === false;
   const reflex = !!loadError || !!view?.reflex_only;
   const started = !!download;
   return <section className="ms-step" aria-labelledby={`${group}-title`}>
@@ -241,6 +243,7 @@ export default function ModelStep({ client, onDone, wizard }: {
       {loadError && <> <button className="small-button" onClick={() => void load()}>Try again</button></>}
     </div>}
     {!view && !loadError && <p role="status">Checking this PC…</p>}
+    {view && <AddEngine view={view} onDone={() => void load()} />}
     {view && (top.length ? <div role="radiogroup" aria-label="Recommended models for everyday use"
       className="ms-options">
       {wizard ? labelled.map(({ label, model: m }) => <ModelCard key={m.id} m={m} name={`${group}-everyday`} label={label}
@@ -255,7 +258,7 @@ export default function ModelStep({ client, onDone, wizard }: {
     <div className="ms-actions">
       {started ? <button className="primary" onClick={() => onDone()}>Continue</button> : <>
         {chosen && !chosen.installed && <button className="primary"
-          disabled={busy || running || blocked.has(chosen.fit.class)} onClick={() => void startDownload()}>
+          disabled={busy || running || noEngine || blocked.has(chosen.fit.class)} onClick={() => void startDownload()}>
           Download and continue</button>}
         {installedPick && <button className={chosen?.installed ? "primary" : ""} disabled={busy}
           title={`Use ${installedPick.name}`} onClick={() => void useInstalled()}>Use installed model</button>}

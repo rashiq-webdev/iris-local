@@ -16,7 +16,9 @@ sys.path.insert(0, str(APP))
 os.chdir(APP)
 
 
-def main():
+def main(mode="linux", toast=None):
+    """`mode` is the audit name. `toast` shows a desktop notification (default: notify-send). scripts/macos/iris_server.py
+    starts the same server with its own."""
     import uvicorn
 
     import voice_call_server as vcs
@@ -36,7 +38,7 @@ def main():
         except OSError:
             print("The Iris server is already running for this data folder.", file=sys.stderr)
             return 2
-        state.audit("voice_call", "server_started", {"mode": "linux"})
+        state.audit("voice_call", "server_started", {"mode": mode})
         try:
             from jarvis_core import migrations
 
@@ -69,7 +71,7 @@ def main():
 
         loops = [(vcs.metrics_loop, "jarvis-metrics"), (vcs.codex_loop, "jarvis-codex"),
                  (vcs.claude_retry_loop, "jarvis-claude-retry"), (watcher.run_forever, "jarvis-push-watch"),
-                 (linux_reminders.ReminderLoop().run_forever, "jarvis-reminders")]
+                 (linux_reminders.ReminderLoop(toast=toast or linux_reminders.toast).run_forever, "jarvis-reminders")]
         for target, name in loops:
             threading.Thread(target=target, daemon=True, name=name).start()
         server = uvicorn.Server(uvicorn.Config(vcs.build_app(manage_displays=False), host=vcs.HOST, port=vcs.PORT,

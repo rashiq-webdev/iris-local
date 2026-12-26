@@ -28,7 +28,7 @@ foreach ($process in $running) {
 }
 
 # 2. Scheduled tasks: the pre-rename names (OpenJarvis-*, Jarvis-Server) and the current Iris-* ones.
-foreach ($task in Get-ScheduledTask -TaskName 'OpenJarvis-*', 'Jarvis-Server', 'Iris-Server', 'Iris-VoiceCallServer*', 'Iris-BackgroundMonitor', 'Iris-LocalDashboard', 'Iris-Unlocker', 'Iris-SecureProbe' -ErrorAction SilentlyContinue) {
+foreach ($task in Get-ScheduledTask -TaskName 'OpenJarvis-*', 'Jarvis-Server', 'Iris-Server', 'Iris-VoiceCallServer*', 'Iris-BackgroundMonitor', 'Iris-LocalDashboard', 'Iris-CertRenew', 'Iris-Unlocker', 'Iris-SecureProbe' -ErrorAction SilentlyContinue) {
     Step "scheduled task $($task.TaskName)"
     if ($Apply) {
         try { Unregister-ScheduledTask -TaskName $task.TaskName -Confirm:$false }

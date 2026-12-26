@@ -3,9 +3,12 @@ export const metadata = {
   description: "What changes and what stays the same when you upgrade an earlier build to IRIS Local.",
 };
 
-# Upgrade from Iris
+# Upgrade from an older version
 
-Iris is now **IRIS Local**, and the assistant is called **Iris**. The change is to names and look. The rename is a
+To upgrade, download the newest version from the [download page](/download/) and install it over the one you have. You don't need to
+remove the old one.
+
+The product is now called **IRIS Local**, and the assistant is called **Iris**. The change is to names and look. The rename is a
 work in progress: parts of the app may still show the old name until a release ships.
 
 ## What stays the same
@@ -17,10 +20,10 @@ work in progress: parts of the app may still show the old name until a release s
 
 ## What changes
 
-- The phone wake phrase is now **Hey Iris** (Experimental); the old wake phrase no longer works. Voice wake on the phone needs a build with the Iris wake model; without it, tap Talk.
+- The phone wake phrase is now **Hey Iris** (Experimental); **Hey Jarvis** no longer works. The app you can download today has no voice wake: tap Talk.
 - Window titles, headers, notifications and Help say Iris; the formal name IRIS Local appears in About and the installer.
-- The repository moved to [rashiq-webdev/iris-local](https://github.com/rashiq-webdev/iris-local). The old address redirects in a browser. Update checks in builds that include the new checker follow the redirect; older installed builds do not.
+- The repository moved to [rashiq-webdev/iris-local](https://github.com/rashiq-webdev/iris-local). The old address redirects in a browser.
 
 ## Before you upgrade
 
-Back up `%LOCALAPPDATA%\OpenJarvisLocal` if you want a safety copy. Installed Iris 2.0.0 builds have an update check that does not follow GitHub's redirect from the old repository name, so it may show an error. Look at the [Releases page](https://github.com/rashiq-webdev/iris-local/releases) instead; only builds that include the new checker follow the redirect.
+Back up `%LOCALAPPDATA%\OpenJarvisLocal` if you want a safety copy. **Check for updates** inside the app does not know about beta versions yet, and in older versions it can show an error. Look at the [download page](/download/) instead.

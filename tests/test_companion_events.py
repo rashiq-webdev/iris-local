@@ -5,7 +5,7 @@ import time
 from datetime import datetime
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import app_devices, companion_events as events, companion_sources as sources, state
 from jarvis_core.branding import ASSISTANT_NAME

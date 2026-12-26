@@ -19,6 +19,14 @@ class LocalModel private constructor(private val context: Context) {
         const val SIZE = 1_056_782_912L
         const val SHA256 = "c876f159707a4e4f70e045106c69db15bfc935a4981706fd4f65c6e7ea1e81c5"
 
+        const val IDLE_MS = 5 * 60_000L  // unused this long, the model leaves the phone's memory (about 2 GB)
+
+        private val idleTimer by lazy {
+            java.util.concurrent.Executors.newSingleThreadScheduledExecutor { task ->
+                Thread(task, "iris-model-idle").apply { isDaemon = true }
+            }
+        }
+
         @Volatile private var shared: LocalModel? = null
         fun get(context: Context): LocalModel =
             shared ?: synchronized(this) { shared ?: LocalModel(context.applicationContext).also { shared = it } }
@@ -80,50 +88,48 @@ open whatsapp and read my last message -> {"action": "none", "args": {}}
 """
     }
 
-    @Volatile private var handle = 0L
-    @Volatile var loading = false
-        private set
-
     external fun nativeLoad(path: String, threads: Int): Long
     external fun nativeSetPrefix(handle: Long, prefix: String): Boolean
     external fun nativeGenerate(handle: Long, suffix: String, grammar: String, maxTokens: Int): ByteArray
     external fun nativeFree(handle: Long)
 
-    val ready get() = handle != 0L
+    private val engine = OnDemand(IDLE_MS, load = ::loadNow,
+        free = { h -> nativeFree(h); android.util.Log.i("JarvisLLM", "unused for a while: released") },
+        later = { ms, task -> idleTimer.schedule(task, ms, java.util.concurrent.TimeUnit.MILLISECONDS) },
+        now = android.os.SystemClock::elapsedRealtime)
 
-    /** Load once (a few seconds): the model, then the fixed instructions into the cache. */
-    @Synchronized fun load(): Boolean {
-        if (handle != 0L) return true
-        if (!downloaded(context)) return false
-        loading = true
+    /** Whether the model loads (a few seconds when it isn't in memory). It is released again when nothing uses it. */
+    fun load(): Boolean = engine.use { true } == true
+
+    /** The model, then the fixed instructions into the cache; 0 when it couldn't be loaded. */
+    private fun loadNow(): Long {
+        if (!downloaded(context)) return 0L
+        val started = System.currentTimeMillis()
         try {
             System.loadLibrary("jarvis_llm")
             // Snapdragon 7+ Gen 3: 1 prime + 4 performance cores; the 3 small cores would slow it down.
             val h = nativeLoad(file(context).path, 4)
-            if (h == 0L) return false
-            if (!nativeSetPrefix(h, PREFIX)) { nativeFree(h); return false }
-            handle = h
-            return true
+            if (h == 0L) return 0L
+            if (!nativeSetPrefix(h, PREFIX)) { nativeFree(h); return 0L }
+            android.util.Log.i("JarvisLLM", "loaded in ${System.currentTimeMillis() - started} ms")
+            return h
         } catch (error: Throwable) {
             android.util.Log.e("JarvisLLM", "load failed", error)
-            return false
-        } finally {
-            loading = false
+            return 0L
         }
     }
 
     /** The action for a command, or null when the model isn't ready or the answer is unusable. */
     fun decide(command: String): JSONObject? {
-        if (!load()) return null
         val words = command.replace("<|", "").replace("|>", "").take(300)
         val suffix = "<|im_start|>user\n$words /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
         val started = System.currentTimeMillis()
-        val raw = String(nativeGenerate(handle, suffix, GRAMMAR, 120), Charsets.UTF_8)
+        val raw = engine.use { String(nativeGenerate(it, suffix, GRAMMAR, 120), Charsets.UTF_8) } ?: return null
         android.util.Log.i("JarvisLLM", "decided in ${System.currentTimeMillis() - started} ms: $raw")
         return try { JSONObject(raw).takeIf { it.optString("action") in ACTIONS } } catch (_: Exception) { null }
     }
 
-    /** Download the model (resumes a partial file), verify its SHA-256, then load it. */
+    /** Download the model (resumes a partial file), verify its SHA-256, then check that it loads. */
     fun download(): String {
         val target = file(context)
         if (downloaded(context)) return if (load()) "ready" else "couldn't load the model"

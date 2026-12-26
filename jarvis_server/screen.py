@@ -104,7 +104,7 @@ async def screen_stream(request):
         return JSONResponse({"error": "The PC is locked. Sign in on the PC first."}, status_code=423)
     from jarvis_core import remote_screen, sessions
 
-    from jarvis_core import app_devices
+    from jarvis_core import permissions
 
     who = web.caller(request)
     max_side = {"low": 960, "high": 1600}.get(request.query_params.get("q", ""), 1280)
@@ -135,7 +135,7 @@ async def screen_stream(request):
                 continue
             if time.monotonic() - last_check > 2:
                 last_check = time.monotonic()
-                if who.device and not app_devices.allowed(who.device, "screen.view"):
+                if not permissions.granted(who, "screen.view"):
                     break  # revoked, or the grant taken away: stop at once
             tick = time.monotonic()
             try:
@@ -181,7 +181,7 @@ async def screen_ws(websocket):
         await websocket.close(code=4000, reason=f"{ASSISTANT_NAME} is paused." if state.paused()
                               else "The PC is locked. Sign in on the PC first.")
         return
-    from jarvis_core import app_devices
+    from jarvis_core import permissions
 
     who = web.caller(websocket)
     best = {"high": 0, "low": 4}.get(websocket.query_params.get("q", ""), 1)
@@ -242,7 +242,7 @@ async def screen_ws(websocket):
             mode["secure"] = bool(locked)
             if now - last_beat > 2:  # Privacy Mode lasts while someone watches (C4)
                 last_beat = now
-                if who.device and not app_devices.allowed(who.device, "screen.view"):
+                if not permissions.granted(who, "screen.view"):
                     reason = "This device isn't allowed to see the PC screen any more."
                     break
                 from jarvis_core import privacy_mode
@@ -358,7 +358,7 @@ async def screen_video(websocket):
     child process (video_stream.VideoSession). Closes with 4010 when the viewer should use the tile stream instead."""
     from starlette.websockets import WebSocketDisconnect
 
-    from jarvis_core import app_devices, privacy_mode, remote_screen, sessions, video_stream
+    from jarvis_core import permissions, privacy_mode, remote_screen, sessions, video_stream
 
     if not web.authorized(websocket):
         await websocket.close(code=4401)
@@ -501,7 +501,7 @@ async def screen_video(websocket):
                         await anyio.to_thread.run_sync(privacy_mode.heartbeat)
                     except OSError:  # a locked or full disk must not end the stream; Privacy Mode ends itself when the beat lapses
                         stats["heartbeat_errors"] = stats.get("heartbeat_errors", 0) + 1
-                if who.device and not app_devices.allowed(who.device, "screen.view"):
+                if not permissions.granted(who, "screen.view"):
                     reason = "This device isn't allowed to see the PC screen any more."
                     stats["why"] = "grant removed"
                     break

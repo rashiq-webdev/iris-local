@@ -26,3 +26,4 @@ label.setup-option:hover { border-color: var(--line-strong); }
 .setup-panel details summary { cursor: pointer; color: var(--muted); font-size: 0.88rem; }
 .setup-panel details ul { margin: 0.6rem 0 0; padding-left: 1.2rem; font-size: 0.88rem; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { .setup-bar > div, .setup-option { transition: none; } }
+.setup-buttons { display: flex; flex-wrap: wrap; gap: 0.6rem; }

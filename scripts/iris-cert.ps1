@@ -6,7 +6,7 @@
  The token is never printed, written to a file or put on a command line.
 #>
 $python = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal/venv/Scripts/python.exe'
-if (-not (Test-Path -LiteralPath $python)) { throw 'Run setup.ps1 first.' }
+if (-not (Test-Path -LiteralPath $python)) { throw 'Iris is not installed for this Windows user. Install it first.' }
 Push-Location (Join-Path $PSScriptRoot '..')
 try {
     & $python -m jarvis_core.cert_renew @args

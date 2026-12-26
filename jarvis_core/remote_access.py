@@ -8,21 +8,35 @@ import json
 import os
 import shutil
 import subprocess
+import sys
 from . import state as settings_store
 from .branding import ASSISTANT_NAME
 
 SERVER = "http://127.0.0.1:8765"
+LINUX = sys.platform.startswith("linux")
 
 
 def by_hand(action):
     """The full command for a step: from any folder, and also where Windows does not allow scripts (its default)."""
-    script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "remote-call.ps1")
+    scripts = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+    if LINUX:       # iris.py pair lets in only the owner's login, then names the sudo command that is still missing
+        return "https://tailscale.com/download/linux" if action == "Install" else f'"{scripts}/linux/iris.py" pair'
+    if sys.platform == "darwin":
+        server = os.path.join(os.path.dirname(scripts), "voice_call_server.py")
+        command = f'"{sys.executable}" "{server}"'
+        if action == "Install":
+            return "https://tailscale.com/download/mac"
+        if action == "Enable":      # like remote-call.ps1: only the owner's login may reach the page, before it is published
+            return f"{command} --restrict-login && tailscale serve --bg --https=443 {SERVER}"
+        return f'{command} --allow-login {action.partition(" -Login ")[2]}'
+    script = os.path.join(scripts, "remote-call.ps1")
     return f'powershell -ExecutionPolicy Bypass -File "{script}" {action}'
 
 
+TAILSCALE_UP = "sudo tailscale up" if LINUX else "tailscale up"
 STEPS = {
     "install": "Install Tailscale on this PC: " + by_hand("Install"),
-    "sign_in": "Sign in to Tailscale on this PC (run: tailscale up), with the same account you use on your phone.",
+    "sign_in": f"Sign in to Tailscale on this PC (run: {TAILSCALE_UP}), with the same account you use on your phone.",
     "certificates": "Turn on HTTPS certificates for your tailnet in the Tailscale admin console (DNS > HTTPS Certificates).",
     "serve": f"Let your phone reach {ASSISTANT_NAME} (your tailnet only, never the internet): " + by_hand("Enable"),
     "restrict": f"Let only your own Tailscale login reach {ASSISTANT_NAME} (now anyone on your tailnet can open the sign-in page): "
@@ -32,6 +46,10 @@ STEPS = {
 
 
 def _tailscale():
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        return macos_system.tailscale()
     found = shutil.which("tailscale")
     if found:
         return found
@@ -66,7 +84,7 @@ def owner_login():
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         raise RuntimeError(f"Tailscale did not answer: {str(error)[:200]}") from None
     if found.get("BackendState") != "Running":
-        raise RuntimeError("Tailscale is not signed in on this PC. Run: tailscale up")
+        raise RuntimeError(f"Tailscale is not signed in on this PC. Run: {TAILSCALE_UP}")
     login = _login_of(found)
     if not login:
         raise RuntimeError("This PC's Tailscale has no user login (a tagged device).")
@@ -93,6 +111,22 @@ def restrict_login(follow_pc=False):
     return login, True
 
 
+def served_hosts():
+    """The Host values under which `tailscale serve` sends requests to this server: "<name>" on port 443, "<name>:<port>"
+    otherwise. Empty when nothing is published. Raises when Tailscale can't be asked."""
+    exe = _tailscale()
+    if not exe:
+        return set()
+    mine = str((_json(exe, "status").get("Self") or {}).get("DNSName") or "").rstrip(".").lower()
+    found = set()
+    for address, site in (_json(exe, "serve", "status").get("Web") or {}).items():
+        name, _, port = str(address).lower().rpartition(":")
+        proxies = [str((handler or {}).get("Proxy", "")).rstrip("/") for handler in ((site or {}).get("Handlers") or {}).values()]
+        if mine and name == mine and SERVER in proxies:
+            found |= {name, f"{name}:443"} if port == "443" else {f"{name}:{port}"}
+    return found
+
+
 def serves_jarvis(serve, host):
     """True when `tailscale serve` sends https://<host>/ to this server."""
     handlers = ((serve or {}).get("Web") or {}).get(f"{host}:443", {}).get("Handlers") or {}
@@ -100,8 +134,9 @@ def serves_jarvis(serve, host):
 
 
 def status():
-    """{"installed", "running", "address", "certificates", "serving", "next": [step texts], "error"?, "other_login"?}.
-    other_login: the only login that gets in is not the one this PC uses now, so the owner's phone is refused."""
+    """{"installed", "running", "address", "certificates", "serving", "next": [step texts], "error"?, "other_login"?,
+    "open_to_tailnet"?}. other_login: the only login that gets in is not the one this PC uses now, so the owner's phone is
+    refused. open_to_tailnet: published, but no login was chosen yet, so every account on the tailnet reaches the sign-in page."""
     found = {"installed": False, "running": False, "address": "", "certificates": False, "serving": False}
     exe = _tailscale()
     if not exe:
@@ -129,6 +164,7 @@ def status():
     if found["serving"]:
         allowed, mine = settings_store.load_settings().get("call_tailscale_login") or "", _login_of(state)
         if not allowed:
+            found["open_to_tailnet"] = True     # the app shows a warning and a button for this, not only the command
             steps.append(STEPS["restrict"])
         elif mine and mine.casefold() != allowed.casefold():
             found["other_login"] = allowed

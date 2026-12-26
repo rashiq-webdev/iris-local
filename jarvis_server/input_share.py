@@ -12,6 +12,7 @@ from starlette.routing import Route, WebSocketRoute
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import app_devices, connect_input, device_commands, permissions, state
+from jarvis_core.winapi import system_name
 from jarvis_server.taskutil import cancel_all
 from jarvis_server import web
 from jarvis_core.branding import ASSISTANT_NAME
@@ -297,7 +298,7 @@ async def start(request):
     if refused:
         return refused
     if not _supported():  # after the permission check, so every request is authorised before any other answer
-        return _error("Sharing keyboard and mouse is not available on Linux yet.", 409)
+        return _error(f"Sharing keyboard and mouse is not available on {system_name()} yet.", 409)
     refused = _desktop(request)
     if refused:
         return refused

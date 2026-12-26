@@ -95,7 +95,7 @@ internal class LiveRelay(private val context: Context) {
         val upstreamUrl = Jarvis.base.toHttpUrl().newBuilder().addPathSegments("livekit" + path).encodedQuery(query.ifEmpty { null }).build()
         val request = Request.Builder().url(upstreamUrl).header("X-Jarvis-Device", deviceKey).also { builder ->
             Jarvis.vpnSignature(upstreamUrl.toString(), "GET", upstreamUrl.encodedPath + (upstreamUrl.encodedQuery?.let { "?$it" } ?: ""))
-                ?.let { builder.header("X-Jarvis-Sig", it) }
+                .forEach { (name, value) -> builder.header(name, value) }
         }.build()
 
         val opened = java.util.concurrent.CountDownLatch(1)

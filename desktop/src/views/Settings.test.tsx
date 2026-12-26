@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { VERSION } from "../version";
 import type { JarvisClient } from "../api";
 import type { SecurityReport } from "../types";
 import Settings from "./Settings";
 import { BRAND } from "../branding";
 
-vi.mock("@tauri-apps/api/app", () => ({ getVersion: vi.fn().mockResolvedValue("2.0.0") }));
 vi.mock("@tauri-apps/plugin-autostart", () => ({
   disable: vi.fn(),
   enable: vi.fn(),
@@ -68,6 +68,15 @@ describe("Settings", () => {
     expect(screen.getByRole("tab", { name: "General" }).getAttribute("aria-selected")).toBe("true");
   });
 
+  it("takes a folder pasted from Windows' Copy as path, which puts quotes around it", async () => {
+    const approvedFolder = vi.fn().mockResolvedValue({ approved_roots: [] });
+    await renderSettings({ approvedFolder });
+    const box = screen.getByLabelText("Folder path");
+    fireEvent.change(box, { target: { value: '"D:\\My Projects"' } });
+    await act(async () => { fireEvent.submit(box.closest("form")!); });
+    expect(approvedFolder).toHaveBeenCalledWith("add", "D:\\My Projects");
+  });
+
   it("shows all five settings tabs", async () => {
     await renderSettings();
     const tabs = within(screen.getByRole("tablist", { name: "Settings sections" }));
@@ -81,7 +90,7 @@ describe("Settings", () => {
     await renderSettings();
     fireEvent.click(screen.getByRole("tab", { name: "About" }));
     expect(screen.getByRole("heading", { name: `About ${BRAND.product}` })).toBeTruthy();
-    expect(await screen.findByText("2.0.0")).toBeTruthy();
+    expect(await screen.findByText(VERSION)).toBeTruthy();
     expect(await screen.findByText("abc123")).toBeTruthy();
     expect(screen.getByText(/Apache License 2\.0/)).toBeTruthy();
   });
@@ -117,5 +126,17 @@ describe("Settings", () => {
     await act(async () => fireEvent.click(within(dialog).getByRole("button", { name: "Turn on" })));
     expect(client.setMode).toHaveBeenCalledExactlyOnceWith("advanced", true);
     await waitFor(() => expect(document.body.contains(dialog)).toBe(false));
+  });
+
+  it("lists the headings of the General tab, and a press brings that card into view", async () => {
+    await renderSettings();
+    const jump = document.querySelector(".settings-jump")!;
+    await waitFor(() => expect(within(jump as HTMLElement).getByText("Your keys")).toBeTruthy());
+    const names = Array.from(jump.querySelectorAll("button")).map((button) => button.textContent);
+    expect(names).toContain("Permission mode");
+    expect(names).not.toContain("Brain");          // a card of another tab
+    fireEvent.click(within(jump as HTMLElement).getByText("Your keys"));
+    expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
+    expect(document.activeElement?.textContent).toBe("Your keys");
   });
 });

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Build the Iris Linux release tarball from the files the public repository carries.
+"""Build the Iris Linux (or macOS) release tarball from the files the public repository carries.
 
-    python scripts/linux/make_tarball.py [--out DIR] [--version X.Y.Z]
+    python scripts/linux/make_tarball.py [--out DIR] [--version X.Y.Z] [--system macos]
 
-Writes <out>/iris-<version>-linux.tar.gz and <out>/SHA256SUMS. The archive is reproducible (sorted names, one fixed
+Writes <out>/iris-<version>-linux.tar.gz (or -macos: the same files, another name) and <out>/SHA256SUMS. The archive is reproducible (sorted names, one fixed
 modification time taken from the last commit, root ownership, normalised modes), has one top folder `iris-<version>/`, never
 holds absolute or `..` paths or links, and contains only files the public export would publish (no private notes, no
 recordings, no personal data). `install.sh --source FILE.tar.gz` installs from it. Nothing is signed or uploaded here.
@@ -25,6 +25,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 # notes or the desktop (Tauri) sources: those are built or served elsewhere.
 LEFT_OUT = ("android/", "website/", "desktop/", ".claude/")
 REQUIRED = ("voice_call_server.py", "scripts/linux/install.sh", "scripts/linux/iris_server.py")
+MACOS_REQUIRED = ("scripts/macos/install.sh", "scripts/macos/iris_server.py", "scripts/macos/launch_agent.py", "requirements/macos.lock")
 
 
 def version(root=ROOT):
@@ -62,16 +63,16 @@ def safe(name):
             and ":" not in name)
 
 
-def build(files, read, out_dir, release, mtime):
+def build(files, read, out_dir, release, mtime, system="linux"):
     """files: [(path, git mode)], read(path) -> bytes. Returns (archive path, sha256)."""
     names = {path for path, _ in files}
-    missing = [path for path in REQUIRED if path not in names]
+    missing = [path for path in REQUIRED + (MACOS_REQUIRED if system == "macos" else ()) if path not in names]
     if missing:
         raise SystemExit(f"The tarball would lack: {', '.join(missing)}")
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     top = f"iris-{release}"
-    target = out_dir / f"{top}-linux.tar.gz"
+    target = out_dir / f"{top}-{system}.tar.gz"
     buffer = io.BytesIO()
     with gzip.GzipFile(fileobj=buffer, mode="wb", mtime=mtime, compresslevel=9) as zipped:
         with tarfile.open(fileobj=zipped, mode="w", format=tarfile.PAX_FORMAT) as archive:
@@ -96,11 +97,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--out", default=str(ROOT / "dist-linux"))
     parser.add_argument("--version", default="")
+    parser.add_argument("--system", choices=("linux", "macos"), default="linux")
     args = parser.parse_args(argv)
     release = args.version or version()
     rows = tracked()
     mtime = int(git("log", "-1", "--format=%ct").strip())
-    target, digest = build(rows, blob, args.out, release, mtime)
+    target, digest = build(rows, blob, args.out, release, mtime, args.system)
     print(f"{target}  {target.stat().st_size} bytes  {len(rows)} files")
     print(f"sha256 {digest}")
     return 0

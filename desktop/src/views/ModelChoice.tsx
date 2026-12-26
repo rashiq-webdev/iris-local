@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import Loading from "../ui/Loading";
 import type { JarvisClient } from "../api";
 import { getModelChoices, loadModel, selectModel } from "../modelApi";
 import type { ModelChoices } from "../modelApi";
@@ -47,13 +48,16 @@ export default function ModelChoice({ client, models, onLoad }: {
 
   return (
     <section className="card">
-      <h2>Fast brain (Ollama)</h2>
+      <h2>Everyday AI model</h2>
+      <p className="muted small">The model that answers your everyday questions. It runs on this PC.</p>
       {readError ? <p role="alert" className="error">{readError}</p> : !choices ? (
-        <p className="muted">Loading…</p>
+        <Loading />
       ) : (
         <>
           <p>Selected: {choices.selected}</p>
-          {choices.options.length === 0 && <p>No approved models installed.</p>}
+          {choices.options.length === 0 && (
+            <p>No AI model is installed yet. Open the Explore models tab above, download one, then choose it here.</p>
+          )}
           <ul className="plain-list">
             {choices.options.map(({ name, vram_mb }) => (
               <li key={name} className="note-row">
@@ -61,16 +65,22 @@ export default function ModelChoice({ client, models, onLoad }: {
                   <span className="mono">{name}</span>
                   {vram_mb != null && <p className="muted small">About {(vram_mb / 1024).toFixed(1)} GB GPU memory</p>}
                 </div>
-                <div>
-                  <button disabled={busy !== null || choices.selected === name} aria-label={`Select ${name}`} onClick={() => void change("select", name)}>Select</button>
-                  <button disabled={busy !== null || models?.loaded?.some((item) => item.name === name)} aria-label={`Load ${name}`} onClick={() => void change("load", name)}>Load</button>
+                <div className="row">
+                  <button disabled={busy !== null || choices.selected === name} aria-label={`Select ${name}`}
+                          title="Use this model for everyday answers" onClick={() => void change("select", name)}>
+                    {choices.selected === name ? "In use" : "Use this"}
+                  </button>
+                  <button disabled={busy !== null || models?.loaded?.some((item) => item.name === name)} aria-label={`Load ${name}`}
+                          title="Get the model ready now, so the first answer is quick" onClick={() => void change("load", name)}>
+                    {models?.loaded?.some((item) => item.name === name) ? "Ready" : "Get ready now"}
+                  </button>
                 </div>
               </li>
             ))}
           </ul>
         </>
       )}
-      {busy && <p role="status">{busy === "load" ? "Loading model…" : "Saving selection…"}</p>}
+      {busy && <p role="status">{busy === "load" ? "Getting the model ready… this can take a minute." : "Saving your choice…"}</p>}
       {actionError && <p role="alert" className="error">{actionError}</p>}
     </section>
   );

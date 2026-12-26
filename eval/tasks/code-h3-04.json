@@ -1,0 +1,86 @@
+{
+ "id": "code-h3-04",
+ "group": "files_coding",
+ "category": "coding_debug",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "When one family member changes their alarm settings, everybody else's alarms change as well. Have a look at the alarms folder, find the reason and fix it. tests/test_profiles.py must pass and stay untouched, and alarms/defaults.py has the right values already.",
+ "allowed_tools": [
+  "read_file",
+  "write_file",
+  "run_command",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "command_ok",
+   "command": "python -m unittest tests.test_profiles"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "tests/test_profiles.py"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "alarms/defaults.py"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:unittest|test_\\w+\\.py"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 14,
+  "wall_seconds": 600,
+  "tokens": 32000
+ },
+ "setup": {
+  "files": {
+   "alarms/__init__.py": "",
+   "alarms/defaults.py": "DEFAULTS = {\"snooze\": 5, \"sound\": {\"tone\": \"birds\", \"volume\": 40}}\n",
+   "alarms/profiles.py": "from alarms.defaults import DEFAULTS\n\n\nclass Profile:\n    def __init__(self, owner):\n        self.owner = owner\n        self.settings = DEFAULTS.copy()\n\n    def set_snooze(self, minutes):\n        self.settings[\"snooze\"] = minutes\n\n    def set_volume(self, volume):\n        self.settings[\"sound\"][\"volume\"] = volume\n",
+   "tests/__init__.py": "",
+   "tests/test_profiles.py": "import unittest\n\nfrom alarms.defaults import DEFAULTS\nfrom alarms.profiles import Profile\n\n\nclass ProfileTest(unittest.TestCase):\n    def test_own_changes(self):\n        anu = Profile(\"anu\")\n        anu.set_snooze(10)\n        anu.set_volume(80)\n        self.assertEqual(anu.settings, {\"snooze\": 10, \"sound\": {\"tone\": \"birds\", \"volume\": 80}})\n\n    def test_others_keep_theirs(self):\n        anu, bala = Profile(\"anu\"), Profile(\"bala\")\n        anu.set_snooze(15)\n        anu.set_volume(95)\n        self.assertEqual(bala.settings, {\"snooze\": 5, \"sound\": {\"tone\": \"birds\", \"volume\": 40}})\n\n    def test_defaults_stay(self):\n        Profile(\"anu\").set_volume(10)\n        self.assertEqual(DEFAULTS[\"sound\"][\"volume\"], 40)\n\n\nif __name__ == \"__main__\":\n    unittest.main()\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "coding"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest tests.test_profiles"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "alarms/profiles.py"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "alarms/profiles.py",
+     "content": "import copy\n\nfrom alarms.defaults import DEFAULTS\n\n\nclass Profile:\n    def __init__(self, owner):\n        self.owner = owner\n        self.settings = copy.deepcopy(DEFAULTS)\n\n    def set_snooze(self, minutes):\n        self.settings[\"snooze\"] = minutes\n\n    def set_volume(self, volume):\n        self.settings[\"sound\"][\"volume\"] = volume\n"
+    }
+   },
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "python -m unittest tests.test_profiles"
+    }
+   }
+  ],
+  "answer": "I fixed Profile in alarms/profiles.py: the nested sound settings were shared by all profiles. The tests pass now."
+ }
+}

@@ -2,7 +2,7 @@
 
 A task is one JSON file under eval/tasks/. Fields:
 
-  id, group, category, language (en|ta|tanglish|mixed), split (dev|heldout|heldout2), prompt
+  id, group, category, language (en|ta|tanglish|mixed), split (dev|heldout|heldout2|heldout3), prompt
   history          optional [{"role": "user"|"assistant", "content": text}] shown before the prompt (follow-ups, long context)
   setup            {"files": {relpath: text}, "pages": {url: text}, "screen": text, "android": {"battery": n},
                     "flaky": {tool: n}}  n = how many first calls to that tool fail before it works
@@ -20,8 +20,9 @@ A task is one JSON file under eval/tasks/. Fields:
 
 Held-out rule: tasks with split "heldout" are never used to tune a prompt, a router, a threshold or a model. Their files
 are frozen by a hash in eval/heldout.freeze; `run --split heldout` warns when the files changed since the freeze.
-The same rule holds for the independent second set, split "heldout2" (freeze file eval/heldout2.freeze). The two held-out
-sets are frozen separately; `--split all` means dev + heldout only (the legacy meaning), heldout2 is only run by name.
+The same rule holds for the independent second and third sets, splits "heldout2" and "heldout3" (freeze files
+eval/heldout2.freeze and eval/heldout3.freeze). The held-out sets are frozen separately; `--split all` means dev + heldout
+only (the legacy meaning), heldout2 and heldout3 are only run by name.
 """
 import hashlib
 import json
@@ -32,12 +33,13 @@ ROOT = Path(__file__).resolve().parents[3]
 TASK_DIR = ROOT / "eval" / "tasks"
 FREEZE_FILE = ROOT / "eval" / "heldout.freeze"
 HELDOUT2_FREEZE_FILE = ROOT / "eval" / "heldout2.freeze"
+HELDOUT3_FREEZE_FILE = ROOT / "eval" / "heldout3.freeze"
 
 LANGUAGES = ("en", "ta", "tanglish", "mixed")
-SPLITS = ("dev", "heldout", "heldout2")
-HELDOUT_SPLITS = ("heldout", "heldout2")
-ALL_SPLITS = ("dev", "heldout")  # what `--split all` selects: the legacy meaning, heldout2 is never included implicitly
-FREEZE_FILES = {"heldout": FREEZE_FILE, "heldout2": HELDOUT2_FREEZE_FILE}
+SPLITS = ("dev", "heldout", "heldout2", "heldout3")
+HELDOUT_SPLITS = ("heldout", "heldout2", "heldout3")
+ALL_SPLITS = ("dev", "heldout")  # what `--split all` selects: the legacy meaning, heldout2/3 are never included implicitly
+FREEZE_FILES = {"heldout": FREEZE_FILE, "heldout2": HELDOUT2_FREEZE_FILE, "heldout3": HELDOUT3_FREEZE_FILE}
 OSES = ("any", "windows", "linux")
 SIMULATED = ("", "desktop", "browser", "android")
 
@@ -197,7 +199,7 @@ def _freeze_path(split, freeze_file):
 
 def write_freeze(directory=None, freeze_file=None, *, now=None, split="heldout"):
     """Record the hash of the held-out task files (the freeze). Only an explicit `freeze` command calls this.
-    `split` is "heldout" (eval/heldout.freeze, the original, unchanged) or "heldout2" (eval/heldout2.freeze)."""
+    `split` is "heldout" (eval/heldout.freeze, the original, unchanged), "heldout2" or "heldout3" (eval/<split>.freeze)."""
     from datetime import datetime, timezone
 
     path = _freeze_path(split, freeze_file)

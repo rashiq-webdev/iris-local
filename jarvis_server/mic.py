@@ -11,6 +11,7 @@ from starlette.responses import JSONResponse
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import app_devices, audio_endpoints, audio_stream, permissions, privacy_mode, sessions, state
+from jarvis_core.winapi import system_name
 from jarvis_server.taskutil import cancel_all
 from jarvis_server import web
 import voice_call_server as srv
@@ -37,7 +38,7 @@ def _environment(settings):
         return f"{ASSISTANT_NAME} is in safe mode."
     if sessions.active_session() != sessions.own_session() or srv.pc_locked() is not False:
         if sys.platform != "win32":
-            return "Lock detection is not available on Linux yet, so the PC's microphone stays off."
+            return f"Lock detection is not available on {system_name()} yet, so the PC's microphone stays off."
         return "Unlock and sign in to this Windows session first."
     # The validated C4 journal is set before display detachment, including during startup.
     if privacy_mode._journal().get("on"):

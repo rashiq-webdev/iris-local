@@ -1,4 +1,6 @@
 import "./AiHub.css";
+import Loading from "../ui/Loading";
+import RefreshButton from "../ui/RefreshButton";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { JarvisClient } from "../api";
@@ -8,6 +10,7 @@ import { confirmAsk } from "../ui/ask";
 import Tabs, { type TabRequest } from "../ui/Tabs";
 import Brains from "./Models";
 import Community from "./Community";
+import { AddEngine } from "./SetupPanel";
 import { BRAND } from "../branding";
 
 export const purposes: Record<Purpose, [string, string]> = {
@@ -110,7 +113,7 @@ function HardwareCard({ view }: { view: HubView }) {
   return <section className="hub-card">
     <header className="hub-head"><h2><Icon name="pc" /> This PC</h2>
       <Chip tone={engines.ollama.running ? "ok" : "warn"}>
-        {engines.ollama.running ? `Ollama ${engines.ollama.version || ""} running` : "Ollama isn't running"}
+        {engines.ollama.installed === false ? "No local AI engine yet" : engines.ollama.running ? `Ollama ${engines.ollama.version || ""} running` : "Ollama isn't running"}
       </Chip></header>
     <div className="hub-stats">
       <div><h3>Graphics</h3><strong>{gpu?.name || "No dedicated graphics card"}</strong>
@@ -452,7 +455,7 @@ export default function AiHub({ client, requestedTab }: { client: JarvisClient; 
 
   const refresh = useCallback(async () => {
     const signal = lifetime.current?.signal;
-    if (!signal || signal.aborted) return;
+    if (!signal || signal.aborted) return false;
     const id = ++generation.current;
     setRefreshing(true);
     try {
@@ -460,12 +463,14 @@ export default function AiHub({ client, requestedTab }: { client: JarvisClient; 
       if (!signal.aborted && generation.current === id) {
         setView(old => ({ ...next, history: next.history ?? old?.history }));
         setLoadError("");
+        return true;
       }
     } catch (err) {
       if (!signal.aborted && generation.current === id) setLoadError(message(err));
     } finally {
       if (!signal.aborted && generation.current === id) setRefreshing(false);
     }
+    return false;
   }, [client]);
 
   useEffect(() => {
@@ -576,13 +581,14 @@ export default function AiHub({ client, requestedTab }: { client: JarvisClient; 
   ];
   return <div className="page hub-page">
     <header className="hub-heading"><div><h1>AI Hub</h1>
-      <p>Manage local models and runtime presets on this PC. Cloud is off unless you add a key.</p></div>
-      <button className="hub-refresh" disabled={refreshing || busy} onClick={() => void refresh()}><Icon name="refresh" /> Refresh</button>
+      <p>Choose, download and manage the AI models on this PC. Nothing goes to the cloud unless you add a key.</p></div>
+      <RefreshButton className="hub-refresh" disabled={busy} onRefresh={refresh} />
     </header>
     {loadError && <div className="hub-card hub-error" role="alert">{loadError}{" "}
       <button disabled={refreshing} onClick={() => void refresh()}>Retry</button></div>}
     {actions.error("poll")}
-    {!view ? !loadError && <p className="hub-card" role="status">Loading AI Hub…</p> :
+    {view && <AddEngine view={view} onDone={() => void refresh()} />}
+    {!view ? !loadError && <Loading announce className="hub-card" label="Loading AI Hub…" lines={3} /> :
       <Tabs active={tab} onChange={setTab} tabs={tabs} label="AI Hub navigation">
         {tab === "overview" && <div className="hub-overview"><EverydayCard view={view} onConfigure={() => setTab("brains")} /><HardwareCard view={view} />
           <Recommendations view={view} actions={actions} /><div className="hub-bottom">

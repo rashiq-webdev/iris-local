@@ -11,6 +11,7 @@
 #![cfg_attr(all(not(debug_assertions), target_os = "windows"), windows_subsystem = "windows")]
 
 mod branding;
+mod links;
 mod overlay;
 mod pill;
 mod setup;
@@ -45,8 +46,8 @@ fn launch_flags() -> LaunchFlags {
 }
 
 /// The data folder the Iris server uses: %LOCALAPPDATA%\OpenJarvisLocal on Windows (unchanged); on Linux
-/// $IRIS_DATA_DIR, else $XDG_DATA_HOME/iris-local, else ~/.local/share/iris-local (the same rule as
-/// jarvis_core/data_root.py).
+/// $IRIS_DATA_DIR, else $XDG_DATA_HOME/iris-local, else ~/.local/share/iris-local; on macOS $IRIS_DATA_DIR, else
+/// ~/Library/Application Support/iris-local (the same rules as jarvis_core/data_root.py).
 #[cfg(windows)]
 pub(crate) fn data_folder() -> Result<PathBuf, String> {
     let base = std::env::var("LOCALAPPDATA").map_err(|_| "LOCALAPPDATA is not set".to_string())?;
@@ -58,6 +59,10 @@ pub(crate) fn data_folder() -> Result<PathBuf, String> {
     let absolute = |name: &str| std::env::var_os(name).map(PathBuf::from).filter(|path| path.is_absolute());
     if let Some(folder) = absolute("IRIS_DATA_DIR") {
         return Ok(folder);
+    }
+    if cfg!(target_os = "macos") {
+        let home = absolute("HOME").ok_or_else(|| "HOME is not set".to_string())?;
+        return Ok(home.join("Library").join("Application Support").join("iris-local"));
     }
     if let Some(base) = absolute("XDG_DATA_HOME") {
         return Ok(base.join("iris-local"));
@@ -103,7 +108,7 @@ fn report_hotkey(app: &AppHandle, ok: bool) {
 fn local_token() -> Result<String, String> {
     std::fs::read_to_string(data_folder()?.join("local-hud-token"))
         .map(|token| token.trim().to_string())
-        .map_err(|_| format!("{} isn't set up for this {} account yet (no local sign-in token).", branding::ASSISTANT_NAME, branding::OS_ACCOUNT))
+        .map_err(|_| format!("{} is running on this PC, but not for this {} account. If another account on this PC uses it, sign out of that account (or restart the PC), then try again.", branding::ASSISTANT_NAME, branding::OS_ACCOUNT))
 }
 
 /// Only the app's own page may use the microphone (for talking to Jarvis); camera and location are always refused.
@@ -256,8 +261,11 @@ fn main() {
         })
         .setup(move |app| {
             tray(app.handle())?;
-            overlay::watch(app.handle().clone()); // the guide overlay exists only while overlay_companion is on
-            pill::watch(app.handle().clone()); // the confirmation pill window exists only while confirm_pill is on
+            // Not on macOS yet: whether these windows are really see-through there was never tried, and the overlay covers the screen.
+            if !cfg!(target_os = "macos") {
+                overlay::watch(app.handle().clone()); // the guide overlay exists only while overlay_companion is on
+                pill::watch(app.handle().clone()); // the confirmation pill window exists only while confirm_pill is on
+            }
             // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Jarvis
             // Desktop still starts; the tray's Pause works either way.
             let emergency = app.global_shortcut().register(hotkey);
@@ -278,10 +286,15 @@ fn main() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, overlay::overlay_info, pill::pill_interactive, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
+        .invoke_handler(tauri::generate_handler![local_token, show_main, hide_compact, launch_flags, links::open_link, overlay::overlay_info, pill::pill_interactive, setup::setup_state, setup::run_setup, setup::start_server, setup::update_server])
         .build(tauri::generate_context!())
         .expect("the desktop app failed to start")
-        .run(|_, event| {
+        .run(|_app, event| {
+            // A click on the Dock icon while the window is closed to the menu bar.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                show(_app);
+            }
             if let tauri::RunEvent::Exit = event {
                 if let Ok(folder) = data_folder() {
                     let _ = std::fs::remove_file(folder.join("emergency-hotkey.json"));

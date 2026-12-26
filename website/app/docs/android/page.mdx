@@ -7,33 +7,58 @@ export const metadata = {
 
 ## Get the app
 
-The companion app requires Android 8 or later. Download the beta APK from the [download page](/download/#android); it is not on
-Google Play. You can also [build it from source](/docs/building/).
+The companion app needs Android 8 or later. It is not on Google Play, so you install it from a file:
 
-## Pair with your PC
+1. On the phone, open the [download page](/download/#android) and download the APK file.
+2. Open the downloaded file from the notification or from the Files app.
+3. Android asks before it installs an app from outside Google Play. Choose **Settings**, allow it for your browser or Files app, and go
+   back. The words differ a little from phone to phone.
+4. Choose **Install**. Google Play Protect may say it doesn't know the app. Go on only if you got the file from this site.
+5. Open **Iris** and follow its setup.
 
-1. In Iris Desktop, open **My devices > Pair** for this PC's address and the setup steps.
-2. Connect the PC and phone over a private connection: your own [Tailscale](https://tailscale.com) network, or your own
-   WireGuard VPN through a server you control (experimental, off by default; it refuses anything that is not your paired
-   devices). For Tailscale, press **Set up phone access** in Iris Desktop
-   (beta 4.1 or later) and sign in on Tailscale's page. Then install Tailscale on the phone and sign in with the same account.
-3. In the phone app's setup, enter the PC's address. Enter the 6-digit pairing code or scan the QR code shown in Iris Desktop.
-4. In **My devices**, switch on the abilities you want to give the phone. Each device gets only the abilities you enable for it.
+You can also [build it from source](/docs/building/).
 
-Depending on the abilities you enable, you can view either device's screen on the other, access files from shared folders,
-share links, text and clipboard contents, ring a device or control media. You can also see phone notifications and place
-calls from the PC.
+<h2 id="ways-to-connect">Ways to connect</h2>
+
+Your phone reaches your PC over one of three private paths. None of them puts Iris itself on the open internet.
+
+- **[Tailscale](https://tailscale.com) (recommended).** Works at home and away, and you can pair over it. Tailscale must be signed in on both
+  devices.
+- **Home Wi-Fi.** Works only on the same Wi-Fi, and you can pair over it. It is off by default: turn on **Local network connection** under
+  **My devices > Privacy & network**. It answers only on a network Windows calls Private, so not on public Wi-Fi. It needs a Windows PC, and
+  it has been tested less than Tailscale.
+- **Your own WireGuard VPN (experimental, advanced).** Works at home and away, but you can't pair over it: pair over Tailscale or home Wi-Fi
+  first. It is off by default and answers only devices you already paired.
+
+<h2 id="pair-with-your-pc">Pair with your PC</h2>
+
+Having Tailscale on both devices is not enough: the PC must also let your phone in. These steps are for Beta 5 on the PC and on the
+phone. If you have an older beta, [download](/download/) both and install them over the old ones; your data is kept.
+
+1. On the PC, open **My devices > Pair** and choose **Set up phone access**. It installs Tailscale if needed, opens its sign-in page
+   and lets in only your own Tailscale login.
+2. On the phone, install Tailscale, sign in with the same account and switch it on.
+3. On the PC, choose **Pair a new device**. Point the phone's own **camera app** at the QR code and tap the link. Iris opens with the
+   address filled in. Then enter the 6-digit code.
+
+### After pairing
+
+A newly paired phone can only talk to Iris. In **My devices** on the PC, switch on anything else it may do, such as seeing or
+controlling the PC screen.
+
+On home Wi-Fi, scan the QR code if you can. If you type the code, the phone shows a check code: go on only if the PC shows exactly
+the same one.
+
+### How long a pairing code works
+
+A pairing code and its QR code work once, for **5 minutes**. After **5 wrong tries** that pairing is cancelled. If either happens, start a
+new pairing on the PC; the old code never works again. After 20 wrong tries within 10 minutes, all pairing pauses for a while.
 
 ## Remote desktop
 
 The PC view's toolbar groups controls under **View**, **Input**, **Shortcuts** and **Quality**. Open the keyboard when
 you need it. In full screen, the toolbar hides automatically. Tap the screen to bring it back.
 The **LIVE** line shows frame rate, PC time, decode time and link time. The toolbar and live stats are in preview.
-
-## Native screens
-
-Open **This phone > Try the new app (preview)** to see the native **Home**, **AI**, **Devices**, **Activity** and
-**Settings** screens.
 
 ## Permissions the app asks for
 

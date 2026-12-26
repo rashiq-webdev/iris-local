@@ -21,7 +21,7 @@ import secrets
 import threading
 import time
 
-from . import state
+from . import state, unlock
 from .unlock import sign
 
 HOME = Path(os.environ.get("ProgramData", r"C:\ProgramData")) / "JarvisUnlock"
@@ -72,8 +72,6 @@ def control_enabled():
 def status():
     """What the phone needs to decide what to offer (no secrets: three booleans). `control` is only true while viewing is on too."""
     on = enabled()
-    from . import unlock
-
     return {"on": on, "installed": available(), "control": on and control_enabled(), "helper": unlock.helper_state()}
 
 
@@ -108,13 +106,13 @@ def request_input(control, timeout=25.0, home=None):
     try:
         key = (home / "key").read_bytes().strip()
     except OSError:
-        return {"ok": False, "detail": "Lock screen control isn't set up on this PC (scripts\\setup-unlock.ps1)."}
+        return {"ok": False, "detail": "Lock screen control isn't set up on this PC. " + unlock.how_to_set_up()}
     if isinstance(control, dict) and control.get("action") == "text":
         if not TEXT_ENABLED:
             return {"ok": False, "reason": "text_off", "detail": "Typing isn't available yet: use the lock screen's own PIN pad (taps)."}
         if not requests_private(home):
             return {"ok": False, "reason": "unsafe_folder", "detail": "Typing is blocked: other accounts on this PC can read the helper's "
-                    "request folder. Run scripts\\setup-unlock.ps1 -Update once."}
+                    "request folder. " + unlock.how_to_set_up()}
     if not _lock.acquire(timeout=LOCK_WAIT):
         return {"ok": False, "reason": "busy", "detail": "The lock screen is busy with another request."}
     try:
@@ -150,10 +148,10 @@ def request_shot(timeout=12.0, home=None):
         key = (home / "key").read_bytes().strip()
     except OSError:
         return {"ok": False, "reason": "not_installed",
-                "detail": "Lock screen viewing isn't set up on this PC (scripts\\setup-unlock.ps1)."}
+                "detail": "Lock screen viewing isn't set up on this PC. " + unlock.how_to_set_up()}
     if not (home / "shots").is_dir():
         return {"ok": False, "reason": "not_installed",
-                "detail": "The unlock helper is too old for lock screen viewing: run scripts\\setup-unlock.ps1 -Update."}
+                "detail": "The unlock helper is too old for lock screen viewing. " + unlock.how_to_set_up()}
     with _lock:
         if time.monotonic() - _last[0] < MIN_GAP:
             return {"ok": False, "reason": "too_fast", "detail": "Slow down: one frame per second at most."}

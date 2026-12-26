@@ -8,6 +8,7 @@ from unittest import mock
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import privacy_mode, sessions, video_stream
+from jarvis_core.permissions import Caller
 from jarvis_server import screen
 
 
@@ -31,7 +32,7 @@ class ScreenVideoTests(unittest.IsolatedAsyncioTestCase):
         for patch in (
             mock.patch.object(screen.web, "authorized", return_value=True),
             mock.patch.object(screen.web, "capability_refused", return_value=None),
-            mock.patch.object(screen.web, "caller", return_value=SimpleNamespace(device=None)),
+            mock.patch.object(screen.web, "caller", return_value=Caller("desktop", "", True)),
             mock.patch.object(screen.state, "paused", return_value=False),
             mock.patch.object(screen.state, "load_settings", self.load_settings),
             mock.patch.object(screen.state, "audit"),

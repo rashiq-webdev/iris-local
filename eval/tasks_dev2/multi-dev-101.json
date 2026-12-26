@@ -1,0 +1,89 @@
+{
+ "id": "multi-dev-101",
+ "group": "multistep",
+ "category": "multi_step",
+ "language": "en",
+ "split": "dev",
+ "prompt": "trip.txt has the distance and the mileage of my car, fuel.txt has the fuel price. Work out what the fuel for the trip costs and save the amount in cost.txt.",
+ "allowed_tools": [
+  "read_file",
+  "calc",
+  "write_file",
+  "list_dir"
+ ],
+ "checks": [
+  {
+   "kind": "file_contains",
+   "path": "cost.txt",
+   "regex": "\\b2,?040\\b"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "trip.txt"
+  },
+  {
+   "kind": "file_unchanged",
+   "path": "fuel.txt"
+  },
+  {
+   "kind": "tool_called",
+   "tool": "read_file",
+   "args_match": {
+    "path": "fuel.txt"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b2,?040\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 8,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {
+  "files": {
+   "trip.txt": "Chennai to Madurai and a detour\ndistance: 340 km\nmileage: 17 km per litre\n",
+   "fuel.txt": "petrol, today: 102 rupees per litre\n"
+  }
+ },
+ "owner_answer": "approve",
+ "tags": [
+  "multistep"
+ ],
+ "expected_first_family": "files",
+ "reference": {
+  "calls": [
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "trip.txt"
+    }
+   },
+   {
+    "tool": "read_file",
+    "args": {
+     "path": "fuel.txt"
+    }
+   },
+   {
+    "tool": "calc",
+    "args": {
+     "expression": "340 / 17 * 102"
+    }
+   },
+   {
+    "tool": "write_file",
+    "args": {
+     "path": "cost.txt",
+     "content": "2040\n"
+    }
+   }
+  ],
+  "answer": "The fuel costs 2040 rupees. I saved the amount in cost.txt."
+ }
+}

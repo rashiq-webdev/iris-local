@@ -98,4 +98,5 @@ class Rails:
                 "min_free_ram_mb": None if watch is None or watch.min_free_ram_mb is None else round(watch.min_free_ram_mb),
                 "peak_gpu_used_mb": None if watch is None or watch.peak_gpu_used_mb is None else round(watch.peak_gpu_used_mb),
                 "peak_ollama_ram_mb": None if watch is None or watch.peak_ollama_ram_mb is None else round(watch.peak_ollama_ram_mb),
+                "memory_growth": [] if watch is None else watch.memory_growth(),
                 "abort_rail_mb": self.abort_free_ram_mb}

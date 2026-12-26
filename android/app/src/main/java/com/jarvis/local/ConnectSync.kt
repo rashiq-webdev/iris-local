@@ -115,17 +115,29 @@ object ConnectSync {
     fun probe(context: Context, endpoint: LanClient.Endpoint? = LanClient.known()): Boolean {
         val key = Jarvis.deviceKey(context)
         if (endpoint == null || key == null || !onWifi(context)) {
-            LanClient.setVerified(false)
+            LanClient.setVerified(false, if (endpoint == null) "no home address known" else if (key == null) "not paired" else "not on Wi-Fi")
             return false
         }
+        var refused = false
+        var why = ""
         val ok = try {
             val reply = Jarvis.send(endpoint.base + "/app/connect-info", "GET", null, "application/json", key, null,
                 5_000, endpoint, "/app/connect-info")
-            reply.status == 200 && !reply.lanRefused
-        } catch (_: Exception) { false }
-        if (ok) LanClient.setVerified(true) else LanClient.markDown(5 * 60_000L)  // discovery may find it again
+            refused = reply.lanRefused
+            why = "the check answered ${reply.status}"
+            reply.status == 200 && !refused
+        } catch (error: Exception) { why = "the check failed: ${problem(error)}"; false }
+        when {
+            ok -> LanClient.setVerified(true)
+            refused -> SelfHeal.noteRefused(context)     // the PC is there and said no: ask again soon
+            else -> LanClient.markDown(5 * 60_000L, why)  // discovery may find it again
+        }
         return ok
     }
+
+    /** The kinds of the errors (never their text, which can hold an address). */
+    internal fun problem(error: Throwable): String =
+        generateSequence(error) { it.cause }.take(4).joinToString(" < ") { it.javaClass.simpleName }
 
     private fun onWifi(context: Context): Boolean {
         val manager = context.getSystemService(android.net.ConnectivityManager::class.java) ?: return false

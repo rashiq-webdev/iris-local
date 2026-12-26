@@ -9,7 +9,7 @@ from starlette.websockets import WebSocket
 
 from jarvis_core import app_devices, connect_identity, connect_lan, privacy_mode, sessions, video_stream
 from jarvis_server import screen
-from tests.test_connect_pairing import new_key, sign
+from tests.test_connect_pairing import new_key, sign2
 
 LOCAL = "192.168.1.5"
 
@@ -20,12 +20,12 @@ class AcksThroughTheLanWrapper(unittest.IsolatedAsyncioTestCase):
         path = "/screen/video"
         scope = {"type": "websocket", "path": path, "query_string": b"", "client": ("192.168.1.20", 50555),
                  "server": (LOCAL, 8766), "subprotocols": [],
-                 "headers": [(b"x-jarvis-device", b"token"), (b"x-jarvis-sig", sign(private, "GET", path).encode())]}
+                 "headers": [(b"x-jarvis-device", b"token"), (b"x-jarvis-sig2", sign2(private, "GET", path).encode())]}
         session = mock.Mock()
         session.timings = mock.Mock(wraps=video_stream.VideoTimings())
         session.next.side_effect = lambda key: ({"type": "frame", "key": key}, b"x")
         for patch in (
-            mock.patch.object(app_devices, "device", return_value={"id": "phone", "public_key": public}),
+            mock.patch.object(app_devices, "device", return_value={"id": "phone", "public_key": public, "sig": 2}),
             mock.patch.object(connect_lan, "home_addresses", return_value=[LOCAL]),
             mock.patch.object(app_devices, "mark_seen"),
             mock.patch.object(connect_identity, "_seen", {}),

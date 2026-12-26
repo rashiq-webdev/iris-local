@@ -5,6 +5,6 @@ import react from "@vitejs/plugin-react";
 export default defineConfig({
   plugins: [react()],
   clearScreen: false,
-  server: { port: 1420, strictPort: true, host: "localhost" },
+  server: { port: 1420, strictPort: true, host: "localhost", fs: { allow: [".."] } },  // "..": src/version.ts reads ../VERSION
   build: { target: "es2022", outDir: "dist", sourcemap: false },
 });

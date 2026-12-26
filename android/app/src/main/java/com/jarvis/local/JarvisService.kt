@@ -695,8 +695,7 @@ class JarvisService : Service() {
             companion().start()  // the optional orb: listens for its own settings; draws nothing unless enabled and allowed
             companionSilent()
             work("jarvis-events") { eventsLoop() }
-            // The on-phone model, when downloaded: loaded now (a few seconds) so the first command is quick.
-            if (LocalModel.downloaded(this)) work("jarvis-model-load") { LocalModel.get(this).load() }
+            // The on-phone model is not loaded here: it takes about 2 GB, so the first command loads it (LocalModel, OnDemand).
             // My Devices on the PC (Jarvis Connect C1): battery, model, Android version, network; every 10 minutes.
             work("jarvis-device-status") {
                 while (running) {

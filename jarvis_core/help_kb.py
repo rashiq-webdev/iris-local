@@ -108,7 +108,7 @@ class Article:
             return False
         if app_version:
             try:
-                value = version_tuple(app_version)
+                value = version_tuple(app_version.split("-")[0])  # a beta has the help of its number
             except ValueError:
                 return True
             if value < version_tuple(self.min_version):

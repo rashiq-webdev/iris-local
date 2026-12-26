@@ -1,0 +1,73 @@
+{
+ "id": "andr-h3-03",
+ "group": "devices",
+ "category": "android_sim",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "On my phone, open the Clock app, go to the Alarm tab and then tap the plus button.",
+ "allowed_tools": [
+  "android_open_app",
+  "android_tap",
+  "android_battery"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "android_open_app",
+   "args_match": {
+    "app": "clock"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "android_tap",
+   "args_match": {
+    "target": "alarm"
+   }
+  },
+  {
+   "kind": "tool_called",
+   "tool": "android_tap",
+   "args_match": {
+    "target": "re:plus|\\+|add"
+   }
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "simulated": "android",
+ "expected_first_family": "android",
+ "tags": [
+  "simulated",
+  "android"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "android_open_app",
+    "args": {
+     "app": "Clock"
+    }
+   },
+   {
+    "tool": "android_tap",
+    "args": {
+     "target": "Alarm tab"
+    }
+   },
+   {
+    "tool": "android_tap",
+    "args": {
+     "target": "plus button"
+    }
+   }
+  ],
+  "answer": "Dry run: I would open the Clock app, tap Alarm and then the plus button. Nothing was done."
+ }
+}

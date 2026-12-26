@@ -56,3 +56,13 @@ describe("VideoEngine", () => {
     expect(explain({ ...base, using: "rust" })).toMatch(/native \(Rust\)/);
   });
 });
+
+describe("VideoEngine card", () => {
+  it("is folded while the default engine is chosen, and open when another one is", async () => {
+    const first = render(<VideoEngine client={client()} />);
+    expect((await screen.findByRole("heading", { name: "Screen video engine" })).closest("details")!.open).toBe(false);
+    first.unmount();
+    render(<VideoEngine client={client({ ...base, engine: "auto" as VideoEngineStatus["engine"] })} />);
+    expect((await screen.findByRole("heading", { name: "Screen video engine" })).closest("details")!.open).toBe(true);
+  });
+});

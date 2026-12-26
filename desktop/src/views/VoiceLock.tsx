@@ -50,7 +50,7 @@ export default function VoiceLock({ client }: { client: JarvisClient }) {
         setRecording(true);
         setNote("");
       } catch (error) {
-        setNote(`Can't use the microphone: ${error instanceof Error ? error.message : String(error)}`);
+        setNote(error instanceof Error ? error.message : String(error));
       }
       return;
     }

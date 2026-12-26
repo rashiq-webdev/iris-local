@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Loading from "../ui/Loading";
 import type { ReactNode } from "react";
 import type { JarvisClient } from "../api";
 import { activateProfile, getBrains, resetProfile, setProfile } from "../brainProfiles";
@@ -130,7 +131,7 @@ export default function BrainProfiles({ client }: { client: JarvisClient }) {
       <h2>Profiles</h2>
       <p className="muted small">A profile is the model, context size and answer length for one kind of request.</p>
       {error && <p className="hub-error" role="alert">{error}</p>}
-      {!view ? (!error && <p className="muted">Loading…</p>) : (
+      {!view ? (!error && <Loading />) : (
         <>
           <div className="hub-card hub-auto" data-active={view.active === "auto"}>
             <div className="hub-between">

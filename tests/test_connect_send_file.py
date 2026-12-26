@@ -40,7 +40,7 @@ class SendFileTests(FilesBase):
         self.assertFalse(device_commands.has(self.device))
 
     def test_the_approved_file_reaches_the_phones_feed_and_downloads(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

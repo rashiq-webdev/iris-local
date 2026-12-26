@@ -53,6 +53,7 @@ function renderDevices(
     lanStatus: vi.fn<JarvisClient["lanStatus"]>().mockResolvedValue({
       enabled: false, running: false, port: 8766, addresses: [], fingerprint: "", discovery: false, error: "",
     }),
+    pinAccess: vi.fn<JarvisClient["pinAccess"]>().mockResolvedValue({ remote_sign_in: true, grants: ["assistant"], choices: {}, suggest_off: false }),
     revokeDevice: vi.fn<JarvisClient["revokeDevice"]>().mockResolvedValue({ ok: true }),
     updateDevice: vi.fn<JarvisClient["updateDevice"]>().mockResolvedValue({ ok: true, device: devices[0] }),
     setSecureScreen: vi.fn(),
@@ -94,6 +95,16 @@ describe("Devices", () => {
     expect(within(panel).getByText("online · local network")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Devices", selected: true })).toBeTruthy();
     expect(within(panel).queryByRole("button", { name: "Start" })).toBeNull();
+  });
+
+  it("says that a phone which only knows the PIN can't approve, and nothing for a paired one", async () => {
+    const text = /can say no but not approve anything/;
+    renderDevices([{ ...phone, trusted: false, by_pin: true }]);
+    expect(await screen.findByText(text)).toBeTruthy();
+    cleanup();
+    renderDevices();
+    await screen.findByRole("button", { name: "Remove device" });
+    expect(screen.queryByText(text)).toBeNull();
   });
 
   it("loads the PC sound setting and lists the phone's PC sound permission", async () => {
@@ -272,7 +283,8 @@ describe("Devices", () => {
 
     it("is not shown when no device is paired", async () => {
       renderDevices([]);
-      await screen.findByText(/No devices paired yet/);
+      fireEvent.click(await screen.findByRole("tab", { name: "Devices" }));
+      expect(await screen.findByRole("button", { name: /Pair your first device/ })).toBeTruthy();   // an empty list offers the next step
       expect(screen.queryByRole("button", { name: "Enable all permissions" })).toBeNull();
       expect(screen.queryByRole("button", { name: "Turn all off" })).toBeNull();
     });
@@ -348,6 +360,17 @@ describe("the pairing panel", () => {
     client.revokeDevice.mockRejectedValue(new Error("The PC did not answer."));
     await answer(await openRemoveDialog(), "Remove");
     expect(await screen.findByText(`${phone.name} was NOT removed: The PC did not answer.`)).toBeTruthy();
+  });
+
+  it("says that a new device can only talk to the assistant, before and after pairing", async () => {
+    const client = { startPairing: vi.fn(async () => ({ ok: true, code: "123456", expires_in: 300, qr_svg: "", link: "", check_code: "" })) };
+    const panel = (count: number) => <PairPanel client={client as unknown as JarvisClient} onPaired={() => {}} count={count} />;
+    const { rerender } = render(panel(0));
+    expect(screen.getByText(/At first it can only talk to .*Switch on what else it may do in the Devices tab/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
+    await screen.findByLabelText("Pairing code");
+    rerender(panel(1));
+    expect(await screen.findByText(/^Paired\. It can only talk to .* switch that on in the Devices tab/)).toBeTruthy();
   });
 
   it("shows the check code beside the code when the home-network listener is on, and not otherwise", async () => {

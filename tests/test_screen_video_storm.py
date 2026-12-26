@@ -10,6 +10,7 @@ import psutil
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import privacy_mode, sessions, video_stream
+from jarvis_core.permissions import Caller
 from jarvis_server import screen
 
 
@@ -24,7 +25,7 @@ class StormBase(unittest.IsolatedAsyncioTestCase):
         self.patches = [
             mock.patch.object(screen.web, "authorized", return_value=True),
             mock.patch.object(screen.web, "capability_refused", return_value=None),
-            mock.patch.object(screen.web, "caller", return_value=SimpleNamespace(device=None)),
+            mock.patch.object(screen.web, "caller", return_value=Caller("desktop", "", True)),
             mock.patch.object(screen.state, "paused", self.paused),
             mock.patch.object(screen.state, "load_settings", return_value={}),
             mock.patch.object(screen.state, "audit", self.audit),

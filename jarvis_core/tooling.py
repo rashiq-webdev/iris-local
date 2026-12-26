@@ -25,6 +25,7 @@ class Assessment:
     risk: str
     summary: str
     grant: str | None = None
+    acts_on: dict | None = None  # what a numbered control is ({"target": its label, "link": where it leads}), for action_gate
 
 
 @dataclass

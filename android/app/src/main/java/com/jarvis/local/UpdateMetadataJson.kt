@@ -3,6 +3,13 @@ package com.jarvis.local
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** GitHub's answer: one release ("latest") or a list of them. */
+internal fun updateReleases(body: String): List<Map<String, Any?>> {
+    if (!body.trimStart().startsWith("[")) return listOf(JSONObject(body).toUpdateMetadata())
+    val list = JSONArray(body)
+    return (0 until list.length()).mapNotNull { list.optJSONObject(it)?.toUpdateMetadata() }
+}
+
 internal fun JSONObject.toUpdateMetadata(): Map<String, Any?> {
     val assets = opt("assets")
     return mapOf(

@@ -8,6 +8,6 @@ export const KNOWN_PROBLEMS: Record<string, { windows?: string; android?: string
   },
   "2.0.0-beta.2": {
     windows:
-      "Don't install this version on a new PC: Iris does not start, because the installer is missing files. Updating from beta 1 with it fails the same way. Use beta 4.1 instead.",
+      "Don't install this version on a new PC: Iris does not start, because the installer is missing files. Updating from beta 1 with it fails the same way. Use beta 5 instead.",
   },
 };

@@ -14,6 +14,7 @@ from pathlib import Path
 import re
 import tempfile
 import threading
+import time
 
 ROOT = data_root()
 SETTINGS = ROOT / "settings.json"
@@ -144,6 +145,10 @@ DEFAULTS = {
     "active_brain_profile": "auto",
     # Remote-desktop video worker (docs/performance/NATIVE_ARCHITECTURE.md): "python" (default), "rust" (the native
     # worker when its exe exists, else Python) or "auto" (native only after the owner accepted it below).
+    # A browser signed in with the call PIN from another device (not this PC, no paired device): what it may do
+    # (permissions.REMOTE_WEB_CHOICES), and whether that sign-in works at all. Changed only from this PC.
+    "remote_web_grants": ["assistant"],
+    "remote_pin_sign_in": True,
     "secure_screen_control": False,  # tap and type on the lock screen from an enrolled phone (needs the view switch too)
     "secure_screen_view": False,  # see the lock screen / Windows prompts on a paired device (view only; owner's opt-in)
     "video_engine": "python",
@@ -159,6 +164,7 @@ DEFAULTS = {
     "linux_capture": False,
     "linux_input": False,
     "linux_a11y": False,
+    "macos_clipboard": False,  # a paired phone may read and write this Mac's clipboard (macos_system.py); not tried on a real Mac
     "linux_wayland": False,  # with linux_capture / linux_input: use the xdg-desktop-portal paths on a Wayland session
     # Model-facing screen frames and pixel-grounded clicks (jarvis_core/frame_stream.py, tools_screen_stream.py,
     # docs/intelligence/SCREEN_STREAM.md). Experimental; off. screen_stream adds screen_look (local vision, asks);
@@ -374,6 +380,31 @@ def audit(kind, outcome, details=None):
         companion_sources.on_audit(kind, outcome, details)
     except Exception:  # noqa: BLE001 - never break the audit
         pass
+
+
+AUDIT_CAP = 20  # entries a minute for one repeated refusal
+_capped = {}  # (kind, outcome, why) -> [window start, entries in it, left out]
+
+
+def audit_capped(kind, outcome, details=None):
+    """audit() for refusals anyone on the network can cause as fast as they like: at most AUDIT_CAP entries a minute for
+    the same kind, outcome and reason, so a flood can't push older entries out of the log. The next entry after a busy
+    minute says how many were left out."""
+    details = dict(details or {})
+    now, key = time.monotonic(), (kind, outcome, str(details.get("why") or details.get("reason") or "")[:80])
+    with _lock:
+        if len(_capped) > 500:
+            _capped.clear()
+        window = _capped.setdefault(key, [now, 0, 0])
+        if now - window[0] > 60:
+            if window[2]:
+                details["left_out"] = window[2]
+            window[:] = [now, 0, 0]
+        window[1] += 1
+        if window[1] > AUDIT_CAP:
+            window[2] += 1
+            return
+    audit(kind, outcome, details)
 
 
 def recent_audit(limit=50):

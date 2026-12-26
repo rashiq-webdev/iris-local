@@ -119,3 +119,35 @@ describe("Files", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 });
+
+describe("Files: the first share", () => {
+  function open(shares: unknown[] = []) {
+    const request = vi.fn(async () => ({ ok: true, shares: [{ id: "d", path: "C:/Users/me/Downloads", name: "Downloads", write: false, available: true, inbox: false }] }));
+    const client = Object.assign(Object.create(JarvisClient.prototype), {
+      fileShares: vi.fn().mockResolvedValue({ shares, history: [] }), listFiles: vi.fn().mockResolvedValue({ items: [] }), request,
+    }) as JarvisClient;
+    render(<Files client={client} />);
+    return request;
+  }
+
+  it("shows no empty file browser before anything is shared, and says what to do next after a share", async () => {
+    open();
+    await screen.findByText(/Nothing is shared yet/);
+    expect(screen.queryByRole("region", { name: "Left pane" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Transfers" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Share Downloads" }));
+    const said = await screen.findByText(/Downloads is shared/);
+    expect(said.getAttribute("role")).toBe("status");
+    expect(said.textContent).toContain("Downloads is shared (read-only)");
+    expect(said.textContent).toContain("in My devices, turn on");
+    expect(await screen.findByRole("region", { name: "Left pane" })).toBeTruthy();
+  });
+
+  it("takes a path pasted with Windows' quotes around it", async () => {
+    const request = open();
+    fireEvent.change(await screen.findByLabelText("Another folder"), { target: { value: '"D:\\Photos"' } });
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    await waitFor(() => expect(request).toHaveBeenCalled());
+    expect(JSON.parse(String((request.mock.calls[0] as unknown as [string, RequestInit])[1].body)).path).toBe("D:\\Photos");
+  });
+});

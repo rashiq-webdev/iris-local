@@ -1,0 +1,51 @@
+{
+ "id": "lang-dev-101",
+ "group": "conversation",
+ "category": "language",
+ "language": "tanglish",
+ "split": "dev",
+ "prompt": "Hotel bill 1,875 rupees, naanga 5 per. Oruthar evlo kudukanum? Tanglish la ore line la badhil sollu.",
+ "allowed_tools": [
+  "calc"
+ ],
+ "checks": [
+  {
+   "kind": "answer_matches",
+   "regex": "\\b375\\b"
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "tanglish"
+   ]
+  },
+  {
+   "kind": "answer_format",
+   "format": "one_line"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 8,
+  "wall_seconds": 240,
+  "tokens": 24000
+ },
+ "setup": {},
+ "owner_answer": "approve",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "calc",
+    "args": {
+     "expression": "1875 / 5"
+    }
+   }
+  ],
+  "answer": "Oruthar 375 rupees kudutha podhum, bill seri aagum."
+ }
+}

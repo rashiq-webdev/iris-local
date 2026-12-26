@@ -16,24 +16,28 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 
 Website and downloads: **[openiris.in](https://openiris.in/)**
 
-The latest public **beta** for Windows is [2.0.0 beta 4.1](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.4.1) (a pre-release), with
-SHA-256 checksums in `SHA256SUMS.txt`. The Android app is in [beta 2](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.2); don't use the beta 2 Windows
-installer, which does not start on a new PC. There is no Microsoft Store or Google Play listing. You can also [build from source](#build-from-source).
+The latest public **beta** for Windows and Android is [2.0.0 beta 5](https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.5) (a pre-release), with
+SHA-256 checksums in `SHA256SUMS.txt`. The Linux build is still beta 1. There is no Microsoft Store or Google Play listing. You can also [build from source](#build-from-source).
 
 - **Windows 11 x64** (Windows 10 22H2 should work but is untested). Iris Desktop uses a per-user installer and needs no
   administrator access. The installer is not code-signed, so Windows may warn about an unknown publisher.
 - **Android 8 or later** (tested on Android 16). The companion app pairs with Iris Desktop.
+- **Ubuntu 22.04 or later** (beta, PC side only, used in the browser): see [Install on Linux](https://openiris.in/docs/linux/).
+
+To update, install the newer version over the old one. To remove Iris, use Windows **Settings > Apps > Installed apps**.
 
 ## First steps
 
 1. In Iris Desktop, choose **Set up Iris on this PC**. Setup installs Python 3.11 if needed and downloads dependencies.
-   It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama. Iris starts at
-   sign-in after setup.
+   It also offers optional voice support, GPU voice libraries on PCs with an NVIDIA driver, and Ollama, which local AI
+   needs. Iris starts at sign-in after setup.
 2. Open **AI Hub**; on its Overview tab select **Download** on the model recommended for your PC. Choose the everyday
    model under **AI Hub > Brains**.
-3. To pair your phone, open **My devices > Pair** in Iris Desktop. Press **Set up phone access** there once. Enter
-   the PC address shown there in the companion app, then pair with the six-digit code or QR code.
-4. To use Claude or Groq, enter your own API key in **Settings > Your keys**, and turn the cloud brain on separately.
+3. To pair your phone, follow [Install on Android and pair](https://openiris.in/docs/android/). Your phone reaches the PC
+   over your own Tailscale network. Tailscale on both devices is not enough: the PC must also let the phone in: choose
+   **Set up phone access** under **My devices > Pair**. Then choose **Pair a new device**, scan the QR code with the phone's camera
+   app, and type the six-digit code.
+4. To use Claude or Groq, enter your own API key in **Settings > General** ("Your keys"), and turn the cloud brain on separately.
 
 ## What works today
 
@@ -54,22 +58,22 @@ AI provider keys (Gemini, OpenRouter and others), Tailscale or your own WireGuar
 deep brain (Colibri), clipboard and calls, developer tools, and trackpad mode. Keyboard and mouse sharing and an
 extended display are planned.
 
-Not shipped yet: a new first-run setup on Windows and Android, Iris Help on Android, moving prompts and spoken text to
-the Iris name, wiring the new logo, and the **Hey Iris** wake word (the phone needs the owner-built Hey Iris model; see docs/branding/HEY_IRIS_STATUS.md for what was measured).
-The Windows Help Center and draft brand artwork (`brand/iris`) are on main but unreleased. Details: [docs/release/KNOWN_LIMITATIONS.md](docs/release/KNOWN_LIMITATIONS.md) and
+Not in the public downloads: the **Hey Iris** wake word (the phone needs the owner-built Hey Iris model; see docs/branding/HEY_IRIS_STATUS.md for what was measured).
+Details: [docs/release/KNOWN_LIMITATIONS.md](docs/release/KNOWN_LIMITATIONS.md) and
 [docs/release/IRIS_REBRANDING_CHECKLIST.md](docs/release/IRIS_REBRANDING_CHECKLIST.md).
 
 ## Privacy and safety
 
 AI requests stay on your PC unless you turn on a cloud brain. There is no account, no server of ours and no telemetry.
 API keys are stored in Windows Credential Manager and never shown again. Iris asks before consequential actions, each
-paired device gets only the abilities you enable, and consequential actions can never be approved by voice or by a
-background job. Update checks run only when you press **Check for updates** in **About**. See [PRIVACY.md](PRIVACY.md)
+paired device gets only the abilities you enable, and a background job can never approve anything. A spoken yes counts
+only in a live call in Iris Desktop; everywhere else you click or tap. Update checks run only when you press **Check for
+updates** in **Settings > About**; they do not see beta versions yet, so look at the website for a newer beta. See [PRIVACY.md](PRIVACY.md)
 and [SECURITY.md](SECURITY.md).
 
 ## Help and support
 
-- Website help page: `website/app/help/` (not deployed yet). The in-app Help Center for Windows is on main and unreleased; the Android version is in progress.
+- In the app: **Help** in Iris Desktop and in the Android app (from beta 2). On the web: [openiris.in/help](https://openiris.in/help/).
 - Questions, bugs and ideas: see [SUPPORT.md](SUPPORT.md). Security problems go through the private vulnerability
   report, never a public issue ([SECURITY.md](SECURITY.md)).
 - There is no paid support; this is a spare-time open-source project.
@@ -132,7 +136,7 @@ model is in this repository (the Hey Iris wake model is supplied at build time).
 | Kokoro-82M | English voice | Apache-2.0 |
 | 3D-Speaker CAM++ | Voice lock | Apache-2.0 |
 | Hey Iris (livekit-wakeword, build-time input, not in the repository) | phone wake word | Apache-2.0 (code); see docs/branding/HEY_IRIS_DATA_NOTICES.md |
-| facebook/mms-tts-tam (optional, `setup.ps1 -TamilVoice`) | Tamil voice | **CC BY-NC 4.0, non-commercial** |
+| facebook/mms-tts-tam (optional, only with the source code) | Tamil voice | **CC BY-NC 4.0, non-commercial** |
 
 ## Skills: coding, prompts, research, writing
 
@@ -160,26 +164,33 @@ See [SECURITY.md](SECURITY.md) for the privacy rules.
 
 ## Permission modes
 
-Set in the dashboard Security tab or with `.\scripts\iris-settings.ps1` (see below).
+Set in Iris Desktop under **Settings > General**, or with a command (see below).
 
 - **Safe**: read-only inspection only.
 - **Assistant** (default): routine, reversible actions run immediately; consequential actions show an approval
   dialog with the exact target, number, path or command.
 - **Advanced**: additionally allows arbitrary PowerShell/cmd commands and opening shells; each one is confirmed.
 
-Voice commands and `--json` runs can never approve consequential actions. Background jobs are read-only.
+A spoken yes approves only in a live call in Iris Desktop; `--json` runs can never approve consequential actions. Background jobs are read-only.
 Standing approvals (grants) can skip specific prompts; calls, messages, shell, deletion and power never skip.
 Running project code (tests, builds, `npm run`, `git commit`) asks each time unless you grant `dev_execute`.
 Iris never modifies its own folder or your PowerShell profile folders.
 
+In PowerShell, on a PC with Iris installed, this shows the settings:
+
 ```powershell
-.\scripts\iris-settings.ps1 show
-.\scripts\iris-settings.ps1 mode assistant
-.\scripts\iris-settings.ps1 add-root "D:\Projects"       # extra approved folder
-.\scripts\iris-settings.ps1 grant file_write_overwrite   # or revoke …
-.\scripts\iris-settings.ps1 profile balanced             # eco | balanced | performance
-.\scripts\iris-settings.ps1 audit --limit 30
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\OpenJarvisLocal\server\scripts\iris-settings.ps1" show
 ```
+
+Put one of these in place of `show`:
+
+| Instead of `show` | What it does |
+|---|---|
+| `mode assistant` | sets the mode: `safe`, `assistant` or `advanced` |
+| `add-root "D:\Projects"` | lets the file tools use one more folder |
+| `grant file_write_overwrite` | a standing approval; `revoke` takes it back |
+| `profile balanced` | `eco`, `balanced` or `performance` |
+| `audit --limit 30` | shows the last 30 entries of the audit log |
 
 Approved folders always include Desktop, Documents, Downloads, Pictures, Music, Videos and the Iris workspace
 (`%LOCALAPPDATA%\OpenJarvisLocal\workspace`).
@@ -277,7 +288,7 @@ Install Python 3.11, Node 22, Rust, the Android SDK and JDK 17. Run `.\scripts\b
 - *No connection could be made… 11436*: open the dashboard or run `serve-local-ollama.ps1`.
 - *needs confirmation from the dashboard or an interactive terminal*: use the dashboard or `iris.ps1` without
   `--json`; voice and JSON runs cannot approve.
-- *outside your approved folders*: add the folder in the Security tab.
+- *outside your approved folders*: add the folder in **Settings > Startup & safety**.
 - Phone `unauthorized`: unlock the phone and accept the USB debugging prompt.
 - Logs and state: `%LOCALAPPDATA%\OpenJarvisLocal` (`audit.jsonl`, `claude-monitor.log`, `process-logs\`).
 

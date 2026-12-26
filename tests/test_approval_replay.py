@@ -84,7 +84,7 @@ class LiveApprovals(IsolatedState):
         super().setUp()
         import jarvis_push
         import voice_call_server as server
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         self.server = server
         token_file = self.root / "local-hud-token"
@@ -148,7 +148,7 @@ class LiveApprovals(IsolatedState):
         self.assertIs(result["answer"], False)
 
     def test_a_paired_device_without_the_assistant_grant_cannot_answer(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         key = app_devices.register("Pixel")
         device = app_devices.devices()[0]["id"]
@@ -165,7 +165,7 @@ class LiveApprovals(IsolatedState):
         return client.post("/api/v1/approve", json={"id": approval, "allow": True}, headers={"X-Jarvis-Device": key})
 
     def test_an_unpaired_key_and_an_anonymous_caller_cannot_answer(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         thread, result, approval = self.start()
         phone = TestClient(self.server.build_app(), client=("203.0.113.9", 50123))

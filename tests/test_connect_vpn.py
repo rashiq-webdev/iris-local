@@ -4,6 +4,7 @@ import asyncio
 import contextlib
 import datetime
 import hashlib
+import json
 from pathlib import Path
 import socket
 import ssl
@@ -16,7 +17,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT))
 
 from jarvis_core import app_devices, connect_identity, connect_lan, connect_vpn, livekit_server, state  # noqa: E402
-from tests.test_connect_pairing import new_key, sign  # noqa: E402
+from tests.test_connect_pairing import new_key, sign2  # noqa: E402
 from tests.test_core import IsolatedState  # noqa: E402
 
 DOMAIN = "jarvis-vpn.example.org"
@@ -49,7 +50,7 @@ def make_certificate(folder, domain=DOMAIN, days=90, names=None):
 class VpnBase(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -78,11 +79,12 @@ class VpnBase(IsolatedState):
         """The same app as Tailscale Serve reaches it (no guard)."""
         return self.TestClient(self.server.build_app(), base_url="https://jarvis-pc.example.ts.net")
 
-    def signed(self, path, method="GET", key=None, private=None):
+    def signed(self, path, method="GET", key=None, private=None, body=None):
+        body = (b"{}" if method == "POST" else b"") if body is None else body  # what the client sends for json={}
         self.counter += 1
         nonce = hashlib.sha256(f"{path}{method}{self.counter}{id(self)}".encode()).hexdigest()[:24]
-        return {"X-Jarvis-Device": key or self.key, "X-Jarvis-Sig": sign(private or self.private, method, path,
-                                                                          nonce=nonce)}
+        return {"X-Jarvis-Device": key or self.key, "X-Jarvis-Sig2": sign2(private or self.private, method, path, body,
+                                                                            nonce=nonce)}
 
     def vpn_cookie(self):
         """A session made the proper way: a signed /app/login over the VPN."""
@@ -153,7 +155,7 @@ class GuardTests(VpnBase):
     def test_a_repeated_security_header_is_refused(self):
         """The guard and the app must read the same value: a repeated header could show them two."""
         headers = [("X-Jarvis-Device", self.key), ("X-Jarvis-Device", "other"),
-                   ("X-Jarvis-Sig", self.signed("/api/v1/status")["X-Jarvis-Sig"])]
+                   ("X-Jarvis-Sig2", self.signed("/api/v1/status")["X-Jarvis-Sig2"])]
         self.assertEqual(self.vpn.get("/api/v1/status", headers=headers).status_code, 400)
         cookie = self.vpn_cookie()
         self.assertEqual(self.vpn.get("/api/v1/status", headers=[("Cookie", f"jarvis_call={cookie}"),
@@ -229,8 +231,8 @@ class GuardTests(VpnBase):
         self.assertEqual(self.vpn.get(path, headers=headers).status_code, 401)  # replayed
         other = self.signed("/api/v1/mirror")  # a signature for another path
         self.assertEqual(self.vpn.get(path, headers=other).status_code, 401)
-        old = {"X-Jarvis-Device": self.key, "X-Jarvis-Sig": sign(self.private, "GET", path, stamp=int(time.time()) - 600,
-                                                                 nonce="expired-nonce-123456")}
+        old = {"X-Jarvis-Device": self.key, "X-Jarvis-Sig2": sign2(self.private, "GET", path, stamp=int(time.time()) - 600,
+                                                                   nonce="expired-nonce-123456")}
         self.assertEqual(self.vpn.get(path, headers=old).status_code, 401)
         self.assertEqual(self.vpn.get(path, headers=self.signed(path, key="junk")).status_code, 401)
         no_key = app_devices.register("Old phone")  # paired the old way: no pinned key
@@ -263,8 +265,10 @@ class GuardTests(VpnBase):
                   "/api/v1/memory/folders": {"action": "add", "path": "C:\\"}, "/api/v1/connect/clipboard": {"on": True}}
         for action, body in {**exact, **others}.items():
             self.assertIn(action, paths)  # a route that exists, so a refusal here is its own check
-            for headers in ({"Cookie": f"jarvis_call={cookie}"}, self.signed(action, "POST")):
-                reply = self.vpn.post(action, json=body, headers=headers)
+            sent = json.dumps(body).encode()
+            for headers in ({"Cookie": f"jarvis_call={cookie}"}, self.signed(action, "POST", body=sent)):
+                reply = self.vpn.post(action, content=sent, headers={**headers, "Content-Type": "application/json"})
+                self.assertNotIn("isn't the signed one", reply.text)  # refused by the route, not for its signature
                 if action in exact:  # the permission check: this PC only
                     self.assertEqual(reply.status_code, 403, (action, reply.text))
                 else:
@@ -274,7 +278,7 @@ class GuardTests(VpnBase):
             self.assertEqual(after.get(key), before.get(key), key)
         self.assertFalse(connect_lan.settings()["enabled"])
         self.assertEqual(state.load_settings()["mode"], mode)
-        reply = self.vpn.post("/api/v1/connect/lan", json={"enabled": True}, headers=self.signed("/api/v1/connect/lan", "POST"))
+        reply = self.vpn.post("/api/v1/connect/lan", json={"enabled": True}, headers=self.signed("/api/v1/connect/lan", "POST", body=b'{"enabled":true}'))
         self.assertEqual(reply.status_code, 403)
         self.assertFalse(connect_lan.settings()["enabled"])
 
@@ -960,6 +964,9 @@ class StartupTests(VpnBase):
             probe.bind(("127.0.0.1", 0))
             port = probe.getsockname()[1]
         state.save_settings({"connect_vpn_enabled": True, "connect_vpn_bind": "0.0.0.0"})
+        patch = mock.patch.object(self.server, "PORT", port)  # the server answers only to its own port
+        patch.start()
+        self.addCleanup(patch.stop)
         server = uvicorn.Server(uvicorn.Config(self.server.build_app(), host="127.0.0.1", port=port,
                                                log_level="warning", log_config=None, lifespan="off"))
         thread = threading.Thread(target=self.server.serve_with_lan, args=(server,), daemon=True)

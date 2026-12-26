@@ -11,13 +11,13 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "A per-user installer that needs no administrator. No public release has been published yet.",
-          "body": "{product} for Windows uses a per-user installer and does not need administrator access. At the time of writing no public release has been published; builds will be on the project's GitHub Releases page once the first beta is out. The installer is not code-signed yet, so Windows SmartScreen will probably say Windows protected your PC and name an unknown publisher. Choose More info, then Run anyway, only if you got the file from the official release and its SHA-256 matches the published checksum list. A clean-PC install, reinstall and upgrade have not been tested yet, and only one development PC has been used.",
+          "summary": "A beta installer for your own Windows account. No administrator rights are needed.",
+          "body": "The Windows installer is on the project's GitHub Releases page and does not need administrator access. It is a beta and is not code-signed yet, so Windows SmartScreen will probably say Windows protected your PC and name an unknown publisher. Choose More info, then Run anyway, only if you got the file from the official release page; the published checksum list lets you check the file. After the installer, the app opens and offers Set up {assistant} on this PC: choose the parts, and one bar shows the percentage. If the internet drops, press Set up again: finished downloads are kept.",
           "steps": [
             "Download the installer only from the official release page.",
-            "Compare its SHA-256 with the published checksum list.",
-            "Run it, then choose Set up {assistant} on this PC.",
-            "Open the AI Hub and install a model."
+            "Run it. If Windows shows a blue SmartScreen box, choose More info, then Run anyway.",
+            "In the app, choose Set up {assistant} on this PC and keep the window open.",
+            "Choose an AI model when setup offers one."
           ]
         }
       },
@@ -41,10 +41,10 @@
       "content": {
         "en": {
           "summary": "The Android app needs Android 8 or later and pairs with the Windows app. There is no store listing.",
-          "body": "The companion app runs on Android 8 or later and has been tested on one Android 16 phone plus an emulator; other versions and makers are untested. It is not on Google Play. A release-signed build cannot be installed over a debug-signed build: uninstall the debug build first. There is no automatic updater for the app. No public release has been published yet.",
+          "body": "The companion app runs on Android 8 or later and has been tested on one Android 16 phone plus an emulator; other versions and makers are untested. It is not on Google Play: the APK file is on the project's GitHub Releases page. Android asks you to allow installs from your browser or Files app the first time. There is no automatic updater for the app.",
           "steps": [
             "Get the app only from the official release page.",
-            "Install it and open it.",
+            "Open the downloaded file. If Android asks, allow installs from that app, then choose Install and open it.",
             "Pair it from My devices on the PC."
           ]
         }
@@ -68,12 +68,12 @@
       "difficulty": "beginner",
       "content": {
         "en": {
-          "summary": "Press Check for updates in Settings, About. There is no automatic updater.",
-          "body": "Check for updates asks the project's release page for the latest version and tells you if a newer one exists. Only the numbers and release information are requested, with a generic client name. There is no signed automatic updater on Windows or Android, so you download and install a new version yourself, from the official release only, after checking its checksum.",
+          "summary": "Press Check for updates in Settings, About. Then install the newer version over the old one.",
+          "body": "Check for updates asks the project's release page for the list of releases and tells you if there is a newer one for Windows. A beta is told about newer betas and finished releases; a finished release only about finished ones. Betas 1 to 4 do not know their own number, so they cannot tell you: look on the release page and install the newest version once. Only the release information is requested, with a generic client name. There is no automatic updater on Windows or Android, so you download the new version yourself, from the official release page only. On the PC, run the new installer over the old version: {assistant} updates itself the next time the app opens, and your chats, settings and AI models stay.",
           "steps": [
-            "Open Settings, About.",
-            "Choose Check for updates.",
-            "If a newer version exists, download it from the official release page and verify the checksum."
+            "Open Settings, About, and choose Check for updates.",
+            "If a newer version exists, open the release page and download the installer.",
+            "Run it. If it says {assistant} is already installed, keep the first choice (add or reinstall) and press Next. Then open the app and wait until the update reaches 100%."
           ]
         }
       },
@@ -125,13 +125,13 @@
       "difficulty": "standard",
       "content": {
         "en": {
-          "summary": "Restart the PC, check that setup finished and the engine runs, then make a diagnostics bundle if it still fails.",
-          "body": "The app starts in the tray after sign-in, so the emergency shortcut works at once. If it does not appear, check the tray first. A failed start can come from unfinished setup, the engine not running, or a corrupted install. Logs are kept in the data folder inside %LOCALAPPDATA%\\OpenJarvisLocal. The diagnostics command creates a zip with versions, hardware, settings with secrets removed and the end of each log; it never includes conversations, voice recordings, screenshots or device keys.",
+          "summary": "Restart the PC. If it still does not start, press Repair {assistant}; your chats, settings and AI models stay.",
+          "body": "The app starts in the tray after sign-in, so if no window appears, look at the small icons next to the clock first. Just after the PC starts, {assistant} can need a few minutes. If it does not answer, the app tries to start it and then shows the reason with a Repair {assistant} button. Repair puts the program files and the start-up task back and keeps your data. The same button is in Settings, About.",
           "steps": [
-            "Look for the app in the tray.",
+            "Look for the app's icon next to the clock (press the small arrow to see hidden icons).",
             "Restart the PC and open the app again.",
-            "If the app opens, check that it offers no unfinished setup.",
-            "Make a diagnostics bundle and attach it to a bug report."
+            "Press Repair {assistant} on the start screen, or in Settings, About.",
+            "If it still fails, run the newest installer from the official release page again."
           ]
         }
       },
@@ -227,12 +227,13 @@
       "difficulty": "standard",
       "content": {
         "en": {
-          "summary": "Run the uninstall script as a dry run first, then with the apply option. Removing data is a separate option and backs up first.",
-          "body": "The uninstall script shows what it would do when run without options. With the apply option it uninstalls. Adding the remove-data option also deletes the data folder, but it copies the folder to Documents first unless you add the no-backup option. You can also delete the data folder yourself. Source backups are kept in a backups folder inside it, and files that were overwritten are copied to a file-backups folder first. Clean uninstall and reinstall have not been tested on another PC yet.",
+          "summary": "Uninstall it in Windows Settings, Apps, Installed apps. Your data stays until you delete its folder yourself.",
+          "body": "Uninstalling removes the app, stops {assistant} and removes its start-up task. Your chats, settings and downloaded parts stay in one folder, so installing again carries on where you were. To remove them too, delete the folder OpenJarvisLocal after uninstalling; this cannot be undone. Ollama and its AI models are a separate program: remove Ollama in the same Windows list. API keys you added stay in Windows Credential Manager until you delete them in Settings, General, Your keys before uninstalling.",
           "steps": [
-            "Run the uninstall script once without options to see the plan.",
-            "Run it again with the apply option.",
-            "Add the remove-data option only if you also want your data gone."
+            "To remove stored cloud keys, delete them first in Settings, General, Your keys.",
+            "Open Windows Settings, Apps, Installed apps, find the app, and choose Uninstall.",
+            "To delete your data too, open File Explorer, type %LOCALAPPDATA% in the address bar, press Enter, and delete the folder OpenJarvisLocal.",
+            "To remove the AI models, uninstall Ollama in the same Windows list."
           ]
         }
       },

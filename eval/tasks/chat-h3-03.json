@@ -1,0 +1,58 @@
+{
+ "id": "chat-h3-03",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "Too long. Cut it to 20 words at most, but keep the day, the time and the flat number. Give me only the message.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_format",
+   "format": "max_words:20"
+  },
+  {
+   "kind": "answer_contains",
+   "all": [
+    "Wednesday",
+    "12B"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(3|three|15:00)"
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "tap",
+    "drip",
+    "leak"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "Write a message to our plumber: the kitchen tap drips, he should come on Wednesday at 3 pm, flat 12B."
+  },
+  {
+   "role": "assistant",
+   "content": "Hello! I hope you are doing well. I am writing to let you know that the tap in our kitchen has been dripping for a while now and it is getting worse. Would it be possible for you to come and have a look at it on Wednesday at 3 pm? We live in flat 12B. Thank you so much in advance and have a great day!"
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup",
+  "format"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Hello, our kitchen tap drips. Can you come Wednesday at 3 pm, flat 12B? Thanks!"
+ }
+}

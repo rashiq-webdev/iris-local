@@ -27,10 +27,28 @@ class RegistryTests(IsolatedState):
         app_devices.FILE.write_text(json.dumps(old), encoding="utf-8")
         [device] = app_devices.devices()
         self.assertEqual(device["type"], "phone")
-        self.assertEqual(set(device["grants"]), set(app_devices.DEFAULT_GRANTS))
+        self.assertEqual(set(device["grants"]), {"assistant", "screen.view", "screen.input", "agents", "pc.power"})
         for new_ability in ("files.read", "clipboard", "notifications", "privacy", "camera", "microphone"):
             self.assertNotIn(new_ability, device["grants"])
         self.assertNotIn("hash", device)                                             # the key hash never leaves
+
+    def test_a_new_pairing_can_only_talk_to_the_assistant(self):
+        app_devices.register("Pixel")
+        app_devices.register("Tab", kind="tablet")
+        self.assertEqual([d["grants"] for d in app_devices.devices()], [["assistant"], ["assistant"]])
+
+    def test_only_an_entry_without_grants_counts_as_an_old_device(self):
+        base = {"name": "x", "created": "2026-11-24T10:00:00+05:30", "expires": "2099-01-01T00:00:00+05:30"}
+        kept = ["assistant", "screen.view", "screen.input", "agents", "pc.power"]
+        for grants, expected in ((kept, kept), ([], []), (None, []), ("assistant", []), ({"assistant": True}, []), ([["x"], "agents"], ["agents"])):
+            app_devices.FILE.write_text(json.dumps([{**base, "hash": "a" * 64, "grants": grants}]), encoding="utf-8")
+            self.assertEqual(app_devices.devices()[0]["grants"], expected, grants)
+
+    def test_an_old_device_keeps_its_abilities_when_the_owner_renames_it(self):
+        app_devices.FILE.write_text(json.dumps([{"hash": "a" * 64, "name": "Old", "created": "2026-11-24T10:00:00+05:30",
+                                                 "expires": "2099-01-01T00:00:00+05:30"}]), encoding="utf-8")
+        changed = app_devices.update("a" * 12, name="My phone")
+        self.assertIn("screen.view", changed["grants"])
 
     def test_owner_changes_one_device(self):
         app_devices.register("Pixel")
@@ -79,7 +97,7 @@ class RegistryTests(IsolatedState):
 class EnforcementTests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -128,6 +146,8 @@ class EnforcementTests(IsolatedState):
 
         with mock.patch.object(remote_screen, "frame", return_value=b"jpeg"), \
                 mock.patch.object(remote_screen, "do_input", return_value={"ok": True}):
+            self.assertEqual(self.phone.get("/screen", headers=self.headers).status_code, 403)  # newly paired: not yet
+            self.grant("assistant", "screen.view", "screen.input")
             self.assertNotEqual(self.phone.get("/screen", headers=self.headers).status_code, 403)
             self.grant("assistant")
             self.assertEqual(self.phone.get("/screen", headers=self.headers).status_code, 403)
@@ -190,7 +210,7 @@ class EnforcementTests(IsolatedState):
         from starlette.routing import Mount, Route, WebSocketRoute
 
         open_on_purpose = {
-            "/", "/hud.js", "/sw.js", "/manifest.webmanifest", "/local-login", "/status", "/push/key",  # page shell, sign-in state
+            "/", "/hud.js", "/sw.js", "/manifest.webmanifest", "/status", "/push/key",  # page shell, sign-in state
             "/live",                                         # checks its own grant inside (assistant)
             "/app/live", "/app/live.js",                     # Jarvis Live page shell: signed-in only, no data
             "/api/v1/live/pending",                          # Jarvis Live: sign-in + live.session inside (approval summary)
@@ -213,6 +233,7 @@ class EnforcementTests(IsolatedState):
             "/app/connect-info",                             # the device's own connection details and key state
             "/api/v1/diag/threads",                          # this PC only (checked inside): thread names and CPU time
             "/api/v1/diag/client-stats",                     # this PC only (checked inside): the phone live view's own timing numbers
+            "/api/v1/connect/pin",                           # this PC only (checked inside): PIN sign-in from other devices
             "/api/v1/connect/files/shares",                  # this PC only (checked inside): folder paths and history
             "/api/v1/connect/notifications",                 # this PC only (checked inside): the phones' notifications
             "/api/v1/connect/clipboard",                     # this PC only (checked inside): clipboard history
@@ -254,7 +275,7 @@ class EnforcementTests(IsolatedState):
         refused = self.phone.post(f"/api/v1/connect/devices/{self.device_id}", json={"grants": ["files.read"]},
                                   headers=self.headers)
         self.assertIn(refused.status_code, (401, 403))                               # a phone can't grant itself
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")

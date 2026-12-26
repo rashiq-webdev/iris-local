@@ -27,7 +27,6 @@ import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.PauseCircle
-import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Security
@@ -37,6 +36,17 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -81,12 +91,16 @@ internal fun HomeScreen(
                 Text(greetingLine(state, route), style = JType.BodyLg, color = JColors.TextMuted)
             }
 
-            PcCard(state, route, onRetryRoute)
+            // Not paired yet: pairing is the one thing to do first, so it is the filled action instead of Ask.
+            val notPaired = route?.label == "Not paired"
+            PcCard(state, route, onRetryRoute, onConnect)
 
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickAction("Ask Iris", Icons.Outlined.ChatBubbleOutline, onAsk, Modifier.weight(1f), primary = true)
-                QuickAction("Voice", Icons.Outlined.Mic, onTalk, Modifier.weight(1f), iconTint = JColors.Violet)
-                QuickAction("Connect PC", Icons.Outlined.PhoneAndroid, onConnect, Modifier.weight(1f))
+            // One height for the three tiles, however far a label wraps at a large font size.
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickAction("Ask Iris", Icons.Outlined.ChatBubbleOutline, onAsk, Modifier.weight(1f).fillMaxHeight(), primary = !notPaired)
+                QuickAction("Voice", Icons.Outlined.Mic, onTalk, Modifier.weight(1f).fillMaxHeight(), iconTint = JColors.Violet)
+                QuickAction(if (notPaired) "Pair with PC" else "Connect PC", Icons.Outlined.DesktopWindows, onConnect,
+                    Modifier.weight(1f).fillMaxHeight(), primary = notPaired)
             }
 
             // The live voice call with Iris on the PC (it was reachable from Home before the redesign).
@@ -121,8 +135,7 @@ private fun greetingLine(state: HomeState, route: RoutePlan.Status? = null): Str
     HomeState.Loading -> "Checking your PC…"
     is HomeState.Failed -> when {
         route?.label == "Not paired" -> "This phone isn't paired with a PC yet."
-        state == HomeState.Failed.UNREACHABLE -> "Can't reach your PC right now."
-        else -> state.label
+        else -> state.title
     }
     is HomeState.Ready -> when {
         state.busy -> "Iris is working on a request."
@@ -140,7 +153,16 @@ private fun routeLine(route: RoutePlan.Status?): String? = when {
 }
 
 @Composable
-private fun PcCard(state: HomeState, route: RoutePlan.Status?, onRetryRoute: () -> Unit) {
+private fun PcCard(state: HomeState, route: RoutePlan.Status?, onRetryRoute: () -> Unit, onConnect: () -> Unit) {
+    val failed = state as? HomeState.Failed
+    // What to do, not a second status word: the route's own reason when it has one, else the failure's next step.
+    // A remembered route must not say "Connected" while the PC is not answering.
+    val line = when {
+        route != null && !route.ok -> route.detail
+        failed != null -> failed.label
+        else -> routeLine(route)
+    }
+    val next = homeNext(state, paired = route?.label != "Not paired")
     val (chip, tone) = when (state) {
         HomeState.Loading -> "Checking" to Tone.Neutral
         is HomeState.Ready -> "Online" to Tone.Ok
@@ -148,7 +170,7 @@ private fun PcCard(state: HomeState, route: RoutePlan.Status?, onRetryRoute: () 
     }
     JCard(
         Modifier.fillMaxWidth().semantics {
-            contentDescription = "PC: $chip. ${routeLine(route) ?: ""}"
+            contentDescription = "PC: $chip. ${line ?: ""}"
         },
         padding = PaddingValues(16.dp),
     ) {
@@ -156,8 +178,8 @@ private fun PcCard(state: HomeState, route: RoutePlan.Status?, onRetryRoute: () 
             Icon(Icons.Outlined.DesktopWindows, null, Modifier.size(24.dp), tint = JColors.Cyan)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("Your PC", style = JType.HeadlineMd, color = JColors.Text)
-                routeLine(route)?.let {
-                    Text(it, style = JType.BodySm, color = if (route?.ok == false) JColors.Red else JColors.TextMuted)
+                line?.let {
+                    Text(it, style = JType.BodySm, color = if (route?.ok == false || failed != null) JColors.Red else JColors.TextMuted)
                 }
             }
             StatusChip(chip, tone)
@@ -165,8 +187,11 @@ private fun PcCard(state: HomeState, route: RoutePlan.Status?, onRetryRoute: () 
         if (state == HomeState.Loading) {
             LinearProgressIndicator(Modifier.fillMaxWidth(), color = JColors.Cyan, trackColor = JColors.CardHigh)
         }
-        if (route != null && !route.ok && route.label != "Not paired") {
-            SecondaryButton("Retry now", onRetryRoute, Modifier.fillMaxWidth())
+        when (next) {
+            HomeNext.NONE -> {}
+            HomeNext.PAIR -> PrimaryButton(next.button!!, onConnect, Modifier.fillMaxWidth())
+            HomeNext.PAIR_AGAIN -> SecondaryButton(next.button!!, onConnect, Modifier.fillMaxWidth())
+            HomeNext.RETRY -> SecondaryButton(next.button!!, onRetryRoute, Modifier.fillMaxWidth())
         }
     }
 }
@@ -182,22 +207,33 @@ private fun QuickAction(
 ) {
     val shape = RoundedCornerShape(12.dp)
     Surface(
-        onClick = onClick, modifier = modifier.height(76.dp), shape = shape,
+        onClick = onClick, modifier = modifier.heightIn(min = 76.dp), shape = shape,
         color = if (primary) JColors.Cyan else JColors.Card,
         border = BorderStroke(1.dp, if (primary) JColors.Cyan else JColors.Line),
     ) {
-        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
+        Column(Modifier.fillMaxWidth().heightIn(min = 76.dp).padding(horizontal = 6.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Icon(icon, null, Modifier.size(24.dp), tint = if (primary) JColors.OnCyan else iconTint)
             Spacer(Modifier.height(6.dp))
             Text(label, style = JType.Label, color = if (primary) JColors.OnCyan else JColors.Text,
-                textAlign = TextAlign.Center, maxLines = 1)
+                textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+/**
+ * The waiting request with Approve and Deny. After a tap both buttons rest and a line says the answer is on its way; the
+ * card leaves when the PC's next status no longer has the request. If it is still here after [APPROVAL_WAIT_MS] the
+ * buttons come back with a line saying to tap again. The request sent is unchanged: one tap, one answer.
+ */
 @Composable
 private fun ApprovalCard(pending: HomeApproval, onApprove: (id: String, allow: Boolean) -> Unit) {
+    var sent by remember(pending.id) { mutableStateOf<Boolean?>(null) }
+    var timedOut by remember(pending.id) { mutableStateOf(false) }
+    LaunchedEffect(pending.id, sent) {
+        if (sent != null) { delay(APPROVAL_WAIT_MS); sent = null; timedOut = true }
+    }
+    val answer: (Boolean) -> Unit = { allow -> timedOut = false; sent = allow; onApprove(pending.id, allow) }
     JCard(Modifier.fillMaxWidth(), border = JColors.Cyan, padding = PaddingValues(16.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Outlined.Security, null, Modifier.size(20.dp), tint = JColors.Violet)
@@ -210,11 +246,17 @@ private fun ApprovalCard(pending: HomeApproval, onApprove: (id: String, allow: B
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton("Approve", { onApprove(pending.id, true) }, Modifier.weight(1f))
-            SecondaryButton("Deny", { onApprove(pending.id, false) }, Modifier.weight(1f))
+            PrimaryButton("Approve", { answer(true) }, Modifier.weight(1f), enabled = sent == null)
+            SecondaryButton("Deny", { answer(false) }, Modifier.weight(1f), enabled = sent == null)
+        }
+        approvalNote(sent, timedOut)?.let {
+            Text(it, style = JType.BodySm, color = if (timedOut) JColors.Amber else JColors.TextMuted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
         }
     }
 }
+
+private const val APPROVAL_WAIT_MS = 10_000L
 
 @Composable
 private fun RecentCard(ready: HomeState.Ready?) {
@@ -254,11 +296,12 @@ private fun StopIrisButton(stopped: Boolean, onClick: () -> Unit) {
 @Composable
 private fun QuietAction(label: String, icon: ImageVector, onClick: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
+        modifier.clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, null, Modifier.size(18.dp), tint = JColors.TextFaint)
         Spacer(Modifier.width(6.dp))
-        Text(label, style = JType.BodySm, color = JColors.TextMuted, maxLines = 1)
+        Text(label, style = JType.BodySm, color = JColors.TextMuted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false))
     }
 }

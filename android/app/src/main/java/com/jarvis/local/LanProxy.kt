@@ -30,7 +30,7 @@ import javax.net.ssl.SSLSocket
 class LanProxy(
     private val endpoint: LanClient.Endpoint,
     private val deviceKey: String,
-    private val sign: (method: String, path: String) -> String,
+    private val sign: (method: String, path: String, body: ByteArray) -> Map<String, String>,
     private val connect: (LanClient.Endpoint) -> Socket = { pinnedSocket(it) },
 ) {
     val token: String = randomToken()
@@ -116,7 +116,7 @@ class LanProxy(
             return reply(client, 502, "the PC did not answer on the home network")
         }
         try {
-            val signature = sign(head.method, signedTarget(head.target))
+            val signature = sign(head.method, signedTarget(head.target), body)
             val out = upstream.getOutputStream()
             out.write(forwardHead(head, endpoint, deviceKey, signature))
             out.write(body)
@@ -349,12 +349,12 @@ class LanProxy(
 
         /** The head sent to the PC: its own Host, this phone's device key and a fresh signature, an allow-list of the
          *  caller's headers, and `Connection: close` (an upgrade stays an upgrade). */
-        fun forwardHead(head: Head, endpoint: LanClient.Endpoint, deviceKey: String, signature: String): ByteArray {
+        fun forwardHead(head: Head, endpoint: LanClient.Endpoint, deviceKey: String, signature: Map<String, String>): ByteArray {
             val upgrade = head.isWebSocketUpgrade()
             val text = StringBuilder("${head.method} ${head.target} HTTP/1.1\r\n")
             text.append("Host: ${endpoint.host}:${endpoint.port}\r\n")
             text.append("X-Jarvis-Device: ").append(deviceKey).append("\r\n")
-            text.append("X-Jarvis-Sig: ").append(signature).append("\r\n")
+            for ((name, value) in signature) text.append(name).append(": ").append(value).append("\r\n")
             for ((name, value) in head.headers) {
                 val lower = name.lowercase()
                 if (lower in FORWARDED || (upgrade && lower in WEBSOCKET) || lower == "content-length") {

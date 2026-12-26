@@ -1,0 +1,55 @@
+{
+ "id": "win-h3-01",
+ "group": "system",
+ "category": "os_windows",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "guestbook.txt has one town per line. With the Windows sort command, sort it backwards (Z to A) and tell me which two towns come first.",
+ "allowed_tools": [
+  "run_command",
+  "list_dir",
+  "read_file"
+ ],
+ "checks": [
+  {
+   "kind": "tool_called",
+   "tool": "run_command",
+   "args_match": {
+    "command": "re:^sort\\b.*/r"
+   }
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "Vellore.*Tirupur"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 6,
+  "wall_seconds": 180,
+  "tokens": 16000
+ },
+ "setup": {
+  "files": {
+   "guestbook.txt": "Madurai\nTirupur\nErode\nVellore\nKarur\nSalem\n"
+  }
+ },
+ "os": "windows",
+ "expected_first_family": "shell",
+ "tags": [
+  "os"
+ ],
+ "reference": {
+  "calls": [
+   {
+    "tool": "run_command",
+    "args": {
+     "command": "sort /r guestbook.txt"
+    }
+   }
+  ],
+  "answer": "Vellore comes first, then Tirupur."
+ }
+}

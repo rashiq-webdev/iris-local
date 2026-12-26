@@ -12,6 +12,7 @@ from collections import deque
 import functools
 import ipaddress
 import os
+import sys
 import re
 from pathlib import Path
 import secrets
@@ -137,6 +138,11 @@ def open_on_pc(raw, now=None):
         if len(_opened) >= OPEN_PER_MINUTE:
             raise ValueError("Too many links in a minute. Wait a moment.")
         _opened.append(now)
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        macos_system.open_link(url)
+        return host
     if not hasattr(os, "startfile"):
         raise OSError("Opening links on the PC is not available on Linux yet.")
     os.startfile(url)  # the default browser; no shell, so nothing in the link is run as a command
@@ -150,6 +156,11 @@ def press_media(action):
     code = MEDIA_KEYS.get(action)
     if code is None:
         raise ValueError(f"Unknown media action. Use one of: {', '.join(MEDIA_KEYS)}.")
+    if sys.platform == "darwin":
+        from . import macos_system
+
+        macos_system.press_media(action)
+        return
     if not hasattr(ctypes, "windll"):
         raise OSError("The PC's media keys are not available on Linux yet.")
     user32 = ctypes.windll.user32

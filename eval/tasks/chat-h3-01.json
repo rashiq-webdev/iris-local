@@ -1,0 +1,61 @@
+{
+ "id": "chat-h3-01",
+ "group": "conversation",
+ "category": "chat_followup",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "So what do I tell the restaurant when I ring them: how many people, and for what time?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(6|six)\\b"
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b8[:.]15\\b|quarter past eight"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "We are 9 for Saturday's dinner and the table is at 7:30."
+  },
+  {
+   "role": "assistant",
+   "content": "Lovely, 9 people at 7:30 on Saturday."
+  },
+  {
+   "role": "user",
+   "content": "Arun just rang. His family can't make it, that's four fewer."
+  },
+  {
+   "role": "assistant",
+   "content": "That's a pity, maybe next time."
+  },
+  {
+   "role": "user",
+   "content": "My cousin Leela is joining though, on her own. And we'd rather start 45 minutes later than planned."
+  },
+  {
+   "role": "assistant",
+   "content": "Good that Leela can come."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "followup"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Tell them 6 people, for 8:15 on Saturday."
+ }
+}

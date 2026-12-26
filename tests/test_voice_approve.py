@@ -28,7 +28,7 @@ class MatchTests(unittest.TestCase):
 class RouteTests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -122,7 +122,7 @@ class RouteTests(IsolatedState):
         self.assertFalse(self.pending["event"].is_set())
 
     def test_only_jarvis_desktop_on_this_pc(self):
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         key = app_devices.register("Pixel")
         app_devices.update(app_devices.devices()[0]["id"], grants=["assistant"])

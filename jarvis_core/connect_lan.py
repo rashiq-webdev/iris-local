@@ -38,7 +38,7 @@ OPEN = {("POST", "/connect/pair"), ("POST", "/connect/pair/begin"), ("GET", "/ap
 REFUSED_HEADERS = (b"authorization", b"cookie", b"x-forwarded-for", b"forwarded", b"tailscale-user-login",
                    b"tailscale-user-name", b"x-real-ip")
 # Headers the guard and the app must read the same way (the same list as connect_vpn).
-SINGLE_HEADERS = (b"x-jarvis-device", b"x-jarvis-sig", b"cookie", b"host")
+SINGLE_HEADERS = (b"x-jarvis-device", b"x-jarvis-sig", b"x-jarvis-sig2", b"cookie", b"host")
 _PRIVATE_IPV4 = tuple(ipaddress.IPv4Network(block) for block in
                       ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"))
 _PRIVATE_IPV6 = ipaddress.IPv6Network("fc00::/7")
@@ -119,11 +119,19 @@ def private_address(host):
     return address in _PRIVATE_IPV6
 
 
-_profile_cache = {"at": -1e9, "addresses": [], "busy": False}
+# at: when the list counts as asked; good_at: the last real answer; tried_at: the last attempt, answered or not.
+_profile_cache = {"at": -1e9, "addresses": [], "busy": False, "good_at": -1e9, "tried_at": -1e9,
+                  "silent": False}
 _profile_lock = threading.Lock()
+PROFILE_SECONDS = 60    # how long Windows' answer is used before it is asked again
+RETRY_SECONDS = 5       # after a question Windows did not answer (a busy PC): ask again this soon, not in a minute
+GRACE_SECONDS = 120     # an unanswered question keeps the last real answer this long; after that nothing counts as home
+RECHECK_SECONDS = 10    # a request from a network that isn't on the list asks Windows at most this often
+RECHECK_WAIT = 3.5      # and waits this long for the answer: the phone gives up after 5 seconds
+NOT_PRIVATE = "This network isn't a Private network in Windows."
 
 
-def home_addresses(max_age=60):
+def home_addresses(max_age=PROFILE_SECONDS):
     """This PC's IPv4 addresses on networks Windows marks Private. The listener only answers on these: on a Public
     network (a cafe or hotel) it refuses everything. Never blocks: it returns the cached list and refreshes it in
     the background once it is older than `max_age` seconds (refresh_home_addresses does the slow part)."""
@@ -140,9 +148,131 @@ def home_addresses(max_age=60):
     return cached
 
 
-def refresh_home_addresses():
-    """Ask Windows which networks are Private (a few hundred ms to seconds: call it off the event loop)."""
+NATIVE_WAIT = 5         # Windows answers in about 20 ms; a call that hangs must not keep an old "Private" list alive
+_native = {"thread": None}
+
+
+def _private_addresses(connections, adapters):
+    """The private IPv4 addresses of adapters whose every connected network is Private. `connections` is [(adapter id,
+    category)], `adapters` is {adapter id: [address]}. Only category 1 is Private (0 Public, 2 Domain), as before."""
+    public = {adapter for adapter, category in connections if category != 1}
+    home = {adapter for adapter, category in connections if category == 1} - public
+    return [ip for adapter, ips in adapters.items() if adapter in home for ip in ips if private_address(ip)]
+
+
+def _network_categories():
+    """[(adapter id, category)] of the connected networks, from Windows' Network List Manager. Called through ctypes: the
+    adapter id is a GUID, which its scripting interface (pywin32) can't return. The numbers are the methods' places in
+    netlistmgr.h, which never change. Any failed call raises: half a list is no answer."""
+    import ctypes
+    from ctypes import byref, c_int, c_long, c_ulong, c_void_p
+    import uuid
+
+    def guid(text):
+        return (ctypes.c_ubyte * 16).from_buffer_copy(uuid.UUID(text).bytes_le)
+
+    def call(item, place, *args):
+        table = ctypes.cast(item, ctypes.POINTER(ctypes.POINTER(c_void_p))).contents
+        kinds = [c_ulong if isinstance(arg, int) else c_void_p for arg in args]
+        return ctypes.WINFUNCTYPE(c_long, c_void_p, *kinds)(table[place])(item, *args)
+
+    def check(result):
+        if result != 0:
+            raise OSError(f"Network List Manager error 0x{result & 0xffffffff:08x}")
+
+    ole = ctypes.WinDLL("ole32")
+    started = ole.CoInitializeEx(None, 0) >= 0
+    held, found = [], []
+
+    def fetch(item, place):
+        out = c_void_p()
+        check(call(item, place, byref(out)))
+        held.append(out)
+        return out
+
+    try:
+        manager = c_void_p()
+        check(ole.CoCreateInstance(guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B"), None, 23,
+                                   guid("DCB00000-570F-4A9B-8D69-199FDBA5723B"), byref(manager)))
+        held.append(manager)
+        links = fetch(manager, 9)                       # GetNetworkConnections
+        while True:
+            link, count = c_void_p(), c_ulong()
+            result = call(links, 8, 1, byref(link), byref(count))   # Next: 0 one more, 1 the end
+            if result == 1 or (result == 0 and not count.value):
+                return found
+            check(result)
+            held.append(link)
+            adapter, category = (ctypes.c_ubyte * 16)(), c_int(-1)
+            check(call(link, 12, adapter))              # GetAdapterId
+            check(call(fetch(link, 7), 18, byref(category)))        # GetNetwork, GetCategory
+            found.append((str(uuid.UUID(bytes_le=bytes(adapter))), category.value))
+    finally:
+        for item in reversed(held):
+            call(item, 2)                               # Release
+        if started:
+            ole.CoUninitialize()
+
+
+def _read_networks():
+    """What _private_addresses needs: the connected networks and {adapter id: [IPv4]}."""
+    import ifaddr
+
+    connections = _network_categories()
+    adapters = {}
+    for adapter in ifaddr.get_adapters():
+        name = adapter.name.decode("ascii", "replace") if isinstance(adapter.name, bytes) else str(adapter.name)
+        adapters[name.strip("{}").lower()] = [ip.ip for ip in adapter.ips if isinstance(ip.ip, str)]
+    return connections, adapters
+
+
+def _private_from_windows():
+    """(addresses, "") straight from Windows, or (None, why) when it did not answer. Starting PowerShell for this took over
+    20 seconds on a busy PC, again and again, and the owner's own Wi-Fi was refused until the PC was quiet."""
+    if _native["thread"] is not None and _native["thread"].is_alive():
+        return None, "still waiting"  # the last call hangs: never pile up more
+    answer = {}
+
+    def run():
+        try:
+            answer["found"] = _private_addresses(*_read_networks())
+        except Exception as error:  # noqa: BLE001 - any failure is no answer, never "no Private network"
+            answer["why"] = type(error).__name__
+
+    thread = _native["thread"] = threading.Thread(target=run, daemon=True, name="jarvis-lan-networks")
+    thread.start()
+    thread.join(NATIVE_WAIT)
+    return answer.get("found"), answer.get("why", "TimeoutExpired")
+
+
+def _private_from_powershell():
+    """The same question the slow way, for when the direct one fails."""
     import subprocess
+
+    # Any error stops the script before its last word, so half an answer is never read as "no Private network".
+    script = ("$ErrorActionPreference = 'Stop'; $private = @(Get-NetConnectionProfile | "
+              "Where-Object { $_.NetworkCategory -eq 'Private' } | Select-Object -ExpandProperty InterfaceIndex); "
+              "Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $private -contains $_.InterfaceIndex } | "
+              "Select-Object -ExpandProperty IPAddress; 'answered'")
+    why = "it stopped with an error"
+    try:
+        out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                             capture_output=True, text=True, timeout=20,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        lines = [line.strip() for line in out.splitlines()]
+        found = [line for line in lines if private_address(line)] if "answered" in lines else None
+    except Exception as error:  # noqa: BLE001 - e.g. unreadable text: also no answer, and "busy" must end or nobody asks again
+        found, why = None, type(error).__name__
+    return found, why
+
+
+def refresh_home_addresses():
+    """Ask Windows which networks are Private (about 20 ms, but seconds if it has to go through PowerShell: call it off the
+    event loop).
+
+    No answer (the PC was too busy, PowerShell failed) is not the answer "none": the last real one stays for at most
+    GRACE_SECONDS and Windows is asked again soon. Before, one slow moment made the owner's own Wi-Fi count as Public, the
+    phone was refused, and it used the slow way round for minutes."""
     import sys
     import time
 
@@ -150,21 +280,59 @@ def refresh_home_addresses():
         # Never run powershell.exe from Linux (WSL interop would answer with the Windows host's networks). No answer
         # means no "home" address: the home-network listener stays closed until Linux has its own check.
         with _profile_lock:
-            _profile_cache.update(at=time.monotonic(), addresses=[], busy=False)
+            _profile_cache.update(at=time.monotonic(), addresses=[], busy=False, tried_at=time.monotonic())
         return []
-    script = ("Get-NetIPAddress -AddressFamily IPv4 | Where-Object { (Get-NetConnectionProfile -InterfaceIndex "
-              "$_.InterfaceIndex -ErrorAction SilentlyContinue).NetworkCategory -eq 'Private' } | "
-              "Select-Object -ExpandProperty IPAddress")
-    try:
-        out = subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
-                             capture_output=True, text=True, timeout=20,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-        found = [line.strip() for line in out.splitlines() if private_address(line.strip())]
-    except (OSError, subprocess.SubprocessError):
-        found = []
+    found, why = _private_from_windows()
+    if found is None:
+        found, why = _private_from_powershell()
+    now = time.monotonic()
     with _profile_lock:
-        _profile_cache.update(at=time.monotonic(), addresses=found, busy=False)
-    return found
+        if found is not None:
+            _profile_cache.update(at=now, addresses=found, good_at=now)
+        else:
+            keep = now - _profile_cache["good_at"] < GRACE_SECONDS
+            _profile_cache.update(at=now - PROFILE_SECONDS + RETRY_SECONDS,
+                                  addresses=_profile_cache["addresses"] if keep else [])
+        first_silence = found is None and not _profile_cache["silent"]
+        _profile_cache.update(busy=False, tried_at=now, silent=found is None)
+        addresses = list(_profile_cache["addresses"])
+    if first_silence:  # once per silence, not every few seconds
+        state.audit("connect_lan", "windows did not say which networks are Private", {"why": why})
+    return addresses
+
+
+def _ask_now():
+    """refresh_home_addresses, or the answer already on its way (home_addresses may have just asked in the background)."""
+    import time
+
+    with _profile_lock:
+        waiting, _profile_cache["busy"] = _profile_cache["busy"], True
+    if not waiting:
+        refresh_home_addresses()
+        return
+    end = time.monotonic() + RECHECK_WAIT
+    while _profile_cache["busy"] and time.monotonic() < end:
+        time.sleep(0.05)
+
+
+_recheck = {"task": None}
+
+
+async def confirm_home(local):
+    """A request came in on an address that isn't on the list. The list may be behind (the Wi-Fi just joined, Windows did
+    not answer the last time), so ask once more before refusing. One question at a time, shared by all who wait for it, and
+    at most one every RECHECK_SECONDS: strangers on a Public network can't keep the PC busy with it."""
+    import time
+
+    task = _recheck["task"]
+    if task is None or task.done() or task.get_loop() is not asyncio.get_running_loop():
+        with _profile_lock:
+            if time.monotonic() - _profile_cache["tried_at"] < RECHECK_SECONDS:
+                return local in _profile_cache["addresses"]
+            _profile_cache["tried_at"] = time.monotonic()
+        task = _recheck["task"] = asyncio.create_task(asyncio.to_thread(_ask_now))
+    await asyncio.wait({task}, timeout=RECHECK_WAIT)
+    return local in home_addresses()
 
 
 def lan_addresses():
@@ -207,7 +375,12 @@ class LanGuard:
             return await self.app(scope, receive, send)
         if kind not in ("http", "websocket"):
             return None
-        why = self.refusal(scope, with_pin=kind == "websocket")
+        from . import connect_identity
+
+        why = self.refusal(scope)
+        local = (scope.get("server") or ("", 0))[0]
+        if why == (403, NOT_PRIVATE) and private_address(local) and await confirm_home(local):
+            why = self.refusal(scope)
         if why and why[0] != "ok":
             state.audit("connect_lan", "refused", {"why": why[1], "path": scope.get("path", "")[:80]})
             if kind == "websocket":
@@ -215,13 +388,18 @@ class LanGuard:
                 return None
             return await _refuse(send, *why)
         marked = {**scope, "jarvis_transport": "lan"}
+        if why and kind == "http" and why[2] is not None:  # the signature covers the body: check it before a route runs
+            receive, bad = await connect_identity.signed_body(scope, receive, why[2])
+            if bad:
+                state.audit("connect_lan", "refused", {"why": bad[1], "path": scope.get("path", "")[:80]})
+                return await _refuse(send, *bad)
         if why:  # a paired device with its pinned key and a fresh signature: web.device_ok uses this result
             from . import app_devices
 
             marked["jarvis_device_ok"] = True
             app_devices.mark_seen(why[1], "lan")
             if kind == "websocket":
-                return await self._websocket(marked, receive, send, why[1], why[2])
+                return await self._websocket(marked, receive, send, why[1], why[3])
         return await self.app(marked, receive, send)
 
     async def _websocket(self, scope, receive, send, device_id, verified_pin):
@@ -280,14 +458,15 @@ class LanGuard:
                     await task
 
     @staticmethod
-    def refusal(scope, *, with_pin=False):
-        """Return a refusal, None for an open route, or ("ok", device id) with the verified pin if requested."""
+    def refusal(scope):
+        """A refusal (status, message), None for an open route, or ("ok", device id, signed body hash, pin). The hash is None
+        for a v1 signature."""
         client = scope.get("client") or ("", 0)
         if not private_address(client[0]):
             return 403, "Only devices on this home network."
         local = (scope.get("server") or ("", 0))[0]
         if not private_address(local) or local not in home_addresses():
-            return 403, "This network isn't a Private network in Windows."
+            return 403, NOT_PRIVATE
         raw = list(scope.get("headers") or [])
         headers = dict(raw)
         if any(name in headers for name in REFUSED_HEADERS):
@@ -309,16 +488,15 @@ class LanGuard:
         item = app_devices.device(key)
         if item is None:
             return 401, "Unknown device."
-        public_key = item.get("public_key")
-        if not public_key:
+        if not item.get("public_key"):
             return 401, "This device has no pinned key yet."
-        good, why = connect_identity.verify(public_key, method, connect_identity.path_of(scope),
-                                            headers.get(connect_identity.HEADER.encode(), b"").decode("latin-1"))
+        good, why, body_hash = connect_identity.check_request(item, method, connect_identity.path_of(scope),
+                                                              connect_identity.text_headers(raw))
+        if good and scope.get("type") == "websocket" and body_hash not in (None, connect_identity.EMPTY_BODY):
+            good, why = False, "bad signature"  # a WebSocket request has no body
         if not good:
             return 401, why
-        if with_pin:
-            return "ok", item["id"], _pin_digest(public_key)
-        return "ok", item["id"]
+        return "ok", item["id"], body_hash, _pin_digest(item["public_key"])
 
 
 async def _advertise(port, fp):

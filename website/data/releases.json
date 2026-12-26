@@ -2,6 +2,23 @@
   "_comment": "Written by the release pipeline from published GitHub Releases only (version, date, assets with size and SHA-256). Never edit by hand; never add links that don't exist.",
   "releases": [
     {
+      "version": "2.0.0-beta.4.1",
+      "date": "2026-12-25",
+      "channel": "beta",
+      "notes_url": "https://github.com/rashiq-webdev/iris-local/releases/tag/v2.0.0-beta.4.1",
+      "assets": [
+        {
+          "platform": "windows",
+          "kind": "EXE installer",
+          "name": "Iris_2.0.0_x64-setup.exe",
+          "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.4.1/Iris_2.0.0_x64-setup.exe",
+          "size_bytes": 4139510,
+          "sha256": "8334e6a861a5c5660223f6d421e9db7f382337e4feea1f656fa940e0d9bdb834",
+          "requires": "Windows 10 22H2 or 11, x64"
+        }
+      ]
+    },
+    {
       "version": "2.0.0-beta.4",
       "date": "2026-12-24",
       "channel": "beta",
@@ -14,9 +31,11 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.4/Iris_2.0.0_x64-setup.exe",
           "size_bytes": 4131694,
           "sha256": "fcec38774cba93f9efe8301995fee67f145525ffabd80d66dfa7a2154393c05d",
-          "requires": "Windows 10 22H2 or 11, x64"
+          "requires": "Windows 10 22H2 or 11, x64",
+          "in_checksums_file": true
         }
-      ]
+      ],
+      "checksums_url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.4/SHA256SUMS.txt"
     },
     {
       "version": "2.0.0-beta.3",
@@ -31,9 +50,11 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.3/Iris_2.0.0_x64-setup.exe",
           "size_bytes": 4129609,
           "sha256": "85ca93371eff15a1fd0afb8a7a4aff882235b76c2608e9f200a3f6962bdfba3d",
-          "requires": "Windows 10 22H2 or 11, x64"
+          "requires": "Windows 10 22H2 or 11, x64",
+          "in_checksums_file": true
         }
-      ]
+      ],
+      "checksums_url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.3/SHA256SUMS.txt"
     },
     {
       "version": "2.0.0-beta.2",
@@ -48,7 +69,8 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.2/app-release.apk",
           "size_bytes": 63341947,
           "sha256": "791699a691c8ca15a39e0f5a28e149a59786b28f6c7304e7e4a5573423aa48ee",
-          "requires": "Android 8.0+"
+          "requires": "Android 8.0+",
+          "in_checksums_file": true
         },
         {
           "platform": "windows",
@@ -57,9 +79,11 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.2/Iris_2.0.0_x64-setup.exe",
           "size_bytes": 4049097,
           "sha256": "ae34f20add5974c464a421dcd8fb9eacb307ad3e5023134101a7d104b6bf1e7c",
-          "requires": "Windows 10 22H2 or 11, x64"
+          "requires": "Windows 10 22H2 or 11, x64",
+          "in_checksums_file": true
         }
-      ]
+      ],
+      "checksums_url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.2/SHA256SUMS.txt"
     },
     {
       "version": "2.0.0-beta.1",
@@ -74,7 +98,8 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/app-release.apk",
           "size_bytes": 66250190,
           "sha256": "07ed0935382ea8557288f48348953f66156b47708da7848949a89d44d3f5e013",
-          "requires": "Android 8.0+"
+          "requires": "Android 8.0+",
+          "in_checksums_file": true
         },
         {
           "platform": "linux",
@@ -83,7 +108,8 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/iris-2.0.0-linux.tar.gz",
           "size_bytes": 12377272,
           "sha256": "39f728880b8214b5b707c9f3d8e339a3ad24459f27e988bb47ce013bdc16228e",
-          "requires": "Ubuntu 22.04+, x86_64"
+          "requires": "Ubuntu 22.04+, x86_64",
+          "in_checksums_file": false
         },
         {
           "platform": "windows",
@@ -92,9 +118,11 @@
           "url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/Iris_2.0.0_x64-setup.exe",
           "size_bytes": 3763163,
           "sha256": "e2b48e94eb52cfae031f04eca8a7a3678ebf90483115696b492e3dc4fb9f5617",
-          "requires": "Windows 10 22H2 or 11, x64"
+          "requires": "Windows 10 22H2 or 11, x64",
+          "in_checksums_file": true
         }
-      ]
+      ],
+      "checksums_url": "https://github.com/rashiq-webdev/iris-local/releases/download/v2.0.0-beta.1/SHA256SUMS.txt"
     }
   ]
 }

@@ -19,7 +19,7 @@ DESKTOP_SECTIONS = (
     "companion", "tasks", "developer", "security", "settings", "help",
 )
 DESKTOP_SECTION_LABELS = {
-    "overview": "Overview", "chat": "Chat", "jarvis-live": "Live voice call (preview)", "ai-hub": "AI Hub", "ai-workspace": "AI workspace (agent plans and progress)",
+    "overview": "Home", "chat": "Ask Iris", "jarvis-live": "Live voice call (preview)", "ai-hub": "AI Hub", "ai-workspace": "AI workspace (agent plans and progress)",
     "models": "Models (opens the AI Hub, Brains tab)", "memory": "Memory", "devices": "My devices", "files": "Files",
     "phone": "Phone screen", "notifications": "Notifications", "companion": "Companion", "tasks": "Tasks",
     "developer": "Developer", "security": "Security", "settings": "Settings", "help": "Help Center",

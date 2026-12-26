@@ -119,7 +119,7 @@ class LanProxyTest {
             "Tailscale-User-Login: boss@x", "X-Real-IP: 1.2.3.4", "Proxy-Authorization: y", "Referer: http://x/",
             "Origin: http://127.0.0.1:$port", "Accept: text/html", "User-Agent: wv", "Range: bytes=0-9",
         )
-        val sent = String(LanProxy.forwardHead(parsed, endpoint, "DEVICEKEY", "SIG.NONCE.VALUE"), Charsets.ISO_8859_1)
+        val sent = String(LanProxy.forwardHead(parsed, endpoint, "DEVICEKEY", mapOf("X-Jarvis-Sig" to "SIG.NONCE.VALUE", "X-Jarvis-Sig2" to "S2")), Charsets.ISO_8859_1)
         assertTrue(sent.startsWith("GET /screen HTTP/1.1\r\nHost: 192.168.1.6:8766\r\n"))
         assertTrue("X-Jarvis-Device: DEVICEKEY\r\n" in sent && "X-Jarvis-Sig: SIG.NONCE.VALUE\r\n" in sent)
         for (leaked in listOf("jlp", "session=abc", "Bearer", "attacker", "forged", "1.2.3.4", "boss@", "Proxy-", "Referer", "Origin")) {
@@ -137,7 +137,7 @@ class LanProxyTest {
             "Cookie: jlp=$token", "Origin: http://127.0.0.1:$port",
         )
         assertTrue(parsed.isWebSocketUpgrade())
-        val sent = String(LanProxy.forwardHead(parsed, endpoint, "K", "S"), Charsets.ISO_8859_1)
+        val sent = String(LanProxy.forwardHead(parsed, endpoint, "K", mapOf("X-Jarvis-Sig" to "S")), Charsets.ISO_8859_1)
         assertTrue("Upgrade: websocket\r\nConnection: Upgrade\r\n" in sent)
         assertTrue("Sec-WebSocket-Key: abc==" in sent && "Sec-WebSocket-Version: 13" in sent)
         assertFalse("Cookie" in sent || "Origin" in sent || "keep-alive" in sent)
@@ -147,7 +147,7 @@ class LanProxyTest {
 
     @Test fun aNormalRequestCannotAskForAnUpgradeByItself() {
         val parsed = parse("GET / HTTP/1.1", "Host: x", "Upgrade: websocket", "Sec-WebSocket-Key: k")
-        val sent = String(LanProxy.forwardHead(parsed, endpoint, "K", "S"), Charsets.ISO_8859_1)
+        val sent = String(LanProxy.forwardHead(parsed, endpoint, "K", mapOf("X-Jarvis-Sig" to "S")), Charsets.ISO_8859_1)
         assertFalse("Sec-WebSocket-Key" in sent)
         assertTrue(sent.endsWith("Connection: close\r\n\r\n"))
     }
@@ -189,7 +189,7 @@ class LanProxyTest {
     }
 
     private fun proxyTo(pc: FakePc, unreachable: () -> Unit = {}): LanProxy {
-        val proxy = LanProxy(endpoint, "DEVICEKEY", { method, path -> "sig-for-$method-$path" },
+        val proxy = LanProxy(endpoint, "DEVICEKEY", { method, path, body -> mapOf("X-Jarvis-Sig2" to "sig-for-$method-$path-${DeviceIdentity.bodyHash(body)}") },
             { Socket().apply { connect(InetSocketAddress("127.0.0.1", pc.server.localPort), 2000) } })
         proxy.onUnreachable = unreachable
         return proxy.start()
@@ -289,7 +289,7 @@ class LanProxyTest {
 
     @Test fun anUnreachablePcGives502AndTellsTheOwner() {
         var told = false
-        val proxy = LanProxy(endpoint, "K", { _, _ -> "S" }, { throw java.io.IOException("no route") })
+        val proxy = LanProxy(endpoint, "K", { _, _, _ -> mapOf("X-Jarvis-Sig" to "S") }, { throw java.io.IOException("no route") })
         proxy.onUnreachable = { told = true }
         proxy.start()
         try {
@@ -312,7 +312,7 @@ class LanProxyTest {
     // ---------------------------------------------------------------- a stable port (the page keeps its origin between launches)
     private fun freePort(): Int = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
 
-    private fun plainProxy() = LanProxy(endpoint, "K", { _, _ -> "S" }, { throw java.io.IOException("not used") })
+    private fun plainProxy() = LanProxy(endpoint, "K", { _, _, _ -> mapOf("X-Jarvis-Sig" to "S") }, { throw java.io.IOException("not used") })
 
     @Test fun thePreferredPortIsReusedOnTheNextLaunchWhileTheSecretChanges() {
         val port = freePort()
@@ -504,7 +504,7 @@ class LanProxyTest {
         try {
             FakePc("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n".toByteArray()).use { pc ->
                 val holder = AtomicReference<LanProxy>()
-                val proxy = LanProxy(endpoint, "DEVICEKEY", { method, path -> "sig-for-$method-$path" }, {
+                val proxy = LanProxy(endpoint, "DEVICEKEY", { method, path, body -> mapOf("X-Jarvis-Sig2" to "sig-for-$method-$path-${DeviceIdentity.bodyHash(body)}") }, {
                     StoppingUpstream { holder.get().stop() }.apply { connect(InetSocketAddress("127.0.0.1", pc.server.localPort), 2000) }
                 })
                 holder.set(proxy)

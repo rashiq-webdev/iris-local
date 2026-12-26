@@ -243,7 +243,7 @@ class MonitorPointTests(unittest.TestCase):
 class RouteTests(IsolatedState):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 
@@ -257,7 +257,7 @@ class RouteTests(IsolatedState):
                           {"index": 0, "x": 0, "y": 0, "w": 1920, "h": 1080, "primary": True}])):
             patch.start()
             self.addCleanup(patch.stop)
-        self.key = app_devices.register("Pixel")
+        self.key = app_devices.register("Pixel", grants=["assistant", "screen.view", "screen.input"])
         self.device_id = app_devices.devices()[0]["id"]
         self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}

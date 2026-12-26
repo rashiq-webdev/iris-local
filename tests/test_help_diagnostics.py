@@ -73,6 +73,18 @@ class NormaliseTests(unittest.TestCase):
         self.assertEqual(raw, HOSTILE)
 
 
+class BetaVersionTests(unittest.TestCase):
+    def test_a_beta_number_is_kept_and_the_help_of_its_number_applies(self):
+        from jarvis_core import help_kb
+
+        for text in ("2.0.0-beta.5", "2.0.0-beta.4.1"):
+            self.assertEqual(diag.normalize_snapshot({"app_version": text})["app_version"], text)
+        self.assertNotIn("app_version", diag.normalize_snapshot({"app_version": "2.0.0-beta.5 " + USER_PATH}))
+        article = help_kb.load_kb().get("inst.check-for-updates")
+        self.assertTrue(article.applies_to("2.0.0-beta.5"))
+        self.assertFalse(article.applies_to("1.0.0-beta.5"))
+
+
 class BuildTests(unittest.TestCase):
     FAKES = {
         "version": lambda: {"app_version": "2.0.0"},

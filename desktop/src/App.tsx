@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { ApiError, JarvisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
-import { onLinux, parseProgress, runSetup, setupState, startServer, updateServer, type SetupState } from "./setup";
+import { parseProgress, runSetup, setupState, startServer, systemName, updateServer, type SetupState } from "./setup";
 import { launchFlags, onSetupLiveRequest } from "./liveSetup";
 import Overview from "./views/Overview";
 import Chat from "./views/Chat";
@@ -27,8 +27,9 @@ import {
   type SetupStatus,
 } from "./onboardingApi";
 const Help = lazy(() => import("./views/Help"));
-import { CommandPalette, Sidebar, SubNav, TitleBar, type Section } from "./nav";
+import { CommandPalette, PausedBanner, Sidebar, SubNav, TitleBar, type Section } from "./nav";
 import { BRAND } from "./branding";
+import Loading from "./ui/Loading";
 
 const LiveCall = lazy(() => import("./views/LiveCall"));
 
@@ -77,6 +78,15 @@ export default function App() {
     setReady(false);
     const result: Check[] = [];
     const show = () => setChecks([...result]);
+    /** Runs the bundled installer (update or repair) with its percentage; false when it stopped (`why` keeps the reason). */
+    let why = "";
+    const install = (label: string, run: (onLine: (line: string) => void) => Promise<void>) => {
+      setChecks([{ label, ok: true, detail: "" }]);
+      return run((line) => {
+        const progress = parseProgress(line);
+        if (progress) setChecks([{ label, ok: true, detail: `${progress.percent}% done. Keep this window open.` }]);
+      }).then(() => true, (error) => { why = error instanceof Error ? error.message : String(error); return false; });
+    };
     try {
       const health = await client.health();
       result.push({ label: `${BRAND.assistant} is running on this PC`, ok: true, detail: health.build ? `build ${health.build}` : "" });
@@ -85,12 +95,19 @@ export default function App() {
       setSetup(found);
       // Set up but not answering (stopped or crashed): start it through its sign-in task and wait for it.
       if (tryStarting && (found?.installed || found?.other_setup)) {
-        setChecks([{ label: `Starting ${BRAND.assistant}…`, ok: true, detail: "" }]);
-        if (await startServer()) {
-          for (let i = 0; i < 45; i++) {
+        setChecks([{ label: `Starting ${BRAND.assistant}…`, ok: true, detail: "Just after the PC starts this can take a few minutes." }]);
+        const canInstall = found.installed && found.available;
+        // The new version may be what makes it start again, and an app that was uninstalled and installed again has no start-up task.
+        if (canInstall && found.outdated && tryUpdating) {
+          if (await install(`Updating ${BRAND.assistant} to the new version…`, updateServer)) return start(false, false);
+        } else if (await startServer()) {
+          for (let i = 0; i < 90; i++) {
             await new Promise((done) => setTimeout(done, 1000));
             if (await client.health().then(() => true, () => false)) return start(false, tryUpdating);
           }
+        } else if (canInstall) {
+          const plain = { speech: false, gpu: false, ollama: false };
+          if (await install(`Repairing ${BRAND.assistant}…`, (onLine) => runSetup(onLine, plain))) return start(false, false);
         }
       }
       result.push({
@@ -98,9 +115,13 @@ export default function App() {
         ok: false,
         detail: found?.installed && found.platform === "linux"
           ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It runs as the iris-server user service: try systemctl --user start iris-server (logs: journalctl --user -u iris-server), then try again.`
-          : found?.installed
-          ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It starts when you sign in to Windows. Close ${BRAND.desktopApp} and open it again, or sign out of Windows and back in, then try again.`
-          : `${BRAND.assistant} isn't answering on 127.0.0.1:8765. Start the ${BRAND.assistant} server on this PC, then try again.`,
+          : found?.installed && found.platform === "macos"
+          ? `${BRAND.assistant} isn't answering on 127.0.0.1:8765. It starts when you sign in to your Mac. Sign out and back in, then try again. If that does not help, run install.sh again: your data stays.`
+          : why || (found?.installed
+          ? `${BRAND.assistant} didn't start. Wait a minute and it may still come up by itself; if it doesn't, press Repair ${BRAND.assistant} below, or restart the PC.`
+          : found && !found.other_setup
+          ? `This copy of the app can't set ${BRAND.assistant} up, because its files are not all here. Download the installer again and run it.`
+          : `${BRAND.assistant} didn't start. Restart the PC, then open this app again.`),
       });
       return show();
     }
@@ -108,18 +129,13 @@ export default function App() {
     if (tryUpdating) {
       const found = await setupState();
       if (found?.installed && found.outdated) {
-        setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: "" }]);
-        const updated = await updateServer((line) => {
-          const progress = parseProgress(line);
-          setChecks([{ label: `Updating ${BRAND.assistant} to the new version…`, ok: true, detail: progress ? `${progress.percent}% done` : line }]);
-        }).then(() => true, () => false);
-        if (updated) return start(true, false);
+        if (await install(`Updating ${BRAND.assistant} to the new version…`, updateServer)) return start(true, false);
         // A failed update keeps the old server working (the installer swaps only after a good copy): carry on with it.
       }
     }
     setSetup(null);
     show();
-    const account = onLinux() ? "Linux" : "Windows";
+    const account = systemName();
     try {
       await client.signIn();
       result.push({ label: `Signed in as this ${account} account`, ok: true, detail: "" });
@@ -135,6 +151,25 @@ export default function App() {
   useEffect(() => {
     void start();
   }, []);
+
+  // A slow PC can need longer than the wait above: when Iris answers after all, go on without a click.
+  const stuck = !ready && setup?.installed === true && checks.some((check) => !check.ok);
+  useEffect(() => {
+    if (!stuck) return;
+    const timer = setInterval(() => void client.health().then(() => { clearInterval(timer); void start(false); }, () => undefined), 5000);
+    return () => clearInterval(timer);
+  }, [stuck]);
+
+  // Iris stopped while the app is open: its start-up task starts it again (nothing happens if it is only restarting). After a while
+  // the person gets a button that does the whole start again, with repair.
+  const [lostLong, setLostLong] = useState(false);
+  useEffect(() => {
+    setLostLong(false);
+    if (!ready || connected) return;
+    const again = setTimeout(() => void startServer(), 20_000);
+    const offer = setTimeout(() => setLostLong(true), 45_000);
+    return () => { clearTimeout(again); clearTimeout(offer); };
+  }, [ready, connected]);
 
   useEffect(() => {
     let alive = true;
@@ -226,12 +261,14 @@ export default function App() {
           <div className="offline-banner" role="alert">
             Lost the connection to {BRAND.assistant} on this PC. Reconnecting… What you see may be out of date, and actions may not
             go through until it is back.
+            {lostLong && <> <button className="small-button" onClick={() => void start()}>Start {BRAND.assistant} again</button></>}
           </div>
         )}
+        {connected && status?.paused && <PausedBanner onResume={() => client.control("resume")} />}
         {section === "overview" && <Overview client={client} status={status} onOpen={openSection} />}
         {/* Chat stays mounted so a conversation survives switching sections. */}
         <div hidden={section !== "chat"} className="fill-height">
-          <Chat client={client} status={status} />
+          <Chat client={client} status={status} onOpen={openSection} />
         </div>
         {section === "tasks" && <Tasks client={client} visible={section === "tasks"} />}
         {section === "ai-workspace" && <AiWorkspace client={client} visible={section === "ai-workspace"} onOpen={openSection} />}
@@ -239,8 +276,8 @@ export default function App() {
         {/* "models" = the old Models page, now the AI Hub's Brains tab (a saved section still opens the Hub). */}
         {(section === "ai-hub" || section === "models") && <AiHub client={client} requestedTab={section === "ai-hub" || section === "models" ? tabRequest : null} />}
         {section === "jarvis-live" && (
-          status?.paused ? <p role="status">{BRAND.assistant} is paused. Resume {BRAND.assistant} to call.</p> :
-          <Suspense fallback={<p role="status">Opening {BRAND.live}…</p>}>
+          status?.paused ? <p role="status">Calls are off while {BRAND.assistant} is paused.</p> :
+          <Suspense fallback={<Loading announce label={`Opening ${BRAND.live}…`} />}>
             <LiveCall key={liveCallGeneration} client={client} />
           </Suspense>
         )}
@@ -253,7 +290,7 @@ export default function App() {
         {section === "security" && <Security client={client} />}
         {section === "settings" && <Settings client={client} status={status} requestedTab={tabRequest} />}
         {section === "help" && (
-          <Suspense fallback={<p role="status">Opening Help…</p>}>
+          <Suspense fallback={<Loading announce label="Opening Help…" />}>
             <Help client={client} onNavigate={openSection} openArticle={helpArticle} onArticleOpened={() => setHelpArticle(null)} />
           </Suspense>
         )}

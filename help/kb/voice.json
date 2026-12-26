@@ -12,7 +12,7 @@
       "content": {
         "en": {
           "summary": "Speak to {assistant} on the PC, or say the wake phrase or tap to talk on the phone. English is the verified language.",
-          "body": "On the PC, speech is recognised with Whisper and spoken back with Kokoro, using the graphics card when there is room. On the phone you say the wake phrase or tap to talk. Voice requests can read and run routine actions, but spoken words never approve a consequential action: that needs a click, or a tap on Approve. Optional extras, both off by default: voice lock (keeps a voiceprint of numbers, not audio, on the PC) and voice debug (keeps your last few voice requests on the PC for tuning). English is verified; Tamil is supported but not verified with a real human voice.",
+          "body": "On the PC, speech is recognised with Whisper and spoken back with Kokoro, using the graphics card when there is room. On the phone you say the wake phrase or tap to talk. Voice requests can read and run routine actions, but a consequential action needs a click or a tap on Approve. A spoken yes counts only in a live call in {assistant} Desktop. Optional extras, both off by default: voice lock (keeps a voiceprint of numbers, not audio, on the PC) and voice debug (keeps your last few voice requests on the PC for tuning). English is verified; Tamil is supported but not verified with a real human voice.",
           "steps": [
             "On the phone allow the microphone for the app.",
             "Say the wake phrase (Hey {assistant}) or tap Talk.",
@@ -181,7 +181,7 @@
             "Move to a quieter place and speak closer to the microphone.",
             "Use a short sentence and say it once.",
             "If the PC is busy with a big model, wait a moment and try again.",
-            "Type your request in Chat if speech keeps failing."
+            "Type your request in Ask {assistant} if speech keeps failing."
           ]
         }
       },

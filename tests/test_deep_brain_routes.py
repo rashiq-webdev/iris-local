@@ -1,6 +1,6 @@
 from unittest import mock
 
-from starlette.testclient import TestClient
+from tests.web_client import TestClient
 
 from jarvis_core import app_devices, colibri_engine, state
 from tests.test_core import IsolatedState

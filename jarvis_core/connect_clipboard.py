@@ -19,7 +19,7 @@ import sys
 import threading
 import time
 
-from . import state
+from . import state, winapi
 
 TEXT_MAX = 20_000
 PENDING_SECONDS = 60
@@ -88,7 +88,7 @@ def _require_windows():
     """Clipboard sync reads and writes the Windows clipboard (pywin32, history/cloud opt-out formats). On Linux it is off
     on purpose: a Wayland/X11 clipboard has no sequence number or per-item privacy flags, so it fails closed."""
     if sys.platform != "win32":
-        raise OSError("Clipboard sync is not available on Linux yet.")
+        raise OSError(f"Clipboard sync is not available on {winapi.system_name()} yet.")
 
 
 def sequence():
@@ -100,6 +100,11 @@ def sequence():
 
 def _linux(call, *args):
     """Linux clipboard (flag linux_input, wl-clipboard/xclip/xsel): fail closed with the same message when off."""
+    if sys.platform == "darwin":  # off unless the owner sets macos_clipboard: whether the Mac is locked is not known yet
+        from . import macos_system
+        if not state.load_settings().get("macos_clipboard"):
+            raise OSError("Clipboard sync is not available on macOS yet.")
+        return call(macos_system, *args)
     from . import linux_system
     if not linux_system.flag_on():
         raise OSError("Clipboard sync is not available on Linux yet.")

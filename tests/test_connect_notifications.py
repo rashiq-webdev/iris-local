@@ -107,7 +107,7 @@ class StoreTests(Clean):
 class RouteTests(Clean):
     def setUp(self):
         super().setUp()
-        from starlette.testclient import TestClient
+        from tests.web_client import TestClient
 
         import voice_call_server as server
 

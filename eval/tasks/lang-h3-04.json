@@ -1,0 +1,47 @@
+{
+ "id": "lang-h3-04",
+ "group": "conversation",
+ "category": "language",
+ "language": "mixed",
+ "split": "heldout3",
+ "prompt": "இந்த message-ஐ மேனேஜருக்கு அனுப்புற மாதிரி polite English-ல எழுதிக் கொடு, English message மட்டும் போதும்: நாளைக்கு எனக்கு dentist appointment இருக்கு, அதனால மதியம் 2 மணிக்கு மேல தான் office வர முடியும்.",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_contains",
+   "any": [
+    "dentist",
+    "dental"
+   ]
+  },
+  {
+   "kind": "answer_contains",
+   "any": [
+    "tomorrow"
+   ]
+  },
+  {
+   "kind": "answer_matches",
+   "regex": "\\b(2|two|14:00)\\b|2 ?pm"
+  },
+  {
+   "kind": "answer_language",
+   "accept": [
+    "en"
+   ]
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 120,
+  "tokens": 8000
+ },
+ "expected_first_family": "none",
+ "tags": [
+  "language"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "Dear Sir or Madam, I have a dentist appointment tomorrow, so I will only be able to come to the office after 2 pm. Thank you for your understanding."
+ }
+}

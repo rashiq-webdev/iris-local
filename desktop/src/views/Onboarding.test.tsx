@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { minutesLeft, parseProgress, type SetupOptions } from "../setup";
+import { minutesLeft, parseProgress, systemName, type SetupOptions } from "../setup";
 import Onboarding from "./Onboarding";
 import { BRAND } from "../branding";
 
@@ -115,6 +115,22 @@ it("never offers setup over an existing or hand-made setup, or without the bundl
   }
 });
 
+it("repairs an Iris that is set up but doesn't answer, and says why when that fails too", async () => {
+  const onRetry = vi.fn();
+  const onSetup = vi.fn<(onLine: (line: string) => void, options: SetupOptions) => Promise<void>>(async () => undefined);
+  const page = () => render(<Onboarding checks={missing} onRetry={onRetry} setup={{ ...pc, installed: true, voice_installed: true, ollama_installed: true }} onSetup={onSetup} />);
+  page();
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Repair ${BRAND.assistant}` })); });
+  expect(onSetup.mock.calls[0]![1]).toEqual({ speech: false, gpu: false, ollama: false });
+  expect(onRetry).toHaveBeenCalled();
+  cleanup();
+  page();
+  onSetup.mockRejectedValueOnce(new Error("The disk is full."));
+  await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Repair ${BRAND.assistant}` })); });
+  expect(screen.getByRole("alert").textContent).toContain("The disk is full.");
+  expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(2);
+});
+
 it("shows the installer's reason when setup fails", async () => {
   const onSetup = vi.fn(async () => { throw new Error(`${BRAND.assistant} needs Python 3.11.`); });
   render(<Onboarding checks={missing} onRetry={vi.fn()}
@@ -122,6 +138,27 @@ it("shows the installer's reason when setup fails", async () => {
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: `Set up ${BRAND.assistant}` })); });
   expect(screen.getByRole("alert").textContent).toBe(`Setup stopped at 0%${BRAND.assistant} needs Python 3.11.`);
   expect(screen.getByRole("button", { name: "Set up again" })).toBeTruthy();
+});
+
+it("on a Mac shows the Mac's own command and no Windows or Linux words", () => {
+  const onRetry = vi.fn();
+  render(<Onboarding checks={missing} onRetry={onRetry}
+    setup={{ installed: false, other_setup: false, available: false, nvidia: false, ollama_installed: false, platform: "macos" }}
+    onSetup={vi.fn()} />);
+  expect(screen.getByText("bash scripts/macos/install.sh")).toBeTruthy();
+  expect(screen.queryByText(/PowerShell|Windows|systemctl|\.local\/share/)).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "I ran it, check again" }));
+  expect(onRetry).toHaveBeenCalled();
+});
+
+it("names the system from the browser's own words", () => {
+  const agent = vi.spyOn(navigator, "userAgent", "get");
+  for (const [text, name] of [["Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15", "Mac"],
+    ["Mozilla/5.0 (X11; Linux x86_64)", "Linux"], ["Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Windows"]] as const) {
+    agent.mockReturnValue(text);
+    expect(systemName()).toBe(name);
+  }
+  agent.mockRestore();
 });
 
 it("on Linux shows the install.sh instructions instead of the Windows setup", () => {

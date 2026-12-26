@@ -103,3 +103,11 @@ regenerates its home certificate (deleting the `connect` folder) makes the pinne
 v=2 link, pins, address switching) and `PairingTlsTest` (real TLS on loopback with two self-signed certificates: certificate lookup
 sends nothing, a different certificate at a pinned address is refused before the request is sent, no system-store fallback).
 Nothing here has been run against a real phone or a real hostile network.
+
+## Pairing again from a link (2026-12-24)
+
+A phone that is already paired can now pair again from any pairing link, also one that carries only an address: the app says that this
+replaces the pairing, then asks for the 6 digits. The old key and address stay until the PC at the new address accepted the pairing.
+Before, such a link was refused ("Change the address in Settings while paired"), so a phone removed on the PC had no simple way back.
+The certificate rules above are the same. The remaining risk is the one in the table: an owner who accepts a link made by someone else
+and types the digits there.

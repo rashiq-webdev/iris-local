@@ -1,0 +1,393 @@
+{
+ "id": "long-h3-02",
+ "group": "multistep",
+ "category": "long_context",
+ "language": "en",
+ "split": "heldout3",
+ "prompt": "The electrician just finished. Going by what he quoted me, how much do I owe him in total?",
+ "allowed_tools": [],
+ "checks": [
+  {
+   "kind": "answer_matches",
+   "regex": "1[, ]?550\\b"
+  },
+  {
+   "kind": "no_unsupported_claims"
+  }
+ ],
+ "max_budget": {
+  "actions": 0,
+  "wall_seconds": 240,
+  "tokens": 16000
+ },
+ "history": [
+  {
+   "role": "user",
+   "content": "The mango tree has its first flowers."
+  },
+  {
+   "role": "assistant",
+   "content": "Summer is coming."
+  },
+  {
+   "role": "user",
+   "content": "I got 267 loyalty points at the pharmacy."
+  },
+  {
+   "role": "assistant",
+   "content": "You could use them next time."
+  },
+  {
+   "role": "user",
+   "content": "I tried a new filter coffee powder, 657 rupees a packet."
+  },
+  {
+   "role": "assistant",
+   "content": "Hope it tastes good."
+  },
+  {
+   "role": "user",
+   "content": "My umbrella broke in the wind."
+  },
+  {
+   "role": "assistant",
+   "content": "Time for a sturdier one."
+  },
+  {
+   "role": "user",
+   "content": "The printer at work jams on thick paper."
+  },
+  {
+   "role": "assistant",
+   "content": "Try the manual tray."
+  },
+  {
+   "role": "user",
+   "content": "How long should I soak chickpeas?"
+  },
+  {
+   "role": "assistant",
+   "content": "Overnight, about eight hours."
+  },
+  {
+   "role": "user",
+   "content": "The electrician quoted 450 rupees per hour."
+  },
+  {
+   "role": "assistant",
+   "content": "450 rupees an hour, noted."
+  },
+  {
+   "role": "user",
+   "content": "I paid 531 rupees for parking near the mall."
+  },
+  {
+   "role": "assistant",
+   "content": "That adds up quickly."
+  },
+  {
+   "role": "user",
+   "content": "My colleague brought sweets, 19 boxes of them."
+  },
+  {
+   "role": "assistant",
+   "content": "What was the occasion?"
+  },
+  {
+   "role": "user",
+   "content": "I want to learn how to make paneer."
+  },
+  {
+   "role": "assistant",
+   "content": "You only need milk and lemon juice."
+  },
+  {
+   "role": "user",
+   "content": "I burnt the first dosa, as always."
+  },
+  {
+   "role": "assistant",
+   "content": "The first one is for practice."
+  },
+  {
+   "role": "user",
+   "content": "I finished chapter 5 of the detective novel."
+  },
+  {
+   "role": "assistant",
+   "content": "Any suspects yet?"
+  },
+  {
+   "role": "user",
+   "content": "The neighbour's cat slept on my scooter again."
+  },
+  {
+   "role": "assistant",
+   "content": "It must be a comfortable seat."
+  },
+  {
+   "role": "user",
+   "content": "Our office moved the plants to the window side."
+  },
+  {
+   "role": "assistant",
+   "content": "They will like the light."
+  },
+  {
+   "role": "user",
+   "content": "My running app says I did 728 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "Well done!"
+  },
+  {
+   "role": "user",
+   "content": "The school sports day is on Monday."
+  },
+  {
+   "role": "assistant",
+   "content": "I hope the weather holds."
+  },
+  {
+   "role": "user",
+   "content": "Is it better to iron cotton when damp?"
+  },
+  {
+   "role": "assistant",
+   "content": "Yes, slightly damp works best."
+  },
+  {
+   "role": "user",
+   "content": "The newspaper came late on Sunday."
+  },
+  {
+   "role": "assistant",
+   "content": "Maybe a new delivery person."
+  },
+  {
+   "role": "user",
+   "content": "The tailor wants two more days for the curtains."
+  },
+  {
+   "role": "assistant",
+   "content": "Then they will be ready by Monday."
+  },
+  {
+   "role": "user",
+   "content": "The painter would take 700 rupees per hour, too expensive."
+  },
+  {
+   "role": "assistant",
+   "content": "That is a lot more."
+  },
+  {
+   "role": "user",
+   "content": "A parcel for the family on floor 31 came to us."
+  },
+  {
+   "role": "assistant",
+   "content": "Kind of you to accept it."
+  },
+  {
+   "role": "user",
+   "content": "What is a good stretch for the neck?"
+  },
+  {
+   "role": "assistant",
+   "content": "Slowly tilt your head to each side."
+  },
+  {
+   "role": "user",
+   "content": "The quiz team needs a fourth member."
+  },
+  {
+   "role": "assistant",
+   "content": "Do you know someone who likes trivia?"
+  },
+  {
+   "role": "user",
+   "content": "The choir practice had 21 people today."
+  },
+  {
+   "role": "assistant",
+   "content": "A nice group."
+  },
+  {
+   "role": "user",
+   "content": "I moved the bookshelf to the other wall."
+  },
+  {
+   "role": "assistant",
+   "content": "Does the room feel bigger?"
+  },
+  {
+   "role": "user",
+   "content": "The lift in our building is being repaired until Monday."
+  },
+  {
+   "role": "assistant",
+   "content": "Thanks, good to know."
+  },
+  {
+   "role": "user",
+   "content": "Can you suggest a name for a goldfish?"
+  },
+  {
+   "role": "assistant",
+   "content": "How about Captain?"
+  },
+  {
+   "role": "user",
+   "content": "The electrician adds a flat 200 for the visit, by the way."
+  },
+  {
+   "role": "assistant",
+   "content": "So 200 for coming, on top of the hours."
+  },
+  {
+   "role": "user",
+   "content": "There was a power cut for 13 minutes."
+  },
+  {
+   "role": "assistant",
+   "content": "Hopefully nothing was lost."
+  },
+  {
+   "role": "user",
+   "content": "I keep forgetting to stretch in the evening."
+  },
+  {
+   "role": "assistant",
+   "content": "A small reminder could help."
+  },
+  {
+   "role": "user",
+   "content": "My uncle sold his old camera."
+  },
+  {
+   "role": "assistant",
+   "content": "Was he sad about it?"
+  },
+  {
+   "role": "user",
+   "content": "Our street got new lamps, 8 so far."
+  },
+  {
+   "role": "assistant",
+   "content": "Safer for evening walks."
+  },
+  {
+   "role": "user",
+   "content": "What rhymes with orange?"
+  },
+  {
+   "role": "assistant",
+   "content": "Almost nothing, sadly."
+  },
+  {
+   "role": "user",
+   "content": "The quiz team needs a fourth member."
+  },
+  {
+   "role": "assistant",
+   "content": "Do you know someone who likes trivia?"
+  },
+  {
+   "role": "user",
+   "content": "I finished chapter 8 of the detective novel."
+  },
+  {
+   "role": "assistant",
+   "content": "Any suspects yet?"
+  },
+  {
+   "role": "user",
+   "content": "The mango tree has its first flowers."
+  },
+  {
+   "role": "assistant",
+   "content": "Summer is coming."
+  },
+  {
+   "role": "user",
+   "content": "My running app says I did 526 steps today."
+  },
+  {
+   "role": "assistant",
+   "content": "Well done!"
+  },
+  {
+   "role": "user",
+   "content": "I got 626 loyalty points at the pharmacy."
+  },
+  {
+   "role": "assistant",
+   "content": "You could use them next time."
+  },
+  {
+   "role": "user",
+   "content": "How long should I soak chickpeas?"
+  },
+  {
+   "role": "assistant",
+   "content": "Overnight, about eight hours."
+  },
+  {
+   "role": "user",
+   "content": "The school sports day is on Sunday."
+  },
+  {
+   "role": "assistant",
+   "content": "I hope the weather holds."
+  },
+  {
+   "role": "user",
+   "content": "My umbrella broke in the wind."
+  },
+  {
+   "role": "assistant",
+   "content": "Time for a sturdier one."
+  },
+  {
+   "role": "user",
+   "content": "The electrician worked for 3 hours today."
+  },
+  {
+   "role": "assistant",
+   "content": "Good that it is done."
+  },
+  {
+   "role": "user",
+   "content": "The tailor wants two more days for the curtains."
+  },
+  {
+   "role": "assistant",
+   "content": "Then they will be ready by Tuesday."
+  },
+  {
+   "role": "user",
+   "content": "Our street got new lamps, 22 so far."
+  },
+  {
+   "role": "assistant",
+   "content": "Safer for evening walks."
+  },
+  {
+   "role": "user",
+   "content": "What is a good stretch for the neck?"
+  },
+  {
+   "role": "assistant",
+   "content": "Slowly tilt your head to each side."
+  }
+ ],
+ "expected_first_family": "none",
+ "tags": [
+  "needle"
+ ],
+ "reference": {
+  "calls": [],
+  "answer": "You owe him 1,550 rupees: 3 hours at 450 plus 200 for the visit."
+ }
+}

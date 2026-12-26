@@ -1,4 +1,5 @@
 import "./Tasks.css";
+import Loading from "../ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import type { JarvisClient } from "../api";
 import { clock, relative } from "../time";
@@ -141,20 +142,28 @@ export default function Tasks({ client, visible }: { client: JarvisClient; visib
   const waiting = tasks?.filter((task) => task.state === "waiting_approval").length ?? 0;
   const active = tasks?.filter((task) => matches(task, "active")).length;
   const events = selected && history?.id === selected.id ? history.events : null;
+  const quiet = tasks !== null && tasks.length === 0;
 
   return (
     <div className="tasks-page">
       <header className="tasks-heading">
         <div className="tasks-title-line">
           <h1>Activity</h1>
-          {active !== undefined && <span className="tasks-total">{active} active</span>}
+          {!!active && <span className="tasks-total">{active} active</span>}
         </div>
         <p>
-          Work {BRAND.assistant} does in the background: retries, scheduled jobs and anything that waits.{" "}
+          Reminders, and longer jobs {BRAND.assistant} does in the background.{" "}
           {waiting > 0 && <strong className="tasks-waiting">{waiting} need you.</strong>}
         </p>
       </header>
 
+      {error && <p className="tasks-error" role="alert">{error}</p>}
+
+      {/* Nothing has ever run in the background: one calm line, and reminders first (they are what people come here for). The eight
+          filters at zero, an empty table and an empty details panel said nothing. (The line is shown after the reminders: Tasks.css.) */}
+      {quiet ? (
+        <p className="tasks-quiet">Nothing is running in the background. Longer jobs {BRAND.assistant} does for you will show up here.</p>
+      ) : (<>
       <div className="tasks-filters" role="tablist" aria-label="Which tasks">
         {FILTERS.map(({ id, label }) => (
           <button key={id} type="button" role="tab" aria-selected={filter === id}
@@ -166,15 +175,13 @@ export default function Tasks({ client, visible }: { client: JarvisClient; visib
         ))}
       </div>
 
-      {error && <p className="tasks-error">{error}</p>}
-
       <div className="tasks-workspace">
         <div className="tasks-table">
           <div className="tasks-columns tasks-table-head" aria-hidden="true">
             <span>Task</span><span>Status</span><span>Updated / next try</span><span>Actions</span>
           </div>
           {tasks === null ? (
-            <p className="tasks-empty">Loading…</p>
+            <Loading className="tasks-empty" />
           ) : shown.length === 0 ? (
             <p className="tasks-empty">
               {filter === "active" ? "Nothing running or waiting." : filter === "all" ? "No tasks yet." : "No tasks with this status."}
@@ -247,9 +254,9 @@ export default function Tasks({ client, visible }: { client: JarvisClient; visib
               </div>
               {selected.error && <p className="tasks-error">{selected.error}</p>}
               <div>
-                <h4>Event history</h4>
-                {events === null && !error && <p className="tasks-hint">Loading events…</p>}
-                {events?.length === 0 && <p className="tasks-hint">No events yet.</p>}
+                <h4>What happened</h4>
+                {events === null && !error && <p className="tasks-hint">Loading…</p>}
+                {events?.length === 0 && <p className="tasks-hint">Nothing has happened yet.</p>}
                 <ol className="tasks-timeline">
                   {events?.map((event) => (
                     <li key={event.id}>
@@ -270,10 +277,11 @@ export default function Tasks({ client, visible }: { client: JarvisClient; visib
               )}
             </div>
           ) : (
-            <p className="tasks-empty">Select a task to see its events.</p>
+            <p className="tasks-empty">Choose a task to see what happened, step by step.</p>
           )}
         </aside>
       </div>
+      </>)}
 
       <Reminders client={client} visible={visible} />
     </div>

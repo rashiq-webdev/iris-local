@@ -10,6 +10,7 @@ import time
 from . import state
 from .tooling import Assessment, ToolDef
 from .branding import ASSISTANT_NAME
+from .winapi import system_name
 
 SYSTEM32 = Path(os.environ.get("SystemRoot", "")) / "System32"  # Windows only; on Linux these tools report "not available"
 # Jarvis often runs without a console (pythonw, the call server, the dashboard). Without this flag every
@@ -116,6 +117,9 @@ def network():
         result["internet_reachable"] = True
     except OSError:
         result["internet_reachable"] = False
+    if sys.platform == "darwin":
+        result["wifi"] = "Wi-Fi details are not available on macOS yet"
+        return result
     wlan = subprocess.run([str(SYSTEM32 / "netsh.exe"), "wlan", "show", "interfaces"],
                           capture_output=True, text=True, timeout=5, check=False, creationflags=HIDDEN)
     fields = {}
@@ -128,6 +132,11 @@ def network():
     return result
 
 
+def _macos():
+    from . import macos_system
+    return macos_system
+
+
 def _linux_system():
     """The Linux system controls from the platform layer (flag linux_input, off by default: they refuse with a message)."""
     from . import desktop_platform
@@ -138,6 +147,8 @@ def press_media(key, times=1):
     if sys.platform != "win32":
         if state.paused():
             raise RuntimeError(f"{ASSISTANT_NAME} is paused")
+        if sys.platform == "darwin":
+            return _macos().press_media(key, times)
         return _linux_system().press_media(key, times)
     user = ctypes.windll.user32
     code = MEDIA_KEYS[key]
@@ -219,7 +230,7 @@ def is_locked():
     if sys.platform != "win32":
         # Not known on Linux yet. An OSError is "unknown": callers that need the answer (typing into a window) refuse,
         # and pc_locked() turns it into None, which the microphone route treats as "not safe".
-        raise OSError("Lock detection is not available on Linux yet")
+        raise OSError(f"Lock detection is not available on {system_name()} yet")
     try:
         if lock_app_in_front():
             return True
@@ -266,7 +277,20 @@ class KeepAwake:
         self._until = 0.0
         return self.status()
 
+    def _run_macos(self):
+        # Apple's own tool: -d display, -i idle sleep, -w ends with this process whatever happens to it.
+        awake = subprocess.Popen(["/usr/bin/caffeinate", "-d", "-i", "-w", str(os.getpid())], creationflags=HIDDEN)
+        try:
+            while time.monotonic() < self._until and not state.paused():
+                time.sleep(1)
+        finally:
+            awake.terminate()
+            awake.wait()
+            self._until = 0.0
+
     def _run(self):
+        if sys.platform == "darwin":
+            return self._run_macos()
         kernel = ctypes.windll.kernel32
         flags = self.ES_CONTINUOUS | self.ES_SYSTEM_REQUIRED | self.ES_DISPLAY_REQUIRED
         try:

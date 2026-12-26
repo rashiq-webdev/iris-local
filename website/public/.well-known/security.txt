@@ -1,0 +1,6 @@
+# Please report security problems privately, not in a public issue. A GitHub account is needed.
+Contact: https://github.com/rashiq-webdev/iris-local/security/advisories/new
+Expires: 2027-11-30T00:00:00Z
+Preferred-Languages: en
+Canonical: https://openiris.in/.well-known/security.txt
+Policy: https://github.com/rashiq-webdev/iris-local/security/policy
