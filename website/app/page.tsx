@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { KNOWN_PROBLEMS } from "./known-problems";
 import Link from "next/link";
 import { FEATURES } from "./features";
@@ -8,6 +9,12 @@ import Notice from "./components/Notice";
 import Screenshots from "./Screenshots";
 import { BRAND, REPO } from "./brand";
 import { BUILDS, RELEASES } from "./releases";
+
+export const metadata: Metadata = {
+  title: { absolute: `${BRAND.product} (Open Iris): private AI assistant for your PC` },
+  description:
+    "IRIS Local, also called Open Iris, is a free, open-source AI assistant that runs on your own Windows PC and connects to your Android phone. Cloud AI is off by default.",
+};
 
 const POINTS = [
   "Hardware-aware recommendations from your PC's graphics card, memory and disk.",
@@ -42,22 +49,25 @@ const ICONS: Record<string, IconName> = {
 const latest = RELEASES[0];
 // What search engines may show about the app. Only facts that are on this page; no ratings.
 const APP = {
-  "@context": "https://schema.org", "@type": "SoftwareApplication", name: BRAND.product, alternateName: BRAND.assistant,
+  "@context": "https://schema.org", "@type": "SoftwareApplication", name: BRAND.product, alternateName: [BRAND.assistant, "Open Iris"],
   description: BRAND.description, url: `${BRAND.siteUrl}/`, applicationCategory: "UtilitiesApplication",
   operatingSystem: "Windows 11, Android 8.0+, Ubuntu 22.04+", softwareVersion: latest.version, isAccessibleForFree: true,
   license: "https://www.apache.org/licenses/LICENSE-2.0", downloadUrl: `${BRAND.siteUrl}/download/`, sameAs: [REPO],
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 };
 
+// The name search engines may show for the site itself.
+const SITE = { "@context": "https://schema.org", "@type": "WebSite", name: BRAND.product, alternateName: ["Open Iris", "openiris.in"], url: `${BRAND.siteUrl}/` };
+
 export default function Home() {
   const problem = KNOWN_PROBLEMS[latest.version]?.windows;
   const highlights = FEATURES.filter((feature) => feature.state === "verified").slice(0, 6);
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(APP) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify([SITE, APP]) }} />
       <section className="grid items-center gap-10 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:gap-14">
         <div>
-          <p className="eyebrow">Windows · Linux (beta) · Android · open source</p>
+          <p className="eyebrow">Open Iris · Windows · Linux (beta) · Android · open source</p>
           <h1 className="mt-4 text-[2.5rem] font-bold leading-[1.08] sm:text-5xl">A private AI assistant that runs on your own PC</h1>
           <p className="mt-5 max-w-xl text-lg text-muted">
             {BRAND.description} Meet {BRAND.assistant}, the assistant you talk to. {BRAND.tagline}
@@ -71,6 +81,7 @@ export default function Home() {
             <a href={REPO} className="py-1">Source code on GitHub</a>
           </p>
           <p className="mt-3 max-w-xl text-sm text-muted">Free beta. Newest builds: {BUILDS.map((build) => `${build.title} ${build.version}`).join(", ")}. The Windows installer is not code-signed yet; the download page explains the warning and lists checksums.</p>
+          <p className="mt-2 max-w-xl text-sm text-muted">{BRAND.product} is also called Open Iris, after this site's address. It is not connected with OpenIRIS.io or other projects with a similar name.</p>
           {problem && <Notice title={`Windows, version ${latest.version}`} className="mt-5 max-w-xl">{problem}</Notice>}
         </div>
 
