@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { FEATURES, STATE_LABEL } from "../features";
+import { FEATURES } from "../features";
 import Chip from "../components/Chip";
 
 const AREAS = ["All", "Intelligence", "Connect", "Privacy", "Productivity"] as const;
@@ -19,7 +19,7 @@ export default function FeatureGrid() {
               type="button"
               aria-pressed={area === name}
               onClick={() => setArea(name)}
-              className={`cursor-pointer rounded-md px-3 py-1.5 text-sm ${area === name ? "bg-panel-2 text-text" : "text-muted hover:text-text"}`}
+              className={`cursor-pointer rounded-md px-3.5 py-2 text-sm font-medium ${area === name ? "bg-accent text-accent-ink" : "text-muted hover:text-text"}`}
             >
               {name}
             </button>
@@ -27,7 +27,7 @@ export default function FeatureGrid() {
         </div>
         <ul aria-label="Status legend" className="flex flex-wrap gap-2">
           {(["verified", "experimental", "coming"] as const).map((state) => (
-            <li key={state}><span className={`chip chip-${state}`}>{STATE_LABEL[state]}</span></li>
+            <li key={state}><Chip state={state} /></li>
           ))}
         </ul>
       </div>
@@ -39,7 +39,7 @@ export default function FeatureGrid() {
               <h2 className="text-lg font-semibold leading-snug">{feature.title}</h2>
               <Chip state={feature.state} />
             </div>
-            <p className="mt-2 text-muted">{feature.text}</p>
+            <p className="mt-2 mb-4 text-muted">{feature.text}</p>
             <p className="mt-auto break-words border-t border-line pt-3 font-mono text-xs text-muted">
               Evidence: {feature.evidence.join(" / ")}
             </p>

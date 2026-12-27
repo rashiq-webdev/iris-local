@@ -556,6 +556,14 @@ Iris's own code is licensed under the Apache License 2.0 (see LICENSE and NOTICE
 | zvariant_derive | 5.15.1 | MIT |
 | zvariant_utils | 4.2.0 | MIT |
 
+## Website: design system
+
+| Component | Licence | Source |
+|---|---|---|
+| Astryx 0.7.24 (@astryxdesign/core: Card and Badge, and their styles), Copyright (c) 2026 Meta Platforms, Inc.; licence text in website/public/licenses/astryx-LICENSE.txt | MIT | https://github.com/meta/astryx |
+| StyleX 0.19.2 (@stylexjs/stylex, needed by Astryx), Copyright (c) Meta Platforms, Inc. and affiliates; licence text in the same file | MIT | https://github.com/facebook/stylex |
+| styleq 0.2.1 (needed by StyleX), Copyright (c) Nicolas Gallagher; licence text in the same file | MIT | https://github.com/necolas/styleq |
+
 ## Python packages (requirements.lock)
 
 Installed on the user's machine (by scripts/setup.ps1 today), never bundled in an installer. GPL, non-commercial and proprietary components among them are never redistributed by this project; see docs/product/OPEN_SOURCE_READINESS.md.

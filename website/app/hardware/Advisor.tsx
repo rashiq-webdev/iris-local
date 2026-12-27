@@ -195,7 +195,7 @@ export default function Advisor() {
   const field = "mt-1 w-full rounded-lg border border-line bg-panel-2 px-3 py-2 text-text disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-accent";
 
   return (
-    <div className="grid gap-6">
+    <div className="grid grid-cols-1 gap-6">
       <aside className="rounded-xl border border-warn/60 bg-panel p-5" aria-label="About these numbers">
         <p className="font-semibold text-warn">These are estimates, not measurements.</p>
         <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted">
@@ -207,7 +207,7 @@ export default function Advisor() {
         <p className="mt-2 text-xs text-muted">Model catalog {catalog.version} (checked {catalog.updated}), the same catalog and rules Iris Desktop uses.</p>
       </aside>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,20rem)_minmax(0,1fr)]">
         <form className="grid content-start gap-4 card" onSubmit={(event) => event.preventDefault()}
               aria-label="Your PC">
           <div>
@@ -278,7 +278,7 @@ export default function Advisor() {
           </label>
         </form>
 
-        <div className="grid content-start gap-4" aria-live="polite">
+        <div className="grid grid-cols-1 content-start gap-4" aria-live="polite">
           {advice.tooSmall ? (
             <section className="rounded-xl border border-warn/60 bg-panel p-5">
               <h3 className="text-lg font-semibold text-warn">Reflex mode only</h3>

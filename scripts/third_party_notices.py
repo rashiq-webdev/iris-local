@@ -41,6 +41,11 @@ VENDORED = [
     ("openWakeWord feature pipeline ported in WakeDetector.kt (code only)", "Apache-2.0", "https://github.com/dscripka/openWakeWord"),
     ("Inter typeface 4.1 (android res/font, desktop/src/fonts)", "OFL-1.1", "https://github.com/rsms/inter"),
 ]
+WEBSITE = [  # used by website/ beside React and Next.js; keep in step with website/package.json
+    ("Astryx 0.7.24 (@astryxdesign/core: Card and Badge, and their styles), Copyright (c) 2026 Meta Platforms, Inc.; licence text in website/public/licenses/astryx-LICENSE.txt", "MIT", "https://github.com/meta/astryx"),
+    ("StyleX 0.19.2 (@stylexjs/stylex, needed by Astryx), Copyright (c) Meta Platforms, Inc. and affiliates; licence text in the same file", "MIT", "https://github.com/facebook/stylex"),
+    ("styleq 0.2.1 (needed by StyleX), Copyright (c) Nicolas Gallagher; licence text in the same file", "MIT", "https://github.com/necolas/styleq"),
+]
 DOWNLOADED = [  # never in the repository or the installers; fetched on the user's machine, each under its own licence
     ("Whisper large-v3-turbo (faster-whisper conversion)", "MIT", ""),
     ("vasista22/whisper-tamil-medium (converted to CTranslate2)", "Apache-2.0", ""),
@@ -135,6 +140,10 @@ def render():
         "## Iris Desktop: Rust crates",
         "",
         table(crates) if crates is not None else "_cargo metadata was not available when this file was generated._",
+        "",
+        "## Website: design system",
+        "",
+        table(WEBSITE, ("Component", "Licence", "Source")),
         "",
         "## Python packages (requirements.lock)",
         "",

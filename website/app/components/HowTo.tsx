@@ -26,12 +26,12 @@ export const VIDEOS = {
   },
 };
 
-export default function HowTo({ video, heading = "h3" }: { video: keyof typeof VIDEOS; heading?: "h2" | "h3" }) {
+export default function HowTo({ video, heading = "h3" }: { video: keyof typeof VIDEOS; heading?: "h2" | "h3" | "h4" }) {
   const { title, seconds, note, steps } = VIDEOS[video];
   const Heading = heading;
   return (
-    <figure className="card not-prose min-w-0">
-      <Heading className="mb-3 text-lg font-semibold">{title} <span className="text-sm font-normal text-muted">({seconds} seconds, no sound)</span></Heading>
+    <figure className="card min-w-0">
+      <Heading className="mt-0! mb-3 text-lg font-semibold">{title} <span className="text-sm font-normal text-muted">({seconds} seconds, no sound)</span></Heading>
       <video controls muted playsInline preload="none" width={1280} height={800} poster={`/media/${video}.webp`} aria-label={`${title}, video`}
         className="h-auto w-full rounded-lg border border-line bg-bg">
         <source src={`/media/${video}.mp4`} type="video/mp4" />
