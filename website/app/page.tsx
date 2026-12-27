@@ -1,6 +1,7 @@
 import { KNOWN_PROBLEMS } from "./known-problems";
 import Link from "next/link";
 import { FEATURES } from "./features";
+import HowTo from "./components/HowTo";
 import Chip from "./components/Chip";
 import Screenshots from "./Screenshots";
 import { BRAND, REPO } from "./brand";
@@ -47,30 +48,18 @@ export default function Home() {
           <p className="mt-3 text-sm text-muted">Free beta. Newest builds: {BUILDS.map((build) => `${build.title} ${build.version}`).join(", ")}. The Windows installer is not code-signed yet; the download page explains the warning and lists checksums.</p>
         </div>
 
-        <div aria-hidden="true" className="flex items-end justify-center gap-4">
-          <div className="w-full max-w-sm rounded-xl border border-line bg-panel">
-            <div className="flex gap-1.5 border-b border-line px-3 py-2">
-              <span className="h-2 w-2 rounded-full border border-line" />
-              <span className="h-2 w-2 rounded-full border border-line" />
-              <span className="h-2 w-2 rounded-full border border-accent" />
-            </div>
-            <div className="grid gap-2 p-4">
-              <div className="h-3 w-1/3 rounded bg-panel-2" />
-              <div className="h-16 rounded border border-line" />
-              <div className="flex gap-2">
-                <div className="h-8 flex-1 rounded border border-line" />
-                <div className="h-8 w-1/3 rounded border border-accent/60" />
-              </div>
-            </div>
-          </div>
-          <div className="w-24 shrink-0 rounded-2xl border border-line bg-panel p-2">
-            <div className="mx-auto mb-2 h-1 w-8 rounded bg-panel-2" />
-            <div className="grid gap-2">
-              <div className="h-3 w-2/3 rounded bg-panel-2" />
-              <div className="h-14 rounded border border-line" />
-              <div className="h-5 rounded border border-accent/60" />
-            </div>
-          </div>
+        <picture className="min-w-0">
+          <source srcSet="/media/setup-loop-still.webp" media="(prefers-reduced-motion: reduce)" />
+          <img src="/media/setup-loop.webp" width={800} height={431} alt="Iris setting itself up on a PC: a percentage climbs to 100, then the Welcome screen opens."
+            className="h-auto w-full rounded-xl border border-line" />
+        </picture>
+      </section>
+
+      <section aria-labelledby="howto" className="py-8">
+        <h2 id="howto" className="mb-5 text-2xl font-semibold">See how it works</h2>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <HowTo video="install-windows" />
+          <HowTo video="pair-phone" />
         </div>
       </section>
 

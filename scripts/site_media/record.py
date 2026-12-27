@@ -89,6 +89,15 @@ class Film:
         self.see()
         self.page.evaluate("a=>cap(...a)", [number, text, tag])
 
+    def show(self, target, where="center", after=0.9):
+        """Bring what the caption is about into the picture, the way a person scrolls."""
+        # Not scrollIntoView: that also scrolls the page the app's frame sits in.
+        target.evaluate("""(e,b)=>{let p=e.parentElement;
+          while(p&&!(p.scrollHeight>p.clientHeight+4&&/auto|scroll/.test(getComputedStyle(p).overflowY)))p=p.parentElement;
+          p=p||document.scrollingElement; const r=e.getBoundingClientRect(),q=p===document.scrollingElement?{top:0}:p.getBoundingClientRect();
+          p.scrollBy({top:r.top-q.top-(b==='start'?24:(p.clientHeight-r.height)/2),behavior:'smooth'})}""", where)
+        self.wait(after)
+
     def click(self, target, after=0.6):
         box = target.bounding_box()
         self.page.evaluate("a=>ptr(...a)", [box["x"] + min(box["width"] / 2, 260), box["y"] + box["height"] / 2])
@@ -159,7 +168,7 @@ def install(film, args):
     film.say(2, "Voice and local AI are ticked for you. Untick what you don't want.")
     film.wait(4)
     film.click(film.app.get_by_role("button", name="Set up Iris"), 0.2)
-    film.say(3, "Iris sets itself up. No administrator rights needed.", "Sped up: 6.5 minutes on our test PC")
+    film.say(3, "Iris sets itself up. No administrator rights needed.", "Sped up: about 6 minutes on our test PC")
     film.app.get_by_text("Welcome to Iris").wait_for(timeout=45000)
     film.say(4, "Done. Iris walks you through the rest.")
     film.wait(3.5)
@@ -168,36 +177,49 @@ def install(film, args):
 
 def pair(film, args):
     server_call(args.key, "/api/v1/setup/update", {"op": "complete"})
+    urllib.request.urlopen(f"{PC}/demo/access/off", timeout=20)
     film.page.evaluate("window.demo={done:true}")
     open_app(film, "Welcome back")
     film.say(1, "On your PC, open Devices, then Pair.")
     film.wait(0.5)
     film.start()
     film.wait(2)
-    film.click(film.app.locator(".sidebar button", has_text="Devices"), 1.8)
-    film.say(1, "This is the address your phone needs. It works only on your own private network.", "Example address")
-    film.wait(3.5)
-    film.say(2, "Choose Pair a new device.")
+    film.click(film.app.locator(".sidebar button", has_text="Devices"), 1.2)
+    film.click(film.app.get_by_role("tab", name="Pair", exact=True), 1.2)
+    film.say(1, "The first time only: choose Set up phone access.")
+    film.show(film.app.get_by_role("heading", name="Phone access"), "start")
+    film.wait(0.8)
+    film.click(film.app.get_by_role("button", name="Set up phone access"), 1.8)
+    film.click(film.app.get_by_role("button", name="Set up", exact=True), 0.4)
+    film.say(1, "It installs Tailscale and asks you to sign in. Only your own account gets in.", "Simulated and shortened")
+    film.app.get_by_text("Ready: your phone can reach this PC").wait_for(timeout=15000)
+    film.say(2, "On your phone, install Tailscale, sign in with the same account and switch it on.", "Example address")
+    film.wait(4.5)
+    film.say(3, "On your PC, choose Pair a new device.")
     film.click(film.app.get_by_role("button", name="Pair a new device"), 1.0)
     code = film.app.get_by_label("Pairing code")
-    code.scroll_into_view_if_needed()
-    film.say(3, "In the Iris app on your phone, scan this or type the code. It works once.")
-    film.wait(5)
+    film.show(film.app.get_by_alt_text("Pairing QR code"), "start", 0.4)
+    film.say(4, "Point your phone's camera at the QR code and tap the link.", "Example code")
+    film.wait(4)
+    film.say(4, "Iris opens on the phone. Type the 6 digits there.", "Example code")
+    film.show(code)
+    film.wait(3.5)
     film.see()
     urllib.request.urlopen(f"{PC}/demo/pair/{code.inner_text().replace(' ', '')}", timeout=20)
-    film.app.get_by_text("Paired. Choose what").wait_for(timeout=15000)
-    film.say(4, "Paired. Now choose what the phone may do.")
-    film.wait(2)
+    film.app.get_by_text("Paired. It can only talk to").wait_for(timeout=15000)
+    film.show(film.app.get_by_text("Paired. It can only talk to"), after=0.4)
+    film.say(5, "Paired. At first, the phone can only talk to Iris.")
+    film.wait(2.5)
     film.click(film.app.get_by_role("tab", name="Devices", exact=True), 1.2)
     film.app.get_by_role("heading", name="My phone").scroll_into_view_if_needed()
-    film.wait(2)
+    film.wait(1.5)
     film.app.locator(".dev-permission").first.scroll_into_view_if_needed()
-    film.say(4, "Every ability has its own switch. You can remove the phone at any time.")
+    film.say(5, "Switch on what else it may do. You can remove the phone at any time.")
     film.wait(4)
     film.stop()
 
 
-SCENES = {"install-windows": (install, 9.0), "pair-phone": (pair, 13.0)}
+SCENES = {"install-windows": (install, 9.0), "pair-phone": (pair, 28.6)}
 
 
 def main():
@@ -218,6 +240,7 @@ def main():
             context = browser.new_context(viewport={"width": 1280, "height": 800}, color_scheme="dark")
             context.add_init_script(TAURI % json.dumps(args.key))
             page = context.new_page()
+            page.set_default_timeout(12000)
             page.goto(f"http://127.0.0.1:{PORT}/stage.html")
             film = Film(page)
             scene(film, args)

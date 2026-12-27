@@ -7,6 +7,7 @@
 import argparse
 import os
 import sys
+import time
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
@@ -36,11 +37,36 @@ from jarvis_core import connect_pairing, phone_addresses, remote_access  # noqa:
 
 # Never show this PC's real network addresses: a made-up Tailscale name, and no other address at all.
 HOST = "my-pc.example.ts.net"
-remote_access._tailscale = lambda: "tailscale"
+ACCESS = {"on": True}       # /demo/access/off: a PC where phone access was never set up
+remote_access._tailscale = lambda: "tailscale" if ACCESS["on"] else None
 remote_access._json = lambda exe, *what: (
     {"Web": {f"{HOST}:443": {"Handlers": {"/": {"Proxy": remote_access.SERVER}}}}} if what[0] == "serve"
     else {"BackendState": "Running", "Self": {"DNSName": HOST}, "CertDomains": [HOST]})
 phone_addresses.candidates = lambda qr=None: []
+
+# "Set up phone access" really installs and signs in to Tailscale. Here its steps only show their sentences: this PC's own Tailscale
+# is never touched and no page opens. The video says that this part is simulated.
+from jarvis_core import phone_access  # noqa: E402
+
+
+def pretend(message, seconds, then=lambda: None):
+    def step(job):
+        phone_access._say(job, message=message)
+        time.sleep(seconds)
+        then()
+    return step
+
+
+def publish():
+    state.save_settings({"call_tailscale_login": "me@example.com"})     # this demo's own data
+    ACCESS["on"] = True
+
+
+phone_access._install = pretend("Installing Tailscale. Windows asks for your permission: choose Yes.", 2.4)
+phone_access._sign_in = pretend("Sign in on the Tailscale page in your browser. Use the same account on your phone.", 2.6)
+phone_access._publish = pretend("Letting your phone reach this PC.", 1.2, publish)
+phone_access._check = pretend("Letting your phone reach this PC.", 0.2)
+phone_access._open = lambda link: None
 
 # Coding agents keep their sessions in the user's own folder, not in Iris's data: their names are the owner's work.
 from jarvis_core import tools_misc  # noqa: E402
@@ -75,6 +101,11 @@ async def app(scope, receive, send):
         return await inner(scope, receive, send)
     if scope["path"].startswith("/demo/pair/"):  # the recorder's stand-in phone enters the code it sees
         connect_pairing.redeem(code=scope["path"].rsplit("/", 1)[1], name="My phone", public_key=phone_key())
+        await send({"type": "http.response.start", "status": 204, "headers": []})
+        return await send({"type": "http.response.body", "body": b""})
+    if scope["path"] == "/demo/access/off":
+        ACCESS["on"] = False
+        phone_access._job = {}
         await send({"type": "http.response.start", "status": 204, "headers": []})
         return await send({"type": "http.response.body", "body": b""})
     seen = dict(scope["headers"])
