@@ -35,7 +35,7 @@ class PhoneHubTests(IsolatedState):
             self.addCleanup(patch.stop)
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
 
     def grant(self, *grants):

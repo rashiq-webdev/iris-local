@@ -41,18 +41,18 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
- * Jarvis in the background: listens for "Hey Iris" (even with the screen off), sends what you say to the PC,
- * plays the spoken answer, and shows Jarvis's notifications (with Allow / Deny on Claude and Codex approvals).
+ * Iris in the background: listens for "Hey Iris" (even with the screen off), sends what you say to the PC,
+ * plays the spoken answer, and shows Iris's notifications (with Allow / Deny on Claude and Codex approvals).
  *
  * Speech detection here only decides when to send a sentence; the PC checks the wake word, the voice lock and noise.
  */
 class JarvisService : Service() {
     /**
      * Everything the service runs in the background (the microphone loop, the PC's event feed, requests, wake
-     * checks, model loads) is a job in this one scope (Jarvis 2.0 milestone 3.8), so stopping the service ends all
+     * checks, model loads) is a job in this one scope (Iris 2.0 milestone 3.8), so stopping the service ends all
      * of it together. A failing job is logged; it never takes the app down with it.
      */
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("jarvis-service"))
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + CoroutineName("iris-service"))
 
     private fun work(name: String, block: () -> Unit): Job = scope.launch(CoroutineName(name)) {
         try {
@@ -138,7 +138,7 @@ class JarvisService : Service() {
     @Volatile private var requestInFlight = false
     private val abortListening = java.util.concurrent.atomic.AtomicBoolean(false)
 
-    /** Stop / ✕ on the card: silence Jarvis, drop a request still being said, and tell the PC to stop working on
+    /** Stop / ✕ on the card: silence Iris, drop a request still being said, and tell the PC to stop working on
      *  one in progress (its pending approval is declined, no further actions run, no answer is spoken). */
     private fun cancelRequest() {
         cancelGen++
@@ -146,13 +146,13 @@ class JarvisService : Service() {
         abortListening.set(true)
         stopSpeaking()
         overlay.approval(null)
-        if (requestInFlight) work("jarvis-cancel") { pc.cancel() }
+        if (requestInFlight) work("iris-cancel") { pc.cancel() }
     }
 
     /** The phone's calls to the PC (PcClient). */
-    private val pc by lazy { PcClient({ Jarvis.deviceKey(this) }) }
+    private val pc by lazy { PcClient({ Iris.deviceKey(this) }) }
 
-    // ------------------------------------------------------------------ Jarvis Companion orb (optional, off by default)
+    // ------------------------------------------------------------------ Iris Companion orb (optional, off by default)
     @Volatile private var companionOrb: com.jarvis.local.companion.ui.CompanionOverlayController? = null
 
     /** The orb's controller: it only reads this service's state and calls the same paths the card and voice use. */
@@ -197,14 +197,14 @@ class JarvisService : Service() {
 
     /** The PC's emergency stop (`/control pause`); the PC's own permission check decides. Never resumes. */
     private fun pcPause(): Boolean {
-        val key = Jarvis.deviceKey(this) ?: return false
+        val key = Iris.deviceKey(this) ?: return false
         return try {
-            Jarvis.call("/control", "POST", JSONObject().put("action", "pause").toString().toByteArray(),
+            Iris.call("/control", "POST", JSONObject().put("action", "pause").toString().toByteArray(),
                 deviceKey = key, timeoutMs = 6_000).status in 200..299
         } catch (_: Exception) { false }
     }
 
-    /** Opens the Jarvis app (only from a tap on the orb; the overlay window exempts it from background-start limits). */
+    /** Opens the Iris app (only from a tap on the orb; the overlay window exempts it from background-start limits). */
     private fun companionOpenApp(feature: String?) {
         try {
             val intent = if (feature == "companion_settings") Intent(this, com.jarvis.local.companion.ui.CompanionSetupActivity::class.java)
@@ -212,7 +212,7 @@ class JarvisService : Service() {
                 ?.let { com.jarvis.local.companion.FeatureIntents.intentFor(this, it.target) })  // the feature's own tab or screen
                 ?: packageManager.getLaunchIntentForPackage(packageName)
             intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { startActivity(it) }
-        } catch (error: Exception) { android.util.Log.w("JarvisCompanion", "open app failed", error) }
+        } catch (error: Exception) { android.util.Log.w("IrisCompanion", "open app failed", error) }
     }
 
     /** Muted / Battery Saver: the orb shows "Not listening". (The screen being off needs no orb.) */
@@ -235,7 +235,7 @@ class JarvisService : Service() {
             return
         }
         overlay.show(you = request, status = "Thinking on the phone…", reply = "", working = true, fresh = true)
-        work("jarvis-phone-brain") {
+        work("iris-phone-brain") {
             try {
                 if (answer(request, cancelGen) != null) overlay.hide(afterMs = 10_000)
             } finally {
@@ -252,7 +252,7 @@ class JarvisService : Service() {
     private fun answer(request: String, gen: Int): String? {
         val started = System.currentTimeMillis()
         val toPc = PcRouting.isPcCommand(request)
-        android.util.Log.i("JarvisWake", "request \"${request.take(80)}\" -> ${if (toPc) "PC" else "phone"}")
+        android.util.Log.i("IrisWake", "request \"${request.take(80)}\" -> ${if (toPc) "PC" else "phone"}")
         val reply = if (toPc) askPc(request, gen) else {
             var direct: String? = null
             if (LocalModel.downloaded(this)) {
@@ -272,7 +272,7 @@ class JarvisService : Service() {
                 progress = { step -> if (gen == cancelGen) overlay.show(status = "$step…", working = true) },
                 stopped = { gen != cancelGen }).ask(request)
         } ?: return null
-        android.util.Log.i("JarvisWake", "reply in ${System.currentTimeMillis() - started} ms (${reply.length} chars): ${reply.take(80)}")
+        android.util.Log.i("IrisWake", "reply in ${System.currentTimeMillis() - started} ms (${reply.length} chars): ${reply.take(80)}")
         saveLastAnswer(request, reply)
         if (gen != cancelGen) return null  // Stop / ✕: not shown, not spoken
         overlay.show(you = request, status = "", reply = reply, working = false)
@@ -288,7 +288,7 @@ class JarvisService : Service() {
         // While the PC works: its progress, and any Allow / Deny it needs, right in the card (2026-11-26: the
         // phone-first path had no watcher, so approvals never showed and the request just waited).
         val waiting = java.util.concurrent.atomic.AtomicBoolean(true)
-        val watcher = work("jarvis-progress") { watchProgress { waiting.get() && gen == cancelGen } }
+        val watcher = work("iris-progress") { watchProgress { waiting.get() && gen == cancelGen } }
         return try {
             pc.ask(request).takeIf { gen == cancelGen }
         } finally {
@@ -319,10 +319,10 @@ class JarvisService : Service() {
         val pipe = try {
             ParcelFileDescriptor.createPipe()
         } catch (error: java.io.IOException) {
-            android.util.Log.w("JarvisWake", "could not create speech audio pipe", error)
+            android.util.Log.w("IrisWake", "could not create speech audio pipe", error)
             return recognize(quiet = quiet)
         }
-        val writer = Thread({ writeRecognitionAudio(pipe[1], replay) }, "jarvis-speech-audio")
+        val writer = Thread({ writeRecognitionAudio(pipe[1], replay) }, "iris-speech-audio")
         val heard = try {
             writer.start()
             recognizeAttempt(15_000, quiet, pipe[0])
@@ -369,18 +369,18 @@ class JarvisService : Service() {
                 active.apply {
                     setRecognitionListener(object : android.speech.RecognitionListener {
                         override fun onResults(results: android.os.Bundle?) {
-                            android.util.Log.i("JarvisWake", "recognizer onResults: ${results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.size}")
+                            android.util.Log.i("IrisWake", "recognizer onResults: ${results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.size}")
                             heard = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull().orEmpty(); done.countDown()
                         }
                         override fun onPartialResults(partial: android.os.Bundle?) {
                             partial?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
                                 ?.firstOrNull()?.takeIf { it.isNotBlank() }
-                                ?.also { gotText = true; lastPartial.set(it.trim()); lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("JarvisWake", "recognizer partial: ${it.take(40)}") }
+                                ?.also { gotText = true; lastPartial.set(it.trim()); lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("IrisWake", "recognizer partial: ${it.take(40)}") }
                                 ?.let { overlay.show(you = it, status = "Listening…", fresh = quiet) }  // quiet wake: the card appears now
                         }
                         override fun onError(error: Int) {
-                            android.util.Log.w("JarvisWake", "recognizer onError $error after ${SystemClock.elapsedRealtime() - startedAt} ms (ready=$ready)")
+                            android.util.Log.w("IrisWake", "recognizer onError $error after ${SystemClock.elapsedRealtime() - startedAt} ms (ready=$ready)")
                             retryLive = audioSource != null && SystemClock.elapsedRealtime() - startedAt <= 500 &&
                                 (!ready || error == android.speech.SpeechRecognizer.ERROR_CLIENT ||
                                     error == android.speech.SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE)
@@ -388,16 +388,16 @@ class JarvisService : Service() {
                         }
                         override fun onSegmentResults(segmentResults: android.os.Bundle) {
                             val text = segmentResults.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                            android.util.Log.i("JarvisWake", "recognizer onSegmentResults: \"${text.take(60)}\"")
+                            android.util.Log.i("IrisWake", "recognizer onSegmentResults: \"${text.take(60)}\"")
                             if (text.isNotBlank()) segmentText.set(text.trim())
                         }
-                        override fun onEndOfSegmentedSession() { android.util.Log.i("JarvisWake", "recognizer onEndOfSegmentedSession") }
+                        override fun onEndOfSegmentedSession() { android.util.Log.i("IrisWake", "recognizer onEndOfSegmentedSession") }
                         override fun onRmsChanged(rms: Float) { overlay.level(((rms + 2f) / 12f).coerceIn(0f, 1f)) }
-                        override fun onReadyForSpeech(params: android.os.Bundle?) { ready = true; android.util.Log.i("JarvisWake", "recognizer ready") }
+                        override fun onReadyForSpeech(params: android.os.Bundle?) { ready = true; android.util.Log.i("IrisWake", "recognizer ready") }
                         override fun onBeginningOfSpeech() { inSpeech.set(true)
-                            lastPartial.getAndSet("").takeIf { it.isNotBlank() && !it.matches(WAKE_ONLY) }?.let { finished.add(it) }; lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("JarvisWake", "recognizer: speech began") }
+                            lastPartial.getAndSet("").takeIf { it.isNotBlank() && !it.matches(WAKE_ONLY) }?.let { finished.add(it) }; lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("IrisWake", "recognizer: speech began") }
                         override fun onBufferReceived(buffer: ByteArray?) {}
-                        override fun onEndOfSpeech() { inSpeech.set(false); lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("JarvisWake", "recognizer: speech ended") }
+                        override fun onEndOfSpeech() { inSpeech.set(false); lastEvent.set(SystemClock.elapsedRealtime()); android.util.Log.i("IrisWake", "recognizer: speech ended") }
                         override fun onEvent(type: Int, params: android.os.Bundle?) {}
                     })
                     val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
@@ -418,7 +418,7 @@ class JarvisService : Service() {
                     startListening(intent)
                 }
             } catch (error: Exception) {
-                android.util.Log.e("JarvisWake", "speech recognition unavailable", error); done.countDown()
+                android.util.Log.e("IrisWake", "speech recognition unavailable", error); done.countDown()
             }
         }
         return try {
@@ -437,11 +437,11 @@ class JarvisService : Service() {
                     main.post { try { recognizer?.stopListening() } catch (_: Exception) { } }  // asks for the final text
                     done.await(900, java.util.concurrent.TimeUnit.MILLISECONDS)
                     val joined = (finished + (if (done.count == 0L && heard.isNotBlank()) heard else words)).joinToString(" ").trim()
-                    android.util.Log.i("JarvisWake", "recognizer settled: \"${joined.take(80)}\" (final result ${done.count == 0L})")
+                    android.util.Log.i("IrisWake", "recognizer settled: \"${joined.take(80)}\" (final result ${done.count == 0L})")
                     result = joined; break
                 }
                 if (audioSource != null && !gotText && now - began > 6_000) {
-                    android.util.Log.w("JarvisWake", "speech recognizer silent on the audio pipe: retrying with its own microphone")
+                    android.util.Log.w("IrisWake", "speech recognizer silent on the audio pipe: retrying with its own microphone")
                     retryLive = true; result = null; break
                 }
                 if (now - began > timeoutMs) {
@@ -499,7 +499,7 @@ class JarvisService : Service() {
         } catch (_: InterruptedException) {
             // Recognition finished.
         } catch (error: Exception) {
-            if (!worker.isInterrupted) android.util.Log.w("JarvisWake", "speech audio stopped", error)
+            if (!worker.isInterrupted) android.util.Log.w("IrisWake", "speech audio stopped", error)
         } finally {
             try {
                 recorder?.release()
@@ -511,7 +511,7 @@ class JarvisService : Service() {
 
     /**
      * After "Hey Iris" on the phone: hear the request, answer it, then keep the conversation going (no "Hey
-     * Jarvis" needed) until the user is quiet, says "stop", or taps Stop / ✕. Runs on the listening thread while
+     * Iris" needed) until the user is quiet, says "stop", or taps Stop / ✕. Runs on the listening thread while
      * its own microphone is stopped.
      */
     /** Returns whether anything was said after the wake (false = a false wake: nobody spoke). */
@@ -529,10 +529,10 @@ class JarvisService : Service() {
                 recognize(quiet = quiet)
             }
             if (first && quietStart && heard.isBlank()) {
-                android.util.Log.i("JarvisWake", "quiet wake: nothing said, nothing shown")
+                android.util.Log.i("IrisWake", "quiet wake: nothing said, nothing shown")
                 return false
             }
-            android.util.Log.i("JarvisWake", "heard in ${System.currentTimeMillis() - listening} ms: \"${heard.take(80)}\"")
+            android.util.Log.i("IrisWake", "heard in ${System.currentTimeMillis() - listening} ms: \"${heard.take(80)}\"")
             if (gen != cancelGen) return spoke
             if (heard.isBlank()) {
                 if (first) overlay.show(status = "Sorry, I didn't catch that.", working = false, hideAfterMs = 2_500)
@@ -551,7 +551,7 @@ class JarvisService : Service() {
     /** This build has no usable Hey Iris model (a public build, or the file would not load): no wake listening at all. */
     @Volatile private var noWakeModel = false
 
-    /** "Jarvis needs your OK" in the card; waits for the tap (no answer in a minute = no). */
+    /** "Iris needs your OK" in the card; waits for the tap (no answer in a minute = no). */
     private fun askApproval(summary: String): Boolean {
         val answered = java.util.concurrent.CountDownLatch(1)
         var allowed = false
@@ -573,7 +573,7 @@ class JarvisService : Service() {
                 override fun onStop(id: String?, interrupted: Boolean) { end() }
                 @Deprecated("Deprecated in Java") override fun onError(id: String?) { end() }
             })
-            if (engine.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "jarvis-reply")
+            if (engine.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "iris-reply")
                 != android.speech.tts.TextToSpeech.SUCCESS) end()
         }
         tts?.let { say(it); return }
@@ -593,7 +593,7 @@ class JarvisService : Service() {
 
     /** Stop the spoken answer now (and any part of it still on its way). */
     private fun stopSpeaking() {
-        android.util.Log.i("JarvisWake", "stop speaking (player " + (currentPlayer != null) + ")")
+        android.util.Log.i("IrisWake", "stop speaking (player " + (currentPlayer != null) + ")")
         replyCancelled = true
         overlay.speaking(false)
         try { currentPlayer?.stop() } catch (_: Exception) { }
@@ -604,12 +604,12 @@ class JarvisService : Service() {
     @Volatile private var progressTitle: String? = null
     @Volatile private var progressText = ""
     private var wakeLock: PowerManager.WakeLock? = null
-    private val shownApprovals = mutableSetOf<String>()
+    private val shownApprovals: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        android.util.Log.i("JarvisWake", "service start: " + (intent?.action ?: "restarted by Android"))
+        android.util.Log.i("IrisWake", "service start: " + (intent?.action ?: "restarted by Android"))
         if (intent == null) {
             // Restarted by Android after the app was closed (ColorOS kills it when swiped from recents). Android
             // 14+ won't give a background-restarted app the microphone, so say so instead of seeming to listen.
@@ -641,11 +641,11 @@ class JarvisService : Service() {
                     working = true, hideAfterMs = 12_000, fresh = true)
                 overlay.speaking(true)
                 // Testing: 8 s of soft tone through the reply player, so ✕/Stop can be checked to silence it.
-                work("jarvis-card-test") {
+                work("iris-card-test") {
                     replyCancelled = false
-                    android.util.Log.i("JarvisWake", "card test: playing 8 s")
+                    android.util.Log.i("IrisWake", "card test: playing 8 s")
                     play(testTone(8))
-                    android.util.Log.i("JarvisWake", "card test: playback ended")
+                    android.util.Log.i("IrisWake", "card test: playback ended")
                     overlay.speaking(false)
                 }
             }
@@ -656,7 +656,7 @@ class JarvisService : Service() {
             PAGE_MIC_ON -> pageMic = true
             PAGE_MIC_OFF -> pageMic = false
             ASK -> intent.getStringExtra("text")?.takeIf { it.isNotBlank() }?.let { askPhone(it.take(2000)) }
-            DOWNLOAD_MODEL -> if (modelJob.compareAndSet(false, true)) work("jarvis-model-download") {
+            DOWNLOAD_MODEL -> if (modelJob.compareAndSet(false, true)) work("iris-model-download") {
                 try {
                     LocalModel.get(this).reportStatus("downloading")
                     val result = LocalModel.get(this).download()
@@ -677,10 +677,10 @@ class JarvisService : Service() {
             running = true
             noWakeModel = !HeyIrisModel.present(this)
             muted = WakeSetting.isOff(filesDir)   // the Settings switch (or the notification's Mute) survives a restart
-            if (noWakeModel) android.util.Log.w("JarvisWake", "no Hey Iris wake model in this build: voice wake is off, Talk works")
+            if (noWakeModel) android.util.Log.w("IrisWake", "no Hey Iris wake model in this build: voice wake is off, Talk works")
             if (noWakeModel) updateStatus()
             wakeLock = (getSystemService(Context.POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Jarvis::listening")
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Iris::listening")
                 .apply { setReferenceCounted(false); acquire() }
             androidx.core.content.ContextCompat.registerReceiver(this, powerSaveReceiver,
                 android.content.IntentFilter().apply {
@@ -690,27 +690,30 @@ class JarvisService : Service() {
                 },
                 androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
             powerSaveReceiverRegistered = true
+            androidx.core.content.ContextCompat.registerReceiver(this, pcChangedReceiver,
+                android.content.IntentFilter(PcSwitch.CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            pcChangedRegistered = true
             refreshBatterySaver()
             applyAwake()
             companion().start()  // the optional orb: listens for its own settings; draws nothing unless enabled and allowed
             companionSilent()
-            work("jarvis-events") { eventsLoop() }
+            work("iris-events") { eventsLoop() }
             // The on-phone model is not loaded here: it takes about 2 GB, so the first command loads it (LocalModel, OnDemand).
-            // My Devices on the PC (Jarvis Connect C1): battery, model, Android version, network; every 10 minutes.
-            work("jarvis-device-status") {
+            // My Devices on the PC (Iris Connect C1): battery, model, Android version, network; every 10 minutes.
+            work("iris-device-status") {
                 while (running) {
                     DeviceStatus.send(this)
                     Thread.sleep(10 * 60_000L)
                 }
             }
-            // Jarvis Connect C2: home-network details and this phone's key state every 30 minutes; when the known
+            // Iris Connect C2: home-network details and this phone's key state every 30 minutes; when the known
             // home address stops answering, look for the PC on the Wi-Fi (checked every minute, at most every 5).
-            Jarvis.appContext = applicationContext
+            Iris.appContext = applicationContext
             LanClient.load(this)
             SelfHeal.watchNetwork(this)                 // re-check the route when the Wi-Fi or a VPN comes or goes
             SelfHeal.request(this, "service started")  // and now: the saved route may have gone stale while stopped
             try { Calls.watchState(this) } catch (_: Exception) { }  // C10: ringing/in call/idle to the PC (switch on)
-            work("jarvis-connect") {
+            work("iris-connect") {
                 var lastSync = 0L
                 var lastSearch = 0L
                 var lastProbe = 0L
@@ -739,7 +742,7 @@ class JarvisService : Service() {
         // tapping the "can't hear you" notification) brings it back.
         if (listenJob?.isActive != true) {
             micBlocked = false
-            listenJob = work("jarvis-listen") { listenSafely() }
+            listenJob = work("iris-listen") { listenSafely() }
         }
         if (running) companion().sync()  // re-check the overlay permission and the saved choice on every start command
         updateStatus()
@@ -794,10 +797,10 @@ class JarvisService : Service() {
         // Warning level: the owner's phone (ColorOS) hides apps' info logs, and these show what was decided and why.
         if (hold && !lock.isHeld) {
             lock.acquire()
-            android.util.Log.w("JarvisWake", "awake: listening (screenOff=$screenOff charging=$charging busy=${busy()})")
+            android.util.Log.w("IrisWake", "awake: listening (screenOff=$screenOff charging=$charging busy=${busy()})")
         } else if (!hold && lock.isHeld) {
             lock.release()
-            android.util.Log.w("JarvisWake", "asleep: screen off on battery, listening paused")
+            android.util.Log.w("IrisWake", "asleep: screen off on battery, listening paused")
         }
     }
 
@@ -818,7 +821,30 @@ class JarvisService : Service() {
         stopSelf()
     }
 
+    @Volatile private var pcChangedRegistered = false
+
+    /** The window switched this phone to another PC (PcSwitch): questions, input and routes of the last one end here too. */
+    private val pcChangedReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            forgetPcQuestions()
+            LanClient.load(this@JarvisService)
+            RouteMemory.reset()
+            work("iris-pc-changed") {
+                endFeedInput()
+                SelfHeal.request(this@JarvisService, "another PC", force = true)
+                DeviceStatus.send(this@JarvisService)
+            }
+        }
+    }
+
+    private fun forgetPcQuestions() {
+        val manager = getSystemService(NotificationManager::class.java)
+        shownApprovals.forEach { manager.cancel(it.hashCode()); shownApprovals.remove(it) }
+        com.jarvis.local.companion.ui.CompanionSignalHub.shared.onAgentApprovals(emptyList())
+    }
+
     override fun onDestroy() {
+        if (pcChangedRegistered) { pcChangedRegistered = false; try { unregisterReceiver(pcChangedReceiver) } catch (_: Exception) { } }
         companionOrb?.release(); companionOrb = null
         running = false  // the loops check this between reads; then every job in the scope is cancelled
         unregisterPowerSaveReceiver()
@@ -849,7 +875,7 @@ class JarvisService : Service() {
     }
 
     private fun logIgnoredTalk(reason: String) {
-        android.util.Log.i("JarvisWake", "talk ignored: $reason")
+        android.util.Log.i("IrisWake", "talk ignored: $reason")
     }
 
     /** listenLoop, but a failure ends in a visible "can't hear you" notification instead of silence. */
@@ -869,7 +895,7 @@ class JarvisService : Service() {
                 listenLoop()
             }
         } catch (error: Throwable) {
-            android.util.Log.e("JarvisWake", "listening stopped", error)
+            android.util.Log.e("IrisWake", "listening stopped", error)
             micBlocked = true
         }
         if (running && micBlocked) updateStatus()
@@ -890,7 +916,7 @@ class JarvisService : Service() {
             if (AutomaticGainControl.isAvailable()) AutomaticGainControl.create(recorder.audioSessionId)?.enabled = true
         }
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            android.util.Log.e("JarvisWake", "microphone unavailable (state " + recorder.state + ")")
+            android.util.Log.e("IrisWake", "microphone unavailable (state " + recorder.state + ")")
             recorder.release(); micBlocked = true; return
         }
         val chunk = ShortArray(1600)  // 100 ms
@@ -898,10 +924,10 @@ class JarvisService : Service() {
         // No Hey Iris model (a public build) or one that will not load: no wake detector and, below, no listening;
         // a Talk tap still gets its conversation. Never the old PC-decides-alone fallback, and no retry loop.
         var detector = if (noWakeModel) null else try { WakeDetector(this) } catch (error: Throwable) {
-            android.util.Log.e("JarvisWake", "Hey Iris wake model unavailable", error)
+            android.util.Log.e("IrisWake", "Hey Iris wake model unavailable", error)
             noWakeModel = true; companionSilent(); updateStatus(); null
         }
-        android.util.Log.i("JarvisWake", "on-phone wake word " + (if (detector != null) "ready" else "off"))
+        android.util.Log.i("IrisWake", "on-phone wake word " + (if (detector != null) "ready" else "off"))
         val preroll = ArrayDeque<ShortArray>()
         val sentence = ArrayList<ShortArray>()
         var wakeHint = 0f            // best on-phone wake score in this sentence
@@ -944,7 +970,7 @@ class JarvisService : Service() {
                 try {
                     phoneConversation(quiet, trigger)
                 } catch (error: Exception) {
-                    android.util.Log.e("JarvisWake", "conversation failed", error)
+                    android.util.Log.e("IrisWake", "conversation failed", error)
                     overlay.show(status = "Something went wrong.", working = false, hideAfterMs = 3_000)
                 }
                 detector?.reset(); clear(); preroll.clear()
@@ -978,11 +1004,11 @@ class JarvisService : Service() {
                 }
                 if (recorder.recordingState != AudioRecord.RECORDSTATE_RECORDING) recorder.startRecording()
                 val read = recorder.read(chunk, 0, chunk.size)
-                if (read < 0) { android.util.Log.e("JarvisWake", "microphone read error $read"); micBlocked = true; break }
+                if (read < 0) { android.util.Log.e("IrisWake", "microphone read error $read"); micBlocked = true; break }
                 if (read == 0) continue
                 if (ListenPolicy.pauseReason(muted, batterySaver, asleep(), noWakeModel) != null) continue
                 if (gate.blocked(chunk, read) && !pageMic) {  // 10 s of exact zeros: the microphone is blocked, not quiet
-                    android.util.Log.e("JarvisWake", "microphone gives only silence: blocked by Android")
+                    android.util.Log.e("IrisWake", "microphone gives only silence: blocked by Android")
                     micBlocked = true; break
                 }
                 if (talkRequested.get() && runPhoneWake(quiet = false, manual = true)) continue
@@ -1013,16 +1039,16 @@ class JarvisService : Service() {
                 if (PHONE_FIRST && detector != null) {
                     // The user's rule (2026-11-26): the phone hears "Hey Iris" and the request itself; only PC
                     // requests reach the PC (its wake checks timed out over a slow Tailscale relay).
-                    if (score >= 0.005f) android.util.Log.i("JarvisWake", "score $score second ${detector.confirmPeak()} now ${detector.confirmLast()}")
+                    if (score >= 0.005f) android.util.Log.i("IrisWake", "score $score second ${detector.confirmPeak()} now ${detector.confirmLast()}")
                     preroll.addLast(frame); while (preroll.size > 20) preroll.removeFirst()  // the last 2 s
                     // One check (WakeDecision, CONFIRM_ALONE): the Hey Iris model at HeyIrisModel.THRESHOLD over the last
                     // 2 s, then the cooldown. There is no first check and no personal model any more.
                     val second = detector?.confirmPeak() ?: 0f
                     val decided = wake.step(score, second, now, wakeAt, false, true, cooldownUntil)
-                    if (decided.vetoed) android.util.Log.i("JarvisWake", "not woken: second check $second")
+                    if (decided.vetoed) android.util.Log.i("IrisWake", "not woken: second check $second")
                     if (decided.woke) {
                         val quiet = decided.quiet
-                        android.util.Log.i("JarvisWake", "wake (phone${if (quiet) ", quiet" else ""}): $score")
+                        android.util.Log.i("IrisWake", "wake (phone${if (quiet) ", quiet" else ""}): $score")
                         runPhoneWake(quiet)
                     }
                     continue
@@ -1032,11 +1058,11 @@ class JarvisService : Service() {
                 if (!woke && score >= WAKE_ASK && score < WAKE_SHOW && now > cooldownUntil) {
                     quietHintAt = now; if (score > hintPeak) hintPeak = score
                 }
-                if (score >= 0.005f) android.util.Log.i("JarvisWake", "score " + score)
+                if (score >= 0.005f) android.util.Log.i("IrisWake", "score " + score)
                 // The PC heard "Iris" in the first words (see checkWake): the same as an on-phone detection.
                 val pcSaid = pcWake.getAndSet(0)  // -1 not the user's voice, 0 nothing, 1 "Hey Iris", 2 + request
                 if (pcSaid == -1 && woke) {  // the phone heard "Hey Iris", but in someone else's voice
-                    android.util.Log.i("JarvisWake", "not a wake (other voice, or no \"Jarvis\" in the words): card closed")
+                    android.util.Log.i("IrisWake", "not a wake (other voice, or no \"Iris\" in the words): card closed")
                     previewOn = false; overlay.hide(); clear(); cooldownUntil = now + 1_500
                     progressTitle = null; updateStatus()
                     continue
@@ -1085,7 +1111,7 @@ class JarvisService : Service() {
                         checkWake(sentence.toList(), sentenceId.get())
                     }
                     if (gate.quietMs >= 1000 || sentence.size >= 120) {  // a pause, or 12 s
-                        // Not for Jarvis: background talk and TV stay on the phone. Only the follow-up after a
+                        // Not for Iris: background talk and TV stay on the phone. Only the follow-up after a
                         // bare "Hey Iris" ("Yes?") is sent without the name.
                         if (gate.voicedMs >= 350 && now < followUpUntil) send(sentence.toList(), wakeHint, phoneWoke = false)
                         clear()
@@ -1097,7 +1123,7 @@ class JarvisService : Service() {
                     val peak = hintPeak; hintPeak = 0f
                     if (now - lastHintCheck >= 1_500) {
                         lastHintCheck = now
-                        android.util.Log.i("JarvisWake", "half-heard ($peak): asking the PC")
+                        android.util.Log.i("IrisWake", "half-heard ($peak): asking the PC")
                         // The words so far, or (not recording: said softly) the last 1.5 s.
                         val audio = if (gate.recording) sentence.toList() else preroll.toList()
                         checkWake(audio, sentenceId.get(), hint = peak)
@@ -1128,30 +1154,30 @@ class JarvisService : Service() {
      *  dropped while a routine check ran), and the PC weighs the score with its own model's. */
     private fun checkWake(frames: List<ShortArray>, id: Int, confirming: Boolean = false, sure: Boolean = false,
                           hint: Float = 0f) {
-        val key = Jarvis.deviceKey(this) ?: return
+        val key = Iris.deviceKey(this) ?: return
         val busy = if (hint > 0f) hintBusy else checkBusy
-        if (!busy.compareAndSet(false, true)) { android.util.Log.i("JarvisWake", "pc check skipped: one is running"); return }
+        if (!busy.compareAndSet(false, true)) { android.util.Log.i("IrisWake", "pc check skipped: one is running"); return }
         val asked = System.currentTimeMillis()
-        work("jarvis-wake-check") {
+        work("iris-wake-check") {
             try {
                 val path = if (hint > 0f) "/turn/preview?hint=" + String.format(java.util.Locale.US, "%.3f", hint)
                            else "/turn/preview"
-                val reply = Jarvis.call(path, "POST", pcm(frames), "application/octet-stream",
+                val reply = Iris.call(path, "POST", pcm(frames), "application/octet-stream",
                     deviceKey = key, timeoutMs = 4_000)
                 val stale = sentenceId.get() != id
                 if (reply.status == 200 && stale && !confirming) {
                     // "Hey Iris" then a pause ends the sentence before the PC answers: a yes still counts
                     // shortly after (as a bare "Hey Iris": the card opens and waits for the request).
                     val result = JSONObject(reply.body)
-                    android.util.Log.i("JarvisWake", "pc check (late): wake=" + result.optBoolean("wake") + " " + result.optString("text"))
+                    android.util.Log.i("IrisWake", "pc check (late): wake=" + result.optBoolean("wake") + " " + result.optString("text"))
                     if (result.optBoolean("wake") && result.optBoolean("voice", true) &&
                         System.currentTimeMillis() - asked < 3_000) pcWake.set(1)
                 } else if (reply.status != 200 || stale) {
-                    android.util.Log.i("JarvisWake", "pc check unused: status " + reply.status + ", newer sentence " + stale)
+                    android.util.Log.i("IrisWake", "pc check unused: status " + reply.status + ", newer sentence " + stale)
                 }
                 if (reply.status == 200 && !stale) {
                     val result = JSONObject(reply.body)
-                    android.util.Log.i("JarvisWake", "pc check: wake=" + result.optBoolean("wake") + " voice=" +
+                    android.util.Log.i("IrisWake", "pc check: wake=" + result.optBoolean("wake") + " voice=" +
                         result.optBoolean("voice", true) + " " + result.optString("voice_score") + " " + result.optString("text"))
                     if (!result.optBoolean("voice", true) || (confirming && !sure && !result.optBoolean("wake"))) {
                         pcWake.set(-1)  // not the user's voice, or the wake name is not in the words: close the card
@@ -1162,7 +1188,7 @@ class JarvisService : Service() {
                     }
                 }
             } catch (error: Exception) {
-                android.util.Log.i("JarvisWake", "pc check failed: " + error.javaClass.simpleName)
+                android.util.Log.i("IrisWake", "pc check failed: " + error.javaClass.simpleName)
             } finally {
                 busy.set(false)
             }
@@ -1172,7 +1198,7 @@ class JarvisService : Service() {
     @Volatile private var previewOn = false
 
     private fun onWake(keepWords: Boolean, chime: Boolean = true) {
-        android.util.Log.i("JarvisWake", "wake: card allowed=" + overlay.allowed())
+        android.util.Log.i("IrisWake", "wake: card allowed=" + overlay.allowed())
         previewOn = true
         if (chime) try {
             android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 70)
@@ -1184,11 +1210,11 @@ class JarvisService : Service() {
 
     /** Words so far, shown in the card while you're still talking (speech recognition only, no answer). */
     private fun preview(frames: List<ShortArray>) {
-        val key = Jarvis.deviceKey(this) ?: return
+        val key = Iris.deviceKey(this) ?: return
         if (!previewBusy.compareAndSet(false, true)) return
-        work("jarvis-preview") {
+        work("iris-preview") {
             try {
-                val reply = Jarvis.call("/turn/preview", "POST", pcm(frames), "application/octet-stream",
+                val reply = Iris.call("/turn/preview", "POST", pcm(frames), "application/octet-stream",
                     deviceKey = key, timeoutMs = 5_000)
                 if (reply.status == 200 && previewOn) {
                     val words = JSONObject(reply.body).optString("text")
@@ -1222,7 +1248,7 @@ class JarvisService : Service() {
     }
 
     private fun send(frames: List<ShortArray>, wakeScore: Float, phoneWoke: Boolean) {
-        val key = Jarvis.deviceKey(this) ?: return
+        val key = Iris.deviceKey(this) ?: return
         previewOn = false
         if (phoneWoke ) overlay.show(status = "Understanding…", working = true)
         speaking = true  // don't record while the PC thinks and answers (no echo, no double turns)
@@ -1230,16 +1256,16 @@ class JarvisService : Service() {
         val gen = cancelGen
         requestInFlight = true
         val waiting = java.util.concurrent.atomic.AtomicBoolean(true)
-        val watcher = work("jarvis-progress") { watchProgress { waiting.get() } }
+        val watcher = work("iris-progress") { watchProgress { waiting.get() } }
         var listenAgain = false
         try {
             val url = "/turn?lang=auto&wake=1&source=app&phone_wake=" +
                 String.format(java.util.Locale.US, "%.3f", wakeScore) + (if (phoneWoke) "&phone_woke=1" else "")
-            val reply = Jarvis.call(url, "POST", pcm(frames), "application/octet-stream", deviceKey = key, timeoutMs = 180_000)
+            val reply = Iris.call(url, "POST", pcm(frames), "application/octet-stream", deviceKey = key, timeoutMs = 180_000)
             waiting.set(false)
             requestInFlight = false
             if (gen != cancelGen) {  // stopped while the PC worked: its answer is neither shown nor spoken
-                android.util.Log.i("JarvisWake", "answer dropped: stopped by you")
+                android.util.Log.i("IrisWake", "answer dropped: stopped by you")
                 return
             }
             if (reply.status != 200) {
@@ -1273,9 +1299,9 @@ class JarvisService : Service() {
             val moreToken = result.optString("more_audio")
             // The rest of a long answer is made on the PC while the first sentence plays: fetch it meanwhile.
             var more: ByteArray? = null
-            val fetcher = if (moreToken.isBlank()) null else work("jarvis-more-audio") {
+            val fetcher = if (moreToken.isBlank()) null else work("iris-more-audio") {
                 try {
-                    val rest = Jarvis.call("/turn/audio?token=$moreToken", deviceKey = key, timeoutMs = 95_000)
+                    val rest = Iris.call("/turn/audio?token=$moreToken", deviceKey = key, timeoutMs = 95_000)
                     if (rest.status == 200) JSONObject(rest.body).optString("audio").takeIf { it.isNotBlank() }
                         ?.let { more = Base64.decode(it, Base64.DEFAULT) }
                 } catch (_: Exception) { }
@@ -1313,7 +1339,7 @@ class JarvisService : Service() {
 
     /**
      * While the PC works on what was said, show its progress (from /live): in the status notification, and in the
-     * on-screen card once the PC has confirmed the words were for Jarvis (so noise and TV never pop it up).
+     * on-screen card once the PC has confirmed the words were for Iris (so noise and TV never pop it up).
      */
     private fun watchProgress(waiting: () -> Boolean) {
         var shown: PcClient.Card? = null
@@ -1334,7 +1360,7 @@ class JarvisService : Service() {
                     overlay.show(status = "Waiting for your OK…", working = true, fresh = true)
                     overlay.approval(live.approvalSummary) { allow ->
                         overlay.show(status = if (allow) "Allowed — working on it…" else "Denied", working = allow)
-                        work("jarvis-approve") { pc.approve(id, allow) }
+                        work("iris-approve") { pc.approve(id, allow) }
                     }
                 } else if (live.approvalId.isBlank() && asked.isNotBlank()) {
                     asked = ""
@@ -1383,11 +1409,17 @@ class JarvisService : Service() {
     private fun eventsLoop() {
         var since = -1L
         var backoff = 2_000L
+        val book = Iris.book(this)
+        var turn = book.turn()
         while (running) {
+            // Another PC (Devices > Your PCs): its own feed from the start, and nothing of the last one stays on screen.
+            book.turn().let { now -> if (now != turn) { turn = now; since = -1L; backoff = 2_000L; forgetPcQuestions(); endFeedInput() } }
+            if (turn < 0) { Thread.sleep(200); continue }
             if (!pc.paired) { com.jarvis.local.companion.ui.CompanionSignalHub.shared.setPaired(false); endFeedInput(); Thread.sleep(5_000); continue }
             try {
                 val feed = pc.events(since) ?: throw IllegalStateException("no feed")
                 val received = SystemClock.elapsedRealtime()
+                if (book.turn() != turn) continue  // this answer is from the PC used before
                 SelfHeal.noteGeneration(this, feed.netGen)  // the PC says its address or listener changed: re-learn now
                 if (feed.revoked) { com.jarvis.local.companion.ui.CompanionSignalHub.shared.setPaired(false); endFeedInput(); Thread.sleep(30_000); continue }
                 for (command in feed.commands) {
@@ -1399,14 +1431,15 @@ class JarvisService : Service() {
                         }
                     }
                 }
-                feed.alerts.forEach { alert(it.title, it.body, it.id) }
+                val asking = feed.approvals.map { it.optString("project") }
+                feed.alerts.filterNot { Notifier.repeatsPrompt(it.title, asking) }.forEach { alert(it.title, it.body, it.id) }
                 // The PC asked to dismiss one of this phone's notifications (Connect C6).
                 feed.commands.filter { it.optString("type") == "dismiss" }
                     .forEach { JarvisNotifications.dismissFromPc(it.optString("key")) }
-                // From Jarvis Desktop (C9): a link, text, a file, ringing, media (ring/media need the phone's switch).
+                // From Iris Desktop (C9): a link, text, a file, ringing, media (ring/media need the phone's switch).
                 feed.commands.filter { it.optString("type") in setOf("link", "text", "file", "ring", "ring_stop", "media") }
                     .forEach { command -> try { Continuity.handle(this, command) } catch (_: Exception) { } }
-                // Calls and replies from Jarvis Desktop (C10: the phone's switch and Android's permissions decide).
+                // Calls and replies from Iris Desktop (C10: the phone's switch and Android's permissions decide).
                 feed.commands.filter { it.optString("type") in setOf("dial", "answer", "decline", "hangup", "reply") }
                     .forEach { command -> Calls.handle(this, command) }
                 // A copy on the PC, sent by itself (C7: switched on for this phone at the PC; latest only).
@@ -1420,7 +1453,7 @@ class JarvisService : Service() {
                 (shownApprovals - waiting).forEach { gone ->
                     getSystemService(NotificationManager::class.java).cancel(gone.hashCode()); shownApprovals.remove(gone)
                 }
-                // Jarvis Companion (optional, off by default): a change on the existing connection refreshes its events.
+                // Iris Companion (optional, off by default): a change on the existing connection refreshes its events.
                 if (feed.latest != since || feed.alerts.isNotEmpty() || feed.approvals.isNotEmpty()) {
                     try { com.jarvis.local.companion.CompanionHooks.onPcPing(this) } catch (_: Exception) { }
                 }

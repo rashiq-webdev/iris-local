@@ -11,37 +11,16 @@ import android.media.MediaFormat
 import android.media.MediaRecorder
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -64,22 +43,21 @@ internal class PcTalkStream(private val context: Context, private val onChange: 
     override var ended: String? = null; private set
     var talking = false; private set
 
+    private val link = SocketRoutes(context, "talk through the PC", client)
+
     override fun start() {
+        link.reset()
+        connect()
+    }
+
+    private fun connect() {
         stop()
         val mine = ++generation
         running = true; ended = null; talking = false; status = "Connecting…"
         if (!hasOpusEncoder()) { fail(mine, "This phone can't encode Opus audio, so it can't talk through the PC."); return }
-        val key = Jarvis.deviceKey(context)
-        if (key == null) { fail(mine, "This phone isn't paired with a PC."); return }
+        if (Iris.deviceKey(context) == null) { fail(mine, "This phone isn't paired with a PC."); return }
         try {
-            Jarvis.requireSystemTrust(Jarvis.base)
-            val base = Jarvis.base.toHttpUrl()
-            require(base.isHttps)
-            val url = base.newBuilder().addPathSegments("api/v1/connect/speak").build()
-            val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-            Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-                .forEach { (name, value) -> builder.header(name, value) }
-            socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
+            socket = link.open("/api/v1/connect/speak", object : WebSocketListener() {
                 override fun onOpen(webSocket: WebSocket, response: Response) {
                     if (generation != mine) return
                     webSocket.send(PcTalkCodec.configJson())   // the PC wants this first, within 5 seconds
@@ -105,8 +83,8 @@ internal class PcTalkStream(private val context: Context, private val onChange: 
                     finish(mine, response?.code ?: -1, "")
                 }
             })
-        } catch (_: Exception) {
-            fail(mine, "Couldn't reach your PC.")
+        } catch (e: Exception) {
+            fail(mine, (e as? SocketRoutes.Problem)?.message ?: "Couldn't reach your PC.")
         }
     }
 
@@ -137,8 +115,9 @@ internal class PcTalkStream(private val context: Context, private val onChange: 
         generation++
         socket = null
         capture?.close(); capture = null
+        if (link.moveOn(code, SenseRetry.leaveHome(code, link.opened, reason))) { connect(); onChange(); return@post }   // before a word was sent
         running = false; talking = false; status = "Stopped"
-        ended = PcTalkCodec.endMessage(code, reason, was)
+        ended = link.problem ?: PcTalkCodec.endMessage(code, reason, was)
         onChange()
     }
 
@@ -230,45 +209,6 @@ internal class PcTalkStream(private val context: Context, private val onChange: 
             val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_OPUS, PcTalkCodec.RATE, PcTalkCodec.CHANNELS)
             MediaCodecList(MediaCodecList.REGULAR_CODECS).findEncoderForFormat(format) != null
         } catch (_: Exception) { false }
-    }
-}
-
-/** Talk through the PC: Start/Stop, a plain notice while the PC's speakers are live, and the PC's own words when it says no. */
-@Composable
-internal fun PcTalkScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val senses = rememberPcSenses()
-    val stream = senses.sense(PcSenseKind.TALK) as PcTalkStream
-    val begin = rememberTalkStarter(senses)
-    BackHandler { onBack() }
-    val denied = begin.denied
-    Column(modifier.fillMaxSize().background(JColors.Ground)) {
-        IrisHeader(onBack = onBack)
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column {
-                Text("Talk through PC", style = JType.HeadlineXl, color = JColors.Text, modifier = Modifier.semantics { heading() })
-                Text("Speak into this phone and be heard on the PC's speakers. The PC shows a notice while you talk.", style = JType.BodyMd, color = JColors.TextMuted)
-            }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = JColors.Card, border = BorderStroke(1.dp, JColors.Line)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (stream.running) SecondaryButton("Stop", { senses.stop(PcSenseKind.TALK) }, Modifier.fillMaxWidth(), danger = true)
-                    else PrimaryButton("Start talking", { begin.begin() }, Modifier.fillMaxWidth())
-                    Text(stream.status, style = JType.BodyMd, color = if (stream.running) JColors.Green else JColors.TextMuted,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-                    if (stream.talking) Text("PC speakers are on: everything this phone's microphone hears is playing on the PC.",
-                        style = JType.BodyMd, color = JColors.Amber,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-                    senses.echoWarning()?.let { Text(it, style = JType.BodyMd, color = JColors.Amber) }
-                    if (denied) Text("Allow the microphone for this app (Android settings) to talk through the PC.", style = JType.BodyMd, color = JColors.Amber)
-                    stream.ended?.let { Text(it, style = JType.BodyMd, color = JColors.Amber,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
-                    Text("Talking ends by itself after 30 minutes.", style = JType.BodySm, color = JColors.TextFaint)
-                    Text("Talk through PC needs this phone's talk grant, and the PC's speakers must not be muted.", style = JType.BodySm, color = JColors.TextFaint)
-                }
-            }
-        }
     }
 }
 

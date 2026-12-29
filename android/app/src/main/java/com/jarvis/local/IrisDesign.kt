@@ -56,11 +56,11 @@ import androidx.compose.ui.unit.sp
 
 /**
  * The IRIS Aurora look (owner-approved redesign, 2026-12-09; replaces "Obsidian Cyan Precision"): a deep navy canvas, cards set
- * apart by a 1 px hairline instead of shadows, ONE cyan accent (the main action and the Jarvis core), and green /
+ * apart by a 1 px hairline instead of shadows, ONE cyan accent (the main action and the Iris core), and green /
  * amber / red only for status. Inter throughout. Every screen takes its colours and type from here.
  */
 object JColors {
-    /** True when the light theme is showing; set by [JarvisTheme] from the system setting. State, so readers recompose. */
+    /** True when the light theme is showing; set by [IrisTheme] from the system setting. State, so readers recompose. */
     var light by androidx.compose.runtime.mutableStateOf(false)
     val Ground get() = if (light) Color(0xFFF1F5F9) else Color(0xFF080F1D)        // the canvas
     val Card get() = if (light) Color(0xFFFFFFFF) else Color(0xFF0E1627)          // cards
@@ -114,7 +114,7 @@ object JType {
     val Section = TextStyle(fontFamily = InterFamily, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.04.em)
 }
 
-private fun jarvisColorScheme() = (if (JColors.light) lightColorScheme() else darkColorScheme()).copy(
+private fun irisColorScheme() = (if (JColors.light) lightColorScheme() else darkColorScheme()).copy(
     primary = JColors.Cyan, onPrimary = JColors.OnCyan,
     primaryContainer = JColors.CyanTint, onPrimaryContainer = JColors.CyanSoft,
     secondary = JColors.TextMuted, onSecondary = JColors.Ground,
@@ -129,7 +129,7 @@ private fun jarvisColorScheme() = (if (JColors.light) lightColorScheme() else da
     error = JColors.Red, onError = JColors.Ground,
 )
 
-private val JarvisTypography = Typography(
+private val IrisTypography = Typography(
     displaySmall = JType.HeadlineXl, headlineLarge = JType.HeadlineXl, headlineMedium = JType.HeadlineLg,
     headlineSmall = JType.HeadlineMd, titleLarge = JType.HeadlineMd, titleMedium = JType.BodyLg.copy(fontWeight = FontWeight.Medium),
     titleSmall = JType.Label, bodyLarge = JType.BodyLg, bodyMedium = JType.BodyMd, bodySmall = JType.BodySm,
@@ -138,15 +138,15 @@ private val JarvisTypography = Typography(
 
 /** Dark or light follows the phone's setting (the Aurora design has both). */
 @Composable
-fun JarvisTheme(content: @Composable () -> Unit) {
+fun IrisTheme(content: @Composable () -> Unit) {
     val dark = androidx.compose.foundation.isSystemInDarkTheme()
     androidx.compose.runtime.remember(dark) { JColors.light = !dark; dark }
-    MaterialTheme(colorScheme = jarvisColorScheme(), typography = JarvisTypography, content = content)
+    MaterialTheme(colorScheme = irisColorScheme(), typography = IrisTypography, content = content)
 }
 
 /** The Iris mark (the logo), and the state of the voice: full colour when [active], muted grey when not. */
 @Composable
-fun JarvisCore(size: Dp = 28.dp, active: Boolean = true, modifier: Modifier = Modifier) {
+fun IrisCore(size: Dp = 28.dp, active: Boolean = true, modifier: Modifier = Modifier) {
     // The simplified drawing up to 48 dp, the full one (aperture blades) above.
     val mark = painterResource(if (size <= 48.dp) R.drawable.ic_iris_mark_small else R.drawable.ic_iris_mark)
     val tone = if (active) null else ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f) })
@@ -202,7 +202,7 @@ fun JCard(
 fun ScreenHeader(title: String, modifier: Modifier = Modifier, subtitle: String? = null,
                  trailing: (@Composable RowScope.() -> Unit)? = null) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        JarvisCore(30.dp)
+        IrisCore(30.dp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(title, style = JType.HeadlineXl, color = JColors.Text, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -261,6 +261,11 @@ fun ActionTile(label: String, onClick: () -> Unit, icon: @Composable () -> Unit,
  */
 @Composable
 fun IrisHeader(onBack: (() -> Unit)? = null) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    // With several PCs saved, every tab says which one it is about.
+    val using = androidx.compose.runtime.remember {
+        try { Iris.pcs(context).takeIf { it.size > 1 }?.firstOrNull { it.current }?.name } catch (_: Exception) { null }
+    }
     Column {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
@@ -272,12 +277,12 @@ fun IrisHeader(onBack: (() -> Unit)? = null) {
                         contentDescription = "Back", tint = JColors.TextFaint)
                 }
             }
-            JarvisCore(30.dp)
+            IrisCore(30.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text("IRIS Local", style = JType.HeadlineMd, color = JColors.Text, maxLines = 1)
-                Text("Private AI on your computer", style = JType.BodySm.copy(fontSize = 12.sp), color = JColors.TextMuted,
-                    maxLines = 1, softWrap = false)
+                Text(using?.let { "Using $it" } ?: "Private AI on your computer", style = JType.BodySm.copy(fontSize = 12.sp),
+                    color = if (using != null) JColors.CyanSoft else JColors.TextMuted, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(8.dp))
             Surface(shape = CircleShape, color = JColors.Card, border = BorderStroke(1.dp, JColors.Line),

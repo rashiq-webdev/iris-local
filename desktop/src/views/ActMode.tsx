@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { confirmAsk } from "../ui/ask";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { BRAND } from "../branding";
 
 export type ActModeId = "drive" | "background" | "guide" | "dry_run";
@@ -27,7 +27,7 @@ export function describe(status: ActModeStatus) {
   return `Chosen: ${LABELS[status.act_mode]}. Acting now: ${LABELS[status.effective]}${status.note ? ` (${status.note}.)` : "."}`;
 }
 
-export default function ActMode({ client }: { client: JarvisClient }) {
+export default function ActMode({ client }: { client: IrisClient }) {
   const [status, setStatus] = useState<ActModeStatus | null>(null);
   const [message, setMessage] = useState("");
 

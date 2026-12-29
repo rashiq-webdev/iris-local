@@ -82,7 +82,7 @@ def _clean(saved):
 
 def _read():
     """The registry. A file that fails its integrity check (record_seal) lists nothing: an imported model is only known
-    to Jarvis through a verified record."""
+    to Iris through a verified record."""
     return _clean(_load().data)
 
 
@@ -419,7 +419,7 @@ def start_gguf_import(path, name=None, *, confirmed, background=True) -> dict:
         _job.clear()
         _job.update(state="running", phase="hashing", done_bytes=0, total_bytes=summary["size_bytes"],
                     file_name=summary["file_name"], error=None)
-        worker = threading.Thread(target=_run, args=(target, summary, name, key), name="jarvis-model-import",
+        worker = threading.Thread(target=_run, args=(target, summary, name, key), name="iris-model-import",
                                   daemon=True)
         _worker = worker
         worker.start()
@@ -547,7 +547,7 @@ def _run(target, summary, name, key):
 # ------------------------------------------------------------------ a model that is already in Ollama
 
 def register_ollama(tag) -> dict:
-    """Adopt a model already installed in Ollama (not one Jarvis lists). It starts chat-only like every import."""
+    """Adopt a model already installed in Ollama (not one Iris lists). It starts chat-only like every import."""
     if (not isinstance(tag, str) or not _TAG.fullmatch(tag) or tag.endswith("-cloud") or ":cloud" in tag
             or any(part == "cloud" or part.endswith("-cloud") for part in re.split(r"[:/]", tag))):
         raise ModelImportError("That is not a valid local Ollama model name.")

@@ -1,4 +1,4 @@
-"""Model providers and the cloud consent guard (Jarvis 2.0 milestones 3.6 + 5.4: jarvis_core/models.py)."""
+"""Model providers and the cloud consent guard (Iris 2.0 milestones 3.6 + 5.4: jarvis_core/models.py)."""
 from pathlib import Path
 import sys
 import unittest

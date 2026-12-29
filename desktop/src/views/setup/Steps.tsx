@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../../api";
+import type { IrisClient } from "../../api";
 import { getHub } from "../../aiHub";
 import type { HubView } from "../../aiHub";
 import type { Section } from "../../nav";
@@ -88,7 +88,7 @@ const VERDICT_TEXT: Record<Verdict, string> = {
 };
 
 /** Step 3. Real values only; a failed read says so and never blocks. */
-export function CheckStep({ client, level, onDone }: { client: JarvisClient; level: SetupLevel; onDone: () => void }) {
+export function CheckStep({ client, level, onDone }: { client: IrisClient; level: SetupLevel; onDone: () => void }) {
   const [view, setView] = useState<HubView | null>(null);
   const [error, setError] = useState("");
   const alive = useRef(true);
@@ -119,7 +119,7 @@ export function CheckStep({ client, level, onDone }: { client: JarvisClient; lev
 }
 
 /** Step 7. Pairing is the Devices panel itself: a one-time code, valid for a few minutes. */
-export function PhoneStep({ client, wanted, onDone, onSkip }: { client: JarvisClient; wanted: boolean; onDone: () => void; onSkip: () => void }) {
+export function PhoneStep({ client, wanted, onDone, onSkip }: { client: IrisClient; wanted: boolean; onDone: () => void; onSkip: () => void }) {
   const [count, setCount] = useState<number | null>(null);
   const first = useRef<number | null>(null);
   async function refresh() {
@@ -166,7 +166,7 @@ export function PrivacyStep({ level, onDone }: { level: SetupLevel; onDone: () =
 type Sent = { kind: "idle" } | { kind: "sending" } | { kind: "ok"; reply: string; brain: string } | { kind: "failed"; why: string };
 
 /** Step 9. One real question through the real chat route. Done only when a non-empty answer comes back; never a canned reply. */
-export function ChatStep({ client, onDone, onSkip, onChooseAi }: { client: JarvisClient; onDone: () => void; onSkip: () => void; onChooseAi: () => void }) {
+export function ChatStep({ client, onDone, onSkip, onChooseAi }: { client: IrisClient; onDone: () => void; onSkip: () => void; onChooseAi: () => void }) {
   const [text, setText] = useState("What can you help me with on this PC?");
   const [sent, setSent] = useState<Sent>({ kind: "idle" });
   async function send() {

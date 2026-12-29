@@ -341,7 +341,7 @@ def make_compat_engine(provider_id, model, settings=None, *, transport=None, res
         def _resolve_model_id(self, name):
             return name
 
-        async def stream(self, *args, **kwargs):  # Jarvis only uses generate(); the shared async client isn't pinned
+        async def stream(self, *args, **kwargs):  # Iris only uses generate(); the shared async client isn't pinned
             raise RuntimeError("Streaming isn't supported for this provider.")
             yield  # pragma: no cover
 

@@ -4,6 +4,18 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class FeatureRegistryTest {
+    /** Every screen name in the PC's TARGETS, read from its source: a new one there must open something here. */
+    @Test fun everyScreenAPcAlertNamesOpensSomething() {
+        val source = generateSequence(java.io.File("").absoluteFile) { it.parentFile }
+            .map { java.io.File(it, "jarvis_core/companion_events.py") }.first { it.exists() }.readText()
+        val names = Regex("""TARGETS = \(([^)]*)\)""").findAll(source).map { it.groupValues[1] }.first { "approvals" in it }
+            .let { list -> Regex("\"([a-z_]+)\"").findAll(list).map { it.groupValues[1] }.toList() }
+        assertTrue(names.size >= 13)
+        for (name in names) assertNotNull(name, FeatureRegistry.alertTarget(name))
+        assertEquals(FeatureTarget.Screen("claude_codex"), FeatureRegistry.alertTarget("claude_code"))
+        assertNull(FeatureRegistry.alertTarget("rm -rf"))
+    }
+
     private val paired = DeviceSnapshot(paired = true, pcReachable = true, grants = setOf("camera"),
         permissions = setOf("android.permission.RECORD_AUDIO"))
 

@@ -1,4 +1,4 @@
-"""Jarvis Connect C9: continuity (links, text, files, ringing and media between the phone and the PC; battery)."""
+"""Iris Connect C9: continuity (links, text, files, ringing and media between the phone and the PC; battery)."""
 import json
 import os
 from pathlib import Path
@@ -17,6 +17,15 @@ from tests.test_core import IsolatedState  # noqa: E402
 LOCAL = ("127.0.0.1", 50123)
 
 
+def opener():
+    """What opens a link on this system, replaced: no test opens a browser."""
+    if sys.platform.startswith("linux"):
+        from jarvis_core import linux_system
+
+        return mock.patch.object(linux_system, "open_link")
+    return mock.patch.object(cc.os, "startfile", create=True)
+
+
 class UrlTests(unittest.TestCase):
     def test_only_plain_web_links_open_on_the_pc(self):
         public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
@@ -28,7 +37,7 @@ class UrlTests(unittest.TestCase):
         self.assertEqual(cc.check_url("https://[2606:4700::1111]:443/x")[0], "https://[2606:4700::1111]:443/x")
         refused = ["javascript:alert(1)", "file:///C:/Windows", "ftp://x.com", "https://user:pw@example.com",
                    "https://example.com/\x07", "http://localhost:8765/", "http://127.0.0.1:8765/", "http://[::1]/",
-                   "https://jarvis-pc.tailnet-0000.ts.net/", "http://100.101.102.103/", "http://169.254.1.1/",
+                   "https://iris-pc.tailnet-0000.ts.net/", "http://100.101.102.103/", "http://169.254.1.1/",
                    "https://" + "a" * 3000 + ".com", "", "notaurl",
                    "http://2130706433:8765/", "http://127.1/", "http://0x7f.0.0.1/", "http://017700000001/",
                    "http://[::ffff:127.0.0.1]/", "https://[2606:4700::1111]:8080/x"]
@@ -87,7 +96,7 @@ class UrlTests(unittest.TestCase):
     def test_opening_is_rate_limited_and_never_through_a_shell(self):
         cc._opened.clear()  # noqa: SLF001
         public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
-        with mock.patch.object(cc.os, "startfile", create=True) as start, \
+        with opener() as start, \
                 mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
                 mock.patch.object(cc.time, "sleep"):
             for _ in range(cc.OPEN_PER_MINUTE):
@@ -148,7 +157,7 @@ class OutboxTests(Base):
                 cc.outbox_add("dev1", str(bad))
         import tempfile
 
-        outside = Path(tempfile.mkdtemp(prefix="jarvis-outbox-"))  # not under Jarvis's (test) data folder
+        outside = Path(tempfile.mkdtemp(prefix="iris-outbox-"))  # not under Iris's (test) data folder
         self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
         real = outside / "Docs"
         real.mkdir()
@@ -199,7 +208,7 @@ class RouteTests(Base):
         self.server = server
         self.key = app_devices.register("Pixel")
         self.device = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")
@@ -217,7 +226,7 @@ class RouteTests(Base):
                                       headers=self.headers).status_code, (401, 403))  # only the PC sends
         import tempfile
 
-        outside = Path(tempfile.mkdtemp(prefix="jarvis-outbox-"))
+        outside = Path(tempfile.mkdtemp(prefix="iris-outbox-"))
         self.addCleanup(lambda: __import__("shutil").rmtree(outside, ignore_errors=True))
         (outside / "notes.txt").write_text("from the PC", encoding="utf-8")
         for body in ({"kind": "link", "url": "https://example.com/x"}, {"kind": "text", "text": "hello"},
@@ -240,7 +249,7 @@ class RouteTests(Base):
         app_devices.update(self.device, grants=["continuity"])
         lines = []
         public_dns = [(2, 1, 6, "", ("93.184.215.14", 0))]
-        with mock.patch.object(cc.os, "startfile", create=True) as start, \
+        with opener() as start, \
                 mock.patch.object(cc.socket, "getaddrinfo", return_value=public_dns), \
                 mock.patch.object(cc.time, "sleep"), \
                 mock.patch.object(state, "audit", side_effect=lambda *a, **k: lines.append(json.dumps(a))):

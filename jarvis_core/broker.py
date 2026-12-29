@@ -54,7 +54,7 @@ def audit_args(name, args):
 
 
 def dialog_confirm(summary):
-    """Native Windows message box owned by the Jarvis process. Defaults to No."""
+    """Native Windows message box owned by the Iris process. Defaults to No."""
     if sys.platform != "win32":
         return False  # no native approval box off Windows: the answer is No (approve from the phone or the terminal)
     flags = 0x4 | 0x30 | 0x100 | 0x40000 | 0x10000  # YESNO | WARNING | DEFBUTTON2 | TOPMOST | SETFOREGROUND
@@ -186,7 +186,7 @@ class Broker:
             unasked, reason = action_gate.check(name, {**args, **(assessment.acts_on or {})}, self.request_text, self.outside)
             if unasked:
                 why = f"after reading outside content, {ASSISTANT_NAME} wants to do something you did not ask for: {reason}"
-        if why:  # data could leave the PC because of something Jarvis read: ask, whatever the tool's tier
+        if why:  # data could leave the PC because of something Iris read: ask, whatever the tool's tier
             must_ask = True
             if risk in ("read", "routine"):
                 risk = "consequential"
@@ -275,7 +275,7 @@ class Broker:
 
     def note_result(self, name, content, ok=True):
         """A tool finished: remember if it brought untrusted content into this request. A failed call's message was
-        written by Jarvis (rate limit, not found), not by an outside source, so it doesn't count."""
+        written by Iris (rate limit, not found), not by an outside source, so it doesn't count."""
         from . import action_gate, taint
 
         if content and action_gate.is_source(name):      # also a failing command's output: a script can print anything

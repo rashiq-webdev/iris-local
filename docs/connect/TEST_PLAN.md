@@ -1,4 +1,4 @@
-# Jarvis Connect: test plan
+# Iris Connect: test plan
 
 ## Levels (only real results are reported)
 
@@ -21,4 +21,4 @@
 | Phone mirroring | hardware |
 | Emergency stop ends every Connect stream and input | integration + hardware |
 | Concurrent AI and streaming | performance |
-| Existing Jarvis regression (voice, agents, wake word, remote view) | all existing suites after every milestone |
+| Existing Iris regression (voice, agents, wake word, remote view) | all existing suites after every milestone |

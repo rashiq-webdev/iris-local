@@ -4,7 +4,7 @@ import kotlin.math.max
 import kotlin.math.sqrt
 
 /**
- * The microphone loop's sound logic (Jarvis 2.0 milestone 3.8, moved out of JarvisService unchanged): how loud each
+ * The microphone loop's sound logic (Iris 2.0 milestone 3.8, moved out of JarvisService unchanged): how loud each
  * 100 ms frame is, the room's background level learnt while nobody talks, when speech starts and pauses, and when
  * Android is handing a blocked app pure zeros instead of an error. Pure Kotlin, so it is unit tested on the JVM.
  */

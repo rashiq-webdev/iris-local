@@ -1,6 +1,6 @@
 """Voice and text turns from the phone or HUD, and teaching the voice lock
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """
@@ -32,21 +32,27 @@ def _brain_name(brain):
     return str(brain.get("label") or brain.get("model") or ("Local" if brain.get("brain") == "local" else ""))
 
 
-def _keep(request, data, command, reply, tools, brain, seconds, spoken=False):
+def _task(brain):
+    """The id of the task this request was started as (jarvis_core/agent/loop.py), or "": the chat shows its steps live."""
+    return str((brain or {}).get("task") or "") if isinstance(brain, dict) else ""
+
+
+def _keep(request, data, command, reply, tools, brain, seconds, spoken=False, attached=""):
     """Chat history (jarvis_core/chat_sessions.py): keep this exchange on the PC. Never lets a failure break the reply."""
     try:
         from jarvis_core import chat_sessions
 
         who = web.caller(request)
         chat_sessions.record(data.get("chat_id") if isinstance(data, dict) else None, who.channel,
-                             command, reply, tools=tools or [], brain=_brain_name(brain), seconds=seconds, spoken=spoken,
+                             command, reply, tools=tools or [], brain=_brain_name(brain), seconds=seconds, spoken=spoken, attached=attached,
+                             task=_task(brain),
                              owner=chat_sessions.owner_of(who))
     except Exception as error:  # noqa: BLE001
         state.audit("chat_history", "record_failed", {"error": str(error)[:120]})
 
 
 def _source(request):
-    """Whose microphone this is, for the voice gate and the voice lock: the phone app, Jarvis Desktop (the PC's
+    """Whose microphone this is, for the voice gate and the voice lock: the phone app, Iris Desktop (the PC's
     microphone, its own voiceprint when taught), or a web page (the call page)."""
     if request.query_params.get("source") == "app":
         return "app"
@@ -162,7 +168,7 @@ async def turn(request):
             _keep(request, {"chat_id": request.query_params.get("chat_id")}, heard, reply, tools, srv.LIVE["last_brain"],
                   round(time.monotonic() - started, 1), spoken=True)
             return {"heard": heard, "reply": reply, "tools": tools, "audio": audio, "more_audio": more,
-                    "brain": srv.LIVE["last_brain"],
+                    "brain": srv.LIVE["last_brain"], "task": _task(srv.LIVE["last_brain"]),
                     "seconds": round(time.monotonic() - started, 1), "timing": srv.LIVE.get("timing", {}),
                     "speaker_score": speaker["score"], "page_language": language, "spoken_language": detected}
 
@@ -251,7 +257,15 @@ async def turn_preview(request):
         return JSONResponse({"text": "", "wake": False, "voice": True, "voice_score": None})
 
 
-async def text(request):
+async def pictures(request):
+    """A chat message with photos or video stills: {"text", "lang", "chat_id", "pictures": [{"data": base64, "at": seconds|null}]}.
+    The same checks, turn lock and answer as a typed message; the pictures go to the local model only (chat_pictures)."""
+    from jarvis_core import chat_pictures
+
+    return await text(request, limit=chat_pictures.MAX_BODY, with_pictures=True)
+
+
+async def text(request, limit=web.HANDLER_BODY, with_pictures=False):
     if not web.authorized(request):
         return web.denied()
     refused = web.capability_refused(request, "assistant")  # Iris Connect C1: device grants
@@ -259,22 +273,32 @@ async def text(request):
         return refused
     if state.paused():
         return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
-    data = await web.json_body(request)
+    data = await web.json_body(request, limit)
     if not isinstance(data, dict):
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
     command = str(data.get("text", "")).strip()
     language = data.get("lang", "en")
     if not command or len(command) > 2000 or language not in {"en", "ta", "auto"}:
         return JSONResponse({"error": "Type a command of up to 2000 characters."}, status_code=400)
+    seen, attached = {}, ""
+    if with_pictures:
+        from jarvis_core import chat_pictures
+
+        try:
+            seen = {"pictures": await anyio.to_thread.run_sync(chat_pictures.read, data.get("pictures"))}
+        except chat_pictures.BadPicture as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        attached = chat_pictures.described(seen["pictures"])
+        data = {**data, "brain": "fast"}  # local, whatever else was asked for
     deep = data.get("brain") == "deep"
     if deep and not await anyio.to_thread.run_sync(_deep_running):
         return JSONResponse({"error": _DEEP_UNAVAILABLE}, status_code=409)
     if _asks_cloud_in_strict_mode(data):  # "ask cloud: ..." with strict local-only mode on: say so, send nothing
         return JSONResponse({"heard": command, "reply": strict_local.SENTENCE, "tools": [], "audio": "",
                              "more_audio": "", "brain": {}, "seconds": 0, "local_only_mode": True})
-    # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
+    # brain "fast" (Iris Live): the local Fast brain only - never the cloud, whatever routing would pick.
     brain = data.get("brain")
-    # "fast": the local brain only. "live" (Jarvis Live): local for conversation, the normal choice for PC commands.
+    # "fast": the local brain only. "live" (Iris Live): local for conversation, the normal choice for PC commands.
     brain_options = {"deep": True} if deep else {"local_only": True} if brain == "fast" else {"local_only": "chat"} if brain == "live" else {}
     if not srv._turn_lock.acquire(blocking=False):
         return JSONResponse({"error": f"{ASSISTANT_NAME} is still working on the previous request."}, status_code=409)
@@ -289,11 +313,11 @@ async def text(request):
             reply, tools, audio, more = srv.run_turn(command, "ta" if language == "ta" else "en", session,
                                            speak=data.get("speak") is True, spoken=data.get("spoken") is True,
                                            on_request=lambda token: _mark_desktop(request, data, token),
-                                           **brain_options)
+                                           **brain_options, **seen)
             seconds = round(time.monotonic() - started, 1)
-            _keep(request, data, command, reply, tools, srv.LIVE["last_brain"], seconds, spoken=data.get("spoken") is True)
+            _keep(request, data, command, reply, tools, srv.LIVE["last_brain"], seconds, spoken=data.get("spoken") is True, attached=attached)
             return {"heard": command, "reply": reply, "tools": tools, "audio": audio, "more_audio": more,
-                    "brain": srv.LIVE["last_brain"],
+                    "brain": srv.LIVE["last_brain"], "task": _task(srv.LIVE["last_brain"]),
                     "seconds": seconds}
 
         result = await anyio.to_thread.run_sync(work)
@@ -321,14 +345,14 @@ _DEEP_UNAVAILABLE = "The deep brain isn't running: start it in Models."
 
 
 def approval_waiting():
-    """An action is waiting for the owner's tap (phone_confirm): speaking in a Jarvis Live call must not cancel it."""
+    """An action is waiting for the owner's tap (phone_confirm): speaking in an Iris Live call must not cancel it."""
     with srv._live_lock:
         pending = srv.LIVE["pending"]
         return pending is not None and not pending["event"].is_set()
 
 
 async def _supersede(stream_key, allowed):
-    """Jarvis Live: a new turn in the same call replaces that call's unfinished turn (the caller interrupted Jarvis;
+    """Iris Live: a new turn in the same call replaces that call's unfinished turn (the caller interrupted Iris;
     2026-12-01 the follow-up got 409 because the interrupted turn still held the turn lock). Only this caller's own
     turn is cancelled, the same way its Stop would; anyone else's turn still gets 409. True once the lock is ours."""
     if not allowed:
@@ -391,7 +415,7 @@ SUPERSEDE_WAIT = 5.0  # seconds a superseding turn waits for the one it cancelle
 
 async def text_stream_for_caller(request, *, session, stream_key, supersede=False, live_owner=None):
     """The streaming turn itself, once the caller is authorized: /api/v1/chat/stream (its own sign-in and grant check
-    above) and Jarvis Live's /api/v1/live/chat (the agent's room proof and the room caller's grant, checked on every
+    above) and Iris Live's /api/v1/live/chat (the agent's room proof and the room caller's grant, checked on every
     turn in live_voice). Both run the turn exactly the same way."""
     if state.paused():
         return JSONResponse({"error": f"{ASSISTANT_NAME} is paused. Tap Resume first."}, status_code=409)
@@ -415,9 +439,9 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
                               "audio": "", "more_audio": "", "brain": {}, "seconds": 0,
                               "local_only_mode": True}) + "\n",)),
             media_type="application/x-ndjson", headers={"Cache-Control": "no-store"})
-    # brain "fast" (Jarvis Live): the local Fast brain only - never the cloud, whatever routing would pick.
+    # brain "fast" (Iris Live): the local Fast brain only - never the cloud, whatever routing would pick.
     brain = data.get("brain")
-    # "fast": the local brain only. "live" (Jarvis Live): local for conversation, the normal choice for PC commands.
+    # "fast": the local brain only. "live" (Iris Live): local for conversation, the normal choice for PC commands.
     brain_options = {"deep": True} if deep else {"local_only": True} if brain == "fast" else {"local_only": "chat"} if brain == "live" else {}
     if not srv._turn_lock.acquire(blocking=False) and not await _supersede(stream_key, supersede):
         return JSONResponse({"error": f"{ASSISTANT_NAME} is still working on the previous request."}, status_code=409)
@@ -435,7 +459,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
     def on_request(token):
         _mark_desktop(request, data, token, stream_key)
         if stream_key.startswith("live:"):
-            token.live_call = stream_key  # a Jarvis Live call: an approval is asked aloud in this call
+            token.live_call = stream_key  # an Iris Live call: an approval is asked aloud in this call
             token.live_owner = live_owner
             token.live_steps = deque(maxlen=4)  # references to this turn's running entries in LIVE["steps"]
             token.next_progress = float("-inf")
@@ -456,7 +480,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
             state.audit("voice_call", "text_turn", {"chars": len(command), "tools": tools, "streamed": True})
             _keep(request, data, command, reply, tools, srv.LIVE["last_brain"], round(time.monotonic() - started, 1))
             send({"type": "done", "heard": command, "reply": reply, "tools": tools, "audio": audio,
-                  "more_audio": more, "brain": srv.LIVE["last_brain"],
+                  "more_audio": more, "brain": srv.LIVE["last_brain"], "task": _task(srv.LIVE["last_brain"]),
                   "seconds": round(time.monotonic() - started, 1)})
         except strict_local.CloudNotAllowed as error:
             send({"type": "error", "error": str(error), "local_only_mode": True})
@@ -485,7 +509,7 @@ async def text_stream_for_caller(request, *, session, stream_key, supersede=Fals
 
 
 async def text_stream_stop(request):
-    """POST /api/v1/chat/stop: stop this client's streaming reply (only that request; Jarvis isn't paused)."""
+    """POST /api/v1/chat/stop: stop this client's streaming reply (only that request; Iris isn't paused)."""
     if not web.authorized(request):
         return web.denied()
     refused = await web.check(request, "request.stop")
@@ -547,7 +571,7 @@ async def voice_save(request):
 
     clips = _enrolment.pop(web.session_token(request), {})
     try:
-        if web.caller(request).channel == "desktop":  # Jarvis Desktop teaches the PC microphone's own voiceprint
+        if web.caller(request).channel == "desktop":  # Iris Desktop teaches the PC microphone's own voiceprint
             voiceprint.enroll_desktop([clips[index] for index in sorted(clips)])
             srv.record_step("done", f"voice lock: this PC's microphone taught ({len(clips)} phrases)")
             return JSONResponse(voiceprint.status())

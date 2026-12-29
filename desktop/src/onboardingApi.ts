@@ -2,7 +2,7 @@
 // /api/v1/setup/update) so a reinstall or a changed WebView profile never shows setup again to someone who finished it.
 // The two old WebView flags (jarvis.onboarding.model-step / live-step) keep working: they are read once, sent to the
 // server as "import_legacy", and still written when the first run ends, so an older build and a lost server file agree.
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 
 /** Set once the first-run "Choose your AI model" step was finished or skipped (the original flag; never renamed). */
 export const MODEL_STEP_DONE = "jarvis.onboarding.model-step";
@@ -35,7 +35,7 @@ export interface SetupStatus {
   facts?: { selected_model?: string; paired_devices?: number };
 }
 
-type Client = Pick<JarvisClient, "request">;
+type Client = Pick<IrisClient, "request">;
 type Change =
   | { op: "step"; id: StepId; state: StepState }
   | { op: "level"; level: SetupLevel }

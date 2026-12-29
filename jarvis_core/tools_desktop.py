@@ -34,7 +34,7 @@ user32.GetWindow.argtypes = (wintypes.HWND, wintypes.UINT)
 user32.GetWindow.restype = wintypes.HWND
 user32.MoveWindow.argtypes = (wintypes.HWND, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, wintypes.BOOL)
 
-# Processes Jarvis must never type into or click inside: shells, consoles,
+# Processes Iris must never type into or click inside: shells, consoles,
 # registry and policy editors, credential and elevation prompts.
 PROTECTED = {"cmd.exe", "powershell.exe", "pwsh.exe", "windowsterminal.exe", "conhost.exe", "openconsole.exe",
              "wt.exe", "regedit.exe", "mmc.exe", "consent.exe", "credentialuibroker.exe", "lockapp.exe",
@@ -129,6 +129,10 @@ def find_window(window):
     if re.fullmatch(r"\d{1,12}", window):
         return _window(window)
     matches = list_windows(window)["windows"]
+    if not matches:   # "Title (id)", the way the message below names a window: the number counts only with its own title
+        named = re.fullmatch(r"(.+?)\s*\((\d{1,12})\)", window.strip())
+        if named:
+            matches = [row for row in list_windows(named.group(1))["windows"] if row["window_id"] == int(named.group(2))]
     if len(matches) != 1:
         names = ", ".join(f"{row['title']} ({row['window_id']})" for row in matches[:6]) or "none"
         raise LookupError(f"Need exactly one matching window; found {len(matches)}: {names}")

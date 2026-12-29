@@ -1,4 +1,4 @@
-"""Manage catalog-approved downloads on Jarvis's dedicated Ollama listener."""
+"""Manage catalog-approved downloads on Iris's dedicated Ollama listener."""
 
 from __future__ import annotations
 

@@ -42,7 +42,7 @@ reason = "The same placeholder names as the phone app's help text above (pc.exam
 rule = "lan-10-77"
 path = "*"
 match = '^10\.77\.0\.[0-9]$'
-reason = "10.77.0.0/24 is the shipped default subnet of Jarvis Connect's built-in WireGuard, hardcoded in jarvis_core/connect_vpn.py:33 (DEFAULT_BIND 10.77.0.2) and :35 (DEFAULT_PEERS 10.77.0.3), echoed in settings.py:87,105,302,307 and treated as a network in jarvis_core/client_stats.py:44; the rest are docs and tests of those defaults. A product default shared by every install, not the owner's address. OWNER MAY VETO: delete this entry to have every 10.77.x mention reported."
+reason = "10.77.0.0/24 is the shipped default subnet of Iris Connect's built-in WireGuard, hardcoded in jarvis_core/connect_vpn.py:33 (DEFAULT_BIND 10.77.0.2) and :35 (DEFAULT_PEERS 10.77.0.3), echoed in settings.py:87,105,302,307 and treated as a network in jarvis_core/client_stats.py:44; the rest are docs and tests of those defaults. A product default shared by every install, not the owner's address. OWNER MAY VETO: delete this entry to have every 10.77.x mention reported."
 
 [[allow]]
 rule = "email"

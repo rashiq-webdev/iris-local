@@ -43,7 +43,7 @@ class ScanTest(unittest.TestCase):
         return sorted({f["rule"] for f in findings})
 
     def test_clean_tree_has_no_findings(self):
-        self.put("README.md", "Jarvis runs locally. Contact: noreply@example.com or user@localhost.\nSee C:\\Users\\Public\\x\n")
+        self.put("README.md", "Iris runs locally. Contact: noreply@example.com or user@localhost.\nSee C:\\Users\\Public\\x\n")
         self.put("app.py", "API_KEY = os.environ['API_KEY']\ntoken = 'changeme-token-value'\nip = '127.0.0.1'\n")
         findings, allowed, notes = self.scan()
         self.assertEqual((findings, allowed, notes), ([], [], []))

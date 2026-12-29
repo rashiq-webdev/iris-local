@@ -123,7 +123,7 @@ def make_manifest(folder, commit=None, note=None, now=None):
     files, problems = verify(folder)
     sha, dirty = (commit, None) if commit else build_commit()
     return {
-        "product": "Jarvis",
+        "product": "IRIS Local",
         "version": full_version()[0] or None,
         "build_commit": sha,
         "build_tree_dirty": dirty,

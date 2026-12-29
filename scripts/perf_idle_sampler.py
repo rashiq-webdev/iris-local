@@ -1,4 +1,4 @@
-"""Where does the Jarvis server spend CPU when idle, and when a desktop or a phone is connected?
+"""Where does the Iris server spend CPU when idle, and when a desktop or a phone is connected?
 
     <venv python> scripts/perf_idle_sampler.py [--seconds 45] [--port 18765] [--out FILE]
 
@@ -8,7 +8,7 @@ written; nothing is attached to the owner's running server). The emergency hotke
 
 Three phases, each sampled the same way:
   idle            nothing connected (the server's loops only)
-  desktop         one desktop client on the real /api/v1/events WebSocket, as Jarvis Desktop holds it open
+  desktop         one desktop client on the real /api/v1/events WebSocket, as Iris Desktop holds it open
   desktop+phone   the same, plus a phone's polling: GET /api/v1/status every 3 s and /api/v1/tasks every 10 s
 
 Sampling: every 50 ms it reads each thread's CPU time (psutil) and, for every thread that used CPU in that tick, records
@@ -30,7 +30,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMP = tempfile.mkdtemp(prefix="jarvis-idle-")
+TEMP = tempfile.mkdtemp(prefix="iris-idle-")
 os.makedirs(os.path.join(TEMP, "OpenJarvisLocal"), exist_ok=True)
 os.environ["LOCALAPPDATA"] = TEMP  # before any jarvis import: state.ROOT is read at import time
 sys.path.insert(0, str(ROOT))
@@ -49,9 +49,9 @@ def start_server(port):
     srv.settings()
     srv.ensure_local_token()
     jarvis_push.public_key()
-    for target, name in ((srv.metrics_loop, "jarvis-metrics"), (srv.codex_loop, "jarvis-codex"),
-                         (srv.claude_retry_loop, "jarvis-claude-retry"), (srv.gpu_loop, "jarvis-gpu"),
-                         (jarvis_push.Watcher().run_forever, "jarvis-push-watch")):
+    for target, name in ((srv.metrics_loop, "iris-metrics"), (srv.codex_loop, "iris-codex"),
+                         (srv.claude_retry_loop, "iris-claude-retry"), (srv.gpu_loop, "iris-gpu"),
+                         (jarvis_push.Watcher().run_forever, "iris-push-watch")):
         threading.Thread(target=target, daemon=True, name=name).start()
     server = uvicorn.Server(uvicorn.Config(srv.build_app(manage_displays=False), host="127.0.0.1", port=port,
                                            log_level="error", log_config=None, proxy_headers=False, server_header=False))

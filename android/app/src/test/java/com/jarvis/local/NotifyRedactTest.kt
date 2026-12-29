@@ -31,7 +31,7 @@ class NotifyRedactTest {
 
     @Test fun whatLeavesThePhone() {
         val own = "com.jarvis.local"
-        assertNull(JarvisNotifications.describe(own, own, "k", "Jarvis", "t", "x", false, false, false))  // no loops
+        assertNull(JarvisNotifications.describe(own, own, "k", "Iris", "t", "x", false, false, false))  // no loops
         assertNull(JarvisNotifications.describe(own, "com.x8bit.bitwarden", "k", "Bitwarden", "t", "x", false, false, false))
         assertNull(JarvisNotifications.describe(own, "com.spotify", "k", "Spotify", "t", "x", true, false, false))  // ongoing
         assertNull(JarvisNotifications.describe(own, "com.whatsapp", "k", "WhatsApp", "t", "x", false, true, false))  // summary

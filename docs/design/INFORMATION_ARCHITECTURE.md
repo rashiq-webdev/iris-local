@@ -16,7 +16,7 @@ Android already ships exactly these five tabs (Home, AI, Devices, Activity, Sett
 |---|---|
 | Overview | Home |
 | Chat | Ask Iris |
-| Jarvis Live / LiveCall (preview) | Ask Iris, voice conversation |
+| Iris Live / LiveCall (preview) | Ask Iris, voice conversation |
 | AI Hub, Brain profiles, Community, Security Lab | Settings > AI and models (also reachable from Home suggestions and Ask Iris model picker) |
 | Memory | Settings > Your assistant > Memory |
 | My devices, Pair, Privacy and network | Devices |

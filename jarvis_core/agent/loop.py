@@ -37,6 +37,11 @@ DELETE_TOOLS = frozenset({"delete_file", "move_to_recycle_bin"})
 DELETE_ASKED = re.compile(r"\b(?:delet\w*|remov\w*|eras\w*|trash|recycle|bin|clean\w*|clear\w*|tidy\w*|purge|wipe|discard|drop|"
                           r"get(?:ting)? rid|throw (?:away|out)|free up|empty|dedup\w*|duplicates?|azhi\w*|neek\w*)\b|அழி|நீக்", re.I)
 UNTRUSTED_READS = frozenset({"read_webpage", "browser_read", "read_file", "screen_text"}) | taint.UNTRUSTED
+NOT_DONE = ("DONE was not accepted: no tool call has succeeded for this step. If it still has to be done, call the tool that "
+            "does it. If an earlier step already did it, call a read-only tool that shows the result, then reply DONE")
+NOT_SHOWN = ("DONE was not accepted: what was read for this step does not show that it is done. Call the tool that does it, or "
+             "one that shows its result")
+REPEATING = "{tool} with the same arguments was just repeated and changed nothing. Use another tool or other arguments"
 STALE_LIMIT = 3          # repeated reads of unchanged content in a row before the attempt counts as failed
 MAX_ROUNDS = 20          # chooser rounds for one step: a hard stop even if the budgets were huge
 RESULT_CHARS = 2000
@@ -79,6 +84,66 @@ _command_failed_normally = coding.ran_and_failed
 _last_command_still_failing = coding.still_failing
 
 
+# Words of a step's title that say nothing about what has to happen, and ways of asking for the thing the next words name.
+_FILLER = frozenset("""a an the my your this that it its in on at to into of for from with by and then please now on pc computer laptop
+    windows app application program website site page browser window using via through new first any some selected chosen relevant
+    result results video there""".split())
+_WAY_THERE = frozenset("search find look select choose pick navigate go visit".split())
+_SAME = {"open": {"open", "launch", "start"}, "launch": {"open", "launch", "start"}, "start": {"open", "launch", "start", "play"},
+         "type": {"type", "write"}, "write": {"type", "write"}, "enter": {"type", "write"}}
+
+
+def _words(text):
+    return [w for w in re.findall(r"[^\W_]+", str(text).casefold())]
+
+
+def _covers(obs, title):
+    """True when this successful action is, word for word, what the step's title asks: every word that carries meaning is in
+    the tool's name or in the arguments it was called with. What the tool answered does not count (a page writes that)."""
+    asked = [w for w in _words(title) if w not in _FILLER]
+    things = [w for w in asked if w not in _WAY_THERE]
+    if not things:
+        return False
+    did = set(_words(obs.get("tool"))) | set(_words(json.dumps(obs.get("args") or {}, ensure_ascii=False)))
+    if obs.get("tool") == "play_on_youtube":
+        # "play a song" is asked, and the model picks one by its name. What plays there has opened YouTube, and nothing else.
+        did |= {"song", "music"} | ({"open"} if "youtube" in things else set())
+    return len(things) > (1 if things[0] in _SAME else 0) and all(_SAME.get(w, {w}) & did or _plural(w) & did for w in things)
+
+
+# A step whose first word is one of these changes something: having looked at the screen is no proof that it happened.
+# "Write" and "create" are left out unless the request says where the text goes: "write a summary" is answered in words.
+_DOES = re.compile(r"^\W*(?:type|play|pause|close|delete|remove|send|move|rename|copy|install|empty|mute|unmute)\b", re.I)
+_WRITES = re.compile(r"^\W*(?:write|enter|put)\b", re.I)
+_INTO = re.compile(r"\b(?:write|enter|put)\b.*\b(?:in|into|on)\s+(?:it|notepad|word|excel|(?:the|a|that|this)\s+(?:\w+\s+)?"
+                   r"(?:app|window|box|field|document|editor|page))\b", re.I)
+_CLOSES = re.compile(r"^\W*close\b", re.I)
+_NOTES = frozenset({"memory_save", "remember_preference"})     # writing it down for Iris is not doing it
+_NOTED = re.compile(r"\b(?:remember|memori[sz]e|memory|note|preference|save)\b", re.I)
+
+
+def _verb(title):
+    return next((w for w in _words(title) if w not in _FILLER), "")
+
+
+def _asked_for(obs, title, own_title, goal):
+    """The planner reworded the step ("Write meeting time" for "write meeting at five in it"), so not every word is in the call.
+    It still counts when the tool does what the title's verb says, shares one of its words, was given text that stands word
+    for word in the request, and the step it ran in did not ask for the same kind of action itself."""
+    verb = _verb(title)
+    kinds = _SAME.get(verb, {verb})
+    if not verb or not kinds & set(_words(obs.get("tool"))) or _SAME.get(_verb(own_title), {_verb(own_title)}) & kinds:
+        return False
+    request, named = " ".join(_words(goal)), {w for w in _words(title) if w not in _FILLER and w != verb}
+    # Every text, not the longest one: a window called "Untitled - Notepad" is longer than what was typed into it.
+    texts = [_words(v) for v in (obs.get("args") or {}).values() if isinstance(v, str)]
+    return any(len(t) > 1 and " ".join(t) in request and set(t) & named for t in texts)
+
+
+def _plural(word):
+    return {word, word + "s", word[:-1] if word.endswith("s") and len(word) > 3 else word}
+
+
 def _same_failure_again(observations, step_id):
     """True when the step's last two calls are the same command and both failed normally: nothing was changed in between."""
     mine = [o for o in observations if o.get("step") == step_id][-2:]
@@ -106,6 +171,7 @@ class _Run:
         self.stale = 0   # reads of unchanged content in a row (guard verdict "stale")
         self.observations, self.seq, self.replans, self.claimed_done, self.stop = [], 0, 0, False, ""
         self.stuck = ""
+        self.refused = set()     # steps whose "done" was turned down: from then on a read alone does not prove them (_shown)
         self._tokens_seen = 0
         saved = ctx.checkpoint.get("agent")
         if saved:
@@ -118,6 +184,7 @@ class _Run:
             _guard_load(saved.get("guard", {}), self.guard)
             self.seq, self.replans = int(saved.get("seq", 0)), int(saved.get("replans", 0))
             self.claimed_done = bool(saved.get("claimed_done"))
+            self.refused = set(saved.get("refused", []))
             self.emit("resumed", progress=self.plan.progress())
         else:
             plan_data = ctx.step("plan", lambda: self._make_plan().to_dict())
@@ -158,7 +225,7 @@ class _Run:
                              "meter": {"actions": self.meter.actions, "tokens": self.meter.tokens,
                                        "retries": self.meter.retries, "elapsed": self.meter.elapsed()},
                              "guard": _guard_dump(self.guard), "seq": self.seq, "replans": self.replans,
-                             "claimed_done": self.claimed_done})
+                             "claimed_done": self.claimed_done, "refused": sorted(self.refused)})
 
     def progress(self):
         self.emit("progress", progress=self.plan.progress(), budget=self.meter.snapshot())
@@ -198,6 +265,7 @@ class _Run:
 
     def do_step(self, step):
         self.plan.mark(step.id, "running")
+        self.save()  # now, not when it ends: the chat shows which step is being done (2026-12-29)
         self.emit("step_started", step=step.id, title=step.title, attempt=step.attempts)
         confirm = bool(self.d.get("confirm_done")) and not step.criteria
         for _ in range(MAX_ROUNDS):
@@ -206,7 +274,9 @@ class _Run:
             except _Stop:
                 step.status, step.note = "pending", f"not finished: {self.stop}"
                 raise
-            proposals = self.d["chooser"](step, self.plan, list(self.observations)) or []
+            proposals = self.d["chooser"](step, self.plan, list(self.observations))
+            if proposals is None:      # not `or []`: an empty Proposals still says why the reply was refused
+                proposals = []
             self.sync_tokens()
             error = getattr(proposals, "error", "")
             calls, usable = [p for p in proposals if isinstance(p, dict)], []
@@ -227,6 +297,10 @@ class _Run:
                         self.observations.append(_observation(step.id, "respond", {}, {"ok": True,
                                                                                          "result": str(call["answer"])}))
             outcome, detail = self.execute(step, usable)
+            if outcome == "ok" and said_done and not usable and not step.criteria:
+                self._count_earlier(step)
+            if usable and outcome == "ok":
+                step.hint = ""       # it did something else: what was said about the reply before is out of date
             if outcome in ("blocked", "replaced"):
                 return None
             if outcome == "ok" and error:
@@ -258,13 +332,19 @@ class _Run:
                 verdict = verifier.verify(planner.Plan(self.plan.goal, [planner.Step(**vars(step))]), self.observations,
                                           judge=self.d.get("judge"))
                 self.sync_tokens()
-                if verdict.complete:
-                    if confirm and usable and not said_done:
-                        continue   # confirm_done: a step with no explicit criteria ends only when the chooser says so
+                if verdict.complete and confirm and usable and not said_done:
+                    continue   # confirm_done: a step with no explicit criteria ends only when the chooser says so
+                if verdict.complete and (step.id in self.refused or confirm and self._must_act(step)) and not self._shown(step):
+                    outcome, detail, step.hint = "failed", "what was read does not show that the step is done", NOT_SHOWN
+                elif verdict.complete:
                     self.plan.mark(step.id, "done", "verified: " + "; ".join(verdict.evidence.get(step.id, []))[:200])
                     self.emit("step_done", step=step.id, title=step.title, evidence=verdict.evidence.get(step.id, []))
                     return None
-                outcome, detail = "failed", "the result does not meet the step's completion criteria"
+                else:
+                    outcome, detail = "failed", "the result does not meet the step's completion criteria"
+            if outcome == "failed" and not usable and not error and not step.criteria and not earlier:
+                self.refused.add(step.id)
+                step.hint = NOT_DONE     # without this the next round asks the same and hears the same
             if outcome == "fatal":
                 return self.fail(step, detail)
             if not self.meter.retry():            # recoverable failure, but no retries left
@@ -319,7 +399,7 @@ class _Run:
                 self.observations.append(_observation(step.id, tool, args, {"ok": False, "error": info}))
                 return "failed", f"{tool}: {info}"
             if verdict == "loop":
-                return self.replace(step, str(info))
+                return self.replace(step, str(info), REPEATING.format(tool=tool))
             if call.get("approve"):
                 self.emit("approval_needed", step=step.id, tool=tool, summary=f"{tool} {state.mask(args)}"[:200])
                 if not self.ctx.approve(f"{tool} {state.mask(args)}"[:300]):
@@ -344,6 +424,7 @@ class _Run:
             raw = self.ctx.step(name, run_call, repeatable=not side)
             obs = _observation(step.id, tool, args, raw)
             obs["ran"] = obs["ok"] or _command_failed_normally(obs)
+            obs["acted"] = side and obs["ok"]
             self.guard.after(tool, args, obs["ok"], obs["result"], side)
             if obs["ok"] and tool in EDIT_TOOLS:
                 self.guard.forget_failures(COMMAND_TOOLS)   # a file changed: running the same tests again is a new attempt
@@ -414,13 +495,43 @@ class _Run:
         self.emit("step_done", step=step.id, title=step.title, status="failed", reason=str(why)[:200])
         return None
 
-    def replace(self, step, why):
+    def _count_earlier(self, step):
+        """"Play a song" may already have happened while the step before ("open YouTube") was being done. When the model says this
+        step is done, an action that worked in an earlier step counts for it, if that action is what the title asks
+        (_covers). One action never proves two steps that ask for the same thing."""
+        if any(o.get("step") == step.id and o.get("ok") and not o.get("denied") for o in self.observations):
+            return
+        same = [s.id for s in self.plan.steps if s.id != step.id and set(_words(s.title)) == set(_words(step.title))]
+        titles = {s.id: s.title for s in self.plan.steps}
+        for obs in reversed(self.observations):
+            if (obs.get("acted") and obs.get("ok") and not obs.get("denied") and obs.get("step") not in same
+                    and (_covers(obs, step.title)
+                         or _asked_for(obs, step.title, titles.get(obs.get("step"), step.title), self.plan.goal))):
+                self.observations.append({**obs, "step": step.id, "duplicate": True, "earlier_step": obs.get("step")})
+                return
+
+    def _must_act(self, step):
+        return bool(_DOES.match(step.title) or _WRITES.match(step.title) and _INTO.search(f"{self.plan.goal} {step.title}"))
+
+    def _shown(self, step):
+        """After a refused "done", a successful read is too little (any read would do): an action of this step succeeded, or the
+        judge says that what was read shows it. No judge, or one that cannot decide, is a no."""
+        mine = [o for o in self.observations if o.get("step") == step.id and o.get("ok") and not o.get("denied")]
+        if any(o.get("acted") and (o.get("tool") not in _NOTES or _NOTED.search(step.title))
+               and not (o.get("tool") == "youtube_control" and _CLOSES.match(step.title)) for o in mine):   # paused is not closed
+            return True
+        question = f"This shows that the following is already done: {step.title}"
+        met, _ = verifier.check({"kind": "judge", "question": question}, mine, step.id, judge=self.d.get("judge"))
+        self.sync_tokens()
+        return met
+
+    def replace(self, step, why, hint=""):
         """A cycle: swap the step for a fresh one (same dependencies, dependants rewired) or stop when out of retries."""
         if not self.meter.retry():
             self.fail(step, f"{why}; no retries left to replan")
             return "replaced", why
         new = planner.Step(id=f"{step.id}r{self.plan.revision + 1}", title=step.title, depends_on=list(step.depends_on),
-                           tools=list(step.tools), criteria=list(step.criteria), priority=step.priority)
+                           tools=list(step.tools), criteria=list(step.criteria), priority=step.priority, hint=hint)
         old_deps = {s.id: list(s.depends_on) for s in self.plan.steps}
         try:
             for other in self.plan.steps:
@@ -564,8 +675,7 @@ def maybe_start(prompt, *, channel="", settings=None, engine=None, mode=None):
         return None
     task_id = submit(engine, prompt, settings=settings, channel=channel, mode=mode)
     engine.run_due()
-    return {"task_id": task_id, "message": "This is a multi-step job, so I started it as a task and will report here "
-                                           "when it is done or when I need you."}
+    return {"task_id": task_id, "message": "This takes a few steps, so I started it as a task. You can follow it here."}
 
 
 # ---------------------------------------------------------------- pause / resume of a queued or running task

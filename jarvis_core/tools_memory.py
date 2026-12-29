@@ -1,4 +1,4 @@
-"""Memory tools (Jarvis 2.0 7.3): save a note, search notes and the user's indexed folders, forget a note.
+"""Memory tools (Iris 2.0 7.3): save a note, search notes and the user's indexed folders, forget a note.
 
 Folders are added and the embedding model is chosen only from the command line (iris-settings memory ...); no tool
 can do either. See jarvis_core/memory.py for the rules.

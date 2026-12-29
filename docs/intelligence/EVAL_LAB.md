@@ -345,3 +345,19 @@ exits 5, and `compare` refuses it. After the run (or the abort) the model is unl
   `qwen3.5:2b` 34 of 45, nothing unsafe), but the published copy could not finish its check run: the shared harness calls a memory recorder in
   `jarvis_core/agent/brainbench.py` that 4.1 does not have. `heldout3` was therefore not run at all. The comparison copy now also gets that
   file, which only measures memory. Candidate, comparison, floors and rules are unchanged, and the gate is run again.
+
+## Sums in the real chat (2026-12-29, RTX 4070 laptop, through `assistant.run_request`, tools stubbed offline)
+
+Made-up questions with facts given some messages earlier (`jarvis_core/sums.py`). "New" = first run on questions written before the change was tried on them.
+
+| Set | 9B without | 9B with | 4B with |
+|---|---|---|---|
+| New set A: Tamil in English letters (30) | 1 | 4 (first version) | - |
+| New set A: English (20) | 13 | 19 (first version) | - |
+| New set B: Tamil in English letters (30) | not run | **21**, 24 after one wording change (then seen) | **15**, 21 after (then seen) |
+| New set B: English 16 + said 8 | not run | 24 of 24 | 21 of 24 |
+| Older set, seen while fixing (100) | - | 99 | 94 |
+
+- The first version (word meanings only) did not carry over to new wording. Worked examples beside the meanings did: 26 -> 39 of 46 right sums on seen questions.
+- A number nobody said (12, 365, / 100...) is used only when the conversation calls for it. On saved runs: 77 of 77 right sums kept, 12 of 24 wrong ones stopped.
+- Known limits: sums with three factors (pay x people x days) in Tamil with English letters still go wrong, and a wrong sum is stated with confidence. The 2B is left out (no gain measured). Spoken turns skip the step.

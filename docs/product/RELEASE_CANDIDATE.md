@@ -13,7 +13,7 @@ Use the Android SDK build-tools copy of `aapt.exe`. Keep the three original buil
 
 ## Automated checks
 
-Run from the repository root with the Jarvis Python environment, Desktop dependencies available, and `JAVA_HOME` and `ANDROID_HOME` set.
+Run from the repository root with the Iris Python environment, Desktop dependencies available, and `JAVA_HOME` and `ANDROID_HOME` set.
 
 ```powershell
 python scripts/acceptance_check.py --report <report.md> <installer.exe> <app-release.apk> <app-release.aab> <release-folder> <unpacked-desktop-payload>
@@ -31,15 +31,15 @@ Use `--list <private-list>` to override the privacy scanner's default list. The 
 | Onboarding | Complete first-run setup with a fresh profile. Confirm the phone asks for the user's PC address, permission prompts explain their purpose, and setup can finish without entering cloud keys. | |
 | Pairing | Pair the phone with the PC, run an allowed action, then revoke the device and verify that access is denied. | |
 | Voice | Speak a short request on the PC and phone. Verify transcription, reply and playback. Deny microphone permission once and verify that the app explains how to recover. | |
-| Wake word | Try “Hey Jarvis” in quiet and in ordinary conversation on the PC and the signed phone build. Record missed and false wakes. Check requests spoken after a pause and in the same breath. | |
+| Wake word | Try “Hey Iris” in quiet and in ordinary conversation on the PC and the signed phone build. Record missed and false wakes. Check requests spoken after a pause and in the same breath. | |
 | Update check | Check from the installed candidate using the configured beta feed. Record the current-version outcome and test discovery of a newer beta when available. | |
 | Version, checksums and privacy | Confirm all versions match `VERSION`. Compare every candidate file against `SHA256SUMS.txt`. Run `scripts/check_release_privacy.py` on the candidate, generated metadata and unpacked Desktop payload. Require zero findings. | |
-| Licences | Confirm `LICENSE`, `NOTICE` and applicable third-party notices are present. Review what actually ships against [Open-source readiness](OPEN_SOURCE_READINESS.md), including model and binary redistribution terms. | 2026-11-30: LICENSE, NOTICE, THIRD_PARTY_NOTICES.md present and regenerated (`--check` up to date); Jarvis Live components reviewed in Open-source readiness. Open: livekit-local-inference's proprietary model licence (owner decision before bundling the voice environment), FFmpeg x264/x265, icons, no lawyer review |
+| Licences | Confirm `LICENSE`, `NOTICE` and applicable third-party notices are present. Review what actually ships against [Open-source readiness](OPEN_SOURCE_READINESS.md), including model and binary redistribution terms. | 2026-11-30: LICENSE, NOTICE, THIRD_PARTY_NOTICES.md present and regenerated (`--check` up to date); Iris Live components reviewed in Open-source readiness. Open: livekit-local-inference's proprietary model licence (owner decision before bundling the voice environment), FFmpeg x264/x265, icons, no lawyer review |
 | Untested coverage | Record any unrun OS or device combinations, previous-version upgrades, Google Play delivery from the AAB and untested update-feed paths. Mark any gaps that block approval. | |
 
 ## Signed Android acceptance build (2026-11-30, commit 86b9786, not published)
 
-`scripts/build-release.ps1 -SkipDesktop`: release APK and AAB built without a PC address, signed with the Jarvis
+`scripts/build-release.ps1 -SkipDesktop`: release APK and AAB built without a PC address, signed with the Iris
 release key, signature verified with apksigner (Signer #1: CN=Jarvis, O=Jarvis open-source project), privacy scan
 0 findings (11 private values). Local build only - checksums of these files (a release would be rebuilt from its tag):
 

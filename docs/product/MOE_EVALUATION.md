@@ -9,7 +9,7 @@ of all experts and verify GPU residency during the eval. Downloads are the owner
 
 ## Run the eval
 
-From the repo root in PowerShell, use installed tags from the dedicated Jarvis
+From the repo root in PowerShell, use installed tags from the dedicated Iris
 Ollama instance. Run one model at a time while the GPU is free. The first run
 warms the model. Use the second run's report and verify the model stayed loaded.
 The evaluator prints a report directory after each run.

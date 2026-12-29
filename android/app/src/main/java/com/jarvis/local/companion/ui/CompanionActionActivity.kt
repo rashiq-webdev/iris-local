@@ -34,7 +34,7 @@ class CompanionActionActivity : Activity() {
         val app = applicationContext
         // The window is in front now: that is what lets the action read the clipboard or open a picker. The work runs
         // right here for the part that needs focus, then off the main thread for the network.
-        thread(name = "jarvis-quick-action") {
+        thread(name = "iris-quick-action") {
             val result = try { spec.run(app) } catch (e: Exception) { QuickResult("Couldn't do that: ${e.message ?: "unknown error"}") }.bounded()
             runOnUiThread {
                 Toast.makeText(app, result.message, Toast.LENGTH_SHORT).show()

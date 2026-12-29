@@ -5,10 +5,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import com.jarvis.local.Branding
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import com.jarvis.local.LanClient
 import com.jarvis.local.MainActivity
 import com.jarvis.local.PcClient
+import com.jarvis.local.PcProblem
 import org.json.JSONObject
 import kotlin.concurrent.thread
 
@@ -26,7 +27,7 @@ class AccessLaunchActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         LanClient.load(this)
         val target = if (intent?.action == ACTION) AccessTarget.fromId(intent.getStringExtra(EXTRA_TARGET)) else null
         when {
@@ -59,9 +60,9 @@ class AccessLaunchActivity : Activity() {
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
     }
 
-    /** Pause Jarvis = the PC's emergency stop (POST /control {"action":"pause"}), sent with this phone's device key. */
+    /** Pause Iris = the PC's emergency stop (POST /control {"action":"pause"}), sent with this phone's device key. */
     private fun pause() {
-        val key = Jarvis.deviceKey(this)
+        val key = Iris.deviceKey(this)
         if (key == null) {
             Toast.makeText(this, "This phone isn't paired with your PC yet.", Toast.LENGTH_LONG).show(); finish(); return
         }
@@ -69,7 +70,7 @@ class AccessLaunchActivity : Activity() {
             val message = try {
                 val body = JSONObject().put("action", "pause").toString().toByteArray()
                 val reply = PcClient.Http.DEFAULT.call("/control", "POST", body, key, 8_000)
-                if (reply.status == 200) "${Branding.ASSISTANT} paused on your PC. Resume it in ${Branding.ASSISTANT}." else "Your PC didn't pause ${Branding.ASSISTANT} (${reply.status})."
+                if (reply.status == 200) "${Branding.ASSISTANT} paused on your PC. Resume it in ${Branding.ASSISTANT}." else "${Branding.ASSISTANT} was not paused. " + PcProblem.of(reply.status)
             } catch (_: Exception) { "Couldn't reach your PC to pause ${Branding.ASSISTANT}." }
             runOnUiThread { Toast.makeText(this, message, Toast.LENGTH_LONG).show(); finish() }
         }

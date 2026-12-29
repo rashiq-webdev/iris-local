@@ -87,20 +87,20 @@ async def _stream(ws, session, who):
             plain = "".join(c for c in text if c.isprintable()).encode("utf-8")[:100].decode("utf-8", "ignore")
             return 1011, plain or "PC sound worker could not start."
         configured = True
-        await asyncio.wait_for(ws.send_json(hello), 2)
+        await asyncio.wait_for(ws.send_json(hello), audio_stream.PATIENCE_SECONDS)
         await asyncio.wait_for(ready.wait(), 8)
         while True:
             while len(inflight) >= audio_stream.WINDOW:
                 credit.clear()
-                await asyncio.wait_for(credit.wait(), 5)
-            packet = await asyncio.wait_for(asyncio.to_thread(session.next), 2)
+                await asyncio.wait_for(credit.wait(), audio_stream.ACK_SECONDS)
+            packet = await asyncio.wait_for(asyncio.to_thread(session.next), audio_stream.PATIENCE_SECONDS)
             if not packet:
                 continue
             if len(packet) <= audio_stream.SEQ.size:
                 return 1011, "Invalid worker packet."
             seq, = audio_stream.SEQ.unpack_from(packet)
             inflight.add(seq)
-            await asyncio.wait_for(ws.send_bytes(packet), 0.2)
+            await asyncio.wait_for(ws.send_bytes(packet), audio_stream.PATIENCE_SECONDS)
 
     async def guard():
         while True:  # no time limit (owner decision 2026-12-20)

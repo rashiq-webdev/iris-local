@@ -1,4 +1,4 @@
-"""Per-stage timing of recent Jarvis Live turns, read from the agent's own timing log (no call is placed, nothing is sent).
+"""Per-stage timing of recent Iris Live turns, read from the agent's own timing log (no call is placed, nothing is sent).
 
     python scripts/live_stage_report.py [--log PATH] [--last N] [--json]
 

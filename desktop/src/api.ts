@@ -1,8 +1,9 @@
-// The Jarvis Desktop client for /api/v1 (Jarvis 2.0 milestone 6.1).
+// The Iris Desktop client for /api/v1 (Iris 2.0 milestone 6.1).
 // Sign-in: the Rust side reads the local token (only this Windows account can read it); we trade it for a desktop
 // session and keep that in memory only. Every action goes through the same server rules as the HUD and the phone.
 import type { VoiceStatus } from "./views/VoiceLock";
 import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CallsOverview, ChatSession, ChatSessionSummary, ChatStreamEvent, ClipboardState, ConnectDevice, ConnectDevices, DeepBrainStatus, DevProcess, Device, FileShare, FileShares, InstallStatus, KeysStatus, LanStatus, PinAccess, MemoryHit, MemoryOverview, MirrorStream, ModelInfo, PhoneAccessJob, PhoneAddresses, PairingStart, PhoneNotifications, RemoteAccess, RemindersOverview, SecurityReport, Status, Task, TaskEvent, TurnResult, VoiceAnswer } from "./types";
+import type { OtherPc, OtherPcInfo, OtherPcItem, OtherPcLook, OtherPcShare } from "./types";
 import type { PrivacyStatus as BasePrivacyStatus, UpdateCheck } from "./types";
 import { BRAND } from "./branding";
 
@@ -35,12 +36,15 @@ async function tauriToken(): Promise<string> {
   return invoke<string>("local_token");
 }
 
+/** One message of a PC's live screen: `tiles` are [x, y, width, height, bytes] in a picture of w x h (0 x 0: one whole picture). */
+export interface PcPicture { w: number; h: number; full: boolean; tiles: number[][] }
+
 export interface PhoneWatch {
   send: (command: Record<string, unknown>) => void;
   close: () => void;
 }
 
-export class JarvisClient {
+export class IrisClient {
   private session = "";
 
   constructor(
@@ -207,7 +211,7 @@ export class JarvisClient {
     return this.request(`/api/v1/chat/sessions/${encodeURIComponent(id)}`, { cache: "no-store" });
   }
 
-  /** Make Jarvis remember a kept chat's last exchanges so the next message carries on from it. */
+  /** Make Iris remember a kept chat's last exchanges so the next message carries on from it. */
   resumeChat(id: string): Promise<{ ok: boolean; remembered: number }> {
     return this.request(`/api/v1/chat/sessions/${encodeURIComponent(id)}/resume`, { method: "POST", body: "{}" });
   }
@@ -633,6 +637,91 @@ export class JarvisClient {
       chain = chain.then(() => handlers.onFrame(head, payload)).catch(() => undefined);
     };
     ws.onclose = (event) => handlers.onClose(event.reason);
+    return {
+      send: (command) => { if (ws.readyState === 1) ws.send(JSON.stringify(command)); },
+      close: () => { ws.onclose = null; ws.close(); },
+    };
+  }
+
+  /** Other PCs this one is paired with (Iris Connect, PC to PC). The local server does the talking (jarvis_core/pc_link.py). */
+  otherPcs() {
+    return this.request<{ pcs: OtherPc[]; max: number }>("/api/v1/connect/pcs");
+  }
+
+  findPcs() {
+    return this.request<{ found: { address: string; saved: boolean }[] }>("/api/v1/connect/pcs/find");
+  }
+
+  lookAtPc(address: string) {
+    return this.request<OtherPcLook>("/api/v1/connect/pcs/look", { method: "POST", body: JSON.stringify({ address }) });
+  }
+
+  pairWithPc(body: { address: string; code: string; name: string; fingerprint: string }) {
+    return this.request<{ ok: boolean; pc: OtherPc }>("/api/v1/connect/pcs/pair", { method: "POST", body: JSON.stringify(body) });
+  }
+
+  otherPcInfo(id: string) {
+    return this.request<OtherPcInfo>(`/api/v1/connect/pcs/${encodeURIComponent(id)}`);
+  }
+
+  renameOtherPc(id: string, name: string) {
+    return this.request<{ ok: boolean }>(`/api/v1/connect/pcs/${encodeURIComponent(id)}/change`, {
+      method: "POST", body: JSON.stringify({ action: "rename", name }) });
+  }
+
+  removeOtherPc(id: string) {
+    return this.request<{ ok: boolean; told: boolean }>(`/api/v1/connect/pcs/${encodeURIComponent(id)}/change`, {
+      method: "POST", body: JSON.stringify({ action: "remove" }) });
+  }
+
+  otherPcFiles(id: string, share = "", path = "") {
+    const where = share ? `?${new URLSearchParams({ share, path })}` : "";
+    return this.request<{ shares?: OtherPcShare[]; items?: OtherPcItem[]; truncated?: boolean }>(
+      `/api/v1/connect/pcs/${encodeURIComponent(id)}/files${where}`);
+  }
+
+  copyFromOtherPc(id: string, share: string, path: string) {
+    return this.request<{ ok: boolean; name: string; size: number }>(`/api/v1/connect/pcs/${encodeURIComponent(id)}/download`, {
+      method: "POST", body: JSON.stringify({ share, path }) });
+  }
+
+  sendToOtherPc(id: string, share: string, dir: string, file: File) {
+    return this.request<{ ok: boolean; name: string }>(
+      `/api/v1/connect/pcs/${encodeURIComponent(id)}/upload?${new URLSearchParams({ share, dir, name: file.name })}`,
+      { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: file });
+  }
+
+  otherPcClipboard(id: string, action: "take" | "send") {
+    return this.request<{ ok: boolean; length: number }>(`/api/v1/connect/pcs/${encodeURIComponent(id)}/clipboard`, {
+      method: "POST", body: JSON.stringify({ action }) });
+  }
+
+  /** The other PC's live screen: changed pieces (JPEG) come in and must be acknowledged once drawn; input goes out. */
+  watchOtherPc(id: string, handlers: {
+    onPicture: (head: PcPicture, payload: Uint8Array) => Promise<void>;
+    onRefused: (why: string) => void;
+    onClose: (reason: string) => void;
+  }): PhoneWatch {
+    const ws = this.socket(`${this.base.replace(/^http/, "ws")}/api/v1/connect/pcs/${encodeURIComponent(id)}/screen`);
+    ws.binaryType = "arraybuffer";
+    let chain = Promise.resolve();
+    let last = "";
+    ws.onopen = () => ws.send(JSON.stringify({ session: this.session }));
+    ws.onmessage = (event) => {
+      if (typeof event.data === "string") {
+        const message = JSON.parse(event.data);
+        if (message.type === "refused") handlers.onRefused(String(message.why));
+        if (message.type === "closed") last = String(message.why);
+        return;
+      }
+      const data = event.data as ArrayBuffer;
+      const size = new DataView(data).getUint32(0);
+      const head = JSON.parse(new TextDecoder().decode(new Uint8Array(data, 4, size))) as PcPicture;
+      chain = chain.then(() => handlers.onPicture(head, new Uint8Array(data, 4 + size)))
+        .catch(() => { if (ws.readyState === 1) ws.send("full"); })  // a piece that couldn't be drawn: ask for the whole picture
+        .then(() => { if (ws.readyState === 1) ws.send("ack"); });
+    };
+    ws.onclose = (event) => handlers.onClose(last || event.reason);
     return {
       send: (command) => { if (ws.readyState === 1) ws.send(JSON.stringify(command)); },
       close: () => { ws.onclose = null; ws.close(); },

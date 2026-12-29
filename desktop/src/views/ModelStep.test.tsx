@@ -2,7 +2,7 @@
 import { BRAND } from "../branding";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { Download, HubView } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
 import Onboarding from "./Onboarding";
@@ -27,7 +27,7 @@ function setup(options: { initial?: HubView; unreachable?: boolean; polls?: Down
   });
   const onDone = vi.fn();
   render(<Onboarding checks={[]} onRetry={vi.fn()}
-    chooseModel={{ client: { request } as unknown as JarvisClient, onDone }} />);
+    chooseModel={{ client: { request } as unknown as IrisClient, onDone }} />);
   return { request, onDone };
 }
 

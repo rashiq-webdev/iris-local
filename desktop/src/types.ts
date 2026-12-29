@@ -148,6 +148,7 @@ export interface TurnResult {
   error?: string;
   loudness?: number;
   speech_seconds?: number;
+  task?: string; // the multi-step task this request was started as (its card shows the steps live)
 }
 
 export type ChatStreamEvent =
@@ -174,6 +175,7 @@ export interface ChatSessionMessage {
   tools?: string[];
   brain?: string;
   seconds?: number;
+  task?: string;
 }
 
 export interface ChatSession extends ChatSessionSummary {
@@ -537,3 +539,30 @@ export interface ConnectDevices {
   max: number;
   types: string[];
 }
+
+/** Another PC with Iris that this PC is paired with (Iris Connect, PC to PC). */
+export interface OtherPc {
+  id: string;
+  name: string;
+  added: string;
+  addresses: string[];
+}
+
+export interface OtherPcInfo extends OtherPc {
+  online: true;
+  way: "home" | "tailscale";
+  ms: number;
+  /** What the other PC's owner allows this PC to do there. */
+  grants: string[];
+}
+
+export interface OtherPcLook {
+  address: string;
+  /** True at a home address: the owner compares check_code with the other PC's screen. */
+  compare: boolean;
+  fingerprint: string;
+  check_code: string;
+}
+
+export interface OtherPcShare { id: string; name: string; write: boolean; available?: boolean }
+export interface OtherPcItem { name: string; dir: boolean; size: number; hidden?: boolean; cloud?: boolean }

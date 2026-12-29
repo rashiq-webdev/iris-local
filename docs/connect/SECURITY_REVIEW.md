@@ -1,4 +1,4 @@
-# Jarvis Connect: security review
+# Iris Connect: security review
 
 Status: Phase 0 review of the existing system plus the threat model for Connect, as of 2026-11-27. This is updated at every milestone. It builds on `docs/v2/SECURITY_AUDIT.md`, where findings H1–H6, M1–M20 and L1–L12 were fixed or tracked in v2.
 
@@ -55,8 +55,8 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 
 - **What changed:** every paired device has its own grants, from 14 capabilities. `permissions.authorize` checks the calling device's grant for each direct action (`Rule.capability`). Read routes go through `web.needs(capability, handler)` in the route table. A test lists every GET and WebSocket route and fails if one is neither gated nor on a short, commented list of deliberately open routes.
 - **Phone web-view sessions:** a cookie session opened with a device key (`/app/login`) is now treated as that phone, so the app's own web pages get the same grant checks as its background service. Before C1, they were treated as a generic web page.
-- **Never gated:** emergency stop, pause and revoking a device. Gating them would let a narrow grant block someone from cutting a device off. While Jarvis is paused, grants can only be taken away.
-- **Owner-only changes:** only Jarvis Desktop on this PC can change a device's name, type, trust or grants (`connect.device`, this PC only). A phone can't grant itself anything; tested.
+- **Never gated:** emergency stop, pause and revoking a device. Gating them would let a narrow grant block someone from cutting a device off. While Iris is paused, grants can only be taken away.
+- **Owner-only changes:** only Iris Desktop on this PC can change a device's name, type, trust or grants (`connect.device`, this PC only). A phone can't grant itself anything; tested.
 - **Compatibility:** devices paired before C1 (no `grants` in their entry) get `LEGACY_GRANTS`, exactly what the phone app could already do. Since 2026-12-24 a new pairing starts with `assistant` only (`DEFAULT_GRANTS`). New Connect capabilities (files, clipboard, notifications, calls, audio, camera, microphone, privacy) start off.
 - **Not yet built:** the switches for unbuilt features grant permission only. Those features don't exist yet, so turning a switch on enables nothing.
 - **Status reports:** `/app/status` accepts only validated fields (battery 0-100, charging as a boolean, model, OS, app version and network, each capped at 60 characters). It needs no grant because it only describes the device. Nothing personal is sent: no location, contacts or app list.
@@ -64,7 +64,7 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 
 ## C2 review (2026-11-27): pairing, device keys, local-network listener
 
-- **Pairing:** a code or QR secret from Jarvis Desktop only (this PC, not while paused), one at a time, 5 minutes, single use. 5 wrong tries burn it; 20 failures in 10 minutes stop all redeeming. The 6-digit code can't be brute-forced: at most 5 guesses in a million per code. Only hashes are kept, in memory. The device limit applies.
+- **Pairing:** a code or QR secret from Iris Desktop only (this PC, not while paused), one at a time, 5 minutes, single use. 5 wrong tries burn it; 20 failures in 10 minutes stop all redeeming. The 6-digit code can't be brute-forced: at most 5 guesses in a million per code. Only hashes are kept, in memory. The device limit applies.
 - **Device keys:** P-256 key pairs from the Android Keystore; the PC pins the public key at pairing. A device paired the old way can offer a key, but it is pinned only when the owner accepts it at the PC, after comparing the fingerprint the phone shows. A pinned key is never swapped; the device must be removed and paired again.
 - **Signed requests:** ECDSA-SHA256 over method, path and query, time and nonce, with a 120-second window. Nonces work once, and the nonce cache is bounded. Each request is verified once, with the result cached on the request. Signatures are required on the local network and not over Tailscale, where Tailscale already authenticates the connection. That keeps the Anthropic SDK relay, which sends a fixed header, working. The body isn't signed; TLS protects it in transit. **Superseded (2026-12-24): see Request signatures below.**
 - **Local-network listener:** off by default, and only the owner at the PC can turn it on (while paused, only off). It answers only on interfaces Windows marks Private. On a Public network (a café or hotel), strangers also have private addresses, so the listener refuses everything there. It accepts only private client addresses. It never accepts the desktop bearer, cookies, forwarded or Tailscale headers, or the sign-in pages. Everything else needs a paired device with a pinned key and a fresh signature; legacy devices without a key stay on Tailscale. A test walks every route without a device key and fails if anything but pairing and health answers; it is mutation-checked.
@@ -95,19 +95,19 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 
 - **Real privacy, not an overlay:** the physical displays are detached (`SetDisplayConfig` with only the signed virtual monitor's path), so they get no picture. Verified by the owner's eyes. The change is never saved to Windows' display database, so a reboot or a restore brings the owner's layout back.
 - **Never claimed when it isn't true:** "unsupported" without the virtual monitor. Every apply is checked with `QueryDisplayConfig`; if a physical screen is still active, it is undone and an error returned.
-- **Ending it locks Windows:** turning it off, the viewer leaving (30 s), the Jarvis server dying, a restart while private (journal), or a physical screen coming back by any other way. Win+P, a plugged-in monitor or Windows reverting after sleep all lead to an immediate lock. So whoever is at the PC never sees the owner's session; they see the sign-in screen.
-- **Local emergency control kept:** Win+P and the owner's own Windows sign-in work at all times. Jarvis never blocks local input, never stores or uses the Windows password for this, and never bypasses the lock screen.
+- **Ending it locks Windows:** turning it off, the viewer leaving (30 s), the Iris server dying, a restart while private (journal), or a physical screen coming back by any other way. Win+P, a plugged-in monitor or Windows reverting after sleep all lead to an immediate lock. So whoever is at the PC never sees the owner's session; they see the sign-in screen.
+- **Local emergency control kept:** Win+P and the owner's own Windows sign-in work at all times. Iris never blocks local input, never stores or uses the Windows password for this, and never bypasses the lock screen.
 - **Permission:** the device's `privacy` grant (off by default), turning on confirmed on the screen, and while paused only off. Every change is audited with its reason.
 - **Driver:** the Virtual Display Driver, display part only (the bundled kernel audio driver was not installed). Installed at the owner's explicit request and approved by them through UAC. Authenticode-signed by SignPath Foundation; not Microsoft attestation-signed, so a distributed product needs that (C17).
 - **Residual risks:**
   - Someone at the PC can end Privacy Mode with Win+P. That is intended (emergency control), and it locks the PC.
-  - The PC's keyboard and mouse still work while its screen is dark. Someone at the PC could type or click blind into the owner's session; Jarvis does not block local input (that would take away local emergency control).
+  - The PC's keyboard and mouse still work while its screen is dark. Someone at the PC could type or click blind into the owner's session; Iris does not block local input (that would take away local emergency control).
   - The live view has no time limit. When it ends (viewer left, pause, lock), Privacy Mode ends 30 seconds later and locks the PC, unless the owner starts watching again.
   - The virtual monitor now duplicates the laptop panel all the time. Measured: the panel still runs at 165 Hz (the virtual monitor at 60 Hz), and there is no hidden desktop area. The live view was re-checked in this layout: NVENC with DXGI, 84 frames.
 
 ## C5 review (2026-11-28): shared folders and transfers (server)
 
-- **Only what the owner shares at the PC.** A share can't be, sit inside, or contain Jarvis's own data. Sharing the user profile would otherwise expose the local sign-in token, session store and TLS key, turning a read permission into control of the PC. Windows and program folders can't be shared either. Every path is checked on every access.
+- **Only what the owner shares at the PC.** A share can't be, sit inside, or contain Iris's own data. Sharing the user profile would otherwise expose the local sign-in token, session store and TLS key, turning a read permission into control of the PC. Windows and program folders can't be shared either. Every path is checked on every access.
 - **Short names fixed.** The checks first compared paths as spelled, so an 8.3 short name (`ALEX_~1`, `PROTEC~1`) could have sidestepped them. All comparisons now use the canonical long path. Found while testing, fixed before release, and mutation-checked.
 - **A PIN browser session gets no device abilities.** Grants belong to paired devices, so a browser signed in with the PIN over Tailscale (no device) is refused for files and Privacy Mode; it was not refused for Privacy Mode before this. Tested.
 - **No file renders in the app's window:** downloads are attachments with `nosniff`, text previews are JSON, and image previews are re-encoded JPEG.
@@ -122,7 +122,7 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
 - **Least data:** only title and text are sent. One-time codes are hidden on the phone and again on the PC. This is **best effort** (pattern-based), and the same cases are tested on both sides. Password managers and authenticators are never forwarded. A notification its app marks secret is sent as "hidden", with no content.
 - **Memory only:** nothing about a notification is written to disk or the audit log, and nothing reaches the live status (`/live` serves phones and PIN sessions), the assistant or any cloud model. A test checks that audit lines never carry a title or text.
 - **Only this PC reads them:** not a paired tablet, and not a PIN browser session.
-- **Toasts:** off by default, because a Windows toast can remain in the notification centre after Jarvis forgets the notification. Never shown while the PC is locked.
+- **Toasts:** off by default, because a Windows toast can remain in the notification centre after Iris forgets the notification. Never shown while the PC is locked.
 - **Limits:** 60 per minute, 20 per request, field lengths capped, 200 stored per device, a day at most.
 
 ## C7 review (2026-11-28): clipboard
@@ -134,32 +134,32 @@ The PC's screen and input; files on the PC and phone; clipboard; notifications (
   - very long text;
   - text that looks like a password, a one-time code or a card number, or a sign-in or reset link. This filter is **best effort**.
 
-  Nothing is shared while the PC is locked, Jarvis is paused, or the other Windows account is on screen.
-- **Memory only:** phone text goes on the PC's clipboard marked "not for clipboard history or cloud clipboard", so Windows doesn't keep it. Jarvis ignores its own writes by sequence number (no echo). The history is in memory only, nothing goes to the audit log, and only this PC sees it.
+  Nothing is shared while the PC is locked, Iris is paused, or the other Windows account is on screen.
+- **Memory only:** phone text goes on the PC's clipboard marked "not for clipboard history or cloud clipboard", so Windows doesn't keep it. Iris ignores its own writes by sequence number (no echo). The history is in memory only, nothing goes to the audit log, and only this PC sees it.
 - **The page never carries clipboard content:** on the phone, the buttons ask the app, which reads and sends natively and returns only a status. Copies from the PC are marked sensitive, so Android hides their preview.
 - **Tests never touch the owner's clipboard:** they use a fake.
 
 ## C8 review (2026-11-28): phone screen on the PC
 
 - **Consent on the phone, every time:** Android's screen-capture consent is asked for each session and its token works once. Android shows a status-bar chip while sharing, and capture stops when the phone locks. Mirroring only starts from the phone; the PC can't start it.
-- **Only Jarvis Desktop on this PC watches** (desktop session). Nothing is stored; the server only relays.
-- **Control is opt-in on both sides:** the PC's "Let the PC control this phone" grant and the phone's own switch (default off). Never while Jarvis is paused or the phone is locked. When the person shares a single app instead of the whole screen, control is off, because positions wouldn't match.
+- **Only Iris Desktop on this PC watches** (desktop session). Nothing is stored; the server only relays.
+- **Control is opt-in on both sides:** the PC's "Let the PC control this phone" grant and the phone's own switch (default off). Never while Iris is paused or the phone is locked. When the person shares a single app instead of the whole screen, control is off, because positions wouldn't match.
 - **What is shown:** everything on the phone's screen, including notification contents that C6 would redact. Windows an app marks secure (banking, password fields) arrive black, and nothing works around that.
 - **Deferred:** the ADB-based mirroring path, because it would bypass the per-session consent.
 - **Residual risk:** the PC's taps still land on a secure window that shows black, so the person at the PC is tapping blind.
 
 ## C9 review (2026-11-28): continuity
 
-- **A phone steering the PC is narrow:** "Open on PC" accepts only http/https links, rebuilt from their parts, with no credentials or control characters. It never opens this PC's own names, the tailnet (Jarvis's own address), loopback or link-local addresses (including the forms browsers also read as loopback: `2130706433`, `127.1`, `0x7f.0.0.1`, `[::ffff:127.0.0.1]`; fixed 2026-11-28 after review), because a signed-in Jarvis page may be open in that browser. Names are looked up before opening (2026-11-28): one that resolves to this PC, link-local or the tailnet (such as `localtest.me`) is refused. Limit: the browser looks the name up again, so a name whose DNS answers differently the second time (DNS rebinding) can still get through; the device grant and the rate limit are the remaining guard. Private LAN addresses are allowed (the home router). Links open through `os.startfile`, never a shell; the limit is 10 a minute; the audit records the host only. Media keys are a fixed set.
+- **A phone steering the PC is narrow:** "Open on PC" accepts only http/https links, rebuilt from their parts, with no credentials or control characters. It never opens this PC's own names, the tailnet (Iris's own address), loopback or link-local addresses (including the forms browsers also read as loopback: `2130706433`, `127.1`, `0x7f.0.0.1`, `[::ffff:127.0.0.1]`; fixed 2026-11-28 after review), because a signed-in Iris page may be open in that browser. Names are looked up before opening (2026-11-28): one that resolves to this PC, link-local or the tailnet (such as `localtest.me`) is refused. Limit: the browser looks the name up again, so a name whose DNS answers differently the second time (DNS rebinding) can still get through; the device grant and the rate limit are the remaining guard. Private LAN addresses are allowed (the home router). Links open through `os.startfile`, never a shell; the limit is 10 a minute; the audit records the host only. Media keys are a fixed set.
 - **Both phone-to-PC actions drive the PC,** so safe mode refuses them, as it does screen input. Privacy Mode, the clipboard and file transfers don't drive apps, so they stay allowed in safe mode.
 - **The PC acting on the phone needs the phone's consent:** ringing and music control need the owner's switch on the phone (default off). Links, text and files from the PC only raise a notification; nothing opens by itself.
 - **Commands don't outlive their moment:** each has an expiry (a ring lasts 60 s), and the device's grant is re-checked at delivery.
-- **Files to the phone:** C5's path rules apply, so Jarvis's own files (like the local sign-in token) can't be sent. The one-time address is bound to one device for 10 minutes, so Android's download manager never stores the device key. Pause and a removed grant stop the transfer.
+- **Files to the phone:** C5's path rules apply, so Iris's own files (like the local sign-in token) can't be sent. The one-time address is bound to one device for 10 minutes, so Android's download manager never stores the device key. Pause and a removed grant stop the transfer.
 
 ## C10 review (2026-11-28): calls and replies from the PC
 
 - **Only digits are dialled.** Strings with `*` or `#` are phone codes: `**21*…#` would forward the owner's calls, and with them SMS verification codes, to someone else. Numbers are checked on the PC and again on the phone. As a further safety net, Android shows a call-forwarding code in the dialer for confirmation when the app isn't the dialer. Dialling is confirmed at the PC, and the phone shows a notification.
-- **Consent on both sides:** the PC grant and the phone's own switch (default off), plus Android's runtime permissions, which only the app's window can ask for. Only Jarvis Desktop on this PC sends these commands; there is no assistant tool for them.
+- **Consent on both sides:** the PC grant and the phone's own switch (default off), plus Android's runtime permissions, which only the app's window can ask for. Only Iris Desktop on this PC sends these commands; there is no assistant tool for them.
 - **No acting on stale state:** answer and decline are accepted only while that phone last reported ringing, which expires after 90 s. Commands expire, and the grant is re-checked at delivery.
 - **No reply to the wrong person:** a reply names the notification and the title Desktop showed. The phone refuses if its notification for that key now has a different title. Only free-text reply actions are used, and hidden notifications have none.
 - **Private by default:** the phone reports the call state without the number or a name. Numbers and reply text never reach the audit.

@@ -18,7 +18,7 @@ internal object SetupStore {
         val prefs = prefs(context)
         val legacy = SetupGuide.Legacy(
             shownBefore = prefs.getBoolean(SetupGuide.SHOWN_KEY, false),
-            paired = try { Jarvis.deviceKey(context) != null } catch (_: Exception) { false },
+            paired = try { Iris.deviceKey(context) != null } catch (_: Exception) { false },
             micGranted = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED,
             askedOverlay = prefs.contains("asked_overlay"),
         )

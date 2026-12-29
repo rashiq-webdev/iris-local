@@ -58,6 +58,9 @@
     <string name="setup_connect_title">உங்கள் கணினியுடன் இணைக்கவும்</string>
     <string name="setup_connect_body">உங்கள் Windows கணினியில் %1$s உள்ளதா? இணைத்தால் இந்த ஃபோனும் கணினியும் சேர்ந்து செயல்படும்.</string>
     <string name="setup_connect_none_btn">இன்னும் இல்லை, இல்லாமல் தொடரவும்</string>
+    <string name="setup_add_pc_title">இன்னொரு கணினியைச் சேர்க்கவும்</string>
+    <string name="setup_add_pc_body">இப்போது பயன்படுத்தும் கணினி இந்த ஃபோனில் சேமிக்கப்பட்டிருக்கும். Devices பகுதியில் மாற்றிக்கொள்ளலாம்.</string>
+    <string name="setup_add_pc_keep">இப்போதைய கணினியையே பயன்படுத்தவும்</string>
     <string name="setup_connect_address_label">கணினியின் முகவரி</string>
     <string name="setup_connect_address_hint">%3$s-இல் My devices, பிறகு Pair பகுதியில் காணலாம். இது your-pc.your-network.ts.net போல இருக்கும்</string>
     <string name="setup_connect_address_error">இது %1$s பயன்படுத்தக்கூடிய https முகவரி அல்ல.</string>

@@ -1,11 +1,11 @@
-"""Continuity between the phone and the PC (Jarvis Connect C9).
+"""Continuity between the phone and the PC (Iris Connect C9).
 
-PC -> phone (Jarvis Desktop): a link or text (a notification on the phone), a file (a one-time download), ringing
+PC -> phone (Iris Desktop): a link or text (a notification on the phone), a file (a one-time download), ringing
 the phone, its media controls. These go as device commands (device_commands: an expiry each, the device's
 "continuity" grant re-checked at delivery); ringing and media control also need the phone's own switch.
 
 Phone -> PC (the device's "continuity" grant): open a link on the PC, the PC's media keys. Never while the PC is
-locked, Jarvis is paused or in safe mode, or the other Windows account is on screen; rate-limited; audited by host
+locked, Iris is paused or in safe mode, or the other Windows account is on screen; rate-limited; audited by host
 only.
 """
 from collections import deque
@@ -65,7 +65,7 @@ def _refuse_address(address):
 def check_url(raw):
     """Return the rebuilt HTTP(S) URL and its host, or raise ValueError.
 
-    Refused: this PC (loopback, its own names), link-local, the tailnet (a signed-in Jarvis page may be open there),
+    Refused: this PC (loopback, its own names), link-local, the tailnet (a signed-in Iris page may be open there),
     local-network name suffixes, non-standard ports, names that don't resolve. The home network stays allowed on
     purpose (the owner's router page, a printer). For a hostname, both resolver calls must pass those checks and
     return the same IP versions. The system resolver may cache the first answer. The
@@ -143,8 +143,13 @@ def open_on_pc(raw, now=None):
 
         macos_system.open_link(url)
         return host
+    if sys.platform.startswith("linux"):
+        from . import linux_system
+
+        linux_system.open_link(url)
+        return host
     if not hasattr(os, "startfile"):
-        raise OSError("Opening links on the PC is not available on Linux yet.")
+        raise OSError("Opening links on the PC is not available on this system.")
     os.startfile(url)  # the default browser; no shell, so nothing in the link is run as a command
     return host
 
@@ -172,7 +177,7 @@ def press_media(action):
 
 def outbox_add(device_id, path, now=None):
     """A one-time download for one device of a file the owner picked at the PC: C5's path rules (canonical path,
-    no links, nothing in Jarvis's folders). Returns {"token", "name", "size"}."""
+    no links, nothing in Iris's folders). Returns {"token", "name", "size"}."""
     from . import connect_files
 
     now = now or time.time()
@@ -244,5 +249,5 @@ def battery_check(device_id, name, status):
         except Exception:  # noqa: BLE001
             pass
 
-    threading.Thread(target=show, daemon=True, name="jarvis-battery-toast").start()
+    threading.Thread(target=show, daemon=True, name="iris-battery-toast").start()
     return True

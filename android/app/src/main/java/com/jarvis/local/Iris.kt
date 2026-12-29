@@ -7,13 +7,40 @@ import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** Shared settings and HTTP calls to the Jarvis server on the PC (over Tailscale, HTTPS). */
-object Jarvis {
+/** Shared settings and HTTP calls to the Iris server on the PC (over Tailscale, HTTPS). */
+object Iris {
     private const val PC_ADDRESS = "pc_address"
     private const val DEVICE_KEY = "device"
 
     val base: String
-        get() = appContext?.let { prefs(it).getString(PC_ADDRESS, null) } ?: BuildConfig.JARVIS_URL
+        // The file first: both processes read it (the preferences of one process never see a change made in the other).
+        get() = appContext?.let { book(it).address() ?: prefs(it).getString(PC_ADDRESS, null) } ?: BuildConfig.JARVIS_URL
+
+    internal fun book(context: Context) = PcBook(context.filesDir)
+
+    private fun saveBase(context: Context, address: String) {
+        book(context).setAddress(address)
+        prefs(context).edit().putString(PC_ADDRESS, address).apply()
+    }
+
+    /** Read an address, a key and a route that belong together: null when the PC changed while they were read. */
+    internal fun <T : Any> steady(context: Context, read: () -> T?): T? {
+        val book = book(context)
+        val turn = book.turn()
+        if (turn < 0) return null
+        val out = read()
+        return if (book.turn() == turn) out else null
+    }
+
+    /** The address and the key of the PC in use, for code that opens its own connection. Throws when there is none. */
+    internal fun pcNow(context: Context): Pair<String, String> =
+        steady(context) { deviceKey(context)?.let { base to it } } ?: throw java.io.IOException("The PC changed. Try again.")
+
+    /** Write something the PC said, only if it is still the PC in use (`turn`: PcBook.turn when it was asked). */
+    internal fun ifStill(context: Context, turn: Long, write: () -> Unit): Boolean {
+        val book = book(context)
+        return book.locked { if (turn >= 0 && book.turn() == turn) { write(); true } else false }
+    }
 
     val hasAddress: Boolean
         get() = base.isNotEmpty()
@@ -40,25 +67,78 @@ object Jarvis {
     fun wouldDropPairing(context: Context, url: String): Boolean {
         val address = PcAddress.normalize(url) ?: return false
         appContext = context.applicationContext
-        return deviceKey(context) != null && address != base && !keepsPairing(context, base, address)
+        return deviceKey(context) != null && address != base && !keepsPairing(context, base, address) &&
+            book(context).ownerOf(address) == null  // another PC this phone is paired with: a switch, nothing to pair again
     }
 
     /** Drop everything that belonged to the old PC (the key, its home endpoint, pinned certificates, learned addresses). */
     private fun forgetPc(context: Context) {
         saveDeviceKey(context, null)
-        LanClient.update(context) { lan ->
-            listOf("lan_host", "lan_port", "lan_fp", "identity", "vpn_base", "vpn_from", "known", "paired_at", "pins", "net_gen", "lan_candidates").forEach(lan::remove)
-        }
-        RouteMemory.forget(context)
-        LanClient.setVerified(false)
+        book(context).forgetCurrent()
+        pcChanged(context)
     }
 
-    /** The owner chose "Forget this PC": drops the key and everything learned about the PC; the typed address stays. */
-    @Synchronized
-    fun forgetPairedPc(context: Context) {
-        appContext = context.applicationContext
-        forgetPc(context)
+    /** The files belong to another PC now (or to none): nothing remembered in memory about the old one may be used. */
+    private fun pcChanged(context: Context) {
+        RouteMemory.reset()
+        LanClient.load(context)
+        LanClient.setVerified(false)
+        prefs(context).edit().putString(PC_ADDRESS, base).apply()
         clearWebCookies()
+        PcSwitch.tellApp(context)
+    }
+
+    /** The owner chose "Forget this PC": drops the key and everything learned about the PC. With another PC saved the phone goes on
+     *  with that one (returned); otherwise the typed address stays and the phone is unpaired. */
+    @Synchronized
+    internal fun forgetPairedPc(context: Context): PcBook.Pc? {
+        appContext = context.applicationContext
+        val address = base
+        forgetPc(context)
+        val next = book(context).others().firstOrNull()
+        if (next != null) switchPc(context, next.id) else saveBase(context, address)
+        return next
+    }
+
+    /** The PCs this phone is paired with, the one in use first. */
+    @Synchronized
+    internal fun pcs(context: Context): List<PcBook.Pc> {
+        appContext = context.applicationContext
+        deviceKey(context)  // moves a key saved by an old version first
+        HelperKeyPin.pinned(context)  // the same for the PC's typing key, while it is still this PC that is in use
+        return listOfNotNull(book(context).current(base)) + book(context).others()
+    }
+
+    /** Use another PC this phone is already paired with. The one in use is kept, with its own key, for switching back. */
+    @Synchronized
+    internal fun switchPc(context: Context, id: String): Boolean {
+        pcs(context)  // what an old version saved is filed under the PC it belongs to before anything moves
+        if (!book(context).activate(id, base)) return false
+        book(context).setAdding(null)
+        pcChanged(context)
+        return true
+    }
+
+    /** Park the PC in use (if paired) and start a clean page at `address`. */
+    private fun parkFor(context: Context, address: String) {
+        val book = book(context)
+        val before = pcs(context).firstOrNull { it.current }
+        if (before != null) { book.activate(null, base); book.setAdding(before.id) } else book.forgetCurrent()
+        saveBase(context, address)
+        pcChanged(context)
+    }
+
+    /** "Add another PC" was left before it was finished: back to the PC that was in use. True when it switched back. */
+    @Synchronized
+    internal fun resumePrevious(context: Context): Boolean {
+        appContext = context.applicationContext
+        val book = book(context)
+        book.recover()
+        val back = book.adding() ?: return false
+        if (deviceKey(context) != null) { book.setAdding(null); return false }
+        if (switchPc(context, back)) return true
+        book.setAdding(null)
+        return false
     }
 
     private fun clearWebCookies() {
@@ -79,13 +159,16 @@ object Jarvis {
             // The same PC under another of its own addresses (told to this phone by the PC itself) keeps the pairing and
             // the home-network endpoint; any other address is another PC.
             val samePc = keepsPairing(context, oldBase, address)
-            if (!samePc) forgetPc(context)
-            if (oldBase.isNotEmpty()) clearWebCookies()
+            if (!samePc) {
+                val known = book(context).ownerOf(address)
+                if (known != null && switchPc(context, known.id)) return false  // already paired with that PC
+                parkFor(context, address)
+            } else if (oldBase.isNotEmpty()) clearWebCookies()
             wasPaired && !samePc
         } else {
             false
         }
-        prefs(context).edit().putString(PC_ADDRESS, address).apply()
+        saveBase(context, address)
         return pairingDropped
     }
 
@@ -95,17 +178,16 @@ object Jarvis {
      * in between. False (nothing saved) when the address changed meanwhile.
      */
     @Synchronized
-    internal fun adoptPairing(context: Context, startBase: String, address: String, key: String, pin: String?): Boolean {
+    internal fun adoptPairing(context: Context, startBase: String, address: String, key: String, pin: String?, name: String? = null): Boolean {
         appContext = context.applicationContext
         if (base != startBase) return false
         if (address != startBase) {  // pairing at an address other than the current one (a scanned QR code): a new PC for this phone
-            forgetPc(context)
-            clearWebCookies()
-            prefs(context).edit().putString(PC_ADDRESS, address).apply()
+            parkFor(context, address)
         }
         saveDeviceKey(context, key)
         LanClient.update(context) { data ->
             data.put("identity", "pinned").put("paired_at", address)
+            PcBook.nameIfNew(data, name)
             data.put("known", org.json.JSONArray().put(address))
             data.remove("lan_host"); data.remove("lan_port"); data.remove("lan_fp")  // a new PC: ask it (connect-info)
             if (pin != null) {
@@ -121,6 +203,8 @@ object Jarvis {
                 }
             }
         }
+        book(context).dropDuplicates(address)
+        PcSwitch.tellApp(context)
         return true
     }
 
@@ -137,7 +221,10 @@ object Jarvis {
     }
 
     fun saveDeviceKey(context: Context, key: String?) {
-        if (key == null) Secrets.forget(context, DEVICE_KEY) else Secrets.save(context, DEVICE_KEY, key)
+        if (key == null) Secrets.forget(context, DEVICE_KEY) else {
+            Secrets.save(context, DEVICE_KEY, key)
+            book(context).setAdding(null)  // paired: nothing to go back to
+        }
         prefs(context).edit().remove("device_key").apply()
     }
 
@@ -151,7 +238,12 @@ object Jarvis {
 
     class Reply(val status: Int, val body: String, val lanRefused: Boolean = false, val bytes: ByteArray? = null, val handledMs: Int? = null)
 
-    internal class CallTarget(val pc: String, val key: String?, val lan: LanClient.Endpoint?)
+    /** One PC's address, key, home route and what it said about its other addresses ([saved], connect.json), read together. */
+    internal class CallTarget(val pc: String, val key: String?, val lan: LanClient.Endpoint?, val saved: org.json.JSONObject? = null) {
+        /** Only this PC's addresses, whatever PC the phone uses by the time the home Wi-Fi has failed. */
+        fun plan(cookie: String?, alternates: Boolean, lastOk: String?, lastOkAt: Long, now: Long): List<String> =
+            RoutePlan.planFor(pc, key, cookie, saved, alternates, lastOk, lastOkAt, now)
+    }
 
     @Synchronized
     internal fun captureCallTarget(
@@ -159,6 +251,7 @@ object Jarvis {
         readPc: () -> String = { base },
         // No context (a process started only for a notification action that didn't set it): nothing to compare.
         readKey: () -> String? = { appContext?.let { deviceKey(it) } ?: requestedKey },
+        readSaved: () -> org.json.JSONObject? = { appContext?.let { LanClient.state(it) } },
         currentLan: () -> LanClient.Endpoint? = { LanClient.current(appContext) },
     ): CallTarget {
         val pc = readPc()
@@ -166,7 +259,15 @@ object Jarvis {
         if (key != requestedKey) throw java.io.IOException("The PC address changed. Sign in again.")
         if (pc.isEmpty()) throw java.io.IOException("Set the PC address first")
         val lan = if (key != null && cookie == null) currentLan() else null
-        return CallTarget(pc, key, lan)
+        return CallTarget(pc, key, lan, if (key != null && cookie == null) readSaved() else null)
+    }
+
+    /** [capture] for one PC: the other process may switch PCs between its reads, and one PC's key never goes to another's address. */
+    internal fun onePc(turn: () -> Long = { appContext?.let { book(it).turn() } ?: 0L }, capture: () -> CallTarget): CallTarget {
+        val started = turn()
+        val target = capture()
+        if (started < 0 || turn() != started) throw java.io.IOException("The PC address changed. Sign in again.")
+        return target
     }
 
     /** Set by the window and the service: lets calls find the home-network endpoint (LanClient). */
@@ -175,7 +276,7 @@ object Jarvis {
     /**
      * One HTTP request. Authenticates with the device key (X-Jarvis-Device) or, before the app has one, with the
      * web sign-in cookie from the app's window. Device-key calls go straight to the PC on the home Wi-Fi when that
-     * connection is known (pinned certificate, signed request: Jarvis Connect C2) and fall back to Tailscale.
+     * connection is known (pinned certificate, signed request: Iris Connect C2) and fall back to Tailscale.
      */
     fun call(
         path: String,
@@ -188,7 +289,7 @@ object Jarvis {
         binary: Boolean = false,  // the body is bytes (a picture): Reply.bytes, not Reply.body
         alternates: Boolean = true,  // may fall back to the PC's other known addresses (RoutePlan) when the saved one fails
     ): Reply {
-        val target = captureCallTarget(deviceKey, cookie)
+        val target = onePc { captureCallTarget(deviceKey, cookie) }
         val lan = target.lan
         if (lan != null) {
             try {
@@ -211,8 +312,7 @@ object Jarvis {
         // given up on when every route failed. A pinned address stays pinned on every try (send), so this never trusts
         // more; a certificate mismatch stops the walk (PinMismatch is not "unreachable").
         val context = appContext
-        val plan = RoutePlan.planFor(target.pc, target.key, cookie, context?.let { LanClient.state(it) }, alternates,
-            RouteMemory.url, RouteMemory.at, System.currentTimeMillis())
+        val plan = target.plan(cookie, alternates, RouteMemory.url, RouteMemory.at, System.currentTimeMillis())
         try {
             return RoutePlan.walk(plan, method) { address ->
                 val reply = send(address + path, method, body, contentType, target.key, cookie, timeoutMs, null, path, binary = binary,

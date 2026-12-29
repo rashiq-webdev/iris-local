@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import Loading from "../ui/Loading";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { KeysStatus } from "../types";
 import { confirmAsk } from "../ui/ask";
 import { BRAND } from "../branding";
 
-export default function Keys({ client }: { client: JarvisClient }) {
+export default function Keys({ client }: { client: IrisClient }) {
   const [status, setStatus] = useState<KeysStatus | null>(null);
   const [loadError, setLoadError] = useState("");
   const [actionErrors, setActionErrors] = useState<Record<string, string>>({});

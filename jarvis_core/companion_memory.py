@@ -1,4 +1,4 @@
-"""Jarvis Companion personal memory: a short list of STRUCTURED facts the user chose to keep, per owner.
+"""Iris Companion personal memory: a short list of STRUCTURED facts the user chose to keep, per owner.
 
 Each entry is {id, kind, key, value, source, updated}: `kind` from a closed set, `key` a short slug, `value` short text, `source` either
 "user_setting" (typed in a settings screen) or "user_confirmed" (a suggestion the user explicitly accepted). Nothing is learned from
@@ -23,7 +23,7 @@ SOURCES = ("user_setting", "user_confirmed")
 KEY = re.compile(r"^[a-z0-9][a-z0-9_.-]{0,39}$")
 ID = re.compile(r"^[0-9a-f]{12}$")
 
-# Words that mark sensitive personal attributes (or secrets). A match in the key or the value refuses the entry: Jarvis does not
+# Words that mark sensitive personal attributes (or secrets). A match in the key or the value refuses the entry: Iris does not
 # keep, infer or use these. A word list can never be complete; it is a backstop for an input path that is already limited to
 # what the user typed, not the only protection.
 SENSITIVE = re.compile(

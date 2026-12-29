@@ -64,6 +64,6 @@ class AiModelBrainTest {
     private fun brainLabel(brain: String): String? {
         val response = JSONObject("""{"reply":"Hi!","brain":$brain}""")
         val state = AiState().addUserMessage("Hello").applyReply(response)
-        return (state.messages.last() as AiMessage.Jarvis).brainLabel
+        return (state.messages.last() as AiMessage.Iris).brainLabel
     }
 }

@@ -1,6 +1,6 @@
-"""Jarvis Live signalling for the phone, through Jarvis's own HTTPS address.
+"""Iris Live signalling for the phone, through Iris's own HTTPS address.
 
-The phone app loads Jarvis over HTTPS (Tailscale Serve), and Android's WebView refuses a plain ws:// connection from an
+The phone app loads Iris over HTTPS (Tailscale Serve), and Android's WebView refuses a plain ws:// connection from an
 HTTPS page, so it can't reach LiveKit's signalling port (7880) directly. These routes relay LiveKit's signalling
 websocket (and its "validate" check) to the LiveKit server on this PC. Only signalling passes here; the call's audio
 goes straight to LiveKit over Tailscale (WebRTC). Only a signed-in caller may open the relay, and LiveKit itself still
@@ -39,7 +39,7 @@ def _ready():
 
 
 def _allowed(connection):
-    """Signed in AND allowed to make Jarvis Live calls right now: a paired phone with its grant, or Jarvis Desktop;
+    """Signed in AND allowed to make Iris Live calls right now: a paired phone with its grant, or Iris Desktop;
     refused while paused like starting a call (security review 2026-12-01: signed in alone was too little)."""
     if not web.authorized(connection) or not _ready():
         return False

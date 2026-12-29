@@ -19,7 +19,7 @@ import org.json.JSONObject
  *
  * Frames come from GET /api/v1/screen/secure (view only, one JPEG about every second while this screen is in front); input goes
  * to POST /api/v1/screen/secure/input, every tap/key/text signed by this phone's Keystore key (LockControl.Signer). Both calls use
- * the normal route choice of Jarvis.call: the home Wi-Fi first, the VPN when that doesn't answer. Typing is not offered yet (the PC refuses it). A native screen on purpose: a page served by the PC could be changed
+ * the normal route choice of Iris.call: the home Wi-Fi first, the VPN when that doesn't answer. Typing is not offered yet (the PC refuses it). A native screen on purpose: a page served by the PC could be changed
  * to make the phone sign anything.
  */
 class LockControlActivity : ComponentActivity() {
@@ -34,7 +34,7 @@ class LockControlActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         // What is typed here can be a PIN: keep this window out of screenshots and the recent-apps picture.
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge(
@@ -42,7 +42,7 @@ class LockControlActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         setContent {
-            JarvisTheme {
+            IrisTheme {
                 LockControlScreen(
                     state = ui,
                     onBack = ::finish,
@@ -91,11 +91,11 @@ class LockControlActivity : ComponentActivity() {
         Pair(null, null)
     }
 
-    private fun call(path: String, method: String = "GET", body: String? = null, binary: Boolean = false, timeoutMs: Int = 15_000): Jarvis.Reply? =
+    private fun call(path: String, method: String = "GET", body: String? = null, binary: Boolean = false, timeoutMs: Int = 15_000): Iris.Reply? =
         try {
-            Jarvis.call(
+            Iris.call(
                 path, method, body?.toByteArray(Charsets.UTF_8),
-                deviceKey = Jarvis.deviceKey(this), timeoutMs = timeoutMs, binary = binary,
+                deviceKey = Iris.deviceKey(this), timeoutMs = timeoutMs, binary = binary,
             )
         } catch (_: java.io.IOException) {
             null

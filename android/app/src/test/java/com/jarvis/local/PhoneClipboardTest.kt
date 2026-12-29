@@ -13,8 +13,8 @@ class PhoneClipboardTest {
 
     @Test
     fun aServerErrorWithoutJsonStillSaysThePcAnswered() {
-        assertEquals("The PC couldn't do it (error 500).", PhoneClipboard.errorOf("Internal Server Error", 500))
-        assertEquals("The PC couldn't do it (error 502).", PhoneClipboard.errorOf("", 502))
-        assertEquals("The PC couldn't do it (error 403).", PhoneClipboard.errorOf("{}", 403))
+        assertEquals(PcProblem.of(500), PhoneClipboard.errorOf("Internal Server Error", 500))
+        assertEquals(PcProblem.of(502), PhoneClipboard.errorOf("", 502))
+        assertEquals(PcProblem.of(403), PhoneClipboard.errorOf("{}", 403))
     }
 }

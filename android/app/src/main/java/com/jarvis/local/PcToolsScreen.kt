@@ -19,7 +19,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.PlayArrow
@@ -65,11 +64,6 @@ internal fun PcToolsScreen(
     unlockReady: Boolean = false,
     onUnlock: () -> Unit = {},
     onFiles: (() -> Unit)? = null,
-    onPcMic: (() -> Unit)? = null,
-    onPcSound: (() -> Unit)? = null,
-    onPcCamera: (() -> Unit)? = null,
-    onPcTalk: (() -> Unit)? = null,
-    onPcSenses: (() -> Unit)? = null,
     accounts: List<String> = emptyList(),
     onScreenAccount: String = "",
     onSwitch: (String) -> Unit = {},
@@ -100,23 +94,6 @@ internal fun PcToolsScreen(
             if (onFiles != null) ToolsCard("Files") {
                 Text("Browse, preview and download the folders you shared at the PC.", style = JType.BodySm, color = JColors.TextMuted)
                 ToolButton("Files on the PC", Icons.Outlined.Folder, Modifier.fillMaxWidth()) { onFiles() }
-            }
-
-            if (onPcMic != null || onPcSound != null) ToolsCard("Listen to the PC") {
-                Text("Hear the PC's microphone or what it is playing, live on this phone. Each needs its switch on at the PC.", style = JType.BodySm, color = JColors.TextMuted)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onPcMic != null) ToolButton("PC microphone", Icons.Outlined.Mic, Modifier.weight(1f)) { onPcMic() }
-                    if (onPcSound != null) ToolButton("PC sound", Icons.Outlined.VolumeUp, Modifier.weight(1f)) { onPcSound() }
-                }
-            }
-
-            if (onPcCamera != null || onPcTalk != null || onPcSenses != null) ToolsCard("See and talk through the PC") {
-                Text("Watch the PC's camera, or speak through its speakers. Each needs its switch on at the PC; all of them can run at once.", style = JType.BodySm, color = JColors.TextMuted)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (onPcCamera != null) ToolButton("PC camera", Icons.Outlined.PlayArrow, Modifier.weight(1f)) { onPcCamera() }
-                    if (onPcTalk != null) ToolButton("Talk through PC", Icons.Outlined.Mic, Modifier.weight(1f)) { onPcTalk() }
-                }
-                if (onPcSenses != null) ToolButton("PC live senses (all four at once)", Icons.Outlined.VolumeUp, Modifier.fillMaxWidth()) { onPcSenses() }
             }
 
             ToolsCard("Media") {

@@ -4,7 +4,7 @@ Status: investigation done, build not started. Branch `lan-web` (worktree `dev/j
 
 ## The problem
 On the same Wi-Fi the phone's PC screen runs at 0.7-1.8 fps with lost acknowledgements ("video write timed out"), because the
-PC-screen panel is a web page (`voice_call.html`) that Jarvis's WebView loads from the PC address (`MainActivity.openJarvis`
+PC-screen panel is a web page (`voice_call.html`) that Iris's WebView loads from the PC address (`MainActivity.openJarvis`
 -> `$pc/app/login`), and the page opens its video WebSocket on that same origin. The PC address is the VPN host
 (`.duckdns.org`, WireGuard hub) or the Tailscale name, so video always goes phone -> VPN hub -> PC.
 

@@ -1,7 +1,7 @@
 """Internet (VoIP) calls: WhatsApp on the phone or PC, Teams, and meeting links.
 
 Every call is consequential: the broker shows the real contact, number and
-device and waits for your approval. Jarvis only presses the app's own call
+device and waits for your approval. Iris only presses the app's own call
 button; whether the other person answers is never claimed.
 """
 import os
@@ -91,6 +91,10 @@ def join_meeting(url):
         from . import macos_system
 
         macos_system.open_link(url)
+    elif sys.platform.startswith("linux"):
+        from . import linux_system
+
+        linux_system.open_link(url)
     else:
         os.startfile(url)
     return {"ok": True, "opened": url, "note": "The meeting app or browser opened. You choose camera and microphone "

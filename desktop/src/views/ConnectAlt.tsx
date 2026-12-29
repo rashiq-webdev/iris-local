@@ -2,7 +2,7 @@ import "./ConnectAlt.css";
 import Loading from "../ui/Loading";
 import RefreshButton from "../ui/RefreshButton";
 import { useEffect, useId, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { AddressCheck, AltCheck, AltGenerated, AltStatus, CertificateStatus, CheckState, PhoneAddress, PhoneAddresses } from "../types";
 import { confirmAsk } from "../ui/ask";
 import { BRAND } from "../branding";
@@ -67,7 +67,7 @@ const METHODS = [
 
 type MethodId = typeof METHODS[number]["id"];
 
-export function OtherWaysPanel({ client }: { client: JarvisClient }) {
+export function OtherWaysPanel({ client }: { client: IrisClient }) {
   const [method, setMethod] = useState<MethodId>("tailscale");
   const [status, setStatus] = useState<AltStatus | null>(null);
   const [note, setNote] = useState("");
@@ -301,7 +301,7 @@ function pairing(item: PhoneAddress, result: AddressCheck | "busy" | undefined) 
   };
 }
 
-export function PhoneAddressesPanel({ client }: { client: JarvisClient }) {
+export function PhoneAddressesPanel({ client }: { client: IrisClient }) {
   const [list, setList] = useState<PhoneAddresses | null>(null);
   const [checks, setChecks] = useState<Record<string, AddressCheck | "busy">>({});
   const [shown, setShown] = useState<string | null>(null);

@@ -1,4 +1,4 @@
-# Jarvis Connect: implementation roadmap
+# Iris Connect: implementation roadmap
 
 Milestones are listed in dependency order. Each one runs: research → plan → implement → test → security review →
 performance review → document → commit. The P-level is from brief §26.
@@ -16,7 +16,7 @@ performance review → document → commit. The P-level is from brief §26.
 | C8 | Phone mirroring: MediaProjection + MediaCodec → PC (standard); ADB path (developer); input over ADB | P1 | C2, C3 | Phone; per-session screen-capture consent on the phone |
 | C9 | Continuity: send link/text/file, open on device, ring device, battery alerts, media controls | P1 | C5, C7 | Phone |
 | C10 | Calls and SMS from the PC (dial, answer/decline where permitted, SMS reply via notification actions) | P2 | C6 | Phone permissions |
-| C11 | Keyboard and mouse sharing (PC → phone via ADB or accessibility; PC → PC later) | P1/P2 | C2, C8 | Phone; a second PC for PC↔PC |
+| C11 | Keyboard and mouse sharing (PC → phone via ADB or accessibility; PC → PC: screen, control, files and text built 2026-12-29, see PC_TO_PC.md) | P1/P2 | C2, C8 | Phone; a second PC for PC↔PC |
 | C12 | Screen extension (virtual display streamed to a tablet or phone) | P2 | C3, C4 driver | Driver; a tablet |
 | C13 | Cross-device audio (PC → phone, phone mic → PC) | P2 | C3 | — (virtual audio device: driver decision) |
 | C14 | Phone as webcam / microphone | P2 | C8 | Virtual camera/audio driver: owner decision |

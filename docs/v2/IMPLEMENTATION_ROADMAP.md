@@ -1,4 +1,4 @@
-# Jarvis 2.0 — implementation roadmap
+# Iris 2.0 — implementation roadmap
 
 Branch: `jarvis-v2`. Every milestone is a series of small commits, and each commit keeps the
 [baseline](BASELINE_TEST_REPORT.md) green:
@@ -23,7 +23,7 @@ Rules carried from the brief:
 | 1.1 | Baseline test report | `docs/v2/BASELINE_TEST_REPORT.md` with raw logs ✔ |
 | 1.2 | Repository, security and architecture audits | The five `docs/v2` files, every finding labelled V/O/A ✔ |
 
-## Phase 2 — Security and reliability (Jarvis Core, part 1)
+## Phase 2 — Security and reliability (Iris Core, part 1)
 Order follows the security audit's priority list.
 
 | ID | Milestone | Acceptance criteria |
@@ -33,7 +33,7 @@ Order follows the security audit's priority list.
 | 2.3 | **Privacy-label fix (M19)** | A stored conversation turn carries the brain that produced its reply; mixed runs are labelled `local`. Test: cloud outer run + local retry is never in `context(cloud=True)`. |
 | 2.4 | **Debug audio off by default (M12)** | `voice_debug` default `False`; rejected clips never saved; files older than 7 days removed. The owner's current setting is left as is and reported. Test. |
 | 2.5 | **Audit redaction (M2, L11)** | Per-tool redaction map; `run_shell`, `type_text`, `write_file` and message tools are audited as hash plus length. Test: known secrets never appear in `audit.jsonl`. |
-| 2.6 | **Pause and stop gate (M1, M8)** | Pause is checked before every privileged `/control` action, the relay and key routes; stop kills every Jarvis-started process tree; resuming after a PC-side stop needs the PC or an approved phone. Tests per route. |
+| 2.6 | **Pause and stop gate (M1, M8)** | Pause is checked before every privileged `/control` action, the relay and key routes; stop kills every Iris-started process tree; resuming after a PC-side stop needs the PC or an approved phone. Tests per route. |
 | 2.7 | **Exact prompt binding (H5)** | The phone answer is checked against a hash of the full dialog text; 120 s expiry; any mismatch is refused. Tests with `--force` / changed-plan screens. |
 | 2.8 | **Device registry (M3, M6, M20)** | Named devices with scopes, last-seen and per-device revoke; changing the PIN revokes all; device cap; login allowlist recommended at setup; Android stores the key in the Keystore and the WebView bridge is bound to the PC origin. Tests. |
 | 2.9 | **Request-scoped cancellation (M9)** | Cancel tokens per request, checked by the broker and inside long tools; a stop interrupts a running shell command. Test. |
@@ -42,7 +42,7 @@ Order follows the security audit's priority list.
 | 2.12 | **Remaining medium/low items** | M4, M5, M13–M18, L1–L12, each with a test or a documented won't-fix. |
 | 2.13 | **Standard-product sign-in (H6)** | Sign-in at power-on stays as an advanced opt-in with a warning in Settings; investigate a no-sign-in background service. The owner's current opt-in is kept. |
 
-## Phase 3 — Modular foundation (Jarvis Core, part 2)
+## Phase 3 — Modular foundation (Iris Core, part 2)
 | ID | Milestone | Acceptance |
 |---|---|---|
 | 3.1 | `pyproject.toml` + lock (uv or pip-tools) reproducing the baseline venv | Fresh venv from the lock passes the baseline |
@@ -67,7 +67,7 @@ Order follows the security audit's priority list.
 5.1 hardware probe + profiles · 5.2 deterministic router (clock, timers, apps, volume, status) with ≥30 test phrases · 5.3 optional llama.cpp provider · 5.4 cloud providers behind the consent record.
 Acceptance: 9B stays 100% on the GPU with the voice models loaded (measured), and there are no OOM errors in a 1-hour soak test.
 
-## Phase 6 — Jarvis Desktop (Tauri + React + TS)
+## Phase 6 — Iris Desktop (Tauri + React + TS)
 6.1 app shell + onboarding against API v1 · 6.2 chat + voice · 6.3 live task center · 6.4 developer command center · 6.5 devices, models, memory, security dashboard, metrics, settings · 6.6 parity checklist with the HUD, then retire Tk.
 Acceptance: keyboard-accessible, works at 360 px wide and up, GPU-light animations (no continuous WebGL when hidden).
 

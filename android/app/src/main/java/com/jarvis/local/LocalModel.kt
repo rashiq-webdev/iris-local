@@ -94,7 +94,7 @@ open whatsapp and read my last message -> {"action": "none", "args": {}}
     external fun nativeFree(handle: Long)
 
     private val engine = OnDemand(IDLE_MS, load = ::loadNow,
-        free = { h -> nativeFree(h); android.util.Log.i("JarvisLLM", "unused for a while: released") },
+        free = { h -> nativeFree(h); android.util.Log.i("IrisLLM", "unused for a while: released") },
         later = { ms, task -> idleTimer.schedule(task, ms, java.util.concurrent.TimeUnit.MILLISECONDS) },
         now = android.os.SystemClock::elapsedRealtime)
 
@@ -111,10 +111,10 @@ open whatsapp and read my last message -> {"action": "none", "args": {}}
             val h = nativeLoad(file(context).path, 4)
             if (h == 0L) return 0L
             if (!nativeSetPrefix(h, PREFIX)) { nativeFree(h); return 0L }
-            android.util.Log.i("JarvisLLM", "loaded in ${System.currentTimeMillis() - started} ms")
+            android.util.Log.i("IrisLLM", "loaded in ${System.currentTimeMillis() - started} ms")
             return h
         } catch (error: Throwable) {
-            android.util.Log.e("JarvisLLM", "load failed", error)
+            android.util.Log.e("IrisLLM", "load failed", error)
             return 0L
         }
     }
@@ -125,7 +125,7 @@ open whatsapp and read my last message -> {"action": "none", "args": {}}
         val suffix = "<|im_start|>user\n$words /no_think<|im_end|>\n<|im_start|>assistant\n<think>\n\n</think>\n\n"
         val started = System.currentTimeMillis()
         val raw = engine.use { String(nativeGenerate(it, suffix, GRAMMAR, 120), Charsets.UTF_8) } ?: return null
-        android.util.Log.i("JarvisLLM", "decided in ${System.currentTimeMillis() - started} ms: $raw")
+        android.util.Log.i("IrisLLM", "decided in ${System.currentTimeMillis() - started} ms: $raw")
         return try { JSONObject(raw).takeIf { it.optString("action") in ACTIONS } } catch (_: Exception) { null }
     }
 
@@ -142,7 +142,7 @@ open whatsapp and read my last message -> {"action": "none", "args": {}}
                 if (have > 0) setRequestProperty("Range", "bytes=$have-")
             }
             if (connection.responseCode == 200) have = 0L  // the server sent the whole file: start over
-            else if (connection.responseCode != 206) return "download failed (${connection.responseCode})"
+            else if (connection.responseCode != 206) return "the download site refused it. Try again later"
             connection.inputStream.use { input ->
                 java.io.FileOutputStream(part, have > 0).use { output ->
                     val buffer = ByteArray(1 shl 16)

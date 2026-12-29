@@ -4,7 +4,7 @@ import android.content.Context
 
 /**
  * Pairing from the setup screen with the 6-digit code shown in Iris Desktop. The same rules as the window's dialogs
- * (PairingFlow has them): the code goes only to the address configured now ([Jarvis.base], typed by the owner,
+ * (PairingFlow has them): the code goes only to the address configured now ([Iris.base], typed by the owner,
  * never taken from anything else), a key that arrives after the address changed is dropped, and nothing is paired
  * without the owner entering the code. Blocking: call it from a background thread.
  */
@@ -21,7 +21,7 @@ internal object SetupPairing {
     /** [pin]: the fingerprint the owner just confirmed (see PairingFlow). */
     fun redeemCode(context: Context, pc: String, code: String, pin: String? = null): Outcome {
         if (!looksLikeCode(code)) return Outcome(Result.WRONG_CODE)
-        if (pc.isEmpty() || pc != Jarvis.base) return Outcome(Result.ADDRESS_CHANGED)
+        if (pc.isEmpty() || pc != Iris.base) return Outcome(Result.ADDRESS_CHANGED)
         return outcome(PairingFlow.redeem(context, pc, PairingFlow.CODE, code, pin))
     }
 
@@ -53,9 +53,9 @@ internal object SetupPairing {
 
     /** Whether the paired PC answers right now: a signed status call, for the "Your connection" step. */
     fun pcAnswers(context: Context): Boolean {
-        val key = Jarvis.deviceKey(context) ?: return false
+        val key = Iris.deviceKey(context) ?: return false
         return try {
-            Jarvis.call("/api/v1/status", deviceKey = key, timeoutMs = 8_000).status == 200
+            Iris.call("/api/v1/status", deviceKey = key, timeoutMs = 8_000).status == 200
         } catch (_: Exception) {
             false
         }

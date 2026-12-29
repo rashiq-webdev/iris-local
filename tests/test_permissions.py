@@ -1,4 +1,4 @@
-"""One permission check for every route (Jarvis 2.0 milestone 3.3, finding M7: jarvis_core/permissions.py)."""
+"""One permission check for every route (Iris 2.0 milestone 3.3, finding M7: jarvis_core/permissions.py)."""
 from pathlib import Path
 import sys
 import unittest

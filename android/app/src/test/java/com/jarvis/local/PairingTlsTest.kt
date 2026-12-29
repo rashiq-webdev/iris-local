@@ -83,7 +83,7 @@ class PairingTlsTest {
 
     @Test fun aPinnedRequestReachesThePcWithThePinnedCertificate() {
         Server("pair-cert-a.p12").use { server ->
-            val reply = Jarvis.send("https://127.0.0.1:${server.port}/connect/pair/begin", "POST", "{}".toByteArray(), "application/json",
+            val reply = Iris.send("https://127.0.0.1:${server.port}/connect/pair/begin", "POST", "{}".toByteArray(), "application/json",
                 null, null, 5_000, null, "/connect/pair/begin", followRedirects = false, pin = fpA)
             assertEquals(200, reply.status)
             assertTrue(server.received.single().startsWith("POST /connect/pair/begin"))
@@ -93,10 +93,10 @@ class PairingTlsTest {
     @Test fun aDifferentCertificateAtAPinnedAddressIsRefusedBeforeAnythingIsSent() {
         Server("pair-cert-b.p12").use { middle ->
             try {
-                Jarvis.send("https://127.0.0.1:${middle.port}/connect/pair", "POST", """{"proof":"x"}""".toByteArray(), "application/json",
+                Iris.send("https://127.0.0.1:${middle.port}/connect/pair", "POST", """{"proof":"x"}""".toByteArray(), "application/json",
                     null, null, 5_000, null, "/connect/pair", followRedirects = false, pin = fpA)
                 fail("a request was accepted by a server with another certificate")
-            } catch (error: Jarvis.PinMismatch) {
+            } catch (error: Iris.PinMismatch) {
                 assertTrue(error.message!!.contains("127.0.0.1:${middle.port}"))
             }
             Thread.sleep(300)
@@ -123,10 +123,10 @@ class PairingTlsTest {
         // A self-signed certificate pinned by its fingerprint works; the same server without the pin is refused by the system store.
         Server("pair-cert-a.p12").use { server ->
             try {
-                Jarvis.send("https://127.0.0.1:${server.port}/x", "GET", null, "application/json", null, null, 5_000, null, "/x")
+                Iris.send("https://127.0.0.1:${server.port}/x", "GET", null, "application/json", null, null, 5_000, null, "/x")
                 fail("the system store accepted a self-signed certificate")
             } catch (error: javax.net.ssl.SSLException) {
-                assertNull("only pinned addresses give PinMismatch", error as? Jarvis.PinMismatch)
+                assertNull("only pinned addresses give PinMismatch", error as? Iris.PinMismatch)
             }
         }
     }

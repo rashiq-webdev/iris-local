@@ -1,7 +1,7 @@
 """File and document management inside approved folders.
 
 Approved roots are the user's Windows known folders (Desktop, Documents,
-Downloads, Pictures, Music, Videos), the Jarvis workspace, and any folders the
+Downloads, Pictures, Music, Videos), the Iris workspace, and any folders the
 user adds from the dashboard or `settings.py add-root`. Paths are resolved
 strictly; UNC and device paths, alternate data streams, symbolic links and
 junctions are refused. This is path policy inside one user process, not an
@@ -64,14 +64,14 @@ def _spelled(path):
     return Path(text)
 
 
-# Jarvis's own code and PowerShell profile folders are never modified by tools,
+# Iris's own code and PowerShell profile folders are never modified by tools,
 # even though they sit inside the approved Documents folder.
 PROTECTED_DIRS = [Path(__file__).resolve().parents[1]]
 
 
 # Consent and trust records in the data folder (named files, not the folder: tools legitimately write the workspace
 # and backups next to them). A model grant, an import record, a paired phone's grants or a consent setting is only ever
-# written by Jarvis's own owner-confirmed code paths, never by a file tool (security review phase 6, F3).
+# written by Iris's own owner-confirmed code paths, never by a file tool (security review phase 6, F3).
 PROTECTED_STATE_FILES = (
     "model-trust.json", "model-imports.json", "security_lab.json", "app-devices.json", "settings.json",
     "emergency-hotkey.json", "local-hud-token",
@@ -82,7 +82,7 @@ def protected_dirs():
     documents = known_folder("documents")
     profiles = [documents / "WindowsPowerShell", documents / "PowerShell"] if sys.platform == "win32" else []
     return [*PROTECTED_DIRS, *profiles, state.ROOT / "venv",
-            # What Jarvis runs or trusts on approval (v2 7.1/7.2): only the user's command line changes these.
+            # What Iris runs or trusts on approval (v2 7.1/7.2): only the user's command line changes these.
             state.ROOT / "mcp", state.ROOT / "skills",
             *(state.ROOT / name for name in PROTECTED_STATE_FILES),
             # An unverified record kept beside its file (record_seal) is protected like the file.
@@ -99,7 +99,7 @@ def check_writable(path):
 
 
 def check_contains_nothing_protected(path):
-    """For moving, renaming or deleting a whole folder: none of Jarvis's protected folders may be inside it (a writable
+    """For moving, renaming or deleting a whole folder: none of Iris's protected folders may be inside it (a writable
     share above them would otherwise let a device rename or recycle them through a parent; security review
     2026-11-28)."""
     resolved = _spelled(path)

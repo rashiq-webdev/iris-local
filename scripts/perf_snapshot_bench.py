@@ -19,7 +19,7 @@ from pathlib import Path
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMP = tempfile.mkdtemp(prefix="jarvis-snap-")
+TEMP = tempfile.mkdtemp(prefix="iris-snap-")
 os.makedirs(os.path.join(TEMP, "OpenJarvisLocal"), exist_ok=True)
 os.environ["LOCALAPPDATA"] = TEMP
 sys.path.insert(0, str(ROOT))

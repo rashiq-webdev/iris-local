@@ -1,11 +1,11 @@
-"""Agent evaluation: does Jarvis actually finish realistic multi-step tasks?
+"""Agent evaluation: does Iris actually finish realistic multi-step tasks?
 
 Each task is run through the real assistant (stateless "json" channel, so nothing lands in chat memory) and then
-checked against the real world (windows, files, the browser, reminders), not against what Jarvis *says*. Everything
+checked against the real world (windows, files, the browser, reminders), not against what Iris *says*. Everything
 is harmless and cleaned up afterwards: windows it opens are closed without saving, reminders it sets are removed,
 music is paused.
 
-    python tests/agent_eval.py                 # Jarvis as configured (privacy guard on)
+    python tests/agent_eval.py                 # Iris as configured (privacy guard on)
     python tests/agent_eval.py --cloud-all     # every task on the cloud brain (to compare)
     python tests/agent_eval.py --only notepad  # one task
 
@@ -66,7 +66,7 @@ def close_windows(pattern):
 
 
 def notepad_text():
-    """The text of every open Notepad window (Jarvis may open a new one)."""
+    """The text of every open Notepad window (Iris may open a new one)."""
     import pywinauto
 
     texts = []
@@ -125,8 +125,8 @@ TASKS = [
     {"id": "research", "prompt": "What is the latest stable Python version? Check the web and tell me the number.",
      "check": lambda answer, tools: bool(re.search(r"3\.1[3-9]", answer)) and any(
          t in tools for t in ("web_search", "read_webpage"))},
-    {"id": "notepad", "prompt": "Open Notepad and type Jarvis test 42 into it.",
-     "check": lambda answer, tools: "jarvis test 42" in notepad_text().lower(),
+    {"id": "notepad", "prompt": "Open Notepad and type Iris test 42 into it.",
+     "check": lambda answer, tools: "iris test 42" in notepad_text().lower(),
      "cleanup": lambda: close_windows(r"notepad")},
     {"id": "count_py", "prompt": f"How many .py files are directly inside the folder {PROJECT}? Count them.",
      "check": lambda answer, tools: str(len(list(PROJECT.glob('*.py')))) in re.findall(r"\d+", answer)},
@@ -203,7 +203,7 @@ HARD_TASKS = [
 
 
 def run_via_server(task):
-    """Ask the running Jarvis server, exactly like the phone does, then remove the turn from chat memory."""
+    """Ask the running Iris server, exactly like the phone does, then remove the turn from chat memory."""
     import httpx
 
     import dashboard
@@ -281,7 +281,7 @@ def main():
     parser.add_argument("--cloud-all", action="store_true", help="Run every task on the cloud brain.")
     parser.add_argument("--only", help="Run only the task with this id.")
     parser.add_argument("--label", default="", help="A name for this run in the results file.")
-    parser.add_argument("--direct", action="store_true", help="Run in this process instead of the Jarvis server.")
+    parser.add_argument("--direct", action="store_true", help="Run in this process instead of the Iris server.")
     parser.add_argument("--hard", action="store_true", help="Run the harder multi-step tasks instead.")
     parser.add_argument("--all", action="store_true", help="Run every task.")
     args = parser.parse_args()
@@ -289,7 +289,7 @@ def main():
     tasks = [task for task in pool if not args.only or task["id"] == args.only]
     results, run_id = [], datetime.now().strftime("%Y%m%d-%H%M%S")
     for task in tasks:
-        # Through the real server by default: desktop actions need Jarvis's own process (a test shell started from
+        # Through the real server by default: desktop actions need Iris's own process (a test shell started from
         # another app loses keyboard focus to that app). --direct runs in this process (needed for --cloud-all).
         result = run(task, args.cloud_all) if (args.direct or args.cloud_all) else run_via_server(task)
         results.append(result)

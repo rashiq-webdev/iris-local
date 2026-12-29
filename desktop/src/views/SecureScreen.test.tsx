@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import SecureScreen, { describe as explain, describeControl, type SecureScreenStatus } from "./SecureScreen";
 
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
@@ -17,7 +17,7 @@ function client(status: SecureScreenStatus = off) {
     setSecureScreen: vi.fn().mockResolvedValue({ ok: true, on: true }),
     setSecureScreenControl: vi.fn().mockResolvedValue({ ok: true, on: true }),
     enrolPhone: vi.fn().mockResolvedValue({ ok: true, detail: "Approve the Windows administrator prompt." }),
-  } as unknown as JarvisClient & { enrolPhone: ReturnType<typeof vi.fn>; secureScreen: ReturnType<typeof vi.fn>; setSecureScreen: ReturnType<typeof vi.fn>;
+  } as unknown as IrisClient & { enrolPhone: ReturnType<typeof vi.fn>; secureScreen: ReturnType<typeof vi.fn>; setSecureScreen: ReturnType<typeof vi.fn>;
     setSecureScreenControl: ReturnType<typeof vi.fn> };
 }
 

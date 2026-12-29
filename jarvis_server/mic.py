@@ -141,7 +141,7 @@ async def _stream(ws, session, device, epochs, started):
             return 1002, "Unexpected microphone message."
 
     async def access():
-        code, reason, _ = await asyncio.wait_for(asyncio.to_thread(_access, ws, device, epochs), 1)
+        code, reason, _ = await asyncio.wait_for(asyncio.to_thread(_access, ws, device, epochs), audio_stream.PATIENCE_SECONDS)
         return code, reason
 
     async def guard():
@@ -162,11 +162,11 @@ async def _stream(ws, session, device, epochs, started):
             return result
         started()
         configured = True
-        await asyncio.wait_for(ws.send_json(config), 1)
+        await asyncio.wait_for(ws.send_json(config), audio_stream.PATIENCE_SECONDS)
         await asyncio.wait_for(ready.wait(), 8)
         while True:
-            await asyncio.wait_for(slots.acquire(), 5)
-            packet = await asyncio.wait_for(asyncio.to_thread(session.next), 2)
+            await asyncio.wait_for(slots.acquire(), audio_stream.ACK_SECONDS)
+            packet = await asyncio.wait_for(asyncio.to_thread(session.next), audio_stream.PATIENCE_SECONDS)
             if not packet:
                 slots.release()
                 continue
@@ -179,7 +179,7 @@ async def _stream(ws, session, device, epochs, started):
                 return WORKER_EXIT.get(session.process.returncode, (1011, "Microphone worker stopped."))
             seq, = audio_stream.SEQ.unpack_from(packet)
             inflight.add(seq)
-            await asyncio.wait_for(ws.send_bytes(packet), 0.2)
+            await asyncio.wait_for(ws.send_bytes(packet), audio_stream.PATIENCE_SECONDS)
 
     tasks = [asyncio.create_task(fn()) for fn in (receive, guard, send)]
     try:

@@ -1,6 +1,6 @@
 """Claude Code and Codex: answering their prompts, sending them messages, starting tasks
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """
@@ -84,6 +84,8 @@ async def claude_approve(request):
         except agent_prompts.StopAnswering as error:
             if "any more" in str(error):  # answered at the PC meanwhile: nothing is waiting now
                 pending.unlink(missing_ok=True)
+            # Kept: the step list is gone after a restart, and this is how a changed Claude Code dialog shows (2026-12-29).
+            state.audit("claude_code", "answer_on_screen_refused", {"kind": waiting.get("kind"), "why": str(error)[:200]})
             srv.record_step("failed", "answer Claude on the PC", str(error))
             return JSONResponse({"error": str(error)}, status_code=409)
         except Exception as error:  # noqa: BLE001 - shown on the phone, never as answered

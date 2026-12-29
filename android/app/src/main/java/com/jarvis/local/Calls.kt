@@ -16,9 +16,9 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Calls and replies from the PC (Jarvis Connect C10), in the listener process. Only with the owner's switch on this
+ * Calls and replies from the PC (Iris Connect C10), in the listener process. Only with the owner's switch on this
  * phone (default off) and Android's permissions (call, answer calls, phone state); otherwise each command is
- * reported back as refused, so Jarvis Desktop never says "calling" when nothing happened. Call audio stays on the
+ * reported back as refused, so Iris Desktop never says "calling" when nothing happened. Call audio stays on the
  * phone. The call state goes to the PC without the number or a name.
  */
 object Calls {
@@ -44,9 +44,9 @@ object Calls {
         Manifest.permission.ANSWER_PHONE_CALLS, Manifest.permission.READ_PHONE_STATE).filterNot { granted(context, it) }
 
     private fun report(context: Context, body: JSONObject) {
-        val key = Jarvis.deviceKey(context) ?: return
+        val key = Iris.deviceKey(context) ?: return
         Thread {
-            try { Jarvis.call("/app/calls", "POST", body.toString().toByteArray(), deviceKey = key, timeoutMs = 15_000) }
+            try { Iris.call("/app/calls", "POST", body.toString().toByteArray(), deviceKey = key, timeoutMs = 15_000) }
             catch (_: Exception) { }
         }.start()
     }
@@ -54,7 +54,7 @@ object Calls {
     private fun result(context: Context, command: String, result: String) =
         report(context, JSONObject().put("command", command).put("result", result))
 
-    /** One command from Jarvis Desktop (the events feed). */
+    /** One command from Iris Desktop (the events feed). */
     @Suppress("DEPRECATION")  // acceptRingingCall / endCall: deprecated since Android 10, still the documented way
     fun handle(context: Context, command: JSONObject) {
         val type = command.optString("type")

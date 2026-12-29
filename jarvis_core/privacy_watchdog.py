@@ -1,5 +1,5 @@
-"""Privacy Mode's watchdog (Jarvis Connect C4): a separate process that ends Privacy Mode (screens back, Windows
-locked) when it must, even if the Jarvis server hangs or crashes.
+"""Privacy Mode's watchdog (Iris Connect C4): a separate process that ends Privacy Mode (screens back, Windows
+locked) when it must, even if the Iris server hangs or crashes.
 
 Started by privacy_mode.turn_on with the server's process id; checks once a second and exits when Privacy Mode is
 off. decide() is the whole policy, kept pure so it is tested directly.
@@ -18,7 +18,7 @@ def decide(on, heartbeat_age, server_alive, physical_active, limit, paused=False
         return "exit"
     if physical_active:
         return "a PC screen came back (Win+P, a monitor, or Windows)"
-    if paused:  # any emergency stop (Jarvis Desktop's Ctrl+Alt+Shift+J, the tray, the phone) is a local way out
+    if paused:  # any emergency stop (Iris Desktop's Ctrl+Alt+Shift+J, the tray, the phone) is a local way out
         return f"{ASSISTANT_NAME} was paused (emergency stop)"
     if not server_alive:
         return f"the {ASSISTANT_NAME} server stopped"

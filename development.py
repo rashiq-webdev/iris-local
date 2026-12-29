@@ -1,4 +1,4 @@
-"""Inspect repositories inside the Jarvis workspace with fixed Git commands."""
+"""Inspect repositories inside the Iris workspace with fixed Git commands."""
 import os
 import re
 import shutil

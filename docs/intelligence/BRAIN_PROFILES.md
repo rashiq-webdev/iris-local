@@ -1,6 +1,6 @@
 # Brain profiles
 
-A brain profile says which local model, context size, answer length and thinking setting Jarvis uses for one kind of
+A brain profile says which local model, context size, answer length and thinking setting Iris uses for one kind of
 request. They apply to the local (Ollama) brain only. The optional cloud brain and the llama.cpp provider are unchanged.
 
 Code: `jarvis_core/brain_profiles.py`. Screen: AI Hub, Brains tab, "Profiles". Routes: `/api/v1/ai-hub/brains`.
@@ -11,7 +11,7 @@ Code: `jarvis_core/brain_profiles.py`. Screen: AI Hub, Brains tab, "Profiles". R
 | --- | --- | --- |
 | reflex | No language model. Only the fixed, instant commands run. Anything else answers "Reflex mode only does fixed commands." | none |
 | lite | A small model for PCs that cannot run the everyday one comfortably | the catalog's first `lite` recommendation for this PC, else `qwen3.5:2b` |
-| voice | Spoken conversation and Jarvis Live | the everyday model (see below) |
+| voice | Spoken conversation and Iris Live | the everyday model (see below) |
 | balanced | Everyday requests | the everyday model you chose in Models |
 | coding | Programming requests | the catalog's first `coding` recommendation, else `qwen3.5:9b` |
 | deep | Hard problems | the Colibri deep brain when it is set up; otherwise the catalog's first `deep` recommendation, else `qwen3.5:9b` |
@@ -43,7 +43,7 @@ Auto decides per request, in this order:
 
 1. an explicit deep request -> deep
 2. a fixed command -> reflex (these are answered by the existing command router before any model is built)
-3. a spoken turn (voice conversation, Jarvis Live) -> voice
+3. a spoken turn (voice conversation, Iris Live) -> voice
 4. a coding request (keywords such as code, bug, function, python, refactor) -> coding
 5. otherwise -> balanced
 
@@ -64,7 +64,7 @@ or cloud, with the Reflex answer.
 A model must be installed locally. Lite, voice, balanced, coding and deep accept official catalog models only. Community
 accepts models from the community catalog; custom accepts models you imported. Refusals are plain sentences.
 
-Trust is unchanged. Non-official models stay chat-only through `model_trust` (tools need Jarvis's own tests and your
+Trust is unchanged. Non-official models stay chat-only through `model_trust` (tools need Iris's own tests and your
 confirmation for that exact build); activating a profile never writes a grant. An official model the catalog marks as
 not supporting tools also runs chat-only. The local engine allowlist now covers the two original models, the official
 catalog, the community catalog and your imports.

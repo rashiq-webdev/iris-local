@@ -43,7 +43,8 @@ object RouteMemory {
         } catch (_: Exception) { }
     }
 
-    fun forget(context: Context) { try { file(context).delete() } catch (_: Exception) { } ; kind = null; url = null }
+    /** Another PC is in use: what worked for the last one says nothing (its file was swapped by PcBook). */
+    fun reset() { kind = null; url = null; savedAt = 0L }
 
     /** The saved route kind ("home", "tunnel", "tailscale", "other", "none") and when it was seen, from any process. */
     fun saved(context: Context): Pair<String?, Long> = try {
@@ -58,7 +59,7 @@ object RouteMemory {
  * network changing, the app opening, a request that failed on every route, the PC saying its network changed, and the
  * owner's "Retry now". All go through [request]: one run at a time, spaced and backed off by [RecoveryPolicy], on a short
  * background thread that ends; nothing here loops or holds a wake lock. Each run: refresh connect-info over whatever route
- * works (Jarvis.call walks them), probe the home Wi-Fi with a signed request, look for the PC with network discovery if
+ * works (Iris.call walks them), probe the home Wi-Fi with a signed request, look for the PC with network discovery if
  * the probe failed, and probe again. The owner's pairing and saved address are never changed here.
  */
 object SelfHeal {
@@ -81,7 +82,7 @@ object SelfHeal {
     fun request(context: Context?, reason: String, force: Boolean = false) {
         val app = context?.applicationContext ?: return
         if (running.get()) return                  // a pass is under way: it sees the latest state
-        if (Jarvis.deviceKey(app) == null) return  // not paired: nothing to heal
+        if (Iris.deviceKey(app) == null) return  // not paired: nothing to heal
         val decision = RecoveryPolicy.decide(System.currentTimeMillis(), lastStart, failures, force)
         when (decision) {
             RecoveryPolicy.Decision.RunNow -> start(app, reason)
@@ -93,7 +94,7 @@ object SelfHeal {
         }
     }
 
-    /** A call failed on every route (Jarvis.call). */
+    /** A call failed on every route (Iris.call). */
     fun noteFailure(context: Context?) = request(context, "request failed")
 
     private val recheck = AtomicBoolean(false)
@@ -143,7 +144,7 @@ object SelfHeal {
 
     /** One recovery pass. True when the PC answered on some route. */
     private fun heal(app: Context): Boolean {
-        Jarvis.appContext = app
+        Iris.appContext = app
         LanClient.load(app)
         val synced = try { ConnectSync.refresh(app) } catch (_: Exception) { false }
         LanClient.load(app)  // the sync may have learned a new home address
@@ -167,13 +168,14 @@ object SelfHeal {
     /** The PC lists every private address it has (Wi-Fi, virtual adapters); the one the phone kept may not be the one on this
      *  Wi-Fi. Try the others with the same pinned certificate: a wrong one just fails to connect or to match the pin. */
     private fun tryCandidates(app: Context): Boolean {
+        val turn = Iris.book(app).turn()
         val known = LanClient.known() ?: return false
         val saved = LanClient.state(app).optJSONArray("lan_candidates") ?: return false
         for (i in 0 until minOf(saved.length(), 4)) {
             val host = saved.optString(i)
             if (host == known.host || !PairLink.privateIpv4(host)) continue
             if (ConnectSync.probe(app, LanClient.Endpoint(host, known.port, known.fingerprint))) {
-                LanClient.update(app) { it.put("lan_host", host) }
+                LanClient.update(app, turn) { it.put("lan_host", host) }
                 return true
             }
         }

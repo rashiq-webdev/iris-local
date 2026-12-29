@@ -8,7 +8,7 @@ import org.json.JSONObject
 import java.security.MessageDigest
 
 /**
- * Sending files from the phone to a shared folder on the PC (Jarvis Connect C5): the PC's checked, resumable upload
+ * Sending files from the phone to a shared folder on the PC (Iris Connect C5): the PC's checked, resumable upload
  * (jarvis_core/connect_files.py) from native code, so the share sheet works without the app's window. The file is
  * read twice (once for its SHA-256, once to send it in 4 MB chunks); the PC refuses it if anything arrives damaged.
  */
@@ -35,7 +35,7 @@ object ShareUpload {
 
     /** The PC's identity failed its check (the pinned certificate changed, or TLS refused it). Never worded as a dropped connection. */
     private fun notTrusted(error: Throwable) = chain(error).any {
-        it is Jarvis.PinMismatch || it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException
+        it is Iris.PinMismatch || it is javax.net.ssl.SSLException || it is java.security.cert.CertificateException
     }
 
     /** The network kind of failure: no connection, a timeout, an unknown name. */
@@ -108,18 +108,18 @@ object ShareUpload {
     }
 
     fun inbox(): Target? {
-        val key = Jarvis.appContext?.let { Jarvis.deviceKey(it) } ?: return null
-        val reply = Jarvis.call("/api/v1/connect/files", deviceKey = key, timeoutMs = 15_000)
+        val key = Iris.appContext?.let { Iris.deviceKey(it) } ?: return null
+        val reply = Iris.call("/api/v1/connect/files", deviceKey = key, timeoutMs = 15_000)
         if (reply.status != 200) return null
         return chooseInbox(JSONObject(reply.body).getJSONArray("shares"))
     }
 
     /** Upload one file; progress(sent, total). Returns the name it got on the PC, or throws with the reason. */
     fun upload(context: Context, uri: Uri, target: Target, progress: (Long, Long) -> Unit): String {
-        val key = Jarvis.deviceKey(context) ?: throw IllegalStateException("This phone isn't paired.")
+        val key = Iris.deviceKey(context) ?: throw IllegalStateException("This phone isn't paired.")
         val (name, _) = describe(context, uri)
         val (hash, size) = sha256(context, uri)
-        val start = Jarvis.call("/api/v1/connect/files/upload", "POST", JSONObject().put("share", target.id)
+        val start = Iris.call("/api/v1/connect/files/upload", "POST", JSONObject().put("share", target.id)
             .put("dir", "").put("name", name).put("size", size).put("sha256", hash).toString().toByteArray(),
             deviceKey = key, timeoutMs = 30_000)
         val begun = JSONObject(start.body.ifEmpty { "{}" })
@@ -128,7 +128,7 @@ object ShareUpload {
         var offset = begun.optLong("offset", 0L)  // a retry of the same file continues where the PC is
         fun giveUp(why: String): Nothing {
             try {
-                Jarvis.call("/api/v1/connect/files/upload/$id/cancel", "POST", "{}".toByteArray(), deviceKey = key,
+                Iris.call("/api/v1/connect/files/upload/$id/cancel", "POST", "{}".toByteArray(), deviceKey = key,
                     timeoutMs = 15_000)
             } catch (_: Exception) { }
             throw IllegalStateException(why)
@@ -149,16 +149,16 @@ object ShareUpload {
                     filled += read
                 }
                 if (filled == 0) break
-                val reply = Jarvis.call("/api/v1/connect/files/upload/$id/chunk?offset=$offset", "POST",
+                val reply = Iris.call("/api/v1/connect/files/upload/$id/chunk?offset=$offset", "POST",
                     buffer.copyOf(filled), "application/octet-stream", deviceKey = key, timeoutMs = 120_000)
                 if (reply.status != 200) {
-                    giveUp(JSONObject(reply.body.ifEmpty { "{}" }).optString("error", "The PC said ${reply.status}."))
+                    giveUp(PcProblem.reason(reply.body, reply.status))
                 }
                 offset = JSONObject(reply.body).getLong("offset")
                 progress(offset, size)
             }
         } ?: throw IllegalStateException("The file can't be read.")
-        val finish = Jarvis.call("/api/v1/connect/files/upload/$id/finish", "POST",
+        val finish = Iris.call("/api/v1/connect/files/upload/$id/finish", "POST",
             JSONObject().put("conflict", "rename").toString().toByteArray(), deviceKey = key, timeoutMs = 120_000)
         val done = JSONObject(finish.body.ifEmpty { "{}" })
         if (finish.status != 200) giveUp(done.optString("error", "The PC said ${finish.status}."))

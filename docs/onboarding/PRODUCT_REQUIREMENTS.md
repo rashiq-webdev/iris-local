@@ -2,13 +2,13 @@
 
 Status: **audit and specification, nothing implemented.** Base commit `4864226`, 2026-12-07. Scope: the first-run
 experience on Windows and Android, reusing what exists. Related: `USER_JOURNEY.md`, `WINDOWS_FLOW.md`, `ANDROID_FLOW.md`.
-"IRIS" stands for the approved product name; code today still says Jarvis.
+"IRIS" stands for the product name; the code said Jarvis when this was written.
 
 ## 1. What exists today (verified in code)
 
 | Component | File | What it does |
 |---|---|---|
-| First screen and gate | `desktop/src/App.tsx:25-171`, `desktop/src/views/Onboarding.tsx` | Checks that the local server answers and the app can sign in. If the server is absent and the bundled installer exists, offers "Set up Jarvis on this PC" with a consent list of downloads and checkboxes for voice, NVIDIA voice libraries and Ollama |
+| First screen and gate | `desktop/src/App.tsx:25-171`, `desktop/src/views/Onboarding.tsx` | Checks that the local server answers and the app can sign in. If the server is absent and the bundled installer exists, offers "Set up Iris on this PC" with a consent list of downloads and checkboxes for voice, NVIDIA voice libraries and Ollama |
 | Installer bridge | `desktop/src-tauri/src/setup.rs` (`setup_state`, `run_setup`), `desktop/src/setup.ts` | Runs the bundled `scripts/install.ps1` hidden, streams progress lines to the UI, detects an NVIDIA driver and an Ollama install |
 | Model step | `desktop/src/views/ModelStep.tsx` | Shows this PC (graphics card and memory budget, RAM, free disk), the top three everyday models from the AI Hub recommendation, licence and "non-commercial" chips, confirm dialog with size, a download progress card, "Skip for now", and an Advanced section by purpose (Voice, Everyday, Lite, Coding, Deep) |
 | Live voice step | `desktop/src/views/LiveSetup.tsx`, `desktop/src/liveSetup.ts` | Optional download of the LiveKit voice stack with a confirmation; also reachable from the installer's question (`installer-hooks.nsh`, `--setup-live`) |
@@ -98,7 +98,7 @@ has no Tamil resources yet).
 The mapping from feature to permission already exists as data (`Capability` in `FeatureRegistry.kt`), so the screen is
 generated from the registry, not hand-written.
 
-Windows has no runtime permission prompts for Jarvis itself; its education is the permission-mode explanation
+Windows has no runtime permission prompts for Iris itself; its education is the permission-mode explanation
 (`Settings.tsx` `MODE_TEXT`) shown once, with Safe as the default for Easy.
 
 ## 6. Existing users after an upgrade

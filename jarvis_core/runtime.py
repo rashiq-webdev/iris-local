@@ -26,7 +26,7 @@ CLOUD_GROUPS = {"system", "web", "models", "claude_public"}  # claude_public = o
 CLOUD_SAFE_TOOLS = {
     "system_overview", "gpu_metrics", "disk_space", "top_processes", "media_key", "open_windows_settings",
     "lock_computer", "schedule_power_action", "cancel_shutdown", "web_search", "read_webpage", "open_website",
-    "youtube_search", "play_on_youtube", "youtube_control",  # public YouTube only, in Jarvis's own browser
+    "youtube_search", "play_on_youtube", "youtube_control",  # public YouTube only, in Iris's own browser
     "local_models", "unload_model", "jarvis_status", "claude_status_check",
     # text the user is writing on purpose (prompts, reports, email drafts) and the skill list
     "save_prompt", "list_prompts", "get_prompt", "delete_prompt", "save_report", "draft_email", "list_skills",
@@ -122,8 +122,8 @@ MAX_TOOLS = 18
 MAX_TURNS = 12
 KEYWORDS = {
     "claude": r"claude|anthropic|coding agent|my agent|continue (?:the |my )?(?:work|task)|tell (?:it|him) to|"
-              r"improve (?:yourself|your|jarvis)|your (?:ui|interface|design|code|features?)|upgrade yourself|"
-              r"fix yourself|add (?:a |an )?(?:feature|panel|button) to (?:jarvis|you|the hud)|jarvis (?:ui|hud)",
+              r"improve (?:yourself|your|iris|jarvis)|your (?:ui|interface|design|code|features?)|upgrade yourself|"
+              r"fix yourself|add (?:a |an )?(?:feature|panel|button) to (?:iris|jarvis|you|the hud)|(?:iris|jarvis) (?:ui|hud)",
     "system": r"\bcpu|\bram\b|gpu|vram|temperature|disk|storage|battery|volume|mute|louder|quieter|media|"
               r"\bplay\b|pause|next track|previous track|wi-?fi|network|internet|uptime|\block\b|shut ?down|restart|"
               r"process|slow|performance|settings|resource|memory usage|system",
@@ -135,12 +135,12 @@ KEYWORDS = {
     "dev": r"\bgit\b|commit|\bdiff\b|branch|\bbuild\b|\btests?\b|\bnpm\b|\bnode\b|python|\bgo\b|golang|project|"
            r"server|\bdev\b|\bcode\b|repo|expo|react|docker|dependenc|health|localhost|pytest|lint|compile",
     "android": r"phone|android|mobile|\bcall\b|\bdial|\bsms\b|whatsapp|contact|\badb\b|mirror|\bapk\b",
-    # Paired devices through Jarvis Connect (b05): send a link or text, ring, media keys, battery.
+    # Paired devices through Iris Connect (b05): send a link or text, ring, media keys, battery.
     "connect": r"\bphone|\bpaired\b|\bring (?:my|the)\b|send (?:this |the |a )?(?:link|text)|\bbattery\b|media|\bpause\b|next song|previous song",
     "comms": r"message|e-?mail|\bsms\b|whatsapp|\bdraft|\btext (?:mom|dad|my|him|her)",
-    "skills": r"\bskills?\b|learn (?:a|to|how)\b|teach (?:you|jarvis)",
+    "skills": r"\bskills?\b|learn (?:a|to|how)\b|teach (?:you|iris|jarvis)",
     "browser": r"\bclick|\bfill\b|\bform\b|sign in|log ?in|\bbutton|\btabs?\b|on (?:the|this) (?:page|site|website)|"
-               r"this page|in (?:the|jarvis'?s?) browser|playwright|automate|first (?:video|result|link)|"
+               r"this page|in (?:the|iris'?s?|jarvis'?s?) browser|playwright|automate|first (?:video|result|link)|"
                r"play (?:the|that|it)\b|add to cart|scroll (?:down|up)|search box|select (?:the|an?)\b",
     "calls": r"whatsapp call|video call|voice call|internet call|wifi call|voip|\bmeeting\b|\bmeet\b|zoom|teams|"
              r"join (?:the )?call|call .* on whatsapp|whatsapp .*call",
@@ -178,7 +178,7 @@ PRIORITY = (
 SELF_CHANGE = re.compile(
     r"\b(improve|upgrade|change|update|redesign|fix|modify|enhance|rework|polish|add|remove|make)\b.{0,40}"
     r"\b(yourself|your (?:ui|interface|design|code|look|layout|hud|dashboard|features?|app|panel|gauges?|screen|page)|"
-    r"jarvis(?:'s)? (?:ui|interface|design|code|hud|dashboard|app|panel|page)|the (?:jarvis|hud|call page|dashboard))",
+    r"(?:iris|jarvis)(?:'s)? (?:ui|interface|design|code|hud|dashboard|app|panel|page)|the (?:iris|jarvis|hud|call page|dashboard))",
     re.I)
 
 
@@ -189,7 +189,7 @@ def select_groups(prompt, mode):
 def select_groups_info(prompt, mode):
     """Return (groups, matched): matched is False when no keyword matched and defaults were used."""
     if SELF_CHANGE.search(prompt):
-        # Changing Jarvis itself is coding work for Claude Code; offering only those tools stops the small local
+        # Changing Iris itself is coding work for Claude Code; offering only those tools stops the small local
         # model from reaching for unrelated system tools ("gauges" -> Windows settings).
         return ["claude"], True
     text = prompt.casefold().replace("claude code", "claude")
@@ -372,7 +372,7 @@ LIVE_ACK = {"en": "On it.", "ta": "சரி."}
 
 
 def acknowledge_live_command(command, language):
-    """Jarvis Live: say "On it." the moment a spoken PC command is understood, before the brain plans it (owner,
+    """Iris Live: say "On it." the moment a spoken PC command is understood, before the brain plans it (owner,
     2026-12-01: a PC command waited ~5 s in silence for its first words). Once per request; chit-chat (the lean
     path) and fast commands (answered without the brain) get no acknowledgement."""
     import time
@@ -440,7 +440,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
 
             groups, matched = tool_index.augment_groups(prompt, tools, groups, matched, broker.mode)
         # Spoken chit-chat (no tool keyword matched): a lean prompt without the default groups' tool schemas, so the
-        # local model starts talking in about a second instead of ~11 s (Jarvis Live measurement, 2026-11-30).
+        # local model starts talking in about a second instead of ~11 s (Iris Live measurement, 2026-11-30).
         # A spoken request that names an action ("open", "volume", "remind me"...) matched a keyword and keeps tools.
         lean = spoken and not matched and not deep
         if deep:
@@ -465,11 +465,12 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
     else:
         if lean:
             chosen = [by_name["jarvis_status"]]
-        elif hybrid and not reusable:
+        elif hybrid and (not reusable or prior.get("user")):
             from . import tool_index
 
+            # A retry or "continue" is chosen by the request it carries on: by its groups alone it lost the retrieved tools.
             cloud_only = brain == "cloud" and not cloud_for_all(settings)
-            chosen = tool_index.select(prompt, tools, broker.mode, groups=groups, matched=matched, settings=settings,
+            chosen = tool_index.select(prior["user"] if reusable else prompt, tools, broker.mode, groups=groups, matched=matched, settings=settings,
                                        allowed=(lambda tool: tool.name in CLOUD_SAFE_TOOLS) if cloud_only else None).tools
         else:
             chosen = offer_file_to_phone(prior.get("user", "") if prior else prompt, pick_tools(tools, groups), groups,
@@ -485,9 +486,9 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 brain = "local"
             chosen = chosen + extra
     if local_only and brain == "cloud" and (local_only is True or lean):
-        # True: never the cloud ("fast"). "chat" (Jarvis Live): conversation stays local, but a PC command uses the
+        # True: never the cloud ("fast"). "chat" (Iris Live): conversation stays local, but a PC command uses the
         # owner's normal brain choice and its privacy guard (2026-12-01: the local model couldn't finish screen tasks
-        # like picking a Chrome profile; the owner turned the cloud brain on and asked Jarvis to do everything).
+        # like picking a Chrome profile; the owner turned the cloud brain on and asked Iris to do everything).
         brain = "local"
     if brain == "cloud" and not deep:
         from . import model_choice
@@ -525,7 +526,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
             engine, run_model = models.make_colibri_engine(settings), settings["colibri_model"]
         elif models.local_provider(settings) == "llamacpp":  # the user's own llama.cpp server on this PC (v2 5.3)
             engine, run_model = models.make_llamacpp_engine(settings, profile), settings["llamacpp_model"]
-            # A llama.cpp server gives Jarvis no way to verify what it runs, so its model has no identity to test or
+            # A llama.cpp server gives Iris no way to verify what it runs, so its model has no identity to test or
             # grant: it passes the same trust gate as an Ollama model and is chat-only unless official (it is not).
             if not model_trust.tools_allowed(model_trust.LLAMACPP_PREFIX + str(run_model)):
                 chosen = []
@@ -556,9 +557,18 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
                 chosen = []  # an experimental model starts chat-only: it is never offered a tool (model_trust)
             # Selection (including priority, caps and skill grants) is complete before presentation.
             chosen = sorted(chosen, key=lambda tool: tool.name)
+    if ollama and not (matched or active_skills or spoken or broker.dry_run or engine_options.get("think")):
+        from . import sums
+
+        # A plain question (its words ask for no tool) about an amount the user gave the numbers for: the computer works the
+        # sum out and the model only says it. With the answer there, no tools: it used to search the web for the user's own sum.
+        worked_out = sums.for_chat(engine, run_model, prompt, context)
+        if worked_out:
+            context = "\n\n".join(part for part in (context, worked_out) if part)
+            chosen = []
     broker.tools = {tool.name: tool for tool in chosen}
 
-    class JarvisAgent(OrchestratorAgent):
+    class IrisAgent(OrchestratorAgent):
         def _check_tool_allowed(self, tc):
             denial = super()._check_tool_allowed(tc)
             if denial is not None and broker.last_denial:
@@ -574,7 +584,7 @@ def build(prompt, model, channel, *, confirmer=None, mode=None, profile=None, la
         system += ("\n\nDRY RUN: nothing you do is carried out. A tool result that starts with 'Dry run, nothing was done' "
                    "is what would have happened. Treat that step as done, do not repeat it, continue the plan, and "
                    "finish by telling the user, step by step, what you would do.")
-    agent = JarvisAgent(
+    agent = IrisAgent(
         engine, run_model, tools=[to_openjarvis(tool, broker) for tool in chosen], max_turns=MAX_TURNS,
         temperature=0.3, max_tokens=(max_tokens if selection is not None else PROFILES[profile]["max_tokens"])
         if brain == "local" else 2048,

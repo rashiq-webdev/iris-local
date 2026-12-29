@@ -2,11 +2,11 @@
 and continued later.
 
 One JSON file per session in `<data folder>\\chat_sessions\\<id>.json`: {id, title, created, updated, channel, owner, messages}. Nothing
-leaves the PC and no audio is stored. Messages are the visible text only (what you said or typed, Jarvis's reply, the tools
+leaves the PC and no audio is stored. Messages are the visible text only (what you said or typed, Iris's reply, the tools
 it used by name). A session is the `chat_id` the app sends, or, when none is sent, the same owner's chat within the last
 30 minutes. Each chat has an owner: this PC sees all of them, a paired phone (or a call page opened from another machine) only
 the chats it started itself. At most 200 sessions (the oldest are deleted) and 1000 messages each. Switch it off with the setting
-`chat_history` (false). Delete one session or all of them from Chat > History (Jarvis Desktop, this PC only).
+`chat_history` (false). Delete one session or all of them from Chat > History (Iris Desktop, this PC only).
 """
 import json
 import re
@@ -85,7 +85,7 @@ def _message(who, text, **extra):
     return item
 
 
-# Who may see a chat. Every session carries an "owner": "pc" for this PC itself (Jarvis Desktop and the HUD on this PC),
+# Who may see a chat. Every session carries an "owner": "pc" for this PC itself (Iris Desktop and the HUD on this PC),
 # "phone:<device id>" for one paired phone, "web" for a call page opened from another machine. This PC sees every chat (it holds
 # them all); a phone or a remote page sees only the chats it started itself. A chat from before owners existed counts as the PC's.
 PC = "pc"
@@ -122,7 +122,7 @@ def _latest_for(owner):
     return None
 
 
-def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, spoken=False, note="", owner=PC):
+def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, spoken=False, note="", owner=PC, attached="", task=""):
     """Add one exchange. Returns the session id, or None when history is off or there was nothing to keep. A chat_id that
     names another owner's chat is not appended to: the exchange starts a new chat of this owner's own."""
     if not enabled() or not (user or reply):
@@ -139,9 +139,10 @@ def record(chat_id, channel, user, reply, *, tools=(), brain="", seconds=None, s
                        "created": stamp, "updated": stamp, "channel": channel, "owner": owner, "auto": not valid_id(chat_id),
                        "messages": []}
         if user:
-            session["messages"].append(_message("you", user, spoken=True if spoken else None))
+            session["messages"].append(_message("you", user, spoken=True if spoken else None, attached=str(attached)[:60]))
         if reply:
-            session["messages"].append(_message("jarvis", reply, tools=list(tools)[:20], brain=str(brain)[:60], seconds=seconds))
+            session["messages"].append(_message("jarvis", reply, tools=list(tools)[:20], brain=str(brain)[:60], seconds=seconds,
+                                                 task=str(task or "")[:64]))
         if note:
             session["messages"].append(_message("note", note))
         session["messages"] = session["messages"][-MAX_MESSAGES:]

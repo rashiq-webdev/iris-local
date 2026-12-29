@@ -54,6 +54,23 @@ def _must(argv, **kw):
     return result
 
 
+def open_link(url, which=shutil.which, popen=subprocess.Popen):
+    """Open an already checked link in the app chosen for it (xdg-open). Some browsers keep xdg-open waiting until they
+    are closed, so no answer within a few seconds means it opened; only a quick failure is an error."""
+    if url.partition(":")[0].casefold() not in ("https", "http", "mailto"):
+        raise ValueError("Only web and email links can be opened.")
+    exe = which("xdg-open")
+    if not exe:
+        raise NotAvailableHere("Links can't be opened: xdg-open (package xdg-utils) is not installed")
+    opened = popen([exe, url], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        code = opened.wait(timeout=3)
+    except subprocess.TimeoutExpired:
+        return
+    if code:
+        raise OSError("This PC has no app set up to open that link.")
+
+
 # ------------------------------------------------------------------------------------------------ system controls
 
 def volume_argv(key, which=shutil.which):

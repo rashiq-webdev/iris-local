@@ -13,7 +13,7 @@ Routes (all under /api/v1/companion/, see docs/companion/PERSONALIZATION.md):
   GET/POST personal/feature      the on/off switch of the Companion on this PC (this PC only)
   GET  personal/history?device=, POST personal/history/clear   the event store's history (this PC only; needs companion_events)
 
-Who: this PC (Jarvis Desktop, the HUD at the PC) names any `device` (or "pc" for its own); a paired phone gets its OWN data whatever it
+Who: this PC (Iris Desktop, the HUD at the PC) names any `device` (or "pc" for its own); a paired phone gets its OWN data whatever it
 sends (naming another device is refused); anything else (a browser over Tailscale, a phone that did not identify itself) is refused.
 Off by default (setting companion_enabled): reads say so, writes and previews are refused, deletes still work, the tick does nothing.
 """
@@ -450,7 +450,7 @@ async def memory_export(request):
         return refused
     data = await _run(memory.export, owner)
     return Response(memory.dumps(data), media_type="application/json",
-                    headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="jarvis-companion-memory.json"'})
+                    headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="iris-companion-memory.json"'})
 
 
 # ---------------------------------------------------------------- handlers: rules, briefing

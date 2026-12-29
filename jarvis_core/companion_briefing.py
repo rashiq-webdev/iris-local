@@ -1,4 +1,4 @@
-"""Jarvis Companion briefings: a short morning / evening / custom summary built from what Jarvis really knows right now.
+"""Iris Companion briefings: a short morning / evening / custom summary built from what Iris really knows right now.
 
 Deterministic: every line comes from a value read from real state (tasks, reminders, approvals, Claude/Codex sessions, downloads, the
 PC's battery and disk, the phone's own notifications). Nothing is estimated or invented: a source that cannot be read leaves its section

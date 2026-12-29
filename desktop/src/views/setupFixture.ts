@@ -1,7 +1,7 @@
 // A stand-in for the server in the setup tests: the setup state (jarvis_core/onboarding.py, simplified), the AI Hub
 // payload and downloads, and the chat. Every request is recorded so tests can check what was saved and what was not.
 import { vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { Download, HubView } from "../aiHub";
 import { STEP_IDS, type SetupStatus } from "../onboardingApi";
 import { HUB } from "./aiHubFixture";
@@ -21,7 +21,7 @@ export function freshStatus(over: Partial<SetupStatus> = {}): SetupStatus {
 }
 
 export interface Fake {
-  client: JarvisClient;
+  client: IrisClient;
   state: SetupStatus;
   hub: HubView;
   downloads: Download[];
@@ -71,6 +71,6 @@ export function fake(over: { status?: Partial<SetupStatus>; hub?: Partial<HubVie
     remoteAccess: async () => ({ installed: false, running: false, certificates: false, serving: false, address: "", next: [] }),
     phoneAccessSetup: async () => ({ running: false, step: "", message: "", link: "", error: "", done: false }),
     startPairing: async () => ({ code: "123456", expires_in: 300, qr_svg: "" }), cancelPairing: async () => undefined,
-  } as unknown as JarvisClient;
+  } as unknown as IrisClient;
   return out;
 }

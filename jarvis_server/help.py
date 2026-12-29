@@ -1,6 +1,6 @@
 """The Help Center API: /api/v1/help/*.
 
-Reads are for anyone signed in (Jarvis Desktop, a paired phone, the HUD): the knowledge base is public product text.
+Reads are for anyone signed in (Iris Desktop, a paired phone, the HUD): the knowledge base is public product text.
 Writes are only the local feedback file (permission action help.feedback). The read-only diagnostic preview needs a
 confirmed request from this PC. The Help AI rewrite is opt-in per request and never changes sources or actions
 (jarvis_core/help_service.py, help_ai.py).

@@ -1,4 +1,4 @@
-"""Jarvis Connect C7: the clipboard between the phone and the PC. A fake Windows clipboard stands in for the real
+"""Iris Connect C7: the clipboard between the phone and the PC. A fake Windows clipboard stands in for the real
 one, so running the tests never touches the owner's clipboard."""
 import sys as _sys
 import unittest as _unittest
@@ -153,7 +153,7 @@ class RouteTests(Base):
         self.server = server
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")

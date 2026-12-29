@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { type Pill } from "../confirmPill";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn().mockResolvedValue(undefined) }));
@@ -93,7 +93,7 @@ function fakeClient(feeds: unknown[]) {
     if (path.startsWith("/api/v1/guide/pill?")) return feeds.length > 1 ? feeds.shift() : feeds[0];
     return { ok: true };
   });
-  return { signedIn: true, signIn: vi.fn(), request } as unknown as JarvisClient & { request: ReturnType<typeof vi.fn> };
+  return { signedIn: true, signIn: vi.fn(), request } as unknown as IrisClient & { request: ReturnType<typeof vi.fn> };
 }
 
 describe("ConfirmPill page", () => {

@@ -1,4 +1,4 @@
-"""Voice lock: Jarvis answers voice commands only when the speaker sounds like the enrolled user.
+"""Voice lock: Iris answers voice commands only when the speaker sounds like the enrolled user.
 
 The user records a few phrases once from the signed-in call page (the same microphone path as calls). Each phrase
 becomes a speaker embedding (3D-Speaker CAM++ via sherpa-onnx, on this PC). Their average is the voiceprint, kept in
@@ -136,9 +136,9 @@ MIN_SPEECH_LOUDNESS = 0.085
 APP_MIN_LOUDNESS = 0.03
 
 
-# Jarvis Desktop (the PC's own microphone): real Live calls, 2026-11-28 15:47-16:00, the owner's requests measured
+# Iris Desktop (the PC's own microphone): real Live calls, 2026-11-28 15:47-16:00, the owner's requests measured
 # 0.039-0.085 (0.6-1.9 s of speech), every one dropped by the 0.085 floor. The owner chose to have it work without
-# the voice lock: the floor only drops room noise, so a TV or a nearby voice can reach Jarvis unless the voice lock
+# the voice lock: the floor only drops room noise, so a TV or a nearby voice can reach Iris unless the voice lock
 # is on (then the voiceprint keeps them out).
 DESKTOP_MIN_LOUDNESS = 0.035
 
@@ -208,7 +208,7 @@ def enroll_app(embeddings):
 
 
 def enroll_desktop(embeddings):
-    """Save the PC microphone's voiceprint (Jarvis Desktop) next to the main one; the main one and the phone's are
+    """Save the PC microphone's voiceprint (Iris Desktop) next to the main one; the main one and the phone's are
     untouched. With no main voiceprint yet, this one becomes the main one too."""
     import numpy
 
@@ -232,7 +232,7 @@ def enroll_desktop(embeddings):
 
 
 def reset_desktop():
-    """Forget only the PC microphone's voiceprint (Jarvis Desktop falls back to the main one)."""
+    """Forget only the PC microphone's voiceprint (Iris Desktop falls back to the main one)."""
     record = load()
     if record and record.pop("desktop", None) is not None:
         state.atomic_write(PRINT_FILE, json.dumps(record))
@@ -254,7 +254,7 @@ def verify(audio, speech=None, source="web"):
     if seconds < 0.3:
         return {"ok": False, "score": None, "reason": "no speech"}
     phone = record.get("app") if source == "app" else None
-    desktop = record.get("desktop") if source == "desktop" else None  # the PC microphone's own print (Jarvis Desktop)
+    desktop = record.get("desktop") if source == "desktop" else None  # the PC microphone's own print (Iris Desktop)
     print_vector = numpy.asarray((phone or desktop or record)["embedding"], dtype="float32")
     score = float(embed(speech) @ print_vector)
     if phone:

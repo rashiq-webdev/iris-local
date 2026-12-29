@@ -102,7 +102,8 @@ internal object ClaudeCodexModel {
         }
     }
 
-    fun startBody(text: String): JSONObject = JSONObject().put("task", text.trim())
+    /** Only sent after the dialog that shows the task: without "confirmed" the PC refuses it ("Confirm first."). */
+    fun startBody(text: String): JSONObject = JSONObject().put("task", text.trim()).put("confirmed", true)
 
     /** What the owner sees after POST /claude/start: the PC's own error or note, plainly. */
     fun startOutcome(status: Int?, body: String?): SendOutcome {
@@ -112,7 +113,7 @@ internal object ClaudeCodexModel {
             status in 200..299 && json?.optBoolean("ok") == true -> SendOutcome(true,
                 message = json.optString("note").ifBlank { "Started. Claude Code is working on it on the PC." }.take(400))
             else -> SendOutcome(false, message = json?.optString("error")?.takeIf { it.isNotBlank() }?.take(600)
-                ?: "The PC couldn't start it ($status).")
+                ?: PcProblem.of(status))
         }
     }
 

@@ -1,7 +1,7 @@
 import "./AiWorkspace.css";
 import Loading from "../ui/Loading";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import {
   agentBrain, agentState, agentTask, agentTasks, answerAgentApproval, chooseAgentBrain, pauseAgentTask, resumeAgentTask,
   retryAgentTask, stopAgentTask,
@@ -99,7 +99,7 @@ function message(failure: unknown) {
 }
 
 export default function AiWorkspace({ client, visible, onOpen }: {
-  client: JarvisClient; visible: boolean; onOpen?: (section: Section, tab?: string) => void;
+  client: IrisClient; visible: boolean; onOpen?: (section: Section, tab?: string) => void;
 }) {
   const [agent, setAgent] = useState<AgentState | null>(null);
   const [view, setView] = useState<"active" | "history">("active");

@@ -13,7 +13,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Jarvis's hands on the phone (the user turns it on once in Settings → Accessibility → Jarvis): read what's on
+ * Iris's hands on the phone (the user turns it on once in Settings → Accessibility → Iris): read what's on
  * screen, tap, type, scroll, Back / Home / Recents. Used by the phone brain (PhoneBrain.kt). It never acts by itself:
  * every action comes from a request the user made, and risky ones (send, pay, delete, call) are confirmed first.
  */

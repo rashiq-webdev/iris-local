@@ -1,5 +1,5 @@
-// Jarvis Desktop (Jarvis 2.0 milestones 6.1-6.6). The window shows the React UI; everything Jarvis does happens in the
-// local Jarvis server (http://127.0.0.1:8765), reached through /api/v1 with the same approvals as the HUD and phone.
+// Iris Desktop (Iris 2.0 milestones 6.1-6.6). The window shows the React UI; everything Iris does happens in the
+// local Iris server (http://127.0.0.1:8765), reached through /api/v1 with the same approvals as the HUD and phone.
 //
 // Like the old HUD window (dashboard.py), this app also owns:
 // - a tray icon: open, microphone off/on, pause (emergency stop), resume, quit;
@@ -25,7 +25,7 @@ use tauri::webview::{PermissionKind, PermissionResponse};
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
-/// Set when Jarvis Desktop is started with --setup-live (the installer's optional "Set up Jarvis Live" answer, or a
+/// Set when Iris Desktop is started with --setup-live (the installer's optional "Set up Iris Live" answer, or a
 /// second launch). The page asks for it with `launch_flags` once it is ready, so a flag that arrives before the page
 /// is listening is not lost.
 static SETUP_LIVE: AtomicBool = AtomicBool::new(false);
@@ -102,7 +102,7 @@ fn report_hotkey(app: &AppHandle, ok: bool) {
     });
 }
 
-/// The local sign-in token Jarvis writes for this Windows account (only this account can read the file). The UI
+/// The local sign-in token Iris writes for this Windows account (only this account can read the file). The UI
 /// trades it for a desktop session at /api/v1/session; it is never stored by the web view.
 #[tauri::command]
 fn local_token() -> Result<String, String> {
@@ -111,7 +111,7 @@ fn local_token() -> Result<String, String> {
         .map_err(|_| format!("{} is running on this PC, but not for this {} account. If another account on this PC uses it, sign out of that account (or restart the PC), then try again.", branding::ASSISTANT_NAME, branding::OS_ACCOUNT))
 }
 
-/// Only the app's own page may use the microphone (for talking to Jarvis); camera and location are always refused.
+/// Only the app's own page may use the microphone (for talking to Iris); camera and location are always refused.
 /// Answering here also means no WebView2 prompt that could wait unseen. Windows' own microphone privacy setting
 /// still applies on top.
 fn permission(url: Option<tauri::Url>, kind: PermissionKind) -> PermissionResponse {
@@ -266,7 +266,7 @@ fn main() {
                 overlay::watch(app.handle().clone()); // the guide overlay exists only while overlay_companion is on
                 pill::watch(app.handle().clone()); // the confirmation pill window exists only while confirm_pill is on
             }
-            // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Jarvis
+            // Registered here, not in the plugin builder: if another app (the old HUD window) holds the hotkey, Iris
             // Desktop still starts; the tray's Pause works either way.
             let emergency = app.global_shortcut().register(hotkey);
             if let Err(error) = &emergency {

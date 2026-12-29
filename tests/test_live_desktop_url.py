@@ -1,4 +1,4 @@
-"""Jarvis Desktop's Live call reaches LiveKit (owner, 2026-12-02: "Cannot connect to Jarvis Live" on the PC): the
+"""Iris Desktop's Live call reaches LiveKit (owner, 2026-12-02: "Cannot connect to Jarvis Live" on the PC): the
 session gives it LiveKit's local address, and the app's content policy allows exactly that address."""
 import asyncio
 import json

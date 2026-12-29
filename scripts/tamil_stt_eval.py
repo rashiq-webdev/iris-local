@@ -1,6 +1,6 @@
-"""Offline Tamil speech-recognition evaluation for Jarvis (no server, no network, no stored audio).
+"""Offline Tamil speech-recognition evaluation for Iris (no server, no network, no stored audio).
 
-It makes Tamil and English test phrases with Jarvis's own voices (Meta MMS Tamil, Kokoro English), degrades them the
+It makes Tamil and English test phrases with Iris's own voices (Meta MMS Tamil, Kokoro English), degrades them the
 ways a real call would (several resampling paths, speed, noise at a stated SNR) and runs them through the SAME
 function the /live/stt route uses (jarvis_server.live_voice._recognize). Per utterance it reports the recognised text,
 whether it was empty, a character error rate, the language, timing and why (voice gate, general model, Tamil model).

@@ -11,7 +11,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /**
- * Shares this phone's notifications with the PC (Jarvis Connect C6), only while the owner's switch in the app is
+ * Shares this phone's notifications with the PC (Iris Connect C6), only while the owner's switch in the app is
  * on (default off) and Android's notification access is granted; the PC also needs this device's "notifications"
  * grant. Only the title and text go, with one-time codes hidden (NotifyRedact). Never: this app's own
  * notifications, ongoing or summary ones, password managers and authenticators; a notification its app marks
@@ -85,9 +85,9 @@ class JarvisNotifications : NotificationListenerService() {
 
     override fun onListenerConnected() {
         instance = this
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         if (worker?.isAlive != true) {
-            worker = Thread({ sendLoop() }, "jarvis-notifications").apply { isDaemon = true; start() }
+            worker = Thread({ sendLoop() }, "iris-notifications").apply { isDaemon = true; start() }
         }
     }
 
@@ -132,9 +132,9 @@ class JarvisNotifications : NotificationListenerService() {
                 entry.optJSONObject("posted")?.let { posted.put(it) }
                 entry.optString("removed").takeIf { it.isNotEmpty() }?.let { removed.put(it) }
             }
-            val key = Jarvis.deviceKey(this) ?: continue
+            val key = Iris.deviceKey(this) ?: continue
             try {
-                val reply = Jarvis.call("/app/notifications", "POST",
+                val reply = Iris.call("/app/notifications", "POST",
                     JSONObject().put("posted", posted).put("removed", removed).toString().toByteArray(),
                     deviceKey = key, timeoutMs = 15_000)
                 if (reply.status == 403) pausedUntil = System.currentTimeMillis() + 10 * 60_000L  // no grant at the PC

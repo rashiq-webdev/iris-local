@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../../api";
+import type { IrisClient } from "../../api";
 import { openMicrophone } from "../../audio";
 import LiveSetup from "../LiveSetup";
 import { onLinux } from "../../setup";
@@ -47,7 +47,7 @@ type Phase = "idle" | "opening" | "testing" | "heard" | "silent" | "failed";
 /** Step 6, voice (optional): a microphone test with a live level meter, and the optional Live voice download. Skip is
  *  always there. The meter is local; no audio leaves this window. */
 export default function VoiceStep({ client, wanted, onDone, onSkip, open = openMeter }: {
-  client: JarvisClient;
+  client: IrisClient;
   /** The person said they want voice. Only changes the wording; nothing is downloaded for them. */
   wanted: boolean;
   onDone: () => void;

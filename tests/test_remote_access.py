@@ -70,7 +70,7 @@ class RemoteAccessTests(IsolatedState):
         self.assertEqual((found["serving"], found["address"]), (False, ""))
         self.assertIn(remote_access.STEPS["serve"], found["next"])
 
-    def test_serve_pointing_elsewhere_is_not_jarvis(self):
+    def test_serve_pointing_elsewhere_is_not_iris(self):
         other = json.loads(json.dumps(SERVING).replace("8765", "3000"))
         self.assertFalse(self.check(serve=other)["serving"])
 

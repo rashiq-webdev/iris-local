@@ -12,11 +12,11 @@ import android.os.SystemClock
 import android.util.Log
 
 /**
- * Jarvis Live on the phone sounds like a phone call (owner's request, 2026-12-01): the earpiece by default, a
+ * Iris Live on the phone sounds like a phone call (owner's request, 2026-12-01): the earpiece by default, a
  * connected headset if there is one, the loudspeaker on request; while it's at your ear the proximity sensor turns
  * the screen off, like the phone app. Everything goes back when the call ends.
  *
- * A Bluetooth headset (owner, 2026-12-02: "Jarvis Live should work through the Bluetooth mic connected to the
+ * A Bluetooth headset (owner, 2026-12-02: "Iris Live should work through the Bluetooth mic connected to the
  * phone") carries both ways: its call profile (SCO) is the communication device, so the WebView's microphone
  * (voice-communication source) records from it and the reply plays in it. The route is kept: when a headset
  * connects or drops mid-call, or something else (the WebView's own audio code) moves the call elsewhere, it's
@@ -155,7 +155,7 @@ class CallAudio(context: Context) {
     private fun holdProximity(on: Boolean) {
         if (on && proximity == null &&
             power.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
-            proximity = power.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "jarvis:live-call").apply {
+            proximity = power.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "iris:live-call").apply {
                 setReferenceCounted(false)
                 acquire(2 * 60 * 60 * 1000L)  // released when the call ends; a 2 h cap like the call itself
             }
@@ -166,7 +166,7 @@ class CallAudio(context: Context) {
     }
 
     companion object {
-        private const val TAG = "JarvisLive"
+        private const val TAG = "IrisLive"
 
         val HEADSETS = setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES,

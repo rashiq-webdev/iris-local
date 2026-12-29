@@ -93,8 +93,9 @@ internal fun ClaudeCodexScreen(
     }
 }
 
+/** One waiting prompt with all its choices: here and on Home. */
 @Composable
-private fun PromptCard(prompt: AgentPrompt, onAnswer: (JSONObject, (SendOutcome) -> Unit) -> Unit) {
+internal fun PromptCard(prompt: AgentPrompt, onAnswer: (JSONObject, (SendOutcome) -> Unit) -> Unit) {
     var note by rememberSaveable(prompt.id) { mutableStateOf("") }
     var picks by remember(prompt.id) { mutableStateOf<Map<String, List<String>>>(emptyMap()) }
     var sending by remember(prompt.id) { mutableStateOf(false) }

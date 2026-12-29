@@ -1,15 +1,15 @@
 import { useEffect, useState } from "react";
 import Loading from "../ui/Loading";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { CallsOverview, ClipboardState, ConnectDevice, PhoneNotifications } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
 import { BRAND } from "../branding";
 
-/** Phone notifications on the PC (Jarvis Connect C6): memory only, one-time codes hidden (best effort). The phone
+/** Phone notifications on the PC (Iris Connect C6): memory only, one-time codes hidden (best effort). The phone
  *  shares them only when its own switch is on and the device has "Show phone notifications on the PC" in
  *  My devices. */
-export default function Notifications({ client }: { client: JarvisClient }) {
+export default function Notifications({ client }: { client: IrisClient }) {
   const [data, setData] = useState<PhoneNotifications | null>(null);
   const [clip, setClip] = useState<ClipboardState | null>(null);
   const [devices, setDevices] = useState<ConnectDevice[]>([]);

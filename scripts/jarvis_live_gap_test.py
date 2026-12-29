@@ -1,7 +1,7 @@
-"""Headless Jarvis Live check for silences inside one reply (between the opening clause and the next sentences).
+"""Headless Iris Live check for silences inside one reply (between the opening clause and the next sentences).
 
 Run with the LiveKit venv. Prints the reply's loud/quiet stretches: a natural pause between sentences is ~0.1-0.3 s;
-a longer one means the caller heard Jarvis stop and wait for the next sentence's speech."""
+a longer one means the caller heard Iris stop and wait for the next sentence's speech."""
 import asyncio
 import json
 import os

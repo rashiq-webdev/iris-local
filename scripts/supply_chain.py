@@ -412,7 +412,7 @@ def cargo_components(workspace_dir, label, root=ROOT, use_metadata=True):
 
     Licences come from `cargo metadata --offline --locked` when the crates are in the local registry cache; if that
     fails the lockfile alone is used and the licence is left empty (reported as unknown, never guessed).
-    Workspace members (no registry source) are skipped: they are Jarvis's own code.
+    Workspace members (no registry source) are skipped: they are Iris's own code.
     """
     workspace_dir = Path(workspace_dir)
     lock = workspace_dir / "Cargo.lock"

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Loading from "../ui/Loading";
 import type { ReactNode } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { activateProfile, getBrains, resetProfile, setProfile } from "../brainProfiles";
 import type { BrainProfile, BrainsView, ProfileName } from "../brainProfiles";
 import { BRAND } from "../branding";
@@ -99,7 +99,7 @@ function ProfileCard({ profile, view, active, busy, onSave, onActivate, onReset 
 
 /** The Brains tab's "Profiles" section: which model, context size and answer length each kind of request uses.
  *  Auto picks a profile per request; the rest are fixed choices. Nothing here gives a model tools. */
-export default function BrainProfiles({ client }: { client: JarvisClient }) {
+export default function BrainProfiles({ client }: { client: IrisClient }) {
   const [view, setView] = useState<BrainsView | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

@@ -1,8 +1,8 @@
 // The Help Center client: /api/v1/help (jarvis_server/help.py). Everything shown comes from the server's knowledge
 // base; navigation buttons come from the server's verified registry only (never from model text).
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 
-export type HelpClient = Pick<JarvisClient, "request">;
+export type HelpClient = Pick<IrisClient, "request">;
 export type HelpLang = "en" | "ta";
 export type Detail = "simple" | "advanced";
 

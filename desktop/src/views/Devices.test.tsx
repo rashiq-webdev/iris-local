@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient, PrivacyStatus } from "../api";
+import type { IrisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice } from "../types";
 import Devices, { PairPanel } from "./Devices";
 import { BRAND } from "../branding";
@@ -22,44 +22,44 @@ const phone: ConnectDevice = {
 function renderDevices(
   devices: ConnectDevice[] = [phone],
   privacy: Partial<PrivacyStatus> = {},
-  pcAudioSettings = vi.fn<JarvisClient["pcAudioSettings"]>().mockResolvedValue({ enabled: false }),
+  pcAudioSettings = vi.fn<IrisClient["pcAudioSettings"]>().mockResolvedValue({ enabled: false }),
 ) {
   const client = {
-    connectDevices: vi.fn<JarvisClient["connectDevices"]>().mockResolvedValue({
+    connectDevices: vi.fn<IrisClient["connectDevices"]>().mockResolvedValue({
       devices,
       capabilities: { clipboard: "Share the clipboard", input_share: "Share keyboard and mouse", pc_audio: "Listen to PC sound",
         pc_mic: "Hear this PC's microphone" },
       max: 5, types: ["phone", "tablet", "pc"],
     }),
     pcAudioSettings,
-    pcMicSettings: vi.fn<JarvisClient["pcMicSettings"]>().mockResolvedValue({ enabled: false }),
-    pcCamSettings: vi.fn<JarvisClient["pcCamSettings"]>().mockResolvedValue({ enabled: false }),
-    setPcCam: vi.fn<JarvisClient["setPcCam"]>().mockImplementation(async (enabled) => ({ enabled })),
-    setPcMic: vi.fn<JarvisClient["setPcMic"]>().mockImplementation(async (enabled) => ({ enabled })),
-    setPcAudio: vi.fn<JarvisClient["setPcAudio"]>().mockImplementation((enabled) => Promise.resolve({ enabled })),
-    inputShareStatus: vi.fn<JarvisClient["inputShareStatus"]>().mockResolvedValue({ phase: "idle" }),
-    startInputShare: vi.fn<JarvisClient["startInputShare"]>().mockResolvedValue({ phase: "starting", device: phone.id }),
-    stopInputShare: vi.fn<JarvisClient["stopInputShare"]>().mockResolvedValue({ phase: "idle" }),
-    privacyStatus: vi.fn<JarvisClient["privacyStatus"]>().mockResolvedValue({
+    pcMicSettings: vi.fn<IrisClient["pcMicSettings"]>().mockResolvedValue({ enabled: false }),
+    pcCamSettings: vi.fn<IrisClient["pcCamSettings"]>().mockResolvedValue({ enabled: false }),
+    setPcCam: vi.fn<IrisClient["setPcCam"]>().mockImplementation(async (enabled) => ({ enabled })),
+    setPcMic: vi.fn<IrisClient["setPcMic"]>().mockImplementation(async (enabled) => ({ enabled })),
+    setPcAudio: vi.fn<IrisClient["setPcAudio"]>().mockImplementation((enabled) => Promise.resolve({ enabled })),
+    inputShareStatus: vi.fn<IrisClient["inputShareStatus"]>().mockResolvedValue({ phase: "idle" }),
+    startInputShare: vi.fn<IrisClient["startInputShare"]>().mockResolvedValue({ phase: "starting", device: phone.id }),
+    stopInputShare: vi.fn<IrisClient["stopInputShare"]>().mockResolvedValue({ phase: "idle" }),
+    privacyStatus: vi.fn<IrisClient["privacyStatus"]>().mockResolvedValue({
       supported: true, why: "", on: false, since: "", device: "", ended: "", end_reason: "",
       audio_muted: false, pending_restore: false,
       ...privacy,
     }),
-    phoneAccessSetup: vi.fn<JarvisClient["phoneAccessSetup"]>().mockResolvedValue({
+    phoneAccessSetup: vi.fn<IrisClient["phoneAccessSetup"]>().mockResolvedValue({
       running: false, step: "", message: "", link: "", error: "", done: false }),
-    remoteAccess: vi.fn<JarvisClient["remoteAccess"]>().mockResolvedValue({
+    remoteAccess: vi.fn<IrisClient["remoteAccess"]>().mockResolvedValue({
       installed: false, running: false, certificates: false, serving: false, address: "", next: [],
     }),
-    lanStatus: vi.fn<JarvisClient["lanStatus"]>().mockResolvedValue({
+    lanStatus: vi.fn<IrisClient["lanStatus"]>().mockResolvedValue({
       enabled: false, running: false, port: 8766, addresses: [], fingerprint: "", discovery: false, error: "",
     }),
-    pinAccess: vi.fn<JarvisClient["pinAccess"]>().mockResolvedValue({ remote_sign_in: true, grants: ["assistant"], choices: {}, suggest_off: false }),
-    revokeDevice: vi.fn<JarvisClient["revokeDevice"]>().mockResolvedValue({ ok: true }),
-    updateDevice: vi.fn<JarvisClient["updateDevice"]>().mockResolvedValue({ ok: true, device: devices[0] }),
+    pinAccess: vi.fn<IrisClient["pinAccess"]>().mockResolvedValue({ remote_sign_in: true, grants: ["assistant"], choices: {}, suggest_off: false }),
+    revokeDevice: vi.fn<IrisClient["revokeDevice"]>().mockResolvedValue({ ok: true }),
+    updateDevice: vi.fn<IrisClient["updateDevice"]>().mockResolvedValue({ ok: true, device: devices[0] }),
     setSecureScreen: vi.fn(),
     setSecureScreenControl: vi.fn(),
   };
-  render(<Devices client={client as unknown as JarvisClient} />);
+  render(<Devices client={client as unknown as IrisClient} />);
   return client;
 }
 
@@ -108,7 +108,7 @@ describe("Devices", () => {
   });
 
   it("loads the PC sound setting and lists the phone's PC sound permission", async () => {
-    const read = vi.fn<JarvisClient["pcAudioSettings"]>().mockResolvedValue({ enabled: true });
+    const read = vi.fn<IrisClient["pcAudioSettings"]>().mockResolvedValue({ enabled: true });
     const client = renderDevices([{ ...phone, grants: ["pc_audio"] }], {}, read);
     const toggle = screen.getByRole<HTMLInputElement>("switch", { name: "PC sound on phones (preview)" });
     expect(toggle.disabled).toBe(true);
@@ -160,7 +160,7 @@ describe("Devices", () => {
   });
 
   it("shows read errors and lets the PC sound setting be loaded again", async () => {
-    const read = vi.fn<JarvisClient["pcAudioSettings"]>()
+    const read = vi.fn<IrisClient["pcAudioSettings"]>()
       .mockRejectedValueOnce(new Error("Couldn't read PC sound."))
       .mockResolvedValue({ enabled: true });
     renderDevices([phone], {}, read);
@@ -364,7 +364,7 @@ describe("the pairing panel", () => {
 
   it("says that a new device can only talk to the assistant, before and after pairing", async () => {
     const client = { startPairing: vi.fn(async () => ({ ok: true, code: "123456", expires_in: 300, qr_svg: "", link: "", check_code: "" })) };
-    const panel = (count: number) => <PairPanel client={client as unknown as JarvisClient} onPaired={() => {}} count={count} />;
+    const panel = (count: number) => <PairPanel client={client as unknown as IrisClient} onPaired={() => {}} count={count} />;
     const { rerender } = render(panel(0));
     expect(screen.getByText(/At first it can only talk to .*Switch on what else it may do in the Devices tab/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
@@ -376,16 +376,33 @@ describe("the pairing panel", () => {
   it("shows the check code beside the code when the home-network listener is on, and not otherwise", async () => {
     const started = { ok: true, code: "123456", expires_in: 300, qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'/>", link: "jarvis-connect://pair?v=2" };
     const withListener = { startPairing: vi.fn(async () => ({ ...started, check_code: "ABAB-ABAB-ABAB-ABAB-ABAB" })) };
-    const { unmount } = render(<PairPanel client={withListener as unknown as JarvisClient} onPaired={() => {}} count={0} />);
+    const { unmount } = render(<PairPanel client={withListener as unknown as IrisClient} onPaired={() => {}} count={0} />);
     fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
     expect(await screen.findByLabelText("Check code")).toBeTruthy();
     expect(screen.getByLabelText("Check code").textContent).toBe("ABAB-ABAB-ABAB-ABAB-ABAB");
     expect(screen.getByText(/If it differs, stop: do not pair/)).toBeTruthy();
     unmount();
     const without = { startPairing: vi.fn(async () => ({ ...started, check_code: "" })) };
-    render(<PairPanel client={without as unknown as JarvisClient} onPaired={() => {}} count={0} />);
+    render(<PairPanel client={without as unknown as IrisClient} onPaired={() => {}} count={0} />);
     fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
     await screen.findByLabelText("Pairing code");
     expect(screen.queryByLabelText("Check code")).toBeNull();
+  });
+});
+
+describe("another PC as a device", () => {
+  it("is offered only what a PC can use, and turning all on leaves this PC's sound, microphone and camera switches alone", async () => {
+    const pc: ConnectDevice = { ...phone, id: "pc-1", name: "Study PC", type: "pc", grants: ["assistant"] };
+    const view = renderDevices([pc]);
+    view.connectDevices = vi.fn().mockResolvedValue({ devices: [pc], max: 5, types: ["pc"], capabilities: {
+      assistant: "Talk", "screen.view": "See the PC screen", "screen.secure": "See the lock screen", mirror: "Show this phone", pc_mic: "Hear this PC's microphone" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Refresh" }));
+    await screen.findByLabelText("See the PC screen");
+    expect(screen.queryByLabelText("Show this phone")).toBeNull();
+    expect(screen.queryByLabelText("See the lock screen")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Enable all permissions" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Enable all", hidden: true }));
+    await waitFor(() => expect(view.updateDevice).toHaveBeenCalledWith("pc-1", { grants: ["assistant", "screen.view"] }));
+    expect(view.setPcMic).not.toHaveBeenCalled();
   });
 });

@@ -2,14 +2,14 @@
 // It only draws what /api/v1/guide/events says; it takes no input and sends nothing back.
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useRef, useState } from "react";
-import { JarvisClient } from "../api";
+import { IrisClient } from "../api";
 import { applyEvents, arrowHead, companionState, type CompanionState, type GuideFeed, type Origin, type Shape } from "../guideOverlay";
 import "./Overlay.css";
 
 const POLL_MS = 400;
 
-export default function Overlay({ client: providedClient }: { client?: JarvisClient }) {
-  const [client] = useState(() => providedClient ?? new JarvisClient());
+export default function Overlay({ client: providedClient }: { client?: IrisClient }) {
+  const [client] = useState(() => providedClient ?? new IrisClient());
   const [shapes, setShapes] = useState<Shape[]>([]);
   const [dot, setDot] = useState<CompanionState>("idle");
   const origin = useRef<Origin>({ x: 0, y: 0, scale: window.devicePixelRatio || 1 });

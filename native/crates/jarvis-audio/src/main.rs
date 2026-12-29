@@ -138,15 +138,15 @@ fn worker(args: &[String]) -> i32 {
     };
     // The microphone only runs under a supervisor that owns the visible notice: no parent, no microphone.
     if options.source == Source::Microphone && options.parent.is_none() {
-        send(&mut out, error_json("The microphone needs the Jarvis notice process.").as_bytes());
+        send(&mut out, error_json("The microphone needs the Iris notice process.").as_bytes());
         return EXIT_NOTICE_UNAVAILABLE;
     }
     let Ok(parent) = ParentWatch::new(options.parent) else {
-        send(&mut out, error_json("The Jarvis notice process is not running.").as_bytes());
+        send(&mut out, error_json("The Iris notice process is not running.").as_bytes());
         return EXIT_NOTICE_UNAVAILABLE;
     };
     if !parent.alive() {
-        send(&mut out, error_json("The Jarvis notice process is not running.").as_bytes());
+        send(&mut out, error_json("The Iris notice process is not running.").as_bytes());
         return EXIT_NOTICE_UNAVAILABLE;
     }
 

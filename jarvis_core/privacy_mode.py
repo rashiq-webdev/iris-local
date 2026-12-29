@@ -1,4 +1,4 @@
-"""Privacy Mode (Jarvis Connect C4): while the owner controls the PC from the phone, the PC's own screens show
+"""Privacy Mode (Iris Connect C4): while the owner controls the PC from the phone, the PC's own screens show
 nothing, because they are detached, with only the signed virtual monitor active (display_topology). Never a black
 overlay, never "monitor off" presented as privacy.
 
@@ -8,10 +8,10 @@ overlay, never "monitor off" presented as privacy.
   on. A recovery journal records it, and a separate watchdog process (privacy_watchdog) is started.
 - Off: request the Windows lock once, then restore the saved layout. If the physical screens stay dark, the
   watchdog retries the display restore.
-- The watchdog ends it (restore + lock) when the viewer's heartbeat stops (HEARTBEAT_SECONDS), when the Jarvis server
+- The watchdog ends it (restore + lock) when the viewer's heartbeat stops (HEARTBEAT_SECONDS), when the Iris server
   dies, or as soon as a physical screen comes back by any other way (Win+P, a monitor plugged in, Windows reverting
   after sleep). Win+P and the PC's own sign-in keep working: local emergency control is never taken away.
-- At server start, an open journal means Jarvis stopped while private: restore and lock.
+- At server start, an open journal means Iris stopped while private: restore and lock.
 """
 import ctypes
 import json
@@ -384,7 +384,7 @@ def _audio_loop(journal):
 
 
 def recover():
-    """At server start: if Jarvis stopped while private, bring the screens back and lock."""
+    """At server start: if Iris stopped while private, bring the screens back and lock."""
     global _audio_thread
     with _operation_lock():
         if _audio_thread is None or not _audio_thread.is_alive():

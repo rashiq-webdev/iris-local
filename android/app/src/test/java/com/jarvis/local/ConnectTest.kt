@@ -16,7 +16,7 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
 /**
- * Jarvis Connect C2 on the phone. The vectors below were made by the PC's own code (jarvis_core/connect_identity.py
+ * Iris Connect C2 on the phone. The vectors below were made by the PC's own code (jarvis_core/connect_identity.py
  * and the cryptography package), so these tests prove the phone and the PC agree byte for byte.
  */
 class ConnectTest {

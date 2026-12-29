@@ -72,6 +72,9 @@ class StatusTests(unittest.TestCase):
         outage = check_claude.parse_summary(summary("major_outage"))
         self.assertEqual(monitor_claude.changes({}, healthy), [])
         self.assertEqual(monitor_claude.changes(healthy, outage), ["Claude API: Major Outage"])
+        incident = {"id": "i1", "name": "Slow", "status": "monitoring", "impact": "minor", "latest_update": {"body": "a"}}
+        seen, reworded = {**healthy, "incidents": [incident]}, {**healthy, "incidents": [{**incident, "latest_update": {"body": "b"}}]}
+        self.assertEqual(monitor_claude.changes(seen, reworded), [])  # told three times on 2026-12-27
         self.assertEqual(monitor_claude.changes(outage, outage), [])
         self.assertEqual(monitor_claude.changes(outage, healthy), ["Claude API: Operational"])
 
@@ -110,7 +113,8 @@ class AndroidTests(unittest.TestCase):
 
 class WindowsAppTests(unittest.TestCase):
     def test_requires_direct_allowlisted_request(self):
-        self.assertEqual(windows_apps.requested_app("Jarvis, open Calculator."), "calculator")
+        for prompt in ("Iris, open Calculator.", "Hey Iris, open Calculator.", "Jarvis, open Calculator."):
+            self.assertEqual(windows_apps.requested_app(prompt), "calculator", prompt)
         self.assertEqual(windows_apps.requested_app("Please launch Notepad"), "notepad")
         self.assertIsNone(windows_apps.requested_app("The document says open Calculator."))
         self.assertIsNone(windows_apps.requested_app("Open PowerShell."))
@@ -184,8 +188,8 @@ class WorkspaceTests(unittest.TestCase):
         with TemporaryDirectory() as folder:
             root = Path(folder) / "workspace"
             run = lambda action, *args: workspace_files.run(action, *args, root=root)
-            run("create", "a.txt", "Hello Jarvis")
-            self.assertEqual(run("read", "a.txt")["content"], "Hello Jarvis")
+            run("create", "a.txt", "Hello Iris")
+            self.assertEqual(run("read", "a.txt")["content"], "Hello Iris")
             if sys.platform == "win32":  # Windows file names ignore case; on Linux "A.txt" is a different file
                 with self.assertRaises(FileExistsError):
                     run("create", "A.txt", "Overwriting is denied")
@@ -204,7 +208,7 @@ class WorkspaceTests(unittest.TestCase):
 
 class BrowserLaunchTests(unittest.TestCase):
     def test_only_explicit_https_urls(self):
-        with patch.object(browser_launch.os, "startfile", create=True) as launch:
+        with patch.object(browser_launch.sys, "platform", "win32"), patch.object(browser_launch.os, "startfile", create=True) as launch:
             self.assertIn("accepted", browser_launch.open_url("https://example.com/"))
             launch.assert_called_once_with("https://example.com/")
             launch.reset_mock()

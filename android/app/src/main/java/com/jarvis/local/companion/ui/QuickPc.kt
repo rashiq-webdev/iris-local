@@ -2,7 +2,7 @@ package com.jarvis.local.companion.ui
 
 import android.content.Context
 import com.jarvis.local.Branding
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
@@ -33,17 +33,17 @@ object RemotePcCall {
     fun errorOf(body: String, status: Int): String {
         val reason = try { JSONObject(body.ifEmpty { "{}" }).optString("error") } catch (_: JSONException) { "" }
         val clean = QuickResult.clean(reason, 160)
-        return clean.ifBlank { "The PC couldn't do it (error $status)." }
+        return clean.ifBlank { com.jarvis.local.PcProblem.of(status) }
     }
 
     internal fun phoneSend(context: Context): (PcRequest, String) -> PcReply = { request, key ->
-        val reply = Jarvis.call(request.path, request.method, request.body?.toByteArray(), deviceKey = key, timeoutMs = request.timeoutMs)
+        val reply = Iris.call(request.path, request.method, request.body?.toByteArray(), deviceKey = key, timeoutMs = request.timeoutMs)
         PcReply(reply.status, reply.body)
     }
 
     /** Run on a worker thread inside the service. */
     fun run(context: Context, request: PcRequest, parse: (PcReply) -> QuickResult): QuickResult =
-        execute(Jarvis.deviceKey(context), request, phoneSend(context), parse)
+        execute(Iris.deviceKey(context), request, phoneSend(context), parse)
 }
 
 /** Remote PC group: status, Privacy Mode and lock. Remote desktop, camera, mic, sound, files, keyboard and trackpad need a full screen. */
@@ -127,7 +127,7 @@ internal object PcStatusAction : QuickActionSpec {
     override val feature = "pc_status"
     override fun run(context: Context): QuickResult {
         val send = RemotePcCall.phoneSend(context)
-        val key = Jarvis.deviceKey(context)
+        val key = Iris.deviceKey(context)
         val first = RemotePcCall.execute(key, RemotePcActionLogic.statusRequest(), send) { r ->
             if (RemotePcActionLogic.loadPending(r)) QuickResult(PENDING, listOf(r.body)) else RemotePcActionLogic.parseStatus(r)
         }

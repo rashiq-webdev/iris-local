@@ -28,7 +28,11 @@ internal sealed interface HomeState {
     ) : HomeState
 }
 
-internal data class HomeApproval(val id: String, val summary: String?)
+/** [summary]: the whole text of what Iris wants to do, never shortened: the owner decides on exactly this. */
+internal data class HomeApproval(val id: String, val summary: String?) {
+    val title: String get() = summary?.lineSequence()?.first()?.trim() ?: "Iris needs your permission to continue."
+    val details: String? get() = summary?.lineSequence()?.drop(1)?.joinToString("\n")?.trim()?.takeIf { it.isNotEmpty() }
+}
 
 /** The one thing Home offers when the PC is not answering, so no state is a dead end. */
 internal enum class HomeNext(val button: String?) {
@@ -97,13 +101,17 @@ internal fun parseHomeStatus(json: JSONObject): HomeState {
         permissionMode = json.displayText("mode"),
         cloudOn = cloud?.opt("on") == true,
         cloudLabel = cloud?.displayText("label"),
-        pending = id?.takeIf { it.isNotBlank() }?.let { HomeApproval(it, pending?.displayText("summary")) },
+        pending = id?.takeIf { it.isNotBlank() }?.let { HomeApproval(it, pending?.approvalText("summary")) },
         lastReply = json.displayText("last_reply"),
     )
 }
 
 private fun JSONObject.displayText(name: String): String? =
     (opt(name) as? String)?.let(::redactHomeText)?.trim()?.takeIf { it.isNotEmpty() }
+
+/** A file's place stays readable here ("Delete [redacted path]" can't be decided on); only passwords and keys are hidden. */
+private fun JSONObject.approvalText(name: String): String? =
+    (opt(name) as? String)?.replace(homeCredentials, "[redacted credential]")?.trim()?.takeIf { it.isNotEmpty() }
 
 private fun redactHomeText(text: String): String = text
     .replace(homeCredentials, "[redacted credential]")

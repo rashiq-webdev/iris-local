@@ -1,4 +1,4 @@
-"""Jarvis Connect C8: the phone screen on the PC. A fake phone (C3's synthetic picture encoded with x264) goes through
+"""Iris Connect C8: the phone screen on the PC. A fake phone (C3's synthetic picture encoded with x264) goes through
 the real routes; the viewer decodes what it gets with PyAV."""
 import sys as _sys
 import unittest as _unittest
@@ -100,7 +100,7 @@ class RouteTests(IsolatedState):
         self.server = server
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")
@@ -195,7 +195,7 @@ class RouteTests(IsolatedState):
                     phone.receive_text()
             self.assertEqual(ended.exception.code, 4000)
 
-    def test_only_jarvis_desktop_watches(self):
+    def test_only_iris_desktop_watches(self):
         from starlette.websockets import WebSocketDisconnect
 
         self.grant("mirror", "screen.view", "assistant")

@@ -1,7 +1,7 @@
 import "./Security.css";
 import { useEffect, useState } from "react";
 import Loading from "../ui/Loading";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { SecurityReport } from "../types";
 import { BRAND } from "../branding";
 
@@ -51,7 +51,7 @@ function when(time: string) {
   return time.slice(0, 10) === local ? time.slice(11, 19) : `${time.slice(0, 10)} ${time.slice(11, 19)}`;
 }
 
-export default function Security({ client }: { client: JarvisClient }) {
+export default function Security({ client }: { client: IrisClient }) {
   const [report, setReport] = useState<SecurityReport | null>(null);
   const [error, setError] = useState("");
   const [raw, setRaw] = useState(false);

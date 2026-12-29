@@ -22,7 +22,7 @@ _APPS = {
 
 
 def phrases():
-    """Every phrase progress_phrase can return (Jarvis Live keeps them as ready audio)."""
+    """Every phrase progress_phrase can return (Iris Live keeps them as ready audio)."""
     fixed = set(_PHRASES.values()) | {"Working on it.", "Clicking."}
     return sorted(fixed | {f"Opening {app}." for app in _APPS.values()})
 

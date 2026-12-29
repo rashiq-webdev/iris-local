@@ -1,4 +1,4 @@
-# Jarvis Companion: battery and performance benchmarks (method only)
+# Iris Companion: battery and performance benchmarks (method only)
 
 Status: method, 2026-12-06 (companion-docs lane). **No measurement was taken.** Every result is "NOT MEASURED". The `adb` commands are standard tools from my own knowledge and were **not run or checked against the Android docs in this lane** (the batterystats/perfetto pages were not fetched); the integrator must confirm each command works on the test device before trusting a number. Android facts used here are in ANDROID_PERMISSIONS.md.
 
@@ -90,7 +90,7 @@ These are single runs, not a statistical result, and a phone on USB cannot show 
 | Main PSS | about 58 MB | about 58 MB | |
 | Listener PSS | 1.39 to 1.61 GB | similar | pre-existing native heap |
 | Microphone recording clients | 1 | 1 | no second listener: the orb reuses `JarvisService` |
-| Jarvis partial wake locks | only the pre-existing listening lock | same | no new wake lock |
+| Iris partial wake locks | only the pre-existing listening lock | same | no new wake lock |
 | Orb cold start | about 0.74 s | n/a | |
 | Janky frames while dragging | 1 rendered frame over 6 drags (gfxinfo) | n/a | drag is mostly idle between frames |
 

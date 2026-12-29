@@ -1,4 +1,4 @@
-"""Soak the remote-desktop video worker on this PC's real screen (Jarvis Connect C3), outside the voice server:
+"""Soak the remote-desktop video worker on this PC's real screen (Iris Connect C3), outside the voice server:
 - open and close a viewer 20 times (encoder sessions must not run out),
 - two viewers at once,
 - 20 seconds of a still screen at "high": bitrate and the worker's CPU.

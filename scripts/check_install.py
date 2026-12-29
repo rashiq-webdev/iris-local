@@ -1,4 +1,4 @@
-"""Check Jarvis from the installed server folder using the installed venv."""
+"""Check Iris from the installed server folder using the installed venv."""
 
 import argparse
 import importlib
@@ -46,7 +46,7 @@ def check_endpoint(client, path, session):
 
 
 def synthesize(speech):
-    audio = speech.english_wav("Jarvis is ready on this computer.")
+    audio = speech.english_wav("Iris is ready on this computer.")
     with wave.open(io.BytesIO(audio), "rb") as wav:
         if wav.getsampwidth() != 2 or not wav.getnframes():
             raise RuntimeError("expected a nonempty 16-bit PCM WAV")
@@ -73,8 +73,8 @@ def transcribe(audio, model_dir):
     model = WhisperModel(str(model_dir), device="cpu", compute_type="int8", local_files_only=True)
     segments, _ = model.transcribe(samples, language="en")
     transcript = " ".join(" ".join(segment.text for segment in segments).split())
-    if "jarvis is ready" not in transcript.casefold():
-        raise RuntimeError(f"expected 'Jarvis is ready' in transcript, got {transcript!r}")
+    if "iris is ready" not in transcript.casefold():
+        raise RuntimeError(f"expected 'Iris is ready' in transcript, got {transcript!r}")
 
 
 def main():

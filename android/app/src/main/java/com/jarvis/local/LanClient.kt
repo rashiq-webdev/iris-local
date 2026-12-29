@@ -11,7 +11,7 @@ import javax.net.ssl.SSLSocketFactory
 import javax.net.ssl.X509TrustManager
 
 /**
- * The home-network connection to the PC (Jarvis Connect C2): HTTPS straight to the PC on the same Wi-Fi, with the
+ * The home-network connection to the PC (Iris Connect C2): HTTPS straight to the PC on the same Wi-Fi, with the
  * PC's certificate pinned (its SHA-256 came over the authenticated Tailscale connection,
  * from /app/connect-info). No certificate authority is trusted: only that exact certificate. Every request is also
  * signed with this phone's Keystore key (DeviceIdentity). When it doesn't answer, calls fall back to Tailscale.
@@ -27,6 +27,9 @@ object LanClient {
     @Volatile private var endpoint: Endpoint? = null
     @Volatile private var downUntil = 0L
     @Volatile private var loadedAt = 0L
+    @Volatile private var loadedStamp = Pair(-1L, -1L)
+
+    private fun stamp(context: Context) = file(context).let { Pair(it.lastModified(), it.length()) }
     @Volatile private var homeAllowed = true  // the phone's own choice (Devices > Connection route): false = private link only
     @Volatile private var verified = false  // a signed probe over this Wi-Fi worked (ConnectSync.probe)
 
@@ -65,7 +68,7 @@ object LanClient {
     // An address whose certificate is not from a certificate authority (the home-network listener's own) is trusted ONLY by
     // its fingerprint, which the phone learned out of band (the QR code, or the owner comparing check codes) or from the PC
     // over the authenticated connection. Once an address has a pin, no request to it ever uses the system store again:
-    // a different certificate fails closed (Jarvis.PinMismatch), it never falls back. Kept in connect.json ("pins":
+    // a different certificate fails closed (Iris.PinMismatch), it never falls back. Kept in connect.json ("pins":
     // {"192.168.1.20:8766": "<64 hex>"}) because the window and the service run in separate processes.
     @Volatile private var pinsStamp = Pair(-1L, -1L)
     @Volatile private var pinsCache: Map<String, String> = emptyMap()
@@ -92,7 +95,7 @@ object LanClient {
      *  file only when it changed. */
     fun pinFor(url: String): String? {
         val authority = authorityOf(url) ?: return null
-        val context = Jarvis.appContext ?: return null
+        val context = Iris.appContext ?: return null
         val target = file(context)
         val stamp = Pair(target.lastModified(), target.length())
         if (stamp != pinsStamp) {
@@ -123,8 +126,13 @@ object LanClient {
         JSONObject(file(context).readText())
     } catch (_: Exception) { JSONObject() }
 
+    /** `turn`: what PcBook.turn said when the PC was asked; the change is dropped when another PC is in use by now. */
     @Synchronized
-    fun update(context: Context, change: (JSONObject) -> Unit) {
+    fun update(context: Context, turn: Long? = null, change: (JSONObject) -> Unit) = Iris.book(context).locked {
+        if (turn == null || (turn >= 0 && Iris.book(context).turn() == turn)) write(context, change)
+    }
+
+    private fun write(context: Context, change: (JSONObject) -> Unit) {
         val data = state(context)
         change(data)
         val target = file(context)
@@ -137,10 +145,12 @@ object LanClient {
 
     /** Re-read the saved endpoint (the other process may have changed it). */
     fun load(context: Context) {
+        loadedStamp = stamp(context)
         val data = state(context)
         val host = data.optString("lan_host")
         val port = data.optInt("lan_port")
         val fp = data.optString("lan_fp")
+        if (endpoint?.fingerprint.orEmpty() != fp) { verified = false; downUntil = 0L }  // another PC: what was proved isn't about it
         endpoint = if (PairLink.privateIpv4(host) && port in 1024..65535 && fp.length == 64) Endpoint(host, port, fp) else null
         homeAllowed = data.optString("route_pref", "home") != "private"
         loadedAt = System.currentTimeMillis()
@@ -156,12 +166,15 @@ object LanClient {
     /** The endpoint calls may use now: known, checked by a probe on this Wi-Fi, and not failing. Calls never pay a
      *  connection timeout to find out (the probe in the service does that). */
     fun current(context: Context?): Endpoint? {
-        if (context != null && System.currentTimeMillis() - loadedAt > 60_000) load(context)
+        if (context != null && (System.currentTimeMillis() - loadedAt > 60_000 || stamp(context) != loadedStamp)) load(context)
         return if (!homeAllowed || !verified || System.currentTimeMillis() < downUntil) null else endpoint
     }
 
     /** The endpoint to probe (known, whatever its state). */
-    fun known(): Endpoint? = endpoint
+    fun known(): Endpoint? {
+        Iris.appContext?.let { if (stamp(it) != loadedStamp) load(it) }  // the other process may have switched to another PC
+        return endpoint
+    }
 
     /** A signed probe's result. A probe that worked also ends any earlier "down" mark: before, a failure seen a moment ago
      *  (the Wi-Fi was still joining, a refused call) kept the home route off for minutes after the PC answered again. */

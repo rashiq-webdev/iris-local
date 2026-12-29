@@ -13,7 +13,7 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-TEMP = Path(tempfile.mkdtemp(prefix="jarvis-xfer-"))
+TEMP = Path(tempfile.mkdtemp(prefix="iris-xfer-"))
 os.environ["LOCALAPPDATA"] = str(TEMP / "local")
 (TEMP / "local" / "OpenJarvisLocal").mkdir(parents=True)
 

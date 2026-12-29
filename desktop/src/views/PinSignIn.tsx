@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { ApiError, type JarvisClient } from "../api";
+import { ApiError, type IrisClient } from "../api";
 import type { PinAccess } from "../types";
 import { BRAND } from "../branding";
 
 /** Signing in with the call PIN from another device: on or off, and what such a browser may do. */
-export default function PinSignIn({ client }: { client: JarvisClient }) {
+export default function PinSignIn({ client }: { client: IrisClient }) {
   const [access, setAccess] = useState<PinAccess | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

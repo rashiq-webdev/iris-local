@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { BRAND } from "../branding";
 
 /** The short "remember that X is Y" preferences (kept separately from notes; credentials are refused). */
-export default function Preferences({ client }: { client: JarvisClient }) {
+export default function Preferences({ client }: { client: IrisClient }) {
   const [data, setData] = useState<{ enabled: boolean; items: Record<string, string> } | null>(null);
   const [name, setName] = useState("");
   const [value, setValue] = useState("");

@@ -45,7 +45,7 @@ class DevelopmentTests(unittest.TestCase):
             file = repo / "tracked.txt"
             file.write_text("initial\n", encoding="utf-8")
             run("add", "tracked.txt")
-            run("-c", "user.name=Jarvis tests", "-c", "user.email=jarvis@example.invalid",
+            run("-c", "user.name=Iris tests", "-c", "user.email=iris@example.invalid",
                 "-c", "commit.gpgsign=false", "commit", "--no-verify", "-m", "Initial commit")
             file.write_text("updated\n", encoding="utf-8")
             index_before = (repo / ".git/index").read_bytes()

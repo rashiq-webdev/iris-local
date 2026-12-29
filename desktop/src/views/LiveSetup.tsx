@@ -1,7 +1,7 @@
 import "./AiHub.css";
 import "./LiveSetup.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { changeLiveSetup, getLiveSetup, type LiveAction, type LiveComponent, type LiveSetupStatus } from "../liveSetup";
 import { confirmAsk } from "../ui/ask";
 import { Bar, Chip } from "./AiHub";
@@ -19,10 +19,10 @@ function chip(part: LiveComponent) {
   return <Chip>Not installed</Chip>;
 }
 
-/** Jarvis Live's optional setup: what will be downloaded, then Set up / Cancel / Remove with live progress.
+/** Iris Live's optional setup: what will be downloaded, then Set up / Cancel / Remove with live progress.
  *  `onboarding` adds the first-run Skip/Continue buttons. Nothing downloads until the user confirms. */
 export default function LiveSetup({ client, onboarding, onDone }: {
-  client: Pick<JarvisClient, "request">;
+  client: Pick<IrisClient, "request">;
   onboarding?: boolean;
   onDone?: () => void;
 }) {

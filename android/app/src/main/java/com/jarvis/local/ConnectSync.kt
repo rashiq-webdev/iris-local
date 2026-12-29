@@ -9,7 +9,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 /**
- * Keeps this phone's Jarvis Connect state current (C2), from the listener service:
+ * Keeps this phone's Iris Connect state current (C2), from the listener service:
  * - asks the PC, over the authenticated connection, how to reach it on the home Wi-Fi (certificate fingerprint to
  *   pin, port, addresses) and whether this phone's security key is pinned;
  * - a phone paired before C2 offers its Keystore key once; the owner accepts it on the PC after comparing the
@@ -24,27 +24,31 @@ object ConnectSync {
     fun chooseHost(addresses: List<String>, current: String): String? =
         if (current in addresses) current else addresses.firstOrNull { PairLink.privateIpv4(it) }
 
-    /** Sync connect-info now, over whichever route works (Jarvis.call walks them). Runs the network: never on the main thread.
+    /** Sync connect-info now, over whichever route works (Iris.call walks them). Runs the network: never on the main thread.
      *  True when the PC answered. */
     fun refresh(context: Context): Boolean {
-        val key = Jarvis.deviceKey(context) ?: return false
-        val reply = Jarvis.call("/app/connect-info", deviceKey = key, timeoutMs = 15_000)
+        val turn = Iris.book(context).turn()  // an answer that arrives after a switch to another PC is not about that PC
+        val key = Iris.deviceKey(context) ?: return false
+        val reply = Iris.call("/app/connect-info", deviceKey = key, timeoutMs = 15_000)
         if (reply.status != 200) return false
         val info = JSONObject(reply.body)
-        LocalOnly.learnFrom(context, reply.body)  // strict local-only mode: only an explicit true/false changes it
+        // strict local-only mode: only an explicit true/false changes it
+        if (!Iris.ifStill(context, turn) { LocalOnly.learnFrom(context, reply.body) }) return false
         // This phone's own PC permissions, for greying out what the PC would refuse (the PC still decides; see DeviceGrants).
         com.jarvis.local.companion.DeviceGrants.parse(reply.body)?.let {
-            try { com.jarvis.local.companion.DeviceGrants.save(com.jarvis.local.companion.DeviceGrants.file(context), it) } catch (_: Exception) { }
+            Iris.ifStill(context, turn) {
+                try { com.jarvis.local.companion.DeviceGrants.save(com.jarvis.local.companion.DeviceGrants.file(context), it) } catch (_: Exception) { }
+            }
         }
         val lan = info.optJSONObject("lan")
         val vpn = info.optJSONObject("vpn")?.let { PcAddress.vpnBase(it.optString("domain"), it.optInt("port")) }
-        val base = Jarvis.base
+        val base = Iris.base
         var identity = info.optString("identity")
         val before = LanClient.state(context).optString("identity")
         if (identity == "none") identity = offerKey(context, key, notify = before != "offered") ?: identity
-        LanClient.update(context) { data ->
+        LanClient.update(context, turn) { data ->
             // The PC's VPN name, told over this authenticated connection: switching the PC address between it and
-            // the address learned on (and back) keeps the pairing (Jarvis.setAddress). Learned over the VPN itself,
+            // the address learned on (and back) keeps the pairing (Iris.setAddress). Learned over the VPN itself,
             // the address it was first learned on stays.
             if (vpn == null || identity != "pinned") {  // the VPN needs a pinned key, like the home network
                 data.remove("vpn_base"); data.remove("vpn_from")
@@ -70,6 +74,7 @@ object ConnectSync {
                 }
             }
         }
+        Iris.ifStill(context, turn) { Iris.book(context).dropDuplicates(base) }  // its other names are known now
         return true
     }
 
@@ -99,7 +104,7 @@ object ConnectSync {
 
     private fun offerKey(context: Context, key: String, notify: Boolean): String? {
         val body = JSONObject().put("public_key", DeviceIdentity.publicKey()).toString().toByteArray()
-        val reply = Jarvis.call("/app/identity", "POST", body, deviceKey = key, timeoutMs = 15_000)
+        val reply = Iris.call("/app/identity", "POST", body, deviceKey = key, timeoutMs = 15_000)
         if (reply.status != 200) return null
         val state = JSONObject(reply.body).optString("identity")
         if (state == "offered" && notify) {  // once, not every 30 minutes; a declined key isn't offered again
@@ -113,7 +118,10 @@ object ConnectSync {
     /** On Wi-Fi with a known endpoint: one signed request to it decides whether calls may use it (a few seconds at
      *  most, here in the background, never in a call). Off Wi-Fi it is simply not used. */
     fun probe(context: Context, endpoint: LanClient.Endpoint? = LanClient.known()): Boolean {
-        val key = Jarvis.deviceKey(context)
+        // The key only goes to the endpoint of the same PC: the other process may switch PCs at any moment.
+        val key = Iris.steady(context) {
+            if (endpoint?.fingerprint == LanClient.known()?.fingerprint) Iris.deviceKey(context) else null
+        }
         if (endpoint == null || key == null || !onWifi(context)) {
             LanClient.setVerified(false, if (endpoint == null) "no home address known" else if (key == null) "not paired" else "not on Wi-Fi")
             return false
@@ -121,14 +129,14 @@ object ConnectSync {
         var refused = false
         var why = ""
         val ok = try {
-            val reply = Jarvis.send(endpoint.base + "/app/connect-info", "GET", null, "application/json", key, null,
+            val reply = Iris.send(endpoint.base + "/app/connect-info", "GET", null, "application/json", key, null,
                 5_000, endpoint, "/app/connect-info")
             refused = reply.lanRefused
             why = "the check answered ${reply.status}"
             reply.status == 200 && !refused
         } catch (error: Exception) { why = "the check failed: ${problem(error)}"; false }
         when {
-            ok -> LanClient.setVerified(true)
+            ok -> if (endpoint.fingerprint == LanClient.known()?.fingerprint) LanClient.setVerified(true)  // else: another PC by now
             refused -> SelfHeal.noteRefused(context)     // the PC is there and said no: ask again soon
             else -> LanClient.markDown(5 * 60_000L, why)  // discovery may find it again
         }
@@ -147,6 +155,7 @@ object ConnectSync {
 
     /** Find the PC on the home Wi-Fi when its known address stopped answering (best effort, a few seconds). */
     fun discover(context: Context) {
+        val turn = Iris.book(context).turn()
         val saved = LanClient.state(context)
         val pin = saved.optString("lan_fp")
         if (pin.length != 64) return
@@ -182,6 +191,6 @@ object ConnectSync {
         } finally {
             try { manager.stopServiceDiscovery(listener) } catch (_: Exception) {}
         }
-        host?.let { address -> LanClient.update(context) { it.put("lan_host", address) } }
+        host?.let { address -> LanClient.update(context, turn) { it.put("lan_host", address) } }
     }
 }

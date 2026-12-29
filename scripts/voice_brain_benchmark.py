@@ -1,7 +1,7 @@
-"""Compare Qwen3.5 2B, 4B and 9B as the Jarvis Live Voice Brain, on this PC, with real measurements only.
+"""Compare Qwen3.5 2B, 4B and 9B as the Iris Live Voice Brain, on this PC, with real measurements only.
 
     python scripts/voice_brain_benchmark.py models   # speed, graphics memory, tool-call test, English/Tamil accuracy
-    python scripts/voice_brain_benchmark.py live     # real Jarvis Live calls: speech end -> first reply audio (needs the server and LiveKit running)
+    python scripts/voice_brain_benchmark.py live     # real Iris Live calls: speech end -> first reply audio (needs the server and LiveKit running)
     python scripts/voice_brain_benchmark.py report   # print the table from the saved results
 
 Results go to %LOCALAPPDATA%\\OpenJarvisLocal\\benchmarks\\voice_brain.json (numbers and pass/fail only; answers are

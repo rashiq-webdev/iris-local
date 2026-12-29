@@ -317,6 +317,40 @@ def _kwargs(text):
         return None
 
 
+PLACEHOLDERS = frozenset({"tool_name", "tool", "tool_call", "function", "function_call", "call"})
+
+
+def _unwrap(name, args, tool_names):
+    """The call inside `tool_name {"name": "open_app", "arguments": {...}}`: a small model copies the format example's placeholder
+    and puts the tool's real name in the JSON (seen with qwen3.5:9b, 2026-12-29). Only when the JSON names a tool that
+    exists; the arguments are then validated like those of any other call. (name, args) unchanged otherwise."""
+    if name not in PLACEHOLDERS or name in tool_names or not isinstance(args, dict):
+        return name, args
+    key = next((k for k in ("name", "tool", "tool_name", "function", "action") if args.get(k) in tool_names), None) \
+        if all(isinstance(v, (str, int, float, bool, dict, list, type(None))) for v in args.values()) else None
+    if key is None:
+        return name, args
+    rest = {k: v for k, v in args.items() if k != key}
+    if len(rest) == 1 and next(iter(rest)) in ("arguments", "argument", "args", "parameters", "input"):
+        inner = next(iter(rest.values()))
+        if isinstance(inner, dict):
+            rest = inner
+        elif isinstance(inner, str) and inner.strip():
+            rest = {ONLY: inner}      # the chooser knows the tool: it is the value of its one required argument
+    return args[key], rest
+
+
+ONLY = "*"
+
+
+def _example(tool):
+    """A call to this very tool in the right form, for a model that did not find it."""
+    kinds = {"integer": 1, "number": 1, "boolean": True, "array": [], "object": {}}
+    properties = getattr(tool, "properties", {}) or {}
+    names = [n for n in properties if n in set(getattr(tool, "required", ()) or ())]
+    return f"{tool.name} {json.dumps({n: kinds.get(properties[n].get('type'), '...') for n in names})}"
+
+
 def parse_reply(text, tool_names):
     """(calls, done, answer, errors). calls: [(name, args)] in order. Tolerant of fences, bullets, `tool({...})`, a
     Python-style `tool(key="value")` and JSON spread over lines; strict about names (a call to a tool that does not exist is
@@ -359,6 +393,7 @@ def parse_reply(text, tool_names):
             break
         consumed = remainder[:used].count("\n")
         index += consumed
+        name, args = _unwrap(name, args, tool_names)
         if name not in tool_names:
             errors.append(f"unknown tool {name}")
             break
@@ -380,6 +415,7 @@ ASKS_TO_ACT = re.compile(r"\b(?:open|launch|start|play|click|press|type|enter|se
                          r"add|uninstall|enable|disable|empty|clear|restart|shut|translate|rewrite|reply|schedule|remind)\b", re.I)
 
 
+TYPES = re.compile(r"\b(?:type|write|enter|put)\b", re.I)
 FILE_HINT = re.compile(r"[A-Za-z]:[\\/]|\b[\w-]+\.(?:txt|md|csv|json|pdf|docx?|xlsx?|pptx?|py|log)\b", re.I)
 
 
@@ -439,6 +475,8 @@ class Chooser:
             chosen = narrow(query, self.registry.values(), self.mode, self.settings, lambda tool: tool.name in usable,
                             MAX_OFFERED)
             names = [t.name for t in chosen] + [n for n in step.tools if n in usable]
+            if "type_text" in usable and TYPES.search(query) and not FILE_HINT.search(query):
+                names.append("type_text")     # "write hello in Notepad": the index knows this tool by "type" only
         hint = self.recovery_hint(step, observations, usable, denied)
         names += [n for n in hint[1] if n not in names]
         self.last_hint = hint[0]
@@ -498,6 +536,8 @@ class Chooser:
             parts.append("Note: " + unchecked + ".")
         if self.last_hint:
             parts.append("Note: " + self.last_hint)
+        if step.hint:      # set by the loop: the same prompt again only gets the same reply again
+            parts.append("Your last reply for this step: " + _short(step.hint, 300) + ".")
         if self.notes:
             parts.append("Earlier mistakes in this task: " + " | ".join(self.notes[-2:]))
         parts.append("Your reply (tool calls, or DONE):" if offered or not has_judge else "Your reply (ANSWER: then DONE):")
@@ -522,6 +562,9 @@ class Chooser:
                     problem = (f"{name} is not available for this step (available: "
                                f"{', '.join(by_name) or 'none'}). Use only those tools.")
                     break
+                needed = tuple(getattr(by_name[name], "required", ()) or ())
+                if set(args) == {ONLY} and len(needed) == 1:
+                    args = {needed[0]: args[ONLY]}
                 if not getattr(by_name[name], "properties", None):
                     args = {}      # a tool that takes nothing is called with nothing: stray arguments cannot mean anything
                 checked = tool_index.validate_args(by_name[name], args)
@@ -530,6 +573,10 @@ class Chooser:
                     break
                 good.append((name, checked["args"]))
             problem = problem or (errors[0] if errors else "")
+            wrong = re.match(r"unknown tool (\w+)$", problem)
+            if wrong and wrong.group(1) in PLACEHOLDERS and offered:
+                problem = (f"{wrong.group(1)} is not a tool: write the real name of one of the listed tools in its place, for "
+                           f"example: {_example(offered[0])}")
             if not problem:
                 break
             if attempt < REPAIRS:
@@ -571,6 +618,44 @@ def sanitise_criteria(rows, tool_names, title):
     return [{"kind": "not_denied"}] if any(isinstance(c, dict) and c.get("kind") == "not_denied" for c in rows or ()) else []
 
 
+# A step that is only a move of the hand. Such a plan guesses at a screen nobody has looked at, and one tool usually does several
+# of its steps at once ("play it on YouTube"), which leaves the others with nothing to do and nothing to prove.
+GESTURE = re.compile(r"^\W*(?:(?:right|left|double)[- ])?(?:click|tap|press|hit|type|scroll|drag|hover)\b", re.I)
+GESTURE_ASKED = re.compile(r"\b(?:click|tap|press|hit|type|scroll|drag|hover)\b|அழுத்து|தட்டச்சு|கிளிக்", re.I)
+
+
+# The same guess in other words: a place on the screen the hand would go to first.
+PLACE = re.compile(r"\b(?:app drawer|start menu|task ?bar|(?:search|address|url) (?:bar|field|box))\b", re.I)
+
+
+# A step the planner added on its own: nobody asked to save, verify or look up a status, no tool may be there for it, and
+# when it fails the steps after it never run (2026-12-29). The loop proves every step itself.
+EXTRA = re.compile(r"^\W*(?:(?:and|then|finally)\s+)?(?:(?:save|verify|confirm|ensure)\b|make sure\b|check\b.*\b(?:status|installed|available|(?:is|are) (?:running|open))\b)", re.I)
+EXTRA_ASKED = re.compile(r"\b(?:sav(?:e|ing)|verif\w+|confirm\w*|ensure|make sure|check\w*|status|test\w*|"
+                         r"download\w*|store|export|files?|documents?|folders?|reports?|screenshots?)\b", re.I)   # there "save" is the work
+
+
+def _without_extras(plan, prompt):
+    """The plan without the steps nobody asked for; what waited on one of them waits on what that one waited on. A plan of
+    nothing else becomes the request's own outline."""
+    gone = {} if EXTRA_ASKED.search(prompt or "") else {s.id: s.depends_on for s in plan.steps if EXTRA.search(s.title)}
+    if not gone:
+        return plan
+    kept = [s for s in plan.steps if s.id not in gone]
+    if not kept:
+        return planner.outline(prompt)
+    for step in kept:
+        while any(d in gone for d in step.depends_on):      # a plan has no cycles (parse_plan checks), so this ends
+            step.depends_on = list(dict.fromkeys(e for d in step.depends_on for e in gone.get(d, [d])))
+    return planner.Plan(goal=plan.goal, steps=kept, complexity=plan.complexity)
+
+
+def _guesses_gestures(plan, prompt):
+    titles = [step.title for step in plan.steps]
+    return (not GESTURE_ASKED.search(prompt or "") and any(GESTURE.match(title) for title in titles)
+            or not PLACE.search(prompt or "") and any(PLACE.search(title) for title in titles))
+
+
 def _plan_from_lines(session, prompt, names):
     """Second planning attempt: one short step per line, in order. Each step depends on the one before it. None when the
     answer is not a usable list (the caller then uses the rule-based outline)."""
@@ -590,6 +675,12 @@ def _plan_from_lines(session, prompt, names):
 
 
 def model_planner(session, tools, *, stats=None):
+    """The planner below, and then without the steps the model added on its own."""
+    plan = _model_planner(session, tools, stats=stats)
+    return lambda prompt: _without_extras(plan(prompt), prompt)
+
+
+def _model_planner(session, tools, *, stats=None):
     """planner_fn(prompt) -> Plan. Chat, instant and simple requests are one step and cost no model call; a complex one
     asks the model for a JSON plan (planner.plan_prompt) and falls back to planner.outline when the answer is not a valid
     plan. `stats["planner"]` records which one was used."""
@@ -609,6 +700,9 @@ def model_planner(session, tools, *, stats=None):
         parsed = planner.parse_plan(text, prompt, names)
         if parsed is None:
             parsed = _plan_from_lines(session, prompt, names)  # a small model often cannot write JSON but can list steps
+            if parsed is not None and _guesses_gestures(parsed, prompt):
+                stats_["planner"] = "outline (the model's list was clicks or key presses nobody asked for)"
+                return planner.outline(prompt)
             if parsed is not None:
                 stats_["planner"] = "model (numbered list: its JSON plan was invalid)"
                 return parsed

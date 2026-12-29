@@ -64,6 +64,7 @@ class Step:
     status: str = "pending"
     attempts: int = 0
     note: str = ""
+    hint: str = ""     # for the chooser only: why its last reply did not finish the step (the user is shown `note`)
 
 
 @dataclass
@@ -131,7 +132,7 @@ class Plan:
 
     def to_dict(self):
         return {"goal": self.goal, "complexity": self.complexity, "revision": self.revision,
-                "steps": [vars(s).copy() for s in self.steps]}
+                "steps": [{k: v for k, v in vars(s).items() if k != "hint" or v} for s in self.steps]}
 
     @classmethod
     def from_dict(cls, data):

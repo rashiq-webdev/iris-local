@@ -23,13 +23,14 @@ sealed interface FeatureTarget {
     data class LocalAction(val actionId: String) : FeatureTarget
 }
 
+/** Ids with the old name ("pause_jarvis", "ask_jarvis", "jarvis_live") are saved in favourites and gestures and sent by the PC: they stay. */
 object LocalActions {
-    const val PAUSE_JARVIS = "pause_jarvis"
+    const val PAUSE_IRIS = "pause_jarvis"
     const val EMERGENCY_STOP = "emergency_stop"
     const val MUTE_ASSISTANT = "mute_assistant"
     const val STOP_REQUEST = "stop_request"
     const val TALK = "talk"
-    val ALL = setOf(PAUSE_JARVIS, EMERGENCY_STOP, MUTE_ASSISTANT, STOP_REQUEST, TALK)
+    val ALL = setOf(PAUSE_IRIS, EMERGENCY_STOP, MUTE_ASSISTANT, STOP_REQUEST, TALK)
 }
 
 enum class Availability { AVAILABLE, NEEDS_PC, NEEDS_GRANT, NEEDS_PERMISSION, EXPERIMENTAL, UNAVAILABLE }
@@ -124,7 +125,7 @@ object FeatureRegistry {
         f("pc_keyboard_trackpad", "PC keyboard and trackpad", R, pc("screen.input"), true, FeatureTarget.Screen("pc_live"), "Type and click on the PC from the phone", "keyboard", "trackpad", "mouse"),
         f("pc_status", "PC status", R, PC, true, FeatureTarget.Tab("devices"), "Battery, load and what the PC is doing", "status", "cpu", "battery"),
         f("power_controls", "Power controls", R, pc("pc.power"), true, FeatureTarget.Screen("lock_control"), "Lock, unlock or switch the PC account", "lock", "unlock", "power", "sleep"),
-        // Jarvis Connect
+        // Iris Connect
         f("paired_devices", "Paired devices", C, PC, true, FeatureTarget.Tab("devices"), "Devices connected to ${Branding.ASSISTANT}", "devices", "pair"),
         f("phone_mirroring", "Phone mirroring", C, pc("mirror"), true, FeatureTarget.Tab("devices"), "Show this phone's screen on the PC", "mirror", "cast", "screen share"),
         // Sending a file lists the shared folders first (GET /api/v1/connect/files needs files.read), then uploads (files.write).
@@ -137,16 +138,16 @@ object FeatureRegistry {
         f("media_controls", "Media controls", C, pc("continuity", switches = setOf("ring_media")), true, FeatureTarget.Tab("devices"), "Control phone music and ring the phone from the PC", "media", "music", "ring", "find phone"),
         f("network_status", "Network status", C, Capability.LOCAL, true, FeatureTarget.Tab("devices"), "Wi-Fi or mobile data and how the PC is reached", "network", "wifi", "tailscale"),
         // Productivity
-        f("claude_activity", "Claude Code activity", P, pc("agents"), true, FeatureTarget.Tab("activity"), "What Claude Code is doing", "claude", "code", "agent"),
-        f("codex_activity", "Codex activity", P, pc("agents"), true, FeatureTarget.Tab("activity"), "What Codex is doing", "codex", "agent"),
-        f("developer_approvals", "Developer task approvals", P, pc("agents"), true, FeatureTarget.Tab("activity"), "Allow or deny what Claude Code and Codex ask", "approve", "allow", "deny", "permission"),
+        f("claude_activity", "Claude Code activity", P, pc("agents"), true, FeatureTarget.Screen("claude_codex"), "What Claude Code is doing", "claude", "code", "agent"),
+        f("codex_activity", "Codex activity", P, pc("agents"), true, FeatureTarget.Screen("claude_codex"), "What Codex is doing", "codex", "agent"),
+        f("developer_approvals", "Developer task approvals", P, pc("agents"), true, FeatureTarget.Screen("claude_codex"), "Allow or deny what Claude Code and Codex ask", "approve", "allow", "deny", "permission"),
         f("running_tasks", "Running tasks", P, pc("agents"), true, FeatureTarget.Tab("activity"), "Tasks working right now", "tasks", "running"),
         f("scheduled_tasks", "Scheduled tasks", P, PC, false, FeatureTarget.Tab("activity"), "Tasks planned for later", "schedule", "later", "cron"),
         f("reminders", "Reminders", P, Capability.LOCAL, false, FeatureTarget.Tab("activity"), "Reminders from ${Branding.ASSISTANT}", "reminder", "remind"),
         f("download_progress", "Download progress", P, pc("models"), true, FeatureTarget.Screen("ai_hub"), "Model downloads on your PC", "download", "progress"),
         f("personal_updates", "Personal updates", P, PC, false, FeatureTarget.Tab("activity"), "Briefings and updates ${Branding.ASSISTANT} gathers for you", "briefing", "updates", "digest"),
         // Safety
-        f("pause_jarvis", "Pause ${Branding.ASSISTANT}", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.PAUSE_JARVIS), "Stop listening until you resume", "pause", "stop listening"),
+        f("pause_jarvis", "Pause ${Branding.ASSISTANT}", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.PAUSE_IRIS), "Stop listening until you resume", "pause", "stop listening"),
         f("emergency_stop", "Emergency stop", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.EMERGENCY_STOP), "Stop listening and cancel everything in progress", "panic", "kill", "stop all"),
         f("mute_assistant", "Mute assistant", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.MUTE_ASSISTANT), "${Branding.ASSISTANT} stops speaking", "mute", "silent"),
         f("stop_request", "Stop current request", S, Capability.LOCAL, true, FeatureTarget.LocalAction(LocalActions.STOP_REQUEST), "Cancel what ${Branding.ASSISTANT} is working on", "cancel", "stop"),
@@ -158,6 +159,22 @@ object FeatureRegistry {
 
     fun get(id: String): Feature? = byId[id]
     fun isFeatureId(id: String) = id in byId
+
+    /**
+     * What the PC's alerts call their screens (TARGETS in jarvis_core/companion_events.py). Most are not feature ids, so such
+     * an alert used to lose its button and open Home (2026-12-29). Home shows every request that waits for an answer.
+     */
+    val PC_TARGETS: Map<String, FeatureTarget> = mapOf(
+        "approvals" to FeatureTarget.Tab("home"), "claude_code" to FeatureTarget.Screen("claude_codex"),
+        "codex" to FeatureTarget.Screen("claude_codex"), "pc_status" to FeatureTarget.Tab("devices"),
+        "tasks" to FeatureTarget.Tab("activity"), "reminders" to FeatureTarget.Tab("activity"),
+        "models" to FeatureTarget.Screen("ai_hub"), "files" to FeatureTarget.Screen("pc_files"),
+        "devices" to FeatureTarget.Tab("devices"), "security" to FeatureTarget.Tab("activity"),
+        "briefing" to FeatureTarget.Tab("activity"), "chat" to FeatureTarget.Tab("ai"), "settings" to FeatureTarget.Tab("settings"),
+    )
+
+    /** Where an alert's button leads: the PC's name for a screen, or one of this app's features. Null: unknown, never guessed. */
+    fun alertTarget(id: String): FeatureTarget? = PC_TARGETS[id] ?: byId[id]?.target
     fun inCategory(category: FeatureCategory) = ALL.filter { it.category == category }
 
     /** Availability from real state, in the order the user can act on it: pair, reach the PC, grant, permission, preview. */

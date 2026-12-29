@@ -1,9 +1,9 @@
-"""Compare Jarvis's local brains on Jarvis-shaped requests (launch brief B2).
+"""Compare Iris's local brains on Iris-shaped requests (launch brief B2).
 
 Measures, per engine and per number of tool schemas sent (0, 6, 18: what the router sends at most):
 - time to first token (prefill: the system prompt + tool schemas + the question), separately from
 - decode speed (completion tokens per second after the first token),
-through each engine's OpenAI-compatible streaming endpoint, with the real Jarvis system prompt and real tool schemas.
+through each engine's OpenAI-compatible streaming endpoint, with the real Iris system prompt and real tool schemas.
 
     python scripts/benchmark_brains.py --engine ollama --model qwen3.5:9b
     python scripts/benchmark_brains.py --engine colibri            (the deep brain set up in settings)
@@ -26,7 +26,7 @@ QUESTION = ("I have three days before an exam on operating systems: scheduling, 
 
 
 def tool_schemas(count):
-    """The first `count` tools in Jarvis's own priority order, as OpenAI function schemas."""
+    """The first `count` tools in Iris's own priority order, as OpenAI function schemas."""
     from jarvis_core import runtime
 
     if count <= 0:
@@ -68,7 +68,7 @@ def measure(base, headers, model, tools, max_tokens, timeout, think=False):
     if tools:
         body["tools"] = tools
     if not think:
-        body["reasoning_effort"] = "none"  # both engines: no thinking (how Jarvis runs the local brain)
+        body["reasoning_effort"] = "none"  # both engines: no thinking (how Iris runs the local brain)
     started = time.perf_counter()
     first = None
     visible = None
@@ -133,7 +133,7 @@ def main():
     parser.add_argument("--runs", type=int, default=2, help="runs per setting (the first warms the engine up)")
     parser.add_argument("--max-tokens", type=int, default=256)
     parser.add_argument("--timeout", type=float, default=1800)
-    parser.add_argument("--think", action="store_true", help="let the model think (default: off, as Jarvis runs it)")
+    parser.add_argument("--think", action="store_true", help="let the model think (default: off, as Iris runs it)")
     parser.add_argument("--note", default="", help="free text stored with the result (e.g. 'Ollama model unloaded')")
     args = parser.parse_args()
 

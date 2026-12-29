@@ -2,7 +2,7 @@ package com.jarvis.local.companion.ui
 
 import android.content.Context
 import com.jarvis.local.Branding
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import com.jarvis.local.activityPreview
 import org.json.JSONArray
 import org.json.JSONException
@@ -31,7 +31,7 @@ internal object QuickPc {
      * Pure: not paired (no key) / unreachable (the sender threw) / the PC's own refusal (non-200) / unreadable reply /
      * parsed lines. [send] is the HTTP seam.
      */
-    fun run(deviceKey: String?, query: PcQuery, send: (PcQuery) -> Jarvis.Reply, parse: (JSONObject) -> QuickResult): QuickResult {
+    fun run(deviceKey: String?, query: PcQuery, send: (PcQuery) -> Iris.Reply, parse: (JSONObject) -> QuickResult): QuickResult {
         if (deviceKey.isNullOrEmpty()) return QuickResult(NOT_PAIRED)
         val reply = try { send(query) } catch (_: Exception) { return QuickResult(UNREACHABLE) }
         if (reply.status !in 200..299) return QuickResult(refusal(reply.body, reply.status)).bounded()
@@ -43,13 +43,13 @@ internal object QuickPc {
     fun refusal(body: String, status: Int): String {
         val reason = try { JSONObject(body.ifBlank { "{}" }).opt("error") as? String ?: "" } catch (_: JSONException) { "" }
         val clean = QuickResult.clean(UntrustedText.sanitize(reason, 160), 160)
-        return clean.ifBlank { "The PC couldn't do it (error $status)." }
+        return clean.ifBlank { com.jarvis.local.PcProblem.of(status) }
     }
 
     fun runLive(context: Context, query: PcQuery, parse: (JSONObject) -> QuickResult): QuickResult {
-        val key = Jarvis.deviceKey(context)
+        val key = Iris.deviceKey(context)
         return run(key, query, { q ->
-            Jarvis.call(q.path, q.method, q.body?.toByteArray(), deviceKey = key, timeoutMs = q.timeoutMs)
+            Iris.call(q.path, q.method, q.body?.toByteArray(), deviceKey = key, timeoutMs = q.timeoutMs)
         }, parse)
     }
 }
@@ -284,7 +284,7 @@ object ProductivityActions {
     private object CurrentModel : Pc("qa_current_model", "Current brain", "◎", "Which model ${Branding.ASSISTANT} is using now",
         "model_selection", ProductivityQueries.modelChoice, ProductivityParsers::currentModel)
 
-    /** Creating a reminder only posts a note that fires on the PC (no capability, refused while Jarvis is paused): runs on the first tap. */
+    /** Creating a reminder only posts a note that fires on the PC (no capability, refused while Iris is paused): runs on the first tap. */
     private class RemindIn(id: String, label: String, `when`: String) : Pc(
         id, label, "+", "Add a reminder \"${ProductivityQueries.REMINDER_LABEL}\" ($label)", "reminders",
         ProductivityQueries.addReminder(`when`), ProductivityParsers::reminderAdded,

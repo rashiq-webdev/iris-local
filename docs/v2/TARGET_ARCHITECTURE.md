@@ -1,7 +1,7 @@
-# Jarvis 2.0 — target architecture
+# Iris 2.0 — target architecture
 
-> **Jarvis — your private AI agent for work, development and everyday life.**
-> First audience: developers and technical power users. Lead with the parts that already work and set Jarvis apart:
+> **Iris — your private AI agent for work, development and everyday life.**
+> First audience: developers and technical power users. Lead with the parts that already work and set Iris apart:
 > Claude Code / Codex integration, remote approvals, PC control and local inference, combined into a reliable
 > **AI developer command center**.
 
@@ -9,13 +9,13 @@
 
 | # | Product | What it is | Built on |
 |---|---|---|---|
-| 1 | **Jarvis Core** | Secure, modular local runtime: API gateway, orchestrator, permission engine, task engine, model providers, memory, events | Today's Python backend, refactored in place |
-| 2 | **Jarvis Desktop** | Installable Windows app (Tauri + React + TypeScript) | Core API v1; the current HUD stays until the new app reaches parity |
-| 3 | **Jarvis Developer** | Coding-agent command center: Claude Code / Codex sessions, approvals, retries, terminals, repo tasks | `claude_code_hook`, `agent_prompts`, `claude_retry`, `codex_status`, rebuilt on the task engine |
-| 4 | **Jarvis Connect** | Secure cross-device link: phone app, device registry, scoped keys, push, live view | Today's Android app + `/screen/ws` + device keys, rebuilt on the device manager |
-| 5 | **Jarvis Studio** | Visual workflows over the task engine | Task engine (Phase 4) |
-| 6 | **Jarvis Marketplace** | Versioned skills SDK, MCP, permissioned plugins | Skill/tool registry (Phase 7) |
-| 7 | **Jarvis Enterprise** | Optional commercial platform (policy, fleet, audit export) | Everything above; never required by the local product |
+| 1 | **Iris Core** | Secure, modular local runtime: API gateway, orchestrator, permission engine, task engine, model providers, memory, events | Today's Python backend, refactored in place |
+| 2 | **Iris Desktop** | Installable Windows app (Tauri + React + TypeScript) | Core API v1; the current HUD stays until the new app reaches parity |
+| 3 | **Iris Developer** | Coding-agent command center: Claude Code / Codex sessions, approvals, retries, terminals, repo tasks | `claude_code_hook`, `agent_prompts`, `claude_retry`, `codex_status`, rebuilt on the task engine |
+| 4 | **Iris Connect** | Secure cross-device link: phone app, device registry, scoped keys, push, live view | Today's Android app + `/screen/ws` + device keys, rebuilt on the device manager |
+| 5 | **Iris Studio** | Visual workflows over the task engine | Task engine (Phase 4) |
+| 6 | **Iris Marketplace** | Versioned skills SDK, MCP, permissioned plugins | Skill/tool registry (Phase 7) |
+| 7 | **Iris Enterprise** | Optional commercial platform (policy, fleet, audit export) | Everything above; never required by the local product |
 
 Each product ships only after Core reaches the milestone it depends on (see [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md)).
 
@@ -61,7 +61,7 @@ jarvis/
 | `sessions.py`, `session_agent.py`, `remote_screen.py`, `app_devices.py`, `jarvis_push.py` | `devices/` + `platform/windows/` |
 | `claude_code_hook.py`, `agent_prompts.py`, `claude_retry.py`, `codex_status.py` | `developer/` (product 3) on top of `tasks/` + `platform/windows/terminal_typing.py` (one implementation, one screen lock) |
 | `reminders.py`, `personal_memory.py`, `conversation.py` | `memory/` + `tasks/` (reminders become scheduled tasks) |
-| `dashboard.py`, `dashboard_classic.py` | Jarvis Desktop (Tauri); the HUD stays as a web client; the Tk app is retired after parity |
+| `dashboard.py`, `dashboard_classic.py` | Iris Desktop (Tauri); the HUD stays as a web client; the Tk app is retired after parity |
 | `unlock_agent.py` | `platform/windows/unlock/`: an advanced opt-in only (see the security audit, H6) |
 
 ## Key designs

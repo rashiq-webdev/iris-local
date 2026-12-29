@@ -1,6 +1,6 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 
-type Client = Pick<JarvisClient, "request">;
+type Client = Pick<IrisClient, "request">;
 
 export type ProfileName = "reflex" | "lite" | "voice" | "balanced" | "coding" | "deep" | "community" | "custom";
 

@@ -3,10 +3,10 @@
 Windows draws those on a protected desktop that no normal program can capture. The SYSTEM helper (unlock_agent.py,
 installed by scripts/setup-unlock.ps1) can, so this asks it for one JPEG at a time with a signed one-time request, the
 same way jarvis_core/unlock.py asks it to unlock. The helper answers only while the PC is really locked or a secure prompt
-is up (never for the normal desktop), writes the frame to a folder only SYSTEM, administrators and this Jarvis account can
+is up (never for the normal desktop), writes the frame to a folder only SYSTEM, administrators and this Iris account can
 read, and deletes it after 15 seconds.
 
-Trust note: the helper's key is readable by the Jarvis Windows account, so ANY program running as that account can ask the
+Trust note: the helper's key is readable by the Iris Windows account, so ANY program running as that account can ask the
 helper for these frames directly; the setting, the grants and the pause check only constrain the HTTP route. The frames can
 show a password or PIN field as it is typed. That is the same trust the unlock helper already needs.
 

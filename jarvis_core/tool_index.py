@@ -329,12 +329,16 @@ def select(prompt, tools, mode="assistant", *, groups=None, matched=None, allowe
         group = next((g for g in groups[:4] if g in tool.groups), "?")
         reasons[tool.name] = ("rule: group " if group in rule_groups else "retrieval: group ") + group
     exclusive = matched and groups == ["claude"] and runtime.SELF_CHANGE.search(prompt)
-    pinned = [] if exclusive else [by_name[h.name] for h in tool_hits if h.strong][:MAX_PINNED]
-    if not matched:
-        pinned = []  # unmatched, nothing strong: default groups as before; the model fallback below may still pick
+    room = limit - (1 if status is not None else 0)
+    # Only a tool the cut below could leave out takes a retrieved tool's place: matches that are offered anyway used them all up,
+    # so a request to close a window that named a video was offered three video tools and no window tool (2026-12-29).
+    sure = {t.name for t in base[: max(0, room - MAX_PINNED)]}
+    strong = [] if exclusive or not matched else [by_name[h.name] for h in tool_hits if h.strong]
+    pinned = [t for t in strong if t.name not in sure][:MAX_PINNED]
+    # unmatched, nothing strong: default groups as before; the model fallback below may still pick
     used_model = False
     if (not exclusive and callable(model_pick) and settings.get("tool_select_model")
-            and (not matched or len(pinned) == 0 or _ambiguous(tool_hits))):
+            and (not matched or not strong or _ambiguous(tool_hits))):
         weak = [h for h in search(prompt, tools, mode, k=12, min_score=0.5) if h.kind != "skill" and h.name in by_name]
         candidates = _candidates(tool_hits + weak, base, by_name)
         try:
@@ -350,16 +354,15 @@ def select(prompt, tools, mode="assistant", *, groups=None, matched=None, allowe
                 reasons.setdefault(tool.name, "model pick")
     hit_by_name = {h.name: h for h in tool_hits}
     in_base = {t.name for t in base}
-    new, seen_new = [], set()
-    for t in pinned:
-        if t.name not in in_base and t is not status and t.name not in seen_new:
-            seen_new.add(t.name)
-            new.append(t)
+    pinned = list({t.name: t for t in pinned if t is not status}.values())
+    new = [t for t in pinned if t.name not in in_base]
     for tool in new:
         reasons[tool.name] = hit_by_name[tool.name].reason if tool.name in hit_by_name else reasons.get(tool.name, "model pick")
-    room = limit - (1 if status is not None else 0)
-    keep = base[: max(0, room - len(new))]
-    merged = keep + new[:room]
+    wanted = {t.name for t in pinned}
+    spare = max(0, room - len(pinned))      # the other places go to the rule layer's tools, in its order
+    fill = {t.name for t in [t for t in base if t.name not in wanted][:spare]}
+    keep = [t for t in base if t.name in fill or t.name in wanted]
+    merged = keep + new
     merged = merged[:room]
     if status is not None:
         merged.append(status)

@@ -10,7 +10,7 @@ anything consequential. Optional Claude and Groq cloud brains are off by default
 > have **not been legally cleared**: nothing here claims a trademark. Internal names (the data folder
 > `OpenJarvisLocal` and the Android application ID) are unchanged on purpose. The phone wake phrase is now **Hey Iris**; **Hey Jarvis** no longer works. The
 > rename is in progress, so parts of the apps may still show the old name. See [the upgrade guide](docs/release/UPGRADE_FROM_JARVIS.md).
-> The repository moved from `rashiq-webdev/jarvis` to `rashiq-webdev/iris-local`; the old address redirects in a browser (already-installed Iris builds do not follow it in their update check).
+> The repository moved from `rashiq-webdev/jarvis` to `rashiq-webdev/iris-local`; the old address redirects in a browser (builds installed before the rename do not follow it in their update check).
 
 ## Install
 

@@ -1,4 +1,4 @@
-"""Local speech transport and authenticated room admission for Jarvis Live."""
+"""Local speech transport and authenticated room admission for Iris Live."""
 import hashlib
 import hmac
 import io
@@ -422,9 +422,9 @@ ANSWER_WAIT = 60.0  # seconds to wait for the approved action's reply
 
 
 async def _spoken_answer(request, key, who):
-    """The caller answered the question Jarvis asked on this call ("I need your OK to ... Shall I go ahead?").
+    """The caller answered the question Iris asked on this call ("I need your OK to ... Shall I go ahead?").
     Only the call that asked may answer, and only with a clear yes or no (jarvis_core/voice_answer.py: the whole
-    utterance must be an answer, so "yes, but first ..." doesn't approve). Any voice is taken, as with Jarvis
+    utterance must be an answer, so "yes, but first ..." doesn't approve). Any voice is taken, as with Iris
     Desktop's spoken approvals (owner's choice): audited "unverified". None when this isn't this call's question."""
     from jarvis_core import voice_answer
 
@@ -505,7 +505,7 @@ async def chat_stop(request):
 
 async def pending(request):
     """The call page: is an action waiting for this caller's tap? {"pending": {"id", "summary"} | null}. Same sign-in
-    and Jarvis Live permission as starting a call; answered with the existing POST /approve."""
+    and Iris Live permission as starting a call; answered with the existing POST /approve."""
     if not web.authorized(request):
         return web.denied()
     who = web.caller(request)
@@ -549,7 +549,7 @@ async def session(request):
         return _error("Tailscale is unavailable.", 503)
     vpn_origin = ""
     if phone and web.transport(request) == "vpn":
-        # Over the VPN the web view reaches Jarvis at the VPN domain (the listener checks the Host header, so this is
+        # Over the VPN the web view reaches Iris at the VPN domain (the listener checks the Host header, so this is
         # the configured name, not whatever the client sent); media goes to LiveKit's VPN address (live_address).
         from jarvis_core import connect_vpn
 
@@ -566,11 +566,11 @@ async def session(request):
     if vpn_origin:
         result = {**result, "url": "wss://" + vpn_origin[len("https://"):] + "/livekit"}
     elif phone and web.transport(request) == "tailscale" and _HOST.fullmatch(host):
-        # The phone reached Jarvis over HTTPS (Tailscale Serve): its WebView can't open ws:// from an HTTPS page, so
-        # signalling goes through Jarvis's own address (jarvis_server/live_relay.py); audio still goes to LiveKit.
+        # The phone reached Iris over HTTPS (Tailscale Serve): its WebView can't open ws:// from an HTTPS page, so
+        # signalling goes through Iris's own address (jarvis_server/live_relay.py); audio still goes to LiveKit.
         result = {**result, "url": f"wss://{host}/livekit"}
     elif desktop:
-        # Jarvis Desktop runs on this PC: LiveKit always listens on 127.0.0.1 (livekit_server bind_addresses), and
+        # Iris Desktop runs on this PC: LiveKit always listens on 127.0.0.1 (livekit_server bind_addresses), and
         # that is the one LiveKit address the app's content policy allows (src-tauri/tauri.conf.json, 2026-12-02).
         result = {**result, "url": "ws://127.0.0.1:7880"}
     return JSONResponse(result, headers={"Cache-Control": "no-store"})

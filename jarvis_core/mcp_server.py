@@ -288,4 +288,7 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    from . import native_preload
+
+    native_preload.load()  # before the HTTP server's threads
     sys.exit(main())

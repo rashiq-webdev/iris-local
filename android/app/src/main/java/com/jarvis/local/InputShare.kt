@@ -29,9 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -140,7 +138,7 @@ internal class InputShare(private val context: Context, private val running: () 
     private var lastStart: String? = null
     private var cursor: Pointer? = null
 
-    /** Jarvis's own cursor overlay (public API only: an accessibility overlay whose content is this app's). */
+    /** Iris's own cursor overlay (public API only: an accessibility overlay whose content is this app's). */
     private fun ownOverlay(window: AccessibilityWindowInfo, ownPackage: String): Boolean =
         window.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY &&
             window.root?.packageName?.toString() == ownPackage
@@ -198,8 +196,8 @@ internal class InputShare(private val context: Context, private val running: () 
         }
     }
 
-    /** Diagnostics for the first hardware tests (adb logcat -s JarvisInput). No input content is logged. */
-    private fun diag(message: String) { android.util.Log.i("JarvisInput", message) }
+    /** Diagnostics for the first hardware tests (adb logcat -s IrisInput). No input content is logged. */
+    private fun diag(message: String) { android.util.Log.i("IrisInput", message) }
 
     private fun fresh(received: Long) = SystemClock.elapsedRealtime() - received in 0 until MAX_AGE_MS
 
@@ -208,20 +206,12 @@ internal class InputShare(private val context: Context, private val running: () 
     }
 
     private fun openSocket(id: String, key: String) {
-        Jarvis.requireSystemTrust(Jarvis.base)
-        val base = Jarvis.base.toHttpUrl()
-        require(base.isHttps)
-        val url = base.newBuilder().addPathSegments("api/v1/connect/input/ws")
-            .addQueryParameter("session", id).build()
-        val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-        // Over the VPN every device request is signed (Jarvis.vpnSignature); nothing on Tailscale / the home network.
-        Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-            .forEach { (name, value) -> builder.header(name, value) }
-        val request = builder.build()
         receivedAt = SystemClock.elapsedRealtime()
         ackAt = receivedAt
         appliedPackets = 0
-        socket = client.newWebSocket(request, object : WebSocketListener() {
+        // The address that last worked, once: a session lives 1.5 seconds without a packet, too short to search for another.
+        val path = "/api/v1/connect/input/ws?session=" + java.net.URLEncoder.encode(id, "UTF-8")
+        socket = SocketRoutes(context, "shared input", client, useHome = false).open(path, expected = key, listener = object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 val arrived = SystemClock.elapsedRealtime()
                 main.post {
@@ -274,8 +264,8 @@ internal class InputShare(private val context: Context, private val running: () 
         val body = screen.readyBody(id)
         readyRequest = CoroutineScope(Dispatchers.IO).launch {
             val acceptedKey = try {
-                val key = requireNotNull(Jarvis.deviceKey(context)?.takeIf { it.isNotBlank() })
-                val reply = Jarvis.call("/api/v1/connect/input/ready", "POST",
+                val key = requireNotNull(Iris.deviceKey(context)?.takeIf { it.isNotBlank() })
+                val reply = Iris.call("/api/v1/connect/input/ready", "POST",
                     JSONObject(body).toString().toByteArray(Charsets.UTF_8),
                     deviceKey = key, timeoutMs = 5_000)
                 key.takeIf { reply.status in 200..299 && JSONObject(reply.body).opt("ok") == true }
@@ -287,7 +277,7 @@ internal class InputShare(private val context: Context, private val running: () 
                     try {
                         if (acceptedKey != null && permitted() && visible()) openSocket(id, acceptedKey)
                         else stop()
-                    } catch (_: RuntimeException) {
+                    } catch (_: Exception) {
                         stop()
                     }
                 }

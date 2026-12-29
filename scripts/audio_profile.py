@@ -1,4 +1,4 @@
-"""Repeatable profile of Jarvis's audio workers (PC sound, PC microphone, Talk through PC), Python or native.
+"""Repeatable profile of Iris's audio workers (PC sound, PC microphone, Talk through PC), Python or native.
 
     python scripts/audio_profile.py loopback [--seconds 15] [--engine python|rust] [--json out.json]
     python scripts/audio_profile.py mic      [--seconds 12] [--engine python|rust]
@@ -99,7 +99,7 @@ class Tone:
         import winsound
 
         self.winsound = winsound
-        handle, name = tempfile.mkstemp(suffix=".wav", prefix="jarvis-tone-")
+        handle, name = tempfile.mkstemp(suffix=".wav", prefix="iris-tone-")
         with os.fdopen(handle, "wb") as out:
             out.write(tone_wav())
         self.path = name

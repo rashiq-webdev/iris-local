@@ -77,14 +77,25 @@ class PcSenseHolderTest {
         assertFalse(holder.anyRunning())
     }
 
-    @Test fun aCallIsCameraMicAndTalkButNotSystemSound() {
+    @Test fun aCallIsCameraMicAndTalkButNotSound() {
         assertEquals(listOf(PcSenseKind.CAMERA, PcSenseKind.MIC, PcSenseKind.TALK), PcSenseHolder.CALL)
-        holder.start(PcSenseKind.SOUND)
-        assertFalse(holder.callRunning())            // system sound alone is not a call
-        for (k in PcSenseHolder.CALL) holder.start(k)
-        assertTrue(holder.callRunning())
-        holder.stopCall()
-        assertFalse(holder.callRunning())
-        assertTrue(holder.running(PcSenseKind.SOUND)) // ending the call leaves system sound as it was
+    }
+
+    @Test fun aTileSaysOffOnOrWhatItWaitsFor() {
+        val mic = holder.sense(PcSenseKind.MIC) as Fake
+        assertEquals("Off", mic.short())
+        holder.start(PcSenseKind.MIC); mic.status = "Reconnecting…"
+        assertEquals("Reconnecting…", mic.short())
+        mic.status = "Watching the PC camera"
+        assertEquals("On", mic.short())
+    }
+
+    @Test fun onlyWhatIsOffAndWasRefusedIsAProblem() {
+        assertTrue(holder.problems().isEmpty())
+        holder.start(PcSenseKind.CAMERA); holder.start(PcSenseKind.MIC)
+        made[PcSenseKind.CAMERA]!!.ended = "Allow PC camera on the PC first."
+        assertTrue(holder.problems().isEmpty())      // it is on (again): nothing to report
+        made[PcSenseKind.CAMERA]!!.running = false
+        assertEquals(listOf("PC camera: Allow PC camera on the PC first."), holder.problems())
     }
 }

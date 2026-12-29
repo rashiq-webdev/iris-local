@@ -2,7 +2,7 @@ import "./AiHub.css";
 import "./ModelStep.css";
 import "./SetupWizard.css";
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { Section } from "../nav";
 import {
   changeSetup, localStatus, STEP_IDS, writeLegacyLiveStep, writeLegacyModelStep, LEVELS,
@@ -21,7 +21,7 @@ const LEVEL_NAME: Record<SetupLevel, string> = { easy: "Easy", standard: "Standa
  *  server after every step (`initial` = null: the server has no setup state, so progress is kept in memory and in the
  *  two old WebView flags only). Every step except the explanation screens can be skipped and none needs a terminal. */
 export default function SetupWizard({ client, initial, onFinish, openMeter }: {
-  client: JarvisClient;
+  client: IrisClient;
   initial: SetupStatus | null;
   /** Setup ended; `open` is the section the person chose from the tour. */
   onFinish: (open?: Section) => void;

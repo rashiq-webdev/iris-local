@@ -1,4 +1,4 @@
-"""MCP servers as Jarvis tools (Jarvis 2.0 milestone 7.2: an MCP client with per-server permissions).
+"""MCP servers as Iris tools (Iris 2.0 milestone 7.2: an MCP client with per-server permissions).
 
 A local MCP server (stdio only; HTTP servers are not supported yet) is added by the user:
 
@@ -9,7 +9,7 @@ A local MCP server (stdio only; HTTP servers are not supported yet) is added by 
 Rules, all enforced here or by the broker, never left to the model:
 - Consent. Adding a server starts it once to list its tools; the user sees every tool and approves the whole set.
   Nothing is used before that explicit yes.
-- Pinning. Each tool's name, description and input schema are fingerprinted at approval. Jarvis builds the tools
+- Pinning. Each tool's name, description and input schema are fingerprinted at approval. Iris builds the tools
   from that approved snapshot (listing tools never starts a server). When it connects, it compares the server's
   live tools with the snapshot; a changed or new tool is refused until the user runs `refresh` and approves again.
 - Risk. Every MCP tool starts as consequential (asks first). Only the user, through this command line, can lower
@@ -77,7 +77,7 @@ def _save(data):
 
 def _clean(text, limit):
     """Server-written text that ends up in the model's prompt: no control characters, no markup that could fake
-    Jarvis's own untrusted-content tags, and short."""
+    Iris's own untrusted-content tags, and short."""
     text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", " ", str(text or ""))
     text = re.sub(r"</?\s*untrusted[^>]*>", "", text, flags=re.I)
     text = re.sub(r"\s+", " ", text).strip()
@@ -95,7 +95,7 @@ def tool_name(server, name):
 
 
 def convert_schema(schema):
-    """(properties, required) in the subset Jarvis validates exactly, or raise ValueError saying why not.
+    """(properties, required) in the subset Iris validates exactly, or raise ValueError saying why not.
     Server-written, so every shape and constraint value is checked: nothing odd may reach tooling.validate."""
     if not isinstance(schema, dict) or schema.get("type", "object") != "object":
         raise ValueError("input isn't a JSON object")
@@ -252,7 +252,7 @@ class Connection:
                     self.close()
                     raise RuntimeError("the MCP server exited: " + _clean(self.stderr_tail, 300))
                 if "method" in message:
-                    if "id" in message:  # a request from the server: Jarvis offers nothing
+                    if "id" in message:  # a request from the server: Iris offers nothing
                         self._send({"jsonrpc": "2.0", "id": message["id"],
                                     "error": {"code": -32601, "message": f"{ASSISTANT_NAME} doesn't support this"}})
                     continue
@@ -407,7 +407,7 @@ def changes(server, listing):
 
 
 def set_risk(server, tool, risk):
-    """The user's own choice for one tool (only this command line calls it; no Jarvis tool can)."""
+    """The user's own choice for one tool (only this command line calls it; no Iris tool can)."""
     if risk not in RISKS:
         raise ValueError(f"risk must be one of {', '.join(RISKS)}")
     data = registry()

@@ -14,7 +14,7 @@ from jarvis_core import remote_access, state
 from tests.test_core import IsolatedState
 
 ROOT = Path(__file__).resolve().parents[1]
-STATUS = {"BackendState": "Running", "Self": {"UserID": 42, "DNSName": "jarvis-pc.example.ts.net."},
+STATUS = {"BackendState": "Running", "Self": {"UserID": 42, "DNSName": "iris-pc.example.ts.net."},
           "User": {"42": {"LoginName": "Owner@Example.com"}, "7": {"LoginName": "other@example.com"}}}
 HERE = ("127.0.0.1", 50123)
 
@@ -115,7 +115,7 @@ class RestrictedServerTests(IsolatedState):
 
 class StatusHintTests(IsolatedState):
     def test_an_install_already_published_to_everyone_is_told_how_to_restrict_it(self):
-        serve = {"Web": {"jarvis-pc.example.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8765"}}}}}
+        serve = {"Web": {"iris-pc.example.ts.net:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8765"}}}}}
         with mock.patch.object(remote_access, "_tailscale", return_value="tailscale"), \
                 mock.patch.object(remote_access, "_json", side_effect=lambda exe, *args: serve if args[0] == "serve" else STATUS):
             self.assertIn(remote_access.STEPS["restrict"], remote_access.status()["next"])

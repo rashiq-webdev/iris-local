@@ -326,8 +326,8 @@ class LauncherTests(Loop):
             with mock.patch.object(launcher["threading"], "Thread", thread):
                 self.assertEqual(launcher["main"](), 0)
         self.assertEqual(order[0], "prime")
-        self.assertIn("jarvis-push-watch", order)
-        loop = dict(started)["jarvis-reminders"].__self__
+        self.assertIn("iris-push-watch", order)
+        loop = dict(started)["iris-reminders"].__self__
         self.assertIsInstance(loop, lr.ReminderLoop)
         self.assertEqual(loop.root, state.ROOT)
         server.serve_with_lan.assert_called_once()

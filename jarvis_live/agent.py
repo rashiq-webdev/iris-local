@@ -57,7 +57,7 @@ WAITING_FOR_APPROVAL = {
 
 
 def greeting(lang, hour):
-    """What Jarvis says as soon as a call connects (owner, 2026-12-01: Jarvis should speak first)."""
+    """What Iris says as soon as a call connects (owner, 2026-12-01: Iris should speak first)."""
     if lang == "ta":
         return f"வணக்கம், நான் {ASSISTANT_NAME_TAMIL}. என்ன செய்யட்டும்?"
     part = "Good morning" if 5 <= hour < 12 else "Good afternoon" if 12 <= hour < 17 else "Good evening" \
@@ -66,7 +66,7 @@ def greeting(lang, hour):
 
 
 def next_language(current, detected):
-    """The language Jarvis answers in (and hints to the next STT): the one the caller just spoke, like Jarvis's voice
+    """The language Iris answers in (and hints to the next STT): the one the caller just spoke, like Iris's voice
     calls (2026-12-01: a Tamil question was answered in English because the call stayed on its starting language).
     An unknown or missing detection keeps the current language."""
     return detected if detected in ("en", "ta") else current
@@ -551,7 +551,7 @@ async def entrypoint(ctx):
     session = AgentSession(turn_handling={
         "turn_detection": "vad",
         "endpointing": {"mode": "dynamic", "min_delay": ENDPOINT_MIN_DELAY, "max_delay": ENDPOINT_MAX_DELAY},
-        # A sound without words (Jarvis's own voice echoing on a speaker, a cough) pauses Jarvis and it carries on
+        # A sound without words (Iris's own voice echoing on a speaker, a cough) pauses Iris and it carries on
         # after 2 s; only real words replace the request (2026-12-01: echo kept stopping a phone call's PC task).
         "interruption": {"enabled": True, "mode": "vad", "resume_false_interruption": True,
                          "false_interruption_timeout": 2.0},
@@ -601,7 +601,7 @@ async def entrypoint(ctx):
     await session.start(agent, room=ctx.room, record=False, session_host=False,
                         room_options=room_io.RoomOptions(text_input=False, text_output=False,
                             audio_input=room_io.AudioInputOptions(sample_rate=16000, num_channels=1)))
-    # Greet only once the caller is in the room: Jarvis refuses speech for a room whose caller isn't there, and a warm
+    # Greet only once the caller is in the room: Iris refuses speech for a room whose caller isn't there, and a warm
     # agent joined before the phone, so the greeting got HTTP 403 and was lost (emulator call, 2026-12-01).
     try:
         await asyncio.wait_for(ctx.wait_for_participant(), GREETING_WAIT)

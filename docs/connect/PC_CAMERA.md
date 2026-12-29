@@ -23,7 +23,7 @@ The PC microphone feature (`jarvis_server/mic.py`, `jarvis_core/mic_worker.py`) 
   viewer) with a Stop button and a note that the PC shows a notice. It works over the fast home route and over the VPN. JPEG at
   640x480 and 8 fps is roughly 250 KB/s, which a phone can take; the quality drops automatically if the link is slow.
 - **Route:** `GET` WebSocket `/api/v1/connect/camera` with sign-in, the `pc_cam` grant, the setting, not paused, not in safe mode;
-  `POST /api/v1/connect/camera/settings` for the on-PC switch (this PC only, confirmed); a Settings card in Jarvis Desktop next to the
+  `POST /api/v1/connect/camera/settings` for the on-PC switch (this PC only, confirmed); a Settings card in Iris Desktop next to the
   PC microphone.
 
 ## Open questions with the proposed answer

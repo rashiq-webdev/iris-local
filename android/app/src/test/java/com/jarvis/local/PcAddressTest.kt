@@ -44,8 +44,8 @@ class PcAddressTest {
     @Test
     fun acceptsTheVpnNameTypedInSettings() {
         val examples = mapOf(
-            "rashiq-jarvis.duckdns.org" to "https://rashiq-jarvis.duckdns.org",
-            "  Rashiq-Jarvis.DuckDNS.org  " to "https://rashiq-jarvis.duckdns.org",
+            "my-iris-pc.duckdns.org" to "https://my-iris-pc.duckdns.org",
+            "  My-Iris-PC.DuckDNS.org  " to "https://my-iris-pc.duckdns.org",
             "https://my-pc.duckdns.org/" to "https://my-pc.duckdns.org",
             "my-pc.duckdns.org:8443" to "https://my-pc.duckdns.org:8443",
         )

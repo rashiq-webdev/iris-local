@@ -29,7 +29,7 @@ def _fetch(get=httpx.get):
     """GET the newest releases, following GitHub's rename redirect by hand and only to https://api.github.com/."""
     url = LIST
     for _ in range(MAX_REDIRECTS + 1):
-        reply = get(url, headers={"User-Agent": "Jarvis-Desktop"},
+        reply = get(url, headers={"User-Agent": "Iris-Desktop"},
                     trust_env=False, timeout=5.0, follow_redirects=False)
         if reply.status_code not in (301, 302, 307, 308):
             return reply

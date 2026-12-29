@@ -3,7 +3,7 @@ package com.jarvis.local
 import org.json.JSONObject
 import java.nio.ByteBuffer
 
-/** Small pure helpers for mirroring the phone's screen (Jarvis Connect C8); unit tested. */
+/** Small pure helpers for mirroring the phone's screen (Iris Connect C8); unit tested. */
 object MirrorCodec {
     /** Even dimensions no larger than `longest` on the long side (H.264 encoders want even sizes). */
     fun scaledSize(width: Int, height: Int, longest: Int): Pair<Int, Int> {

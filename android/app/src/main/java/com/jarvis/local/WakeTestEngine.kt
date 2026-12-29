@@ -68,7 +68,7 @@ class WakeTestEngine(
                 onChunk(Chunk(now, score, sqrt(sum / CHUNK), gate.offer(score, now)))
             }
         } catch (error: Throwable) {
-            android.util.Log.e("JarvisWakeTest", "wake test engine failed", error)
+            android.util.Log.e("IrisWakeTest", "wake test engine failed", error)
             onProblem(error.message?.take(120) ?: "The test could not start.")
         } finally {
             try { recorder?.stop() } catch (_: Throwable) { }

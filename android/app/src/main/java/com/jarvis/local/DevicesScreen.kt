@@ -11,6 +11,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +41,7 @@ import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.DesktopWindows
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.PhoneAndroid
 import androidx.compose.material.icons.outlined.SmartScreen
@@ -84,9 +86,13 @@ internal fun DevicesScreen(
     onAddPc: (() -> Unit)? = null,
     lanEnabled: Boolean? = null,
     onLanChange: ((Boolean) -> Unit)? = null,
+    pcs: List<PcBook.Pc> = emptyList(),
+    onUsePc: (String) -> Unit = {},
+    onRenamePc: (String, String) -> Unit = { _, _ -> },
+    onForgetPc: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
-    val paired = remember { try { Jarvis.deviceKey(context) != null } catch (_: Exception) { false } }
+    val paired = remember { try { Iris.deviceKey(context) != null } catch (_: Exception) { false } }
     val route = remember(state) {
         try {
             val (kind, at) = RouteMemory.saved(context)
@@ -98,7 +104,7 @@ internal fun DevicesScreen(
                 System.currentTimeMillis() - at)
         } catch (_: Exception) { null }
     }
-    val addPc = onAddPc ?: { SetupActivity.launch(context, SetupGuide.Step.CONNECT) }  // the pairing steps, not the setup status page
+    val addPc = onAddPc ?: { if (paired) SetupActivity.addPc(context) else SetupActivity.launch(context, SetupGuide.Step.CONNECT) }  // the pairing steps, not the setup status page
 
     Column(modifier.fillMaxSize().background(JColors.Ground)) {
         DevicesHeader()
@@ -126,8 +132,10 @@ internal fun DevicesScreen(
                 }
             }
             item {
-                PcRouteCard(route, onTest = onRetry, onFiles = onPcTools)
+                PcRouteCard(pcs.firstOrNull { it.current }?.name ?: "Your PC", route, onTest = onRetry, onFiles = onPcTools)
             }
+            if (pcs.isNotEmpty()) item(key = "pcs") { PcsCard(pcs, onUsePc, onRenamePc, onForgetPc) }
+            if (paired) item(key = "pc-live") { PcLiveCard() }
             item {
                 ConnectionRouteCard(route)
             }
@@ -227,13 +235,13 @@ private fun isHomeRoute(route: RoutePlan.Status?) = route?.label == "Home Wi-Fi"
 
 /** The PC card of the design: name, route chip, the connection line and the two quick buttons. */
 @Composable
-private fun PcRouteCard(route: RoutePlan.Status?, onTest: () -> Unit, onFiles: () -> Unit) {
+private fun PcRouteCard(name: String, route: RoutePlan.Status?, onTest: () -> Unit, onFiles: () -> Unit) {
     JCard(Modifier.fillMaxWidth(), border = JColors.Cyan.copy(alpha = 0.6f)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             Icon(Icons.Outlined.Laptop, contentDescription = null, modifier = Modifier.size(24.dp), tint = JColors.Cyan)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Your PC", Modifier.semantics { heading() }, style = JType.HeadlineMd, color = JColors.Text,
+                Text(name, Modifier.semantics { heading() }, style = JType.HeadlineMd, color = JColors.Text,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
                 val (line, ok) = when {
                     route == null -> "Checking the connection…" to false
@@ -253,6 +261,63 @@ private fun PcRouteCard(route: RoutePlan.Status?, onTest: () -> Unit, onFiles: (
             SecondaryButton("Files", onFiles, Modifier.weight(1f),
                 icon = { Icon(Icons.Outlined.Folder, contentDescription = null, modifier = Modifier.size(18.dp)) })
         }
+    }
+}
+
+/** The PCs this phone is paired with. One is in use at a time; the others keep their own key and are one tap away. */
+@Composable
+private fun PcsCard(pcs: List<PcBook.Pc>, onUse: (String) -> Unit, onRename: (String, String) -> Unit, onForget: (String) -> Unit) {
+    var menuFor by remember { mutableStateOf<String?>(null) }
+    var renaming by remember { mutableStateOf<PcBook.Pc?>(null) }
+    var forgetting by remember { mutableStateOf<PcBook.Pc?>(null) }
+    var switching by remember { mutableStateOf(false) }
+    JCard(Modifier.fillMaxWidth()) {
+        Text("Your PCs", Modifier.semantics { heading() }, style = JType.HeadlineMd, color = JColors.Text)
+        pcs.forEach { pc ->
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(pc.name, style = JType.BodyMd.copy(fontWeight = FontWeight.Medium), color = JColors.Text, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                    Text(pc.address.removePrefix("https://"), style = JType.BodySm, color = JColors.TextMuted, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis)
+                }
+                Spacer(Modifier.width(8.dp))
+                if (pc.current) StatusChip("In use", Tone.Ok)
+                else SecondaryButton("Use", { switching = true; onUse(pc.id) }, enabled = !switching)
+                Box {
+                    androidx.compose.material3.IconButton(onClick = { menuFor = pc.id }) {
+                        Icon(Icons.Outlined.MoreVert, contentDescription = "More for ${pc.name}", tint = JColors.TextMuted)
+                    }
+                    androidx.compose.material3.DropdownMenu(expanded = menuFor == pc.id, onDismissRequest = { menuFor = null }) {
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Rename") }, onClick = { menuFor = null; renaming = pc })
+                        androidx.compose.material3.DropdownMenuItem(text = { Text("Forget this PC") }, onClick = { menuFor = null; forgetting = pc })
+                    }
+                }
+            }
+        }
+        Text("Another PC: tap Add PC above. Another phone: install Iris on it, then on the PC open Iris > My devices > Pair a new " +
+            "device. A PC can have several phones and tablets.", style = JType.BodySm, color = JColors.TextFaint)
+    }
+    renaming?.let { pc ->
+        var name by remember(pc.id) { mutableStateOf(pc.name) }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename PC") },
+            text = { androidx.compose.material3.OutlinedTextField(name, { name = it.take(40) }, singleLine = true, label = { Text("Name on this phone") }) },
+            dismissButton = { androidx.compose.material3.TextButton({ renaming = null }) { Text("Cancel") } },
+            confirmButton = { androidx.compose.material3.TextButton({ renaming = null; onRename(pc.id, name) }, enabled = PcBook.cleanName(name).isNotEmpty()) { Text("Save") } },
+        )
+    }
+    forgetting?.let { pc ->
+        val next = pcs.firstOrNull { !it.current }?.name
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { forgetting = null },
+            title = { Text("Forget ${pc.name}?") },
+            text = { Text("This phone deletes its key for that PC. To use it again you pair again. Also remove this phone on that PC: Iris > My devices." +
+                (if (pc.current && next != null) " This phone then uses $next." else "")) },
+            dismissButton = { androidx.compose.material3.TextButton({ forgetting = null }) { Text("Cancel") } },
+            confirmButton = { androidx.compose.material3.TextButton({ forgetting = null; onForget(pc.id) }) { Text("Forget") } },
+        )
     }
 }
 

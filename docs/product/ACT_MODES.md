@@ -52,7 +52,7 @@ Real UI Automation against real apps (tests use fakes); pywinauto pattern behavi
 
 `jarvis_core/confirm_pill.py` is the adapter the Broker uses at its approval step. A pill replaces the modal box only when
 ALL hold: the setting is on; the request was typed in the Iris desktop app on this PC (`CancelToken.desktop_pc`, set in
-`jarvis_server/voice.py` from the signed-in this-PC desktop caller; voice, phone, mcp, terminal, unattended and Jarvis Live
+`jarvis_server/voice.py` from the signed-in this-PC desktop caller; voice, phone, mcp, terminal, unattended and Iris Live
 requests never have it); the tier is routine or consequential; the Broker did not mark the call must-ask (untrusted-content
 gate, read-only-granted model, risk-model signal); and the pill window read the feed in the last 6 seconds. Advanced tier
 and everything else keeps the existing modal. Outcomes: Now approves, Cancel denies, running out of time denies, except a

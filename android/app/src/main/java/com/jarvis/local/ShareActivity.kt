@@ -10,25 +10,25 @@ import android.widget.Toast
 import kotlin.concurrent.thread
 
 /**
- * "Send to Jarvis PC" in the share sheet (Jarvis Connect C5). Any app can send here, so nothing goes anywhere until
+ * "Send to Iris PC" in the share sheet (Iris Connect C5). Any app can send here, so nothing goes anywhere until
  * the owner has seen which files and which PC folder, and tapped Send. Files go to the folder marked "phone inbox"
- * in Jarvis Desktop > Files.
+ * in Iris Desktop > Files.
  */
 class ShareActivity : Activity() {
     private var dialog: AlertDialog? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         LanClient.load(this)
         val text = intent?.takeIf { it.action == Intent.ACTION_SEND && it.getParcelableExtraCompat() == null }
             ?.getStringExtra(Intent.EXTRA_TEXT)
-        if (!text.isNullOrEmpty() && Jarvis.deviceKey(this) != null) {
+        if (!text.isNullOrEmpty() && Iris.deviceKey(this) != null) {
             confirmText(text)  // shared text goes to the PC's clipboard (C7), after the owner says so
             return
         }
         val uris = sharedUris(intent)
-        if (uris.isEmpty() || Jarvis.deviceKey(this) == null) {
+        if (uris.isEmpty() || Iris.deviceKey(this) == null) {
             Toast.makeText(this, if (uris.isEmpty()) "Nothing to send." else ShareUpload.NOT_PAIRED, Toast.LENGTH_LONG).show()
             finish()
             return

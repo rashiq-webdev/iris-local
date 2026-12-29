@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import Loading from "../ui/Loading";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { RemindersOverview } from "../types";
 import { BRAND } from "../branding";
 
@@ -21,7 +21,7 @@ const WATCHES: Record<string, string> = {
   claude_recovers: "Claude back online",
 };
 
-export default function Reminders({ client, visible }: { client: JarvisClient; visible: boolean }) {
+export default function Reminders({ client, visible }: { client: IrisClient; visible: boolean }) {
   const [data, setData] = useState<RemindersOverview | null>(null);
   const [when, setWhen] = useState("");
   const [message, setMessage] = useState("");

@@ -13,8 +13,8 @@ local-first software; the name, the look and the first-run experience are what c
 ## Naming notes
 
 - "IRIS Local" and "Iris" are working names, **not legally cleared**. No trademark is claimed.
-- The wake phrase is still **Hey Jarvis**. There is no "Hey Iris".
-- Internal names are unchanged: data folder `OpenJarvisLocal`, Android application ID, scheduled task and link scheme.
+- The wake phrase is **Hey Iris** (experimental; public phone builds have no wake model). "Hey Jarvis" no longer works.
+- Internal names are unchanged: data folder `OpenJarvisLocal`, Android application ID and link scheme.
   See `UPGRADE_FROM_JARVIS.md`.
 - The repository is `github.com/rashiq-webdev/iris-local` (the old URL redirects).
 
@@ -24,7 +24,7 @@ local-first software; the name, the look and the first-run experience are what c
 - [x] Windows Help Center (engine, API, 64 articles, desktop UI) is on main; [ ] Android Help (iris-help-android) is not
 - [ ] Prompts and spoken text say Iris (iris-prompts-migrate)
 - [ ] New logo, favicon and icons: draft artwork is in `brand/iris` on main; wiring into the apps and site is not done
-- [ ] A "Hey Iris" wake word: **not planned for this release** unless iris-wake produces a model that passes evaluation
+- [ ] A "Hey Iris" wake model in public phone builds: **not planned for this release**
 
 ## Works today, experimental, not included
 

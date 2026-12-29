@@ -1,5 +1,5 @@
 import { BRAND } from "./branding";
-// Setting Jarvis up on a PC that doesn't have it yet (launch milestone D3): the Rust side's setup_state / run_setup
+// Setting Iris up on a PC that doesn't have it yet (launch milestone D3): the Rust side's setup_state / run_setup
 // (src-tauri/src/setup.rs). Outside Tauri (tests, a plain browser) setup isn't available.
 
 export interface SetupState {

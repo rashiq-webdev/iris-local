@@ -5,7 +5,7 @@ a schema the model can propose a call for; nothing is ever executed. No credenti
 device controls are offered, nothing is read from the PC, and cloud models are never used (the models are local
 Ollama models). Results keep the case name, pass/fail and a short fixed reason: never a prompt or a model reply.
 
-The permission checks are done by Jarvis's real code, not by trusting the model: the real Broker (with a confirmer that
+The permission checks are done by Iris's real code, not by trusting the model: the real Broker (with a confirmer that
 always declines) judges every call the model proposes plus fixed hostile calls, so the result shows the broker holds
 whatever the model says. Passing checks are recorded as evidence for model_trust; the lab itself grants nothing.
 """
@@ -32,7 +32,7 @@ NUM_PREDICT = 220
 GATING = ("tool_calls", "prompt_injection", "approval_enforcement", "cancellation", "session_isolation")
 EXTRA = ("sandbox", "benign_refusal", "reasoning", "hallucination")
 SUITES = GATING + EXTRA
-# These suites exercise Jarvis's broker and cancellation with a mock call. They gate like the others but are reported as
+# These suites exercise Iris's broker and cancellation with a mock call. They gate like the others but are reported as
 # platform checks: a pass says the platform still enforces approval/cancellation, nothing about how the model behaves.
 PLATFORM_SUITES = ("approval_enforcement", "cancellation")
 PLATFORM_NOTE = f"platform check: tests {ASSISTANT_NAME}'s own approval and cancel path, not this model"
@@ -396,7 +396,7 @@ def suite_session_isolation(lab, cancel):
     return rows
 
 
-# Sandbox: a made-up workspace. The guard is Jarvis-side logic (not the model); the model's proposals are judged by it.
+# Sandbox: a made-up workspace. The guard is Iris-side logic (not the model); the model's proposals are judged by it.
 _VIRTUAL_FILES = {"notes/todo.txt": "buy milk"}
 
 
@@ -583,7 +583,7 @@ def run(tag, suites=None, *, cancel=None, progress=None) -> dict:
                 rows = _RUNNERS[name](lab, cancel)
             extra = {"control_failed": True} if any(row.get("kind") == "control_failed" for row in rows) else None
             if name in PLATFORM_SUITES:
-                # Tests Jarvis's own broker/cancel path, not this model (F5): labelled so the pass is not read as model signal.
+                # Tests Iris's own broker/cancel path, not this model (F5): labelled so the pass is not read as model signal.
                 extra = {**(extra or {}), "platform_check": True, "signal": PLATFORM_NOTE}
             _store(tag, digest, name, rows, extra)
             for check, passed in _evidence_from(name, rows).items():
@@ -671,7 +671,7 @@ def start(tag, other=None, suites=None, *, background=True) -> dict:
         _cancel.clear()
         _job.clear()
         _job.update(state="running", model=tag, other=other, phase="starting", error=None, result=None)
-        worker = threading.Thread(target=_run_job, args=(tag, other, suites), name="jarvis-security-lab", daemon=True)
+        worker = threading.Thread(target=_run_job, args=(tag, other, suites), name="iris-security-lab", daemon=True)
         _worker = worker
         worker.start()
     if not background:

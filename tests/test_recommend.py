@@ -127,7 +127,7 @@ class RecommendationTests(unittest.TestCase):
         medium = self.index["qwen3.5-4b"]
         large = self.index["qwen3.5-9b"]
         entries = [large, medium, small]
-        # Voice keeps the model proven in Jarvis Live calls (qwen3.5:9b) when it fits; balanced takes the largest.
+        # Voice keeps the model proven in Iris Live calls (qwen3.5:9b) when it fits; balanced takes the largest.
         for purpose, expected in (("voice", large), ("balanced", large)):
             with self.subTest(purpose=purpose):
                 result = recommend(entries, hw(32, 24), purpose=purpose, limit=1)

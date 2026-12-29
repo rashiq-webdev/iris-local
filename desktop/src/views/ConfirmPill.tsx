@@ -3,7 +3,7 @@
 // Esc = Cancel while the pill window has focus. Running out of time is decided by the server, not by this page.
 import { invoke } from "@tauri-apps/api/core";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { JarvisClient } from "../api";
+import { IrisClient } from "../api";
 import { ARM_MS, pendingPills, secondsLeft, shownSeconds, type Pill, type PillFeed, type PillTap } from "../confirmPill";
 import "./ConfirmPill.css";
 
@@ -65,8 +65,8 @@ export function PillCard({ pill, left, onTap, armMs = ARM_MS, reducedMotion = pr
   );
 }
 
-export default function ConfirmPill({ client: providedClient }: { client?: JarvisClient }) {
-  const [client] = useState(() => providedClient ?? new JarvisClient());
+export default function ConfirmPill({ client: providedClient }: { client?: IrisClient }) {
+  const [client] = useState(() => providedClient ?? new IrisClient());
   const [pill, setPill] = useState<Pill | null>(null);
   const [left, setLeft] = useState(0);
   const seen = useRef<{ id: string; at: number } | null>(null);

@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import Loading from "../ui/Loading";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { getModelChoices, loadModel, selectModel } from "../modelApi";
 import type { ModelChoices } from "../modelApi";
 import type { ModelInfo } from "../types";
 
 export default function ModelChoice({ client, models, onLoad }: {
-  client: JarvisClient;
+  client: IrisClient;
   models: ModelInfo | null;
   onLoad: () => void;
 }) {

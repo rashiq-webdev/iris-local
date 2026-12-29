@@ -161,6 +161,7 @@ object CompanionAccess {
             val changed = key != p.getString("shortcuts_published", null)
             val now = System.currentTimeMillis()
             if (!ShortcutPlan.shouldPush(now, p.getLong("shortcuts_at", 0L), changed)) return
+            // Android remembers a shortcut's icon by its resource name, so ic_stat_jarvis keeps its name across updates.
             val list = plan.map {
                 ShortcutInfoCompat.Builder(context, "fav_" + it.id).setShortLabel(it.label).setLongLabel(it.label)
                     .setIcon(IconCompat.createWithResource(context, R.drawable.ic_stat_jarvis))

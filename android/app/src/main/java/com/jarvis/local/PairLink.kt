@@ -4,14 +4,14 @@ import java.net.URI
 import java.net.URLDecoder
 
 /**
- * A pairing link from a QR code Iris Desktop shows: jarvis-connect://pair?v=1&s=<secret>&pc=<name> (Jarvis Connect C2), or
+ * A pairing link from a QR code Iris Desktop shows: jarvis-connect://pair?v=1&s=<secret>&pc=<name> (Iris Connect C2), or
  * the v=2 form that also carries where to pair and which certificate to expect:
  * jarvis-connect://pair?v=2&s=<secret>&pc=<name>&fp=<sha256 of the PC's home-network certificate>&a=<host:port>...
  * (s is missing in the address QR codes of the Phone addresses list, where the 6-digit code is typed afterwards).
  *
  * Anything can open a deep link on the phone, so it is checked strictly here and the owner confirms before anything is
  * paired or any address is used (the dialog shows the PC name, the addresses and the check code). A v=1 link carries no
- * address: its secret is redeemed only at the app's own server (Jarvis.base). A v=2 link names the addresses it can pair at,
+ * address: its secret is redeemed only at the app's own server (Iris.base). A v=2 link names the addresses it can pair at,
  * and the fingerprint scanned from the owner's own screen is what the phone then pins there: the out-of-band anchor.
  * The app learns everything else (other addresses, the VPN name) later over its authenticated connection.
  */

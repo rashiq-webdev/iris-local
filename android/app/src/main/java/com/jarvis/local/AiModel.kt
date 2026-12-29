@@ -6,14 +6,19 @@ import org.json.JSONObject
 internal sealed interface AiMessage {
     val text: String
 
-    data class User(override val text: String) : AiMessage
+    /** [attached]: the photos or video sent with it; [label]: what they were, for a chat opened again (the pictures aren't kept). */
+    data class User(override val text: String, val attached: List<ChatAttachment> = emptyList(), val label: String = "") : AiMessage
 
-    data class Jarvis(
+    data class Iris(
         override val text: String,
         val brainLabel: String?,
         val seconds: Double?,
         val tools: List<String>,
+        val task: String = "",  // the multi-step task this was started as: its card follows the message
     ) : AiMessage
+
+    /** A small line between the messages: what the owner answered to an approval. */
+    data class Note(override val text: String) : AiMessage
 }
 
 internal class AiState private constructor(
@@ -25,12 +30,12 @@ internal class AiState private constructor(
 
     companion object {
         /** A kept chat opened again: its messages ("you" / "jarvis", in order) become the conversation, ready for the next message. */
-        fun resumed(lines: List<Pair<String, String>>): AiState = AiState(
-            Collections.unmodifiableList(lines.mapNotNull { (from, text) ->
+        fun resumed(lines: List<ChatLine>): AiState = AiState(
+            Collections.unmodifiableList(lines.mapNotNull { (from, text, label, task) ->
                 when {
                     text.isBlank() -> null
-                    from == "you" -> AiMessage.User(text.trim())
-                    from == "jarvis" -> AiMessage.Jarvis(text.trim(), null, null, emptyList())
+                    from == "you" -> AiMessage.User(text.trim(), label = label)
+                    from == "jarvis" -> AiMessage.Iris(text.trim(), null, null, emptyList(), task)
                     else -> null  // a note is not part of the conversation
                 }
             }.takeLast(50)),
@@ -38,18 +43,23 @@ internal class AiState private constructor(
         )
     }
 
-    val retryText: String?
-        get() = if (error != null) (messages.lastOrNull() as? AiMessage.User)?.text else null
+    private val unanswered: AiMessage.User?
+        get() = if (error != null) messages.lastOrNull { it !is AiMessage.Note } as? AiMessage.User else null
+
+    val retryText: String? get() = unanswered?.text
+    val retryAttached: List<ChatAttachment> get() = unanswered?.attached.orEmpty()
 
     fun retry(): AiState {
         if (retryText == null) return this
         return AiState(messages, true, null)
     }
 
-    fun addUserMessage(text: String): AiState {
+    fun addUserMessage(text: String, attached: List<ChatAttachment> = emptyList()): AiState {
         val trimmed = text.trim()
         if (sending || trimmed.isEmpty()) return this
-        return append(AiMessage.User(trimmed), sending = true)
+        // Only the newest message can be sent again, so only that one keeps its full pictures.
+        val before = messages.map { if (it is AiMessage.User && it.attached.isNotEmpty()) it.copy(attached = it.attached.map(ChatAttachment::light)) else it }
+        return AiState(before, false, null).append(AiMessage.User(trimmed, attached, ChatPictures.label(attached)), sending = true)
     }
 
     /**
@@ -68,13 +78,29 @@ internal class AiState private constructor(
         val tools = json.optJSONArray("tools")
         val names = List(tools?.length() ?: 0) { index -> tools?.opt(index) }
             .filterIsInstance<String>().map(String::trim).filter(String::isNotEmpty).distinct()
-        return append(AiMessage.Jarvis(reply, label, seconds, Collections.unmodifiableList(names)), sending = false)
+        return append(AiMessage.Iris(reply, label, seconds, Collections.unmodifiableList(names),
+            (json.opt("task") as? String).orEmpty()), sending = false)
     }
 
-    fun applyError(status: Int? = null): AiState {
+    /** The tasks this conversation started, oldest first. */
+    val tasks: List<String> get() = messages.mapNotNull { (it as? AiMessage.Iris)?.task?.takeIf(String::isNotEmpty) }
+
+    /** "Try again" started [new] in place of [old]: the same card follows the new one. */
+    fun retriedTask(old: String, new: String): AiState = AiState(Collections.unmodifiableList(messages.map {
+        if (it is AiMessage.Iris && it.task == old) it.copy(task = new) else it }), sending, error)
+
+    /** The answer the PC confirmed, kept in the conversation where it was asked. */
+    fun answered(approval: HomeApproval, allow: Boolean): AiState {
+        val line = AiMessage.Note((if (allow) "You approved: " else "You said no to: ") + approval.title)
+        return AiState(Collections.unmodifiableList((messages + line).takeLast(50)), sending, error)
+    }
+
+    /** [reason]: the PC's own sentence, when it gave one. */
+    fun applyError(status: Int? = null, reason: String? = null): AiState {
         val message = when (status) {
             409 -> "${Branding.ASSISTANT} is still working on another request. Wait a moment, then tap Retry."
             401 -> HomeState.Failed.NOT_ACCEPTED.label
+            in 300..599 -> reason ?: "${Branding.ASSISTANT} couldn't answer that because of a problem on the PC. Tap Retry to ask again."
             else -> "${Branding.ASSISTANT} didn't answer. Check that your PC is on and connected, then tap Retry."
         }
         return AiState(messages, false, message)

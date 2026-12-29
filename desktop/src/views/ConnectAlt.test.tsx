@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { AltStatus, PhoneAddresses } from "../types";
 import { OtherWaysPanel, PhoneAddressesPanel } from "./ConnectAlt";
 
@@ -24,7 +24,7 @@ const CERT = { domain: "irisconnect.duckdns.org", present: true, expires: "2027-
   token_stored: true, lego_found: true, last: { at: "2026-12-07T10:00:00", ok: true, code: "not_due", message: "Nothing was renewed." } };
 
 it("shows the certificate name, days left and last renewal result", async () => {
-  render(<OtherWaysPanel client={{ altStatus: async () => ({ ...STATUS, certificate: CERT }) } as unknown as JarvisClient} />);
+  render(<OtherWaysPanel client={{ altStatus: async () => ({ ...STATUS, certificate: CERT }) } as unknown as IrisClient} />);
   const line = await screen.findByRole("status", { name: "Certificate renewal" });
   expect(line.textContent).toContain("irisconnect.duckdns.org");
   expect(line.textContent).toContain("62 days left");
@@ -33,14 +33,14 @@ it("shows the certificate name, days left and last renewal result", async () => 
 });
 
 it("says plainly when the DuckDNS token is not stored", async () => {
-  render(<OtherWaysPanel client={{ altStatus: async () => ({ ...STATUS, certificate: { ...CERT, token_stored: false, last: null } }) } as unknown as JarvisClient} />);
+  render(<OtherWaysPanel client={{ altStatus: async () => ({ ...STATUS, certificate: { ...CERT, token_stored: false, last: null } }) } as unknown as IrisClient} />);
   const line = await screen.findByRole("status", { name: "Certificate renewal" });
   expect(line.textContent).toContain("Token not stored");
   expect(line.textContent).toContain("never");
 });
 
 function client(extra: Record<string, unknown> = {}) {
-  return { altStatus: async () => STATUS, ...extra } as unknown as JarvisClient;
+  return { altStatus: async () => STATUS, ...extra } as unknown as IrisClient;
 }
 
 it("recommends Tailscale and starts there", async () => {
@@ -107,14 +107,14 @@ const LIST: PhoneAddresses = {
 
 it("lists every address with Copy, QR only where the phone can use it, and a live check", async () => {
   const checkPhoneAddress = vi.fn(async (id: string) => ({ id, state: "ok" as const, detail: "Iris answers at this address, from this PC." }));
-  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress } as unknown as JarvisClient} />);
+  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress } as unknown as IrisClient} />);
   expect(await screen.findByLabelText("Tailscale (recommended) address")).toBeTruthy();
   expect(screen.getByLabelText("Home Wi-Fi (same network) address").textContent).toBe("https://192.168.1.20:8766");
   expect(screen.getAllByRole("button", { name: "QR" })).toHaveLength(2);     // only the entries the phone can pair at have a QR
 });
 
 it("says per address whether the phone can pair there, how it trusts the certificate, and the check code", async () => {
-  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST } as unknown as JarvisClient} />);
+  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST } as unknown as IrisClient} />);
   await screen.findByLabelText("Tailscale (recommended) address");
   expect(screen.getAllByText("Pair here: yes")).toHaveLength(2);
   expect(screen.getByText("Pair here: no")).toBeTruthy();                     // the tunnel name: pairing is closed on purpose
@@ -126,7 +126,7 @@ it("says per address whether the phone can pair there, how it trusts the certifi
 it("a custom address gets its Pair here answer and QR from Check", async () => {
   const checkPhoneAddress = vi.fn(async (id: string) => ({ id, state: "ok" as const, detail: "Iris answers here with this PC's own certificate.",
     pair_here: "yes" as const, pair_mode: "pinned" as const, fingerprint: "CD".repeat(32), check_code: "CDCD-CDCD-CDCD-CDCD-CDCD", qr_svg: "<svg xmlns='http://www.w3.org/2000/svg'><g/></svg>" }));
-  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress } as unknown as JarvisClient} />);
+  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress } as unknown as IrisClient} />);
   await screen.findByLabelText("Tailscale (recommended) address");
   expect(screen.getAllByRole("button", { name: "QR" })).toHaveLength(2);
   fireEvent.click(screen.getAllByRole("button", { name: "Check" })[3]);
@@ -138,7 +138,7 @@ it("a custom address gets its Pair here answer and QR from Check", async () => {
 it("checks one address and adds and removes custom ones", async () => {
   const checkPhoneAddress = vi.fn(async (id: string) => ({ id, state: "warn" as const, detail: "certificate isn't valid for this name" }));
   const customPhoneAddress = vi.fn(async () => ({ ok: true, address: "https://b.example.net" }));
-  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress, customPhoneAddress } as unknown as JarvisClient} />);
+  render(<PhoneAddressesPanel client={{ phoneAddresses: async () => LIST, checkPhoneAddress, customPhoneAddress } as unknown as IrisClient} />);
   await screen.findByLabelText("Tailscale (recommended) address");
   fireEvent.click(screen.getAllByRole("button", { name: "Check" })[0]);
   expect(await screen.findByText(/certificate isn't valid/)).toBeTruthy();

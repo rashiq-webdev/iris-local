@@ -1,4 +1,4 @@
-"""Remote desktop v2 for Jarvis Connect (C3): the PC screen as H.264 video.
+"""Remote desktop v2 for Iris Connect (C3): the PC screen as H.264 video.
 
 - Capture: DXGI Desktop Duplication through FFmpeg's ddagrab (PyAV's lavfi input), followed by PyAV's swscale
   reformatter; GDI (remote_screen.shot) when duplication isn't available for that screen (another adapter, the

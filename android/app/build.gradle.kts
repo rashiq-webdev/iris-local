@@ -128,7 +128,7 @@ android {
         applicationId = "com.jarvis.local"
         minSdk = 26
         targetSdk = 35
-        // One version for every part of Jarvis: the repository's VERSION file (tests/test_version.py checks the others).
+        // One version for every part of Iris: the repository's VERSION file (tests/test_version.py checks the others).
         // versionCode from it (2.0.0 -> 20000999), so each release installs over the last.
         val release = rootProject.file("../VERSION").readText().trim()
         val (major, minor, patch) = release.split(".").map { it.toInt() }
@@ -141,21 +141,21 @@ android {
         val base = major * 10_000 + minor * 100 + patch
         versionCode = base * 1000 + (if (beta != null) beta[1].toInt() * 10 + (beta[2].toIntOrNull() ?: 0) else 999)
         versionName = if (beta != null) "$release-$pre" else release
-        // The Jarvis PC on your Tailscale network (HTTPS, tailnet-only): `jarvis.url=https://<your-pc>.<tailnet>.ts.net`
+        // The Iris PC on your Tailscale network (HTTPS, tailnet-only): `jarvis.url=https://<your-pc>.<tailnet>.ts.net`
         // in android/local.properties (not committed), or -PjarvisUrl=... on the command line. `-PjarvisUrl=` (empty)
         // builds without an address even when local.properties has one: public builds (scripts/build-release.ps1).
         val localProps = Properties().apply {
             val file = rootProject.file("local.properties")
             if (file.isFile) file.inputStream().use { load(it) }
         }
-        val jarvisUrl = ((project.findProperty("jarvisUrl") as String?) ?: localProps.getProperty("jarvis.url"))
+        val pcUrl = ((project.findProperty("jarvisUrl") as String?) ?: localProps.getProperty("jarvis.url"))
             ?.trim()?.ifEmpty { null }
-        if (jarvisUrl == null) {
+        if (pcUrl == null) {
             logger.warn("jarvis.url is not set in android/local.properties: the app will ask for the PC address")
         } else {
-            require(jarvisUrl.startsWith("https://")) { "jarvis.url must be an https:// address" }
+            require(pcUrl.startsWith("https://")) { "jarvis.url must be an https:// address" }
         }
-        buildConfigField("String", "JARVIS_URL", "\"${jarvisUrl.orEmpty()}\"")
+        buildConfigField("String", "JARVIS_URL", "\"${pcUrl.orEmpty()}\"")
         // SHA-256 of the bundled Hey Iris model, or "" when the build has none (shown in Wake word check).
         buildConfigField("String", "IRIS_WAKE_MODEL_SHA256", "\"$irisWakeModelSha\"")
         // The on-phone model's engine (llama.cpp, src/main/cpp): its source lives outside this project.
@@ -213,7 +213,7 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     debugImplementation("androidx.compose.ui:ui-tooling")
     implementation("androidx.core:core-ktx:1.13.1")
-    // One coroutine scope for the background service's work (Jarvis 2.0 milestone 3.8).
+    // One coroutine scope for the background service's work (Iris 2.0 milestone 3.8).
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     // On-phone "Hey Iris" detection (the bundled livekit-wakeword model in assets/wakeword), like Gemini's instant response.
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
@@ -229,9 +229,9 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Iris Live (WebRTC call with the PC's voice agent): the owner chose the LiveKit SDK on 2026-12-09 (adds ~15-20 MB).
     implementation("io.livekit:livekit-android:2.23.0")
-    // Deferred, Doze-friendly sync for the optional Jarvis Companion (pinned; already in the Gradle cache)
+    // Deferred, Doze-friendly sync for the optional Iris Companion (pinned; already in the Gradle cache)
     implementation("androidx.work:work-runtime-ktx:2.10.3")
-    // Plain JVM unit tests for the app's pure logic (Jarvis 2.0 milestone 3.8): gradlew testDebugUnitTest
+    // Plain JVM unit tests for the app's pure logic (Iris 2.0 milestone 3.8): gradlew testDebugUnitTest
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")  // the real org.json (Android's is a stub in JVM tests)
 }

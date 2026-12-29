@@ -1,4 +1,4 @@
-"""Brokered Jarvis Connect tools for paired phones."""
+"""Brokered Iris Connect tools for paired phones."""
 import sys
 
 from . import app_devices, connect_continuity, device_commands

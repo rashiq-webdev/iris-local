@@ -97,7 +97,7 @@ class SpeakTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_refused_without_the_grant_or_in_an_unsafe_state(self):
         for setup, why in ((lambda: setattr(self.allowed, "return_value", False), speak.GRANT),
-                           (lambda: setattr(self.environment, "return_value", "Jarvis is paused."), "paused")):
+                           (lambda: setattr(self.environment, "return_value", "Iris is paused."), "paused")):
             self.allowed.return_value, self.environment.return_value = True, ""
             setup()
             phone = Phone([CONFIG])

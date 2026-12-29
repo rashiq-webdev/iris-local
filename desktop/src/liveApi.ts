@@ -1,4 +1,4 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 import { BRAND } from "./branding";
 
 export interface LiveSession {
@@ -22,7 +22,7 @@ export interface LiveStatus {
   steps: LiveStep[];
 }
 
-export async function requestLiveSession(client: Pick<JarvisClient, "request">, signal: AbortSignal): Promise<LiveSession> {
+export async function requestLiveSession(client: Pick<IrisClient, "request">, signal: AbortSignal): Promise<LiveSession> {
   const session = await client.request<LiveSession>("/api/v1/live/session", {
     method: "POST",
     signal,
@@ -36,7 +36,7 @@ export async function requestLiveSession(client: Pick<JarvisClient, "request">, 
 }
 
 export async function requestLiveStatus(
-  client: Pick<JarvisClient, "request">, room: string, signal: AbortSignal,
+  client: Pick<IrisClient, "request">, room: string, signal: AbortSignal,
 ): Promise<LiveStatus> {
   const status = await client.request<LiveStatus>(`/api/v1/live/pending?room=${encodeURIComponent(room)}`, {
     method: "GET",
@@ -53,7 +53,7 @@ export async function requestLiveStatus(
 }
 
 export async function answerLiveApproval(
-  client: Pick<JarvisClient, "request">, id: string, allow: boolean, signal: AbortSignal,
+  client: Pick<IrisClient, "request">, id: string, allow: boolean, signal: AbortSignal,
 ): Promise<void> {
   const result = await client.request<{ ok: boolean }>("/api/v1/approve", {
     method: "POST",

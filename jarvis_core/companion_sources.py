@@ -1,4 +1,4 @@
-"""Where Jarvis's existing events become Companion events (docs/companion/EVENT_SYSTEM.md, "Sources").
+"""Where Iris's existing events become Companion events (docs/companion/EVENT_SYSTEM.md, "Sources").
 
 Each function here is called from ONE place that already knows the thing happened (Claude Code watcher, task engine,
 reminder history, audit log, model jobs, file transfers, ...). They only translate: no polling loop of their own, no
@@ -85,7 +85,7 @@ def agent_approvals(items):
 
 @_safe
 def jarvis_approval(request_id, waiting):
-    """voice_call_server.phone_confirm: Jarvis itself asks for an OK (the question text stays on the PC and phone UI)."""
+    """voice_call_server.phone_confirm: Iris itself asks for an OK (the question text stays on the PC and phone UI)."""
     key = f"jarvis-approval:{str(request_id)[:40]}"
     events.publish("jarvis_approval" if waiting else "approval_resolved", dedupe_key=key, window=3600)
 

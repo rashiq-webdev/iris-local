@@ -1,11 +1,11 @@
-"""Browser automation with Playwright in Jarvis's own Chrome window.
+"""Browser automation with Playwright in Iris's own Chrome window.
 
-Jarvis starts Chrome with a separate profile (%LOCALAPPDATA%/OpenJarvisLocal/browser-profile) through Playwright, over
+Iris starts Chrome with a separate profile (%LOCALAPPDATA%/OpenJarvisLocal/browser-profile) through Playwright, over
 a pipe: there is no DevTools port, so no other program on the PC can drive the browser or its logged-in sites
 (security audit M14; it used to be an unauthenticated port on 127.0.0.1:9333). The server owns the browser on one
-thread ("jarvis-browser"); every browser tool runs there. The window stays open between requests while Jarvis runs,
+thread ("iris-browser"); every browser tool runs there. The window stays open between requests while Iris runs,
 so multi-step tasks ("open YouTube", then "play the first video") work, and you can log in to sites in it yourself;
-it closes when the Jarvis server stops. Your normal Chrome profile, passwords and cookies are never touched.
+it closes when the Iris server stops. Your normal Chrome profile, passwords and cookies are never touched.
 
 Safety: password and payment fields are never typed into; clicks on Buy/Pay/Send/Delete/Submit-style elements and
 submitting non-search forms need approval; page text is untrusted data. Browser work always runs on the local brain.
@@ -80,7 +80,7 @@ def _browser_exe():
 
 
 class _BrowserThread:
-    """The one thread that owns Playwright and Jarvis's browser (Playwright's sync objects only work on the thread that
+    """The one thread that owns Playwright and Iris's browser (Playwright's sync objects only work on the thread that
     made them). Tool calls hand it their work and wait for the result."""
 
     def __init__(self):
@@ -100,7 +100,7 @@ class _BrowserThread:
     def call(self, work, timeout=150):
         with self._lock:
             if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._loop, daemon=True, name="jarvis-browser")
+                self._thread = threading.Thread(target=self._loop, daemon=True, name="iris-browser")
                 self._thread.start()
         if threading.current_thread() is self._thread:  # already on it (a tool calling another)
             return work()
@@ -125,12 +125,20 @@ def _on_browser_thread(function):
 
 
 def _running():
-    return _browser["context"] is not None and not _browser["closed"]
+    """Is Iris's browser there? Asked, not remembered: when the user (or a task) closed its window, the "close" event is only
+    delivered during the next call, so the first tool after that failed with TargetClosedError (2026-12-29)."""
+    if _browser["context"] is None or _browser["closed"]:
+        return False
+    try:
+        _browser["context"].cookies("http://127.0.0.1/")   # a round trip of about a millisecond; reads no site's cookies
+    except Exception:  # noqa: BLE001 - closed or crashed: a new one is started
+        _browser["closed"] = True
+    return not _browser["closed"]
 
 
 def _close_stale_browsers():
-    """A Jarvis browser left from before (the old DevTools-port design, or a server that stopped): it holds the
-    profile, so it is closed first. Only processes started with Jarvis's own profile folder."""
+    """An Iris browser left from before (the old DevTools-port design, or a server that stopped): it holds the
+    profile, so it is closed first. Only processes started with Iris's own profile folder."""
     import psutil
 
     marker = f"--user-data-dir={PROFILE}".casefold()
@@ -145,7 +153,7 @@ def _close_stale_browsers():
 
 
 def ensure_browser(start_url="about:blank"):
-    """Start Jarvis's browser if it isn't running (on the browser thread). True when it was started now, on start_url."""
+    """Start Iris's browser if it isn't running (on the browser thread). True when it was started now, on start_url."""
     if _running():
         return False
     from playwright.sync_api import sync_playwright
@@ -171,7 +179,7 @@ ensure_browser = _on_browser_thread(ensure_browser)
 
 
 class Session:
-    """Jarvis's browser for one tool call (on the browser thread)."""
+    """Iris's browser for one tool call (on the browser thread)."""
 
     def __enter__(self):
         if state.paused():
@@ -182,7 +190,8 @@ class Session:
         return self
 
     def pages(self):
-        return [page for page in self.context.pages if not page.url.startswith(("devtools://", "chrome-extension://"))]
+        return [page for page in self.context.pages if not page.is_closed()
+                and not page.url.startswith(("devtools://", "chrome-extension://"))]
 
     def page(self):
         pages = self.pages()
@@ -192,7 +201,7 @@ class Session:
             saved = json.loads(STATE.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             saved = {}
-        # Tab order can differ between connections, so find the tab Jarvis last used by its address first.
+        # Tab order can differ between connections, so find the tab Iris last used by its address first.
         if saved.get("url"):
             same = [page for page in pages if page.url == saved["url"]]
             if same:
@@ -458,7 +467,7 @@ def _ensure_playing(page, seconds=15):
 
 
 def play_on_youtube(query):
-    """Search YouTube, open the top real video and make sure it is playing, in Jarvis's browser."""
+    """Search YouTube, open the top real video and make sure it is playing, in Iris's browser."""
     from urllib.parse import quote_plus
 
     url = "https://www.youtube.com/results?search_query=" + quote_plus(query.strip())
@@ -489,7 +498,7 @@ def play_on_youtube(query):
 
 
 def youtube_control(action):
-    """Play, pause, next, mute/unmute or check the video in Jarvis's browser."""
+    """Play, pause, next, mute/unmute or check the video in Iris's browser."""
     with Session() as session:
         page = next((item for item in reversed(session.pages()) if "youtube.com/watch" in item.url), None)
         if page is None:

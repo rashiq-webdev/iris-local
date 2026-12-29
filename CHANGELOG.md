@@ -2,6 +2,17 @@
 
 All notable changes, newest first. Iris has not had a public release yet; versions below are internal milestones.
 
+## 2.0.0-beta.6 (not published yet) — Use one PC from another (2026-12-29)
+
+- **My devices has a new tab, Other PCs.** Connect to another PC of yours that runs Iris with the code it shows, then see and control its
+  screen, copy files both ways and copy text. The other PC decides what this one may do. At home or over Tailscale. Not yet tried with two real
+  PCs. Details: `docs/connect/PC_TO_PC.md`.
+- **Tasks that did the work no longer say they failed.** An action that worked in an earlier step counts for the step that asks for it, a reply
+  in which the model copied the word `tool_name` from its instructions is understood, and a browser closed in between is opened again. Looking
+  at the screen, or saving a note, is no longer accepted as proof that something was typed or closed.
+- **The assistant answers to Iris everywhere** the old name was still needed, and texts, guides and code say Iris. Names that installed copies and
+  paired phones depend on are unchanged.
+
 ## Unreleased — The home Wi-Fi is used when it is there (2026-12-25)
 
 - **The phone's live view of the PC goes straight over the home Wi-Fi** when that way is proven. Before, it always used the saved address: with

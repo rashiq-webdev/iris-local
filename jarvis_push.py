@@ -1,4 +1,4 @@
-"""Web Push "calls" from Jarvis to your phone.
+"""Web Push "calls" from Iris to your phone.
 
 Standard Web Push (RFC 8030/8291/8292): messages are encrypted for your
 browser before they leave this PC, so the push service (Google's, for Chrome
@@ -125,7 +125,7 @@ def send(kind, title, body, *, tag=None, url="/", speak=None, force=False):
     payload = json.dumps({"title": title[:80], "body": body[:240], "tag": tag[:60], "url": url,
                           "speak": (speak or f"{title}. {body}")[:400], "kind": kind,
                           "time": time.strftime("%H:%M")})
-    threading.Thread(target=_deliver, args=(payload,), daemon=True, name="jarvis-push").start()
+    threading.Thread(target=_deliver, args=(payload,), daemon=True, name="iris-push").start()
     try:  # the Android app listens on its own feed (no Chrome push needed)
         from jarvis_core import app_devices
 
@@ -180,7 +180,8 @@ class Watcher:
         if self.claude is not None:
             for key, row in sessions.items():
                 before = self.claude.get(key)
-                project = row["project"] or "Claude Code"
+                # Its title, as in its tab: several sessions often share one folder ("rashi is done" said nothing).
+                project = row.get("name") or row["project"] or "Claude Code"
                 if row["state"] == "needs_you" and (not before or before["state"] != "needs_you"
                                                     or before["needs"] != row["needs"]):
                     send("claude_needs_you", f"Claude Code needs you · {project}",

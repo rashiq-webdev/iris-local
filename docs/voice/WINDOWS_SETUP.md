@@ -2,7 +2,7 @@
 
 ## One-step setup (recommended)
 
-Jarvis Live is optional. On Windows, either answer **Yes** to "Set up Jarvis Live (optional)?" at the end of the Jarvis installer (the default is No; silent installs never ask), or open **Settings > Voice > Jarvis Live** (or the optional step in first-run setup) and choose **Set up Jarvis Live**. Jarvis shows what it will download and the licences, asks you to confirm, then downloads the pinned LiveKit server (SHA-256 checked before unpacking), creates the separate voice environment with exact package pins, writes the config and tests that the server starts. **Remove** deletes only what setup created. Details: [LIVE_SETUP.md](LIVE_SETUP.md). Setup does not switch Jarvis Live on (the `jarvis_live` setting stays as it is).
+Iris Live is optional. On Windows, use the Voice step of the first-run setup, or open **Settings > Voice > Iris Live**, and choose **Set up Iris Live**. Iris shows what it will download and the licences, asks you to confirm, then downloads the pinned LiveKit server (SHA-256 checked before unpacking), creates the separate voice environment with exact package pins, writes the config and tests that the server starts. **Remove** deletes only what setup created. Details: [LIVE_SETUP.md](LIVE_SETUP.md). Setup does not switch Iris Live on (the `jarvis_live` setting stays as it is).
 
 The manual steps below are the fallback, and the way to inspect an existing installation.
 
@@ -31,7 +31,7 @@ Run the manual PoC on the owner's PC, with the existing permission rules for hos
 ## Verify isolation and stage the audio test
 
 6. Check the LiveKit venv using its own `livekit\venv\Scripts\python.exe` under `$jarvisRuntime`. `-m pip show livekit-agents livekit-plugins-silero livekit-api livekit onnxruntime` inspects the installed packages. Use the [research inventory](LIVEKIT_RESEARCH.md) as the version reference.
-7. Use the existing Jarvis main venv and service startup on `127.0.0.1:8765`. Preserve its GPU ONNX Runtime by keeping the LiveKit packages in their dedicated venv.
+7. Use the existing Iris main venv and service startup on `127.0.0.1:8765`. Preserve its GPU ONNX Runtime by keeping the LiveKit packages in their dedicated venv.
 8. Once worker and token issuance are implemented, launch the worker from the LiveKit venv using the local signaling URL and its configured service credentials. Confirm it registers and receives a room assignment. Use the authorized issuer to obtain a room-scoped test token.
 9. Join from the Desktop test client, verify two-way audio and barge-in, then leave. Confirm that microphone capture stops and the room and worker session clean up. Stop any PoC process you started after the trial.
 

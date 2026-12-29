@@ -57,9 +57,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -103,23 +101,23 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
     // Which way the pictures come: straight over the home Wi-Fi when a signed probe proved it (LanClient.current), else the
     // saved address. Before, they always took the saved address: with a tunnel saved, every picture went out to the internet
     // and back while the phone sat next to the PC.
-    private var viaHome: LanClient.Endpoint? = null
-    private var homeFailures = 0
+    // The PC's other addresses come after that, like for every other call (SocketRoutes).
+    private val routes = SocketRoutes(context, "live view", client)
 
     /** While the saved address is in use: move to the home Wi-Fi once it is proven (it may be a few seconds late). */
     private fun watchForHome(mine: Int) {
         main.postDelayed({
             if (generation != mine || ended != null) return@postDelayed
-            if (LiveRoute.moveHome(viaHome != null, LanClient.current(context) != null, homeFailures)) start(lastQuality, video, monitor)
+            if (LiveRoute.moveHome(routes.onHome, LanClient.current(context) != null, routes.homeFailures)) start(lastQuality, video, monitor)
             else {
                 // Nothing else in this window checks the home Wi-Fi again while it stays open (paced by RecoveryPolicy).
-                if (homeFailures < LiveRoute.MAX_HOME_FAILURES) SelfHeal.request(context, "the live view is on the saved address")
+                if (routes.homeFailures < LiveRoute.MAX_HOME_FAILURES) SelfHeal.request(context, "the live view is on the saved address")
                 watchForHome(mine)
             }
         }, 5_000L)
     }
 
-    fun restart() { reconnects = 0; homeFailures = 0; start(lastQuality, video, monitor) }
+    fun restart() { reconnects = 0; routes.reset(); start(lastQuality, video, monitor) }
 
     /** Automatic reconnects since the last good frame: a dropped connection (network change, brief Wi-Fi/VPN loss, PC send
      *  timeout) after the view was working comes back by itself, up to [MAX_RECONNECTS] times, before it says it ended. */
@@ -132,23 +130,10 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
         lastQuality = quality; video = useVideo; monitor = monitorIndex; monitors = emptyList()
         if (!useVideo) prefix = ""
         ended = null; info = "Connecting…"; frames = 0; waitKey = true; shape = ""
-        val key = Jarvis.deviceKey(context)
-        if (key == null) { ended = "This phone isn't paired with a PC."; onChange(); return }
+        if (Iris.deviceKey(context) == null) { ended = "This phone isn't paired with a PC."; onChange(); return }
         try {
-            val home = if (homeFailures < LiveRoute.MAX_HOME_FAILURES) LanClient.current(context) else null
-            viaHome = home
-            android.util.Log.i("IrisRoute", "live view over ${if (home != null) "the home Wi-Fi" else "the saved address"}")
-            if (home == null) Jarvis.requireSystemTrust(Jarvis.base)
-            val base = (home?.base ?: Jarvis.base).toHttpUrl()
-            require(base.isHttps)
-            val url = base.newBuilder().addPathSegments(if (useVideo) "screen/video" else "screen/ws").addQueryParameter("q", quality)
-                .also { if (useVideo) it.addQueryParameter("m", monitorIndex.toString()) }.build()
-            val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-            val path = url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: "")
-            (if (home != null) DeviceIdentity.signRequest("GET", path) else Jarvis.vpnSignature(url.toString(), "GET", path))
-                .forEach { (name, value) -> builder.header(name, value) }
-            if (home == null) watchForHome(mine)
-            socket = (if (home != null) LiveRoute.homeClient(client, home) else client).newWebSocket(builder.build(), object : WebSocketListener() {
+            val path = "/screen/" + (if (useVideo) "video" else "ws") + "?q=" + java.net.URLEncoder.encode(quality, "UTF-8") + (if (useVideo) "&m=$monitorIndex" else "")
+            socket = routes.open(path, object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
                     if (useVideo) { onVideo(webSocket, bytes.toByteArray(), mine); return }
                     // Decode on this network thread; hand only the result to the main thread.
@@ -166,24 +151,18 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
                     finish(mine, response?.code ?: -1, "")
                 }
             })
+            if (!routes.onHome) watchForHome(mine)
         } catch (e: Exception) {
-            ended = "Couldn't reach your PC."
+            ended = (e as? SocketRoutes.Problem)?.message ?: "Couldn't reach your PC."
             onChange()
         }
     }
 
     private fun finish(mine: Int, code: Int, reason: String) = main.post {
         if (generation != mine) return@post
-        val home = viaHome
-        if (home != null && LiveRoute.leaveHome(code, frames)) {
-            // The home Wi-Fi didn't carry it: the saved address, at once. It also gives the real answer to "not allowed".
-            homeFailures++
-            android.util.Log.i("IrisRoute", "live view left the home Wi-Fi: code $code after $frames pictures")
-            if (code == 403 || code == 4403) SelfHeal.noteRefused(context)
-            else { LanClient.markDown(); SelfHeal.noteFailure(context) }
-            start(lastQuality, video, monitor)
-            return@post
-        }
+        // The home Wi-Fi didn't carry it, or this address never answered: the next one, at once. (A refusal at home is asked again
+        // at the saved address, which gives the real answer to "not allowed".)
+        if (routes.moveOn(code, LiveRoute.leaveHome(code, frames))) { start(lastQuality, video, monitor); return@post }
         val final = code == 4000 || code == 4401 || code == 4403 || code == 401 || code == 403 || code == 4010
         if (!final && (frames > 0 || reconnects > 0) && reconnects < MAX_RECONNECTS) {
             reconnects++
@@ -194,12 +173,13 @@ internal class PcLiveStream(private val context: Context, private val onChange: 
             return@post
         }
         // No video from the PC (older PC, 4010, never got a frame): use pictures instead.
-        if (video && (code == 4010 || (frames == 0 && code != 4000 && code != 4401 && code != 4403))) { fallBack("The PC can't send video; showing pictures."); return@post }
+        if (video && routes.problem == null && (code == 4010 || (frames == 0 && code != 4000 && code != 4401 && code != 4403))) { fallBack("The PC can't send video; showing pictures."); return@post }
         ended = when {
             code == 4000 -> reason.ifBlank { "Live view stopped." }
             code == 4401 -> "Sign in again to watch live."
             code == 4403 -> reason.ifBlank { "This phone isn't allowed to see the PC screen." }
             code == 401 || code == 403 -> "This phone isn't allowed to see the PC screen."
+            routes.problem != null -> routes.problem
             frames > 0 -> "The live view ended."
             else -> "Couldn't reach your PC."
         }
@@ -374,7 +354,7 @@ internal object LiveRoute {
     fun homeClient(client: OkHttpClient, home: LanClient.Endpoint): OkHttpClient = client.newBuilder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .sslSocketFactory(LanClient.pinnedFactory(home.fingerprint), LanClient.pinnedTrust(home.fingerprint))
-        .hostnameVerifier { _, _ -> true }  // the pin decides, as in Jarvis.send
+        .hostnameVerifier { _, _ -> true }  // the pin decides, as in Iris.send
         .build()
 
     const val MAX_HOME_FAILURES = 2  // in one view: a Wi-Fi that keeps failing must not keep interrupting the picture
@@ -517,7 +497,7 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         }
     }
     fun refreshPrivacy() = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
-        val reply = try { Jarvis.call("/api/v1/connect/privacy", deviceKey = Jarvis.deviceKey(context), timeoutMs = 10_000) } catch (_: java.io.IOException) { null }
+        val reply = try { Iris.call("/api/v1/connect/privacy", deviceKey = Iris.deviceKey(context), timeoutMs = 10_000) } catch (_: java.io.IOException) { null }
         val json = try { if (reply != null && reply.status == 200) JSONObject(reply.body) else null } catch (_: Exception) { null }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             privacy = json?.let { (it.optBoolean("supported") || it.optBoolean("on")) to it.optBoolean("on") }
@@ -526,14 +506,14 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
     androidx.compose.runtime.LaunchedEffect(Unit) { refreshPrivacy() }
     fun setPrivacy(on: Boolean) = scope.launch(kotlinx.coroutines.Dispatchers.IO) {
         val reply = try {
-            Jarvis.call("/api/v1/connect/privacy", "POST", JSONObject().put("on", on).put("confirmed", on).toString().toByteArray(),
-                deviceKey = Jarvis.deviceKey(context), timeoutMs = 20_000)
+            Iris.call("/api/v1/connect/privacy", "POST", JSONObject().put("on", on).put("confirmed", on).toString().toByteArray(),
+                deviceKey = Iris.deviceKey(context), timeoutMs = 20_000)
         } catch (_: java.io.IOException) { null }
         val error = try { reply?.let { JSONObject(it.body).optString("error") } } catch (_: Exception) { null }
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
             note = when {
                 reply == null -> "Couldn't reach your PC."
-                reply.status !in 200..299 -> "Privacy Mode: " + error.orEmpty().ifBlank { "the PC said ${reply.status}." }
+                reply.status !in 200..299 -> "Privacy Mode: " + error.orEmpty().ifBlank { PcProblem.of(reply.status) }
                 on -> "Privacy Mode on: the PC's screen is dark."
                 else -> "Privacy Mode off: the PC's screen is back and locked."
             }
@@ -819,10 +799,10 @@ internal fun PcLiveScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
 internal object PcInput {
     /** Returns null when it worked, else one sentence for the owner. Call off the main thread. */
     fun send(context: Context, body: JSONObject): String? {
-        val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired with a PC."
+        val key = Iris.deviceKey(context) ?: return "This phone isn't paired with a PC."
         val began = android.os.SystemClock.elapsedRealtime()
         val reply = try {
-            Jarvis.call("/screen/input", "POST", body.toString().toByteArray(Charsets.UTF_8), deviceKey = key, timeoutMs = 15_000)
+            Iris.call("/screen/input", "POST", body.toString().toByteArray(Charsets.UTF_8), deviceKey = key, timeoutMs = 15_000)
         } catch (_: java.io.IOException) { return "Couldn't reach your PC." }
         // Round trip of one gesture (action name and milliseconds only), so a slow tap can be told apart from a slow stream.
         android.util.Log.i("PcInput", "${body.optString("action")} ${android.os.SystemClock.elapsedRealtime() - began} ms (PC ${reply.handledMs ?: -1} ms) status=${reply.status}")
@@ -831,13 +811,13 @@ internal object PcInput {
         return when {
             reply.status == 403 && error.isBlank() -> "This phone isn't allowed to control the PC. Allow it in the desktop app: Devices."
             reply.status == 423 -> "The PC is locked."
-            else -> error.ifBlank { "The PC said ${reply.status}." }.take(160)
+            else -> error.ifBlank { PcProblem.of(reply.status) }.take(160)
         }
     }
 
     /** One signed tap or key for the PC's protected screen (POST /api/v1/screen/secure/input); null when it worked, else a sentence. */
     fun sendSecure(context: Context, route: LockControl.LiveRoute): String? {
-        val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired with a PC."
+        val key = Iris.deviceKey(context) ?: return "This phone isn't paired with a PC."
         val body = try {
             val fingerprint = DeviceIdentity.myFingerprint()
             val signer = LockControl.Signer(fingerprint, DeviceIdentity::signBytes)  // signed now: the PC accepts a signature for 10 seconds
@@ -855,7 +835,7 @@ internal object PcInput {
             }
         } catch (_: Exception) { return "This phone's security key isn't available." }
         val reply = try {
-            Jarvis.call("/api/v1/screen/secure/input", "POST", body.toByteArray(Charsets.UTF_8), deviceKey = key, timeoutMs = 30_000)
+            Iris.call("/api/v1/screen/secure/input", "POST", body.toByteArray(Charsets.UTF_8), deviceKey = key, timeoutMs = 30_000)
         } catch (_: java.io.IOException) { return LockControl.Problem.Unreachable.text }
         // Kind and status only: never what was typed.
         android.util.Log.i("PcInput", "secure ${route::class.java.simpleName.lowercase()} status=${reply.status}")
@@ -919,6 +899,16 @@ internal object PcSnapshot {
 /** The PC's lock screen typing key this phone trusts (its 130-hex-digit point), set by the owner in Lock screen control. */
 internal object HelperKeyPin {
     private fun prefs(context: Context) = context.getSharedPreferences("lock_control", Context.MODE_PRIVATE)
-    fun pinned(context: Context): String? = try { prefs(context).getString("helper_key", null) } catch (_: Exception) { null }
-    fun pin(context: Context, pointHex: String) { try { prefs(context).edit().putString("helper_key", pointHex.trim().lowercase()).apply() } catch (_: Exception) {} }
+    private fun file(context: Context) = java.io.File(context.filesDir, PcBook.HELPER)  // per PC: PcBook swaps it
+
+    /** Older versions kept it in the preferences, where it belonged to whichever PC was paired: moved over once. */
+    fun pinned(context: Context): String? = try {
+        prefs(context).getString("helper_key", null)?.let { old ->
+            if (!file(context).exists()) file(context).writeText(old)
+            prefs(context).edit().remove("helper_key").apply()
+        }
+        file(context).takeIf { it.isFile }?.readText()?.trim()?.ifEmpty { null }
+    } catch (_: Exception) { null }
+
+    fun pin(context: Context, pointHex: String) { try { file(context).writeText(pointHex.trim().lowercase()) } catch (_: Exception) {} }
 }

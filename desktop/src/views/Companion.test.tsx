@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { CompanionDevice, CompanionOverview } from "../companionApi";
 import Companion from "./Companion";
 
@@ -38,7 +38,7 @@ function setup(overview: Partial<CompanionOverview> = {}) {
     if (path === "/api/v1/companion/personal/feature") return { enabled: body?.on };
     return { ok: true, supported: true };
   });
-  render(<Companion client={{ request } as unknown as JarvisClient} />);
+  render(<Companion client={{ request } as unknown as IrisClient} />);
   return { calls };
 }
 

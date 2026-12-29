@@ -63,6 +63,7 @@ object FeatureIntents {
 /** The Android side of [NotificationSink]: channels, the shade notification, a generic lock-screen version, groups. */
 class CompanionNotifier(private val context: Context) : NotificationSink {
     companion object {
+        // The old name stays in the tag and the groups: notifications shown before an update are found and cleared by them.
         const val TAG = "jarvis.companion"
         const val GROUP_PREFIX = "jarvis.companion.group."
         const val SNOOZE_MS = 60 * 60_000L
@@ -116,8 +117,8 @@ class CompanionNotifier(private val context: Context) : NotificationSink {
         val publicVersion = NotificationCompat.Builder(context, channel.id).setSmallIcon(R.drawable.ic_stat_jarvis)
             .setContentTitle(if (decision.lockScreenGeneric) lockScreen.title else shade.title)
             .setContentText(if (decision.lockScreenGeneric) lockScreen.body else shade.body).build()
-        val open = event.actions.firstOrNull()?.let { FeatureRegistry.get(it.target)?.target }
-            ?: FeatureTarget.Tab(if (event.category == EventCategory.APPROVAL) "activity" else "home")
+        val open = event.actions.firstOrNull()?.let { FeatureRegistry.alertTarget(it.target) }
+            ?: FeatureTarget.Tab("home")  // approvals too: Home is where a waiting request is answered
         val builder = NotificationCompat.Builder(context, channel.id)
             .setSmallIcon(R.drawable.ic_stat_jarvis).setContentTitle(shade.title).setContentText(shade.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(shade.body))
@@ -136,7 +137,7 @@ class CompanionNotifier(private val context: Context) : NotificationSink {
             .addAction(0, "Snooze 1h", action(id + 2, CompanionActionReceiver.SNOOZE, event.id))
         // At most one explicit action of the event: it opens a screen (its target is a feature id), never runs anything.
         event.actions.firstOrNull()?.let { a ->
-            FeatureRegistry.get(a.target)?.target?.let { t -> FeatureIntents.pending(context, id + 3, t)?.let { builder.addAction(0, a.label, it) } }
+            FeatureRegistry.alertTarget(a.target)?.let { t -> FeatureIntents.pending(context, id + 3, t)?.let { builder.addAction(0, a.label, it) } }
         }
         event.expiresMs?.let { exp -> val left = exp - System.currentTimeMillis(); if (left > 0) builder.setTimeoutAfter(left) }
         manager.notify(TAG, id, builder.build())

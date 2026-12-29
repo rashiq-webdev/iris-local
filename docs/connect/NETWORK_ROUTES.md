@@ -47,5 +47,5 @@ per-device-permission WebSocket, and the fastest route is chosen by the owner, n
 
 - Reports are accepted only on a video socket opened with `stats=1`, only after the normal sign-in and `screen.view` permission.
 - Numbers only (allow-list of 14 fields plus a short probe list, clamped), at most 2 KB, one a second, 300 kept in memory, never written to disk.
-- `GET /api/v1/diag/client-stats` answers only Jarvis on this PC (the phone cannot read it back) and is in the route-inventory test.
+- `GET /api/v1/diag/client-stats` answers only Iris on this PC (the phone cannot read it back) and is in the route-inventory test.
 - The probe uses pointer moves only, and requires the phone to already hold `screen.input`; it cannot click or type.

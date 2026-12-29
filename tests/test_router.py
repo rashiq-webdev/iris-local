@@ -1,4 +1,4 @@
-"""Simple commands without a model (Jarvis 2.0 milestone 5.2: jarvis_core/router.py)."""
+"""Simple commands without a model (Iris 2.0 milestone 5.2: jarvis_core/router.py)."""
 from pathlib import Path
 import sys
 import tempfile

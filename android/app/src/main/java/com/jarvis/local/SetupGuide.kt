@@ -155,7 +155,7 @@ internal object SetupGuide {
 
     // --- launch gate and migration ----------------------------------------------------------------------------
 
-    /** What the old guide and first-run prompts left behind. `Jarvis.hasAddress` is deliberately not evidence: a
+    /** What the old guide and first-run prompts left behind. `Iris.hasAddress` is deliberately not evidence: a
      *  local build carries an address from the very first start. */
     data class Legacy(val shownBefore: Boolean, val paired: Boolean, val micGranted: Boolean, val askedOverlay: Boolean) {
         val any get() = shownBefore || paired || micGranted || askedOverlay

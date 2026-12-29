@@ -135,9 +135,9 @@ class PairAnyAddressTest {
 
     @Test fun aDifferentCertificateAtAPinnedAddressIsAClearMismatchNotAFallback() {
         val wrapped = SSLHandshakeException("handshake failed").apply { initCause(CertificateException("not the paired PC")) }
-        assertTrue(Jarvis.causedByPin(wrapped))
-        assertFalse(Jarvis.causedByPin(SSLHandshakeException("PKIX path building failed")))   // a normal certificate failure is not it
-        val message = Jarvis.PinMismatch("192.168.1.20:8766").message!!
+        assertTrue(Iris.causedByPin(wrapped))
+        assertFalse(Iris.causedByPin(SSLHandshakeException("PKIX path building failed")))   // a normal certificate failure is not it
+        val message = Iris.PinMismatch("192.168.1.20:8766").message!!
         assertTrue(message.contains("192.168.1.20:8766"))
         assertTrue(message.contains("wasn't trusted") || message.contains("not trusted"))
     }
@@ -176,8 +176,8 @@ class PairAnyAddressTest {
 
     @Test fun theKnownAddressesIncludeTheOneThePhonePairedAt() {
         val saved = JSONObject().put("paired_at", "https://192.168.1.20:8766").put("known", JSONArray().put("https://pc.ts.net"))
-        assertEquals(setOf("https://192.168.1.20:8766", "https://pc.ts.net"), Jarvis.knownAddresses(saved))
-        assertEquals(emptySet<String>(), Jarvis.knownAddresses(JSONObject()))
+        assertEquals(setOf("https://192.168.1.20:8766", "https://pc.ts.net"), Iris.knownAddresses(saved))
+        assertEquals(emptySet<String>(), Iris.knownAddresses(JSONObject()))
     }
 
     // ---- the links the PC really makes (tests/test_connect_pairing_proof.py LinkVectors) ---------------------------

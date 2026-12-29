@@ -11,7 +11,7 @@ from tests.test_core import IsolatedState
 from tests.web_client import TestClient
 
 HERE = ("127.0.0.1", 50123)
-TAILNET = "jarvis-pc.example.ts.net"
+TAILNET = "iris-pc.example.ts.net"
 SERVE = {"Web": {f"{TAILNET}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8765"}}}}}
 STATUS = {"BackendState": "Running", "Self": {"DNSName": f"{TAILNET}."}}
 

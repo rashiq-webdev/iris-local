@@ -1,7 +1,7 @@
 package com.jarvis.local
 
 /**
- * Whether "Hey Iris" was heard, from the wake models' scores every 100 ms (Jarvis 2.0 milestone 3.8: split out
+ * Whether "Hey Iris" was heard, from the wake models' scores every 100 ms (Iris 2.0 milestone 3.8: split out
  * of JarvisService's microphone loop unchanged, so it can be tested on recorded scores).
  *
  *  Since 2026-12-08 the phone has one check, the Hey Iris model (WakeDetector passes hasPersonal = false, hasConfirm =
@@ -40,8 +40,9 @@ class WakeDecision {
         softUntil = 0L
         // The card opens at once, except for a borderline generic-model wake, which listens silently first. LiveKit
         // deciding alone (public builds, no personal model) always shows the card: on the owner's phone (2026-11-29)
-        // it scored real "Hey Jarvis" 0.5-0.7 and had no false wakes at 0.5, while listening silently first lost 5
-        // of 6 requests said in the same breath ("Hey Jarvis, what's the time": over before listening began).
+        // it scored real "Hey Jarvis" (the wake phrase until 2026-12-08) 0.5-0.7 and had no false wakes at 0.5, while
+        // listening silently first lost 5 of 6 requests said in the same breath ("Hey Jarvis, what's the time": over
+        // before listening began).
         val quiet = !hasPersonal && !hasConfirm && score < WAKE_CLEAR
         return Result(true, quiet = quiet)
     }
@@ -57,7 +58,7 @@ class WakeDecision {
          * LiveKit's streaming model drifts when it runs for a long time without a reset: on 2026-11-28 it scored the
          * owner's "Hey Jarvis" 0.005-0.15 after ~7 minutes of listening, and 0.65-0.95 right after a restart (same
          * voice, same room). So it is put back to its warmed-up state every REFRESH_MS, only in a quiet moment
-         * (nothing loud for QUIET_MS) and never during a conversation, so a "Hey Jarvis" isn't cut in half.
+         * (nothing loud for QUIET_MS) and never during a conversation, so a "Hey Iris" isn't cut in half.
          */
         const val REFRESH_MS = 30_000L
         const val QUIET_MS = 1_000L

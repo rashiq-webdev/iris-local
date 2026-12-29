@@ -1,6 +1,6 @@
 import "./Chat.css";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { LiveListener, playWav, Recorder } from "../audio";
 import { inline } from "../markdown";
 import { describeTool } from "../tools";
@@ -9,6 +9,7 @@ import type { ChatSessionSummary, Status, TurnResult } from "../types";
 import SlowHint from "../ui/SlowHint";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 import { DeepBrainToggle } from "./DeepBrainToggle";
+import { currentSteps, StepList, TaskCard } from "./TaskCard";
 import { BRAND } from "../branding";
 import type { Section } from "../nav";
 import { toggleHelpPanel } from "../help";
@@ -22,6 +23,7 @@ interface Message {
   brain?: string;
   seconds?: number;
   retryText?: string;
+  task?: string;
 }
 
 const LANGUAGES = [
@@ -73,7 +75,7 @@ function when(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
 }
 
-function JarvisCore() {
+function IrisCore() {
   return (
     <span className="chat-core" aria-hidden="true">
       <span className="ring chat-core-ring" />
@@ -81,10 +83,10 @@ function JarvisCore() {
   );
 }
 
-function JarvisByline() {
+function IrisByline() {
   return (
     <div className="chat-byline">
-      <JarvisCore />
+      <IrisCore />
       <strong>{BRAND.assistant}</strong>
     </div>
   );
@@ -134,7 +136,7 @@ function brainLabel(result: TurnResult): string | undefined {
 }
 
 export default function Chat({ client, status, onOpen }: {
-  client: JarvisClient; status: Status | null; onOpen?: (section: Section, tab?: string) => void;
+  client: IrisClient; status: Status | null; onOpen?: (section: Section, tab?: string) => void;
 }) {
   const input = useRef<HTMLTextAreaElement>(null);
   const [deciding, setDeciding] = useState(false);
@@ -212,7 +214,7 @@ export default function Chat({ client, status, onOpen }: {
       counter.current = 0;
       setMessages(session.messages.map((message) => ({
         id: ++counter.current, from: message.from, text: message.text, spoken: message.spoken, tools: message.tools,
-        brain: message.brain, seconds: message.seconds,
+        brain: message.brain, seconds: message.seconds, task: message.task,
       })));
       chatId.current = session.id;
       pendingResume.current = session.id;
@@ -400,6 +402,7 @@ export default function Chat({ client, status, onOpen }: {
       tools: result.tools,
       brain: brainLabel(result),
       seconds: result.seconds,
+      task: result.task || undefined,
     });
     return play(result, listener);
   }
@@ -467,7 +470,7 @@ export default function Chat({ client, status, onOpen }: {
     try {
       await client.resumeChat(id);
     } catch {
-      // The reply still works; Jarvis just won't remember the old chat.
+      // The reply still works; Iris just won't remember the old chat.
     }
   }
 
@@ -586,7 +589,7 @@ export default function Chat({ client, status, onOpen }: {
           <div className="chat-transcript" aria-live="polite">
             {messages.length === 0 && (
               <div className="chat-empty">
-                <JarvisCore />
+                <IrisCore />
                 <p>
                   Type a question below, or press the microphone and talk. {BRAND.assistant} asks you first before anything
                   important, such as sending or deleting.
@@ -605,7 +608,7 @@ export default function Chat({ client, status, onOpen }: {
             {messages.map((message, index) => (
               <div key={message.id} className={`chat-turn chat-turn-${message.from}`}>
                 {message.from === "you" && <div className="chat-author">You</div>}
-                {message.from === "jarvis" && <JarvisByline />}
+                {message.from === "jarvis" && <IrisByline />}
                 <div className={`bubble chat-bubble chat-bubble-${message.from}`}>
                   {!!message.tools?.length && <ToolSteps tools={message.tools} />}
                   <div className="chat-text">{message.from === "jarvis" ? inline(message.text) : message.text}</div>
@@ -616,6 +619,8 @@ export default function Chat({ client, status, onOpen }: {
                       {message.seconds !== undefined && <span>{message.seconds}s</span>}
                     </div>
                   )}
+                  {message.task && <TaskCard client={client} id={message.task} onRetried={(task) =>
+                    setMessages((list) => list.map((item) => item.id === message.id ? { ...item, task } : item))} />}
                   {message.retryText !== undefined && index === messages.length - 1 && (
                     <div className="chat-actions">
                       <button
@@ -638,7 +643,7 @@ export default function Chat({ client, status, onOpen }: {
 
             {waiting && (
               <div className="chat-turn chat-turn-jarvis">
-                <JarvisByline />
+                <IrisByline />
                 <div className={`bubble chat-bubble chat-bubble-jarvis${draftReply ? "" : " chat-thinking"}`}>
                   {draftReply !== null && (
                     <div className="chat-text" aria-live="polite">{draftReply || (status?.pending ? "" : "Working…")}</div>
@@ -651,13 +656,14 @@ export default function Chat({ client, status, onOpen }: {
                       Stop
                     </button>
                   )}
+                  <StepList steps={currentSteps(status, messages.filter((item) => item.from === "you").at(-1)?.text)} />
                   {!draftReply && !status?.pending && <SlowHint />}
                 </div>
               </div>
             )}
             {!waiting && approval && (
               <div className="chat-turn chat-turn-jarvis">
-                <JarvisByline />
+                <IrisByline />
                 <div className="bubble chat-bubble chat-bubble-jarvis">{approval}</div>
               </div>
             )}

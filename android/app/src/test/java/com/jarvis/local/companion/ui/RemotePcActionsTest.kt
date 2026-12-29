@@ -36,7 +36,7 @@ class RemotePcActionsTest {
     @Test fun refusalShowsPcReason() {
         val r = RemotePcCall.execute("k", RemotePcActionLogic.lockRequest(), { _, _ -> PcReply(403, """{"error":"This device isn't allowed to: x."}""") }, RemotePcActionLogic::parseLock)
         assertEquals("This device isn't allowed to: x.", r.message)
-        assertEquals("The PC couldn't do it (error 500).", RemotePcCall.execute("k", RemotePcActionLogic.lockRequest(), { _, _ -> PcReply(500, "oops") }, RemotePcActionLogic::parseLock).message)
+        assertEquals(com.jarvis.local.PcProblem.of(500), RemotePcCall.execute("k", RemotePcActionLogic.lockRequest(), { _, _ -> PcReply(500, "oops") }, RemotePcActionLogic::parseLock).message)
     }
 
     @Test fun notPairedAndUnreachable() {

@@ -1,4 +1,4 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 
 /** The AI workspace (jarvis_server/agent_api.py, /api/v1/agent/). Plans and actions only: the server never sends model reasoning. */
 export type StepStatus = "pending" | "running" | "done" | "failed" | "blocked" | "skipped";
@@ -62,7 +62,7 @@ export interface BrainChoice { active: string; profiles: BrainProfile[]; install
 
 export type Listing = { enabled: true; tasks: AgentSummary[] } | AgentOff;
 
-type Api = Pick<JarvisClient, "request">;
+type Api = Pick<IrisClient, "request">;
 const BASE = "/api/v1/agent";
 const post = <T,>(client: Api, path: string, body: Record<string, unknown> = {}) =>
   client.request<T>(`${BASE}${path}`, { method: "POST", body: JSON.stringify(body) });

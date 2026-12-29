@@ -6,7 +6,7 @@ import org.json.JSONObject
  * Which way this phone reaches the PC, and in what order it tries them (pure logic, no Android). The order is fixed:
  * the home Wi-Fi (pinned, signed; LanClient), then the address the owner saved, then the PC's other addresses it told this
  * phone about over the authenticated connection: the tunnel name, then Tailscale, then any other. A route is never trusted
- * more than its own rules say: an address with a pinned certificate only ever accepts that certificate (Jarvis.send), so
+ * more than its own rules say: an address with a pinned certificate only ever accepts that certificate (Iris.send), so
  * trying it as a fallback cannot downgrade anything, and a pin mismatch stops the walk (it is not "unreachable").
  */
 object RoutePlan {
@@ -49,7 +49,7 @@ object RoutePlan {
         val all = linkedSetOf<String>()
         saved.optString("vpn_base").takeIf { it.isNotEmpty() }?.let(all::add)
         saved.optString("vpn_from").takeIf { it.isNotEmpty() }?.let(all::add)
-        all.addAll(Jarvis.knownAddresses(saved))
+        all.addAll(Iris.knownAddresses(saved))
         return all.mapNotNull { PcAddress.normalize(it) }.distinct().filter { it != base && kindOf(it) != HOME }
             .sortedBy { rank(kindOf(it)) }.take(limit)
     }
@@ -76,7 +76,7 @@ object RoutePlan {
         for ((index, address) in plan.withIndex()) {
             try {
                 return attempt(address)
-            } catch (error: Jarvis.PinMismatch) {
+            } catch (error: Iris.PinMismatch) {
                 throw error
             } catch (error: java.io.IOException) {
                 failure = error

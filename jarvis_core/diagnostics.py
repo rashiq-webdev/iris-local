@@ -1,8 +1,8 @@
-"""A diagnostics bundle: one zip with what's needed to understand a problem, and nothing private (Jarvis 2.0 8.4).
+"""A diagnostics bundle: one zip with what's needed to understand a problem, and nothing private (Iris 2.0 8.4).
 
-    iris-settings diagnostics        # writes %LOCALAPPDATA%\\OpenJarvisLocal\\diagnostics\\jarvis-diag-<time>.zip
+    iris-settings diagnostics        # writes %LOCALAPPDATA%\\OpenJarvisLocal\\diagnostics\\iris-diag-<time>.zip
 
-Contains: versions (Jarvis commit, Python, packages vs requirements.lock), hardware and GPU memory, settings with
+Contains: versions (Iris commit, Python, packages vs requirements.lock), hardware and GPU memory, settings with
 secrets removed, health checks (server, Ollama, unlock helper, session helpers, scheduled tasks), recent tasks, and
 the last lines of each log, all passed through the audit redaction (state.redact / state.mask) plus a final scrub
 for keys, PINs, tokens and this account's user name. Never included: conversation history, voice recordings,
@@ -190,7 +190,7 @@ def build(folder=None):
     folder = Path(folder or (state.ROOT / "diagnostics"))
     folder.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now(state.IST).strftime("%Y%m%d-%H%M%S")
-    target = folder / f"jarvis-diag-{stamp}.zip"
+    target = folder / f"iris-diag-{stamp}.zip"
     parts = {"versions.json": versions, "health.json": health, "settings.json": settings_view,
              "tasks.json": recent_tasks, "audit-tail.json": recent_audit}
     buffer = io.BytesIO()

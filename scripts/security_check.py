@@ -1,4 +1,4 @@
-"""Security checks for Jarvis (Jarvis 2.0 milestone 8.3). Runs in CI and on the PC; exits non-zero on any finding.
+"""Security checks for Iris (Iris 2.0 milestone 8.3). Runs in CI and on the PC; exits non-zero on any finding.
 
     python scripts/security_check.py            # all checks
     python scripts/security_check.py --static   # without the security test suite
@@ -6,7 +6,7 @@
 1. Secrets: no real-looking API keys or private keys in any file git tracks. Test fixtures use obviously fake
    values (sequential letters/digits), which are recognised and skipped.
 2. Code rules (Python AST, every tracked file outside tests/): no shell=True, eval/exec, os.system, pickle/marshal
-   loads, yaml.load, or disabled TLS verification; every subprocess call passes creationflags (AGENTS.md: Jarvis
+   loads, yaml.load, or disabled TLS verification; every subprocess call passes creationflags (AGENTS.md: Iris
    runs windowless, and a console tool would pop up a window).
 3. The security test suite: approvals, the broker, untrusted-content gates, MCP, skills, memory, diagnostics privacy,
    routing privacy, signed decisions, device sessions.

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient, PhoneWatch } from "../api";
+import type { IrisClient, PhoneWatch } from "../api";
 import type { MirrorStream } from "../types";
 import { BRAND } from "../branding";
 
-/** The phone's screen on the PC (Jarvis Connect C8). The phone starts it (Android asks every time); this view
+/** The phone's screen on the PC (Iris Connect C8). The phone starts it (Android asks every time); this view
  *  watches and, if both the phone's switch and "Let the PC control this phone" allow it, taps and swipes. */
-export default function PhoneScreen({ client }: { client: JarvisClient }) {
+export default function PhoneScreen({ client }: { client: IrisClient }) {
   const [streams, setStreams] = useState<MirrorStream[]>([]);
   const [watching, setWatching] = useState<string | null>(null);
   const [note, setNote] = useState("");

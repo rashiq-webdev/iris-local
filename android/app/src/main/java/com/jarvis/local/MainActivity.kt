@@ -18,7 +18,7 @@ import kotlin.concurrent.thread
 
 internal object NativeDefault {
     /** The redesigned native screens are the app (owner, 2026-12-02: "always use this new design"). This HUD page opens
-     *  only for what it alone does: a link (pairing), a panel the native screens ask for (PC screen, PC tools, Jarvis
+     *  only for what it alone does: a link (pairing), a panel the native screens ask for (PC screen, PC tools, Iris
      *  Live), or pairing a phone that isn't paired yet. Launcher taps and notification taps go to the native screens. */
     fun shouldOpen(paired: Boolean, hasData: Boolean, tab: String?) = paired && !hasData && tab == null
 }
@@ -44,7 +44,7 @@ internal object ScanPlan {
 }
 
 /**
- * The Jarvis window: the same HUD as the call page, full screen. Sign in once with the call PIN; the app then gets
+ * The Iris window: the same HUD as the call page, full screen. Sign in once with the call PIN; the app then gets
  * its own device key and signs itself in with it (web sign-ins end whenever the PC's server restarts).
  */
 class MainActivity : Activity() {
@@ -97,7 +97,7 @@ class MainActivity : Activity() {
             // The page's "Upload" button (PC files, Connect C5): the system file picker; only the PC's own pages.
             override fun onShowFileChooser(view: WebView, callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
                                            params: FileChooserParams): Boolean {
-                if (!Jarvis.trustedPage(view.url)) return false
+                if (!Iris.trustedPage(view.url)) return false
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
@@ -121,7 +121,7 @@ class MainActivity : Activity() {
             // bridges (ask, keys, contacts, phone control). Any other link opens in the phone's browser (v2 2.8).
             override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
                 val url = request.url.toString()
-                if (Jarvis.trustedPage(url)) return false
+                if (Iris.trustedPage(url)) return false
                 val host = request.url.host
                 if (host == "127.0.0.1" || host == "localhost" || host == "::1" || host == "[::1]") return true  // never another local server
                 if (request.isForMainFrame && (url.startsWith("https://") || url.startsWith("http://"))) {
@@ -145,9 +145,9 @@ class MainActivity : Activity() {
             }
 
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
-                if (!Jarvis.trustedPage(url)) {  // a navigation that slipped past the check above: never keep it
+                if (!Iris.trustedPage(url)) {  // a navigation that slipped past the check above: never keep it
                     view.stopLoading()
-                    openJarvis()
+                    openIris()
                 }
             }
 
@@ -162,7 +162,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView, url: String) {
                 if (url.startsWith("http")) retryDelay = 3_000L  // reached the PC: next outage starts fresh
                 if (LanWeb.owns(url)) checkLanPageStarted()
-                if (Jarvis.deviceKey(this@MainActivity) == null) registerDevice()
+                if (Iris.deviceKey(this@MainActivity) == null) registerDevice()
                 openPendingTab()
             }
 
@@ -179,7 +179,7 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(object {
-            /** Jarvis Live: "earpiece" (default, like a phone call), "speaker", or "off" when the call ends. */
+            /** Iris Live: "earpiece" (default, like a phone call), "speaker", or "off" when the call ends. */
             @android.webkit.JavascriptInterface
             fun callAudio(route: String) = runOnUiThread {
                 when (route) {
@@ -205,7 +205,7 @@ class MainActivity : Activity() {
 
             @android.webkit.JavascriptInterface
             fun openNativeApp() = runOnUiThread {
-                if (Jarvis.trustedPage(web.url) && !isFinishing && !isDestroyed) {
+                if (Iris.trustedPage(web.url) && !isFinishing && !isDestroyed) {
                     startActivity(Intent(this@MainActivity, AppShellActivity::class.java))
                 }
             }
@@ -302,7 +302,7 @@ class MainActivity : Activity() {
             @android.webkit.JavascriptInterface
             fun download(relative: String, name: String) {
                 if (!relative.startsWith("api/v1/connect/files/download?")) return
-                val url = Jarvis.base + "/" + relative
+                val url = Iris.base + "/" + relative
                 runOnUiThread { startDownload(url, name, web.settings.userAgentString) }
             }
 
@@ -338,19 +338,19 @@ class MainActivity : Activity() {
                     android.widget.Toast.LENGTH_LONG).show()
                 return@setDownloadListener
             }
-            if (!Jarvis.trustedPage(url)) return@setDownloadListener
+            if (!Iris.trustedPage(url)) return@setDownloadListener
             startDownload(url, android.webkit.URLUtil.guessFileName(url, disposition, mime), userAgent)
         }
-        prepareJarvisLaunch()
+        prepareIrisLaunch()
         // A new phone has no address yet: the scanned QR code is what brings it, so it is read before setup asks for one.
-        if (!Jarvis.hasAddress) handlePairIntent(intent) else openAndOfferPairing()
+        if (!Iris.hasAddress) handlePairIntent(intent) else openAndOfferPairing()
         if (BuildConfig.DEBUG && intent?.getStringExtra("card_test") == "1") sendToService(JarvisService.CARD_TEST)
         // The PIN sign-in happens inside the page without loading a new one, so keep checking until registered.
         val handler = android.os.Handler(mainLooper)
         handler.post(object : Runnable {
             override fun run() {
                 if (isFinishing || isDestroyed) return
-                if (Jarvis.hasAddress && Jarvis.deviceKey(this@MainActivity) == null) {
+                if (Iris.hasAddress && Iris.deviceKey(this@MainActivity) == null) {
                     registerDevice()
                 }
                 handler.postDelayed(this, 3_000)
@@ -360,9 +360,9 @@ class MainActivity : Activity() {
 
     private var retryDelay = 3_000L
     private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val retryTask = Runnable { openJarvis() }
+    private val retryTask = Runnable { openIris() }
 
-    /** The PC can't be reached: Jarvis's own phone mode (assets/offline.html: the phone brain, its key, phone
+    /** The PC can't be reached: Iris's own phone mode (assets/offline.html: the phone brain, its key, phone
      *  control), while the PC is checked quietly in the background (no reloads that would wipe what's typed). */
     private fun showReconnecting(@Suppress("UNUSED_PARAMETER") reason: String) {
         if (web.url?.startsWith("file:///android_asset/offline.html") != true) {
@@ -377,15 +377,15 @@ class MainActivity : Activity() {
     @Volatile private var nextRetryAt = 0L
     private val probeTask = object : Runnable {
         override fun run() {
-            thread(name = "jarvis-pc-probe") {
+            thread(name = "iris-pc-probe") {
                 // The window can only show the saved address (or the home proxy): fallback addresses are for native calls.
-                val pc = Jarvis.base
+                val pc = Iris.base
                 val reachable = try {
                     if (LanClient.pinFor(pc) != null) { ConnectSync.probe(this@MainActivity); LanClient.current(this@MainActivity) != null }
-                    else Jarvis.call("/", timeoutMs = 5_000, alternates = false).status in 200..499
+                    else Iris.call("/", timeoutMs = 5_000, alternates = false).status in 200..499
                 } catch (_: Exception) { false }
                 if (!reachable) SelfHeal.request(this@MainActivity, "the window cannot reach the PC")
-                runOnUiThread { if (reachable) openJarvis() else showReconnecting("") }
+                runOnUiThread { if (reachable) openIris() else showReconnecting("") }
             }
         }
     }
@@ -434,18 +434,18 @@ class MainActivity : Activity() {
         /** Copy the PC's Google (Gemini) key to this phone (encrypted), for the brain when the PC is off. */
         @android.webkit.JavascriptInterface
         fun fetchGoogleKey() {
-            val device = Jarvis.deviceKey(this@MainActivity)
-            thread(name = "jarvis-google-key") {
+            val device = Iris.deviceKey(this@MainActivity)
+            thread(name = "iris-google-key") {
                 val message = try {
                     if (device == null) "This phone isn't paired with the PC yet."
                     else {
-                        val reply = Jarvis.call("/app/google-key", "POST", "{}".toByteArray(), "application/json",
+                        val reply = Iris.call("/app/google-key", "POST", "{}".toByteArray(), "application/json",
                             deviceKey = device, timeoutMs = 10_000)
                         if (reply.status == 200) {
                             Secrets.save(this@MainActivity, Secrets.GOOGLE, JSONObject(reply.body).getString("key"))
                             "ok"
                         } else try { JSONObject(reply.body).optString("error") } catch (_: Exception) { "" }
-                            .ifBlank { "The PC said no (${reply.status})." }
+                            .ifBlank { PcProblem.of(reply.status) }
                     }
                 } catch (_: Exception) { "Couldn't reach the PC: turn it on (and Tailscale), then try again." }
                 runOnUiThread { web.evaluateJavascript("window.onGoogleKey && window.onGoogleKey(${JSONObject.quote(message)})", null) }
@@ -529,14 +529,15 @@ class MainActivity : Activity() {
         tab?.let {
             pendingTab = it
             // Live uses a device-bound web session. Classic tabs need the HUD document.
-            if (it == "live" || web.url == "$openedPc/app/live") openJarvis() else openPendingTab()
+            if (it == "live" || web.url == "$openedPc/app/live") openIris() else openPendingTab()
         }
     }
 
 
     private fun openNativeFirst(launch: Intent, tab: String?): Boolean {
-        Jarvis.appContext = applicationContext
-        val open = NativeDefault.shouldOpen(Jarvis.deviceKey(this) != null, launch.data != null, tab)
+        Iris.appContext = applicationContext
+        if (launch.data == null) Iris.resumePrevious(this)  // "Add another PC" was left unfinished: the last PC again
+        val open = NativeDefault.shouldOpen(Iris.deviceKey(this) != null, launch.data != null, tab)
         if (!open) return false
         startActivity(Intent(this, AppShellActivity::class.java).setAction(Intent.ACTION_MAIN))
         finish()
@@ -546,10 +547,10 @@ class MainActivity : Activity() {
     private fun openPendingTab() {
         val tab = pendingTab ?: return
         val url = web.url ?: return
-        if (openedPc != Jarvis.base || !(url.startsWith("https://") || LanWeb.owns(url)) || !Jarvis.trustedPage(url)) return
+        if (openedPc != Iris.base || !(url.startsWith("https://") || LanWeb.owns(url)) || !Iris.trustedPage(url)) return
         if (tab == "live") {
             // Wait for /app/login to finish redirecting to the HUD with the phone's session cookie.
-            if (Jarvis.deviceKey(this) == null || android.net.Uri.parse(url).path != "/") return
+            if (Iris.deviceKey(this) == null || android.net.Uri.parse(url).path != "/") return
             pendingTab = null
             LanWeb.stop()
             web.loadUrl("$openedPc/app/live")
@@ -572,17 +573,17 @@ class MainActivity : Activity() {
         requestedAddress = false
         if (isFinishing || isDestroyed) return
         if (scanned && setupUnfinished()) {
-            requestedAddress = !Jarvis.hasAddress  // leaving setup without an address closes the app, as when setup opened first
+            requestedAddress = !Iris.hasAddress  // leaving setup without an address closes the app, as when setup opened first
             SetupActivity.launch(this)
             return
         }
-        if (openedPc != Jarvis.base) openJarvis()  // the question was just answered: the window opens without asking it again
+        if (openedPc != Iris.base) openIris()  // the question was just answered: the window opens without asking it again
         resumeWindow()
     }
 
     private fun setupUnfinished() = !SetupStore.load(this).done
 
-    /** A jarvis-connect://pair link (the QR code in Jarvis Desktop): checked, then the owner confirms. */
+    /** A jarvis-connect://pair link (the QR code in Iris Desktop): checked, then the owner confirms. */
     private fun handlePairIntent(intent: Intent?): Boolean {
         val uri = intent?.data ?: return false
         val data = uri.toString()
@@ -603,10 +604,10 @@ class MainActivity : Activity() {
             return true
         }
         pairingOpen = true
-        when (ScanPlan.of(link, Jarvis.hasAddress)) {
+        when (ScanPlan.of(link, Iris.hasAddress)) {
             ScanPlan.Next.PAIR_THERE, ScanPlan.Next.TYPE_CODE -> confirmPairV2(link)
             ScanPlan.Next.PAIR_HERE -> {
-                val pc = Jarvis.base
+                val pc = Iris.base
                 confirmPair(link.pc) { redeem(pc, secret = link.secret) }
             }
             ScanPlan.Next.NO_ADDRESS -> android.app.AlertDialog.Builder(this)
@@ -624,9 +625,11 @@ class MainActivity : Activity() {
      *  owner sees the PC, the addresses and the check code, and says yes. The fingerprint came from the owner's own screen,
      *  so it is what the phone pins: nothing in between can pose as the PC at these addresses. */
     private fun confirmPairV2(link: PairLink) {
-        val already = Jarvis.deviceKey(this) != null
+        val already = Iris.deviceKey(this) != null
         val shown = link.addresses.joinToString("\n") { it.removePrefix("https://") }
         val canPair = link.secret.isNotEmpty()
+        scannedName = link.pc
+        val current = Iris.pcs(this).firstOrNull()?.name
         val pinned = link.fingerprint.isNotEmpty()
         // Any app or web page can fire this link, so the owner compares the check code with the PC's own screen: a link made
         // by someone else carries another PC's certificate and the codes differ. (A normal-certificate link has none: the
@@ -637,7 +640,8 @@ class MainActivity : Activity() {
             .setTitle("Pair with ${link.pc}?")
             .setMessage((if (canPair) "This phone gets its own key for ${Branding.ASSISTANT} on that PC, at:\n" else
                 "Use this address for your PC, then type the 6-digit code:\n") + shown + compare +
-                (if (already) "\nThis phone is already paired. Pairing again replaces that pairing (remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards). "
+                (if (already && Iris.book(this).knowsPrint(link.fingerprint)) "\nThis phone is already paired with this PC. Pairing again replaces that pairing (remove the old entry in ${Branding.DESKTOP_APP} > My devices afterwards). "
+                else if (already) "\nThis adds another PC. $current stays saved: switch in Devices > Your PCs. "
                 else "") + "\nOnly pair with your own PC.")
             .setPositiveButton(if (pinned) "They match" else if (canPair) "Pair" else "Use this address") { _, _ ->
                 val addresses = link.addresses.map { if (it.startsWith("https://")) it else "https://$it" }
@@ -647,7 +651,7 @@ class MainActivity : Activity() {
                     // The old pairing (which the PC may have removed) stays until the new one worked.
                     askForCode(addresses.first(), link.fingerprint.ifEmpty { null }, adopt = true)
                 } else {
-                    Jarvis.setAddress(this, addresses.first())
+                    Iris.setAddress(this, addresses.first())
                     if (pinned) LanClient.authorityOf(addresses.first())?.let { LanClient.setPin(this, it, link.fingerprint) }
                     askForCode()
                 }
@@ -659,7 +663,7 @@ class MainActivity : Activity() {
 
     /** Never pair without the owner saying so, and say plainly when this replaces an existing pairing. */
     private fun confirmPair(pc: String, go: () -> Unit) {
-        val already = Jarvis.deviceKey(this) != null
+        val already = Iris.deviceKey(this) != null
         android.app.AlertDialog.Builder(this)
             .setTitle("Pair with $pc?")
             .setMessage(if (already) "This phone is already paired with ${Branding.ASSISTANT}. Pairing again gives it a new key; " +
@@ -671,8 +675,8 @@ class MainActivity : Activity() {
             .show()
     }
 
-    /** Not paired yet: the 6-digit code from Jarvis Desktop (or the PIN sign-in in the window, as before). */
-    private fun askForCode(pc: String = Jarvis.base, pin: String? = null, adopt: Boolean = false) {
+    /** Not paired yet: the 6-digit code from Iris Desktop (or the PIN sign-in in the window, as before). */
+    private fun askForCode(pc: String = Iris.base, pin: String? = null, adopt: Boolean = false) {
         val teal = 0xFF0E7490.toInt(); val ink = 0xFF0F172A.toInt(); val muted = 0xFF475569.toInt()
         fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
         fun label(text: String, size: Float, color: Int, bold: Boolean = false) = android.widget.TextView(this).apply {
@@ -734,7 +738,7 @@ class MainActivity : Activity() {
     private fun askForAddress() {
         val field = android.widget.EditText(this).apply {
             inputType = android.text.InputType.TYPE_TEXT_VARIATION_URI
-            setText(Jarvis.base)
+            setText(Iris.base)
             setSelection(text.length)
             hint = "https://your-pc.your-tailnet.ts.net"
         }
@@ -745,7 +749,7 @@ class MainActivity : Activity() {
                 "private VPN address.")
             .setView(field)
             .setPositiveButton("Save", null)  // set below, so a wrong address keeps the dialog open
-            .setNegativeButton("Cancel") { _, _ -> if (Jarvis.deviceKey(this) == null) askForCode() else leavePairing() }
+            .setNegativeButton("Cancel") { _, _ -> if (Iris.deviceKey(this) == null) askForCode() else leavePairing() }
             .setOnCancelListener { leavePairing() }
             .create()
         dialog.setOnShowListener {
@@ -753,16 +757,16 @@ class MainActivity : Activity() {
                 val address = PcAddress.normalize(field.text.toString())
                 when {
                     address == null -> field.error = "Enter an address like https://pc.example.ts.net or a home address like 192.168.1.20:8766"
-                    Jarvis.deviceKey(this) != null -> {  // paired meanwhile: Settings handles this, with its warning
+                    Iris.deviceKey(this) != null -> {  // paired meanwhile: Settings handles this, with its warning
                         dialog.dismiss()
                         android.widget.Toast.makeText(this, "Change the address in Settings while paired.",
                             android.widget.Toast.LENGTH_LONG).show()
                         leavePairing()
                     }
                     else -> {
-                        Jarvis.setAddress(this, address)
+                        Iris.setAddress(this, address)
                         dialog.dismiss()
-                        openJarvis()
+                        openIris()
                         askForCode()
                     }
                 }
@@ -781,9 +785,11 @@ class MainActivity : Activity() {
      * [adopt]: the address may become the app's address (a scanned QR code the owner confirmed). [fallbacks]: other addresses
      * from the same QR code, tried only when the PC cannot be reached at the first.
      */
+    private var scannedName: String? = null  // the PC's name in the QR code being used
+
     private fun pairAt(address: String, kind: String, credential: String, pin: String?, adopt: Boolean,
                        fallbacks: List<String> = emptyList()) {
-        if (!adopt && address != Jarvis.base) {
+        if (!adopt && address != Iris.base) {
             val message = if (kind == PairingFlow.SECRET) "This code is for another PC" else "The PC address changed while pairing. Pair again."
             android.widget.Toast.makeText(this, message, android.widget.Toast.LENGTH_LONG).show()
             leavePairing()
@@ -791,13 +797,14 @@ class MainActivity : Activity() {
         }
         // Reaching the PC can take up to a minute (the first connection, or a PC that doesn't answer): never a silent wait.
         val working = android.app.AlertDialog.Builder(this).setMessage("Connecting to your PC\u2026").setCancelable(false).show()
+        val name = scannedName.takeIf { adopt }
         thread {
             var used = address
-            var result = PairingFlow.redeem(this, address, kind, credential, pin, adopt)
+            var result = PairingFlow.redeem(this, address, kind, credential, pin, adopt, name)
             for (next in fallbacks) {
                 if (result.status != PairingFlow.Status.UNREACHABLE) break
                 used = next
-                result = PairingFlow.redeem(this, next, kind, credential, pin, adopt)
+                result = PairingFlow.redeem(this, next, kind, credential, pin, adopt, name)
             }
             runOnUiThread {
                 if (!isDestroyed) working.dismiss()
@@ -813,7 +820,7 @@ class MainActivity : Activity() {
             PairingFlow.Status.PAIRED -> {
                 pairingOpen = false
                 if (setupUnfinished()) SetupActivity.launch(this)  // a new phone: on with the permissions, which it asks one by one
-                else openJarvis()
+                else if (!openNativeFirst(Intent(), null)) openIris()
                 toast("Paired. This phone's security key: ${DeviceIdentity.myFingerprint()}")
                 toast("It can only talk to ${Branding.ASSISTANT} for now. To see or control the PC, switch that on in ${Branding.DESKTOP_APP} > My devices.")
             }
@@ -825,7 +832,7 @@ class MainActivity : Activity() {
                     .setMessage(result.message).setPositiveButton("OK") { _, _ -> leavePairing() }
                     .setOnCancelListener { leavePairing() }
                 val authority = LanClient.authorityOf(address)
-                if (result.status == PairingFlow.Status.PIN_MISMATCH && authority != null && Jarvis.deviceKey(this) == null) {
+                if (result.status == PairingFlow.Status.PIN_MISMATCH && authority != null && Iris.deviceKey(this) == null) {
                     // Not paired yet, so there is nothing to protect: the owner may forget the saved certificate and compare again.
                     builder.setNeutralButton("Forget saved certificate") { _, _ -> LanClient.clearPin(this, authority); askForCode(address, null, adopt) }
                 }
@@ -893,12 +900,12 @@ class MainActivity : Activity() {
     private var requestedAddress = false
 
     private fun openAndOfferPairing() {
-        openJarvis()
-        // Jarvis Connect C2: a pairing QR code opened this window, or offer the 6-digit code when not paired yet.
-        if (!handlePairIntent(intent) && Jarvis.deviceKey(this) == null) askForCode()
+        openIris()
+        // Iris Connect C2: a pairing QR code opened this window, or offer the 6-digit code when not paired yet.
+        if (!handlePairIntent(intent) && Iris.deviceKey(this) == null) askForCode()
     }
 
-    /** One per call of openJarvis (on the main thread): work started by an older call never acts after a newer one began. */
+    /** One per call of openIris (on the main thread): work started by an older call never acts after a newer one began. */
     @Volatile private var openGeneration = 0
     private var lanCheckedGeneration = -1
     /** The window wants the home route (the PC screen, or a PC address that is only reachable that way). */
@@ -907,8 +914,8 @@ class MainActivity : Activity() {
     @Volatile private var screenWanted = false
     @Volatile private var lanOpenInFlight = false
 
-    private fun openJarvis() {
-        val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
+    private fun openIris() {
+        val (pc, key) = synchronized(Iris) { Iris.base to Iris.deviceKey(this) }
         if (pc.isEmpty()) return
         openedPc = pc
         val generation = ++openGeneration
@@ -921,7 +928,7 @@ class MainActivity : Activity() {
             lanOpenInFlight = true
             // The PC screen is video: over the home network (a signed, pinned connection through a local proxy) when this
             // phone is on the home Wi-Fi and the PC answers there; otherwise the usual address (VPN or Tailscale).
-            thread(name = "jarvis-lan-open") {
+            thread(name = "iris-lan-open") {
                 val url = try {
                     LanClient.load(this)
                     ConnectSync.probe(this)  // a signed request to the PC's home address, on this process too
@@ -953,7 +960,7 @@ class MainActivity : Activity() {
         // did not start keeps the long pause, which a good probe does not end.
         if (reason.startsWith("the PC did not answer")) LanWeb.disableSoftFor(60_000L) else LanWeb.disableFor(10 * 60_000L)
         SelfHeal.request(this, "the home route failed in the window")
-        val (pc, key) = synchronized(Jarvis) { Jarvis.base to Jarvis.deviceKey(this) }
+        val (pc, key) = synchronized(Iris) { Iris.base to Iris.deviceKey(this) }
         if (pc.isNotEmpty()) openOverPc(pc, key)
     }
 
@@ -982,7 +989,7 @@ class MainActivity : Activity() {
         if (key != null) {
             val headers = mutableMapOf("X-Jarvis-Device" to key)
             // Over the VPN the PC wants a fresh signature with the device key (the window then lives on its cookie).
-            try { headers.putAll(Jarvis.vpnSignature(pc, "GET", "/app/login")) } catch (_: Exception) {}
+            try { headers.putAll(Iris.vpnSignature(pc, "GET", "/app/login")) } catch (_: Exception) {}
             web.loadUrl("$pc/app/login", headers)
             startPairedListener()
         } else {
@@ -992,7 +999,7 @@ class MainActivity : Activity() {
 
     /** After the PIN sign-in in the window, ask the PC for this phone's device key. */
     private fun registerDevice() {
-        val pc = Jarvis.base
+        val pc = Iris.base
         if (pc.isEmpty() || pc != openedPc) return
         val cookie = CookieManager.getInstance().getCookie(pc) ?: return
         if (!cookie.contains("jarvis_call=") || registering) return
@@ -1004,16 +1011,16 @@ class MainActivity : Activity() {
                 val publicKey = try { DeviceIdentity.publicKey() } catch (_: Exception) { null }
                 if (publicKey != null) request.put("public_key", publicKey)
                 val path = "/app/register"
-                val reply = Jarvis.send("$pc$path", "POST", request.toString().toByteArray(),
+                val reply = Iris.send("$pc$path", "POST", request.toString().toByteArray(),
                     "application/json", null, cookie, 30_000, null, path)
                 if (reply.status == 200) {
-                    synchronized(Jarvis) {
-                        if (pc == Jarvis.base && Jarvis.deviceKey(this) == null) {
-                            Jarvis.saveDeviceKey(this, JSONObject(reply.body).getString("device_key"))
+                    synchronized(Iris) {
+                        if (pc == Iris.base && Iris.deviceKey(this) == null) {
+                            Iris.saveDeviceKey(this, JSONObject(reply.body).getString("device_key"))
                             if (publicKey != null) LanClient.update(this) { it.put("identity", "pinned") }
                             runOnUiThread {
-                                if (pc == Jarvis.base && Jarvis.deviceKey(this) != null) {
-                                    if (pendingTab == "live") openJarvis() else startPairedListener()
+                                if (pc == Iris.base && Iris.deviceKey(this) != null) {
+                                    if (pendingTab == "live") openIris() else startPairedListener()
                                 }
                             }
                         }
@@ -1034,7 +1041,7 @@ class MainActivity : Activity() {
     }
 
     private fun resumeWindow() {
-        if (!Jarvis.hasAddress) {
+        if (!Iris.hasAddress) {
             when {
                 // Setup finished with "no computer yet": open the app as it is, never the address screen again.
                 !SetupGuide.needsAddressSetup(SetupStore.load(this), hasAddress = false) -> {
@@ -1050,10 +1057,10 @@ class MainActivity : Activity() {
             return
         }
         if (openedPc.isEmpty() && pendingTab == null && openNativeFirst(Intent(), null)) return  // setup paired this phone meanwhile
-        if (openedPc != Jarvis.base) {
+        if (openedPc != Iris.base) {
             retryHandler.removeCallbacks(retryTask)
             retryHandler.removeCallbacks(probeTask)
-            if (openedPc.isEmpty()) openAndOfferPairing() else openJarvis()
+            if (openedPc.isEmpty()) openAndOfferPairing() else openIris()
         }
         // While this window is open, the HUD itself handles calls: the background listener steps aside.
         sendToService(JarvisService.APP_OPEN)
@@ -1063,9 +1070,9 @@ class MainActivity : Activity() {
         SelfHeal.onHomeRestored = {
             runOnUiThread {
                 if (wantsHomeRoute && !lanOpenInFlight && !isFinishing && !isDestroyed && !LanWeb.owns(web.url) &&
-                    openedPc == Jarvis.base) {
+                    openedPc == Iris.base) {
                     if (screenWanted) pendingTab = "screen"  // the tab the home route was for, not the saved address's page
-                    openJarvis()
+                    openIris()
                 }
             }
         }
@@ -1084,11 +1091,11 @@ class MainActivity : Activity() {
     }
 
     private fun sendToService(action: String) {
-        if (Jarvis.deviceKey(this) == null || !hasPermission(Manifest.permission.RECORD_AUDIO)) return
+        if (Iris.deviceKey(this) == null || !hasPermission(Manifest.permission.RECORD_AUDIO)) return
         ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(action))
     }
 
-    /** A Bluetooth headset is around but Jarvis may not use it yet (Android 12+): ask once per app run, when a Live
+    /** A Bluetooth headset is around but Iris may not use it yet (Android 12+): ask once per app run, when a Live
      *  call starts. Without it the WebView's own call audio leaves Bluetooth headsets out. */
     private fun askBluetoothForCalls() {
         if (Build.VERSION.SDK_INT < 31 || askedBluetooth || !callAudio.bluetoothNearby()) return
@@ -1102,7 +1109,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, results: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, results)
         if (requestCode == BLUETOOTH_REQUEST) callAudio.refresh()  // the headset can be chosen now
-        if (Jarvis.deviceKey(this) != null) startPairedListener()
+        if (Iris.deviceKey(this) != null) startPairedListener()
     }
 
     @Deprecated("Back goes back inside the HUD first")
@@ -1111,17 +1118,17 @@ class MainActivity : Activity() {
             web.evaluateJavascript("window.exitFull && window.exitFull()", null)
             return
         }
-        // The native screens are the app: Back returns to them (live view stops; a Jarvis Live call carries on).
-        if (Jarvis.deviceKey(this) == null) { if (web.canGoBack()) web.goBack() else moveTaskToBack(true); return }
+        // The native screens are the app: Back returns to them (live view stops; an Iris Live call carries on).
+        if (Iris.deviceKey(this) == null) { if (web.canGoBack()) web.goBack() else moveTaskToBack(true); return }
         web.evaluateJavascript("window.leaveFocus && window.leaveFocus()", null)
         startActivity(Intent(this, AppShellActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 }
 
-internal fun Activity.prepareJarvisLaunch() {
+internal fun Activity.prepareIrisLaunch() {
     // The setup (SetupGuide / SetupActivity) opens on a fresh install and resumes where it was left; a phone that was
     // used before the versioned setup state existed is marked complete and keeps the old first-run prompts.
-    Jarvis.appContext = applicationContext
+    Iris.appContext = applicationContext
     val decision = SetupStore.decide(this)
     val pairLink = intent?.data?.scheme == "jarvis-connect"  // a pairing QR link is handled first, setup waits
     if (decision.show) {
@@ -1133,7 +1140,7 @@ internal fun Activity.prepareJarvisLaunch() {
 }
 
 private fun Activity.askPermissions() {
-    // Once: "Display over other apps", for the card that shows "Hey Jarvis" requests over any app.
+    // Once: "Display over other apps", for the card that shows "Hey Iris" requests over any app.
     val prefs = getSharedPreferences("jarvis", Activity.MODE_PRIVATE)
     if (!android.provider.Settings.canDrawOverlays(this) && !prefs.getBoolean("asked_overlay", false)) {
         prefs.edit().putBoolean("asked_overlay", true).apply()
@@ -1149,7 +1156,7 @@ private fun Activity.askPermissions() {
 }
 
 internal fun Activity.startPairedListener() {
-    if (!Jarvis.hasAddress || Jarvis.deviceKey(this) == null || !hasPermission(Manifest.permission.RECORD_AUDIO)) return
+    if (!Iris.hasAddress || Iris.deviceKey(this) == null || !hasPermission(Manifest.permission.RECORD_AUDIO)) return
     ContextCompat.startForegroundService(this, Intent(this, JarvisService::class.java).setAction(JarvisService.START))
 }
 

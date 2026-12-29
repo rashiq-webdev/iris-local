@@ -74,7 +74,7 @@ class AndroidUpdatesTest {
 
     @Test
     fun foreignApkAndForeignReleasePageAreIgnored() {
-        val metadata = release("v2.10.0", "https://example.org/jarvis.apk") +
+        val metadata = release("v2.10.0", "https://example.org/iris.apk") +
             ("html_url" to "https://example.org/release")
         assertEquals(Result.UpToDate, AndroidUpdates.evaluate("2.9.0", 200, listOf(metadata)))
         val foreignPage = release("v2.10.0") + ("html_url" to "https://example.org/release")
@@ -83,7 +83,7 @@ class AndroidUpdatesTest {
 
     @Test
     fun apkUrlFromTheLegacyRepositoryNameIsStillTrusted() {
-        val metadata = release("v2.10.0", "$legacyReleases/download/v2.10.0/jarvis.apk")
+        val metadata = release("v2.10.0", "$legacyReleases/download/v2.10.0/iris.apk")
         assertEquals(
             Result.Available("2.10.0", "$releases/tag/v2.10.0", AndroidUpdates.Apk(5_000_000_000L, hex.lowercase())),
             AndroidUpdates.evaluate("2.9.0", 200, listOf(metadata)),
@@ -109,11 +109,11 @@ class AndroidUpdatesTest {
         assertEquals(Result.UpToDate, AndroidUpdates.evaluate("2.9.0", 200, listOf(flagged)))
     }
 
-    private fun release(tag: String, url: String = "$releases/download/$tag/jarvis.apk") = mapOf(
+    private fun release(tag: String, url: String = "$releases/download/$tag/iris.apk") = mapOf(
         "tag_name" to tag,
         "assets" to listOf(
             mapOf(
-                "name" to "jarvis.apk",
+                "name" to "iris.apk",
                 "browser_download_url" to url,
                 "size" to 5_000_000_000L,
                 "digest" to "sha256:$hex",

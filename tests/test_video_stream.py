@@ -1,4 +1,4 @@
-"""Jarvis Connect C3: remote desktop v2 (H.264 video). The encoder round trip, the worker process protocol, and the
+"""Iris Connect C3: remote desktop v2 (H.264 video). The encoder round trip, the worker process protocol, and the
 WebSocket route's rules, using a synthetic picture (libx264), so they run on any PC."""
 import sys as _sys
 import unittest as _unittest
@@ -259,7 +259,7 @@ class RouteTests(IsolatedState):
             self.addCleanup(patch.stop)
         self.key = app_devices.register("Pixel", grants=["assistant", "screen.view", "screen.input"])
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
 
     @staticmethod

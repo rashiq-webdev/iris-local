@@ -1,13 +1,13 @@
 # Strict local-only mode
 
 Setting `local_only_mode` (default **off**). When it is **on**, no request text, audio, transcript, screen content or
-tool result is sent from this PC to a cloud AI, LLM or speech service, for Jarvis Live, voice calls, phone talk,
+tool result is sent from this PC to a cloud AI, LLM or speech service, for Iris Live, voice calls, phone talk,
 typed chat and PC commands. It fails closed with one plain sentence the user can read or hear:
 
 > Local-only mode is on: this stays on your PC.
 
 Nothing falls back silently to another cloud. Where a local equivalent exists and the user did not ask for the cloud
-(the brain for ordinary requests, the PC's own voice), Jarvis uses it and audits the block; where the user asked for
+(the brain for ordinary requests, the PC's own voice), Iris uses it and audits the block; where the user asked for
 something that can only be cloud ("ask cloud: ...", the Claude relay, sending to Claude Code or Codex), it refuses and
 says the sentence.
 
@@ -29,12 +29,12 @@ Every blocked attempt is audited as `local_only` / `blocked` with `kind` and `pr
 
 | Who | On | Off |
 |---|---|---|
-| This PC (Jarvis Desktop, HUD at the PC) | yes | yes, confirmed, not while paused |
+| This PC (Iris Desktop, HUD at the PC) | yes | yes, confirmed, not while paused |
 | Paired phone with the `assistant` grant | yes, also while paused | never (403) |
 | Phone without the grant, or signed out | no (403 / 401) | no |
 
 `POST /api/v1/settings/local-only {"on": bool, "confirmed"?}` (permission action `settings.local_only`, listed in
-`permissions.ROUTES`), the desktop Settings toggle "Strict local-only mode", and `jarvis-settings local-only
+`permissions.ROUTES`), the desktop Settings toggle "Strict local-only mode", and `iris-settings local-only
 [show|on|off]` (off asks for a typed yes). The flag is in the signed-in status payload (`/api/v1/status` as `local_only_mode`, and
 inside `cloud`) and in `/api/v1/security`. It is not in the unauthenticated `/api/v1/health`.
 
@@ -57,7 +57,7 @@ Mistral, Together, DeepSeek, x.ai or Fireworks host appears anywhere else in `ja
 | `jarvis_server/phone_app.py` `brain_relay` (`/brain/v1/messages`) | the phone brain's messages, with the PC's Claude key, to Anthropic | 403 with the sentence (also with a localhost proxy) |
 | `jarvis_server/phone_app.py` `app_google_key` (`/app/google-key`) | hands the PC's Gemini key to the phone so the phone calls Gemini directly | 403 with the sentence; the key is never read |
 | `jarvis_server/phone_app.py` `app_connect_info` | nothing out; it publishes `local_only_mode` to the paired phone | the phone's settings feed |
-| `jarvis_server/voice.py` (`/turn`, `/text`, `/api/v1/chat`, `/api/v1/chat/stream`, Jarvis Live chat) | whatever the brain would send | brains are forced local; `brain: "cloud"` ("ask cloud: ...") answers the sentence without running; a `CloudNotAllowed` is shown as the plain sentence, not "Jarvis error" |
+| `jarvis_server/voice.py` (`/turn`, `/text`, `/api/v1/chat`, `/api/v1/chat/stream`, Iris Live chat) | whatever the brain would send | brains are forced local; `brain: "cloud"` ("ask cloud: ...") answers the sentence without running; a `CloudNotAllowed` is shown as the plain sentence, not "Iris error" |
 | `jarvis_server/control.py` `brain_set` / `brain_cloud` / `brain_claude` | switches the cloud brain on | 409 with the sentence |
 | `jarvis_core/livekit_server.py`, `jarvis_live/agent.py`, `jarvis_server/live_voice.py` | LiveKit is self-hosted (`ws://127.0.0.1`); the agent's only HTTP target is `http://127.0.0.1:8765/api/v1` (this server's own STT, TTS and chat routes) | nothing extra; covered by the rows above |
 | `jarvis_core/router.py` fast commands | nothing (local tools) | no model involved |
@@ -95,12 +95,12 @@ learns it at its next successful contact with the PC (its probe in `PhoneBrain.a
 - **Browser speech**: the desktop chat page (`speechVoice.ts`) and `voice_call.html` fall back to the browser's own
   voices. In strict mode they use only a voice with `localService` true and stay silent if there is none (Edge "Online
   (Natural)" and Chrome "Google" voices are not local). This relies on the browser reporting `localService` honestly.
-  Browser speech *recognition* is not used by Jarvis.
+  Browser speech *recognition* is not used by Iris.
 - **Android speech**: the phone's recognizer asks for offline recognition (`EXTRA_PREFER_OFFLINE`), which is a hint,
   and the phone's text-to-speech engine is the system's. Not guaranteed to be on-device.
-- **MCP servers and skills** the user installed may talk to the internet themselves; Jarvis does not inspect them.
+- **MCP servers and skills** the user installed may talk to the internet themselves; Iris does not inspect them.
 - **`run_shell`, `run_dev_command` and browser automation** can run anything the user approves, including tools that
   call cloud services. They stay under the usual approvals.
 - **Restoring a backup** replaces settings and can turn the mode off; do it only on this PC.
-- Someone with the local files can edit the settings database directly; this mode is a software guarantee on Jarvis's
+- Someone with the local files can edit the settings database directly; this mode is a software guarantee on Iris's
   own code paths, not a firewall.

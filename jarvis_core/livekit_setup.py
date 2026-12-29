@@ -1,8 +1,8 @@
-"""Optional one-step setup of Jarvis Live (the LiveKit voice stack), with every download checked.
+"""Optional one-step setup of Iris Live (the LiveKit voice stack), with every download checked.
 
-Nothing LiveKit-licensed ships with Jarvis: on the user's request this module downloads the official LiveKit server
+Nothing LiveKit-licensed ships with Iris: on the user's request this module downloads the official LiveKit server
 (one pinned release asset, SHA-256 checked BEFORE anything is extracted), makes a separate Python environment for the
-LiveKit packages (exact pins; the main Jarvis environment is never touched: it uses onnxruntime-gpu), writes the
+LiveKit packages (exact pins; the main Iris environment is never touched: it uses onnxruntime-gpu), writes the
 server config through livekit_server.prepare, and checks that it all works. It can be removed again: only what setup
 created (recorded in manifests) is deleted. Importing this module does nothing; one job runs at a time.
 """
@@ -129,7 +129,7 @@ def _sha256_file(path):
 
 
 def system_python():
-    """The interpreter that runs Jarvis, as a console python.exe (the server may run under pythonw.exe). A venv made
+    """The interpreter that runs Iris, as a console python.exe (the server may run under pythonw.exe). A venv made
     from it is based on the real Python install and does not inherit the main environment's packages."""
     current = Path(sys.executable)
     if current.name.lower() == "pythonw.exe" and (current.parent / "python.exe").is_file():
@@ -324,7 +324,7 @@ def _stream(url):
     import httpx
 
     with httpx.Client(timeout=30, follow_redirects=False) as client:
-        with client.stream("GET", url, headers={"User-Agent": "Jarvis-Live-Setup"}) as response:
+        with client.stream("GET", url, headers={"User-Agent": "Iris-Live-Setup"}) as response:
             yield (response.status_code, response.headers.get("location"),
                    response.headers.get("content-length"), response.iter_bytes(1 << 16))
 
@@ -468,7 +468,7 @@ def health_check(exe, cancel_event, *, seconds=25):
 
     import yaml
 
-    with tempfile.TemporaryDirectory(prefix="jarvis-live-check-") as folder:
+    with tempfile.TemporaryDirectory(prefix="iris-live-check-") as folder:
         http_port, tcp_port = _free_port(), _free_port()
         udp_start, udp_end = _free_udp_range()
         config = {"port": http_port, "bind_addresses": ["127.0.0.1"], "keys": {"checkkey": "check" * 8},
@@ -544,7 +544,7 @@ def run(progress, cancel_event, root=None):
         if server["state"] == "mismatch" and server["origin"] != "setup":
             raise SetupError(f"A livekit-server.exe is already there but is not the expected version. {ASSISTANT_NAME} left it "
                              "alone. Move it away, then set up again.")
-        with tempfile.TemporaryDirectory(prefix="jarvis-live-dl-") as scratch:
+        with tempfile.TemporaryDirectory(prefix="iris-live-dl-") as scratch:
             archive = Path(scratch) / "livekit.zip"
             _step_state("download", "running")
             progress("download", 0, "")
@@ -639,7 +639,7 @@ def _tail(text):
 # ---------- remove ----------
 
 def remove(root=None):
-    """Delete only what setup created, per the manifests. Refuses while Jarvis Live is on or setup is running."""
+    """Delete only what setup created, per the manifests. Refuses while Iris Live is on or setup is running."""
     base = _root(root)
     with _lock:
         if _thread is not None and _thread.is_alive():

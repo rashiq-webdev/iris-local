@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { confirmAsk } from "../ui/ask";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { BRAND } from "../branding";
 
 type Engine = "python" | "auto" | "rust";
@@ -23,7 +23,7 @@ export function describe(status: VideoEngineStatus) {
   return `Streaming now uses: ${status.using === "rust" ? "native (Rust)" : "Python"}. ${native}`;
 }
 
-export default function VideoEngine({ client }: { client: JarvisClient }) {
+export default function VideoEngine({ client }: { client: IrisClient }) {
   const [status, setStatus] = useState<VideoEngineStatus | null>(null);
   const [message, setMessage] = useState("");
 

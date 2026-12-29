@@ -1,4 +1,4 @@
-"""Jarvis Connect C2: device identity (pinned P-256 keys, signed requests), pairing codes, and their routes."""
+"""Iris Connect C2: device identity (pinned P-256 keys, signed requests), pairing codes, and their routes."""
 import base64
 import hashlib
 from pathlib import Path
@@ -188,7 +188,7 @@ class RouteTests(IsolatedState):
         connect_pairing._fails.clear()
         connect_identity._seen.clear()
         self.server = server
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")
         patch = mock.patch.object(server, "LOCAL_TOKEN", token_file)

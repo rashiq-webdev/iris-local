@@ -1,4 +1,4 @@
-"""Installing, checking and removing skills (Jarvis 2.0 milestone 7.1: jarvis_core/skill_store.py)."""
+"""Installing, checking and removing skills (Iris 2.0 milestone 7.1: jarvis_core/skill_store.py)."""
 from pathlib import Path
 import sys
 import tempfile

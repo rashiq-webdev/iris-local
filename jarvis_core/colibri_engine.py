@@ -1,4 +1,4 @@
-"""Start and stop Jarvis's optional local Colibri server."""
+"""Start and stop Iris's optional local Colibri server."""
 
 import ctypes
 import json

@@ -1,6 +1,7 @@
 """WASAPI render loopback and encoding, confined to a disposable Windows process."""
 from contextlib import ExitStack
 import ctypes as C
+from collections import deque
 from fractions import Fraction
 import json
 import os
@@ -176,8 +177,14 @@ class Encoder:
         self.pending = data.copy()
 
 
+# Packets kept for a listener that is a moment late (0.2 s). There is a new packet every 20 ms, and the permission check before
+# each one takes 3 ms but now and then 10 to 40: without this, every such moment cut a hole in the sound.
+BACKLOG = 10
+
+
 def serve(capture, encoder, wanted, stopped, out):
     write_record(out, json.dumps(encoder.header()).encode())
+    waiting = deque(maxlen=BACKLOG)  # the oldest is dropped first, so the delay stays bounded
     seq = 0
     last_sample = last_reply = time.monotonic()
     while not stopped.is_set():
@@ -191,11 +198,12 @@ def serve(capture, encoder, wanted, stopped, out):
                 encoder = Encoder(encoder.name)  # Drop partial PCM and codec lookahead across gaps.
             last_sample = now
             for packet in encoder.packets(pcm):
-                if wanted.is_set():
-                    wanted.clear()
-                    write_record(out, SEQ.pack(seq) + packet)
-                    last_reply = now
-                seq += 1  # Packets without a waiting consumer are discarded.
+                waiting.append(SEQ.pack(seq) + packet)
+                seq += 1
+        if waiting and wanted.is_set():
+            wanted.clear()
+            write_record(out, waiting.popleft())
+            last_reply = now
         if wanted.is_set() and now - last_reply > 0.1:
             wanted.clear()
             write_record(out, b"")  # Silence is distinguishable from a hung capture call.

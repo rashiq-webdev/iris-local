@@ -31,7 +31,7 @@ data class QuietHours(val window: TimeWindow = TimeWindow(), val allowApprovals:
 data class WorkingHours(val window: TimeWindow = TimeWindow(false, 9 * 60, 18 * 60),
                         val days: Set<Int> = setOf(1, 2, 3, 4, 5))  // java.time DayOfWeek values, Monday = 1
 
-/** Every setting of the Jarvis Companion. Plain values only: never a secret, token or key. */
+/** Every setting of the Iris Companion. Plain values only: never a secret, token or key. */
 data class CompanionSettings(
     val enabled: Boolean = false,          // opt-in: nothing runs until the user turns it on
     val hidden: Boolean = false,

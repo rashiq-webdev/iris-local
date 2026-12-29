@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { BrainsView, ProfileName } from "../brainProfiles";
 import BrainProfiles from "./BrainProfiles";
 
@@ -28,7 +28,7 @@ function setup(first: BrainsView | Error, after?: BrainsView | Error) {
     if (next instanceof Error) throw next;
     return next;
   });
-  render(<BrainProfiles client={{ request } as unknown as JarvisClient} />);
+  render(<BrainProfiles client={{ request } as unknown as IrisClient} />);
   return request;
 }
 

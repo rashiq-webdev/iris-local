@@ -1,8 +1,8 @@
-// Setting Jarvis up on a PC that doesn't have it yet (launch milestone D3). The installer ships the Jarvis server
+// Setting Iris up on a PC that doesn't have it yet (launch milestone D3). The installer ships the Iris server
 // files (scripts/stage_payload.py, bundled as the "payload" resource); this runs their scripts\install.ps1.
 //
 // Runs one fixed script from the app's own resources. The page can opt in to the literal "-Speech",
-// "-GpuSpeech" and "-Ollama" flags and see the progress lines. Setup runs one at a time and refuses to run when any Jarvis
+// "-GpuSpeech" and "-Ollama" flags and see the progress lines. Setup runs one at a time and refuses to run when any Iris
 // setup is already in the data folder (an install of ours, or one made by hand).
 
 #[cfg(windows)]
@@ -34,7 +34,7 @@ pub struct SetupState {
     installed: bool,
     /// A venv created outside the bundled installer.
     other_setup: bool,
-    /// This build carries the Jarvis server files, so setup can run.
+    /// This build carries the Iris server files, so setup can run.
     available: bool,
     /// The NVIDIA driver utility is present in System32.
     nvidia: bool,

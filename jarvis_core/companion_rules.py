@@ -1,8 +1,8 @@
-"""Jarvis Companion monitoring conditions: small declarative rules a user sets per device ("PC battery below 20%").
+"""Iris Companion monitoring conditions: small declarative rules a user sets per device ("PC battery below 20%").
 
 A rule is {id, name, metric, op, threshold, enabled}. `metric` and `op` come from the closed set METRICS below, `threshold` is a number
 within that metric's bounds. No code, no expressions, no shell, no URLs. At most MAX_RULES per owner. They are evaluated by the server's
-existing 30-second background tick (voice_call_server.gpu_loop -> companion_personal.tick) from values Jarvis already measures; an
+existing 30-second background tick (voice_call_server.gpu_loop -> companion_personal.tick) from values Iris already measures; an
 unknown value (the probe could not tell) neither fires nor re-arms a rule. A rule fires once when its condition turns true (edge
 triggered) and again only after it was seen false: one event per change, never one per tick.
 """

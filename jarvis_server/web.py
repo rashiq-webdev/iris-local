@@ -1,6 +1,6 @@
 """Sign-in and request checks shared by every route: who is asking, and is it allowed
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """
@@ -70,7 +70,7 @@ UNPAIRED_DEVICE = "!unpaired"  # never a real device id (those are hex), so no g
 
 
 def caller(request):
-    """Who sent this request, for the permission check (v2 3.3): Jarvis Desktop, the paired phone app, or a web page
+    """Who sent this request, for the permission check (v2 3.3): Iris Desktop, the paired phone app, or a web page
     (the HUD on this PC, or the call page over Tailscale)."""
     from jarvis_core.permissions import Caller
 
@@ -91,7 +91,7 @@ def caller(request):
 
 def capability_refused(request, capability):
     """For routes that aren't direct actions (viewing the screen, talking to the assistant): a paired device needs
-    its grant (Jarvis Connect C1), and a browser signed in with the PIN from another device needs it in its own set. None to go ahead, or the refusal."""
+    its grant (Iris Connect C1), and a browser signed in with the PIN from another device needs it in its own set. None to go ahead, or the refusal."""
     from jarvis_core import permissions
 
     who = caller(request)
@@ -108,7 +108,7 @@ def capability_refused(request, capability):
 
 
 def needs(capability, handler):
-    """A read route a paired device may only use with its grant (Jarvis Connect C1); the desktop app and pages on
+    """A read route a paired device may only use with its grant (Iris Connect C1); the desktop app and pages on
     this PC are unaffected. Wraps the handler in the route table so no read route is missed."""
 
     async def guarded(request):
@@ -128,7 +128,7 @@ DEVICE_ONLY = (f"Files and Privacy Mode work only from the paired {ASSISTANT_NAM
 
 def needs_device(capability, handler, gate_only=False):
     """Routes for per-device abilities (files, Privacy Mode; Connect C5): signed in, and either a paired device
-    (whose grant is checked here, or by the route's own permission check when gate_only) or Jarvis on this PC. A
+    (whose grant is checked here, or by the route's own permission check when gate_only) or Iris on this PC. A
     PIN browser session has no device, so no grants, so nothing here."""
 
     async def guarded(request):
@@ -254,7 +254,7 @@ def session_entry(request):
 
 
 def device_ok(request, key):
-    """Whether this device key belongs to a paired device, checked once per request (Jarvis Connect C2).
+    """Whether this device key belongs to a paired device, checked once per request (Iris Connect C2).
 
     On the local network and the VPN the request must also be signed with the device's pinned key
     (connect_identity): there is no Tailscale identity in front of the server there. Notes the device's presence

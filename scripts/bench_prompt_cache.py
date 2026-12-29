@@ -72,7 +72,7 @@ def main():
         for run in (1, 2):
             for index, question in enumerate(QUESTIONS):
                 if state.paused():
-                    raise RuntimeError("Jarvis is paused.")
+                    raise RuntimeError("Iris is paused.")
                 if run == 1:
                     system, user = runtime.turn_prompts(
                         question, "\n".join(history), (), "en", False, ollama=not args.legacy_prefix,
@@ -85,7 +85,7 @@ def main():
                     })
                 answer, final, ttft = measure(client, requests[index])
                 if run == 1:
-                    history.extend((f"User: {question}", f"Jarvis: {answer}"))
+                    history.extend((f"User: {question}", f"Iris: {answer}"))
                 latency = "n/a" if ttft is None else f"{ttft:.2f}"
                 print(f"{run} {index + 1} {final.get('prompt_eval_count', 'n/a')} "
                       f"{final.get('prompt_eval_duration', 'n/a')} {latency}", flush=True)

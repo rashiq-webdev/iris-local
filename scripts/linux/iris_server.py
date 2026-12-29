@@ -69,9 +69,9 @@ def main(mode="linux", toast=None):
             state.audit_best_effort("push", "prime_failed", {"error": str(error)[:200]})
         from jarvis_core import linux_reminders
 
-        loops = [(vcs.metrics_loop, "jarvis-metrics"), (vcs.codex_loop, "jarvis-codex"),
-                 (vcs.claude_retry_loop, "jarvis-claude-retry"), (watcher.run_forever, "jarvis-push-watch"),
-                 (linux_reminders.ReminderLoop(toast=toast or linux_reminders.toast).run_forever, "jarvis-reminders")]
+        loops = [(vcs.metrics_loop, "iris-metrics"), (vcs.codex_loop, "iris-codex"),
+                 (vcs.claude_retry_loop, "iris-claude-retry"), (watcher.run_forever, "iris-push-watch"),
+                 (linux_reminders.ReminderLoop(toast=toast or linux_reminders.toast).run_forever, "iris-reminders")]
         for target, name in loops:
             threading.Thread(target=target, daemon=True, name=name).start()
         server = uvicorn.Server(uvicorn.Config(vcs.build_app(manage_displays=False), host=vcs.HOST, port=vcs.PORT,

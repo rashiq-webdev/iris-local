@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { JarvisClient } from "../api";
+import { IrisClient } from "../api";
 import Files from "./Files";
 
 
@@ -23,9 +23,9 @@ function setup() {
   }));
   const request = vi.fn().mockResolvedValue({ ok: true });
   const uploadFile = vi.fn().mockResolvedValue(undefined);
-  const client = Object.assign(Object.create(JarvisClient.prototype), {
+  const client = Object.assign(Object.create(IrisClient.prototype), {
     fileShares, listFiles, request, uploadFile,
-  }) as JarvisClient;
+  }) as IrisClient;
   render(<Files client={client} />);
   return { listFiles, request, uploadFile };
 }
@@ -47,7 +47,7 @@ describe("Files", () => {
       return { ok: true };
     });
     const listFiles = vi.fn().mockResolvedValue({ items: [] });
-    const client = Object.assign(Object.create(JarvisClient.prototype), { fileShares, listFiles, request }) as JarvisClient;
+    const client = Object.assign(Object.create(IrisClient.prototype), { fileShares, listFiles, request }) as IrisClient;
     render(<Files client={client} />);
     const one = (await screen.findAllByRole("checkbox", { name: /Writable/ }))[0] as HTMLInputElement;
     const two = (await screen.findAllByRole("checkbox", { name: /Writable/ }))[1] as HTMLInputElement;
@@ -123,9 +123,9 @@ describe("Files", () => {
 describe("Files: the first share", () => {
   function open(shares: unknown[] = []) {
     const request = vi.fn(async () => ({ ok: true, shares: [{ id: "d", path: "C:/Users/me/Downloads", name: "Downloads", write: false, available: true, inbox: false }] }));
-    const client = Object.assign(Object.create(JarvisClient.prototype), {
+    const client = Object.assign(Object.create(IrisClient.prototype), {
       fileShares: vi.fn().mockResolvedValue({ shares, history: [] }), listFiles: vi.fn().mockResolvedValue({ items: [] }), request,
-    }) as JarvisClient;
+    }) as IrisClient;
     render(<Files client={client} />);
     return request;
   }

@@ -65,7 +65,7 @@ interface UpdateSource {
 
 /**
  * A Claude Code / Codex prompt waiting for the user (the PC feed's `approvals`; the same payload Notifier.approval reads).
- * [options] are the buttons (id to label, at most 4); empty = too complex for the orb, shown with "Open in Jarvis".
+ * [options] are the buttons (id to label, at most 4); empty = too complex for the orb, shown with "Open in Iris".
  * [question] is set for a simple one-question prompt: the answer is the option's label, not an id.
  */
 data class AgentApproval(val id: String, val title: String, val detail: String, val options: List<Pair<String, String>>,
@@ -128,7 +128,7 @@ class ServiceBridge(
     val pausePc: () -> Boolean,
     /** Which place will handle [text]; null when unknown. Uses PcRouting / LocalOnly (pure). */
     val destination: (String) -> Destination,
-    /** Open the Jarvis app window, optionally at a core feature id (an activity launch: only from a user tap). */
+    /** Open the Iris app window, optionally at a core feature id (an activity launch: only from a user tap). */
     val openApp: (String?) -> Unit,
     /** Is this phone paired (has a device key). */
     val paired: () -> Boolean,

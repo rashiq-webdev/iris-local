@@ -1,4 +1,4 @@
-"""Local memory: notes the user asks Jarvis to keep, and search over folders the user chooses (Jarvis 2.0 7.3).
+"""Local memory: notes the user asks Iris to keep, and search over folders the user chooses (Iris 2.0 7.3).
 
 Everything stays in %LOCALAPPDATA%\\OpenJarvisLocal\\memory.sqlite3 on this PC:
 
@@ -6,15 +6,15 @@ Everything stays in %LOCALAPPDATA%\\OpenJarvisLocal\\memory.sqlite3 on this PC:
     iris-settings memory add-folder <path> | remove-folder <path> | reindex
     iris-settings memory embed-model <ollama model or "off">
 
-Search is keyword search (SQLite FTS5, BM25) and, when the user has chosen a local embedding model served by Jarvis's
+Search is keyword search (SQLite FTS5, BM25) and, when the user has chosen a local embedding model served by Iris's
 own Ollama, also meaning-based search; the two rankings are merged. Without an embedding model it is keyword only.
 Nothing here ever goes to a cloud service (the memory tools are not cloud-safe, so requests using them stay local).
 
 Rules:
 - Notes are saved only by the memory_save tool or this command line. After a request has read untrusted content,
   saving asks first (taint.py), so a web page can't plant "facts". Things that look like credentials are refused.
-- Folders are added only from this command line (no Jarvis tool can add one). Indexing only reads; it skips hidden,
-  system and dependency folders, links/junctions, big files and Jarvis's own data. Document text found by search is
+- Folders are added only from this command line (no Iris tool can add one). Indexing only reads; it skips hidden,
+  system and dependency folders, links/junctions, big files and Iris's own data. Document text found by search is
   untrusted content (someone else may have written it).
 - Deleting really deletes: secure_delete overwrites freed pages, the journal isn't kept (no WAL copy), and
   forget-all removes the database file itself.
@@ -112,7 +112,7 @@ def set_embed_model(model):
 # ---------- embeddings (optional, local Ollama only) ----------
 
 def embed(texts, model):
-    """Vectors from Jarvis's own Ollama (never a cloud service)."""
+    """Vectors from Iris's own Ollama (never a cloud service)."""
     import httpx
 
     from .runtime import ENDPOINT

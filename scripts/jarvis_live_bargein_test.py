@@ -1,6 +1,6 @@
-"""Headless Jarvis Live barge-in test: ask for something long, interrupt while Jarvis is talking, time the stop.
+"""Headless Iris Live barge-in test: ask for something long, interrupt while Iris is talking, time the stop.
 
-Run with the LiveKit venv. Same-PC only; no microphone. The caller doesn't play Jarvis's audio, so there is no echo:
+Run with the LiveKit venv. Same-PC only; no microphone. The caller doesn't play Iris's audio, so there is no echo:
 this measures the pipeline (VAD on the interruption -> playout stops -> the new answer), not a room.
 """
 import asyncio
@@ -17,7 +17,7 @@ BASE = "http://127.0.0.1:8765/api/v1"
 DATA = os.path.join(os.environ["LOCALAPPDATA"], "OpenJarvisLocal")
 FIRST = sys.argv[1] if len(sys.argv) > 1 else "Tell me a long story about a friendly dragon."
 SECOND = sys.argv[2] if len(sys.argv) > 2 else "Wait. What time is it?"
-INTERRUPT_AFTER = float(sys.argv[3]) if len(sys.argv) > 3 else 1.5  # seconds of Jarvis talking before we interrupt
+INTERRUPT_AFTER = float(sys.argv[3]) if len(sys.argv) > 3 else 1.5  # seconds of Iris talking before we interrupt
 WARM = "What day is it today?"
 LOUD = 300  # RMS of 16-bit samples: above this the agent is talking
 QUIET_FOR = 0.3  # this long below LOUD counts as stopped
@@ -45,7 +45,7 @@ async def main():
     first, second = speech(FIRST, desk), speech(SECOND, desk)
     session = call("/live/session", {}, desk)
     room = rtc.Room()
-    frames = []  # (monotonic, rms, samples) of everything Jarvis sends
+    frames = []  # (monotonic, rms, samples) of everything Iris sends
 
     async def listen(track):
         async for event in rtc.AudioStream(track, sample_rate=48000, num_channels=1):
@@ -110,7 +110,7 @@ async def main():
     interrupt_start, interrupt_end = await say(second)
 
     def stopped_at():
-        """First moment after the interruption began from which Jarvis stayed quiet for QUIET_FOR."""
+        """First moment after the interruption began from which Iris stayed quiet for QUIET_FOR."""
         quiet_since = None
         for t, rms, _ in frames:
             if t < interrupt_start:

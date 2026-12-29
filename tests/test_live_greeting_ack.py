@@ -1,4 +1,4 @@
-"""Jarvis Live speaks first, and says "On it." the moment a spoken PC command is understood (owner, 2026-12-01)."""
+"""Iris Live speaks first, and says "On it." the moment a spoken PC command is understood (owner, 2026-12-01)."""
 import unittest
 from unittest import mock
 
@@ -16,7 +16,7 @@ class GreetingTests(unittest.TestCase):
         self.assertIn("ஐரிஸ்", agent.greeting("ta", 9))
 
     def test_the_greeting_waits_for_the_caller_to_join(self):
-        # A warm agent joined before the phone; Jarvis refused speech for a room without its caller (HTTP 403) and
+        # A warm agent joined before the phone; Iris refused speech for a room without its caller (HTTP 403) and
         # the greeting was lost (emulator call, 2026-12-01).
         import inspect
 

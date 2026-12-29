@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { ChatStreamEvent, TurnResult } from "../types";
 import Chat from "./Chat";
 import { BRAND } from "../branding";
@@ -30,7 +30,7 @@ it("shows the live draft, clears it on reset, and replaces it with the stopped r
     });
   });
   const stopChat = vi.fn(async () => ({ ok: true, stopped: true }));
-  const client = { chatStream, stopChat } as unknown as JarvisClient;
+  const client = { chatStream, stopChat } as unknown as IrisClient;
   render(<Chat client={client} status={null} />);
   fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -61,7 +61,7 @@ it.each([
   { brain: undefined, name: null },
 ])("shows the reported brain name in the reply footer ($name)", async ({ brain, name }) => {
   const chatStream = vi.fn(async () => ({ reply: "Answer.", brain }));
-  const client = { chatStream } as unknown as JarvisClient;
+  const client = { chatStream } as unknown as IrisClient;
   render(<Chat client={client} status={null} />);
   fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   fireEvent.click(screen.getByRole("button", { name: "Send" }));
@@ -73,7 +73,7 @@ it.each([
 it("keeps Deep selected across Chat remounts", async () => {
   const chatStream = vi.fn(async () => ({ reply: "Answer." }));
   const deepBrain = vi.fn(async () => ({ running: true }));
-  const client = { chatStream, deepBrain } as unknown as JarvisClient;
+  const client = { chatStream, deepBrain } as unknown as IrisClient;
   const { unmount } = render(<Chat client={client} status={null} />);
   const toggle = screen.getByRole("button", { name: "Deep" });
   await waitFor(() => expect((toggle as HTMLButtonElement).disabled).toBe(false));
@@ -101,7 +101,7 @@ it(`lists kept chats, opens one into the transcript and makes ${BRAND.assistant}
   const calls: string[] = [];
   const resumeChat = vi.fn(async () => { calls.push("resume"); return { ok: true, remembered: 1 }; });
   const chatStream = vi.fn(async (_text: string, options: { chatId?: string }) => { calls.push("send:" + options.chatId); return { reply: "Sure." }; });
-  const client = { chatSessions, chatSession, resumeChat, chatStream } as unknown as JarvisClient;
+  const client = { chatSessions, chatSession, resumeChat, chatStream } as unknown as IrisClient;
   render(<Chat client={client} status={null} />);
 
   fireEvent.click(screen.getByRole("button", { name: "History" }));
@@ -123,7 +123,7 @@ it(`lists kept chats, opens one into the transcript and makes ${BRAND.assistant}
 it("starts a new chat with a fresh id and an empty transcript", async () => {
   const ids: Array<string | undefined> = [];
   const chatStream = vi.fn(async (_text: string, options: { chatId?: string }) => { ids.push(options.chatId); return { reply: "ok" }; });
-  const client = { chatStream } as unknown as JarvisClient;
+  const client = { chatStream } as unknown as IrisClient;
   render(<Chat client={client} status={null} />);
   for (const word of ["one", "two"]) {
     fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: word } });
@@ -142,7 +142,7 @@ it("deleting needs a second click, and says when history is off", async () => {
     { id: "aaaabbbbccccdddd", title: "Old chat", updated: "", created: "", count: 2, channel: "desktop" }] : [] }));
   const deleteChat = vi.fn(async () => ({ ok: true, deleted: 1 }));
   const deleteAllChats = vi.fn(async () => ({ ok: true, deleted: 1 }));
-  const client = { chatSessions, deleteChat, deleteAllChats } as unknown as JarvisClient;
+  const client = { chatSessions, deleteChat, deleteAllChats } as unknown as IrisClient;
   render(<Chat client={client} status={null} />);
   fireEvent.click(screen.getByRole("button", { name: "History" }));
   await waitFor(() => expect(screen.getByText("Old chat")).toBeTruthy());
@@ -162,7 +162,7 @@ it("deleting needs a second click, and says when history is off", async () => {
 
 it("shows a waiting approval even when this chat is not waiting for an answer", async () => {
   const approve = vi.fn(async () => ({ ok: true }));
-  const client = { approve } as unknown as JarvisClient;
+  const client = { approve } as unknown as IrisClient;
   const status = { busy: true, request: "", steps: [], pending: { id: "p1", summary: "Open Notepad\nmore" }, paused: false, mode: "assistant" };
   render(<Chat client={client} status={status} />);
   expect(screen.getByRole("group", { name: "Approval needed" }).textContent).toContain("Open Notepad\nmore");   // all of it, not the first line
@@ -173,7 +173,7 @@ it("shows a waiting approval even when this chat is not waiting for an answer", 
 it("offers the AI Hub when a message failed because of the AI model", async () => {
   const chatStream = vi.fn(async () => { throw new Error("model 'qwen3.5:9b' not found"); });
   const onOpen = vi.fn();
-  render(<Chat client={{ chatStream } as unknown as JarvisClient} status={null} onOpen={onOpen} />);
+  render(<Chat client={{ chatStream } as unknown as IrisClient} status={null} onOpen={onOpen} />);
   fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
   expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
@@ -183,7 +183,7 @@ it("offers the AI Hub when a message failed because of the AI model", async () =
 
 it("does not point at the AI Hub for a failure that is not about the model", async () => {
   const chatStream = vi.fn(async () => { throw new Error("The PC is locked."); });
-  render(<Chat client={{ chatStream } as unknown as JarvisClient} status={null} onOpen={vi.fn()} />);
+  render(<Chat client={{ chatStream } as unknown as IrisClient} status={null} onOpen={vi.fn()} />);
   fireEvent.change(screen.getByPlaceholderText(`Message ${BRAND.assistant}`), { target: { value: "Hello" } });
   await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Send" })); });
   expect(screen.getByRole("button", { name: "Get help" })).toBeTruthy();
@@ -192,7 +192,7 @@ it("does not point at the AI Hub for a failure that is not about the model", asy
 
 it("fills the message box from an example and says when no earlier chat matches a search", async () => {
   const chatSessions = vi.fn(async () => ({ enabled: true, sessions: [{ id: "a", title: "Plan the trip", updated: "2026-12-01T10:00:00", created: "2026-12-01T10:00:00", count: 2, channel: "desktop" }] }));
-  render(<Chat client={{ chatSessions } as unknown as JarvisClient} status={null} />);
+  render(<Chat client={{ chatSessions } as unknown as IrisClient} status={null} />);
   fireEvent.click(screen.getByRole("button", { name: "What can you help me with?" }));
   expect(screen.getByPlaceholderText<HTMLTextAreaElement>(`Message ${BRAND.assistant}`).value).toBe("What can you help me with?");
   fireEvent.click(screen.getByRole("button", { name: "History" }));

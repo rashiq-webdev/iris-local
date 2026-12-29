@@ -1,12 +1,12 @@
-"""Phone screen on the PC (Jarvis Connect C8): the server only relays.
+"""Phone screen on the PC (Iris Connect C8): the server only relays.
 
 - The phone starts it (Android asks for screen-capture consent every session) and sends H.264 frames over its own
-  WebSocket; Jarvis Desktop on this PC is the only viewer. Nothing is stored.
+  WebSocket; Iris Desktop on this PC is the only viewer. Nothing is stored.
 - One stream per phone, one viewer. A viewer that joins, or falls behind (its queue of QUEUE_MAX frames is full),
   gets nothing until the phone's next keyframe, which is asked for at once: a stale keyframe followed by current
   frames would decode as garbage.
 - Control (taps, swipes, Back/Home from the PC) needs the device's "phone.control" grant AND the phone's own switch
-  (sent in its hello), only from Jarvis Desktop on this PC, never while Jarvis is paused; it ends with the stream.
+  (sent in its hello), only from Iris Desktop on this PC, never while Iris is paused; it ends with the stream.
 - Whatever is on the phone's screen is shown (including notification contents C6 would redact); windows an app
   marks secure arrive black, and nothing works around that.
 """
@@ -88,7 +88,7 @@ async def frame_from_phone(stream, header, payload):
 
 
 async def attach_viewer(stream):
-    """Jarvis Desktop starts watching: a fresh keyframe is asked for, nothing is shown until it arrives."""
+    """Iris Desktop starts watching: a fresh keyframe is asked for, nothing is shown until it arrives."""
     queue = asyncio.Queue(maxsize=QUEUE_MAX)
     stream.viewer = queue
     stream.waiting_key = True

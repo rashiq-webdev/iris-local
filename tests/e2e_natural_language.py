@@ -78,7 +78,7 @@ def main():
     parser.add_argument("--only", type=int)
     args = parser.parse_args()
     if state.paused():
-        print("Jarvis is paused; resume first.")
+        print("Iris is paused; resume first.")
         return 2
     results = []
     try:

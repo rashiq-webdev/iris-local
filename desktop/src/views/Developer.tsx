@@ -1,6 +1,6 @@
 import "./Developer.css";
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { AgentPrompt, ClaudeSession, CodexSession, DevProcess, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
 import { BRAND } from "../branding";
@@ -9,13 +9,13 @@ function message(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-function Prompt({ prompt, client }: { prompt: AgentPrompt; client: JarvisClient }) {
+function Prompt({ prompt, client }: { prompt: AgentPrompt; client: IrisClient }) {
   const [picks, setPicks] = useState<Record<string, string[]>>({});
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false);
 
-  async function send(answer: Parameters<JarvisClient["answerAgent"]>[1]) {
+  async function send(answer: Parameters<IrisClient["answerAgent"]>[1]) {
     setSending(true);
     setError("");
     try {
@@ -106,7 +106,7 @@ function Prompt({ prompt, client }: { prompt: AgentPrompt; client: JarvisClient 
   );
 }
 
-function SessionRow({ row, client }: { row: ClaudeSession; client: JarvisClient }) {
+function SessionRow({ row, client }: { row: ClaudeSession; client: IrisClient }) {
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
   const [choice, setChoice] = useState(false);
@@ -154,7 +154,7 @@ function SessionRow({ row, client }: { row: ClaudeSession; client: JarvisClient 
   );
 }
 
-function CodexRow({ row, client }: { row: CodexSession; client: JarvisClient }) {
+function CodexRow({ row, client }: { row: CodexSession; client: IrisClient }) {
   const [text, setText] = useState("");
   const [result, setResult] = useState("");
   return (
@@ -187,7 +187,7 @@ function CodexRow({ row, client }: { row: CodexSession; client: JarvisClient }) 
   );
 }
 
-export default function Developer({ client, status, visible }: { client: JarvisClient; status: Status | null; visible: boolean }) {
+export default function Developer({ client, status, visible }: { client: IrisClient; status: Status | null; visible: boolean }) {
   const [processes, setProcesses] = useState<DevProcess[]>([]);
   const [output, setOutput] = useState<{ name: string; text: string } | null>(null);
   const [task, setTask] = useState("");
@@ -198,7 +198,7 @@ export default function Developer({ client, status, visible }: { client: JarvisC
       setProcesses(await client.devProcesses());
       if (output) setOutput({ name: output.name, text: (await client.devOutput(output.name)).output });
     } catch {
-      /* shown as an empty list; the connection badge says if Jarvis is unreachable */
+      /* shown as an empty list; the connection badge says if Iris is unreachable */
     }
   }
 

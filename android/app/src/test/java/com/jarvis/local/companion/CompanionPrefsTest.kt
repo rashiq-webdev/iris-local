@@ -20,7 +20,7 @@ class CompanionPrefsTest {
         gestures = mapOf(GestureKind.TAP to "ask_jarvis", GestureKind.LONG_PRESS to "emergency_stop"),
         quietHours = QuietHours(TimeWindow(true, 23 * 60, 6 * 60 + 30), allowApprovals = true, allowReminders = false),
         workingHours = WorkingHours(TimeWindow(true, 600, 1080), setOf(1, 2, 3)),
-        importantProjects = listOf("kenverse", "jarvis"), updateCategories = setOf("dev", "approval"),
+        importantProjects = listOf("kenverse", "iris"), updateCategories = setOf("dev", "approval"),
         notificationFrequency = NotificationFrequency.LIMITED, briefingTimes = listOf(480, 1200),
         brains = mapOf(BrainSurface.VOICE to "fast", BrainSurface.PROACTIVE_SUMMARIES to "local"),
         authorizedSources = setOf("pc"),

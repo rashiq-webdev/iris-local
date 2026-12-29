@@ -1,4 +1,4 @@
-"""Two-way voice calls with Jarvis from your phone, with live PC status and control. Local-first AI.
+"""Two-way voice calls with Iris from your phone, with live PC status and control. Local-first AI.
 
 The server listens on 127.0.0.1 only. `scripts/remote-call.ps1 Enable` makes
 it reachable from devices on your own Tailscale network via `tailscale serve`
@@ -10,7 +10,7 @@ orchestrator on the "phone" channel (jarvis_core/speech.py). Consequential actio
 by tapping Approve on the signed-in call page, which shows the exact action;
 spoken words never approve anything. Replies are spoken with local neural voices:
 Kokoro (English) and Meta MMS (Tamil). The page also shows live PC status,
-each step Jarvis takes, on-demand screen snapshots and quick controls.
+each step Iris takes, on-demand screen snapshots and quick controls.
 """
 import argparse
 import asyncio
@@ -32,6 +32,9 @@ import sys
 # with its own LIVE, sessions and locks (v2 3.7).
 if __name__ == "__main__":
     sys.modules.setdefault("voice_call_server", sys.modules[__name__])
+    from jarvis_core import native_preload
+
+    native_preload.load()  # before any thread exists: loaded later, it can crash the server (2026-12-29)
 import tempfile
 import threading
 import time
@@ -221,12 +224,49 @@ def task_engine():
                 record_step("done" if data.get("ok") else "failed", data["text"])
 
         engine.listeners.append(to_activity)
+        engine.listeners.append(tell_about_task)
         from jarvis_core.agent import wiring
 
         wiring.install(engine)  # Intelligence 2.0: registers the agent loop only while the agent_loop setting is on
         engine.recover()
         TASKS = engine
     return TASKS
+
+
+def tell_about_task(task_id, kind, data):
+    """A multi-step task needs the owner's OK, or ended: say so on the phone. Its chat shows the rest. Before 2026-12-29
+    nobody was told, and a question no one saw counted as "no" after ten minutes."""
+    if kind not in ("approval_asked", "done", "failed"):
+        return
+    from jarvis_core import tasks
+
+    task = tasks.get(task_id) or {}
+    if task.get("kind") != "agent_loop":
+        return
+    import jarvis_push
+
+    title = str(task.get("title") or "your task")[:120]
+    if kind == "approval_asked":
+        jarvis_push.send("jarvis_tasks", f"{ASSISTANT_NAME} needs your approval", str(data.get("summary", "")).splitlines()[0][:200]
+                         if data.get("summary") else title, tag="approval",
+                         speak=f"{ASSISTANT_NAME} needs your approval. Open {ASSISTANT_NAME} to approve or deny.")
+    else:
+        done = kind == "done"
+        jarvis_push.send("jarvis_tasks", f"{ASSISTANT_NAME} finished your task" if done else f"{ASSISTANT_NAME} couldn't finish your task",
+                         title, tag="task-done")
+
+
+def active_agent_task():
+    """The multi-step task being worked on (or waiting for the owner), newest first, else "": Home and the chat follow it."""
+    if state.load_settings().get("agent_loop") is not True:
+        return ""
+    from jarvis_core import tasks
+
+    try:
+        rows = tasks.listing(("running", "waiting_approval", "queued"), 10)
+    except Exception:  # noqa: BLE001 - the status must never fail because of this
+        return ""
+    return next((row["id"] for row in rows if row.get("kind") == "agent_loop" and not (row.get("payload") or {}).get("paused")), "")
 
 
 def gpu_loop():
@@ -281,7 +321,7 @@ def claude_retry_loop():
 
 
 def codex_loop():
-    """Every 10 s: Codex sessions from this account and from every account whose Jarvis helper is connected."""
+    """Every 10 s: Codex sessions from this account and from every account whose Iris helper is connected."""
     from jarvis_core import codex_status, sessions
 
     hooked = set()  # accounts whose Codex already has the phone-approval hook (checked once per server run)
@@ -350,16 +390,26 @@ def sign_decision(pending, request_id, decision):
 
 def claude_approvals():
     """Claude Code permission requests waiting for a tap on the phone (written by claude_code_hook.py)."""
+    from jarvis_core.tools_misc import claude_code_sessions, session_label
+
+    states = None  # {session id: state}, read only when a prompt has been waiting for long
     items = []
     for path in sorted(APPROVALS.glob("*/*.json"), key=lambda item: item.name) if APPROVALS.is_dir() else []:
         try:
             age = time.time() - path.stat().st_mtime
             data = json.loads(path.read_text(encoding="utf-8"))
             if age > (900 if data.get("mode") == "screen" else 150):
-                continue  # the hook has given up on it (screen prompts: the session has long moved on)
+                if data.get("mode") != "screen" or age > 12 * 3600:
+                    continue  # the hook has given up on it
+                # On the PC's screen it waits for as long as it takes, so it stays here while that session still waits.
+                if states is None:
+                    states = {row["session_id"]: row["state"] for row in claude_code_sessions()}
+                if states.get(data.get("session")) != "needs_you":
+                    continue
         except (OSError, ValueError):
             continue
         item = {key: data.get(key, "") for key in ("id", "agent", "project", "tool", "action", "created")}
+        item["project"] = session_label(data.get("session", ""), item["project"])  # which session, not only which folder
         item["kind"] = data.get("kind") or "permission"
         # The same choices as the terminal's prompt (older hooks wrote none: Yes / No).
         item["options"] = data.get("options") or [{"id": "allow", "label": "Yes"}, {"id": "deny", "label": "No"}]
@@ -481,7 +531,7 @@ def phone_confirm(summary):
     asking = state.current_request()
     call = getattr(asking, "live_call", None)
     if call and callable(getattr(asking, "on_text", None)):
-        # Jarvis Live (owner's request 2026-12-01): ask on the call itself; the caller answers yes or no aloud
+        # Iris Live (owner's request 2026-12-01): ask on the call itself; the caller answers yes or no aloud
         # (jarvis_server/live_voice.py) or taps Allow / Deny on the call screen.
         request["live"] = call
         asking.on_text("progress", f"I need your OK to: {summary.splitlines()[0][:160].rstrip('.')}. Shall I go ahead?")
@@ -558,7 +608,7 @@ def stop_owned_ollama():
 
 
 def ensure_local_token():
-    """Jarvis Desktop's sign-in token for this Windows account (it trades it at /api/v1/session). Made once when
+    """Iris Desktop's sign-in token for this Windows account (it trades it at /api/v1/session). Made once when
     missing, so a fresh install works without the old dashboard (which used to be the only thing that made it);
     an existing token is never replaced. The folder is the user's own %LOCALAPPDATA%."""
     try:
@@ -701,7 +751,7 @@ def speak_reply(text, language):
             finally:
                 job["event"].set()
 
-        threading.Thread(target=make_rest, daemon=True, name="jarvis-speech-rest").start()
+        threading.Thread(target=make_rest, daemon=True, name="iris-speech-rest").start()
     return (base64.b64encode(data).decode("ascii") if data else ""), token
 
 
@@ -711,7 +761,7 @@ QUICK_VOICE = state.ROOT / "quick-voice"
 WAKE_REPLY = {"en": "Yes?", "ta": "ஆம்?"}
 GREETING_REPLY = {"en": "Hello! What can I do for you?", "ta": "வணக்கம்! நான் என்ன செய்யட்டும்?"}
 GREETING = re.compile(r"^\W*(?:hi|hello|hey|hai|hiya|yo|good (?:morning|afternoon|evening|night)|how are you(?: doing)?|"
-                      r"what'?s up|வணக்கம்|ஹலோ|ஹாய்)(?:\W+(?:there|again|buddy|bro|today|jarvis))*\W*$", re.I)
+                      r"what'?s up|வணக்கம்|ஹலோ|ஹாய்)(?:\W+(?:there|again|buddy|bro|today|iris|jarvis))*\W*$", re.I)
 
 
 # Ends the phone's continued conversation (plain words only: "jarvis stop" and "stop everything" stay the
@@ -859,7 +909,7 @@ def preload_speech():
             state.audit("speech", "preload_failed", {"model": load.__name__, "error": str(error)[:200]})
 
 
-def answer(text, language, session, spoken=False, cancel=None, *, deep=False, local_only=False):
+def answer(text, language, session, spoken=False, cancel=None, *, deep=False, local_only=False, pictures=None):
     """Run one request with the last two exchanges of this call as context."""
     # (Was named `spoken`, which overwrote the flag below: every typed request then used the voice-call model.)
     normalized = text.strip(" .!").casefold().replace(",", "")
@@ -871,6 +921,12 @@ def answer(text, language, session, spoken=False, cancel=None, *, deep=False, lo
     # Conversation memory (including what was tried and what failed) is shared across the phone, the PC HUD,
     # voice and the terminal; run_request adds it, and only cloud-handled exchanges ever go to the cloud.
     info = {}
+    if pictures:  # photos or video stills in the chat: looked at locally, without tools
+        from jarvis_core import chat_pictures
+
+        reply = chat_pictures.answer(text, pictures, language=language, info=info)
+        LIVE["last_brain"] = info
+        return reply, []
     observer = record_step
     if getattr(cancel, "live_call", None):
         observer = partial(record_step, live_request=cancel)
@@ -883,7 +939,7 @@ def answer(text, language, session, spoken=False, cancel=None, *, deep=False, lo
 
 
 def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, on_request=None, *, deep=False,
-             local_only=False):
+             local_only=False, pictures=None):
     """One request. on_text(kind, piece) receives the reply as the local model writes it (see models.streamed_chat);
     on_request(token) receives this request's token, so that only this request can be stopped."""
     request = state.start_request("phone")  # the phone's Stop ends this request only (v2 2.9)
@@ -895,11 +951,13 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
     with _live_lock:
         LIVE.update(busy=True, request=text)
         LIVE["steps"].append({"time": _now(), "tool": "", "event": "request", "details": text[:200]})
+        LIVE["last_brain"] = {k: v for k, v in (LIVE["last_brain"] or {}).items() if k != "task"}  # never an earlier request's task
     started = time.monotonic()
     try:
         thinking = time.monotonic()
         reply, tools = answer(text, reply_language, session, spoken=spoken, cancel=request,
-                              **({"deep": True} if deep else {}), **({"local_only": local_only} if local_only else {}))
+                              **({"deep": True} if deep else {}), **({"local_only": local_only} if local_only else {}),
+                              **({"pictures": pictures} if pictures else {}))
         LIVE.setdefault("timing", {})["think"] = round(time.monotonic() - thinking, 1)
         if request.cancelled:  # Stop on the phone: nothing more is done or said for this request
             record_step("done", "stopped by you")
@@ -928,7 +986,7 @@ def run_turn(text, reply_language, session, speak, spoken=False, on_text=None, o
 
 
 def build_app(*, manage_displays=False):
-    """The web app: every route and its handler. Handlers live in jarvis_server/<area>.py (Jarvis 2.0 milestone
+    """The web app: every route and its handler. Handlers live in jarvis_server/<area>.py (Iris 2.0 milestone
     3.7); this table is the one place that lists them all."""
     from starlette.applications import Starlette
     from starlette.routing import Mount, Route, WebSocketRoute
@@ -939,14 +997,14 @@ def build_app(*, manage_displays=False):
     from starlette.middleware.cors import CORSMiddleware
 
     from jarvis_server import agents, api_v1, control, files, help as help_routes, onboarding as onboarding_routes, helpers, live, mirror, model_manager, input_share, audio, mic, camera, speak, live_voice, live_page, live_relay, live_setup, pages, phone_app, push, screen, voice, web  # noqa: F401 - used in the table
-    from jarvis_server import extended_display
+    from jarvis_server import extended_display, other_pcs
 
-    # Cross-origin calls only from Jarvis Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
+    # Cross-origin calls only from Iris Desktop's own origins, with a bearer token, never with cookies (v2 6.1).
     cors = Middleware(CORSMiddleware, allow_origins=list(api_v1.ORIGINS), allow_methods=["GET", "POST"],
                       allow_headers=["Authorization", "Content-Type"], allow_credentials=False, max_age=600)
     return Starlette(middleware=[Middleware(HostGuard, port=PORT), cors], exception_handlers={web.BodyError: web.body_error_response}, lifespan=extended_display.lifespan if manage_displays else None, routes=[
         *api_v1.ROUTES, *help_routes.ROUTES, *onboarding_routes.ROUTES, *model_manager.ROUTES, *input_share.ROUTES, *extended_display.ROUTES,
-        *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(),
+        *live_voice.ROUTES, *live_setup.ROUTES, *live_page.ROUTES, *live_relay.ROUTES, *files.routes(), *mirror.routes(), *other_pcs.ROUTES,
         Route("/", pages.page), Route("/hud.js", pages.page_script), Route("/sw.js", pages.service_worker), Route("/manifest.webmanifest", pages.manifest),
         Route("/local-login", pages.local_login, methods=["POST"]), Mount("/static", StaticFiles(directory=STATIC), name="static"),
         Route("/push/key", push.push_key), Route("/push/subscribe", web.needs("assistant", push.push_subscribe), methods=["POST"]),
@@ -990,7 +1048,7 @@ def build_app(*, manage_displays=False):
 
 
 def serve_with_lan(server):
-    """Run the main server; the local-network listener (Jarvis Connect C2, off by default) runs in the same event
+    """Run the main server; the local-network listener (Iris Connect C2, off by default) runs in the same event
     loop when the owner turned it on. It can never take the main server down, and stops with it."""
     from uvicorn._compat import asyncio_run
 
@@ -1192,7 +1250,7 @@ def main():
         try:
             from jarvis_core import privacy_mode
 
-            privacy_mode.recover()  # Jarvis stopped while Privacy Mode was on: screens back, PC locked
+            privacy_mode.recover()  # Iris stopped while Privacy Mode was on: screens back, PC locked
         except Exception as error:  # noqa: BLE001
             state.audit("privacy_mode", "recover_failed", {"error": str(error)[:200]})
         try:
@@ -1204,7 +1262,7 @@ def main():
         try:
             from jarvis_core import livekit_server
 
-            livekit_server.supervisor.start()  # Jarvis Live: does nothing unless the owner turned it on
+            livekit_server.supervisor.start()  # Iris Live: does nothing unless the owner turned it on
         except Exception as error:  # noqa: BLE001
             state.audit("jarvis_live", "start_failed", {"error": str(error)[:200]})
         from jarvis_server import input_share
@@ -1224,12 +1282,12 @@ def main():
         import jarvis_push
 
         jarvis_push.public_key()
-        threading.Thread(target=metrics_loop, daemon=True, name="jarvis-metrics").start()
-        threading.Thread(target=codex_loop, daemon=True, name="jarvis-codex").start()
-        threading.Thread(target=claude_retry_loop, daemon=True, name="jarvis-claude-retry").start()
-        threading.Thread(target=gpu_loop, daemon=True, name="jarvis-gpu").start()
-        threading.Thread(target=preload_speech, daemon=True, name="jarvis-speech-preload").start()
-        threading.Thread(target=jarvis_push.Watcher().run_forever, daemon=True, name="jarvis-push-watch").start()
+        threading.Thread(target=metrics_loop, daemon=True, name="iris-metrics").start()
+        threading.Thread(target=codex_loop, daemon=True, name="iris-codex").start()
+        threading.Thread(target=claude_retry_loop, daemon=True, name="iris-claude-retry").start()
+        threading.Thread(target=gpu_loop, daemon=True, name="iris-gpu").start()
+        threading.Thread(target=preload_speech, daemon=True, name="iris-speech-preload").start()
+        threading.Thread(target=jarvis_push.Watcher().run_forever, daemon=True, name="iris-push-watch").start()
         try:  # one-time Drive consent marker (jarvis_core/act_modes.py): existing installs keep working, new ones ask
             from jarvis_core import act_modes
 
@@ -1256,7 +1314,7 @@ def main():
                                                proxy_headers=False, server_header=False, log_config=None,
                                                timeout_graceful_shutdown=3))
         if args.background:
-            threading.Thread(target=hand_over_at_sign_in, args=(server,), daemon=True, name="jarvis-handover").start()
+            threading.Thread(target=hand_over_at_sign_in, args=(server,), daemon=True, name="iris-handover").start()
         try:
             serve_with_lan(server)
         finally:

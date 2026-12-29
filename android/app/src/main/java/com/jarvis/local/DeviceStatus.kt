@@ -10,7 +10,7 @@ import android.os.Build
 import org.json.JSONObject
 
 /**
- * What this phone tells the PC about itself for My Devices (Jarvis Connect C1): battery, charging, model, Android
+ * What this phone tells the PC about itself for My Devices (Iris Connect C1): battery, charging, model, Android
  * version, app version and network type. Nothing personal: no location, no contacts, no app list.
  */
 object DeviceStatus {
@@ -58,9 +58,9 @@ object DeviceStatus {
 
     /** Send it to the PC (best effort; the next report retries). */
     fun send(context: Context) {
-        val key = Jarvis.deviceKey(context) ?: return
+        val key = Iris.deviceKey(context) ?: return
         try {
-            val reply = Jarvis.call("/app/status", method = "POST", body = collect(context).toString().toByteArray(),
+            val reply = Iris.call("/app/status", method = "POST", body = collect(context).toString().toByteArray(),
                 deviceKey = key, timeoutMs = 15_000)
             if (reply.status != 200) android.util.Log.w("Iris", "status report: ${reply.status} ${reply.body.take(120)}")
         } catch (error: Exception) {

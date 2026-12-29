@@ -33,7 +33,8 @@ CERT = FOLDER / "lan-cert.pem"
 KEY = FOLDER / "lan-key.pem"
 INSTALL_ID = FOLDER / "install-id"
 # Paths that never answer on the local network: web sign-ins, the desktop app's session and helpers (this PC only).
-CLOSED = ("/login", "/local-login", "/app/login", "/app/register", "/api/v1/session", "/api/v1/events", "/helper/")
+CLOSED = ("/login", "/local-login", "/app/login", "/app/register", "/api/v1/session", "/api/v1/events", "/helper/",
+          "/api/v1/connect/pcs", "/api/v1/connect/pcs/")  # other PCs (pc_link): a phone never reaches them through this one
 OPEN = {("POST", "/connect/pair"), ("POST", "/connect/pair/begin"), ("GET", "/api/v1/health")}  # no device key needed
 REFUSED_HEADERS = (b"authorization", b"cookie", b"x-forwarded-for", b"forwarded", b"tailscale-user-login",
                    b"tailscale-user-name", b"x-real-ip")
@@ -144,7 +145,7 @@ def home_addresses(max_age=PROFILE_SECONDS):
             _profile_cache["busy"] = True
         cached = list(_profile_cache["addresses"])
     if start:
-        threading.Thread(target=refresh_home_addresses, daemon=True, name="jarvis-lan-profile").start()
+        threading.Thread(target=refresh_home_addresses, daemon=True, name="iris-lan-profile").start()
     return cached
 
 
@@ -239,7 +240,7 @@ def _private_from_windows():
         except Exception as error:  # noqa: BLE001 - any failure is no answer, never "no Private network"
             answer["why"] = type(error).__name__
 
-    thread = _native["thread"] = threading.Thread(target=run, daemon=True, name="jarvis-lan-networks")
+    thread = _native["thread"] = threading.Thread(target=run, daemon=True, name="iris-lan-networks")
     thread.start()
     thread.join(NATIVE_WAIT)
     return answer.get("found"), answer.get("why", "TimeoutExpired")

@@ -23,7 +23,7 @@ enters the opposite edge of the target at the same fraction along the edge. Show
 
 While forwarding, accumulate physical mouse deltas from the latest target position. Moving past the entry edge
 brings input back to the corresponding PC edge. Merely touching the entry pixel is safe. Register **Ctrl+Alt+F12**
-for take-back before arming. The existing emergency **Ctrl+Alt+Shift+J** takes input back and still pauses Jarvis.
+for take-back before arming. The existing emergency **Ctrl+Alt+Shift+J** takes input back and still pauses Iris.
 
 Handle both chords locally before forwarding or suppressing their trigger. If either escape path or the indicator
 is unavailable, refuse to arm. On release, restore local routing and remove hooks immediately, independently of

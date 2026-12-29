@@ -2,7 +2,7 @@ import "./Settings.css";
 import Loading from "../ui/Loading";
 import { useEffect, useRef, useState } from "react";
 import { disable as autostartOff, enable as autostartOn, isEnabled as autostartEnabled } from "@tauri-apps/plugin-autostart";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { SecurityReport, Status } from "../types";
 import { confirmAsk } from "../ui/ask";
 import SecureScreen from "./SecureScreen";
@@ -90,7 +90,7 @@ function SectionTitle({ icon, children }: { icon: keyof typeof ICON_PATHS; child
   );
 }
 
-export default function Settings({ client, status, requestedTab }: { client: JarvisClient; status: Status | null; requestedTab?: TabRequest | null }) {
+export default function Settings({ client, status, requestedTab }: { client: IrisClient; status: Status | null; requestedTab?: TabRequest | null }) {
   const [report, setReport] = useState<SecurityReport | null>(null);
   const [message, setMessage] = useState("");
   const [atSignIn, setAtSignIn] = useState<boolean | null>(null);

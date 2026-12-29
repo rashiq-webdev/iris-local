@@ -1,7 +1,7 @@
 /**
  * The browser voice to speak with. In strict local-only mode only a voice that runs on this machine
  * (`localService`) may speak: some WebView2 / Chrome voices ("Online (Natural)", "Google ...") synthesize in the
- * cloud, and the text of the reply would leave the PC. With no local voice Jarvis stays silent (the reply is on
+ * cloud, and the text of the reply would leave the PC. With no local voice Iris stays silent (the reply is on
  * screen). Outside strict mode nothing changes: null means "let the browser choose".
  */
 export type VoiceLike = { lang: string; localService: boolean };

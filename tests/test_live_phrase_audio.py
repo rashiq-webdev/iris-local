@@ -1,4 +1,4 @@
-"""Jarvis Live keeps its fixed phrases as ready audio, and per-second re-checks don't flood the audit (emulator call,
+"""Iris Live keeps its fixed phrases as ready audio, and per-second re-checks don't flood the audit (emulator call,
 2026-12-01: the greeting took 7.0 s to synthesize after an idle hour; the call page wrote an audit entry a second)."""
 import asyncio
 import json

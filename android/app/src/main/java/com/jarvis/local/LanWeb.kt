@@ -36,8 +36,9 @@ object LanWeb {
      *  is not usable right now (not on Wi-Fi, not verified by a signed probe, no device key, or recently failed). */
     fun start(context: Context, isCurrent: () -> Boolean, onUnreachable: () -> Unit): String? {
         if (disabled()) return null
-        val endpoint = LanClient.current(context) ?: return null
-        val key = Jarvis.deviceKey(context) ?: return null
+        val (endpoint, key) = Iris.steady(context) {
+            LanClient.current(context)?.let { home -> Iris.deviceKey(context)?.let { home to it } }
+        } ?: return null
         synchronized(lock) {
             if (!isCurrent()) return null  // a newer open took over while this one was probing: it must not replace its proxy
             stop()

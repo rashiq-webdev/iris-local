@@ -1,10 +1,10 @@
-"""Routes for shared folders and transfers (Jarvis Connect C5); the rules are in jarvis_core/connect_files.py.
+"""Routes for shared folders and transfers (Iris Connect C5); the rules are in jarvis_core/connect_files.py.
 
 - Only a paired device (with its files.read / files.write grant) or this PC: a PIN browser session has no device
   and so no grants, and gets nothing here.
 - Downloads are always attachments (application/octet-stream, nosniff), so a file never renders in the app's window
   (which has the JarvisApp/JarvisPhone bridges). Previews are JSON text or a re-encoded JPEG.
-- A download streams in pieces and checks every two seconds that Jarvis isn't paused and the device still has its
+- A download streams in pieces and checks every two seconds that Iris isn't paused and the device still has its
   grant; uploads are bound to the device that started them and checked on every chunk.
 """
 import time
@@ -119,7 +119,7 @@ def _range(header, size):
 
 
 async def files_download(request):
-    """The file as an attachment, resumable (Range). Stops if Jarvis is paused or the device loses its grant."""
+    """The file as an attachment, resumable (Range). Stops if Iris is paused or the device loses its grant."""
     from jarvis_core import app_devices, connect_files
 
     share_id, rel = request.query_params.get("share", ""), request.query_params.get("path", "")

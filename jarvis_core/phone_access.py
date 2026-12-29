@@ -232,7 +232,7 @@ def _publish(job):
         raise SetupStopped("This PC has no Tailscale name yet. Turn on MagicDNS on the page that opens, then press Continue.",
                            "https://login.tailscale.com/admin/dns")
     serve = remote_access._json(exe, "serve", "status")
-    if remote_access.serves_jarvis(serve, host):
+    if remote_access.serves_iris(serve, host):
         return
     if (((serve or {}).get("Web") or {}).get(f"{host}:443") or (serve.get("TCP") or {}).get("443")):
         raise SetupStopped("Another program on this PC already uses its Tailscale address, so I changed nothing. To replace it, run: "
@@ -244,7 +244,7 @@ def _publish(job):
         _open(link)
 
     code, text = _run(job, [exe, "serve", "--bg", "--https=443", remote_access.SERVER], WAIT_SECONDS, page)
-    if code or not remote_access.serves_jarvis(remote_access._json(exe, "serve", "status"), host):
+    if code or not remote_access.serves_iris(remote_access._json(exe, "serve", "status"), host):
         if remote_access.LINUX and "denied" in text.casefold():      # Tailscale on Linux obeys only root
             raise SetupStopped(f"Tailscale needs your password for this. In a terminal, run: sudo tailscale serve --bg --https=443 "
                                f"{remote_access.SERVER}  Then press Continue.")

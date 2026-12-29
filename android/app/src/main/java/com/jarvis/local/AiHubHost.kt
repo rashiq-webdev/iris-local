@@ -60,10 +60,10 @@ internal class AiHubHost(private val context: Context, private val alive: () -> 
 
     private fun request(path: String, method: String = "GET", body: JSONObject? = null, timeoutMs: Int = 20_000): Result =
         try {
-            val reply = Jarvis.call(
+            val reply = Iris.call(
                 path, method,
                 body = body?.toString()?.toByteArray(Charsets.UTF_8),
-                deviceKey = Jarvis.deviceKey(context),
+                deviceKey = Iris.deviceKey(context),
                 timeoutMs = timeoutMs,
             )
             val json = try { JSONObject(reply.body) } catch (_: JSONException) { null }

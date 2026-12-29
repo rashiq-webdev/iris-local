@@ -52,8 +52,8 @@ import com.jarvis.local.IrisHeader
 import com.jarvis.local.JCard
 import com.jarvis.local.PrimaryButton
 import com.jarvis.local.SecondaryButton
-import com.jarvis.local.Jarvis
-import com.jarvis.local.JarvisTheme
+import com.jarvis.local.Iris
+import com.jarvis.local.IrisTheme
 import com.jarvis.local.startPairedListener
 import com.jarvis.local.companion.CompanionRuntime
 import com.jarvis.local.companion.CompanionScheduler
@@ -85,7 +85,7 @@ class CompanionSetupActivity : ComponentActivity() {
             statusBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
         )
-        setContent { JarvisTheme { Screen() } }
+        setContent { IrisTheme { Screen() } }
     }
 
     override fun onResume() {
@@ -108,7 +108,7 @@ class CompanionSetupActivity : ComponentActivity() {
      * microphone foreground service, so Android needs the microphone permission first: ask for it, then start.
      */
     private fun startCompanionService() {
-        if (!Jarvis.hasAddress || Jarvis.deviceKey(this) == null) return
+        if (!Iris.hasAddress || Iris.deviceKey(this) == null) return
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) startPairedListener()
         else requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), MIC_REQUEST)
     }

@@ -1,4 +1,4 @@
-"""A fresh public install writes nothing outside Jarvis's own folder unasked: the shared copy for the other-account
+"""A fresh public install writes nothing outside Iris's own folder unasked: the shared copy for the other-account
 helper only where that helper is set up, and Codex's hook only when the user turns it on."""
 from unittest import mock
 

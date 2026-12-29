@@ -9,7 +9,7 @@ tab still ends with the API error and its prompt box is empty (nothing the user 
     rate limit (429)                          : after the reset time in the error ("reset after 27m5s"), else 5 min
     anything else (billing, auth, bad request) : never (a retry can't fix it)
 Loop guard (2026-11-27: on a day with a server error every few minutes, the old "3 per 30 minutes" cap gave up on
-sessions that were working fine between errors): Jarvis stops only when the last MAX_QUICK_FAILS retries in a row each
+sessions that were working fine between errors): Iris stops only when the last MAX_QUICK_FAILS retries in a row each
 failed again within QUICK_FAIL seconds (the retry isn't helping), and never sends more than HOURLY_CAP per session per
 hour. A turn that ends normally (Stop) clears the record.
 """

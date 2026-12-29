@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, JarvisClient } from "./api";
+import { ApiError, IrisClient } from "./api";
 import type { Status } from "./types";
 import Onboarding, { type Check } from "./views/Onboarding";
 import { parseProgress, runSetup, setupState, startServer, systemName, updateServer, type SetupState } from "./setup";
@@ -37,7 +37,7 @@ const LiveCall = lazy(() => import("./views/LiveCall"));
 export { LIVE_STEP_DONE, MODEL_STEP_DONE };
 
 export default function App() {
-  const client = useMemo(() => new JarvisClient(), []);
+  const client = useMemo(() => new IrisClient(), []);
   const [checks, setChecks] = useState<Check[]>([]);
   const [ready, setReady] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);

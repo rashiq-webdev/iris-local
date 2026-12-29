@@ -1,7 +1,7 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 import { BRAND } from "./branding";
 
-type Client = Pick<JarvisClient, "request">;
+type Client = Pick<IrisClient, "request">;
 
 export type Category = "abliterated" | "uncensored" | "community-finetune" | "reasoning" | "coding" | "multimodal";
 export type Level = "chat_only" | "read_only" | "tools" | "standard";

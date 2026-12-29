@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { PhoneAccessJob, RemoteAccess } from "../types";
 import { PairPanel, PhoneAccessPanel, PhoneAccessSetup } from "./Devices";
 import { BRAND } from "../branding";
@@ -11,7 +11,7 @@ vi.mock("../ui/ask", async (real) => ({ ...await real<object>(), confirmAsk: ask
 afterEach(cleanup);
 
 function renderPanel(access: RemoteAccess) {
-  const client = { remoteAccess: async () => access, phoneAccessSetup: async () => idle } as unknown as JarvisClient;
+  const client = { remoteAccess: async () => access, phoneAccessSetup: async () => idle } as unknown as IrisClient;
   render(<PhoneAccessPanel client={client} />);
 }
 
@@ -22,7 +22,7 @@ it("sets it up with one button: asks first, shows Tailscale's page, then hands o
   let job: PhoneAccessJob = idle;
   const change = vi.fn(async (stop: boolean) => job = stop ? idle : { ...idle, running: true, step: "sign_in", message: "Sign in on the page.", link });
   const ready = vi.fn();
-  const client = { phoneAccessSetup: async () => job, changePhoneAccessSetup: change } as unknown as JarvisClient;
+  const client = { phoneAccessSetup: async () => job, changePhoneAccessSetup: change } as unknown as IrisClient;
   ask.mockResolvedValueOnce(false).mockResolvedValue(true);
   render(<PhoneAccessSetup client={client} onReady={ready} every={5} />);
   const button = await screen.findByRole("button", { name: "Set up phone access" });
@@ -52,7 +52,7 @@ it("tells how to use a code that only carries the address, and warns when a new 
   const base = { ok: true, code: "123456", expires_in: 300, qr_svg: "", link: "" };
   const start = vi.fn().mockResolvedValueOnce({ ...base, qr_needs_code: true, reachable: true })
     .mockResolvedValueOnce({ ...base, qr_needs_code: false, reachable: false });
-  const client = { startPairing: start } as unknown as JarvisClient;
+  const client = { startPairing: start } as unknown as IrisClient;
   const first = render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
   fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
   expect(await screen.findByText(/It gives the app this PC's address/)).toBeTruthy();
@@ -66,7 +66,7 @@ it("tells how to use a code that only carries the address, and warns when a new 
 it("a code that needs the digits also shows the address to type and a code for a phone paired before", async () => {
   const started = { ok: true, code: "123456", expires_in: 300, qr_svg: "<svg/>", link: "", qr_needs_code: true, reachable: true,
     address: "https://my-pc.example.ts.net", again_qr_svg: "<svg/>" };
-  const client = { startPairing: async () => started } as unknown as JarvisClient;
+  const client = { startPairing: async () => started } as unknown as IrisClient;
   render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
   fireEvent.click(screen.getByRole("button", { name: /Pair a new device/ }));
   expect((await screen.findByLabelText("Address to type")).textContent).toBe("my-pc.example.ts.net");
@@ -74,7 +74,7 @@ it("a code that needs the digits also shows the address to type and a code for a
 });
 
 it("tells what a new phone needs before the 5-minute code is made", async () => {
-  const client = { remoteAccess: async () => ({ app_page: "https://openiris.in/download/#android", app_qr_svg: "<svg/>" }) } as unknown as JarvisClient;
+  const client = { remoteAccess: async () => ({ app_page: "https://openiris.in/download/#android", app_qr_svg: "<svg/>" }) } as unknown as IrisClient;
   render(<PairPanel client={client} count={0} onPaired={() => undefined} />);
   expect(await screen.findByAltText("QR code of the app's download page")).toBeTruthy();
   expect(screen.getByText(/Install Tailscale from the Play Store/)).toBeTruthy();
@@ -87,7 +87,7 @@ it("a login of another account and a failed check are not hidden behind the addr
   expect(screen.getByRole("button", { name: "Set up phone access" })).toBeTruthy();
   cleanup();
   const failed = { remoteAccess: async () => ready, phoneAccessSetup: async () => ({ ...idle, error: "It does not answer yet." }) };
-  render(<PhoneAccessPanel client={failed as unknown as JarvisClient} />);
+  render(<PhoneAccessPanel client={failed as unknown as IrisClient} />);
   expect((await screen.findByRole("alert")).textContent).toContain("does not answer yet");
   expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
   cleanup();
@@ -109,7 +109,7 @@ it("offers a button, not only a command, when anyone on the tailnet can still op
   const change = vi.fn(async () => ({ ...idle, running: true, message: "Letting your own devices reach it." }));
   const client = { remoteAccess: async () => ({ installed: true, running: true, certificates: true, serving: true,
     address: "https://my-pc.example.ts.net", open_to_tailnet: true, next: [command, "On the phone: install Tailscale."] }),
-    phoneAccessSetup: async () => idle, changePhoneAccessSetup: change } as unknown as JarvisClient;
+    phoneAccessSetup: async () => idle, changePhoneAccessSetup: change } as unknown as IrisClient;
   ask.mockResolvedValue(true);
   render(<PhoneAccessPanel client={client} />);
   expect((await screen.findByRole("alert")).textContent).toContain("anyone signed in to your Tailscale network");   // the warning stays
@@ -126,7 +126,7 @@ it("offers a button, not only a command, when anyone on the tailnet can still op
 it("in the two-step flow hides only the line about the phone, and never says Ready while something is left on this PC", async () => {
   const base = { installed: true, running: true, certificates: true, serving: true, address: "https://my-pc.example.ts.net" };
   const panel = (access: RemoteAccess) => render(<PhoneAccessPanel step="Step 1"
-    client={{ remoteAccess: async () => access, phoneAccessSetup: async () => idle } as unknown as JarvisClient} />);
+    client={{ remoteAccess: async () => access, phoneAccessSetup: async () => idle } as unknown as IrisClient} />);
   // an older server: no flag, so the command line must still be shown
   panel({ ...base, next: ["Let only your own login in: powershell ...", "On the phone: install Tailscale."] });
   expect(await screen.findByText(/Let only your own login in/)).toBeTruthy();
@@ -146,7 +146,7 @@ it("folds away only the login command: a missing certificate stays in view and i
   const client = { remoteAccess: async () => ({ installed: true, running: true, certificates: false, serving: true,
     address: "https://my-pc.example.ts.net", open_to_tailnet: true,
     next: ["Turn on HTTPS Certificates.", "Let only your own login in: powershell ...", "On the phone: install Tailscale."] }),
-    phoneAccessSetup: async () => idle } as unknown as JarvisClient;
+    phoneAccessSetup: async () => idle } as unknown as IrisClient;
   render(<PhoneAccessPanel step="Step 1" client={client} />);
   expect((await screen.findByText("Turn on HTTPS Certificates.")).closest("details")).toBeNull();
   expect(screen.getByText("Do it by hand instead").closest("details")!.textContent).toContain("Let only your own login in");

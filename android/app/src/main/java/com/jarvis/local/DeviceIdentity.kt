@@ -13,7 +13,7 @@ import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 
 /**
- * This phone's identity for Jarvis Connect (C2): an EC P-256 key pair made in the Android Keystore. The private key
+ * This phone's identity for Iris Connect (C2): an EC P-256 key pair made in the Android Keystore. The private key
  * never leaves the Keystore; the PC pins the public key at pairing. Requests on the home network are signed with it
  * (jarvis_core/connect_identity.py on the PC checks the same MESSAGE), so a copied device key alone isn't enough.
  */

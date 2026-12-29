@@ -7,7 +7,7 @@ import android.os.Bundle
 import android.widget.EditText
 import android.widget.Toast
 import com.jarvis.local.Branding
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import com.jarvis.local.LanClient
 import com.jarvis.local.LocalOnly
 import com.jarvis.local.PcClient
@@ -17,7 +17,7 @@ import java.security.SecureRandom
 import kotlin.concurrent.thread
 
 /**
- * "Ask Jarvis" in the share sheet. Explicit and user-initiated: the user picks what to do, sees where it will be
+ * "Ask Iris" in the share sheet. Explicit and user-initiated: the user picks what to do, sees where it will be
  * handled, and taps Send. Shared text is untrusted data (see [ShareRequestBuilder]); nothing in it is opened or run.
  * Images: only "Send file to PC" (the existing ShareActivity); no image analysis route exists, so none is offered.
  * Declared disabled in the manifest until the companion is turned on, and checks the gate again here.
@@ -28,7 +28,7 @@ class ShareAskActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         LanClient.load(this)
         if (!CompanionAccess.enabled(this)) {
             Toast.makeText(this, "${Branding.ASSISTANT} Companion is off. Turn it on in ${Branding.ASSISTANT}.", Toast.LENGTH_LONG).show()
@@ -76,7 +76,7 @@ class ShareAskActivity : Activity() {
 
     private fun confirm(action: ShareAction, shared: SharedContent, question: String) {
         val request = ShareRequestBuilder.build(action, shared, question, nonce()) ?: run { finish(); return }
-        val route = ShareRouting.first(Jarvis.deviceKey(this) != null)
+        val route = ShareRouting.first(Iris.deviceKey(this) != null)
         if (route != ShareRouting.Route.PC) {
             dialog = AlertDialog.Builder(this).setTitle(action.label).setMessage(ShareRouting.handlerLabel(route))
                 .setPositiveButton("OK") { _, _ -> finish() }.setOnCancelListener { finish() }.show(); return
@@ -92,7 +92,7 @@ class ShareAskActivity : Activity() {
     private fun sendToPc(action: ShareAction, request: String) {
         val progress = AlertDialog.Builder(this).setTitle("Asking your PC…").setCancelable(false).show()
         unreachable = false
-        val client = PcClient({ Jarvis.deviceKey(this) }, PcClient.Http { path, method, body, key, timeout ->
+        val client = PcClient({ Iris.deviceKey(this) }, PcClient.Http { path, method, body, key, timeout ->
             try { PcClient.Http.DEFAULT.call(path, method, body, key, timeout) }
             catch (error: Exception) { unreachable = true; throw error }
         })

@@ -1,4 +1,4 @@
-"""The task engine (Jarvis 2.0 Phase 4: jarvis_core/tasks.py). Each test uses a fresh database in a temp folder."""
+"""The task engine (Iris 2.0 Phase 4: jarvis_core/tasks.py). Each test uses a fresh database in a temp folder."""
 from pathlib import Path
 import sys
 import tempfile
@@ -158,7 +158,7 @@ class EngineTests(unittest.TestCase):
         with self.assertRaises(SystemExit):
             self.engine._run(self.engine._claim())
         self.assertEqual(tasks.get(task_id)["state"], "running")  # the dead process left it running
-        # A new Jarvis starts after the lease ran out: the task is queued again and carries on.
+        # A new Iris starts after the lease ran out: the task is queued again and carries on.
         tasks._write(lambda c: c.execute("UPDATE tasks SET lease_until = ? WHERE id = ?", (time.time() - 1, task_id)))
         self.assertEqual(self.engine.recover(), 1)
         self.assertEqual(tasks.get(task_id)["state"], "queued")

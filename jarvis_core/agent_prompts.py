@@ -2,9 +2,9 @@
 
 When Claude asks a multiple-choice question (AskUserQuestion), claude_code_hook.py records it (mode "screen") and the
 terminal shows its own dialog straight away. The phone shows the same questions and options; the user's picks come
-here, and Jarvis enters them in that session's tab in the Claude app: the option numbers, the next question, then
+here, and Iris enters them in that session's tab in the Claude app: the option numbers, the next question, then
 "Submit answers". Every key is bound to what is on screen: before each key the dialog, the question and the options
-are read back and checked, and after it the expected change must be seen, otherwise Jarvis stops and says why.
+are read back and checked, and after it the expected change must be seen, otherwise Iris stops and says why.
 Never Esc, never a blind Enter.
 
 Dialog layout (captured 2026-11-26, tests/fixtures/claude_question_screens.json):
@@ -23,9 +23,15 @@ import re
 import time
 from .branding import ASSISTANT_NAME
 
-FOOTER = "Enter to select"
+# The dialog's last line: "Enter to select · Tab/Arrow keys to navigate · Esc to cancel"; since Claude Code 2.1.358
+# "↑/↓ to navigate · enter to select · esc to cancel", or "… space to toggle …" where several can be ticked (2026-12-29).
+FOOTER = re.compile(r"to navigate.*(?:enter to select|space to toggle)|enter to select.*to navigate", re.I)
+RULE = "────"
+CONFIRM = re.compile(r"enter to confirm", re.I)     # one tick-several question: the cursor stands on its "Submit"
+ON_SUBMIT = re.compile(r"^\s*❯\s+Submit\s*$")
+STILL_OPEN = re.compile(r"esc to cancel", re.I)     # ends every dialog, known or not
 OPTION = re.compile(r"^\s*(❯)?\s*(\d+)\.\s+(?:\[(.)\]\s+)?(.+?)\s*$")
-OWN_ANSWER = ("type something", "type something.")
+OWN_ANSWER = ("type something", "type something.", "type something else")
 NOT_ANSWERS = ("chat about this",)
 STEP_WAIT = 0.25
 SETTLE_TRIES = 12  # re-reads (x STEP_WAIT) for the screen to show a key's effect
@@ -43,7 +49,7 @@ def _norm(text):
 
 @dataclass
 class Screen:
-    kind: str = "none"           # "question", "review" or "none" (no dialog)
+    kind: str = "none"           # "question", "review", "confirm" (on "Submit"), "unknown" (some dialog) or "none"
     text: str = ""               # the dialog's words, normalized (question text may wrap over lines)
     options: dict = field(default_factory=dict)   # label (normalized) -> number
     ticked: set = field(default_factory=set)      # labels ticked (multi-select)
@@ -51,6 +57,7 @@ class Screen:
     own_number: int = 0          # "Type something"
     review: dict = field(default_factory=dict)    # question (normalized) -> answer text (review screen)
     submit_number: int = 0
+    blocks: dict = field(default_factory=dict)    # number -> the option's words with the lines under it (normalized)
 
 
 def parse(lines):
@@ -74,29 +81,40 @@ def parse(lines):
             if found and _norm(found.group(4)) == "submit answers":
                 screen.submit_number = int(found.group(2))
         return screen
-    if FOOTER not in joined:
-        return Screen()
-    footer = max(index for index, line in enumerate(lines) if FOOTER in line)
-    # The dialog starts at its question tabs ("← ☐ Test ☐ Test 2 ✔ Submit →"), or (one question, no tabs) at the
-    # rule above its first option.
+    footers = [index for index, line in enumerate(lines) if FOOTER.search(line)]
+    end = [line for line in lines if line.strip()][-8:]
+    if any(CONFIRM.search(line) for line in end) and any(ON_SUBMIT.match(line) for line in end):
+        return Screen(kind="confirm", text=_norm(" ".join(lines)))
+    if not footers or not any(FOOTER.search(line) for line in end):
+        # Not a question; but never "nothing is waiting" while some dialog is open (its answer would count as sent).
+        return Screen(kind="unknown" if any(STILL_OPEN.search(line) for line in end) else "none")
+    footer = footers[-1]
+    # The dialog starts at its question tabs ("← ☐ Test ☐ Test 2 ✔ Submit →", until 2.1.357) or, without them, at the
+    # last rule that has option 1 below it. Never at an older rule: a numbered list in Claude's text above isn't an option.
     tabs = [index for index in range(footer) if lines[index].lstrip().startswith("←")]
     if tabs:
         top = tabs[-1]
     else:
-        first = next((index for index in range(footer) if OPTION.match(lines[index])
-                      and not lines[index].lstrip().startswith(("⎿",))), footer)
-        rules = [index for index in range(first) if lines[index].startswith("────")]
+        ones = [index for index in range(footer) if (found := OPTION.match(lines[index])) and found.group(2) == "1"]
+        rules = [index for index in range(ones[-1] if ones else footer) if lines[index].lstrip().startswith(RULE)]
         top = rules[-1] if rules else 0
     body = lines[top:footer]
     first_option = next((index for index, line in enumerate(body) if OPTION.match(line)), len(body))
     # The question's own words only: between the tabs line and the first option (it may wrap over lines).
-    words = [line for line in body[1 if tabs else 0:first_option] if not line.startswith("────")]
+    words = [line for line in body[1 if tabs else 0:first_option] if not line.lstrip().startswith(RULE)]
+    offered = [_norm(found.group(4)) for line in body if (found := OPTION.match(line))]
+    if offered == ["submit answers", "cancel"]:
+        return _review(body, first_option)
     screen = Screen(kind="question", text=_norm(" ".join(words)))
+    number = 0
     for line in body:
         found = OPTION.match(line)
         if not found:
+            if number and line.strip():
+                screen.blocks[number] += " " + _norm(line)
             continue
         number, box, label = int(found.group(2)), found.group(3), _norm(found.group(4))
+        screen.blocks[number] = label
         if label in OWN_ANSWER:
             screen.own_number = number
             screen.multi = screen.multi or box is not None
@@ -111,15 +129,54 @@ def parse(lines):
     return screen
 
 
+REVIEW_ROW = re.compile(r"^\s{0,4}(\S.*?):\s{2,}(\S.*)$")
+
+
+def _review(body, first_option):
+    """The check-your-answers page since Claude Code 2.1.358: "  Fruits:  Apple, Plum", by each question's short name."""
+    screen, name = Screen(kind="review", text=_norm(" ".join(body))), None
+    for line in body[1:first_option]:
+        found = REVIEW_ROW.match(line)
+        if found:
+            name = _norm(found.group(1))
+            # two questions with the same short name can't be told apart: neither counts as shown
+            screen.review[name] = None if name in screen.review else found.group(2).strip()
+        elif name and screen.review[name] and line.strip():
+            screen.review[name] += " " + line.strip()      # a long answer goes on in the next line
+    for line in body[first_option:]:
+        found = OPTION.match(line)
+        if found and _norm(found.group(4)) == "submit answers":
+            screen.submit_number = int(found.group(2))
+    return screen
+
+
+def fit(screen, labels):
+    """Name the options by the recorded labels when a long one wrapped over lines (its description follows it there). Every
+    label must belong to exactly one option, else the screen is left as it is and won't match."""
+    if screen.kind != "question" or set(screen.options) == labels or len(screen.options) != len(labels):
+        return screen
+    named = {}
+    for shown, number in screen.options.items():
+        longest = max((label for label in labels if screen.blocks[number].startswith(label)), key=len, default="")
+        if not longest or longest in named or not longest.startswith(shown):
+            return screen
+        named[longest] = (number, shown in screen.ticked)
+    screen.options = {label: number for label, (number, _) in named.items()}
+    screen.ticked = {label for label, (_, ticked) in named.items() if ticked}
+    return screen
+
+
 def answer_questions(questions, picks, read, press, type_text):
     """Enter the user's picks in the dialog. questions: the recorded questions (question, options, multiSelect);
     picks: {question: [labels] or [own words]}. read() -> current lines; press(key) sends one key ("1", "{RIGHT}",
     "{ENTER}"); type_text(text) types words. Raises StopAnswering with a reason when the screen isn't as expected."""
 
+    labels = set()
+
     def settle(check, what):
         for _ in range(SETTLE_TRIES):
             time.sleep(STEP_WAIT)
-            screen = parse(read())
+            screen = fit(parse(read()), labels)
             if check(screen):
                 return screen
         raise StopAnswering(f"Stopped: {what} didn't happen on the PC screen")
@@ -128,10 +185,12 @@ def answer_questions(questions, picks, read, press, type_text):
         question = _norm(item.get("question", ""))
         labels = {_norm(option.get("label", "")) for option in item.get("options") or []}
         wanted = [str(pick) for pick in picks.get(item.get("question", ""), [])]
-        screen = parse(read())
+        screen = fit(parse(read()), labels)
         if screen.kind != "question" or question not in screen.text:
             raise StopAnswering("Stopped: Claude's question isn't showing in that session any more"
-                                if screen.kind == "none" else "Stopped: a different question is showing on the PC")
+                                if screen.kind == "none" else "Stopped: a different question is showing on the PC"
+                                if screen.kind != "unknown" else
+                                f"Stopped: {ASSISTANT_NAME} doesn't recognise what Claude shows on the PC; answer it there")
         if set(screen.options) != labels:
             raise StopAnswering("Stopped: the options on the PC don't match the ones on your phone")
         last = index == len(questions) - 1
@@ -165,12 +224,15 @@ def answer_questions(questions, picks, read, press, type_text):
             following = _norm(questions[index + 1].get("question", ""))
             settle(lambda s: s.kind == "question" and following in s.text, "moving to the next question")
     # One question can be sent straight away; several end on "Review your answers".
-    screen = settle(lambda s: s.kind in ("review", "none") or (s.kind == "question" and len(questions) == 1
+    screen = settle(lambda s: s.kind in ("review", "confirm", "none") or (s.kind == "question" and len(questions) == 1
                                                                 and _norm(questions[0]["question"]) not in s.text),
                     "the review of your answers")
+    if screen.kind == "confirm":
+        press("{ENTER}")
+        settle(lambda s: s.kind == "none", "sending the answer")
     if screen.kind == "review":
         for item in questions:
-            shown = screen.review.get(_norm(item.get("question", "")))
+            shown = screen.review.get(_norm(item.get("question", ""))) or screen.review.get(_norm(item.get("header", "")))
             wanted = {_norm(pick) for pick in picks.get(item.get("question", ""), [])}
             if shown is None or {_norm(part) for part in shown.split(",")} != wanted and _norm(shown) not in wanted:
                 raise StopAnswering("Stopped before sending: the PC shows different answers than you picked")
@@ -242,7 +304,10 @@ def check_exact_action(record, lines, dialog_text):
     action = str(record.get("action", ""))
     detail = str(record.get("exact") or (action.split(":", 1)[1] if ":" in action else action)).strip()
     shown = dialog_command(lines)
-    if shown is not None:
+    ask = next((line for line in reversed(lines[-60:]) if any(word in _norm(line) for word in PROCEED)), "")
+    # "Do you want to create hello.txt?" has the file's new text between the dashed rules (2.1.358), not a command.
+    about_file = record.get("tool") in FILE_TOOLS and _norm(PureWindowsPath(detail).name) in _norm(ask)
+    if shown is not None and not about_file:
         if not detail or _squash(shown) != _squash(detail):
             raise StopAnswering("Stopped: the PC is asking about a different command than your phone showed")
         return
@@ -270,7 +335,8 @@ def check_plan_unchanged(record, lines):
 # Which on-screen option each phone choice means (matched by its words, never by position).
 CHOICE_WORDS = {
     "allow": lambda label: label == "yes",
-    "always": lambda label: label.startswith("yes, and") and "manually" not in label,
+    # Never "Yes, and switch to auto mode …" (2.1.358): that allows far more than the rule the phone showed.
+    "always": lambda label: label.startswith(("yes, and", "yes, allow")) and "manually" not in label and "auto mode" not in label,
     "deny": lambda label: label == "no" or label.startswith("no,") or label.startswith("no "),
     "yes_auto": lambda label: label.startswith("yes") and "manually" not in label and "clear context" not in label,
     "yes_manual": lambda label: "manually approve" in label,
@@ -410,7 +476,7 @@ def _terminal_lines(hwnd):
 def answer_on_screen(record, decision):
     """Enter the phone's answer (a question's picks, or a permission / plan choice) in its session's tab, then return
     to the tab that was showing.
-    Refuses (StopAnswering) when Jarvis is paused, the PC is locked, or another Windows account is on screen."""
+    Refuses (StopAnswering) when Iris is paused, the PC is locked, or another Windows account is on screen."""
     from . import sessions, state
     from . import tools_misc
     from .tools_system import is_locked

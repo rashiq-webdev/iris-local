@@ -1,6 +1,6 @@
 """The PC's screen on the phone: snapshots, the live view and remote control
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """
@@ -21,7 +21,7 @@ from jarvis_core.branding import ASSISTANT_NAME
 def secure_view_ok(connection):
     """May this connection be shown the lock screen or a Windows permission prompt (UAC) in place of the normal screen?
     The same gates as GET /api/v1/screen/secure: the owner's setting and the installed SYSTEM helper, a paired device with
-    BOTH its screen.view and screen.secure grants (or Jarvis on this PC), and Jarvis not paused. View only. Windows draws
+    BOTH its screen.view and screen.secure grants (or Iris on this PC), and Iris not paused. View only. Windows draws
     these on a protected desktop that normal capture cannot see: without this the live view just went blank (2026-12-18)."""
     if state.paused():
         return False
@@ -63,7 +63,7 @@ _SECURE_PAUSE = 0.8  # the helper answers about one picture a second (secure_scr
 async def screen(request):
     if not web.authorized(request):
         return web.denied()
-    refused = web.capability_refused(request, "screen.view")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "screen.view")  # Iris Connect C1: device grants
     if refused:
         return refused
     if state.paused():
@@ -95,7 +95,7 @@ async def screen_stream(request):
     pointer drawn in; frames are only sent when the screen changed. Ends after 15 minutes, on pause or lock."""
     if not web.authorized(request):
         return web.denied()
-    refused = web.capability_refused(request, "screen.view")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "screen.view")  # Iris Connect C1: device grants
     if refused:
         return refused
     if state.paused():
@@ -170,7 +170,7 @@ async def screen_ws(websocket):
             "login_header": bool(websocket.headers.get("tailscale-user-login"))})
         await websocket.close(code=4401)
         return
-    if web.capability_refused(websocket, "screen.view") is not None:  # Jarvis Connect C1: device grants
+    if web.capability_refused(websocket, "screen.view") is not None:  # Iris Connect C1: device grants
         # Accept first, then close with the code: refused before accepting, the browser only sees a network error
         # and can't tell the person why (found on the phone, 2026-11-28).
         await websocket.accept()
@@ -348,7 +348,7 @@ def _backend(session):
 
 
 async def screen_video(websocket):
-    """Remote desktop v2 (Jarvis Connect C3): the screen as H.264 video, decoded by the viewer with WebCodecs.
+    """Remote desktop v2 (Iris Connect C3): the screen as H.264 video, decoded by the viewer with WebCodecs.
 
     Same rules as the tile stream (screen_ws): sign-in, the device's screen.view grant (checked again every two
     seconds: removing a device or its grant ends the stream at once), pause and lock end it, 15 minutes at most.
@@ -713,7 +713,7 @@ async def _screen_input_inner(request):
         result = await anyio.to_thread.run_sync(play)
     except ValueError as error:
         return refused(400, str(error))
-    except ScreenBusy as error:  # Jarvis is typing an answer or a retry right now: try again in a moment
+    except ScreenBusy as error:  # Iris is typing an answer or a retry right now: try again in a moment
         return refused(409, str(error))
     except Exception as error:  # noqa: BLE001 - show the reason on the phone
         return refused(500, f"Control failed: {error}")

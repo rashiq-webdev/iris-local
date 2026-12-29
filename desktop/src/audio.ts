@@ -1,4 +1,4 @@
-// Microphone capture for talking to Jarvis (Jarvis 2.0 milestone 6.2): 16 kHz, 16-bit mono PCM, the format the
+// Microphone capture for talking to Iris (Iris 2.0 milestone 6.2): 16 kHz, 16-bit mono PCM, the format the
 // server's voice endpoint expects (the same voice lock and noise gate as the phone run on the server).
 
 import { Utterances } from "./utterances";
@@ -115,7 +115,7 @@ export class Recorder {
   }
 }
 
-/** Play base64 WAV audio from Jarvis; resolves when it ends. */
+/** Play base64 WAV audio from Iris; resolves when it ends. */
 export function playWav(base64: string, meter = false): {
   done: Promise<void>;
   stop: () => void;
@@ -163,7 +163,7 @@ export function playWav(base64: string, meter = false): {
 
 /**
  * Live call mode: the microphone stays open and every finished sentence (see Utterances) goes to `onSentence`.
- * While paused (Jarvis is thinking or speaking) everything heard is dropped, so Jarvis never hears itself.
+ * While paused (Iris is thinking or speaking) everything heard is dropped, so Iris never hears itself.
  */
 export class LiveListener {
   private stream: MediaStream | null = null;

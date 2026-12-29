@@ -22,7 +22,6 @@ import android.os.HandlerThread
 import android.os.IBinder
 import androidx.core.app.ServiceCompat
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -32,13 +31,13 @@ import java.io.File
 import java.util.concurrent.TimeUnit
 
 /**
- * Mirrors this phone's screen to Jarvis Desktop (Jarvis Connect C8), in the listener process (with the phone-control
+ * Mirrors this phone's screen to Iris Desktop (Iris Connect C8), in the listener process (with the phone-control
  * accessibility service). Started by the app's window after Android's screen-capture consent, which is asked for
  * every session and passed here in the start intent; the projection is created only after this service is in the
  * foreground. Android stops it when the screen locks or from the status-bar chip (onStop).
  *
  * Hardware H.264 (MediaCodec) at most LONGEST pixels on the long side; frames go over a WebSocket to the PC, which
- * only relays them to Jarvis Desktop. When the link can't keep up (OkHttp's queue grows), frames are dropped until
+ * only relays them to Iris Desktop. When the link can't keep up (OkHttp's queue grows), frames are dropped until
  * a keyframe and the bitrate is lowered. The PC can tap, swipe and press Back/Home/Recents only when the owner's
  * control switch on this phone is on (default off), the PC grant allows it, the phone isn't locked and the whole
  * screen is shared (not a single app).
@@ -94,7 +93,7 @@ class MirrorService : Service() {
         ServiceCompat.startForeground(this, NOTIFICATION_ID, notification(),
             if (Build.VERSION.SDK_INT >= 29) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION else 0)
         running = true
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         try {
             begin(result, data)
         } catch (error: Exception) {
@@ -119,7 +118,7 @@ class MirrorService : Service() {
         val metrics = resources.displayMetrics
         screen = metrics.widthPixels to metrics.heightPixels
         size = MirrorCodec.scaledSize(screen.first, screen.second, LONGEST)
-        val handlerThread = HandlerThread("jarvis-mirror").apply { start() }
+        val handlerThread = HandlerThread("iris-mirror").apply { start() }
         thread = handlerThread
         val handler = Handler(handlerThread.looper)
         val manager = getSystemService(MediaProjectionManager::class.java)
@@ -146,18 +145,14 @@ class MirrorService : Service() {
         codec = encoder
         display = mp.createVirtualDisplay("${Branding.ASSISTANT} mirror", size.first, size.second, metrics.densityDpi,
             DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, surface, null, handler)
-        Thread({ drain(encoder) }, "jarvis-mirror-encoder").start()
-        Thread({ watchSwitch() }, "jarvis-mirror-switch").apply { isDaemon = true; start() }
+        Thread({ drain(encoder) }, "iris-mirror-encoder").start()
+        Thread({ watchSwitch() }, "iris-mirror-switch").apply { isDaemon = true; start() }
     }
 
     private fun openSocket() {
-        val key = Jarvis.deviceKey(this) ?: throw IllegalStateException("not paired")
-        val url = Jarvis.base.replaceFirst("https://", "wss://") + "/app/mirror"
-        Jarvis.requireSystemTrust(Jarvis.base)
         val client = OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).build()
-        val request = Request.Builder().url(url).header("X-Jarvis-Device", key)
-        Jarvis.vpnSignature(url, "GET", "/app/mirror").forEach { (name, value) -> request.header(name, value) }  // VPN only
-        val ws = client.newWebSocket(request.build(),
+        // The address that last worked, once: the encoder's frames are already queued on this socket, so it is not moved to another.
+        val ws = SocketRoutes(this, "phone screen to the PC", client, useHome = false).open("/app/mirror",
             object : WebSocketListener() {
 
                 override fun onMessage(webSocket: WebSocket, text: String) = command(JSONObject(text))

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ApiError, JarvisClient } from "./api";
+import { ApiError, IrisClient } from "./api";
 import type { ChatStreamEvent } from "./types";
 
 function session(id = "session") {
@@ -35,7 +35,7 @@ describe("chatStream", () => {
         'amble"}\n{"type":"reset"}\n{"type":"text","text":"New draft"}\n',
         `${JSON.stringify(done)}\n`,
       ));
-    const client = new JarvisClient("http://test", async () => "token", fetcher);
+    const client = new IrisClient("http://test", async () => "token", fetcher);
     const events: ChatStreamEvent[] = [];
     const drafts: string[] = [];
     let draft = "";
@@ -62,7 +62,7 @@ describe("chatStream", () => {
     const event = { type: "error", error: "The brain is offline." };
     const fetcher = vi.fn().mockResolvedValueOnce(session())
       .mockResolvedValueOnce(stream(`${JSON.stringify(event)}\n`));
-    const client = new JarvisClient("http://test", async () => "token", fetcher);
+    const client = new IrisClient("http://test", async () => "token", fetcher);
     const onEvent = vi.fn();
     const turn = client.chatStream("Hello", {}, onEvent);
 
@@ -79,7 +79,7 @@ describe("chatStream", () => {
       .mockResolvedValueOnce(unauthorized())
       .mockResolvedValueOnce(session("new"))
       .mockResolvedValueOnce(unauthorizedAgain ? unauthorized() : stream('{"type":"done","reply":"Ready."}\n'));
-    const client = new JarvisClient("http://test", token, fetcher);
+    const client = new IrisClient("http://test", token, fetcher);
     const onEvent = vi.fn();
     const turn = client.chatStream("Hello", {}, onEvent);
 
@@ -100,7 +100,7 @@ describe("chatStream", () => {
     const response = new Response();
     vi.spyOn(response, "text").mockResolvedValue('{"type":"done","reply":"Ready."}\n');
     const fetcher = vi.fn().mockResolvedValueOnce(session()).mockResolvedValueOnce(response);
-    const client = new JarvisClient("http://test", async () => "token", fetcher);
+    const client = new IrisClient("http://test", async () => "token", fetcher);
 
     await expect(client.chatStream("Hello", {}, vi.fn())).resolves.toEqual({ reply: "Ready." });
   });

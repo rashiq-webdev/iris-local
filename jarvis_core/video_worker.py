@@ -1,4 +1,4 @@
-"""The remote-desktop video worker (Jarvis Connect C3): a child process per viewer that owns screen capture and the
+"""The remote-desktop video worker (Iris Connect C3): a child process per viewer that owns screen capture and the
 H.264 encoder on one thread. A native crash or hang here can't take the voice server down; the server just ends
 that viewer's stream.
 

@@ -1,7 +1,7 @@
 import "./AiHub.css";
 import "./ModelStep.css";
 import { useEffect, useId, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { changeDownload, getDownloads, getHub } from "../aiHub";
 import type { Download, HubModel, HubView, Purpose } from "../aiHub";
 import { selectModel } from "../modelApi";
@@ -118,7 +118,7 @@ function Progress({ d, view }: { d: Download; view: HubView | null }) {
 /** First-run step: choose a local AI model. Never downloads without the user's click and confirmation, and Skip
  *  is always available. */
 export default function ModelStep({ client, onDone, wizard }: {
-  client: JarvisClient;
+  client: IrisClient;
   onDone: (next?: "ai-hub") => void;
   /** The setup wizard (Iris Setup): plain labels, the level's amount of detail, and a hand-over to the "prepare" step
    *  once a download has started (progress, Stop, Resume and error recovery live there). */

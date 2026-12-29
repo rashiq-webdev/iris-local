@@ -1,7 +1,7 @@
-# Jarvis for Windows and Android: product requirements (public launch)
+# Iris for Windows and Android: product requirements (public launch)
 
 Source: the owner's brief "Jarvis — Windows & Android open-source product launch" (2026-11-28). It extends, and does not
-replace, the Jarvis 2.0 brief (docs/v2) and the Jarvis Connect requirements (docs/connect/PRODUCT_REQUIREMENTS.md, R1–R11),
+replace, the Iris 2.0 brief (docs/v2) and the Iris Connect requirements (docs/connect/PRODUCT_REQUIREMENTS.md, R1–R11),
 which stay in force unless this document overrides them.
 
 ## Goal
@@ -59,4 +59,4 @@ A Stabilisation → B Intelligence → C UI/UX → D Distribution → E Website 
 ## Needs the owner's approval
 
 Public repository or release, a domain or paid service, privileged driver installation, the final licence, the public
-product name (Jarvis is a working name until naming and trademark checks).
+product name (Iris is a working name until naming and trademark checks).

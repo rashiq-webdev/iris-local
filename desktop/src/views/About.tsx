@@ -1,6 +1,6 @@
 import IrisMark from "../ui/IrisMark";
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { UpdateCheck } from "../types";
 import { changeSetup, getSetupStatus, requestSetup, STEP_IDS, type SetupStatus } from "../onboardingApi";
 import { BRAND } from "../branding";
@@ -10,7 +10,7 @@ import { PartsButtons } from "./SetupPanel";
 /** Where every version is published. */
 const RELEASES = "https://github.com/rashiq-webdev/iris-local/releases";
 
-export default function About({ client }: { client: JarvisClient }) {
+export default function About({ client }: { client: IrisClient }) {
   const [build, setBuild] = useState("unknown");
   const [checking, setChecking] = useState(false);
   const [update, setUpdate] = useState<UpdateCheck | null>(null);

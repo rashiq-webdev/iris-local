@@ -13,18 +13,18 @@ import kotlin.concurrent.thread
  */
 object AddressChange {
     const val DROP_MESSAGE =
-        "This address isn't one your PC has told this phone about, so it is treated as another PC: switching removes this " +
-            "phone's pairing and you will pair again. If it is the same PC (its Tailscale, home Wi-Fi or tunnel name), cancel, " +
+        "This address isn't one your PC has told this phone about, so it is treated as another PC, which you pair next. Your " +
+            "current PC stays saved: switch back in Devices > Your PCs. If it is the same PC (its Tailscale, home Wi-Fi or tunnel name), cancel, " +
             "make sure the PC is reachable now, and try again: the phone learns the PC's addresses right after pairing and " +
             "each time it connects."
 
     /** [done] runs on the main thread: true when saving this address would still drop the pairing after the sync. */
     fun check(context: Context, address: String, done: (Boolean) -> Unit) {
         val app = context.applicationContext
-        if (!Jarvis.wouldDropPairing(app, address)) { done(false); return }
+        if (!Iris.wouldDropPairing(app, address)) { done(false); return }
         thread(name = "address-change-sync") {
             try { ConnectSync.refresh(app) } catch (_: Exception) { }
-            val drops = Jarvis.wouldDropPairing(app, address)
+            val drops = Iris.wouldDropPairing(app, address)
             Handler(Looper.getMainLooper()).post { done(drops) }
         }
     }

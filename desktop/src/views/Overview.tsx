@@ -1,7 +1,7 @@
 import "./Overview.css";
 import Loading from "../ui/Loading";
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { Icon, openSearch, type Section } from "../nav";
 import type { ConnectDevice, Status, Step } from "../types";
 import { confirmAsk } from "../ui/ask";
@@ -69,7 +69,7 @@ function DeviceChip({ device, onOpen }: { device: ConnectDevice; onOpen: () => v
 }
 
 export default function Overview({ client, status, onOpen }: {
-  client: JarvisClient; status: Status | null; onOpen?: (section: Section) => void;
+  client: IrisClient; status: Status | null; onOpen?: (section: Section) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

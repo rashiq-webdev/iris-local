@@ -1,4 +1,4 @@
-"""Jarvis Connect C4: Privacy Mode, with a fake display layer (the real one was checked on the PC with the owner
+"""Iris Connect C4: Privacy Mode, with a fake display layer (the real one was checked on the PC with the owner
 watching: scripts/privacy_hardware_test.py)."""
 import sys as _sys
 import unittest as _unittest
@@ -161,7 +161,7 @@ class RouteTests(Fake):
             self.addCleanup(patch.stop)
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
 
     def test_a_device_needs_the_privacy_grant(self):
@@ -187,7 +187,7 @@ class RouteTests(Fake):
         self.assertEqual(off.status_code, 200)                                      # but always off
         self.assertEqual(self.calls[-2:], ["lock", "restore"])
 
-    def test_jarvis_desktop_on_this_pc_has_the_same_switch(self):
+    def test_iris_desktop_on_this_pc_has_the_same_switch(self):
         from tests.web_client import TestClient
 
         import voice_call_server as server

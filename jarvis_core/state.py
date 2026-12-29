@@ -1,4 +1,4 @@
-"""Runtime state shared by every Jarvis entry point.
+"""Runtime state shared by every Iris entry point.
 
 Everything lives under %LOCALAPPDATA%/OpenJarvisLocal, outside the source tree.
 Only trusted user interfaces (dashboard, terminal, settings CLI) write the
@@ -97,7 +97,7 @@ DEFAULTS = {
     "local_only_mode": False,
     # Keep every chat exchange on this PC so it can be read and continued later (jarvis_core/chat_sessions.py).
     "chat_history": True,
-    # The optional Jarvis Companion (floating assistant on the phone; docs/companion/EVENT_SYSTEM.md). Off: nothing is
+    # The optional Iris Companion (floating assistant on the phone; docs/companion/EVENT_SYSTEM.md). Off: nothing is
     # recorded and the event routes answer enabled:false. Private events (reminder text) keep their text off the feed
     # unless the owner turns companion_private_bodies on.
     "companion_enabled": False,
@@ -117,7 +117,7 @@ DEFAULTS = {
     # large Mixture-of-Experts models). Off until benchmarked on the PC; never a fallback for anything.
     "deep_brain": "off",
     "colibri_url": "http://127.0.0.1:11437",
-    # Jarvis Live (self-hosted LiveKit voice calls, proof of concept): off until the owner turns it on.
+    # Iris Live (self-hosted LiveKit voice calls, proof of concept): off until the owner turns it on.
     "jarvis_live": False,
     "colibri_model": "",
     "colibri_dir": "",
@@ -132,8 +132,8 @@ DEFAULTS = {
     # The user's consent to "all" (v2 2.11): {"scope", "provider", "since"}; only conversation from "since" goes to the
     # cloud. Empty = no consent recorded.
     "cloud_consent": {},
-    # Add Jarvis's phone-approval hook to Codex's own settings (~/.codex/hooks.json): only when the user turns it on
-    # (public launch: Jarvis writes nothing outside its own folder unasked). An already added hook keeps working.
+    # Add Iris's phone-approval hook to Codex's own settings (~/.codex/hooks.json): only when the user turns it on
+    # (public launch: Iris writes nothing outside its own folder unasked). An already added hook keeps working.
     "codex_approval_hook": False,
     "wake_word": False,  # call page: answer only sentences that start with "Hey Iris" (the Android app always does)
     "voice_claude_model": "",
@@ -157,7 +157,7 @@ DEFAULTS = {
     # PC always use the Python workers.
     "audio_engine": "python",
     "audio_engine_native_accepted": False,
-    # Jarvis Companion (the optional floating assistant on a paired phone): off until the owner turns it on at this PC.
+    # Iris Companion (the optional floating assistant on a paired phone): off until the owner turns it on at this PC.
     "companion_enabled": False,
     # Experimental Linux desktop backends (jarvis_core/desktop_platform/, docs/linux/PLATFORM_LAYER.md). Off: they refuse with a clear
     # message. On: still refuse until a real X11/Wayland backend exists.
@@ -193,7 +193,7 @@ def resume():
     (ROOT / "paused").unlink(missing_ok=True)
 
 
-# Stopping one request (the phone card's Stop / ✕): unlike pause, Jarvis keeps listening after it. Each request has
+# Stopping one request (the phone card's Stop / ✕): unlike pause, Iris keeps listening after it. Each request has
 # its own CancelToken (v2 2.9; before, one process-wide flag stopped whatever ran and was cleared by the next turn).
 # The token travels explicitly (assistant.run_request -> Broker), and each thread that works for a request marks
 # itself with it (bind_request), so tools on worker threads can check their own request.

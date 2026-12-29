@@ -1,4 +1,4 @@
-"""LiveKit's children live in a kill-on-close job, so they can't outlive Jarvis (2026-11-30 orphan bug)."""
+"""LiveKit's children live in a kill-on-close job, so they can't outlive Iris (2026-11-30 orphan bug)."""
 import io
 import subprocess
 import sys

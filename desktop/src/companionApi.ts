@@ -1,4 +1,4 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 
 /** The Companion's per-device personalization (docs/companion/PERSONALIZATION.md). Everything is stored on this PC. */
 export interface BriefingConfig { enabled: boolean; time: string; sections: string[]; name?: string }
@@ -60,7 +60,7 @@ export interface CompanionEvent {
   private?: boolean;
 }
 
-type Api = Pick<JarvisClient, "request">;
+type Api = Pick<IrisClient, "request">;
 const post = (client: Api, path: string, body: Record<string, unknown>) =>
   client.request<Record<string, unknown>>(path, { method: "POST", body: JSON.stringify(body) });
 

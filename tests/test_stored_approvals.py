@@ -1,6 +1,6 @@
 """Stored broker approvals (the beta release note's deferred review finding, closed in phase 6).
 
-What "stored approval" means in Jarvis, and the properties checked here:
+What "stored approval" means in Iris, and the properties checked here:
 
 * A broker approval (Broker._approved) lives in memory for one request: it is not written anywhere, it answers one call with
   exactly those arguments once, and a later request or another broker never sees it.

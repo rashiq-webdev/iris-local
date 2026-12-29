@@ -54,7 +54,7 @@ class SendFileTests(FilesBase):
         self.assertIn("not received yet", result["note"])
         self.assertNotIn("outbox", repr(result))  # the address is a permission: the model never sees it
         with mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")):  # noqa: SLF001
-            phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+            phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
             command, = phone.get("/app/events?since=0", headers={"X-Jarvis-Device": self.key}).json()["commands"]
             self.assertEqual((command["type"], command["name"], command["size"]), ("file", "report.pdf", 13))
             self.assertEqual(phone.get(command["url"]).content, b"%PDF-1.4 test")

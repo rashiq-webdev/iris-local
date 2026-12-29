@@ -28,7 +28,7 @@ def trust_file():
 
 
 def write_legacy(grants=None, evidence=None):
-    """What an older Jarvis wrote: the records with no protection."""
+    """What an older Iris wrote: the records with no protection."""
     trust_file().write_text(json.dumps({"evidence": evidence or {}, "grants": grants or {}}), encoding="utf-8")
 
 

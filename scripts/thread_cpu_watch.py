@@ -1,4 +1,4 @@
-"""Which thread of the running Jarvis server burns CPU? Reads /api/v1/diag/threads twice and subtracts.
+"""Which thread of the running Iris server burns CPU? Reads /api/v1/diag/threads twice and subtracts.
 
     <venv python> scripts/thread_cpu_watch.py [seconds=15] [--port 8765]
 

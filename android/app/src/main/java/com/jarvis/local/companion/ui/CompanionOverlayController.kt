@@ -44,7 +44,7 @@ class CompanionOverlayController(
 
     companion object {
         const val ACTION_CONFIG_CHANGED = "com.jarvis.local.companion.OVERLAY_CONFIG_CHANGED"
-        private const val TAG = "JarvisCompanion"
+        private const val TAG = "IrisCompanion"
         fun configFile(context: Context) = File(context.filesDir, "companion-overlay.json")
 
         /** Tell the running service to re-read the config (package-scoped: only this app can receive it). */
@@ -384,7 +384,7 @@ class CompanionOverlayController(
                     com.jarvis.local.companion.LocalActions.TALK -> { apply(UiEvent.Collapse); perform(OrbAction.VOICE) }
                     com.jarvis.local.companion.LocalActions.STOP_REQUEST -> onStop()
                     com.jarvis.local.companion.LocalActions.EMERGENCY_STOP -> onEmergencyStop()
-                    com.jarvis.local.companion.LocalActions.PAUSE_JARVIS -> { bridge.setMuted(true); panelView?.setStatusMessage("Listening is paused. Use Resume listening to continue.") }
+                    com.jarvis.local.companion.LocalActions.PAUSE_IRIS -> { bridge.setMuted(true); panelView?.setStatusMessage("Listening is paused. Use Resume listening to continue.") }
                     null -> { apply(UiEvent.Collapse); bridge.openApp(id) }   // opens the app at that feature; the app asks as usual
                     else -> panelView?.setStatusMessage("${shortcut.label} isn't available from the orb")
                 }
@@ -409,7 +409,7 @@ class CompanionOverlayController(
         Thread({
             val result = try { spec.run(service) } catch (e: Exception) { QuickResult("Couldn't do that: ${e.message ?: "unknown error"}") }.bounded()
             main.post { panelView?.setResult(result.message, result.lines) }
-        }, "jarvis-quick-action").start()
+        }, "iris-quick-action").start()
     }
 
     private val quickReceiver = object : BroadcastReceiver() {

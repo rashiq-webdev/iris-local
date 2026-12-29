@@ -52,7 +52,7 @@ class LocalLoginTests(IsolatedState):
     def test_only_this_pc_and_only_its_own_page_may_use_it(self):
         good = {"token": "local-secret"}
         for headers in ({"x-forwarded-for": "100.101.102.103"}, {"tailscale-user-login": "a@example.com"},
-                        {"host": "jarvis-pc.example.ts.net"}, {"origin": "http://127.0.0.1:3000"}, {"sec-fetch-site": "cross-site"}):
+                        {"host": "iris-pc.example.ts.net"}, {"origin": "http://127.0.0.1:3000"}, {"sec-fetch-site": "cross-site"}):
             self.assertEqual(self.client().post("/local-login", json=good, headers=headers).status_code, 403, headers)
         self.assertEqual(TestClient(server.build_app()).post("/local-login", json=good).status_code, 403)
         self.assertEqual(self.client().post("/local-login", json=good, headers={

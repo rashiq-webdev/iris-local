@@ -1,4 +1,4 @@
-"""Device identity for Jarvis Connect (C2): a P-256 key pair each device makes in its own secure storage (the Android
+"""Device identity for Iris Connect (C2): a P-256 key pair each device makes in its own secure storage (the Android
 Keystore), whose public key the PC pins at pairing.
 
 A request signed with that key carries X-Jarvis-Sig2: "<unix seconds>.<nonce>.<SHA-256 of the body, hex>.<base64

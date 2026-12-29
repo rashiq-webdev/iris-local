@@ -1,4 +1,4 @@
-"""The optional llama.cpp provider (Jarvis 2.0 milestone 5.3), against a stand-in llama.cpp server on 127.0.0.1."""
+"""The optional llama.cpp provider (Iris 2.0 milestone 5.3), against a stand-in llama.cpp server on 127.0.0.1."""
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path

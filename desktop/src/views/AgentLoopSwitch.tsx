@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { agentState, setAgentEnabled } from "../agentApi";
 import type { AgentState } from "../agentApi";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { BRAND } from "../branding";
 import { confirmAsk } from "../ui/ask";
 
 /** Settings > General: the switch for autonomous mode (the "agent_loop" setting). Off by default. */
-export default function AgentLoopSwitch({ client }: { client: JarvisClient }) {
+export default function AgentLoopSwitch({ client }: { client: IrisClient }) {
   const [status, setStatus] = useState<AgentState | null>(null);
   const [message, setMessage] = useState("");
 

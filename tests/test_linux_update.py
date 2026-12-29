@@ -114,6 +114,27 @@ class Download(Fixture):
         self.assertTrue(cu.newer("2.10.0", "2.9.0"))
         self.assertFalse(cu.newer("2.0.0", "2.0.0"))
 
+    def test_betas_are_ordered_like_everywhere_else(self):
+        rule = json.loads((Path(__file__).parent / "fixtures" / "update_rule.json").read_text(encoding="utf-8"))
+        order = rule["order"]
+        self.assertEqual(sorted(reversed(order), key=cu.parse_version), order)
+        self.assertTrue(cu.newer("2.0.0-beta.6", "2.0.0-beta.5"))
+        self.assertFalse(cu.newer("2.0.0-beta.6", "2.0.0"))
+        for bad in ("2.0.0-rc.1", "2.0.0-beta", "2.0.0-beta.5\n", "2.0.0beta.5"):
+            with self.assertRaises(cu.UpdateError):
+                cu.parse_version(bad)
+
+    def test_installed_version_is_the_full_one_and_an_old_beta_is_unknown(self):
+        app = self.dir / "data" / "app"
+        app.mkdir(parents=True)
+        (app / "VERSION").write_text("2.0.0\n", encoding="utf-8")
+        with unittest.mock.patch.dict(cu.os.environ, {"IRIS_DATA_DIR": str(self.dir / "data")}):
+            self.assertEqual(cu.current_version(), "")
+            (app / "PRERELEASE").write_text("beta.5\n", encoding="utf-8")
+            self.assertEqual(cu.current_version(), "2.0.0-beta.5")
+            (app / "PRERELEASE").write_text("final\n", encoding="utf-8")
+            self.assertEqual(cu.current_version(), "2.0.0")
+
 
 class Loopback(Fixture):
     def test_http_loopback_fixture_server(self):

@@ -1,4 +1,4 @@
-"""The diagnostics bundle never carries secrets (Jarvis 2.0 8.4: jarvis_core/diagnostics.py)."""
+"""The diagnostics bundle never carries secrets (Iris 2.0 8.4: jarvis_core/diagnostics.py)."""
 import json
 import os
 from pathlib import Path
@@ -58,7 +58,7 @@ class BundleTests(unittest.TestCase):
 class PrivacyGuardTests(unittest.TestCase):
     def test_openjarvis_analytics_never_starts(self):
         # License audit 2026-11-27: OpenJarvis ships a PostHog client (on by default) that starts only inside its own
-        # web server. Jarvis must never load that server or the analytics SDK while handling a request.
+        # web server. Iris must never load that server or the analytics SDK while handling a request.
         import subprocess
 
         code = "\n".join([

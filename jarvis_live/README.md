@@ -1,6 +1,6 @@
-# Jarvis Live worker
+# Iris Live worker
 
-Run the worker from the `jarvis-v2` checkout. Jarvis must be listening on
+Run the worker from the `jarvis-v2` checkout. Iris must be listening on
 `127.0.0.1:8765` with the Live routes enabled and its local voice brain selected.
 Start the installed LiveKit server in a separate PowerShell window.
 
@@ -22,12 +22,12 @@ $live = Join-Path $env:LOCALAPPDATA 'OpenJarvisLocal\livekit'
 
 The health check should print `OK`. Use `start` in place of `dev` for normal worker
 operation. Both modes read the port and single key pair from `livekit.yaml`.
-Jarvis writes the owner-only `agent-token` beside it. Keep LiveKit and Silero
-in this separate Python 3.11 environment so Jarvis retains its GPU runtime.
+Iris writes the owner-only `agent-token` beside it. Keep LiveKit and Silero
+in this separate Python 3.11 environment so Iris retains its GPU runtime.
 
 Dispatch the named agent `jarvis-live` into the caller's private room when issuing
 the authorized call. Join that same room with a microphone-enabled client.
-Silero segments the microphone input. Jarvis performs recognition, chat and
+Silero segments the microphone input. Iris performs recognition, chat and
 synthesis over loopback. Say “stop”, “wait”, “end the call”, “speak in Tamil”
 or “switch to English”. “Ask Deep, explain gravity” selects Deep for one turn.
 

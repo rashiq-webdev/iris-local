@@ -64,6 +64,7 @@ class ClaudeCodexModelTest {
         assertNull(ClaudeCodexModel.startProblem("a".repeat(3000)))
         assertTrue(ClaudeCodexModel.startProblem("a".repeat(3001))!!.contains("3000"))
         assertEquals("fix it", ClaudeCodexModel.startBody("  fix it ").getString("task"))
+        assertTrue(ClaudeCodexModel.startBody("fix it").getBoolean("confirmed"))   // the PC's rule for claude.start (2026-12-29)
     }
 
     @Test fun startOutcomeShowsTheServersWordsPlainly() {
@@ -72,7 +73,7 @@ class ClaudeCodexModelTest {
         val trust = ClaudeCodexModel.startOutcome(400, """{"ok":false,"error":"Claude Code hasn't been trusted in X yet"}""")
         assertFalse(trust.ok); assertEquals("Claude Code hasn't been trusted in X yet", trust.message)
         assertEquals("Couldn't reach the PC.", ClaudeCodexModel.startOutcome(null, null).message)
-        assertTrue(ClaudeCodexModel.startOutcome(502, "<html>").message.contains("502"))
+        assertEquals(PcProblem.of(502), ClaudeCodexModel.startOutcome(502, "<html>").message)
     }
 
     @Test fun workingSessionsComeFirst() {

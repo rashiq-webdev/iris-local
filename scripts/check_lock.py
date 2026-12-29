@@ -1,4 +1,4 @@
-"""Compare a Python environment with requirements.lock (Jarvis 2.0 milestone 3.1).
+"""Compare a Python environment with requirements.lock (Iris 2.0 milestone 3.1).
 
     python scripts/check_lock.py            # the running interpreter's environment
 Exit 0 when every locked package is installed at exactly the locked version and nothing else is installed; otherwise

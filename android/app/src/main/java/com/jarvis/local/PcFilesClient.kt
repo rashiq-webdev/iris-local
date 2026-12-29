@@ -10,7 +10,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * The PC's shared folders, from the phone (Jarvis Connect C5), as plain calls for the native Files screen. Every call is
+ * The PC's shared folders, from the phone (Iris Connect C5), as plain calls for the native Files screen. Every call is
  * signed with this phone's device key (like the rest of the app); the PC checks the grant and the share again, and only
  * ever returns names, never paths. Call these off the main thread.
  */
@@ -33,18 +33,18 @@ internal object PcFilesClient {
     /** A download bigger than this is not pulled into memory; the owner is told to use the PC or a smaller file. */
     const val MAX_DOWNLOAD_BYTES = 80L * 1024 * 1024
 
-    private fun call(context: Context, path: String, binary: Boolean = false, timeoutMs: Int = 30_000): Jarvis.Reply? {
-        val key = Jarvis.deviceKey(context) ?: return null
-        return try { Jarvis.call(path, deviceKey = key, timeoutMs = timeoutMs, binary = binary) } catch (_: java.io.IOException) { null }
+    private fun call(context: Context, path: String, binary: Boolean = false, timeoutMs: Int = 30_000): Iris.Reply? {
+        val key = Iris.deviceKey(context) ?: return null
+        return try { Iris.call(path, deviceKey = key, timeoutMs = timeoutMs, binary = binary) } catch (_: java.io.IOException) { null }
     }
 
     private fun query(share: String, path: String) =
         "share=${Uri.encode(share)}&path=${Uri.encode(path)}"
 
-    private fun problem(reply: Jarvis.Reply?): String {
+    private fun problem(reply: Iris.Reply?): String {
         if (reply == null) return "Couldn't reach your PC."
         val error = try { JSONObject(reply.body).optString("error") } catch (_: JSONException) { "" }
-        return error.ifBlank { "Your PC couldn't do that (${reply.status})." }.take(200)
+        return error.ifBlank { PcProblem.of(reply.status) }.take(200)
     }
 
     fun shares(context: Context): Result<List<Share>> {

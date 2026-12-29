@@ -27,6 +27,36 @@ class Recorder:
         return subprocess.CompletedProcess(argv, self.returncode, self.stdout, b"")
 
 
+class Links(unittest.TestCase):
+    def opened(self, wait):
+        popen = mock.Mock()
+        popen.return_value.wait = mock.Mock(**wait)
+        ls.open_link("https://example.com/a?b=c&d", have("xdg-open"), popen)
+        return popen
+
+    def test_a_link_is_one_argument_and_a_browser_that_stays_open_is_fine(self):
+        for wait in ({"return_value": 0}, {"side_effect": subprocess.TimeoutExpired("xdg-open", 3)}):
+            self.assertEqual(self.opened(wait).call_args.args[0], ["/usr/bin/xdg-open", "https://example.com/a?b=c&d"])
+        with self.assertRaises(OSError):
+            self.opened({"return_value": 3})
+
+    def test_other_schemes_and_a_missing_tool_are_refused(self):
+        for url in ("file:///etc/passwd", "javascript:1", "-h"):
+            with self.assertRaises(ValueError):
+                ls.open_link(url, have("xdg-open"), mock.Mock())
+        with self.assertRaises(NotAvailableHere):
+            ls.open_link("https://example.com", have(), mock.Mock())
+
+    def test_email_drafts_meetings_and_sites_use_it_on_linux(self):
+        import browser_launch
+        from jarvis_core import tools_calls, tools_skills
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(ls, "open_link") as link:
+            tools_skills.draft_email("s", "b", "a@example.com")
+            tools_calls.join_meeting("https://zoom.us/j/1")
+            browser_launch.open_url("https://example.com")
+        self.assertEqual([c.args[0].split(":")[0] for c in link.call_args_list], ["mailto", "https", "https"])
+
+
 class Volume(unittest.TestCase):
     def test_wpctl_preferred(self):
         self.assertEqual(ls.volume_argv("volume_up", have("wpctl", "pactl"))[:2], ["wpctl", "set-volume"])

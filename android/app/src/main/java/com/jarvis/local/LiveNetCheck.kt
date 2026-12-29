@@ -32,9 +32,9 @@ internal object LiveNetCheck {
     /** Off the main thread. */
     fun measure(context: Context): Reading {
         val phone = probePhone()
-        val key = Jarvis.deviceKey(context) ?: return Reading(phone, null, null, false)
+        val key = Iris.deviceKey(context) ?: return Reading(phone, null, null, false)
         val began = android.os.SystemClock.elapsedRealtime()
-        val reply = try { Jarvis.call("/api/v1/net/check", deviceKey = key, timeoutMs = 8_000) } catch (_: java.io.IOException) { null }
+        val reply = try { Iris.call("/api/v1/net/check", deviceKey = key, timeoutMs = 8_000) } catch (_: java.io.IOException) { null }
         val round = (android.os.SystemClock.elapsedRealtime() - began).toInt()
         if (reply == null || reply.status !in 200..299) return Reading(phone, null, null, false)
         val json = try { JSONObject(reply.body) } catch (_: Exception) { null }

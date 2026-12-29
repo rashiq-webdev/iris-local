@@ -1,4 +1,4 @@
-"""A fresh install gets Jarvis Desktop's sign-in token from the server itself; an existing one is never replaced."""
+"""A fresh install gets Iris Desktop's sign-in token from the server itself; an existing one is never replaced."""
 from unittest import mock
 
 from tests.test_core import IsolatedState

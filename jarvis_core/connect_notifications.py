@@ -1,11 +1,11 @@
-"""Phone notifications on the PC (Jarvis Connect C6).
+"""Phone notifications on the PC (Iris Connect C6).
 
 - Off unless the owner allows it twice: the phone's own switch (the data leaves the phone) and the device's
   "notifications" grant at the PC. Notification access on the phone is granted in Android's settings.
 - Only the title and text of each notification, already redacted on the phone; redacted again here (best effort:
   one-time codes and verification numbers). Password managers and authenticator apps are never forwarded.
 - **Memory only**, at most STORE_PER_DEVICE per device and RETENTION_SECONDS old: nothing is written to disk,
-  nothing goes to the audit log, the assistant or any cloud model. Only Jarvis Desktop on this PC lists them.
+  nothing goes to the audit log, the assistant or any cloud model. Only Iris Desktop on this PC lists them.
 - Windows toasts are optional and off by default (a toast can stay in Windows' notification centre), suppressed
   while the PC is locked, and bursts are coalesced.
 - The PC can dismiss a notification on the phone (a per-device command on the app's events feed). Replies come
@@ -141,11 +141,11 @@ def _toast(device_id, fresh, now):
         except Exception:  # noqa: BLE001 - a toast is a nice-to-have
             pass
 
-    threading.Thread(target=show, daemon=True, name="jarvis-phone-toast").start()
+    threading.Thread(target=show, daemon=True, name="iris-phone-toast").start()
 
 
 def listing(now=None):
-    """For Jarvis Desktop on this PC only: {device id: [notifications, newest first]}."""
+    """For Iris Desktop on this PC only: {device id: [notifications, newest first]}."""
     now = now or time.time()
     with _lock:
         _expire(now)

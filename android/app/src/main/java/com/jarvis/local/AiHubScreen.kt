@@ -131,7 +131,7 @@ internal fun AiHubScreen(
     onOpenLink: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    JarvisTheme {
+    IrisTheme {
         // As a tab the shell owns the status bar; the standalone screen (with a back arrow) pads for it itself.
         Column(
             modifier.fillMaxSize().background(JColors.Ground)

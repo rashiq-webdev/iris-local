@@ -1,4 +1,4 @@
-"""Every part of Jarvis says the same version: the repository's VERSION file (release work, D4/D5)."""
+"""Every part of Iris says the same version: the repository's VERSION file (release work, D4/D5)."""
 import json
 import re
 import unittest

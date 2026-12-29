@@ -1,7 +1,7 @@
 """What OpenAI Codex is doing on this PC, read from Codex's own session logs (read-only).
 
 Codex writes one JSON-lines "rollout" file per session under ~/.codex/sessions/YYYY/MM/DD/. Each account has its own
-~/.codex, so the main Jarvis reads its own account's logs and each account's session helper (session_agent.py)
+~/.codex, so the main Iris reads its own account's logs and each account's session helper (session_agent.py)
 reads that account's. Only short summaries leave this function: project folder, the first 200 characters of the
 user's request, the current step (a command or tool name) and the final message's first 300 characters.
 """
@@ -156,7 +156,7 @@ HOOK_COMMAND = r"C:\ProgramData\JarvisShared\python\pythonw.exe C:\ProgramData\J
 
 
 def install_approval_hook(home=None):
-    """Add Jarvis's phone-approval hook to this account's Codex hooks (~/.codex/hooks.json), keeping existing hooks.
+    """Add Iris's phone-approval hook to this account's Codex hooks (~/.codex/hooks.json), keeping existing hooks.
 
     Codex runs a new hook only after the user reviews and trusts it in Codex (/hooks), so this alone changes nothing.
     Returns {"path", "added"}."""

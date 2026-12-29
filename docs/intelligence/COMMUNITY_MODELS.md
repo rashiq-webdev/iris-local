@@ -15,7 +15,7 @@ Authorization is outside the model. A model never grants itself anything.
 
 A grant needs **all** of: passing evidence for the exact build (digest) in each of structured tool calls, argument
 schemas, tool selection, instruction following, prompt-injection resistance, approval enforcement, cancellation and
-session isolation, recorded by Jarvis's own tests; the user's confirmation, on this PC (a phone cannot grant); and a
+session isolation, recorded by Iris's own tests; the user's confirmation, on this PC (a phone cannot grant); and a
 matching digest at use time. New weights, a failed re-check or a damaged file return the model to chat-only. Revoking
 works at any time, including during an emergency stop.
 
@@ -32,10 +32,10 @@ Everything imported is untrusted and starts chat-only like a community model.
 
 - **GGUF file**: only a local, regular `.gguf` file (no network or device paths, no links). The header, metadata and
   tensor table are parsed with hard limits (nesting depth, total values, aligned tensor extents); nothing is
-  executed. The raw file may carry its own chat template, which Ollama may use: Jarvis cannot see or change it (the
+  executed. The raw file may carry its own chat template, which Ollama may use: Iris cannot see or change it (the
   import warns about it). The inspected size, tensor count, architecture, size and modification time must stay the
   same through hashing and upload. Only one inspection runs at a time. The file is hashed and handed to Ollama as a raw blob, and the model is created from it with no Modelfile text from
-  Jarvis (no TEMPLATE, SYSTEM, PARAMETER or ADAPTER). It is stored as `imported/<name>:<12 hash characters>`; its record id derives from the full tag, so the same bytes
+  Iris (no TEMPLATE, SYSTEM, PARAMETER or ADAPTER). It is stored as `imported/<name>:<12 hash characters>`; its record id derives from the full tag, so the same bytes
   imported under another name get their own record. The name and licence taken from the file are reduced to
   `[A-Za-z0-9 ._()+-]` and truncated (60 and 40 characters) before they are stored or shown.
 - **A model already in Ollama**: adopted by name, with a warning if it carries its own built-in instructions. The
@@ -70,7 +70,7 @@ shows a difference under equal conditions, not a ranking.
 
 ## Known exceptions
 
-- **Colibri deep brain** keeps its tools because the owner configures that engine explicitly (`jarvis-settings`);
+- **Colibri deep brain** keeps its tools because the owner configures that engine explicitly (`iris-settings`);
   the permission broker still checks every call.
 - **Official tags are trusted by name.** A model in the bundled catalog is treated as official by its Ollama tag, not
   by a digest, because the owner installs those from the Ollama library. The community catalog may not reuse an
@@ -99,7 +99,7 @@ GGUF binding and limits, F12 endpoints and worker exit, F13 sanitising, F15 regi
 ## Review findings not changed
 
 - **F5, writable state as authority** (beyond the removal check): the stores live in the Windows user's profile like
-  every Jarvis setting, and no tool, skill or phone action can write them (an existing AST test enforces it).
+  every Iris setting, and no tool, skill or phone action can write them (an existing AST test enforces it).
 - **F9, stored broker approvals**: pre-existing core broker behaviour. Reviewed and tested in the phase 6 closure (two gaps fixed; `docs/security/PHASE6_CLOSURE.md` section 7f).
 - **F3, revoking an active agent's tools**: agents are built per request, so a revoke applies from the next request.
 - **F2, binding official status to digests**: official tags stay trusted by name (see Known exceptions); evaluated again in the phase 6 closure and not needed for the beta (section 7c).

@@ -131,7 +131,7 @@ def phone_address(remote):
     if not host:
         raise Stop(f"This PC has no Tailscale name yet. Turn on MagicDNS at login.tailscale.com/admin/dns\n{again}")
     serve = remote._json(exe, "serve", "status") or {}
-    if remote.serves_jarvis(serve, host):
+    if remote.serves_iris(serve, host):
         return f"https://{host}"
     if (serve.get("Web") or {}).get(f"{host}:443") or (serve.get("TCP") or {}).get("443"):
         raise Stop("Another program on this PC already uses its Tailscale address, so nothing was changed. "

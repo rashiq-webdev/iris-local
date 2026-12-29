@@ -497,7 +497,7 @@ class CrashAndResume(LoopCase):
         self.go()
         self.assertEqual(tasks.get(task_id)["state"], "running")        # left as if the process died
         saved = tasks.get(task_id)["checkpoint"]["agent"]
-        self.assertEqual([s["status"] for s in saved["plan"]["steps"]], ["done", "pending", "pending"])
+        self.assertEqual([s["status"] for s in saved["plan"]["steps"]], ["done", "running", "pending"])  # it died in s2
         self.assertEqual(tools.names(), ["send_s1"])
 
         self.expire_lease(task_id)

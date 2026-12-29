@@ -232,7 +232,7 @@ def describe(entry, benchmarks=None) -> dict:
                     "upstream": license_info.get("upstream_license")},
         "download_gb": entry["download_gb"],
         "quantization": entry["quantization"],
-        "memory": entry.get("memory"),  # ESTIMATE until Jarvis measures this PC
+        "memory": entry.get("memory"),  # ESTIMATE until Iris measures this PC
         "engines": [name for name, value in (("ollama", entry.get("ollama_tag")), ("gguf", entry.get("hf_repo")))
                     if value],
         "tool_calling": {"claimed_by_listing": entry.get("tools"),

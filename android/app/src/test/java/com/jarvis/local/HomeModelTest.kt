@@ -119,4 +119,16 @@ class HomeModelTest {
         assertTrue(retryResult(ready, down).startsWith("Still can't reach your PC."))
         assertEquals("Could not check the connection.", retryResult(ready, null))
     }
+
+    @Test
+    fun anApprovalShowsTheWholeActionAndHidesOnlySecrets() {
+        fun asked(summary: String) = (parseHomeStatus(JSONObject().put("busy", true).put("paused", false)
+            .put("pending", JSONObject().put("id", "a1").put("summary", summary))) as HomeState.Ready).pending!!
+        val delete = asked("Delete C:\\Users\\Example\\notes.txt\nIt goes to the Recycle Bin.")
+        assertEquals("Delete C:\\Users\\Example\\notes.txt", delete.title)
+        assertEquals("It goes to the Recycle Bin.", delete.details)
+        assertEquals("Run with [redacted credential]", asked("Run with password: hunter2").title)
+        assertNull(asked("Open the notes").details)
+        assertEquals("Iris needs your permission to continue.", HomeApproval("a1", null).title)
+    }
 }

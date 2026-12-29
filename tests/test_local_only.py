@@ -421,7 +421,7 @@ class RouteTests(IsolatedState):
         done = json.loads(stream.text.strip().splitlines()[-1])
         self.assertEqual((done["type"], done["reply"]), ("done", SENTENCE))
 
-    def test_a_blocked_turn_shows_the_plain_sentence_not_jarvis_error(self):
+    def test_a_blocked_turn_shows_the_plain_sentence_not_iris_error(self):
         on()
         self.desktop()
         with mock.patch.object(self.server, "run_turn", side_effect=models.CloudNotAllowed(SENTENCE)), \

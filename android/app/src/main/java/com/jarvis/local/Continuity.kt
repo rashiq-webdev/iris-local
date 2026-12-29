@@ -19,7 +19,7 @@ import org.json.JSONObject
 import java.io.File
 
 /**
- * Continuity on the phone (Jarvis Connect C9): what the PC sends (a link or text as a notification, a file as a
+ * Continuity on the phone (Iris Connect C9): what the PC sends (a link or text as a notification, a file as a
  * download, ringing, media control) and what the phone sends to the PC (open a link there, the PC's media keys).
  * Ringing and media control from the PC need the owner's switch on this phone (default off); links, text and files
  * only ever show a notification.
@@ -89,8 +89,8 @@ object Continuity {
     private fun file(context: Context, path: String, rawName: String) {
         if (!path.startsWith("/app/outbox/")) return
         val name = ShareUpload.safeName(rawName)
-        Jarvis.requireSystemTrust(Jarvis.base)
-        val request = DownloadManager.Request(Uri.parse(Jarvis.base + path)).setTitle(name)
+        Iris.requireSystemTrust(Iris.base)
+        val request = DownloadManager.Request(Uri.parse(Iris.base + path)).setTitle(name)
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name)
         context.getSystemService(DownloadManager::class.java).enqueue(request)
@@ -138,7 +138,7 @@ object Continuity {
         context.getSystemService(NotificationManager::class.java).cancel(RING_ID)
     }
 
-    /** The phone's own media: needs Android's notification access (Jarvis's listener), not the C6 share switch. */
+    /** The phone's own media: needs Android's notification access (Iris's listener), not the C6 share switch. */
     private fun media(context: Context, action: String) {
         val sessions = try {
             context.getSystemService(MediaSessionManager::class.java)
@@ -157,10 +157,10 @@ object Continuity {
 
     /** Phone -> PC: open a web link on the PC, or press one of its media keys. Returns a short status. */
     fun toPc(context: Context, body: JSONObject): String {
-        val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired."
-        val reply = Jarvis.call("/api/v1/connect/continuity/pc", "POST", body.toString().toByteArray(),
+        val key = Iris.deviceKey(context) ?: return "This phone isn't paired."
+        val reply = Iris.call("/api/v1/connect/continuity/pc", "POST", body.toString().toByteArray(),
             deviceKey = key, timeoutMs = 15_000)
         return if (reply.status == 200) "Done on the PC." else
-            JSONObject(reply.body.ifEmpty { "{}" }).optString("error", "The PC said ${reply.status}.")
+            PcProblem.reason(reply.body, reply.status)
     }
 }

@@ -1,6 +1,6 @@
 import { Fragment, type ReactNode } from "react";
 
-// The small part of Markdown Jarvis's replies use: **bold**, *italic* and `code`. Built as React elements, never as
+// The small part of Markdown Iris's replies use: **bold**, *italic* and `code`. Built as React elements, never as
 // HTML, so text from a reply (which may quote a web page) can't inject markup.
 const TOKEN = /(\*\*[^*\n]+\*\*|`[^`\n]+`|\*[^*\s][^*\n]*\*)/g;
 

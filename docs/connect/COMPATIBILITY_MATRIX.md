@@ -1,4 +1,4 @@
-# Jarvis Connect: compatibility matrix
+# Iris Connect: compatibility matrix
 
 What each feature needs, and where it has actually been checked. **"Hardware verified"** means it was tried on a real device and the result was observed. Unit tests alone never count.
 
@@ -9,7 +9,7 @@ What each feature needs, and where it has actually been checked. **"Hardware ver
 | PC (reference) | Windows 11 **Home** 26200; i9; RTX 4070 Laptop 8 GB + Intel UHD; 32 GB RAM; internal 1920×1080 panel. A Dell U2723QE is sometimes connected over USB-C. | No RDP host (Home edition). No virtual display driver installed. |
 | Phone | an Android 16 phone | Android and ColorOS versions to be recorded on the next ADB connection. It isn't an OPPO-branded phone, so OPPO-only APIs aren't available. |
 | Android tablet | none available | Extension and tablet layouts can't be hardware-verified until one is available. |
-| Second PC | none available | PC-to-PC features can't be hardware-verified until one is available. |
+| Second PC | none available | PC to PC (PC_TO_PC.md) is tested only with two stand-in PCs on one machine; it can't be hardware-verified until one is available. |
 
 ## Platform requirements by feature
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../../api";
+import type { IrisClient } from "../../api";
 import { changeDownload, getDownloads, getHub } from "../../aiHub";
 import type { Download } from "../../aiHub";
 import { selectModel } from "../../modelApi";
@@ -32,7 +32,7 @@ export function classify(download: Pick<Download, "error" | "state">): { kind: P
 /** Step 5, "Prepare your AI": real progress from the server, Stop, Resume (retry from the partial file: Ollama keeps it) and
  *  recovery for the failures a first-time user meets. Nothing here needs a terminal. */
 export default function PrepareStep({ client, onDone, onChooseAnother, onSkip }: {
-  client: JarvisClient;
+  client: IrisClient;
   /** The AI is on this PC (and selected). */
   onDone: () => void;
   /** Back to "Choose your AI" (a smaller one, or a different one). */

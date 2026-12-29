@@ -7,7 +7,7 @@ and Windows Sandbox already enabled.
 .\scripts\sandbox\start-install-test.ps1
 ```
 
-The launcher uses the local Jarvis venv to stage the payload. Pass
+The launcher uses the local Iris venv to stage the payload. Pass
 `-Python C:\path\to\python.exe` to use another host Python 3.11 interpreter.
 The launcher checks Sandbox availability before staging. Enabling Windows
 Sandbox requires administrator rights and is the owner's decision.

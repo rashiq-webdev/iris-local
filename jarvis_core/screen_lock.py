@@ -1,4 +1,4 @@
-"""One lock for everything that types or clicks on the PC's screen (Jarvis 2.0 milestone 3.5, finding B6).
+"""One lock for everything that types or clicks on the PC's screen (Iris 2.0 milestone 3.5, finding B6).
 
 Answering a Claude Code prompt, the automatic retry after an API error, the agent's desktop tools and the phone's
 remote control each move the focus and send keys. Run at the same time, their keystrokes mix (a retry typing
@@ -39,7 +39,7 @@ def not_acting():
 
 
 class ScreenBusy(RuntimeError):
-    """Another Jarvis action is typing or clicking on the screen right now."""
+    """Another Iris action is typing or clicking on the screen right now."""
 
 
 def exclusive(wait=20.0, what="the screen"):

@@ -55,7 +55,7 @@ class ThisPhoneActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         enableEdgeToEdge(  // dark app: light bar icons (2026-12-01)
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
@@ -66,9 +66,10 @@ class ThisPhoneActivity : ComponentActivity() {
                 openSettings = ::openSettings,
                 changeSwitch = ::changeSwitch,
                 saveAddress = { address ->
-                    val pairingDropped = Jarvis.setAddress(this, address)
+                    val pairingDropped = Iris.setAddress(this, address)
                     sections.value = readOverview()
-                    pairingDropped
+                    if (pairingDropped) SetupActivity.addPc(this)  // the new PC is paired next; the old one stays saved
+                    false
                 },
                 onSetup = { startActivity(Intent(this, SetupActivity::class.java)) },
                 updateState = updateState,
@@ -112,9 +113,9 @@ class ThisPhoneActivity : ComponentActivity() {
     private fun readOverview(): List<PhoneOverview.Section> {
         val missingCallPermissions = Calls.permissionsMissing(this)
         return PhoneOverview(
-            paired = Jarvis.deviceKey(this) != null,
+            paired = Iris.deviceKey(this) != null,
             wakeModelMissing = !HeyIrisModel.present(this),
-            pcAddress = Jarvis.base,
+            pcAddress = Iris.base,
             switches = linkedMapOf(
                 PhoneSwitch.RING_MEDIA to Continuity.ringAndMediaAllowed(this),
                 PhoneSwitch.CALLS to Calls.allowed(this),
@@ -174,7 +175,7 @@ private sealed interface UpdateCheckState {
 }
 
 private fun fetchAndroidUpdate(): AndroidUpdates.Result {
-    val connection = AndroidUpdates.openLatest("Jarvis-Android", BuildConfig.VERSION_NAME)
+    val connection = AndroidUpdates.openLatest("Iris-Android", BuildConfig.VERSION_NAME)
     try {
         val status = connection.responseCode
         val releases = if (status == HttpURLConnection.HTTP_OK) {
@@ -243,7 +244,7 @@ private fun ThisPhoneScreen(
     var confirmDrop by rememberSaveable { mutableStateOf<String?>(null) }
     val addressContext = LocalContext.current
     val context = LocalContext.current
-    JarvisTheme {  // the redesign's look, like the rest of the app (2026-12-01)
+    IrisTheme {  // the redesign's look, like the rest of the app (2026-12-01)
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             topBar = {
@@ -292,7 +293,7 @@ private fun ThisPhoneScreen(
                                 trailingContent = if (row.label == "PC address") {
                                     {
                                         TextButton(onClick = {
-                                            address = Jarvis.base
+                                            address = Iris.base
                                             addressError = false
                                             editingAddress = true
                                         }) { Text("Change") }

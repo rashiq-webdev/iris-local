@@ -1,6 +1,8 @@
 package com.jarvis.local
 
+import android.graphics.BitmapFactory
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,9 +28,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AddPhotoAlternate
 import androidx.compose.material.icons.outlined.ArrowUpward
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +53,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -69,13 +78,31 @@ internal fun AiScreen(
     pcOffline: Boolean = false,
     onOpenHub: (() -> Unit)? = null,
     onHistory: (() -> Unit)? = null,
+    onNewChat: (() -> Unit)? = null,
+    pending: HomeApproval? = null,  // what Iris is waiting for the owner's OK on, shown in the conversation itself
+    onApprove: (id: String, allow: Boolean) -> Unit = { _, _ -> },
+    attached: List<ChatAttachment> = emptyList(),  // photos or a video for the next message
+    preparing: Boolean = false,  // picked, still being made small
+    onAttach: (() -> Unit)? = null,
+    onDetach: (ChatAttachment) -> Unit = {},
+    slow: Boolean = false,  // the PC is taking long with this answer; it is still being waited for
+    tasks: Map<String, TaskView> = emptyMap(),  // the multi-step tasks this chat started, live
+    taskActions: TaskActions = TaskActions(),
+    doing: List<TaskStep> = emptyList(),  // the tools used so far for the question being answered
 ) {
     var draft by rememberSaveable { mutableStateOf("") }
     var notSent by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
-    LaunchedEffect(state.messages) {
-        if (state.messages.isNotEmpty()) listState.scrollToItem(state.messages.lastIndex)
+    val followed = state.tasks.lastOrNull()?.let(tasks::get)
+    LaunchedEffect(followed?.steps?.size, followed?.done, followed?.approvalId, followed?.ended, doing.size) {
+        // The task card grows as it goes: keep its end in view, unless an older part of the chat is being read.
+        val total = listState.layoutInfo.totalItemsCount
+        if (total > 0 && (listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0) >= total - 2) listState.scrollToItem(total - 1, Int.MAX_VALUE / 2)
+    }
+    LaunchedEffect(state.messages, pending?.id) {
+        val last = state.messages.size + (if (pending != null) 1 else 0) - 1
+        if (last >= 0) listState.scrollToItem(last)
     }
 
     Column(
@@ -92,6 +119,18 @@ internal fun AiScreen(
         ) {
             Text("Ask ${Branding.ASSISTANT}", style = JType.HeadlineLg.copy(fontSize = 20.sp, lineHeight = 28.sp),
                 color = JColors.Text, maxLines = 1, modifier = Modifier.weight(1f))
+            if (state.messages.isNotEmpty()) {
+                onNewChat?.let {
+                    IconButton(onClick = it, enabled = !state.sending, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.Add, contentDescription = "New chat", tint = if (state.sending) JColors.TextFaint else JColors.Text)
+                    }
+                }
+                onHistory?.let {
+                    IconButton(onClick = it, enabled = !state.sending, modifier = Modifier.size(48.dp)) {
+                        Icon(Icons.Outlined.History, contentDescription = "Chat history", tint = if (state.sending) JColors.TextFaint else JColors.Text)
+                    }
+                }
+            }
             onOpenHub?.let { open ->
                 // The PC's local models (AI Hub, 2026-12-02).
                 Row(
@@ -130,7 +169,7 @@ internal fun AiScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.Bottom),
         ) {
-            if (state.messages.isEmpty()) {
+            if (state.messages.isEmpty() && pending == null) {
                 item {
                     Box(Modifier.fillParentMaxHeight(), contentAlignment = Alignment.Center) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -143,10 +182,25 @@ internal fun AiScreen(
                     }
                 }
             }
-            items(state.messages) { message -> AiBubble(message) }
+            items(state.messages) { message ->
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AiBubble(message)
+                    if (message is AiMessage.Iris && message.task.isNotEmpty()) TaskCard(message.task, tasks[message.task], taskActions)
+                }
+            }
+            if (state.sending && doing.isNotEmpty()) item(key = "doing") {
+                JCard(Modifier.fillMaxWidth()) { doing.forEach { StepRow(it) } }
+            }
+            pending?.let { asked -> item(key = "approval-${asked.id}") { ApprovalCard(asked, onApprove) } }
         }
 
         if (state.sending) {
+            if (pending != null) Text("${Branding.ASSISTANT} is waiting for your answer above.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = JType.BodySm, color = JColors.TextMuted)
+            else if (slow) Text("Still working on it. This one takes ${Branding.ASSISTANT} a little longer; the answer will appear here.",
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                style = JType.BodySm, color = JColors.TextMuted)
             LinearProgressIndicator(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
                 color = JColors.Cyan,
@@ -176,11 +230,31 @@ internal fun AiScreen(
         }
 
         HorizontalDivider(color = JColors.Line)
+        if (attached.isNotEmpty() || preparing) Row(
+            Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            attached.forEach { item ->
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = !state.sending, role = Role.Button) { onDetach(item) }
+                    .semantics { contentDescription = if (item.video) "Remove the video" else "Remove the photo" }) {
+                    AttachmentThumb(item)
+                    Icon(Icons.Outlined.Close, contentDescription = null, tint = JColors.Text,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(4.dp).size(20.dp).background(JColors.Ground, CircleShape).padding(3.dp))
+                }
+            }
+            if (preparing) Text("Getting it ready\u2026", style = JType.BodySm, color = JColors.TextMuted,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        }
+        if (attached.any { it.video }) Text("${Branding.ASSISTANT} looks at pictures from the video. The sound isn't included.",
+            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp), style = JType.BodySm, color = JColors.TextMuted)
         AiComposer(
             draft = draft,
             onDraftChange = { draft = it },
             sending = state.sending,
-            canSend = !state.sending && draft.isNotBlank(),
+            canSend = !state.sending && !preparing && (draft.isNotBlank() || attached.isNotEmpty()),
+            onAttach = onAttach,
+            canAttach = !state.sending && !preparing && attached.size < ChatPictures.MAX_ITEMS,
             onTalk = onTalk,
             onSend = {
                 if (pcOffline) {
@@ -210,12 +284,19 @@ private fun AiBubble(message: AiMessage) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("You \u00b7 ${android.os.Build.MODEL}", style = JType.Section, color = JColors.CyanSoft,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (message.attached.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "With ${message.label}" }) {
+                        message.attached.forEach { Box(Modifier.size(64.dp).clip(RoundedCornerShape(8.dp))) { AttachmentThumb(it) } }
+                    } else if (message.label.isNotBlank()) Text("With ${message.label}", style = JType.BodySm, color = JColors.TextMuted)
                     Text(message.text, style = JType.BodyLg, color = JColors.Text)
                 }
             }
         }
 
-        is AiMessage.Jarvis -> {
+        is AiMessage.Note -> Text(message.text, modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+            style = JType.BodySm, color = JColors.TextMuted)
+
+        is AiMessage.Iris -> {
             JCard(modifier = Modifier.fillMaxWidth(), padding = PaddingValues(16.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     val header = listOfNotNull("IRIS Local", message.brainLabel).joinToString(" \u00b7 ")
@@ -250,12 +331,25 @@ private fun AiBubble(message: AiMessage) {
     }
 }
 
+/** The small picture of an attachment, with a play mark on a video. Says nothing itself: the box around it does. */
+@Composable
+private fun AttachmentThumb(item: ChatAttachment) {
+    val picture = remember(item.thumb) { BitmapFactory.decodeByteArray(item.thumb, 0, item.thumb.size)?.asImageBitmap() }
+    Box(Modifier.fillMaxSize().background(JColors.CardHigh).border(1.dp, JColors.Line, RoundedCornerShape(8.dp)), contentAlignment = Alignment.Center) {
+        picture?.let { Image(it, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        if (item.video) Icon(Icons.Outlined.PlayArrow, contentDescription = null, tint = JColors.Text,
+            modifier = Modifier.size(28.dp).background(JColors.Ground, CircleShape).padding(4.dp))
+    }
+}
+
 @Composable
 private fun AiComposer(
     draft: String,
     onDraftChange: (String) -> Unit,
     sending: Boolean,
     canSend: Boolean,
+    onAttach: (() -> Unit)?,
+    canAttach: Boolean,
     onTalk: () -> Unit,
     onSend: () -> Unit,
 ) {
@@ -276,6 +370,13 @@ private fun AiComposer(
                 contentDescription = "Talk",
                 tint = if (sending) JColors.TextFaint else JColors.TextMuted,
             )
+        }
+
+        onAttach?.let {
+            IconButton(onClick = it, enabled = canAttach, modifier = Modifier.size(48.dp)) {
+                Icon(Icons.Outlined.AddPhotoAlternate, contentDescription = "Add photos or a video",
+                    tint = if (canAttach) JColors.TextMuted else JColors.TextFaint)
+            }
         }
 
         BasicTextField(

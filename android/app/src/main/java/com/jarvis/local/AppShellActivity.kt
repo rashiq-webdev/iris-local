@@ -100,7 +100,7 @@ class AppShellActivity : ComponentActivity() {
             manager?.getNetworkCapabilities(manager.activeNetwork) == null
         } catch (_: Exception) { false }
         val (kind, at) = RouteMemory.saved(this)
-        return RoutePlan.describe(Jarvis.deviceKey(this) != null, kind, if (offline) RoutePlan.OFFLINE else "online",
+        return RoutePlan.describe(Iris.deviceKey(this) != null, kind, if (offline) RoutePlan.OFFLINE else "online",
             System.currentTimeMillis() - at)
     }
 
@@ -123,8 +123,13 @@ class AppShellActivity : ComponentActivity() {
         handler.postDelayed({ route = readRoute() }, 12_000)
     }
     private var ai by mutableStateOf(AiState())
-    private var chatId: String? = null  // a kept chat the owner chose to continue: later messages are filed under it
+    private var chatId: String = ChatAsk.newId()  // this conversation's name on the PC (a new one, or a kept chat that is continued)
+    private var chatKnown = 0                     // how many of its messages this phone has seen
+    private var chatSlow by mutableStateOf(false)
+    private var attached by mutableStateOf<List<ChatAttachment>>(emptyList())  // for the next chat message; in memory only
+    private var attaching by mutableStateOf(false)
     private var micHelp by mutableStateOf(false)  // the microphone is off: a dialog (not a toast) so it cannot be missed
+    private var pcs by mutableStateOf<List<PcBook.Pc>>(emptyList())
     private var devices by mutableStateOf(DevicesState(emptyList(), emptyList()))
     private var activity by mutableStateOf(ActivityState(emptyList(), emptyList(), emptyList()))
     private lateinit var overview: androidx.compose.runtime.MutableState<PhoneOverview>
@@ -134,6 +139,9 @@ class AppShellActivity : ComponentActivity() {
 
     private val statusPoll = Poll("/api/v1/status", 3_000, ::applyStatus)
     private val tasksPoll = Poll("/api/v1/tasks", 10_000, ::applyTasks)
+
+    /** All of these are one card now ([PcLiveCard]); the names stay, Help and notifications use them. */
+    private val PC_LIVE_LINKS = setOf("pc_senses", "pc_cam", "pc_mic", "pc_sound", "pc_talk")
 
     private fun wantedScreen(): String? = intent?.getStringExtra(com.jarvis.local.companion.FeatureIntents.EXTRA_SCREEN)
 
@@ -149,10 +157,12 @@ class AppShellActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
+        Iris.resumePrevious(this)
+        shownTurn = Iris.book(this).turn()
         if (intent.action == Intent.ACTION_MAIN) {
-            prepareJarvisLaunch()
-            if (savedInstanceState == null && SetupGuide.needsAddressSetup(SetupStore.load(this), Jarvis.hasAddress)) {
+            prepareIrisLaunch()
+            if (savedInstanceState == null && SetupGuide.needsAddressSetup(SetupStore.load(this), Iris.hasAddress)) {
                 SetupActivity.launch(this)
             }
         }
@@ -172,11 +182,7 @@ class AppShellActivity : ComponentActivity() {
             var pcToolsOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_tools") }
             var pcFilesOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_files") }
             var pcLiveOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_live") }
-            var pcMicOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_mic") }
-            var pcSoundOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_sound") }
-            var pcCamOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_cam") }
-            var pcTalkOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_talk") }
-            var pcSensesOpen by rememberSaveable { mutableStateOf(wantedScreen() == "pc_senses") }
+            var pcSensesOpen by rememberSaveable { mutableStateOf(wantedScreen() in PC_LIVE_LINKS) }
             var claudeCodexOpen by rememberSaveable { mutableStateOf(wantedScreen() == "claude_codex") }
             var irisLiveOpen by rememberSaveable { mutableStateOf(wantedScreen() == "iris_live") }
             var helpOpen by rememberSaveable { mutableStateOf(false) }   // the in-app Help sheet (no overlay permission)
@@ -190,8 +196,6 @@ class AppShellActivity : ComponentActivity() {
             // the Activity section; then this fallback closes the topmost open overlay when its screen has no handler enabled.
             val openLayers = setOfNotNull(
                 BackLayer.IrisLive.takeIf { irisLiveOpen }, BackLayer.PcLive.takeIf { pcLiveOpen },
-                BackLayer.PcMic.takeIf { pcMicOpen }, BackLayer.PcSound.takeIf { pcSoundOpen },
-                BackLayer.PcCam.takeIf { pcCamOpen }, BackLayer.PcTalk.takeIf { pcTalkOpen },
                 BackLayer.ClaudeCodex.takeIf { claudeCodexOpen }, BackLayer.PcSenses.takeIf { pcSensesOpen },
                 BackLayer.PcFiles.takeIf { pcFilesOpen }, BackLayer.PcTools.takeIf { pcToolsOpen },
                 BackLayer.Privacy.takeIf { privacyOpen }, BackLayer.History.takeIf { historyOpen }, BackLayer.Help.takeIf { helpOpen },
@@ -208,10 +212,6 @@ class AppShellActivity : ComponentActivity() {
                 if (action is BackAction.CloseOverlay) when (action.layer) {
                     BackLayer.IrisLive -> irisLiveOpen = false
                     BackLayer.PcLive -> pcLiveOpen = false
-                    BackLayer.PcMic -> pcMicOpen = false
-                    BackLayer.PcSound -> pcSoundOpen = false
-                    BackLayer.PcCam -> pcCamOpen = false
-                    BackLayer.PcTalk -> pcTalkOpen = false
                     BackLayer.ClaudeCodex -> claudeCodexOpen = false
                     BackLayer.PcSenses -> pcSensesOpen = false
                     BackLayer.PcFiles -> pcFilesOpen = false
@@ -221,7 +221,7 @@ class AppShellActivity : ComponentActivity() {
                     BackLayer.Help -> helpOpen = false
                 }
             }
-            JarvisTheme {
+            IrisTheme {
                 // 600 dp and wider (tablets, a phone turned sideways): the tabs move to a side rail and the content keeps a readable width.
                 val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
                 Row(Modifier.fillMaxSize().background(JColors.Ground)) {
@@ -281,7 +281,7 @@ class AppShellActivity : ComponentActivity() {
                                 onAsk = { tab = Tab.Ask },
                                 onConnect = {
                                     // Not paired yet: go straight to the pairing steps. Paired: Devices shows the connection.
-                                    if (Jarvis.deviceKey(this@AppShellActivity) == null) SetupActivity.launch(this@AppShellActivity, SetupGuide.Step.CONNECT)
+                                    if (Iris.deviceKey(this@AppShellActivity) == null) SetupActivity.launch(this@AppShellActivity, SetupGuide.Step.CONNECT)
                                     else tab = Tab.Devices
                                 },
                                 onLive = { irisLiveOpen = true },
@@ -293,8 +293,15 @@ class AppShellActivity : ComponentActivity() {
                                 modifier = modifier,
                                 route = route,
                                 onRetryRoute = ::retryRoute,
+                                task = taskViews[activeTask],
+                                taskActions = taskActions,
+                                prompts = ClaudeCodexModel.parseApprovals(status),
+                                onAnswer = ::answerAgentPrompt,
                             )
-                            Tab.Ask -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, onHistory = { historyOpen = true }, pcOffline = home.pcOffline,
+                            Tab.Ask -> AiScreen(ai, ::sendChat, ::talk, ::retryChat, modifier, onHistory = { historyOpen = true }, onNewChat = ::newChat, slow = chatSlow,
+                                tasks = taskViews, taskActions = taskActions, doing = if (ai.sending) TurnSteps.parse(status, ai.messages.lastOrNull { it is AiMessage.User }?.text) else emptyList(),
+                                pending = (home as? HomeState.Ready)?.pending, onApprove = ::answerInChat,
+                                attached = attached, preparing = attaching, onAttach = ::pickPictures, onDetach = { gone -> attached = attached.filter { it !== gone } }, pcOffline = home.pcOffline,
                                 onOpenHub = { tab = Tab.AI })
                             Tab.AI -> AiHubContent(hubHost, onBack = null, modifier = modifier)
                             Tab.Devices -> DevicesScreen(
@@ -312,6 +319,10 @@ class AppShellActivity : ComponentActivity() {
                                 modifier = modifier,
                                 onLockScreen = { startActivity(Intent(this@AppShellActivity, LockControlActivity::class.java)) },
                                 onClaudeCodex = { claudeCodexOpen = true },
+                                pcs = pcs,
+                                onUsePc = ::usePc,
+                                onRenamePc = { id, name -> Iris.book(this@AppShellActivity).rename(id, name); pcs = Iris.pcs(this@AppShellActivity) },
+                                onForgetPc = ::forgetPc,
                             )
                             Tab.Settings -> if (activityOpen) ActivityScreen(
                                 state = activity,
@@ -355,22 +366,6 @@ class AppShellActivity : ComponentActivity() {
                         modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
                     )
                 }
-                if (pcMicOpen) {
-                    PcAudioScreen(PcAudioKind.MIC, onBack = { pcMicOpen = false },
-                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
-                }
-                if (pcSoundOpen) {
-                    PcAudioScreen(PcAudioKind.SOUND, onBack = { pcSoundOpen = false },
-                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
-                }
-                if (pcCamOpen) {
-                    PcCamScreen(onBack = { pcCamOpen = false },
-                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
-                }
-                if (pcTalkOpen) {
-                    PcTalkScreen(onBack = { pcTalkOpen = false },
-                        modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding())
-                }
                 if (claudeCodexOpen) {
                     ClaudeCodexScreen(
                         sessions = ClaudeCodexModel.ordered(activity.sessions),
@@ -408,11 +403,6 @@ class AppShellActivity : ComponentActivity() {
                         onScreenAccount = status?.optJSONObject("switch")?.optString("on_screen").orEmpty(),
                         onSwitch = ::switchPcUser,
                         onFiles = { pcToolsOpen = false; pcFilesOpen = true },
-                        onPcMic = { pcToolsOpen = false; pcMicOpen = true },
-                        onPcSound = { pcToolsOpen = false; pcSoundOpen = true },
-                        onPcCamera = { pcToolsOpen = false; pcCamOpen = true },
-                        onPcTalk = { pcToolsOpen = false; pcTalkOpen = true },
-                        onPcSenses = { pcToolsOpen = false; pcSensesOpen = true },
                         modifier = Modifier.statusBarsPadding().navigationBarsPadding(),
                     )
                 }
@@ -429,35 +419,41 @@ class AppShellActivity : ComponentActivity() {
                 if (historyOpen) ChatHistoryScreen(
                     onBack = { historyOpen = false },
                     load = { path, done -> request(path, timeoutMs = 8_000) { reply -> done(reply.json()) } },
-                    onContinue = { id, title, lines ->
+                    onContinue = { id, title, lines, count, failed ->
                         // The PC re-seeds its short-term memory from that chat first; only then does the phone show it as the live conversation.
                         request("/api/v1/chat/sessions/$id/resume", JSONObject(), timeoutMs = 15_000) { reply ->
                             if (reply != null && reply.status in 200..299) {
                                 ai = AiState.resumed(lines)
                                 chatId = id
+                                chatKnown = count
+                                attached = emptyList()
+                                chatSlow = false
                                 historyOpen = false
                                 tab = Tab.Ask
                                 toast("Continuing \u201c$title\u201d. Your next message carries on from it.")
-                            } else toast(when (reply?.status) {
-                                null -> "Can't reach your PC right now."
-                                409 -> "${Branding.ASSISTANT} is working on a request. Try again when it is done."
-                                404 -> "That chat isn't kept on your PC any more."
-                                else -> "The PC couldn't continue that chat (${reply.status})."
-                            })
+                            } else {
+                                failed()
+                                toast(when (reply?.status) {
+                                    null -> "Can't reach your PC right now."
+                                    409 -> "${Branding.ASSISTANT} is working on a request. Tap Continue this chat when it is done."
+                                    404 -> "That chat isn't kept on your PC any more."
+                                    else -> "The PC couldn't continue that chat right now. Try again in a moment."
+                                })
+                            }
                         }
                     },
                     modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
                 )
                 if (privacyOpen) { androidx.activity.compose.BackHandler { privacyOpen = false }; PrivacyScreen(onBack = { privacyOpen = false }, modifier = Modifier.fillMaxSize().background(JColors.Ground).statusBarsPadding().navigationBarsPadding(),
                     hasConversation = ai.messages.isNotEmpty(),
-                    onClearConversation = { ai = AiState(); chatId = null; toast("Conversation cleared.") },
-                    paired = Jarvis.deviceKey(this@AppShellActivity) != null,
+                    onClearConversation = { newChat(); toast("Conversation cleared.") },
+                    paired = Iris.deviceKey(this@AppShellActivity) != null,
                     onForgetPc = {
-                        Jarvis.forgetPairedPc(this@AppShellActivity)
+                        val next = Iris.forgetPairedPc(this@AppShellActivity)
                         overview.value = readOverview()  // Settings must stop saying "Paired"
                         privacyOpen = false
-                        toast("This phone no longer remembers your PC.")
-                        refreshStatus()
+                        toast("This phone no longer remembers that PC.")
+                        if (next != null) followPc() else { shownTurn = Iris.book(this@AppShellActivity).turn(); pcs = emptyList(); refreshStatus() }
                     }) }
                 if (helpOpen) com.jarvis.local.help.HelpSheet(onPrivacy = { helpOpen = false; privacyOpen = true }, tab = if (tab == Tab.Settings && activityOpen) "activity" else tab.helpKey(), onDismiss = { helpOpen = false }, onNavigate = { target ->
                     helpOpen = false
@@ -475,8 +471,33 @@ class AppShellActivity : ComponentActivity() {
         }
     }
 
+    private var shownTurn = 0L  // which PC these screens were opened for (PcBook.turn)
+
+    /** The phone uses another PC than these screens show: start them again, so nothing of the last PC stays. */
+    private fun followPc(tab: String = "home"): Boolean {
+        if (Iris.book(this).turn() == shownTurn) return false
+        val pcs = Iris.pcs(this)
+        if (pcs.size > 1) toast("Now using ${pcs.first { it.current || pcs.none { pc -> pc.current } }.name}")
+        PcSwitch.reopen(this, if (pcs.size > 1) "devices" else tab)
+        return true
+    }
+
+    private fun usePc(id: String) = thread(name = "switch-pc") {
+        val switched = Iris.switchPc(applicationContext, id)
+        runOnUiThread { if (!isDestroyed && !(switched && followPc())) toast("That PC isn't saved on this phone any more.") }
+    }
+
+    private fun forgetPc(id: String) = thread(name = "forget-pc") {
+        val current = Iris.pcs(applicationContext).any { it.id == id && it.current }
+        if (current) Iris.forgetPairedPc(applicationContext) else Iris.book(applicationContext).remove(id)
+        runOnUiThread { if (!isDestroyed) { if (current) followPc("devices") else pcs = Iris.pcs(this) } }
+    }
+
     override fun onResume() {
         super.onResume()
+        val back = Iris.resumePrevious(this)  // "Add another PC" was left unfinished
+        if (followPc(if (back) "devices" else "home")) return
+        pcs = Iris.pcs(this)
         // The orb and live updates live in JarvisService: start it when the app opens and the Companion is on, from any intent.
         if (com.jarvis.local.companion.ui.ServiceStartPolicy.shouldStart(intent.action == Intent.ACTION_MAIN, companionOrbOn(), companionUpdatesOn())) startPairedListener()
         overview.value = readOverview()
@@ -485,6 +506,9 @@ class AppShellActivity : ComponentActivity() {
         route = readRoute()
         statusPoll.run()
         tasksPoll.run()
+        if (taskViews[activeTask]?.ended == true) activeTask = ""
+        handler.removeCallbacks(taskTick)
+        taskTick.run()
         if (hubVisible) hubHost.resume()
     }
 
@@ -519,6 +543,7 @@ class AppShellActivity : ComponentActivity() {
         pollGeneration++
         handler.removeCallbacks(statusPoll)
         handler.removeCallbacks(tasksPoll)
+        handler.removeCallbacks(taskTick)
         hubHost.pause()
         super.onPause()
     }
@@ -526,7 +551,7 @@ class AppShellActivity : ComponentActivity() {
     private inner class Poll(
         private val path: String,
         private val periodMs: Long,
-        private val consume: (Jarvis.Reply?) -> Boolean,
+        private val consume: (Iris.Reply?) -> Boolean,
     ) : Runnable {
         var state by mutableStateOf(ShellLoadState.Loading)
             private set
@@ -568,7 +593,7 @@ class AppShellActivity : ComponentActivity() {
         }
     }
 
-    private fun applyStatus(reply: Jarvis.Reply?): Boolean {
+    private fun applyStatus(reply: Iris.Reply?): Boolean {
         val json = reply.json()
         home = when {
             reply == null -> HomeState.Failed.UNREACHABLE
@@ -576,6 +601,8 @@ class AppShellActivity : ComponentActivity() {
             else -> json?.let(::parseHomeStatus) ?: HomeState.Failed.INVALID_STATUS
         }
         status = json?.takeUnless { it.has("error") }
+        // The task being done now; one that just ended stays on Home until the next one, or until Home is opened again.
+        status?.optString("agent_task")?.takeIf { it.isNotEmpty() && it != activeTask }?.let { activeTask = it; followTasks() }
         devices = readDevices()
         route = readRoute()
         refreshActivity()
@@ -593,7 +620,7 @@ class AppShellActivity : ComponentActivity() {
         ))
     }
 
-    private fun applyTasks(reply: Jarvis.Reply?): Boolean {
+    private fun applyTasks(reply: Iris.Reply?): Boolean {
         tasks = tasksPollData(reply.json())
         refreshActivity()
         return tasks != null
@@ -604,21 +631,142 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun sendChat(text: String) {
-        val next = ai.addUserMessage(text)
+        val with = attached
+        val asked = ChatPictures.question(text, with)
+        val next = ai.addUserMessage(asked, with)
         if (next === ai) return
         ai = next
-        requestChat(text.trim())
+        attached = emptyList()
+        requestChat(asked, with)
     }
 
     private fun retryChat() {
         val text = ai.retryText ?: return
+        val with = ai.retryAttached
         ai = ai.retry()
-        requestChat(text)
+        requestChat(text, with, again = true)
     }
 
-    private fun requestChat(text: String) {
-        request("/api/v1/chat", JSONObject().put("text", text).put("lang", "en").also { body -> chatId?.let { body.put("chat_id", it) } }) { reply ->
-            ai = reply.json()?.let(ai::applyReply) ?: ai.applyError(reply?.status)
+    private fun newChat() {
+        ai = AiState()
+        chatId = ChatAsk.newId()
+        chatKnown = 0
+        chatSlow = false
+        attached = emptyList()
+    }
+
+    private val pickMedia = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia(ChatPictures.MAX_ITEMS)) { picked -> attach(picked) }
+
+    /** The phone's own picker: Iris gets only what is picked there, so it needs no permission for the gallery. */
+    private fun pickPictures() {
+        try {
+            pickMedia.launch(androidx.activity.result.PickVisualMediaRequest(
+                androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        } catch (_: ActivityNotFoundException) {
+            toast("This phone has no app to pick photos with.")
+        }
+    }
+
+    private fun attach(picked: List<Uri>) {
+        if (picked.isEmpty() || attaching) return
+        attaching = true
+        val chat = chatId
+        thread {
+            var problem: String? = null
+            val ready = picked.take(ChatPictures.MAX_ITEMS).mapNotNull {
+                try { ChatPictures.load(this, it) } catch (error: ChatPictures.CantUse) { problem = error.message; null }
+            }
+            runOnUiThread {
+                attaching = false
+                if (isDestroyed || isFinishing || chatId != chat) return@runOnUiThread
+                val (now, left) = ChatPictures.add(attached, ready)
+                attached = now
+                (problem ?: left ?: ChatPictures.TOO_MANY.takeIf { picked.size > ChatPictures.MAX_ITEMS })?.let(::toast)
+            }
+        }
+    }
+
+    private fun requestChat(text: String, with: List<ChatAttachment> = emptyList(), again: Boolean = false) {
+        val id = chatId
+        val known = chatKnown
+        chatSlow = false
+        fun call(path: String, body: JSONObject?, timeoutMs: Int): Iris.Reply? = try {
+            Iris.call(path, method = if (body == null) "GET" else "POST", body = body?.toString()?.toByteArray(Charsets.UTF_8),
+                deviceKey = Iris.deviceKey(this), timeoutMs = timeoutMs)
+        } catch (_: IOException) {
+            null
+        }
+        // An answer for a chat that was left (New chat, another one opened) is not put into the one on the screen.
+        fun here(done: () -> Unit) = runOnUiThread { if (!isDestroyed && !isFinishing && chatId == id) done() }
+        thread {
+            val result = ChatAsk(
+                post = { said, chat ->
+                    if (with.isEmpty()) call("/api/v1/chat", JSONObject().put("text", said).put("lang", "en").put("chat_id", chat), ChatAsk.POST_MS)
+                    else call(ChatPictures.PATH, ChatPictures.body(said, chat, with), ChatAsk.POST_MS)
+                },
+                get = { path -> if (isDestroyed) null else call(path, null, 8_000) },
+                sleep = { Thread.sleep(it) },
+                slow = { here { chatSlow = true } },
+            ).run(text, id, known, again)
+            here {
+                chatSlow = false
+                chatKnown = result.count
+                ai = result.json?.let(ai::applyReply) ?: ai.applyError(result.status,
+                    if (with.isNotEmpty() && result.status in listOf(404, 405)) ChatPictures.UPDATE_PC else result.reason)
+            }
+        }
+    }
+
+    /** Approve or Deny tapped inside the chat: the same request Home sends. The line in the chat is written only when the PC took the answer. */
+    private val taskViews = androidx.compose.runtime.mutableStateMapOf<String, TaskView>()
+    private var activeTask by mutableStateOf("")
+    private val asking = mutableSetOf<String>()
+
+    /** While a question is being answered or a task is being done, the screen follows it closely; otherwise nothing is asked. */
+    private val taskTick = object : Runnable {
+        override fun run() {
+            followTasks()
+            if (ai.sending) statusPoll.refresh()
+            handler.postDelayed(this, TASK_TICK_MS)
+        }
+    }
+
+    private fun followTasks() {
+        for (id in (ai.tasks.takeLast(5) + activeTask).toSet()) {
+            if (id.isEmpty() || taskViews[id]?.ended == true || !asking.add(id)) continue
+            request("/api/v1/agent/tasks/$id", timeoutMs = 5_000) { reply ->
+                asking.remove(id)
+                val view = if (reply?.status == 404) TaskView.missing(id) else TaskView.parse(id, reply.json())
+                if (view != null) taskViews[id] = view
+            }
+        }
+    }
+
+    private val taskActions = TaskActions(
+        answer = { task, approval, allow -> onTask(task, "answer", JSONObject().put("approval_id", approval).put("allow", allow)) },
+        stop = { task -> onTask(task, "stop", JSONObject()) },
+        retry = { task -> onTask(task, "retry", JSONObject()) },
+    )
+
+    private fun onTask(task: String, what: String, body: JSONObject) = request("/api/v1/agent/tasks/$task/$what", body) { reply ->
+        val json = try { reply?.body?.let(::JSONObject) } catch (_: JSONException) { null }  // a refusal says why
+        val new = json?.optString("task_id").orEmpty()
+        if (reply == null || reply.status !in 200..299) toast(json?.optString("error")?.takeIf { it.isNotBlank() } ?: "Your PC didn't take that. Check it is connected, then try again.")
+        else if (what == "retry" && new.isNotEmpty()) { ai = ai.retriedTask(task, new); if (activeTask == task) activeTask = new }
+        followTasks()
+    }
+
+    private fun answerInChat(id: String, allow: Boolean) {
+        val asked = (home as? HomeState.Ready)?.pending?.takeIf { it.id == id } ?: return
+        val chat = chatId
+        request("/api/v1/approve", JSONObject().put("id", id).put("allow", allow)) { reply ->
+            if (reply != null && reply.status in 200..299) {
+                if (chatId == chat) ai = ai.answered(asked, allow)
+            } else {
+                Toast.makeText(this, APPROVAL_NOT_SENT, Toast.LENGTH_LONG).show()
+            }
+            if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
         }
     }
 
@@ -636,7 +784,7 @@ class AppShellActivity : ComponentActivity() {
                 reply.status in 200..299 && json?.optBoolean("ok") == true -> SendOutcome(true,
                     message = json.optString("delivery").takeIf { it.isNotBlank() }?.let { "Sent: $it" } ?: "Sent.")
                 else -> SendOutcome(false, message = json?.optString("error")?.takeIf { it.isNotBlank() }
-                    ?.removePrefix("CHOOSE_DELIVERY: ")?.take(240) ?: "The PC couldn't send it (${reply.status}).")
+                    ?.removePrefix("CHOOSE_DELIVERY: ")?.take(240) ?: PcProblem.of(reply.status))
             })
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
         }
@@ -658,7 +806,7 @@ class AppShellActivity : ComponentActivity() {
                 reply == null -> SendOutcome(false, message = "Couldn't reach the PC.")
                 reply.status in 200..299 && json?.optBoolean("ok") == true -> SendOutcome(true, message = "Sent to the PC.")
                 else -> SendOutcome(false, message = json?.optString("error")?.takeIf { it.isNotBlank() }?.take(300)
-                    ?: "The PC couldn't take the answer (${reply.status}).")
+                    ?: PcProblem.of(reply.status))
             })
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
         }
@@ -676,15 +824,15 @@ class AppShellActivity : ComponentActivity() {
         body: JSONObject? = null,
         timeoutMs: Int = 30_000,
         shouldStart: () -> Boolean = { true },
-        done: (Jarvis.Reply?) -> Unit,
+        done: (Iris.Reply?) -> Unit,
     ) {
         thread {
             val reply = try {
-                if (shouldStart()) Jarvis.call(
+                if (shouldStart()) Iris.call(
                     path,
                     method = if (body == null) "GET" else "POST",
                     body = body?.toString()?.toByteArray(Charsets.UTF_8),
-                    deviceKey = Jarvis.deviceKey(this),
+                    deviceKey = Iris.deviceKey(this),
                     timeoutMs = timeoutMs,
                 ) else null
             } catch (_: IOException) {
@@ -694,7 +842,7 @@ class AppShellActivity : ComponentActivity() {
         }
     }
 
-    private fun Jarvis.Reply?.json(): JSONObject? {
+    private fun Iris.Reply?.json(): JSONObject? {
         if (this == null || status !in 200..299) return null
         return try {
             JSONObject(body)
@@ -723,7 +871,7 @@ class AppShellActivity : ComponentActivity() {
                 toast(when {
                     reply == null -> "Couldn't reach the PC."
                     reply.status in 200..299 && json?.optBoolean("ok", true) != false -> "PC unlocked."
-                    else -> "Unlock failed: " + detail.ifBlank { "the PC said ${reply.status}." }.take(160)
+                    else -> "Unlock failed: " + detail.ifBlank { PcProblem.of(reply.status) }.take(160)
                 })
             }
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
@@ -739,7 +887,7 @@ class AppShellActivity : ComponentActivity() {
                 toast(when {
                     reply == null -> "Couldn't reach the PC."
                     reply.status in 200..299 && json?.optBoolean("ok", true) != false -> "Switched to $account."
-                    else -> "Switch failed: " + detail.ifBlank { "the PC said ${reply.status}." }.take(160)
+                    else -> "Switch failed: " + detail.ifBlank { PcProblem.of(reply.status) }.take(160)
                 })
             }
             if (lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) statusPoll.refresh()
@@ -784,10 +932,12 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun saveAddress(address: String): Boolean {
-        val oldAddress = Jarvis.base
-        val pairingDropped = Jarvis.setAddress(this, address)
+        val oldAddress = Iris.base
+        val pairingDropped = Iris.setAddress(this, address)
         overview.value = readOverview()
-        if (oldAddress == Jarvis.base) return pairingDropped
+        if (oldAddress == Iris.base) return pairingDropped
+        if (pairingDropped) { SetupActivity.addPc(this); return false }  // the new PC is paired next; the old one stays saved
+        if (followPc()) return false
         pollGeneration++
         status = null
         tasks = null
@@ -802,9 +952,9 @@ class AppShellActivity : ComponentActivity() {
     private fun readOverview(): PhoneOverview {
         val missing = Calls.permissionsMissing(this)
         return PhoneOverview(
-            paired = Jarvis.deviceKey(this) != null,
+            paired = Iris.deviceKey(this) != null,
             wakeModelMissing = !HeyIrisModel.present(this),
-            pcAddress = Jarvis.base,
+            pcAddress = Iris.base,
             switches = linkedMapOf(
                 PhoneSwitch.RING_MEDIA to Continuity.ringAndMediaAllowed(this),
                 PhoneSwitch.CALLS to Calls.allowed(this),
@@ -886,7 +1036,7 @@ class AppShellActivity : ComponentActivity() {
     }
 
     private fun fetchUpdate(): AndroidUpdates.Result {
-        val connection = AndroidUpdates.openLatest("Jarvis-Android", BuildConfig.VERSION_NAME)
+        val connection = AndroidUpdates.openLatest("Iris-Android", BuildConfig.VERSION_NAME)
         try {
             val status = connection.responseCode
             val releases = if (status == HttpURLConnection.HTTP_OK) {

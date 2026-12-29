@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { formatFileSize } from "../format";
 import type { FileShare } from "../types";
 import { relative } from "../time";
 import { confirmAsk } from "../ui/ask";
 import "./FilePanes.css";
 
-type Listing = Awaited<ReturnType<JarvisClient["listFiles"]>>;
+type Listing = Awaited<ReturnType<IrisClient["listFiles"]>>;
 type Entry = Listing["items"][number];
 const EMPTY: Entry[] = [];
 const errorMessage = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 interface BrowserProps {
-  client: JarvisClient;
+  client: IrisClient;
   share: FileShare;
   label: string;
   revision: number;
@@ -160,7 +160,7 @@ function Browser({ client, share, label, revision, refresh, busy, run }: Browser
 }
 
 export default function FilePanes({ client, shares, refreshHistory }: {
-  client: JarvisClient;
+  client: IrisClient;
   shares: FileShare[];
   refreshHistory: () => Promise<unknown>;
 }) {

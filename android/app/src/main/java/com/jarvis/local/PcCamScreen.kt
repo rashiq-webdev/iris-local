@@ -5,39 +5,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -61,21 +31,22 @@ internal class PcCamStream(private val context: Context, private val onChange: (
     var bitmap: Bitmap? = null; private set
     private var posted = false
 
+    private val link = SocketRoutes(context, "the PC camera", client)
+    private var tries = 0
+    private var worked = false        // it has carried something since the owner pressed Start
+
     override fun start() {
+        tries = 0; worked = false; link.reset()
+        connect()
+    }
+
+    private fun connect() {
         stop()
         val mine = ++generation
-        running = true; ended = null; status = "Connecting…"; frames = 0; camera = ""; bitmap = null
-        val key = Jarvis.deviceKey(context)
-        if (key == null) { fail(mine, "This phone isn't paired with a PC."); return }
+        running = true; ended = null; status = if (worked) "Reconnecting…" else "Connecting…"; frames = 0; camera = ""; bitmap = null
+        if (Iris.deviceKey(context) == null) { fail(mine, "This phone isn't paired with a PC."); return }
         try {
-            Jarvis.requireSystemTrust(Jarvis.base)
-            val base = Jarvis.base.toHttpUrl()
-            require(base.isHttps)
-            val url = base.newBuilder().addPathSegments("api/v1/connect/camera").build()
-            val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-            Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-                .forEach { (name, value) -> builder.header(name, value) }
-            socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
+            socket = link.open("/api/v1/connect/camera", object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     if (generation != mine) return
                     val config = PcCamCodec.parseConfig(text)
@@ -90,7 +61,7 @@ internal class PcCamStream(private val context: Context, private val onChange: (
                     if (decoded == null) { failFrom(webSocket, mine, "The PC sent a picture this phone can't show."); return }
                     main.post {
                         if (generation != mine) return@post
-                        bitmap = decoded; frames++
+                        bitmap = decoded; frames++; worked = true; tries = 0
                         if (!posted) { posted = true; main.post { posted = false; onChange() } }
                     }
                 }
@@ -104,8 +75,8 @@ internal class PcCamStream(private val context: Context, private val onChange: (
                     finish(mine, response?.code ?: -1, "")
                 }
             })
-        } catch (_: Exception) {
-            fail(mine, "Couldn't reach your PC.")
+        } catch (e: Exception) {
+            fail(mine, (e as? SocketRoutes.Problem)?.message ?: "Couldn't reach your PC.")
         }
     }
 
@@ -133,52 +104,22 @@ internal class PcCamStream(private val context: Context, private val onChange: (
         val heard = frames > 0
         generation++
         socket = null
+        if (link.moveOn(code, SenseRetry.leaveHome(code, heard, reason))) { connect(); onChange(); return@post }
+        val wait = SenseRetry.waitFor(code, worked, tries)
+        if (wait != null) {      // still "running": Stop and leaving the app end the wait too
+            tries++; status = "Reconnecting…"; bitmap = null
+            val waiting = generation
+            main.postDelayed({ if (generation == waiting && running) { connect(); onChange() } }, wait)
+            onChange()
+            return@post
+        }
         running = false; status = "Stopped"; bitmap = null
-        ended = PcCamCodec.endMessage(code, reason, heard)
+        ended = link.problem ?: PcCamCodec.endMessage(code, reason, heard || worked)
         onChange()
     }
 
     private companion object {
         val client: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).readTimeout(0, TimeUnit.MILLISECONDS).build()
-    }
-}
-
-/** Watch the PC's camera live: Start/Stop, what is happening, the picture, and the PC's own words when it says no. */
-@Composable
-internal fun PcCamScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val senses = rememberPcSenses()
-    val stream = senses.sense(PcSenseKind.CAMERA) as PcCamStream
-    // The stream belongs to the app, not this screen: it keeps running when you leave; the activity stops everything when the app goes to the background.
-    BackHandler { onBack() }
-    Column(modifier.fillMaxSize().background(JColors.Ground)) {
-        IrisHeader(onBack = onBack)
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column {
-                Text("PC camera", style = JType.HeadlineXl, color = JColors.Text, modifier = Modifier.semantics { heading() })
-                Text("Watch the PC's webcam live on this phone. The PC shows a notice while you watch.", style = JType.BodyMd, color = JColors.TextMuted)
-            }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = JColors.Card, border = BorderStroke(1.dp, JColors.Line)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (stream.running) SecondaryButton("Stop", { senses.stop(PcSenseKind.CAMERA) }, Modifier.fillMaxWidth(), danger = true)
-                    else PrimaryButton("Start watching", { senses.start(PcSenseKind.CAMERA) }, Modifier.fillMaxWidth())
-                    Text(stream.status, style = JType.BodyMd, color = if (stream.running) JColors.Green else JColors.TextMuted,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-                    stream.ended?.let { Text(it, style = JType.BodyMd, color = JColors.Amber,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
-                    stream.bitmap?.let { b ->
-                        Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
-                            modifier = Modifier.fillMaxWidth().aspectRatio(b.width.toFloat() / b.height.toFloat())
-                                .semantics { contentDescription = "Live picture from the PC camera" })
-                        if (stream.camera.isNotEmpty()) Text(stream.camera, style = JType.BodySm, color = JColors.TextFaint)
-                    }
-                    Text("Watching ends by itself after 30 minutes.", style = JType.BodySm, color = JColors.TextFaint)
-                    Text("Allow PC camera must be switched on at the PC, and this phone needs the PC camera grant.", style = JType.BodySm, color = JColors.TextFaint)
-                }
-            }
-        }
     }
 }

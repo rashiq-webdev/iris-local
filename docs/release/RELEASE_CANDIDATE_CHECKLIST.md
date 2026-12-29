@@ -25,7 +25,7 @@ Existing tools were left alone: `third_party_notices.py`, `check_release_privacy
 `export_public_repo.py`. `check_release_privacy.py` looks for the owner's exact private values; the new scanner looks for
 generic patterns. Run both.
 
-Commands (use the Jarvis venv's Python so package metadata is readable):
+Commands (use the Iris venv's Python so package metadata is readable):
 
 ```
 $py = "$env:LOCALAPPDATA\OpenJarvisLocal\venv\Scripts\python.exe"
@@ -79,7 +79,7 @@ The table below is the original record.
 an end-anchored pattern on the matched text):
 
 - **10.77.0.x (51 hits, the one the brief named as personal): allowlisted on purpose.** I read the sources: `10.77.0.2` and `10.77.0.3`
-  are hardcoded shipped defaults of Jarvis Connect's built-in WireGuard (`jarvis_core/connect_vpn.py:33` `DEFAULT_BIND`, `:35`
+  are hardcoded shipped defaults of Iris Connect's built-in WireGuard (`jarvis_core/connect_vpn.py:33` `DEFAULT_BIND`, `:35`
   `DEFAULT_PEERS`; echoed in `settings.py:87,105,302,307` and used as a network in `jarvis_core/client_stats.py:44`), the rest are
   docs and tests of those defaults. Delete that entry to have every 10.77.x mention reported.
 - The base address of the Tailscale/CGNAT range, used as a range constant, in any file; a short list of made-up Tailscale-range
@@ -156,7 +156,7 @@ Windows (a fresh Windows 11 VM with a snapshot, no Python, no Ollama, no Tailsca
    (capture with a firewall log); `PRIVACY.md` statements hold.
 6. Uninstall with `scripts/uninstall.ps1`; list what is left; reinstall over a previous version for upgrade behaviour.
 
-Phone (a real Android device with no previous Jarvis build, and one with a debug build for the upgrade path):
+Phone (a real Android device with no previous Iris or Jarvis build, and one with a debug build for the upgrade path):
 
 1. `apksigner verify --print-certs` on the APK; install with `adb install`; confirm the signer fingerprint equals the recorded one.
 2. Install over the older release build to confirm the update works (same key, higher versionCode).

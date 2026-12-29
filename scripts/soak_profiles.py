@@ -123,7 +123,7 @@ def worker_tree(session):
 def run(args):
     from jarvis_core import state, video_stream
 
-    state.ROOT = Path(tempfile.mkdtemp(prefix="jarvis-soak-"))
+    state.ROOT = Path(tempfile.mkdtemp(prefix="iris-soak-"))
     state.AUDIT = state.ROOT / "audit.jsonl"
     state.SETTINGS = state.ROOT / "settings.json"
     exe = video_stream.native_worker_path()

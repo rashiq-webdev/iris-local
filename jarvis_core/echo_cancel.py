@@ -2,7 +2,7 @@
 
 With the PC microphone and Talk through PC on together, the PC's microphone hears the phone's voice coming out of the
 PC's speakers and sends it back to the phone. This PC's audio driver doesn't cancel it (measured: Windows' call mode
-didn't lower it), so Jarvis does: what the speakers play (the Windows render loopback, jarvis_core.audio_worker) is the
+didn't lower it), so Iris does: what the speakers play (the Windows render loopback, jarvis_core.audio_worker) is the
 reference, and WebRTC's echo canceller (AEC3, from the LiveKit SDK's AudioProcessingModule) removes it from the
 microphone, in 10 ms frames, inside the disposable microphone worker.
 
@@ -31,15 +31,16 @@ def _mono(pcm):
 
 class EchoCancelled:
     """A capture source like Microphone (read() -> (pcm int16 (n, 2), discontinuity) or None) whose audio has the
-    PC's own speaker output removed. `reference` is a render-loopback source with the same read()."""
+    PC's own speaker output removed. `reference` is a render-loopback source with the same read(), or None (no speakers to
+    listen to). gain: a quiet or far voice is raised to a normal loudness (a voice at -50 dB came out at -25; 2026-12-28)."""
 
-    def __init__(self, microphone, reference, noise_suppression=True):
+    def __init__(self, microphone, reference, noise_suppression=True, gain=True):
         from livekit import rtc
 
         self.rtc = rtc
         self.microphone, self.reference = microphone, reference
         self.apm = rtc.AudioProcessingModule(echo_cancellation=True, noise_suppression=noise_suppression,
-                                             high_pass_filter=True, auto_gain_control=False)
+                                             high_pass_filter=True, auto_gain_control=gain)
         self.apm.set_stream_delay_ms(DELAY_MS)
         self.near = np.zeros(0, dtype=np.int16)
         self.far = np.zeros(0, dtype=np.int16)
@@ -50,7 +51,7 @@ class EchoCancelled:
 
     def _feed_reference(self):
         """Everything the speakers played since the last call, to the canceller (as the far end)."""
-        while (item := self.reference.read()) is not None:
+        while self.reference is not None and (item := self.reference.read()) is not None:
             self.far = np.concatenate([self.far, _mono(item[0])])
         while len(self.far) >= FRAME:
             self.apm.process_reverse_stream(self._frame(self.far[:FRAME]))

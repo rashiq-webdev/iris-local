@@ -1,4 +1,4 @@
-"""Jarvis Live's one-step setup: verified download, separate venv, remove only what setup made. No network, no pip,
+"""Iris Live's one-step setup: verified download, separate venv, remove only what setup made. No network, no pip,
 no real server: every download and subprocess is mocked, and every path is a temp folder."""
 import hashlib
 import io

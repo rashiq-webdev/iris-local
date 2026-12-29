@@ -1,11 +1,11 @@
-"""The Jarvis Android app: device keys and the notification feed it listens on.
+"""The Iris Android app: device keys and the notification feed it listens on.
 
 After the user signs in once with the call PIN inside the app, the app asks for a device key (POST /app/register).
 Only a hash of the key is kept here (%LOCALAPPDATA%\\OpenJarvisLocal\\app-devices.json); the app stores the key in its
 private storage and sends it as X-Jarvis-Device. Keys last 180 days and can all be revoked at once
 (`iris-settings app-devices clear`, or "Forget app devices" in the HUD).
 
-Jarvis Connect (C1, 2026-11-27): each paired device also has a type, what it reports about itself (OS, model, battery),
+Iris Connect (C1, 2026-11-27): each paired device also has a type, what it reports about itself (OS, model, battery),
 the owner's settings for it (name, trusted, preferred) and its own permission grants (CAPABILITIES). A device can do
 only what it was granted; permissions.authorize and web.capability_refused check it. Devices paired before Connect
 keep exactly what the phone app could do (LEGACY_GRANTS). A new pairing can only talk to the assistant (DEFAULT_GRANTS)
@@ -56,7 +56,7 @@ MAX_DEVICES = 5  # default limit (v2 2.8): a stolen session can't mint keys with
 SEEN_EVERY = 300  # seconds between last_seen updates (a write per request would be wasteful)
 
 
-# What a paired device may be allowed to do (Jarvis Connect C1). The labels are shown in Jarvis Desktop > Devices.
+# What a paired device may be allowed to do (Iris Connect C1). The labels are shown in Iris Desktop > Devices.
 CAPABILITIES = {
     "assistant": f"Talk to {ASSISTANT_NAME} and answer its questions",
     "screen.view": "See the PC screen",
@@ -417,7 +417,7 @@ def revoke_all():
 
 
 def publish(kind, title, body, speak=""):
-    """Put a notification on the app feed (called for everything Jarvis would push)."""
+    """Put a notification on the app feed (called for everything Iris would push)."""
     with _event_cond:
         _counter["id"] += 1
         _events.append({"id": _counter["id"], "kind": kind, "title": title[:80], "body": body[:240],

@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-TEMP = tempfile.mkdtemp(prefix="jarvis-identity-")
+TEMP = tempfile.mkdtemp(prefix="iris-identity-")
 os.makedirs(os.path.join(TEMP, "OpenJarvisLocal"), exist_ok=True)
 os.environ["LOCALAPPDATA"] = TEMP
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))

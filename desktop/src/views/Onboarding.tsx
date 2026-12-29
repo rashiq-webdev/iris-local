@@ -1,5 +1,5 @@
 import IrisMark from "../ui/IrisMark";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { LINUX_INSTALL, MACOS_INSTALL, type SetupOptions, type SetupState } from "../setup";
 import LiveSetup from "./LiveSetup";
 import ModelStep from "./ModelStep";
@@ -15,19 +15,19 @@ export interface Check {
   detail: string;
 }
 
-/** The first screen: is Jarvis running on this PC and can the app sign in; and on a PC without Jarvis, setting it up
- *  (D3), after saying what will be downloaded and from where. Once Jarvis answers, the first run continues with
+/** The first screen: is Iris running on this PC and can the app sign in; and on a PC without Iris, setting it up
+ *  (D3), after saying what will be downloaded and from where. Once Iris answers, the first run continues with
  *  "Choose your AI model" (`chooseModel`), which can always be skipped. */
 export default function Onboarding({ checks, onRetry, setup, onSetup, chooseModel, liveSetup, wizard, checking }: {
   checks: Check[];
   onRetry: () => void;
   setup?: SetupState | null;
   onSetup?: (onLine: (line: string) => void, options: SetupOptions) => Promise<void>;
-  chooseModel?: { client: JarvisClient; onDone: (next?: "ai-hub") => void };
-  /** The optional Jarvis Live step after the model step; skippable. */
-  liveSetup?: { client: JarvisClient; onDone: () => void };
+  chooseModel?: { client: IrisClient; onDone: (next?: "ai-hub") => void };
+  /** The optional Iris Live step after the model step; skippable. */
+  liveSetup?: { client: IrisClient; onDone: () => void };
   /** Iris Setup, the ten-step first run. `initial` null = the server has no saved setup state. */
-  wizard?: { client: JarvisClient; initial: SetupStatus | null; onFinish: (open?: Section) => void };
+  wizard?: { client: IrisClient; initial: SetupStatus | null; onFinish: (open?: Section) => void };
   /** Reading the saved setup state, before deciding whether to show setup. */
   checking?: boolean;
 }) {

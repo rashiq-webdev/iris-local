@@ -23,7 +23,7 @@ fallbacks Segoe UI Variable and Segoe UI), 15 px base, 1.45 line height; scale 0
 0 when reduced.
 
 Themes: **Dark** (the default, `desktop/src/theme.ts`), **Same as Windows** (follows Windows light/dark), **Light**,
-**AMOLED black** (true black for OLED screens), and later an optional **Cinematic** Jarvis theme. The choice is stored per user on this PC
+**AMOLED black** (true black for OLED screens), and later an optional **Cinematic** Iris theme. The choice is stored per user on this PC
 (`localStorage`, a convenience only: the app renders correctly without it). Body text meets WCAG AA in every theme, including the Light theme's small-text tokens.
 
 **Accent (IRIS primary `#22D3EE`).** `--accent` is `#22D3EE` in every theme and is used only as a fill, border, focus ring or

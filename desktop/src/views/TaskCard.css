@@ -1,0 +1,18 @@
+.task-card { display: grid; gap: 0.6rem; margin-top: 0.75rem; padding: 0.85rem 1rem; border: 1px solid var(--line); border-radius: var(--radius); }
+.task-card[data-asking] { border-color: var(--tertiary); }
+.task-card progress { width: 100%; height: 6px; accent-color: var(--accent); }
+.task-steps { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.task-steps li { display: grid; grid-template-columns: 1.25rem minmax(0, 1fr); gap: 0.5rem; overflow-wrap: anywhere; }
+.task-steps li[data-mark="waiting"], .task-steps li[data-mark="skipped"] { color: var(--muted); }
+.task-steps li[data-mark="done"] .task-mark { color: var(--accent-text); }
+.task-steps li[data-mark="failed"] .task-mark { color: var(--danger); }
+.task-steps li[data-mark="working"] .task-mark {
+  width: 0.85rem; height: 0.85rem; margin-top: 0.2rem; border: 2px solid var(--line); border-top-color: var(--accent);
+  border-radius: 50%; animation: task-turn 0.9s linear infinite;
+}
+.task-steps small { display: block; color: var(--muted); }
+.task-ask, .task-answer { margin: 0; padding: 0; background: none; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+.task-problem { margin: 0; color: var(--danger); }
+.task-card-gone { margin: 0.5rem 0 0; color: var(--muted); }
+@keyframes task-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .task-steps li[data-mark="working"] .task-mark { animation: none; } }

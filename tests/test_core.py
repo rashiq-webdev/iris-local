@@ -1,7 +1,7 @@
 """Broker, validation, file policy, command risk, Android quoting and scheduler tests.
 
 These tests never touch a real phone, never open apps and only write inside
-temporary directories. Run with the Jarvis venv Python (verify.ps1 does).
+temporary directories. Run with the Iris venv Python (verify.ps1 does).
 """
 import json
 import os
@@ -43,7 +43,7 @@ READ_ONLY_PATHS = {("jarvis_core.voiceprint", "MODEL"), ("jarvis_core.wakeword",
 
 
 def real_data_paths(real_root):
-    """Every module-level path of the loaded Jarvis modules that points into the real data folder (they are fixed at
+    """Every module-level path of the loaded Iris modules that points into the real data folder (they are fixed at
     import, so patching state.ROOT alone doesn't move them). 2026-11-28: a voice lock test enrolled and then reset
     through voiceprint.PRINT_FILE and deleted the owner's real voiceprint on every full run."""
     real = str(real_root).lower()
@@ -93,15 +93,16 @@ class IsolatedState(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         root = Path(self.temp.name)
-        from jarvis_core import conversation, tools_misc
+        from jarvis_core import conversation, timeline, tools_misc
 
         patches = [mock.patch.object(state, "ROOT", root), mock.patch.object(state, "SETTINGS", root / "settings.json"),
                    mock.patch.object(conversation, "PATH", root / "conversation.json"),  # never the real chat history
                    mock.patch.object(state, "AUDIT", root / "audit.jsonl"),
-                   # Never ask the real Tailscale from a test: this PC is published as jarvis-pc.example.ts.net.
+                   mock.patch.object(timeline, "path", return_value=root / "timeline.jsonl"),  # made-up requests, not the owner's log
+                   # Never ask the real Tailscale from a test: this PC is published as iris-pc.example.ts.net.
                    mock.patch("jarvis_core.remote_access._tailscale", return_value=None),
                    mock.patch("jarvis_core.remote_access.served_hosts",
-                              return_value={"jarvis-pc.example.ts.net", "jarvis-pc.example.ts.net:443"}),
+                              return_value={"iris-pc.example.ts.net", "iris-pc.example.ts.net:443"}),
                    mock.patch.dict(state._capped, clear=True),  # each test has its own audit allowance
                    mock.patch.dict("jarvis_core.host_guard._known", {"names": frozenset(), "at": -1e9}),
                    # Never look at the real running Claude Code sessions from a test.
@@ -277,7 +278,7 @@ class BrokerTests(IsolatedState):
         failed.note_result("read_webpage", '{"ok": false, "error": "rate limited"}', ok=False)
         self.assertTrue(failed.before_tool_call("open_website", {"url": "https://github.com/ollama/ollama/releases"}))
         self.assertEqual(len(self.prompts), before)
-        # Only content from outside counts: Jarvis's own status output doesn't taint the request.
+        # Only content from outside counts: Iris's own status output doesn't taint the request.
         clean = Broker([look, go, stamp], "phone", confirmer=lambda summary: self.prompts.append(summary) or True)
         before = len(self.prompts)
         clean.request_text = "check my GPU then open a page about it"
@@ -479,17 +480,17 @@ class FilePolicyTests(unittest.TestCase):
         self.assertEqual(tools_files.zip_extract("workspace/good.zip", "workspace/out3")["extracted_files"], 1)
 
     def test_protected_dirs_and_executable_extensions(self):
-        protected = self.base / "jarvis-src"
+        protected = self.base / "iris-src"
         protected.mkdir()
         (protected / "broker.py").write_text("x", encoding="utf-8")
         (self.base / "notes.txt").write_text("x", encoding="utf-8")
         with mock.patch.object(tools_files, "protected_dirs", lambda: [protected]):
-            for call in (lambda: tools_files.rename("workspace/jarvis-src/broker.py", "old.py"),
-                         lambda: tools_files.write_file("workspace/jarvis-src/new.py", "x"),
-                         lambda: tools_files.transfer("workspace/notes.txt", "workspace/jarvis-src", "copy"),
-                         lambda: tools_files.transfer("workspace/jarvis-src/broker.py", "workspace/b.py", "move"),
-                         lambda: tools_files.assess_recycle({"path": "workspace/jarvis-src/broker.py"}),
-                         lambda: tools_files.assess_write({"path": "workspace/jarvis-src/broker.py"})):
+            for call in (lambda: tools_files.rename("workspace/iris-src/broker.py", "old.py"),
+                         lambda: tools_files.write_file("workspace/iris-src/new.py", "x"),
+                         lambda: tools_files.transfer("workspace/notes.txt", "workspace/iris-src", "copy"),
+                         lambda: tools_files.transfer("workspace/iris-src/broker.py", "workspace/b.py", "move"),
+                         lambda: tools_files.assess_recycle({"path": "workspace/iris-src/broker.py"}),
+                         lambda: tools_files.assess_write({"path": "workspace/iris-src/broker.py"})):
                 with self.assertRaises(PermissionError):
                     call()
             for new_name in ("notes.ps1", "notes.bat", "notes.py", "notes.lnk", "notes.js"):
@@ -522,7 +523,7 @@ class HardeningTests(IsolatedState):
         from jarvis_core import tools_desktop, tools_misc
 
         for url in ("http://localhost:8765/", "http://127.0.0.1/", "http://192.168.1.10/admin", "http://10.0.0.1",
-                    "http://100.101.102.103/", "https://jarvis-pc.tailnet-0000.ts.net/", "http://[::1]/",
+                    "http://100.101.102.103/", "https://iris-pc.tailnet-0000.ts.net/", "http://[::1]/",
                     "http://router.local/"):
             self.assertTrue(tools_misc.private_target(url), url)
             with self.assertRaises(ValueError):
@@ -557,13 +558,13 @@ class HardeningTests(IsolatedState):
         with mock.patch.object(server, "_sessions", server._SessionStore(self.root / "web-sessions.json")):
             server._sessions.add("cookie-token", time.time() + 60)
             state.save_settings({"remote_web_grants": ["assistant", "screen.input"]})  # a PIN session gets the mouse only when the owner says so
-            client = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+            client = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
             client.cookies.set("jarvis_call", "cookie-token")
             ok = {"action": "keep_awake_off"}
             self.assertEqual(client.post("/control", json=ok).status_code, 200)  # no browser headers: the CLI
             self.assertEqual(client.post("/control", json=ok, headers={"Sec-Fetch-Site": "same-origin"}).status_code, 200)
             self.assertEqual(client.post("/control", json=ok, headers={
-                "Origin": "https://jarvis-pc.example.ts.net"}).status_code, 200)
+                "Origin": "https://iris-pc.example.ts.net"}).status_code, 200)
             for headers in ({"Sec-Fetch-Site": "cross-site"}, {"Sec-Fetch-Site": "same-site"},
                             {"Origin": "http://127.0.0.1:3000"}, {"Origin": "https://evil.example"}):
                 self.assertEqual(client.post("/control", json=ok, headers=headers).status_code, 401, headers)
@@ -796,11 +797,11 @@ class HardeningTests(IsolatedState):
         # no-break space after ❯ and trailing padding; a tab without the mark (plain PowerShell) is never matched.
         from jarvis_core import claude_retry, claude_tab
 
-        names = ["◐ Advisor Fable", "✳ MyFLAME new client app guide", "◑ Jarvis live microphone voice check",
+        names = ["◐ Advisor Fable", "✳ MyFLAME new client app guide", "◑ Iris live microphone voice check",
                  "Windows PowerShell", "C:\\Users\\x"]
         matched = [claude_tab.WT_TAB.match(name) for name in names]
         self.assertEqual([m.group(2) if m and not m.group(1).isalnum() else None for m in matched],
-                         ["Advisor Fable", "MyFLAME new client app guide", "Jarvis live microphone voice check",
+                         ["Advisor Fable", "MyFLAME new client app guide", "Iris live microphone voice check",
                           None, None])
         host = claude_tab.WindowsTerminal(1)
         raw = ("● API Error: Server error mid-response.\r\n\r\n" + "─" * 70 + "\r\n❯\xa0" + " " * 60 + "\r\n"
@@ -1101,7 +1102,7 @@ class FinishTheTaskTests(IsolatedState):
         denied = [{"name": "browser_click", "success": False, "content": "Denied: needs your approval"}]
         self.assertFalse(assistant.hands_back("Would you like me to click it?", denied))
 
-    def test_jarvis_carries_on_when_it_handed_the_task_back(self):
+    def test_iris_carries_on_when_it_handed_the_task_back(self):
         import assistant
 
         replies = iter([('Results are open. You can say "play the first video".',
@@ -1915,15 +1916,17 @@ class ClaudeCodeActivityTests(IsolatedState):
                                      "tool_name": "Bash", "tool_input": {"command": "npm test --token=SECRET"}})
             claude_code_hook.update({"session_id": "b2", "hook_event_name": "Notification", "cwd": "C:/p/api",
                                      "message": "Claude needs your permission to use Bash"})
-        text = (self.root / "claude-code-status.json").read_text(encoding="utf-8")
+        saved = {path.stem: json.loads(path.read_text(encoding="utf-8"))
+                 for path in (self.root / "claude-code-sessions").glob("*.json")}
+        text = json.dumps(saved)
         self.assertNotIn("SECRET", text)
         result = tools_misc.claude_code_activity()
         states = {row["project"]: row["state"] for row in result["sessions"]}
         self.assertEqual(states, {"app": "working", "api": "needs_you"})
         self.assertEqual(result["needs_you"][0]["needs"], "Claude needs your permission to use Bash")
-        stale = json.loads(text)
-        stale["a1"]["updated"] = (datetime.now(state.IST) - timedelta(minutes=20)).isoformat(timespec="seconds")
-        (self.root / "claude-code-status.json").write_text(json.dumps(stale), encoding="utf-8")
+        old = datetime.now(state.IST) - timedelta(minutes=20)
+        stale = {**saved["a1"], "updated": old.isoformat(timespec="seconds"), "updated_ts": old.timestamp()}
+        (self.root / "claude-code-sessions" / "a1.json").write_text(json.dumps(stale), encoding="utf-8")
         states = {row["project"]: row["state"] for row in tools_misc.claude_code_sessions()}
         self.assertEqual(states["app"], "quiet")
         # Claude Code's live list corrects the hook file: a1 is really idle, b2 closed, c3 running but unreported.
@@ -1969,11 +1972,11 @@ class PushCallTests(IsolatedState):
 
     def test_triggers_and_dedupe(self):
         self.assertTrue(all(self.push.triggers().values()))
-        self.assertTrue(self.push.send("reminders", "Jarvis reminder", "Stand up"))
-        self.assertFalse(self.push.send("reminders", "Jarvis reminder", "Stand up"))  # same message within 60 s
+        self.assertTrue(self.push.send("reminders", "Iris reminder", "Stand up"))
+        self.assertFalse(self.push.send("reminders", "Iris reminder", "Stand up"))  # same message within 60 s
         self.push.set_triggers({"reminders": False})
-        self.assertFalse(self.push.send("reminders", "Jarvis reminder", "Drink water"))
-        self.assertTrue(self.push.send("test", "Jarvis is calling", "test", force=True))
+        self.assertFalse(self.push.send("reminders", "Iris reminder", "Drink water"))
+        self.assertTrue(self.push.send("test", "Iris is calling", "test", force=True))
         self.assertEqual([item["body"] for item in self.sent], ["Stand up", "test"])
 
     def test_watcher_calls_for_claude_code_transitions(self):
@@ -2087,7 +2090,7 @@ class ClaudeCodeSendTests(IsolatedState):
         self.assertIn("next replies", result["error"])
         self.assertIn(str(self.root), result["error"])
 
-    def test_start_task_in_jarvis_project(self):
+    def test_start_task_in_iris_project(self):
         from jarvis_core import tools_misc
 
         calls = []
@@ -2101,8 +2104,8 @@ class ClaudeCodeSendTests(IsolatedState):
             result = tools_misc.claude_code_start("Make the gauges smaller")
         argv, cwd = calls[0]
         self.assertEqual(argv[:2], ["claude.exe", "--bg"])
-        self.assertIn("Make the gauges smaller", argv[2])
-        self.assertIn("AGENTS.md", argv[2])
+        self.assertIn("Make the gauges smaller", argv[-1])
+        self.assertIn("AGENTS.md", argv[-1])
         self.assertEqual(Path(cwd), tools_misc.PROJECT)
         self.assertTrue(result["ok"])
         card = tools_misc.assess_claude_start({"task": "Make the gauges smaller"})
@@ -2119,7 +2122,7 @@ class ClaudeCodeSendTests(IsolatedState):
         self.assertFalse(result["ok"])
         self.assertIn("only the user", result["error"])
 
-    def test_jarvis_has_no_tool_that_sets_claude_trust(self):
+    def test_iris_has_no_tool_that_sets_claude_trust(self):
         from jarvis_core import runtime
 
         names = {tool.name for tool in runtime.all_tools(lambda: None)}
@@ -2301,7 +2304,7 @@ class CloudBrainGuardTests(IsolatedState):
             self.assertEqual(self.brain_for(prompt), "local", prompt)
 
     def test_local_only_keeps_a_cloud_eligible_request_local(self):
-        # Jarvis Live voice sends brain "fast": the local Fast brain only, even when routing would pick the cloud.
+        # Iris Live voice sends brain "fast": the local Fast brain only, even when routing would pick the cloud.
         from jarvis_core import runtime
 
         state.save_settings({"cloud_brain": True})
@@ -2398,13 +2401,13 @@ class ContinuityAndBrowserFixTests(IsolatedState):
 
         from jarvis_core import tools_browser
 
-        opened, in_jarvis_browser = [], []
+        opened, in_iris_browser = [], []
         with mock.patch.object(tools_misc, "open_url", lambda url: opened.append(url) or "ok"), \
-                mock.patch.object(tools_browser, "browser_open", lambda url: in_jarvis_browser.append(url) or {"ok": True}):
+                mock.patch.object(tools_browser, "browser_open", lambda url: in_iris_browser.append(url) or {"ok": True}):
             tools_misc.open_website("youtube.com")
             tools_misc.youtube_search("Tamil songs")
         self.assertEqual(opened, ["https://youtube.com"])
-        self.assertEqual(in_jarvis_browser, ["https://www.youtube.com/results?search_query=Tamil+songs"])
+        self.assertEqual(in_iris_browser, ["https://www.youtube.com/results?search_query=Tamil+songs"])
 
     def test_youtube_routes_to_web_not_phone(self):
         from jarvis_core import runtime
@@ -2492,7 +2495,7 @@ class ClaudeBrainTests(IsolatedState):
         ])
         tools = [{"type": "function", "function": {"name": "gpu_metrics", "description": "GPU stats",
                                                    "parameters": {"type": "object", "properties": {}}}}]
-        first = engine.generate([Message(role=Role.SYSTEM, content="You are Jarvis."),
+        first = engine.generate([Message(role=Role.SYSTEM, content="You are Iris."),
                                  Message(role=Role.USER, content="GPU temp?")],
                                 model="claude-haiku-5-5", temperature=0.3, max_tokens=1024, tools=tools)
         params = sent[0]
@@ -2500,7 +2503,7 @@ class ClaudeBrainTests(IsolatedState):
         self.assertNotIn("temperature", params)
         self.assertEqual(params["thinking"], {"type": "disabled"})
         self.assertEqual(params["output_config"], {"effort": "low"})
-        self.assertEqual(params["system"], "You are Jarvis.")
+        self.assertEqual(params["system"], "You are Iris.")
         self.assertEqual(params["tools"][0]["input_schema"], {"type": "object", "properties": {}})
         self.assertEqual(first["tool_calls"], [{"id": "toolu_1", "name": "gpu_metrics", "arguments": "{}"}])
         history = [Message(role=Role.USER, content="GPU temp?"),
@@ -2853,7 +2856,8 @@ class RoutingTests(unittest.TestCase):
         from jarvis_core import runtime
 
         self.assertEqual(runtime.select_groups("Is Claude Code working?", "assistant"), ["claude"])
-        for prompt in ("Jarvis, improve your UI: make the system gauges smaller on the phone",
+        for prompt in ("Jarvis, improve your UI: make the system gauges smaller on the phone", "Change the Iris dashboard colours",
+                       "Redesign Iris's UI",
                        "Add a weather panel to the HUD", "Change your design to purple", "Fix yourself",
                        "Make the call page load faster"):
             self.assertEqual(runtime.select_groups(prompt, "assistant"), ["claude"], prompt)
@@ -2938,7 +2942,7 @@ class SessionHelperTests(IsolatedState):
 
             self.assertEqual(client.post("/helper/poll", json={"session": 4}).status_code, 403)  # unsigned
             with mock.patch.object(sessions, "session_user", side_effect=lambda s: {4: "sam", 3: "alex"}[s]),                     mock.patch.object(sessions, "POLL_SECONDS", 0):
-                # sam's helper claiming the Jarvis account's session 3 is refused.
+                # sam's helper claiming the Iris account's session 3 is refused.
                 self.assertEqual(signed("/helper/poll", {"session": 3, "user": "sam"}).status_code, 403)
                 with mock.patch.object(sessions, "poll", return_value=None):
                     reply = signed("/helper/poll", {"session": 4, "user": "sam"})
@@ -2952,7 +2956,7 @@ class SessionHelperTests(IsolatedState):
             self.assertTrue(sessions.deliver("cmd1", True, "x", user="sam"))
             sessions._issued.clear()
 
-        # The helper acts only on replies signed by the server: something else on Jarvis's port is ignored.
+        # The helper acts only on replies signed by the server: something else on Iris's port is ignored.
         class Reply:
             def __init__(self, body, signature):
                 self.body, self.headers = body, {"X-Jarvis-Server-Sig": signature}
@@ -2992,7 +2996,7 @@ class SessionHelperTests(IsolatedState):
             sessions.SERVER = True
             self.assertTrue(sessions.delegate("type_text"))
             self.assertTrue(sessions.delegate(sessions.SCREEN))
-            self.assertFalse(sessions.delegate("read_file"))  # files etc. stay in Jarvis's own account
+            self.assertFalse(sessions.delegate("read_file"))  # files etc. stay in Iris's own account
 
     def test_commands_go_to_the_on_screen_helper(self):
         import time
@@ -3344,7 +3348,7 @@ class VoiceLockTests(IsolatedState):
         self.assertNotEqual(voiceprint.PRINT_FILE.parent, Path(self.REAL_ROOT))
         self.assertFalse(str(voiceprint.PRINT_FILE).lower().startswith(str(self.REAL_ROOT).lower()))
 
-    def test_jarvis_desktop_hears_quieter_speech(self):
+    def test_iris_desktop_hears_quieter_speech(self):
         import numpy
 
         from jarvis_core import voiceprint

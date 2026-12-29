@@ -156,7 +156,7 @@ class SelfHealTest {
         assertFalse(RoutePlan.mayRetryElsewhere("POST", java.io.IOException("reset")))
     }
 
-    // ---- the walk Jarvis.call makes ---------------------------------------------------------------------------------
+    // ---- the walk Iris.call makes ---------------------------------------------------------------------------------
     @Test fun aGetFallsThroughToTheNextRoute() {
         val tried = mutableListOf<String>()
         val answer = RoutePlan.walk(listOf(tailscale, tunnel), "GET") { address ->
@@ -186,9 +186,9 @@ class SelfHealTest {
     @Test fun aCertificateMismatchStopsTheWalk() {
         val tried = mutableListOf<String>()
         try {
-            RoutePlan.walk(listOf(home, tunnel, tailscale), "GET") { address -> tried += address; throw Jarvis.PinMismatch("192.168.1.7:8766") }
+            RoutePlan.walk(listOf(home, tunnel, tailscale), "GET") { address -> tried += address; throw Iris.PinMismatch("192.168.1.7:8766") }
             org.junit.Assert.fail("should have thrown")
-        } catch (error: Jarvis.PinMismatch) {
+        } catch (error: Iris.PinMismatch) {
             assertTrue(error.message!!.contains("isn't the one this phone paired with"))
         }
         assertEquals("a mismatch must never be walked around", listOf(home), tried)
@@ -211,8 +211,8 @@ class SelfHealTest {
     }
 
     @Test fun aCertificateMismatchIsNotUnreachable() {
-        // Jarvis.call rethrows PinMismatch before any fallback; the walk must not treat it as a retryable failure.
-        val mismatch = Jarvis.PinMismatch("192.168.1.7:8766")
+        // Iris.call rethrows PinMismatch before any fallback; the walk must not treat it as a retryable failure.
+        val mismatch = Iris.PinMismatch("192.168.1.7:8766")
         assertTrue(mismatch.message!!.contains("isn't the one this phone paired with"))
     }
 

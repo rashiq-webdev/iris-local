@@ -1,4 +1,4 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 
 const PATH = "/api/v1/models/choice";
 
@@ -7,18 +7,18 @@ export interface ModelChoices {
   options: { name: string; vram_mb: number | null }[];
 }
 
-export function getModelChoices(client: JarvisClient) {
+export function getModelChoices(client: IrisClient) {
   return client.request<ModelChoices>(PATH, { cache: "no-store" });
 }
 
-export function selectModel(client: JarvisClient, model: string) {
+export function selectModel(client: IrisClient, model: string) {
   return client.request<{ selected: string }>(PATH, {
     method: "POST",
     body: JSON.stringify({ action: "select", model }),
   });
 }
 
-export function loadModel(client: JarvisClient, model: string) {
+export function loadModel(client: IrisClient, model: string) {
   return client.request<{ loaded: string }>(PATH, {
     method: "POST",
     body: JSON.stringify({ action: "load", model }),

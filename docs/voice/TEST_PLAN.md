@@ -1,10 +1,10 @@
-# Jarvis Live test plan
+# Iris Live test plan
 
 Use synthetic speech or consented live phrases. Record test outcomes and timings without saving audio, transcripts, or credentials. Keep automated tests offline with mocks and deterministic fixtures. Perform listener and media checks separately on the owner's hardware.
 
 ## Offline checks
 
-1. In Python `unittest`, inject fake VAD/audio, Jarvis responses, and LiveKit transport. Submit a short utterance and assert that STT, chat, and TTS run in order and only the active room receives the synthesized frames.
+1. In Python `unittest`, inject fake VAD/audio, Iris responses, and LiveKit transport. Submit a short utterance and assert that STT, chat, and TTS run in order and only the active room receives the synthesized frames.
 2. Feed mocked chat `text`, `reset`, and `done` events. Confirm a reset clears queued draft audio and `done` finalizes the current turn once. Inject delayed output after cancellation and confirm it never reaches the track.
 3. Interrupt at each of STT, chat streaming, synthesis, and playback. Check that the new turn is accepted and old work is cancelled where supported. Verify cleanup after disconnect, timeout, and worker shutdown.
 4. Mock token issuance and authorization. Exercise missing authentication, expiry, wrong room, and disallowed grants. Confirm provider selection defaults to Ollama, and that Deep requires explicit user selection.
@@ -14,10 +14,10 @@ Use synthetic speech or consented live phrases. Record test outcomes and timings
 ## Windows PoC
 
 1. Follow [Windows setup](WINDOWS_SETUP.md). Verify the full executable checksum, inspect the runtime config ACL, check HTTP health, and compare observed TCP and UDP bindings with the intended firewall scope.
-2. Start Jarvis and the isolated worker. Verify registration and dispatch to a single test room. Join from Desktop with an authorized token, speak a short phrase, and confirm a synthesized reply over the room.
+2. Start Iris and the isolated worker. Verify registration and dispatch to a single test room. Join from Desktop with an authorized token, speak a short phrase, and confirm a synthesized reply over the room.
 3. Speak over the reply and confirm playback stops promptly, the old answer does not resume, and the second turn receives its own reply. Repeat during a pause and with speaker audio audible to the mic to spot false or missed interruption.
 4. Open a separate test room. Verify a token scoped to the first room cannot join the second and a participant cannot hear or publish into the other session. Test a join with an expired token and a join from an unauthorized network path.
-5. Stop the worker, make Jarvis unavailable, and disrupt the network in separate trials. Verify recovery or a clean handoff to the existing voice path, with microphone ownership released once. Restore the baseline between trials.
+5. Stop the worker, make Iris unavailable, and disrupt the network in separate trials. Verify recovery or a clean handoff to the existing voice path, with microphone ownership released once. Restore the baseline between trials.
 6. Inspect logs after success and failure for sensitive payloads. Verify no recording or egress is active. Check that repeated sessions release room and worker resources.
 
 ## Android hardware

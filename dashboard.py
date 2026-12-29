@@ -1,11 +1,11 @@
-"""Jarvis desktop HUD: native window, tray menu and global emergency-stop hotkey.
+"""Iris desktop HUD: native window, tray menu and global emergency-stop hotkey.
 
 The window shows the same holographic HUD as the phone (served by
 voice_call_server.py on 127.0.0.1:8765) inside Microsoft WebView2. It signs in
 with a one-time local token that only this Windows account can read. Settings,
-tasks, memory and security live in Jarvis Desktop (desktop/, v2 Phase 6); the
+tasks, memory and security live in Iris Desktop (desktop/, v2 Phase 6); the
 classic Tk dashboard was retired in v2 6.6 (see docs/v2/DESKTOP_PARITY.md), so
-the tray's "Jarvis Desktop" item opens the new app.
+the tray's "Iris Desktop" item opens the new app.
 """
 import argparse
 import ctypes
@@ -106,7 +106,7 @@ class Desktop:
     def on_closing(self):
         if self.quitting or self.smoke:
             return True
-        self.window.hide()  # keep Jarvis running in the tray
+        self.window.hide()  # keep Iris running in the tray
         return False
 
     def on_loaded(self):
@@ -198,7 +198,7 @@ class Desktop:
                     assistant.emergency_stop()
             user32.UnregisterHotKey(None, HOTKEY_ID)
 
-        threading.Thread(target=loop, daemon=True, name="jarvis-hotkey").start()
+        threading.Thread(target=loop, daemon=True, name="iris-hotkey").start()
         ready.wait(2)
         return result["ok"]
 

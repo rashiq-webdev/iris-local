@@ -1,6 +1,6 @@
-"""Calls and replies from the PC (Jarvis Connect C10).
+"""Calls and replies from the PC (Iris Connect C10).
 
-- Jarvis Desktop on this PC only; the device's "calls" grant and the phone's own switch (default off); runtime
+- Iris Desktop on this PC only; the device's "calls" grant and the phone's own switch (default off); runtime
   permissions on the phone (answer calls, phone state). Commands go through device_commands (expiries, grant
   re-checked at delivery).
 - Dial: digits, spaces and one leading "+" only, checked here and again on the phone, so nothing a "*" or "#" code

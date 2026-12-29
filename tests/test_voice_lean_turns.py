@@ -1,4 +1,4 @@
-"""Spoken chit-chat gets a lean prompt (Jarvis Live latency, 2026-11-30); actions and typed requests keep their tools."""
+"""Spoken chit-chat gets a lean prompt (Iris Live latency, 2026-11-30); actions and typed requests keep their tools."""
 import unittest
 from datetime import datetime
 from unittest import mock
@@ -90,7 +90,7 @@ class LiveRecognitionTests(unittest.TestCase):
 
 
 class LiveBrainChoiceTests(IsolatedState):
-    """Jarvis Live asks for local_only="chat": conversation stays local, a PC command uses the owner's normal brain
+    """Iris Live asks for local_only="chat": conversation stays local, a PC command uses the owner's normal brain
     choice (cloud when they've allowed it); "fast" (True) keeps everything local."""
 
     def build(self, prompt, local_only):

@@ -1,4 +1,4 @@
-"""Simple commands without a model (Jarvis 2.0 milestone 5.2).
+"""Simple commands without a model (Iris 2.0 milestone 5.2).
 
 "Volume up", "pause the music", "lock the PC", "open Spotify", "how much disk space is free": a model took 2-18 s to
 choose one obvious tool for these. Here a short list of exact patterns picks the tool and its arguments, and the

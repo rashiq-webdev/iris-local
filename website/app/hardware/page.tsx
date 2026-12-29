@@ -9,8 +9,7 @@ export const metadata: Metadata = {
 export default function Hardware() {
   return (
     <>
-      <p className="eyebrow">Hardware advisor</p>
-      <h1 className="mt-4 text-4xl font-bold sm:text-5xl">What your PC needs</h1>
+      <h1 className="text-4xl font-bold sm:text-5xl">What your PC needs</h1>
       <p className="mt-3 max-w-2xl text-muted">
         Iris is tested on Windows 11, x64 (Windows 10 22H2 should work but hasn't been tested yet). The AI part depends on your hardware; everything else —
         remote desktop, files, notifications, Privacy Mode — works without a dedicated graphics card.

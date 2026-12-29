@@ -40,9 +40,9 @@ class ActivityModelTest {
         val status = JSONObject("""{"claude_code":[
             {"name":"Advisor Fable","project":"system32","state":"idle","needs":"Waiting for your next message","seconds_ago":4219},
             {"name":"rashi-awewucn-7c","project":"desktop","state":"working","tool":"Bash","detail":"Inspect the status","seconds_ago":1},
-            {"name":"jarvis phone task","project":"local-jarvis","state":"needs_you","needs":"Approve: run npm test","seconds_ago":30}]}""")
+            {"name":"iris phone task","project":"local-jarvis","state":"needs_you","needs":"Approve: run npm test","seconds_ago":30}]}""")
         val sessions = ActivityModel.parse(null, status, 10_000).sessions
-        assertEquals(listOf("jarvis phone task", "rashi-awewucn-7c", "Advisor Fable"), sessions.map { it.name })
+        assertEquals(listOf("iris phone task", "rashi-awewucn-7c", "Advisor Fable"), sessions.map { it.name })
         assertTrue(sessions[0].needsYou)
         assertEquals("Approve: run npm test", sessions[0].doing)
         assertTrue(sessions[1].working)
@@ -114,7 +114,7 @@ class ActivityModelTest {
     @Test
     fun sessionsCarryTheirIdAndCodexRowsAreListed() {
         val status = JSONObject("""{"claude_code":[
-            {"name":"jarvis","project":"local-jarvis","state":"idle","session":"0b5a-41c2-9e7f","seconds_ago":5},
+            {"name":"iris","project":"local-jarvis","state":"idle","session":"0b5a-41c2-9e7f","seconds_ago":5},
             {"name":"odd","project":"x","state":"idle","session":"bad id; rm"}],
           "codex":[{"session":"019a7c3e-aaaa-bbbb","project":"desktop","state":"working","step":"Running tests",
             "model":"gpt-6.2-sol","account":"me"}]}""")
@@ -124,7 +124,7 @@ class ActivityModelTest {
         assertEquals("019a7c3e-aaaa-bbbb", codex.id)
         assertEquals("Running tests", codex.doing)
         assertEquals("working", sessions[0].state)  // working first
-        assertEquals("0b5a-41c2-9e7f", sessions.first { it.name == "jarvis" }.id)
+        assertEquals("0b5a-41c2-9e7f", sessions.first { it.name == "iris" }.id)
         assertEquals(null, sessions.first { it.name == "odd" }.id)  // never sent back as-is
     }
 }

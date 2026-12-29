@@ -67,14 +67,14 @@ class EncodingTests(unittest.TestCase):
         self.assertEqual(encoder.samples, 1024)
         self.check_encoder(encoder)
 
-    def test_worker_drops_frames_without_credit(self):
+    def test_worker_keeps_only_a_short_backlog_without_credit(self):
         wanted, stopped = threading.Event(), threading.Event()
         encoder = worker.Encoder()
         out = BytesIO()
 
         class Blocks(FakeCapture):
             def read(self):
-                if self.position >= 8 * encoder.samples:
+                if self.position >= 30 * encoder.samples:
                     wanted.set()
                     stopped.set()
                 return super().read(encoder.samples)
@@ -83,7 +83,9 @@ class EncodingTests(unittest.TestCase):
         out.seek(0)
         self.assertIn(b'"codec"', wire.read_record(out))
         packet = wire.read_record(out)
-        self.assertGreater(wire.SEQ.unpack_from(packet)[0], 0)
+        first = wire.SEQ.unpack_from(packet)[0]
+        self.assertGreater(first, 0)                                    # old sound is dropped
+        self.assertLessEqual(encoder.pts // encoder.samples - first, worker.BACKLOG + 2)
         self.assertGreater(len(packet), wire.SEQ.size)
         self.assertEqual(out.read(), b"")
 

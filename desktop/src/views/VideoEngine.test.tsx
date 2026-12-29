@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import VideoEngine, { describe as explain, type VideoEngineStatus } from "./VideoEngine";
 
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
@@ -15,7 +15,7 @@ function client(status: VideoEngineStatus = base) {
   return {
     videoEngine: vi.fn().mockResolvedValue(status),
     setVideoEngine: vi.fn().mockImplementation(async (engine: VideoEngineStatus["engine"]) => ({ ...status, engine })),
-  } as unknown as JarvisClient & { videoEngine: ReturnType<typeof vi.fn>; setVideoEngine: ReturnType<typeof vi.fn> };
+  } as unknown as IrisClient & { videoEngine: ReturnType<typeof vi.fn>; setVideoEngine: ReturnType<typeof vi.fn> };
 }
 
 describe("VideoEngine", () => {

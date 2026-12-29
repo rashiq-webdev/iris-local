@@ -1,4 +1,4 @@
-"""Jarvis's own state in one SQLite database (Jarvis 2.0 milestone 3.2, finding B4).
+"""Iris's own state in one SQLite database (Iris 2.0 milestone 3.2, finding B4).
 
 Settings and the short-term conversation used to be JSON files rewritten whole by every process that changed them:
 the voice server, the settings CLI, both dashboards, child assistant.py processes and hooks. Two writers at once
@@ -8,7 +8,7 @@ changed key by key, so concurrent changes to different settings both survive.
     %LOCALAPPDATA%\\OpenJarvisLocal\\jarvis.sqlite3   (WAL mode; the schema version is PRAGMA user_version)
 
 On first use the old settings.json / conversation.json are imported (and kept as they were). settings.json is also
-re-written after every change as a mirror, so going back to an older Jarvis version keeps your settings.
+re-written after every change as a mirror, so going back to an older Iris version keeps your settings.
 Standard library only.
 """
 from contextlib import closing
@@ -29,7 +29,7 @@ MIGRATIONS = [
         unfinished INTEGER NOT NULL DEFAULT 0, groups_json TEXT NOT NULL DEFAULT '[]');
     CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     """,
-    # v2: the task engine (jarvis_core/tasks.py, Jarvis 2.0 Phase 4).
+    # v2: the task engine (jarvis_core/tasks.py, Iris 2.0 Phase 4).
     """
     CREATE TABLE tasks (
         id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', channel TEXT NOT NULL DEFAULT '',
@@ -153,7 +153,7 @@ def write_settings(changes):
             raise
     finally:
         connection.close()
-    try:  # the mirror for older Jarvis versions; never the source of truth
+    try:  # the mirror for older Iris versions; never the source of truth
         state.atomic_write(state.SETTINGS, json.dumps(stored, indent=2))
     except OSError:
         pass

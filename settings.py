@@ -1,4 +1,4 @@
-"""Trusted Jarvis settings: permission mode, approved folders, grants, profile.
+"""Trusted Iris settings: permission mode, approved folders, grants, profile.
 
 Only you run this (or use the dashboard Security tab). No model tool can call it.
 """

@@ -1,7 +1,7 @@
 """Talk through this PC: a paired phone's voice on the PC's speakers (owner's request 2026-12-01).
 
 Safeguards, like the PC microphone (jarvis_server/mic.py): the device needs its own "pc_speak" grant (off by
-default); refused while Jarvis is paused, in safe mode, during Privacy Mode, or when the PC is locked; one phone at a
+default); refused while Iris is paused, in safe mode, during Privacy Mode, or when the PC is locked; one phone at a
 time; 30 minutes at most; an always-on-top notice on the PC while it plays (jarvis_core/speak_worker.py); every start,
 end, refusal and failure is audited - never audio.
 

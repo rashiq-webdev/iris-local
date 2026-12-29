@@ -1,4 +1,4 @@
-"""/api/v1: the API Jarvis Desktop uses (Jarvis 2.0 milestones 3.4 + 6.1).
+"""/api/v1: the API Iris Desktop uses (Iris 2.0 milestones 3.4 + 6.1).
 
 Signing in: the desktop app runs on this PC and reads the local token file (only this Windows account can read it),
 then POST /api/v1/session {"token"} returns a session token it sends as "Authorization: Bearer <session>". Bearer
@@ -9,6 +9,7 @@ call the same code.
     POST /api/v1/session        {"token"} -> {"session", "expires"}
     GET  /api/v1/status         what the HUD shows (busy, steps, pending approval, Claude sessions, PC metrics, ...)
     POST /api/v1/chat           {"text", "lang"?, "speak"?} -> {"reply", "tools", "brain", "seconds", "audio"?}
+    POST /api/v1/chat/pictures  the same, with up to 8 photos or video stills; answered by the local model without tools
     POST /api/v1/chat/stream    the same, with the reply as it is written (one JSON event per line: text, reset,
                                 done/error); POST /api/v1/chat/stop ends only that reply
     POST /api/v1/voice?lang=    raw 16 kHz 16-bit mono PCM -> like chat, plus "heard" (same voice lock and noise gate)
@@ -21,7 +22,7 @@ call the same code.
     POST /api/v1/tasks/{id}/answer {"approval_id", "allow"}   answer the question a task is waiting on
     POST /api/v1/agents/answer  a Claude Code / Codex prompt's answer (only options that prompt offered)
     POST /api/v1/claude/send | /api/v1/claude/start | /api/v1/codex/send   {"confirmed": true, ...} like the HUD
-    GET  /api/v1/dev/processes  processes Jarvis started; /{name}/output (secrets scrubbed); POST /{name}/stop
+    GET  /api/v1/dev/processes  processes Iris started; /{name}/output (secrets scrubbed); POST /{name}/stop
     POST /api/v1/control        the HUD's controls (brain, cloud scope with consent, wake word, keep awake, pause/resume)
     POST /api/v1/settings/local-only {"on", "confirmed"?}  strict local-only mode; off needs this PC + confirmed
     GET  /api/v1/diag/client-stats  the phone live view's own measurements (opt-in ?stats=1; this PC only): scripts/read_client_stats.py
@@ -39,7 +40,7 @@ call the same code.
                                 POST /reminders/{id}/action {"action": "pause"|"resume"|"delete"}; /watches/{id}/delete
     GET  /api/v1/preferences    saved preferences + on/off; POST /preferences {"name", "value"}; /preferences/forget
                                 {"name"}; /preferences/enabled {"on"}
-    POST /api/v1/settings/roots {"action": "add"|"remove", "path"}   extra folders Jarvis's file tools may use
+    POST /api/v1/settings/roots {"action": "add"|"remove", "path"}   extra folders Iris's file tools may use
     POST /api/v1/settings/grants {"grants": [...]}                   standing approvals (only the grantable ones)
     GET  /api/v1/settings/keys  which of the user's keys are stored (never the keys) and the Claude endpoint;
                                 POST {"action": "set"|"remove"|"endpoint", "name"?, "value"?, "url"?} (this PC only)
@@ -119,6 +120,10 @@ async def status(request):
 
 async def chat(request):
     return await voice.text(request)
+
+
+async def chat_pictures(request):
+    return await voice.pictures(request)
 
 
 async def chat_stream(request):
@@ -266,7 +271,7 @@ async def dev_output(request):
 
 
 async def dev_stop(request):
-    """Stop a process Jarvis started (only those; the app confirms first)."""
+    """Stop a process Iris started (only those; the app confirms first)."""
     if not web.authorized(request):
         return web.denied()
     refused = await web.check(request, "dev.stop")
@@ -297,7 +302,7 @@ async def devices_revoke(request):
 
 
 async def set_mode(request):
-    """Change the permission mode from the desktop app. Advanced needs an explicit confirm; while Jarvis is paused
+    """Change the permission mode from the desktop app. Advanced needs an explicit confirm; while Iris is paused
     only lowering to safe is allowed (the emergency stop wins)."""
     if not web.authorized(request):
         return web.denied()
@@ -522,7 +527,7 @@ async def secure_screen_input(request):
     """POST /api/v1/screen/secure/input: ONE tap, key or text, signed by an enrolled phone (jarvis_core/secure_screen.request_input).
     The body is the phone's signed JSON, relayed to the SYSTEM helper unchanged: the helper, not this server, decides whether the
     signature is good. Needs a paired device with the screen.view, screen.secure and screen.secure.control grants, both settings on,
-    Jarvis not paused and not in safe mode. Nothing typed is ever logged here."""
+    Iris not paused and not in safe mode. Nothing typed is ever logged here."""
     if not web.authorized(request):
         return web.denied()
     who = web.caller(request)
@@ -594,7 +599,7 @@ async def secure_screen_key(request):
 
 async def secure_screen(request):
     """GET /api/v1/screen/secure: one JPEG of the lock screen or a Windows permission prompt, view only. Needs the setting
-    on, this device's screen.view AND screen.secure grants, and Jarvis not paused. 409 {"reason": "not_locked"} when the
+    on, this device's screen.view AND screen.secure grants, and Iris not paused. 409 {"reason": "not_locked"} when the
     normal desktop is showing (use the ordinary screen view)."""
     if not web.authorized(request):
         return web.denied()
@@ -662,7 +667,7 @@ def _deep_configured(settings):
 
 
 async def models_deep(request):
-    """The optional Colibri deep brain: set up? running? (Jarvis Desktop on this PC only; never the key.)"""
+    """The optional Colibri deep brain: set up? running? (Iris Desktop on this PC only; never the key.)"""
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
@@ -795,7 +800,7 @@ APP_PAGE = "https://openiris.in/download/#android"      # where a new phone gets
 
 async def connect_remote(request):
     """GET /api/v1/connect/remote: phone access over the user's own Tailscale (read-only; this PC only): installed,
-    signed in, HTTPS certificates, whether Jarvis is published to the tailnet, this PC's address, next steps."""
+    signed in, HTTPS certificates, whether Iris is published to the tailnet, this PC's address, next steps."""
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
@@ -1113,7 +1118,7 @@ async def web_search_get(request):
 
 
 async def chat_session_resume(request):
-    """POST /api/v1/chat/sessions/{session_id}/resume: make Jarvis remember that chat's last exchanges, so the next message
+    """POST /api/v1/chat/sessions/{session_id}/resume: make Iris remember that chat's last exchanges, so the next message
     carries on from it. Refused while a request is running."""
     if not web.authorized(request):
         return web.denied()
@@ -1379,8 +1384,8 @@ async def preferences_enabled(request):
 
 
 def check_root(path):
-    """An extra folder for Jarvis's file tools: an existing local folder, never a drive root, a network share,
-    Windows, Program Files or Jarvis's own data (the classic dashboard's rules, plus the last two)."""
+    """An extra folder for Iris's file tools: an existing local folder, never a drive root, a network share,
+    Windows, Program Files or Iris's own data (the classic dashboard's rules, plus the last two)."""
     import os
     from pathlib import Path
 
@@ -1599,7 +1604,7 @@ async def privacy_set(request):
 
 
 async def notifications_list(request):
-    """The phones' recent notifications, for Jarvis Desktop on this PC only (memory only; never logged)."""
+    """The phones' recent notifications, for Iris Desktop on this PC only (memory only; never logged)."""
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
@@ -1644,7 +1649,7 @@ async def notifications_change(request):
 
 
 def _clipboard_refused():
-    """Never while the PC is locked, Jarvis is paused or the other Windows account is on screen."""
+    """Never while the PC is locked, Iris is paused or the other Windows account is on screen."""
     from jarvis_core import sessions
 
     if state.paused():
@@ -1703,7 +1708,7 @@ async def clipboard_pc_write(request):
 
 
 async def clipboard_settings(request):
-    """For Jarvis Desktop on this PC: which devices get the PC's copies by themselves, and what crossed lately."""
+    """For Iris Desktop on this PC: which devices get the PC's copies by themselves, and what crossed lately."""
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
@@ -1764,7 +1769,7 @@ async def clipboard_settings_change(request):
 
 
 async def continuity_send(request):
-    """From Jarvis Desktop to a phone (C9): {"device", "kind": "link"|"text"|"file"|"ring"|"ring_stop"|"media",
+    """From Iris Desktop to a phone (C9): {"device", "kind": "link"|"text"|"file"|"ring"|"ring_stop"|"media",
     "url"|"text"|"path"|"action"}. Queued with an expiry; delivered only while the device keeps its grant.
     "Sent" means queued, not that the phone acted (ringing and media also need the phone's own switch)."""
     if not web.authorized(request):
@@ -1841,7 +1846,7 @@ async def continuity_pc(request):
 
 
 async def calls_overview(request):
-    """Each phone's call state and how the last command went (Jarvis Desktop on this PC only)."""
+    """Each phone's call state and how the last command went (Iris Desktop on this PC only)."""
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:
@@ -1853,7 +1858,7 @@ async def calls_overview(request):
 
 async def calls_command(request):
     """{"device", "kind": "dial"|"answer"|"decline"|"hangup"|"reply", "number" | "key", "title", "text"}: only from
-    Jarvis Desktop; dialling confirmed; answer/decline only while that phone is ringing. "Sent" means queued."""
+    Iris Desktop; dialling confirmed; answer/decline only while that phone is ringing. "Sent" means queued."""
     if not web.authorized(request):
         return web.denied()
     refused = await web.check(request, "connect.calls")
@@ -2006,6 +2011,7 @@ ROUTES = [
     Route("/api/v1/health", health), Route("/api/v1/session", session, methods=["POST"]),
     Route("/api/v1/updates", web.needs(A, check_updates)),
     Route("/api/v1/status", web.needs(A, status)), Route("/api/v1/chat", chat, methods=["POST"]),
+    Route("/api/v1/chat/pictures", chat_pictures, methods=["POST"]),
     Route("/api/v1/chat/stream", chat_stream, methods=["POST"]), Route("/api/v1/chat/stop", chat_stop, methods=["POST"]),
     Route("/api/v1/chat/sessions", web.needs(A, chat_sessions_list), methods=["GET"]),
     Route("/api/v1/chat/sessions/delete-all", chat_sessions_delete_all, methods=["POST"]),

@@ -49,7 +49,7 @@ def node_ip():
 
 def live_address():
     """The optional extra address LiveKit also listens on and advertises (setting live_address, e.g. this PC's private
-    VPN address, for phones that reach Jarvis over the VPN instead of Tailscale). "" unless it is a private IPv4
+    VPN address, for phones that reach Iris over the VPN instead of Tailscale). "" unless it is a private IPv4
     address (never 0.0.0.0 or loopback)."""
     from . import connect_vpn
 
@@ -120,7 +120,7 @@ def prepare(folder):
     rtc.update(node_ip=address, use_external_ip=False, tcp_port=7881, port_range_start=50100, port_range_end=50200)
     if extra:
         # LiveKit's node_ip is one address. To advertise Tailscale's AND the VPN's, name no node_ip and let LiveKit
-        # offer its own interfaces' addresses, limited to the ones wanted (127.0.0.1 for Jarvis Desktop).
+        # offer its own interfaces' addresses, limited to the ones wanted (127.0.0.1 for Iris Desktop).
         rtc.pop("node_ip", None)
         rtc["ips"] = {"includes": [f"{item}/32" for item in dict.fromkeys(("127.0.0.1", address, extra))]}
     agent_path = folder / "agent-token"
@@ -333,9 +333,9 @@ def _copy_log(pipe, handler):
 
 
 class _Job:
-    """A Windows job that kills LiveKit's children when Jarvis exits, however it exits (2026-11-30: a force-killed
-    Jarvis left livekit-server.exe and the agent running; the next Jarvis saw a healthy listener it didn't own and
-    never offered Jarvis Live). Only the children join it, never Jarvis itself (apps Jarvis opens must survive)."""
+    """A Windows job that kills LiveKit's children when Iris exits, however it exits (2026-11-30: a force-killed
+    Iris left livekit-server.exe and the agent running; the next Iris saw a healthy listener it didn't own and
+    never offered Iris Live). Only the children join it, never Iris itself (apps Iris opens must survive)."""
 
     _CREATE_SUSPENDED = 0x4
     _KILL_ON_JOB_CLOSE = 0x2000
@@ -559,7 +559,7 @@ class Supervisor:
         if getattr(self, "_warmed", False):
             return
         self._warmed = True
-        threading.Thread(target=warm_up, name="jarvis-live-warmup", daemon=True).start()
+        threading.Thread(target=warm_up, name="iris-live-warmup", daemon=True).start()
 
     def _watch(self):
         delay = 1
@@ -582,7 +582,7 @@ warm_hooks = []
 
 
 def warm_up():
-    """Right after a restart the first Jarvis Live call waited ~38 s for STT and ~30 s for TTS while the models
+    """Right after a restart the first Iris Live call waited ~38 s for STT and ~30 s for TTS while the models
     loaded (2026-11-30). Load them now: one short transcription, one short synthesis, and the everyday local brain.
     Each step is optional and timed in the audit (no content); a failure only skips that step."""
     timings = {}
@@ -661,7 +661,7 @@ def warm_for_call():
         if now - _call_warm["at"] < CALL_WARM_EVERY:
             return False
         _call_warm["at"] = now
-    threading.Thread(target=warm_up, name="jarvis-live-call-warmup", daemon=True).start()
+    threading.Thread(target=warm_up, name="iris-live-call-warmup", daemon=True).start()
     return True
 
 

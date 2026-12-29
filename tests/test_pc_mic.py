@@ -1,6 +1,7 @@
 """PC microphone safeguards, with an in-process phone, worker and Windows state."""
 import asyncio
 import json
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -214,6 +215,34 @@ class MicTests(unittest.IsolatedAsyncioTestCase):
         await asyncio.wait_for(task, 5)
         self.assertEqual(self.phone.code, 4403)
         self.assertTrue(self.worker.closed)
+
+    async def test_a_short_hold_up_of_the_pc_or_the_network_does_not_end_it(self):
+        """One packet that took over 0.2 s to send, or one permission check over 1 s, ended the owner's microphone with "PC
+        microphone timed out" (2026-12-26, five times)."""
+        real, slow = mic._access, [0]
+
+        def access(*args):
+            slow[0] += 1
+            if slow[0] == 12:
+                time.sleep(1.3)                  # a busy PC: this check is late, and nothing is sent until it has passed
+            return real(*args)
+
+        send, sent = self.phone.send_bytes, [0]
+
+        async def send_bytes(data):
+            sent[0] += 1
+            if sent[0] == 5:
+                await asyncio.sleep(0.5)         # a Wi-Fi hold-up
+            await send(data)
+
+        self.phone.send_bytes = send_bytes
+        with patch.object(mic, "_access", access):
+            task = await self.listening()
+            await asyncio.sleep(1.6)
+            self.assertFalse(task.done(), getattr(self.phone, "reason", ""))
+            self.settings["connect_pc_mic"] = False        # and the switch still ends it
+            await asyncio.wait_for(task, 5)
+        self.assertEqual(self.phone.reason, mic.SWITCH)
 
     async def test_privacy_mode_while_stalled(self):
         task = await self.listening()

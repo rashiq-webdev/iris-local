@@ -1,4 +1,4 @@
-"""Battery policy for local Ollama requests and Jarvis Live warm-up."""
+"""Battery policy for local Ollama requests and Iris Live warm-up."""
 import json
 import sys
 import threading
@@ -54,6 +54,9 @@ class KeepAliveTests(unittest.TestCase):
 
 class PowerWarmUpTests(IsolatedState):
     def test_warm_up_on_battery_and_ac(self):
+        # Loaded before sys.modules is patched: the patch forgets what is first imported inside it, and a second import fails.
+        import openjarvis.agents  # noqa: F401
+
         for battery in (True, False):
             with self.subTest(battery=battery):
                 recognizer = FakeRecognizer()

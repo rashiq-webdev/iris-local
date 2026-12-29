@@ -1,4 +1,4 @@
-# Jarvis Companion: security review (threat model skeleton)
+# Iris Companion: security review (threat model skeleton)
 
 Status: skeleton, 2026-12-06 (companion-docs lane). This is a **threat model to review against**, not a review. Every "Verified" cell is **no** until a reviewer records evidence and the date. Findings are added later in section 5. Platform facts are cited from ANDROID_PERMISSIONS.md.
 

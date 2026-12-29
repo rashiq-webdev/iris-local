@@ -1,4 +1,4 @@
-"""Commands from the PC to one paired device (Jarvis Connect), delivered on the app's events feed.
+"""Commands from the PC to one paired device (Iris Connect), delivered on the app's events feed.
 
 One queue per device. Every command has a kind (which decides the grant it needs, re-checked at delivery) and an
 expiry: a ring queued while the phone was offline never goes off hours later. Queuing wakes the device's waiting
@@ -34,7 +34,7 @@ def grants():
 
 
 MAX_PER_DEVICE = 50
-# While Jarvis is paused (emergency stop) only commands that end something are delivered.
+# While Iris is paused (emergency stop) only commands that end something are delivered.
 WHILE_PAUSED = {"ring_stop", "hangup"}
 
 _lock = threading.Lock()

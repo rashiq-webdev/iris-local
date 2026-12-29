@@ -1,6 +1,6 @@
 """The HUD's control buttons (/control): pause, lock, unlock, switch account, brain and scope
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """

@@ -1,10 +1,10 @@
-"""One permission check for everything Jarvis can be told to do (Jarvis 2.0 milestone 3.3, finding M7).
+"""One permission check for everything Iris can be told to do (Iris 2.0 milestone 3.3, finding M7).
 
-Two kinds of request reach Jarvis:
+Two kinds of request reach Iris:
 
 1. A request to the assistant (chat, voice, the phone's brain). The model picks tools; every tool call goes through
    broker.Broker.decide, which uses `tool_decision` below for its rules (risk tier x mode x channel x grants).
-2. A direct action from a screen the user is looking at (the HUD, the phone app, Jarvis Desktop): send to Claude,
+2. A direct action from a screen the user is looking at (the HUD, the phone app, Iris Desktop): send to Claude,
    unlock the PC, change the mode, forget a note... Each one is named in ACTIONS and its route calls `authorize`
    before doing anything. ROUTES lists every POST route of the server; a test fails if a route is missing from it,
    or if an action route doesn't go through `authorize`, so a new route can't skip the check.
@@ -15,16 +15,16 @@ explicit value (`is False`, `== "cancel"`), never by "anything but the risky val
 as a JSON object (415 / 413 / 400) before any rule runs. tests/test_body_authorization.py enforces this for every rule.
 
 Rules for a direct action (all enforced here, audited with the caller):
-- paused: during an emergency stop only actions that stop Jarvis or take permissions away go ahead;
+- paused: during an emergency stop only actions that stop Iris or take permissions away go ahead;
 - safe mode: actions that drive the PC or coding agents are refused;
 - confirm: the screen must have shown the user what will happen and sent `confirmed: true`;
-- this PC only: some settings change only from the PC itself (Jarvis Desktop or the HUD at the PC), never over
+- this PC only: some settings change only from the PC itself (Iris Desktop or the HUD at the PC), never over
   Tailscale or from a paired phone (device scope);
 - remote web sessions: a browser signed in with the call PIN from another device has no device, so it has one shared grant
   set of its own (setting remote_web_grants, "assistant" unless the owner adds more at this PC), and none at all while
   the owner has turned PIN sign-in from other devices off (remote_pin_sign_in);
-- device grants (Jarvis Connect C1): a request from a paired device needs that device's grant for the capability the
-  action uses (app_devices.CAPABILITIES). Stopping Jarvis or taking access away never needs a grant.
+- device grants (Iris Connect C1): a request from a paired device needs that device's grant for the capability the
+  action uses (app_devices.CAPABILITIES). Stopping Iris or taking access away never needs a grant.
 """
 from dataclasses import dataclass
 from typing import Callable
@@ -64,7 +64,7 @@ class Rule:
 
 @dataclass(frozen=True)
 class Caller:
-    channel: str = "web"          # "desktop" (Jarvis Desktop), "phone" (paired app), "web" (HUD / call page)
+    channel: str = "web"          # "desktop" (Iris Desktop), "phone" (paired app), "web" (HUD / call page)
     device: str = ""              # the paired device id, when there is one
     this_pc: bool = False         # the request comes from this PC itself (not Tailscale, not another machine)
     unpaired: bool = False        # sent a device key that names no paired device: every action is refused
@@ -81,12 +81,12 @@ def _says_yes_to_an_agent(data):
 
 
 def _control_capability(data):
-    """Stopping or reducing what Jarvis can do needs no grant; everything else on /control is the assistant's."""
+    """Stopping or reducing what Iris can do needs no grant; everything else on /control is the assistant's."""
     return None if _control_paused(data) and data.get("action") != "resume" else "assistant"
 
 
 def _control_paused(data):
-    """/control actions that still work during an emergency stop: only ones that stop Jarvis or reduce what it can
+    """/control actions that still work during an emergency stop: only ones that stop Iris or reduce what it can
     do (unlock, switch account, wider cloud access and media keys wait for Resume)."""
     action = str(data.get("action", ""))
     if action in {"cancel", "pause", "resume", "lock", "keep_awake_off", "brain_local", "wake_set"}:
@@ -110,7 +110,7 @@ ACTIONS = {
     "pc.unlock": Rule(confirm=True, capability="pc.power"),
     "pc.switch": Rule(confirm=True, capability="pc.power"),
     "dev.stop": Rule(confirm=True, while_paused=True),
-    # Jarvis's own requests and approvals
+    # Iris's own requests and approvals
     "approval.answer": Rule(while_paused=True, capability="assistant", not_by_pin=_says_yes),
     "request.stop": Rule(while_paused=True),
     "control": Rule(confirm=lambda data: data.get("action") == "scope_set" and data.get("scope") == "all",
@@ -130,7 +130,7 @@ ACTIONS = {
     "settings.mode": Rule(confirm=lambda data: data.get("mode") == "advanced", this_pc_only=True,
                           while_paused=lambda data: data.get("mode") == "safe"),
     "settings.grants": Rule(this_pc_only=True, while_paused=lambda data: data.get("adds") is False),
-    # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): turning it ON only reduces what Jarvis can do, so this PC
+    # Strict local-only mode (docs/intelligence/LOCAL_ONLY.md): turning it ON only reduces what Iris can do, so this PC
     # or a paired phone with the assistant grant may, even while paused. Turning it OFF: this PC only, confirmed,
     # and not while paused.
     "settings.local_only": Rule(this_pc_only=lambda data: data.get("on") is not True,
@@ -173,7 +173,7 @@ ACTIONS = {
     "models.unload": Rule(while_paused=True),
     # The everyday local model, or warming one up (b03): this PC, or a paired phone with the "models" grant.
     "models.select": Rule(capability="models"),
-    # Letting an experimental model use tools (after Jarvis's own tests passed): only on this PC, and confirmed.
+    # Letting an experimental model use tools (after Iris's own tests passed): only on this PC, and confirmed.
     # Taking the permission away is always allowed, even during an emergency stop.
     # Importing a model file, adopting an Ollama model or registering a local endpoint: this PC only, confirmed.
     "models.import": Rule(this_pc_only=True, in_safe_mode=False,
@@ -187,7 +187,7 @@ ACTIONS = {
     "models.brains": Rule(this_pc_only=True, in_safe_mode=False),
     "models.trust": Rule(this_pc_only=True, confirm=lambda data: data.get("action") in ("grant", "grant_read_only", "reconfirm_unsigned"),
                          in_safe_mode=False, while_paused=lambda data: data.get("action") == "revoke"),
-    # Setting up or removing Jarvis Live (downloads the LiveKit server and Python packages): this PC only, confirmed,
+    # Setting up or removing Iris Live (downloads the LiveKit server and Python packages): this PC only, confirmed,
     # never in safe mode. Cancelling is always allowed.
     "live.setup": Rule(this_pc_only=True, in_safe_mode=False,
                        confirm=lambda data: data.get("action") in ("start", "remove"),
@@ -206,7 +206,7 @@ ACTIONS = {
     # Talk through this PC: the phone's voice on the PC's speakers; its own grant, off by default.
     "connect.speak": Rule(in_safe_mode=False, capability="pc_speak"),
     "connect.mic.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
-    # Talking to Jarvis uses the same device grant as /turn and /api/v1/chat/stream.
+    # Talking to Iris uses the same device grant as /turn and /api/v1/chat/stream.
     "live.session": Rule(capability="assistant"),
     "connect.audio.settings": Rule(this_pc_only=True, while_paused=lambda data: data.get("enabled") is False),
     "connect.input.stop": Rule(while_paused=True),
@@ -229,7 +229,7 @@ ACTIONS = {
                         while_paused=lambda data: data.get("action") == "stop"),
     "voice.enroll": Rule(capability="assistant"),
     "voice.lock": Rule(while_paused=lambda data: data.get("action") == "on", capability="assistant"),
-    # The owner's settings for a paired device (Jarvis Connect C1): only from this PC; while paused, grants can only
+    # The owner's settings for a paired device (Iris Connect C1): only from this PC; while paused, grants can only
     # be taken away.
     "connect.device": Rule(this_pc_only=True, while_paused=lambda data: data.get("adds") is False),
     # Memory, preferences, reminders
@@ -242,7 +242,7 @@ ACTIONS = {
     # (deleting everything also confirmed), also while paused.
     "chat.resume": Rule(capability="assistant"),
     "chat.delete": Rule(this_pc_only=True, confirm=lambda data: data.get("all") is True, while_paused=True),
-    # Jarvis Companion personalization (jarvis_server/companion_personal.py, docs/companion/PERSONALIZATION.md). A phone acts only on
+    # Iris Companion personalization (jarvis_server/companion_personal.py, docs/companion/PERSONALIZATION.md). A phone acts only on
     # its OWN data (the route enforces whose it is); this PC may manage any device. The on/off switch is this PC only; turning it
     # off is also allowed during an emergency stop. Deleting memory works while paused; the delete of everything is confirmed.
     "companion.feature": Rule(this_pc_only=True, while_paused=lambda data: data.get("on") is False),
@@ -268,7 +268,7 @@ ACTIONS = {
     "phone.wake_samples": Rule(capability="assistant"),
     "phone.google_key": Rule(capability="assistant"),
     "device.status": Rule(while_paused=True),  # a paired device reporting its battery / OS / model
-    # Jarvis Connect C2: pairing new devices (only at the PC, never while paused); a device offering its key
+    # Iris Connect C2: pairing new devices (only at the PC, never while paused); a device offering its key
     "connect.pair": Rule(this_pc_only=True),
     # Install Tailscale and publish Iris to the owner's own tailnet: this PC only, confirmed. Stopping it always works.
     "connect.remote.setup": Rule(this_pc_only=True, confirm=lambda data: data.get("stop") is not True,
@@ -287,6 +287,11 @@ ACTIONS = {
     # The "Phone addresses" list: only at the PC; checking only reads; while paused the owner's list can only shrink
     "connect.addresses.check": Rule(this_pc_only=True, while_paused=True),
     "connect.addresses.custom": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
+    # Other PCs (pc_link): this PC as a device of another one. Only at the PC, never for a phone. While paused only removing one
+    # goes ahead; controlling the other PC's screen counts as driving a PC, so not in safe mode. The other PC checks its own grants.
+    "connect.pcs": Rule(this_pc_only=True, while_paused=lambda data: data.get("action") == "remove"),
+    "connect.pcs.use": Rule(this_pc_only=True),
+    "connect.pcs.input": Rule(this_pc_only=True, in_safe_mode=False),
     # Privacy Mode (C4): the device's "privacy" grant; turning it on is confirmed on the screen; while paused only off
     "privacy.set": Rule(confirm=lambda data: data.get("on") is True, capability="privacy",
                         while_paused=lambda data: data.get("on") is False),
@@ -303,7 +308,7 @@ ACTIONS = {
     # link or presses media keys on the PC (its "continuity" grant; drives the PC, so not in safe mode)
     "connect.continuity": Rule(this_pc_only=True, while_paused=lambda data: data.get("kind") == "ring_stop"),
     "continuity.pc": Rule(capability="continuity", in_safe_mode=False),
-    # Calls and replies (C10): only from Jarvis Desktop; dialling is confirmed; while paused only decline / hang up
+    # Calls and replies (C10): only from Iris Desktop; dialling is confirmed; while paused only decline / hang up
     "connect.calls": Rule(this_pc_only=True, confirm=lambda data: data.get("kind") == "dial",
                           while_paused=lambda data: data.get("kind") in ("decline", "hangup")),
     "device.calls": Rule(capability="calls", while_paused=True),  # the phone reporting its call state
@@ -325,6 +330,7 @@ ROUTES = {
     "/api/v1/approve": "approval.answer", "/approve": "approval.answer", "/api/v1/approve/voice": "approval.answer",
     "/api/v1/stop": "request.stop", "/stop": "request.stop", "/api/v1/chat/stop": "request.stop",
     "/api/v1/chat/stream": "assistant",
+    "/api/v1/chat/pictures": "assistant",
     "/api/v1/chat/sessions/{session_id}/resume": "chat.resume", "/api/v1/chat/sessions/{session_id}/delete": "chat.delete",
     "/api/v1/chat/sessions/delete-all": "chat.delete",
     "/api/v1/memory/v2/add": "memory.v2.write", "/api/v1/memory/v2/update": "memory.v2.write",
@@ -396,6 +402,9 @@ ROUTES = {
     "/api/v1/connect/alt/duckdns": "connect.alt.duckdns", "/api/v1/connect/alt/forget": "connect.alt.forget",
     "/api/v1/connect/alt/wireguard": "connect.alt.wireguard", "/api/v1/connect/alt/check": "connect.alt.check",
     "/api/v1/connect/addresses/check": "connect.addresses.check", "/api/v1/connect/addresses/custom": "connect.addresses.custom",
+    "/api/v1/connect/pcs/look": "connect.pcs", "/api/v1/connect/pcs/pair": "connect.pcs",
+    "/api/v1/connect/pcs/{pc_id}/change": "connect.pcs", "/api/v1/connect/pcs/{pc_id}/download": "connect.pcs.use",
+    "/api/v1/connect/pcs/{pc_id}/upload": "connect.pcs.use", "/api/v1/connect/pcs/{pc_id}/clipboard": "connect.pcs.use",
     "/api/v1/connect/privacy": "privacy.set",
     "/api/v1/connect/files/shares": "files.share", "/api/v1/connect/files/upload": "files.write",
     "/api/v1/connect/files/upload/{upload_id}/chunk": "files.write",
@@ -468,7 +477,7 @@ CODE_ACTIONS_LABEL = f"Safe mode is on: {ASSISTANT_NAME} doesn't control the PC 
 def authorize(action, data=None, caller=None, *, quiet=False):
     """None when this direct action may go ahead; otherwise (message, http status) to refuse it. Audited either way,
     except quiet=True for re-checks that repeat every second or sentence during a call (a refusal is always audited:
-    one Jarvis Live call wrote an "allowed" entry every second, 2026-12-01)."""
+    one Iris Live call wrote an "allowed" entry every second, 2026-12-01)."""
     rule = ACTIONS[action]
     data = data or {}
     caller = caller or Caller()

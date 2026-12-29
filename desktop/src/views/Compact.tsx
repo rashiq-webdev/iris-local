@@ -1,12 +1,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useState } from "react";
-import { JarvisClient } from "../api";
+import { IrisClient } from "../api";
 import type { Status } from "../types";
 import "./Compact.css";
 import { BRAND } from "../branding";
 
-export default function Compact({ client: providedClient }: { client?: JarvisClient }) {
-  const [client] = useState(() => providedClient ?? new JarvisClient());
+export default function Compact({ client: providedClient }: { client?: IrisClient }) {
+  const [client] = useState(() => providedClient ?? new IrisClient());
   const [attempt, setAttempt] = useState(0);
   const [signIn, setSignIn] = useState<"checking" | "ready" | "offline" | "failed">("checking");
   const [status, setStatus] = useState<Status | null>(null);

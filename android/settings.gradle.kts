@@ -15,5 +15,5 @@ dependencyResolutionManagement {
         maven("https://jitpack.io") { content { includeGroup("com.github.davidliu") } }
     }
 }
-rootProject.name = "JarvisApp"
+rootProject.name = "IrisApp"
 include(":app")

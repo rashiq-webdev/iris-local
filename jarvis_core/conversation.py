@@ -13,6 +13,7 @@ from . import state
 PATH = state.ROOT / "conversation.json"
 KEEP = 12
 CONTEXT_TURNS = 4
+LOCAL_TURNS, LOCAL_CHARS = 10, 4000   # the PC's own model gets more: with 4, a price said five messages ago was gone
 IDLE_SECONDS = 1800
 _lock = threading.Lock()
 
@@ -63,11 +64,23 @@ def forget(user_text):
     storage.delete_turns(user_text)
 
 
+def _fitting(items):
+    """The newest exchanges that fit in LOCAL_CHARS, never fewer than CONTEXT_TURNS."""
+    size, keep = 0, 0
+    for item in reversed(items):
+        size += len(item["user"]) + len(item["reply"][:300]) + len(item.get("tools") or "")
+        if keep >= CONTEXT_TURNS and size > LOCAL_CHARS:
+            break
+        keep += 1
+    return items[-keep:] if keep else []
+
+
 def context(cloud=False, since=None):
     """The recent conversation as text. cloud=True: only exchanges the cloud brain handled. since (ISO time): only
     exchanges from then on (the user's consent to send everything, v2 2.11)."""
     items = [item for item in recent() if (not cloud or item.get("brain") == "cloud")
-             and (not since or str(item.get("time", "")) > since)][-CONTEXT_TURNS:]
+             and (not since or str(item.get("time", "")) > since)]
+    items = items[-CONTEXT_TURNS:] if cloud or since else _fitting(items[-LOCAL_TURNS:])
     if not items:
         return ""
     lines = ["Conversation so far (most recent last):"]

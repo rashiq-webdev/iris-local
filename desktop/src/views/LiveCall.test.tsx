@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RoomEvent } from "livekit-client";
-import { ApiError, type JarvisClient } from "../api";
+import { ApiError, type IrisClient } from "../api";
 import type { LiveSession, LiveStatus } from "../liveApi";
 import LiveCall from "./LiveCall";
 import { BRAND } from "../branding";
@@ -39,12 +39,12 @@ class Mic {
 
 const mic = new Mic();
 const session: LiveSession = { url: "wss://room.invalid", token: "test-only" };
-const request = vi.fn<JarvisClient["request"]>();
+const request = vi.fn<IrisClient["request"]>();
 const pendingPath = "/api/v1/live/pending?room=desktop-room";
 let liveStatus: LiveStatus;
 
 function open() {
-  const view = render(<LiveCall client={{ request } as unknown as Pick<JarvisClient, "request">} />);
+  const view = render(<LiveCall client={{ request } as unknown as Pick<IrisClient, "request">} />);
   fireEvent.click(screen.getByRole("button", { name: "Call" }));
   return view;
 }

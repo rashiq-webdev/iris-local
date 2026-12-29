@@ -1,22 +1,22 @@
-# Jarvis Companion: product requirements
+# Iris Companion: product requirements
 
 Status: draft, 2026-12-06 (companion-docs lane). Facts about Android are in ANDROID_PERMISSIONS.md; this file says what we build and what counts as done.
 
 ## 1. What it is
 
-An optional floating orb on the phone (Android overlay window) that gives one-tap access to Jarvis from any app, shows proactive updates that Jarvis already knows about
+An optional floating orb on the phone (Android overlay window) that gives one-tap access to Iris from any app, shows proactive updates that Iris already knows about
 (Claude/Codex finished, a task failed, an approval is waiting, a reminder, PC battery/storage/temperature, a device connected or disconnected, model download done,
-file transfer done, pairing, security), and lets the user talk, type, approve or stop. It is a front end to what Jarvis already does: the PC permission broker
+file transfer done, pairing, security), and lets the user talk, type, approve or stop. It is a front end to what Iris already does: the PC permission broker
 (`permissions.py`, `run_request()` channels), `PcClient`, `PhoneBrain`, `JarvisService` and `Overlay.kt`. It is **off by default** and **not part of the public beta unless it passes the acceptance tests**.
 
 ## 2. Goals
 
-1. One small, optional entry point to Jarvis that works over other apps and also without any overlay permission (tile, widget, shortcuts, notifications, Share Sheet).
-2. Local-first, deterministic updates: events come from state Jarvis already has; text comes from fixed templates; **no LLM call per event**.
+1. One small, optional entry point to Iris that works over other apps and also without any overlay permission (tile, widget, shortcuts, notifications, Share Sheet).
+2. Local-first, deterministic updates: events come from state Iris already has; text comes from fixed templates; **no LLM call per event**.
 3. The user is always told where an action runs: on the phone, on the PC, or on an explicitly authorised cloud model. Nothing moves to the cloud automatically.
 4. The same security rules as everywhere else: one permission broker, confirmation for consequential actions, redaction, no lock-screen leaks, and the orb can never turn on a permission by itself.
 5. Static when idle: no polling loop, no wake lock, no running animation while collapsed. Measured on a release build before it is allowed on.
-6. Personal and inspectable: name, look, personality and what Jarvis remembers are editable, exportable and deletable by the user.
+6. Personal and inspectable: name, look, personality and what Iris remembers are editable, exportable and deletable by the user.
 
 ## 3. Non-goals
 
@@ -33,7 +33,7 @@ file transfer done, pairing, security), and lets the user talk, type, approve or
 | Persona | Needs | Constraint |
 |---|---|---|
 | Owner, hands-free (phone plus smart glasses plus a Windows PC) | start voice from anywhere, see "Codex finished", approve or stop remotely | will not accept battery drain or surprise permission prompts |
-| Public beta user | install, pair, use Jarvis; never enables the companion | the companion must be invisible and cost nothing when off |
+| Public beta user | install, pair, use Iris; never enables the companion | the companion must be invisible and cost nothing when off |
 | User who relies on TalkBack or reduced motion | every orb action available without drag/long-press gestures | gestures need equivalents; no required animation |
 | Reviewer / security tester | can inspect what is stored and sent, and can prove it stops | stop works with no network; threat model in SECURITY_REVIEW.md |
 
@@ -66,7 +66,7 @@ The brief given to this lane contained the sentence "the final acceptance criter
 
 ## 7. Opt-in and feature gating
 
-- A single master switch "Jarvis Companion" in the Android app, **default off**, plus a build/runtime flag so the code path is unreachable when off. Sub-switches: orb, proactive notifications, briefings, tile/widget (these are Android-side opt-ins by the user adding them), Share Sheet action.
+- A single master switch "Iris Companion" in the Android app, **default off**, plus a build/runtime flag so the code path is unreachable when off. Sub-switches: orb, proactive notifications, briefings, tile/widget (these are Android-side opt-ins by the user adding them), Share Sheet action.
 - Everything stays gated until the A1-A10 evidence exists. The integrator turns the default on only with the product owner's decision (not part of this lane).
 - Cloud: never a default. Any cloud step is a visible, per-action authorisation (A6).
 - Personal memory and events are off until the user starts them; the first screen explains what is stored and where (the user's PC and phone only).

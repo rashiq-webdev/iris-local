@@ -53,9 +53,9 @@ internal object PairingFlow {
      */
     fun redeem(
         context: Context, address: String, kind: String, credential: String,
-        pin: String? = null, adopt: Boolean = false,
+        pin: String? = null, adopt: Boolean = false, name: String? = null,
     ): Result {
-        val startBase = Jarvis.base
+        val startBase = Iris.base
         if (address.isEmpty() || (!adopt && address != startBase)) return Result(Status.ADDRESS_CHANGED)
         val saved = LanClient.pinFor(address)
         if (pin != null && saved != null && !saved.equals(pin, ignoreCase = true)) {
@@ -63,9 +63,9 @@ internal object PairingFlow {
         }
         val trusted = saved ?: pin
         return try {
-            if (trusted != null) redeemPinned(context, startBase, address, kind, credential, trusted)
-            else redeemChecked(context, startBase, address, kind, credential)
-        } catch (error: Jarvis.PinMismatch) {
+            if (trusted != null) redeemPinned(context, startBase, address, kind, credential, trusted, name)
+            else redeemChecked(context, startBase, address, kind, credential, name)
+        } catch (error: Iris.PinMismatch) {
             Result(Status.PIN_MISMATCH, mismatchMessage(address))
         } catch (error: Exception) {
             unreachable(context, address, error)
@@ -87,17 +87,17 @@ internal object PairingFlow {
     }
 
     /** Case 2: the system's certificate check, the code sent as always. A failed certificate goes on to case 3. */
-    private fun redeemChecked(context: Context, startBase: String, address: String, kind: String, credential: String): Result {
+    private fun redeemChecked(context: Context, startBase: String, address: String, kind: String, credential: String, name: String?): Result {
         val body = deviceBody(context) {
             put("code", if (kind == CODE) credential else "").put("secret", if (kind == SECRET) credential else "")
         }
         val path = "/connect/pair"
         val reply = try {
-            Jarvis.send("$address$path", "POST", body, "application/json", null, null, 30_000, null, path, followRedirects = false)
+            Iris.send("$address$path", "POST", body, "application/json", null, null, 30_000, null, path, followRedirects = false)
         } catch (error: javax.net.ssl.SSLException) {
             return untrusted(context, address, error)
         }
-        return finish(context, startBase, address, reply, null)
+        return finish(context, startBase, address, reply, null, name)
     }
 
     /** Case 3, step one: look at the certificate (nothing is sent) and ask the owner to compare. */
@@ -114,9 +114,9 @@ internal object PairingFlow {
     }
 
     /** Cases 1 and 3, step two: a connection that trusts exactly [pin], and a proof instead of the code. */
-    private fun redeemPinned(context: Context, startBase: String, address: String, kind: String, credential: String, pin: String): Result {
+    private fun redeemPinned(context: Context, startBase: String, address: String, kind: String, credential: String, pin: String, name: String?): Result {
         val publicKey = DeviceIdentity.publicKey()
-        val begin = Jarvis.send("$address/connect/pair/begin", "POST", "{}".toByteArray(), "application/json", null, null,
+        val begin = Iris.send("$address/connect/pair/begin", "POST", "{}".toByteArray(), "application/json", null, null,
             15_000, null, "/connect/pair/begin", followRedirects = false, pin = pin)
         val begun = parse(begin.body)
         if (begin.status != 200) return failure(begin.status, begun)
@@ -124,9 +124,9 @@ internal object PairingFlow {
         if (nonce.isEmpty()) return Result(Status.REFUSED)
         val proof = PairingProof.proof(kind, credential, pin, nonce, java.util.Base64.getDecoder().decode(publicKey))
         val body = deviceBody(context) { put("kind", kind).put("proof", proof).put("nonce", nonce) }
-        val reply = Jarvis.send("$address/connect/pair", "POST", body, "application/json", null, null, 30_000, null,
+        val reply = Iris.send("$address/connect/pair", "POST", body, "application/json", null, null, 30_000, null,
             "/connect/pair", followRedirects = false, pin = pin)
-        return finish(context, startBase, address, reply, pin)
+        return finish(context, startBase, address, reply, pin, name)
     }
 
     private fun parse(text: String): JSONObject = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
@@ -143,12 +143,12 @@ internal object PairingFlow {
         else -> Result(Status.REFUSED, answer.optString("error"))
     }
 
-    private fun finish(context: Context, startBase: String, address: String, reply: Jarvis.Reply, pin: String?): Result {
+    private fun finish(context: Context, startBase: String, address: String, reply: Iris.Reply, pin: String?, name: String?): Result {
         val answer = parse(reply.body)
         if (reply.status != 200) return failure(reply.status, answer)
         val key = try { answer.getString("device_key") } catch (_: Exception) { return Result(Status.REFUSED) }
         // The address may have changed while this was in flight: a key from the old PC is never kept (it would be sent to the new one).
-        if (!Jarvis.adoptPairing(context, startBase, address, key, pin)) return Result(Status.ADDRESS_CHANGED)
+        if (!Iris.adoptPairing(context, startBase, address, key, pin, name)) return Result(Status.ADDRESS_CHANGED)
         // Learn the PC's other addresses (the Tailscale name, the tunnel name, the home address) NOW, not at the next 30 minute
         // sync: switching the app's address to one of them before this ran used to drop the pairing. Outside the lock.
         try { ConnectSync.refresh(context) } catch (_: Exception) { }

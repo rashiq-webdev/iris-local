@@ -1,4 +1,4 @@
-"""Write THIRD_PARTY_NOTICES.md from what Jarvis actually uses (launch brief D1).
+"""Write THIRD_PARTY_NOTICES.md from what Iris actually uses (launch brief D1).
 
 Reads, on the build machine:
 - Python: the packages pinned in requirements.lock, with each one's licence from the installed metadata;

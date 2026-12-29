@@ -59,6 +59,9 @@
     <string name="setup_connect_title">Connect to your computer</string>
     <string name="setup_connect_body">Do you have %1$s on your Windows computer? Connecting lets this phone and your computer work together.</string>
     <string name="setup_connect_none_btn">Not yet, continue without it</string>
+    <string name="setup_add_pc_title">Add another PC</string>
+    <string name="setup_add_pc_body">The PC you use now stays saved on this phone. Switch between them in Devices.</string>
+    <string name="setup_add_pc_keep">Keep using my current PC</string>
     <string name="setup_connect_address_label">Computer address</string>
     <string name="setup_connect_address_hint">Find it in %3$s: My devices, then Pair. It looks like your-pc.your-network.ts.net</string>
     <string name="setup_connect_address_error">That isn\'t an https address %1$s can use.</string>

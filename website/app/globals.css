@@ -101,9 +101,6 @@
 @theme inline {
   --font-mono: ui-monospace, "Cascadia Mono", "Consolas", "SFMono-Regular", monospace;
 }
-.eyebrow {
-  display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; font-weight: 500; color: var(--color-accent);
-}
 .card { border: 1px solid var(--color-line); border-radius: 16px; background: var(--color-panel); padding: 1.25rem; }
 /* In a layer, so a utility class (hidden, w-full...) can change a button. */
 @layer components {
@@ -160,14 +157,37 @@ summary:focus-visible, pre:focus-visible { outline: 2px solid var(--color-accent
 .questions details > div { max-width: 42rem; padding-bottom: 1.25rem; }
 
 /* A line of "this leads to that", drawn between two boxes. */
-.wire { flex: 1 0 1.5rem; min-width: 1.5rem; min-height: 1.75rem; background: linear-gradient(90deg, var(--color-accent), var(--color-violet)) center / 100% 2px no-repeat; }
-@media (max-width: 1023px) { .wire { background-size: 2px 100%; background-image: linear-gradient(var(--color-accent), var(--color-violet)); } }
-.glow { box-shadow: 0 0 0 1px var(--color-line), 0 30px 80px -20px color-mix(in srgb, var(--color-violet) 45%, transparent); }
+.wire { flex: 1 0 1.5rem; min-width: 1.5rem; min-height: 2.5rem; margin: 0.75rem 1rem; background: linear-gradient(var(--color-accent), var(--color-accent)) center / 100% 2px no-repeat; }
+@media (max-width: 1023px) { .wire { flex: none; width: 2px; min-width: 0; margin: 0.75rem 0; background-size: 2px 100%; background-image: linear-gradient(var(--color-accent), var(--color-accent)); } }
 html { overflow-x: hidden; }
 
-/* Aurora ground: a faint cyan-to-violet glow behind the header, dark theme only feels it; light keeps a flat ground. */
-body { background-image: radial-gradient(60rem 22rem at 50% -8rem, color-mix(in srgb, var(--color-violet) 12%, transparent), transparent 70%); background-repeat: no-repeat; }
 .prose h1, .prose h2, .prose h3 { font-family: var(--font-display); }
 .prose a { color: var(--color-accent); }
 :is(a.card, .card-link):hover { border-color: var(--color-accent); }
 header { background: color-mix(in srgb, var(--color-bg) 92%, transparent); }
+
+/* The only box in the drawing is the PC: being inside it is the point. */
+.inside { border: 2px solid var(--color-accent); border-radius: 16px; background: var(--color-panel); padding: 1.5rem; }
+
+/* The example at the top of the home page: the PC behind, the phone in front with the question. */
+.ask { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 17rem); min-width: 0; }
+.ask-pc { grid-area: 1 / 1 / 2 / 3; margin-right: 6rem; margin-bottom: 9rem; border: 1px solid var(--color-line); border-radius: 12px; background: var(--color-panel); padding: 1.25rem 1.5rem 7rem; }
+.ask-phone { grid-area: 1 / 2 / 2 / 3; align-self: end; margin-top: 11.5rem; border: 6px solid var(--color-panel-2); border-radius: 32px; background: var(--color-bg); padding: 1.25rem 1rem 1.5rem; }
+.ask-place { color: var(--color-muted); font-size: 0.875rem; }
+.ask-pc li { display: flex; justify-content: space-between; gap: 1rem; margin-inline: -0.75rem; border-radius: 8px; padding: 0.5rem 0.75rem; }
+.ask-pc li span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.ask-pc li span:last-child { flex: none; color: var(--color-muted); }
+.ask-pc ul { margin-top: 0.75rem; }
+.ask-held { background: color-mix(in srgb, var(--color-accent) 14%, transparent); }
+.ask-gone span:first-child { text-decoration: line-through; color: var(--color-muted); }
+.ask-state { margin-top: 1rem; max-width: 11rem; font-weight: 600; color: var(--color-accent); }
+.ask-you { width: fit-content; max-width: 90%; margin: 1rem 0 0 auto; border-radius: 16px 16px 4px 16px; background: var(--color-panel-2); padding: 0.6rem 0.9rem; }
+.ask-card { min-height: 11.5rem; margin-top: 0.75rem; border: 1px solid var(--color-line); border-radius: 4px 16px 16px 16px; background: var(--color-panel); padding: 1rem; }
+.ask figcaption { grid-column: 1 / -1; margin-top: 0.75rem; color: var(--color-muted); font-size: 0.875rem; text-align: right; }
+@media (max-width: 639px) {
+  .ask { grid-template-columns: minmax(0, 1fr); }
+  .ask-pc { grid-area: auto; margin: 0; border-radius: 12px 12px 0 0; border-bottom: 0; padding: 1rem 1.25rem; }
+  .ask-phone { grid-area: auto; margin: 0; border-width: 1px; border-color: var(--color-line); border-radius: 0 0 24px 24px; }
+  .ask-state { max-width: none; margin-top: 0.5rem; }
+  .ask-card { min-height: 10.5rem; }
+}

@@ -1,6 +1,6 @@
-"""Jarvis's helper for one Windows account: does screen and desktop work in the session it runs in.
+"""Iris's helper for one Windows account: does screen and desktop work in the session it runs in.
 
-Started at sign-in for every account (and by the "Jarvis (shared)" launcher). It connects out to the Jarvis
+Started at sign-in for every account (and by the "Iris (shared)" launcher). It connects out to the Iris
 server on 127.0.0.1 and waits for work; it never listens on a port. It only runs the desktop tools in
 jarvis_core.sessions.SESSION_TOOLS, and only calls the server sends (which the server's broker already approved).
 
@@ -30,7 +30,7 @@ HUD_URL = SERVER + "/"
 MUTEX_NAME = "Local\\JarvisSessionHelper"  # Local\ = one per Windows session
 EDGE = [Path(r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"),
         Path(r"C:\Program Files\Microsoft\Edge\Application\msedge.exe")]
-# This account's own log folder (only it and the Jarvis account may write there; scripts/secure-shared.ps1), so
+# This account's own log folder (only it and the Iris account may write there; scripts/secure-shared.ps1), so
 # problems in any account can be diagnosed from the main one.
 LOG = sessions.SHARED / "logs" / getpass.getuser() / "helper.log"
 
@@ -57,7 +57,7 @@ def open_hud():
 
 
 class Tools:
-    """The session tools, loaded once from the shared copy of Jarvis's code."""
+    """The session tools, loaded once from the shared copy of Iris's code."""
 
     def __init__(self):
         from jarvis_core import tools_calls, tools_desktop, tools_misc, tools_system
@@ -116,11 +116,11 @@ class Tools:
 
 
 class NotTheServer(Exception):
-    """A reply without the server's signature: something else is listening on Jarvis's port."""
+    """A reply without the server's signature: something else is listening on Iris's port."""
 
 
 def post(path, body, token, timeout):
-    """Signed request to the Jarvis server; the reply is used only if the server signed it (v2 2.2, finding H2)."""
+    """Signed request to the Iris server; the reply is used only if the server signed it (v2 2.2, finding H2)."""
     user = getpass.getuser()
     data = json.dumps(body, default=str).encode("utf-8")
     headers = {"Content-Type": "application/json", **sessions.request_headers(user, token, data)}
@@ -208,7 +208,7 @@ def main():
     tools, token, backoff = None, None, 2
     loaded = code_version()
     while True:
-        if code_version() != loaded:  # Jarvis copied new code here: restart so the new code is used
+        if code_version() != loaded:  # Iris copied new code here: restart so the new code is used
             restart(f"new {ASSISTANT_NAME} code")
         try:
             token = token or sessions.account_token(user)

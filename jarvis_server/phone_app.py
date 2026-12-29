@@ -1,6 +1,6 @@
 """The Android app: pairing, devices, notifications feed, phone brain relay, wake-word training
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """
@@ -221,7 +221,7 @@ async def connect_pair_begin(request):
 
 
 async def connect_pair(request):
-    """A new device redeems a pairing code or QR secret with its public key (Jarvis Connect C2). No sign-in: the
+    """A new device redeems a pairing code or QR secret with its public key (Iris Connect C2). No sign-in: the
     code is the proof. Single use, attempt-capped and rate-limited (connect_pairing).
 
     Over Tailscale (a certificate the phone checks) the code or secret is sent as before. On the home-network
@@ -262,7 +262,7 @@ async def connect_pair(request):
 
 
 async def app_identity(request):
-    """A device paired the old way offers its public key; the owner accepts it in Jarvis Desktop > My devices."""
+    """A device paired the old way offers its public key; the owner accepts it in Iris Desktop > My devices."""
     if not web.authorized(request) or not request.headers.get("x-jarvis-device"):
         return web.denied()
     refused = await web.check(request, "device.identity")
@@ -313,7 +313,7 @@ def net_generation_cached(max_age=30.0):
 
 async def app_connect_info(request):
     """For the paired app, over its authenticated connection: how to reach this PC on the home network (certificate
-    fingerprint to pin, port, addresses) and the state of its own security key (Jarvis Connect C2)."""
+    fingerprint to pin, port, addresses) and the state of its own security key (Iris Connect C2)."""
     if not web.authorized(request) or not request.headers.get("x-jarvis-device"):
         return web.denied()
     from jarvis_core import app_devices, connect_lan, connect_vpn
@@ -348,7 +348,7 @@ async def app_connect_info(request):
 
 
 async def app_events(request):
-    """The app's feed: Jarvis's alerts and approval requests (the "assistant" grant) and, for a phone that shares its
+    """The app's feed: Iris's alerts and approval requests (the "assistant" grant) and, for a phone that shares its
     notifications, commands such as dismissing one (the "notifications" grant, Connect C6)."""
     if not web.authorized(request):
         return web.denied()
@@ -416,7 +416,7 @@ async def app_download(request):
         return JSONResponse({"error": "The app hasn't been built yet."}, status_code=404)
     from starlette.responses import FileResponse
 
-    return FileResponse(str(apk), media_type="application/vnd.android.package-archive", filename="Jarvis.apk")
+    return FileResponse(str(apk), media_type="application/vnd.android.package-archive", filename="Iris.apk")
 
 
 async def brain_relay(request):
@@ -425,7 +425,7 @@ async def brain_relay(request):
     phone app (device key), only the phone brain's models, no streaming. Works while this PC is on."""
     if not web.authorized(request) or not request.headers.get("x-jarvis-device"):
         return web.denied()
-    refused = web.capability_refused(request, "assistant")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "assistant")  # Iris Connect C1: device grants
     if refused:
         return refused
     from jarvis_core import strict_local

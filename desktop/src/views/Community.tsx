@@ -3,7 +3,7 @@ import Loading from "../ui/Loading";
 import "./Community.css";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { changeDownload, deleteModel, getDownloads, getHub } from "../aiHub";
 import type { Download } from "../aiHub";
 import {
@@ -93,7 +93,7 @@ function isCompare(r: LabJob["result"]): r is CompareResult {
   return !!c && typeof c === "object" && !!c.a && !!c.b && typeof c.delta_pass_rate === "object";
 }
 
-interface Props { client: JarvisClient; poll?: Partial<PollIntervals> }
+interface Props { client: IrisClient; poll?: Partial<PollIntervals> }
 
 export default function Community({ client, poll }: Props) {
   const interval = { ...defaultPoll, ...poll };
@@ -364,7 +364,7 @@ function Banner() {
 type Guard = (key: string, action: () => Promise<void>) => Promise<void>;
 
 function Compare({ client, lab, options, a, b, setA, setB, suites, busy, guard, error, nameFor, reloadLab }: {
-  client: JarvisClient; lab: LabView | null; options: Option[]; a: string; b: string;
+  client: IrisClient; lab: LabView | null; options: Option[]; a: string; b: string;
   setA: (v: string) => void; setB: (v: string) => void; suites: string[]; busy: boolean;
   guard: Guard; error?: string; nameFor: (tag: string) => string; reloadLab: () => Promise<unknown>;
 }) {
@@ -426,7 +426,7 @@ function Compare({ client, lab, options, a, b, setA, setB, suites, busy, guard, 
 }
 
 function ImportPanel({ client, imports, job, setJob, busy, guard, errors, reload }: {
-  client: JarvisClient; imports: Imported[]; job: ImportJob | null; setJob: (j: ImportJob) => void;
+  client: IrisClient; imports: Imported[]; job: ImportJob | null; setJob: (j: ImportJob) => void;
   busy: boolean; guard: Guard; errors: Record<string, string>; reload: () => Promise<void>;
 }) {
   const [path, setPath] = useState("");
@@ -544,7 +544,7 @@ function ImportPanel({ client, imports, job, setJob, busy, guard, errors, reload
 }
 
 function LabPanel({ client, lab, options, model, setModel, suites, setSuites, busy, guard, error, nameFor, reloadLab, panelRef }: {
-  client: JarvisClient; lab: LabView | null; options: Option[]; model: string; setModel: (v: string) => void;
+  client: IrisClient; lab: LabView | null; options: Option[]; model: string; setModel: (v: string) => void;
   suites: string[]; setSuites: (s: string[]) => void; busy: boolean; guard: Guard; error?: string;
   nameFor: (tag: string) => string; reloadLab: () => Promise<unknown>; panelRef: React.RefObject<HTMLElement | null>;
 }) {

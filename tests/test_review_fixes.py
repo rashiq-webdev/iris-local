@@ -53,7 +53,7 @@ class RouteTests(IsolatedState):
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
         app_devices.update(self.device_id, grants=["screen.view", "screen.input", "assistant"])
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
 
     def test_a_key_for_a_removed_device_is_refused_not_treated_as_no_device(self):
         from jarvis_server import web

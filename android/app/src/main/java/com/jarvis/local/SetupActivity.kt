@@ -62,6 +62,8 @@ internal interface SetupHost {
     fun resume()
     fun runAgain()
     fun replayTour()
+    /** "Add another PC": the phone is paired, and pairs with one more (the PC in use stays saved). */
+    val adding: Boolean
 }
 
 internal class SetupActivity : ComponentActivity(), SetupHost {
@@ -70,13 +72,30 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
     override var mode by mutableStateOf(SetupMode.WIZARD)
     override var focus by mutableStateOf<Step?>(null)
     override val sdk get() = Build.VERSION.SDK_INT
-    override val hasAddress get() = Jarvis.hasAddress
-    override val address get() = Jarvis.base
+    override val hasAddress get() = Iris.hasAddress
+    override val address get() = Iris.base
     override val pcState get() = SetupGuide.effectivePc(state, facts.paired)
 
     override var tailscale by mutableStateOf(PhoneTailscale.MISSING)
     private var addressVersion by mutableStateOf(0)  // bumps when the saved address changes, so screens re-read it
     private var pendingPermission: Step? = null
+    private var addingFrom by mutableStateOf<String?>(null)  // the PC in use when "Add another PC" began
+    private var addFlow = false
+    override val adding get() = addingFrom != null
+
+    private fun beginAdding() {
+        addingFrom = Iris.book(this).adding() ?: Iris.pcs(this).firstOrNull { it.current }?.id
+        addFlow = addingFrom != null
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (!intent.getBooleanExtra(EXTRA_ADD, false)) return
+        beginAdding()
+        focus = Step.CONNECT
+        mode = SetupMode.FOCUS
+        refreshFacts()
+    }
 
     private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val step = pendingPermission ?: return@registerForActivityResult
@@ -91,8 +110,11 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Jarvis.appContext = applicationContext
+        Iris.appContext = applicationContext
         state = SetupStore.load(this)
+        if (savedInstanceState != null) {
+            addingFrom = savedInstanceState.getString("adding"); addFlow = savedInstanceState.getBoolean("addFlow")
+        } else if (intent?.getBooleanExtra(EXTRA_ADD, false) == true) beginAdding()
         focus = (savedInstanceState?.getString("focus") ?: intent?.getStringExtra(EXTRA_FOCUS))
             ?.let { name -> Step.entries.firstOrNull { it.name == name } }
         mode = savedInstanceState?.getString("mode")?.let { name -> SetupMode.entries.firstOrNull { it.name == name } }
@@ -106,13 +128,15 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
             statusBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
-        setContent { JarvisTheme { SetupRoot(this, addressVersion) } }
+        setContent { IrisTheme { SetupRoot(this, addressVersion) } }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putString("mode", mode.name)
         outState.putString("focus", focus?.name)
+        outState.putString("adding", addingFrom)
+        outState.putBoolean("addFlow", addFlow)
     }
 
     override fun onResume() {
@@ -125,7 +149,8 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
         val granted = buildSet {
             for (step in SetupGuide.PERMISSION_STEPS) if (isGranted(step)) add(step)
         }
-        facts = SetupGuide.Facts(paired = Jarvis.deviceKey(this) != null, granted = granted)
+        facts = SetupGuide.Facts(paired = Iris.deviceKey(this) != null, granted = granted)
+        if (addingFrom != null && facts.paired && Iris.pcs(this).firstOrNull()?.id != addingFrom) addingFrom = null  // added
         // A pairing made elsewhere (the QR link opens the main window) counts here too.
         if (facts.paired && state.pc != SetupGuide.Pc.PAIRED) update { SetupGuide.withPc(it, SetupGuide.Pc.PAIRED) }
     }
@@ -154,6 +179,7 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
     }
 
     override fun advance(step: Step, skipped: Boolean) {
+        if (addFlow) { finish(); return }
         if (mode == SetupMode.FOCUS) {
             // One step run again from the status: record it, then go back to the status.
             update { SetupGuide.mark(it, step, skipped) }
@@ -169,6 +195,7 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
     }
 
     override fun back(step: Step) {
+        if (addFlow) { finish(); return }  // the app goes back to the PC in use if none was added (AppShellActivity.onResume)
         if (mode == SetupMode.FOCUS) {
             focus = null
             mode = SetupMode.STATUS
@@ -199,14 +226,14 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
             return true
         }
         val normalized = PcAddress.normalize(text) ?: return false
-        Jarvis.setAddress(this, normalized)
+        Iris.setAddress(this, normalized)
         addressVersion++
         refreshFacts()
         return true
     }
 
     override fun pair(code: String, confirmedFingerprint: String?, onResult: (SetupPairing.Outcome) -> Unit) {
-        val pc = Jarvis.base
+        val pc = Iris.base
         thread(name = "setup-pair") {
             val result = SetupPairing.redeemCode(applicationContext, pc, code, confirmedFingerprint)
             runOnUiThread {
@@ -304,12 +331,17 @@ internal class SetupActivity : ComponentActivity(), SetupHost {
 
     companion object {
         const val EXTRA_FOCUS = "setup_focus"
+        const val EXTRA_ADD = "setup_add_pc"
+
+        /** "Add PC" on a phone that is already paired: the same connect step, and the PC in use stays saved. */
+        fun addPc(context: Context) = launch(context, Step.CONNECT, add = true)
 
         /** Opens setup (or brings the open one forward) from anywhere in the app. */
-        fun launch(context: Context, focus: Step? = null) {
+        fun launch(context: Context, focus: Step? = null, add: Boolean = false) {
             val intent = Intent(context, SetupActivity::class.java)
                 .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
             if (focus != null) intent.putExtra(EXTRA_FOCUS, focus.name)
+            if (add) intent.putExtra(EXTRA_ADD, true)
             if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(intent)
         }

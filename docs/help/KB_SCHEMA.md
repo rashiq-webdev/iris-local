@@ -157,7 +157,7 @@ Every statement was checked against the code and documents of the current produc
 desktop and Android sources). Unfinished or unproven features are labelled experimental in the article and not promised: the
 native Rust video and audio engines (opt-in, Python is the default), brain profiles and the Colibri deep brain, community models, extra cloud
 providers (own keys, not all free, mostly tested by automation), Tamil voice (checked only with synthetic speech), Live voice calls
-(preview), Bluetooth audio (no tested guidance), and the Hey Iris wake phrase (planned, unavailable; Hey Jarvis is the working phrase).
+(preview), Bluetooth audio (no tested guidance), and the Hey Iris wake phrase (experimental; it needs a phone build with the Iris wake model, which public builds do not have).
 Measured numbers are quoted only with their set-up (one Android 16 phone, USB-powered, home Wi-Fi). The migration article states
 that no migration tool exists and nothing needs to be moved.
 

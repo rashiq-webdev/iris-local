@@ -1,7 +1,7 @@
 package com.jarvis.local
 
 /**
- * Hides one-time codes before a notification leaves the phone (Jarvis Connect C6): the same rules as
+ * Hides one-time codes before a notification leaves the phone (Iris Connect C6): the same rules as
  * jarvis_core/connect_notifications.redact on the PC, held to the same cases (tests/fixtures/redaction.json).
  * Best effort: with a keyword (code, OTP, verification...) every 4-8 digit group; without one, any standalone
  * 6-8 digit number.

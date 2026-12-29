@@ -1,4 +1,4 @@
-"""Jarvis Live tests using in-memory requests, model doubles and a fake LiveKit child."""
+"""Iris Live tests using in-memory requests, model doubles and a fake LiveKit child."""
 import base64
 import hashlib
 import hmac

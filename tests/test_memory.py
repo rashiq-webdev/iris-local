@@ -1,4 +1,4 @@
-"""Local memory: notes, folder search, deletion (Jarvis 2.0 milestone 7.3: jarvis_core/memory.py)."""
+"""Local memory: notes, folder search, deletion (Iris 2.0 milestone 7.3: jarvis_core/memory.py)."""
 import os
 from pathlib import Path
 import sys
@@ -82,7 +82,7 @@ class MemoryTests(unittest.TestCase):
         self.assertEqual(memory.search("vehicle"), [])
         self.assertEqual(memory.status()["chunks"], 0)
 
-    def test_jarvis_data_system_and_whole_drives_are_never_indexed(self):
+    def test_iris_data_system_and_whole_drives_are_never_indexed(self):
         for folder in (state.ROOT, Path(os.environ.get("SYSTEMROOT", r"C:\Windows")), Path("C:\\")):
             if folder.is_dir():
                 with self.assertRaises(PermissionError, msg=str(folder)):

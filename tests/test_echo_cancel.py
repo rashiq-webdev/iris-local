@@ -1,4 +1,4 @@
-"""Jarvis's echo canceller for the PC microphone (jarvis_core.echo_cancel): what the PC's speakers play is removed from
+"""Iris's echo canceller for the PC microphone (jarvis_core.echo_cancel): what the PC's speakers play is removed from
 the microphone, and the person at the PC still comes through. A simulated room, so the result is the same on every
 run: the "microphone" hears the speakers 30 ms late at half level, plus a voice of its own in some stretches."""
 import unittest
@@ -71,7 +71,20 @@ class EchoCancelTests(unittest.TestCase):
         kept = level(out[window]) - level(np.clip(voice[window] * 32767, -32768, 32767))
         self.assertGreater(kept, -10, f"the near voice dropped {-kept:.1f} dB")
 
-    def test_without_the_sdk_jarvis_keeps_the_plain_microphone(self):
+    def test_a_quiet_voice_is_made_louder_without_clipping(self):
+        voice = babble(8, 7) * 0.01                                       # someone across the room; no speakers to listen to
+        microphone = Source(voice)
+        source, out = echo_cancel.EchoCancelled(microphone, None), []
+        while microphone.at < len(voice):
+            if (item := source.read()) is not None:
+                out.append(item[0][:, 0])
+        out = np.concatenate(out)
+        window = slice(5 * RATE, 7 * RATE)
+        raised = level(out[window]) - level(voice[window] * 32767)
+        self.assertGreater(raised, 6, f"raised only {raised:.1f} dB")
+        self.assertLess(np.abs(out.astype(int)).max(), 32700)
+
+    def test_without_the_sdk_iris_keeps_the_plain_microphone(self):
         from unittest.mock import patch
 
         with patch.dict("sys.modules", {"livekit": None}):

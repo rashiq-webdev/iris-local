@@ -1,4 +1,4 @@
-"""The user's own keys from Jarvis Desktop (public launch): stored yes/no only, never sent back, this PC only,
+"""The user's own keys from Iris Desktop (public launch): stored yes/no only, never sent back, this PC only,
 removal with the CLI's side effects. Credential Manager is replaced by a dict in every test: the real keys of the
 PC running the suite are never read or written."""
 from unittest import mock

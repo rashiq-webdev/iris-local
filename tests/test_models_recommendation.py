@@ -8,7 +8,7 @@ from tests.test_core import IsolatedState
 
 
 class SignedIn(IsolatedState):
-    """Signed in as Jarvis Desktop on this PC, with Ollama and the GPU stubbed."""
+    """Signed in as Iris Desktop on this PC, with Ollama and the GPU stubbed."""
 
     def setUp(self):
         super().setUp()

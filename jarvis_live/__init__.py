@@ -1,1 +1,1 @@
-"""Local WebRTC voice worker for Jarvis."""
+"""Local WebRTC voice worker for Iris."""

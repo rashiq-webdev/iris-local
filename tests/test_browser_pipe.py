@@ -1,5 +1,5 @@
-"""Security audit M14: Jarvis's browser has no DevTools port. It is owned by one thread; every tool runs there; a
-browser left from before is closed only when it uses Jarvis's own profile."""
+"""Security audit M14: Iris's browser has no DevTools port. It is owned by one thread; every tool runs there; a
+browser left from before is closed only when it uses Iris's own profile."""
 import threading
 import unittest
 from unittest import mock
@@ -11,7 +11,7 @@ class BrowserThreadTests(unittest.TestCase):
     def test_work_runs_on_one_thread_and_errors_come_back(self):
         host = tools_browser._BrowserThread()
         names = {host.call(lambda: threading.current_thread().name) for _ in range(3)}
-        self.assertEqual(names, {"jarvis-browser"})
+        self.assertEqual(names, {"iris-browser"})
         with self.assertRaises(LookupError):
             host.call(lambda: (_ for _ in ()).throw(LookupError("gone")))
         self.assertEqual(host.call(lambda: host.call(lambda: 7)), 7)   # a tool calling another doesn't deadlock
@@ -26,7 +26,7 @@ class BrowserThreadTests(unittest.TestCase):
 
 
 class StaleBrowserTests(unittest.TestCase):
-    def test_only_chrome_with_jarvis_profile_is_closed(self):
+    def test_only_chrome_with_iris_profile_is_closed(self):
         def process(name, cmdline):
             item = mock.Mock()
             item.info = {"name": name, "cmdline": cmdline}

@@ -27,7 +27,7 @@ internal fun WakeTestScreen(
     onCopy: () -> Unit,
     onClear: () -> Unit,
 ) {
-    JarvisTheme {
+    IrisTheme {
         Column(
             Modifier.fillMaxSize().background(JColors.Ground).verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),

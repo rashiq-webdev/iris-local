@@ -260,7 +260,7 @@ class ProofRoutes(LanBase):
     def tailnet(self):
         from tests.web_client import TestClient
 
-        return TestClient(self.server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        return TestClient(self.server.build_app(), base_url="https://iris-pc.example.ts.net")
 
     def test_pairing_at_the_home_address_works_with_a_proof_and_reports_the_check_code(self):
         code = connect_pairing.start()["code"]

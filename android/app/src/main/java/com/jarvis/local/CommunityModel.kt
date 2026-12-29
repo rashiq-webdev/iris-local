@@ -129,7 +129,7 @@ internal object CommunityModel {
         listOfNotNull(categoryLabel(item.category), modificationLabel(item.modification))
             .distinctBy { it.lowercase(Locale.ROOT) }
 
-    /** Which model the PC uses for everyday chat and whether Jarvis system tools are available with it. */
+    /** Which model the PC uses for everyday chat and whether Iris system tools are available with it. */
     fun activeSummary(hub: AiHubState?, community: CommunityState?): ActiveSummary {
         val selected = community?.selected
         if (community != null && selected != null) {

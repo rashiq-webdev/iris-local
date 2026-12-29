@@ -1,4 +1,4 @@
-"""Stage the Jarvis server files that ship to users (D3), from an allowlist.
+"""Stage the Iris server files that ship to users (D3), from an allowlist.
 
     python scripts/stage_payload.py OUT_DIR [--check PYTHON]
 
@@ -24,7 +24,7 @@ from jarvis_core import version  # noqa: E402  (standard library only)
 
 INCLUDE = [
     "*.py", "voice_call.html", "jarvis_core/*.py", "jarvis_core/agent/*.py", "jarvis_core/desktop_platform/*.py", "jarvis_server/*.py", "jarvis_skills/*/SKILL.md",
-    "jarvis_server/live_page_files/*", "jarvis_live/*.py",  # Jarvis Live: the phone's call page and the agent
+    "jarvis_server/live_page_files/*", "jarvis_live/*.py",  # Iris Live: the phone's call page and the agent
     "skills/*/SKILL.md", "skills/*/README.md", "skills/*/scripts/*.py", "skills/*/*.example.json",
     "help/kb/*.json",  # the offline Help Center knowledge base (jarvis_core/help_kb.py loads it at run time)
     "static/*", "static/**/*", "config/config.example.toml", "config/model_catalog.json", "config/community_catalog.json",  # read at run time by model_catalog.py and community_catalog.py

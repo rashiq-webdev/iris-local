@@ -1,8 +1,8 @@
-// Jarvis Live's optional one-step setup (server: jarvis_server/live_setup.py): status, start, cancel, remove, and
-// the --setup-live launch flag that the Windows installer's optional "Set up Jarvis Live" answer passes to the app.
-import type { JarvisClient } from "./api";
+// Iris Live's optional one-step setup (server: jarvis_server/live_setup.py): status, start, cancel, remove, and
+// the --setup-live launch flag that the Windows installer's optional "Set up Iris Live" answer passes to the app.
+import type { IrisClient } from "./api";
 
-type Client = Pick<JarvisClient, "request">;
+type Client = Pick<IrisClient, "request">;
 export type LiveAction = "start" | "cancel" | "remove";
 
 export interface LiveStepInfo {

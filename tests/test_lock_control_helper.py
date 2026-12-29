@@ -60,7 +60,7 @@ class ControlHelper(unittest.TestCase):
 
     # ------------------------------------------------------------------ the signature check itself (CNG vs cryptography)
     def test_a_real_signature_verifies_and_anything_else_does_not(self):
-        message = b"jarvis test message"
+        message = b"iris test message"
         signature = self.sign(message)
         verify = self.agent.p256_verify
         self.assertTrue(verify(self.spki, message, signature))

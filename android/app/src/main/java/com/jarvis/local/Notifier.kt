@@ -10,8 +10,8 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONObject
 
 /**
- * The listener's notifications (Jarvis 2.0 milestone 3.8: moved out of JarvisService): the ongoing status line,
- * Jarvis's alerts, and Claude Code / Codex prompts with their own choices as buttons. The two decisions worth
+ * The listener's notifications (Iris 2.0 milestone 3.8: moved out of JarvisService): the ongoing status line,
+ * Iris's alerts, and Claude Code / Codex prompts with their own choices as buttons. The two decisions worth
  * testing are plain functions in the companion: which buttons fit, and what the status line says.
  */
 class Notifier(private val context: Context) {
@@ -35,15 +35,20 @@ class Notifier(private val context: Context) {
         Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
+    /** Claude Code and Codex on the PC, where every choice of a waiting prompt is (Home and the launcher are not that place). */
+    private fun openAgents(): PendingIntent = com.jarvis.local.companion.FeatureIntents.pending(context, AGENTS_CODE,
+        com.jarvis.local.companion.FeatureTarget.Screen("claude_codex")) ?: openApp()
+
     fun alert(title: String, body: String, id: Int) {
         val notification = NotificationCompat.Builder(context, ALERTS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_jarvis).setContentTitle(title).setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
-            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true).setContentIntent(openApp()).build()
+            .setPriority(NotificationCompat.PRIORITY_HIGH).setAutoCancel(true)
+            .setContentIntent(if (aboutAgents(title)) openAgents() else openApp()).build()
         manager.notify(id, notification)
     }
 
-    /** "Jarvis stopped listening": Android restarted the service without the microphone (app closed from recents). */
+    /** "Iris stopped listening": Android restarted the service without the microphone (app closed from recents). */
     fun stoppedListening(id: Int) {
         createChannels()
         manager.notify(id, NotificationCompat.Builder(context, ALERTS_CHANNEL)
@@ -73,7 +78,9 @@ class Notifier(private val context: Context) {
         val builder = NotificationCompat.Builder(context, ALERTS_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_jarvis)
             .setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_CALL)
-            .setContentIntent(openApp())
+            .setContentIntent(openAgents())
+            // A group of its own: else Android folds it in with "listening", which hides the buttons, and a tap only starts the app.
+            .setGroup("iris.prompt.$id")
         if (kind == "question") {
             val questions = request.optJSONArray("questions")
             val first = questions?.optJSONObject(0)
@@ -121,6 +128,20 @@ class Notifier(private val context: Context) {
         const val LISTENING_CHANNEL = "listening"
         const val ALERTS_CHANNEL = "alerts"
         const val STATUS_ID = 1
+        private const val AGENTS_CODE = 20
+        private const val NEEDS_YOU = "Claude Code needs you"
+
+        /** An alert about Claude Code or Codex (jarvis_push's titles): it opens their screen. */
+        fun aboutAgents(title: String) = title.startsWith("Claude Code ") || title.startsWith("Codex ")
+
+        /**
+         * "Claude Code needs you · session" says the same as that session's prompt, without its buttons, and it covered the
+         * prompt (2026-12-29: "it shows no option to select"). So it is left out while the prompt itself is shown.
+         */
+        fun repeatsPrompt(title: String, waitingProjects: Collection<String>) =
+            title.startsWith(NEEDS_YOU) && title.removePrefix(NEEDS_YOU).trimStart(' ', '·').let { name ->
+                name.isNotBlank() && waitingProjects.any { it.isNotBlank() && (it == name || name.length >= 20 && it.startsWith(name)) }
+            }
         private val NO = setOf("deny", "keep", "change")
 
         /**
@@ -135,7 +156,7 @@ class Notifier(private val context: Context) {
                 .map { (choice, label) -> choice to (if (label.length > 30) label.take(28) + "…" else label) }
         }
 
-        /** A question fits as buttons when it's the only one, single-choice, with 1-3 options; else open Jarvis. */
+        /** A question fits as buttons when it's the only one, single-choice, with 1-3 options; else open Iris. */
         fun questionFits(questions: Int, multiSelect: Boolean, options: Int) =
             questions == 1 && !multiSelect && options in 1..3
 

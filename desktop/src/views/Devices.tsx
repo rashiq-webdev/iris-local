@@ -3,18 +3,20 @@ import Loading from "../ui/Loading";
 import RefreshButton from "../ui/RefreshButton";
 import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { InputShareEdge, InputShareStatus, JarvisClient, PrivacyStatus } from "../api";
+import type { InputShareEdge, InputShareStatus, IrisClient, PrivacyStatus } from "../api";
 import type { ConnectDevice, ConnectDevices, LanStatus, PairingStart, PhoneAccessJob, RemoteAccess } from "../types";
 import { relative } from "../time";
 import { confirmAsk, promptAsk } from "../ui/ask";
 import Tabs, { useRememberedTab, type TabRequest } from "../ui/Tabs";
 import { BRAND } from "../branding";
 import PinSignIn from "./PinSignIn";
+import OtherPcs from "./OtherPcs";
 import { OtherWaysPanel, PhoneAddressesPanel } from "./ConnectAlt";
 
 const DEVICE_TABS = [
   { id: "devices", label: "Devices" },
   { id: "pair", label: "Pair" },
+  { id: "pcs", label: "Other PCs" },
   { id: "privacy", label: "Privacy & network" },
 ];
 
@@ -110,7 +112,7 @@ function DeviceSummary({ device, selected, onSelect }: {
   );
 }
 
-function PcAudioPanel({ client, microphone = false, reload = 0 }: { client: JarvisClient; microphone?: boolean; reload?: number }) {
+function PcAudioPanel({ client, microphone = false, reload = 0 }: { client: IrisClient; microphone?: boolean; reload?: number }) {
   const description = microphone ? "pc-mic-description" : "pc-audio-description";
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
@@ -162,7 +164,7 @@ function PcAudioPanel({ client, microphone = false, reload = 0 }: { client: Jarv
   );
 }
 
-function PcCameraPanel({ client, reload = 0 }: { client: JarvisClient; reload?: number }) {
+function PcCameraPanel({ client, reload = 0 }: { client: IrisClient; reload?: number }) {
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [note, setNote] = useState("");
@@ -247,15 +249,28 @@ const ENABLE_ALL_WARNING =
   "It also turns on the PC-side switches for PC sound, PC microphone and PC camera on phones (each still shows its notice on this " +
   "screen while someone watches). Not included: the lock-screen viewing and control switches in Security. Turn those on there.";
 
+// What another PC can use here (views/OtherPcs.tsx). It isn't offered the rest, which needs a phone; one that is already on still
+// shows, so it can be switched off.
+const PC_USES = new Set(["assistant", "screen.view", "screen.input", "files.read", "files.write", "clipboard"]);
+
+function suits(device: ConnectDevice, key: string) {
+  return device.type !== "pc" || PC_USES.has(key) || device.grants.includes(key);
+}
+
+const ENABLE_PC_WARNING =
+  "This lets the other PC see this PC's screen, control it with mouse and keyboard, read and change files in the folders you share, " +
+  "and share the clipboard. Only do this for a PC you own.";
+
 function BulkPermissions({ device, labels, client, onChange, onPcChanged }: {
-  device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void; onPcChanged: () => void;
+  device: ConnectDevice; labels: Record<string, string>; client: IrisClient; onChange: () => void; onPcChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<{ ok: boolean; text: string }[]>([]);
-  const keys = Object.keys(labels);
+  const keys = Object.keys(labels).filter((key) => suits(device, key));
+  const isPc = device.type === "pc";
 
   async function enableAll() {
-    if (busy || !await confirmAsk(`${ENABLE_ALL_WARNING}\n\nDevice: ${device.name}`, {
+    if (busy || !await confirmAsk(`${isPc ? ENABLE_PC_WARNING : ENABLE_ALL_WARNING}\n\nDevice: ${device.name}`, {
       title: "Enable all permissions?", action: "Enable all", danger: true,
     })) return;
     setBusy(true);
@@ -267,7 +282,7 @@ function BulkPermissions({ device, labels, client, onChange, onPcChanged }: {
     } catch (error) {
       result.push({ ok: false, text: `${device.name}: abilities not changed (${message(error)}).` });
     }
-    for (const [label, turnOn] of [["PC sound", () => client.setPcAudio(true)], ["PC microphone", () => client.setPcMic(true)],
+    if (!isPc) for (const [label, turnOn] of [["PC sound", () => client.setPcAudio(true)], ["PC microphone", () => client.setPcMic(true)],
       ["PC camera", () => client.setPcCam(true)]] as const) {
       try {
         await turnOn();
@@ -284,7 +299,7 @@ function BulkPermissions({ device, labels, client, onChange, onPcChanged }: {
 
   async function disableAll() {
     if (busy || !await confirmAsk(
-      `Turn off every ability for ${device.name}? The PC-side switches (PC sound, microphone, camera on phones) stay as they are.`,
+      `Turn off every ability for ${device.name}?${isPc ? "" : " The PC-side switches (PC sound, microphone, camera on phones) stay as they are."}`,
       { title: "Turn all permissions off?", action: "Turn all off" })) return;
     setBusy(true);
     setLines([]);
@@ -319,7 +334,7 @@ function BulkPermissions({ device, labels, client, onChange, onPcChanged }: {
 }
 
 function DeviceCard({ device, labels, client, onChange, canStartSharing, onStartSharing, onPcChanged, children }: {
-  device: ConnectDevice; labels: Record<string, string>; client: JarvisClient; onChange: () => void;
+  device: ConnectDevice; labels: Record<string, string>; client: IrisClient; onChange: () => void;
   canStartSharing: boolean; onPcChanged: () => void;
   onStartSharing: (device: ConnectDevice, edge: InputShareEdge) => void;
   children?: ReactNode;
@@ -328,13 +343,13 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
   const [note, setNote] = useState("");
   const [edge, setEdge] = useState<InputShareEdge>("right");
   const descriptionId = useId();
-  const permissions = Object.entries(labels).map(([key, label]) => {
+  const permissions = Object.entries(labels).filter(([key]) => suits(device, key)).map(([key, label]) => {
     const on = device.grants.includes(key);
     const [group, description] = permissionInfo(key, label, on);
     return { key, label, on, group, description };
   });
 
-  async function save(change: Parameters<JarvisClient["updateDevice"]>[1], done = "Saved.") {
+  async function save(change: Parameters<IrisClient["updateDevice"]>[1], done = "Saved.") {
     try {
       await client.updateDevice(device.id, change);
       setNote(done);
@@ -473,7 +488,7 @@ function DeviceCard({ device, labels, client, onChange, canStartSharing, onStart
   );
 }
 
-function SendPanel({ device, client, onNote }: { device: ConnectDevice; client: JarvisClient; onNote: (n: string) => void }) {
+function SendPanel({ device, client, onNote }: { device: ConnectDevice; client: IrisClient; onNote: (n: string) => void }) {
   const [value, setValue] = useState("");
 
   async function send(body: Record<string, unknown>, done: string) {
@@ -530,7 +545,7 @@ function QrImage({ svg, alt }: { svg: string; alt: string }) {
 }
 
 /** What the phone needs before a pairing code (which lasts 5 minutes) is of any use. */
-function NewPhone({ client, first }: { client: JarvisClient; first: boolean }) {
+function NewPhone({ client, first }: { client: IrisClient; first: boolean }) {
   const [access, setAccess] = useState<RemoteAccess | null>(null);
   useEffect(() => {
     let gone = false;
@@ -560,7 +575,7 @@ function NewPhone({ client, first }: { client: JarvisClient; first: boolean }) {
   );
 }
 
-export function PairPanel({ client, onPaired, count, step }: { client: JarvisClient; onPaired: () => void; count: number; step?: string }) {
+export function PairPanel({ client, onPaired, count, step }: { client: IrisClient; onPaired: () => void; count: number; step?: string }) {
   const [pairing, setPairing] = useState<PairingStart | null>(null);
   const [left, setLeft] = useState(0);
   const [note, setNote] = useState("");
@@ -631,7 +646,7 @@ export function PairPanel({ client, onPaired, count, step }: { client: JarvisCli
                 <code className="dev-address" aria-label="Address to type">{pairing.address.replace("https://", "")}</code></p>
             )}
             {pairing.check_code && (
-              <p className="dev-caption">If the phone asks you to compare a check code (typing the code at the home Wi-Fi address), it must read exactly{" "}
+              <p className="dev-caption">If the phone or the other PC asks you to compare a check code, it must read exactly{" "}
                 <strong className="mono" aria-label="Check code">{pairing.check_code}</strong>. If it differs, stop: do not pair.</p>
             )}
             <p className="dev-caption">Works once, for about {Math.max(1, Math.ceil((left * 3) / 60))} more minute(s). Only pair devices you own.</p>
@@ -659,7 +674,7 @@ export function PairPanel({ client, onPaired, count, step }: { client: JarvisCli
 
 /** One button for the whole Tailscale set-up. The PC does the work (jarvis_core/phone_access.py); this shows how it goes. */
 export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500, label = "Set up phone access", onlyRestrict = false }: {
-  client: JarvisClient; onReady: () => void; needed?: boolean; every?: number; label?: string;
+  client: IrisClient; onReady: () => void; needed?: boolean; every?: number; label?: string;
   /** Already published: the press only limits who gets in, so the question says that. */
   onlyRestrict?: boolean;
 }) {
@@ -711,7 +726,7 @@ export function PhoneAccessSetup({ client, onReady, needed = true, every = 1500,
   </div>;
 }
 
-export function PhoneAccessPanel({ client, step }: { client: JarvisClient; step?: string }) {
+export function PhoneAccessPanel({ client, step }: { client: IrisClient; step?: string }) {
   const [access, setAccess] = useState<RemoteAccess | null>(null);
   const [note, setNote] = useState("");
 
@@ -797,7 +812,7 @@ export function PhoneAccessPanel({ client, step }: { client: JarvisClient; step?
 }
 
 // Both tabs control the same PC setting and share one poll.
-function usePrivacy(client: JarvisClient) {
+function usePrivacy(client: IrisClient) {
   const [privacy, setPrivacy] = useState<PrivacyStatus | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -870,7 +885,7 @@ function PrivacyPanel({ privacy, note, busy, change }: ReturnType<typeof usePriv
   );
 }
 
-function LanPanel({ client }: { client: JarvisClient }) {
+function LanPanel({ client }: { client: IrisClient }) {
   const [lan, setLan] = useState<LanStatus | null>(null);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
@@ -921,7 +936,7 @@ function LanPanel({ client }: { client: JarvisClient }) {
   );
 }
 
-export default function Devices({ client, requestedTab }: { client: JarvisClient; requestedTab?: TabRequest | null }) {
+export default function Devices({ client, requestedTab }: { client: IrisClient; requestedTab?: TabRequest | null }) {
   const [data, setData] = useState<ConnectDevices | null>(null);
   const [note, setNote] = useState("");
   const [initialTab, setInitialTab] = useState<string>();
@@ -1039,7 +1054,7 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
             {data && <span className="dev-count">{data.devices.length} paired {data.devices.length === 1 ? "device" : "devices"}</span>}
           </div>
           <p className="dev-caption">
-            Phones and tablets paired with {BRAND.assistant}. Each one can do only what you allow here; new abilities start off.
+            Phones, tablets and PCs paired with {BRAND.assistant}. Each one can do only what you allow here; new abilities start off.
             {data && ` Up to ${data.max} devices.`}
           </p>
         </div>
@@ -1072,7 +1087,7 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
         <div className="tab-content" hidden={activeTab !== "devices"}>
           {data === null ? <Loading /> : data.devices.length === 0 ? (
             <div className="dev-panel dev-empty">
-              <p>No phone or tablet is paired yet.</p>
+              <p>No device is paired yet.</p>
               <button type="button" className="dev-action" onClick={() => selectTab("pair")}><Icon name="plus" />Pair your first device</button>
             </div>
           ) : (
@@ -1119,6 +1134,9 @@ export default function Devices({ client, requestedTab }: { client: JarvisClient
             </div>
           </details>
           <PinSignIn key={data?.devices.length ?? 0} client={client} />
+        </div>
+        <div className="tab-content" hidden={activeTab !== "pcs"}>
+          {activeTab === "pcs" && <OtherPcs client={client} />}
         </div>
         <div className="tab-content" hidden={activeTab !== "privacy"}>
           {activeTab === "privacy" && <PrivacyPanel {...privacy} />}

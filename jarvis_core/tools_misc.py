@@ -38,70 +38,138 @@ _LIVE_CACHE = {}
 
 
 def live_claude_sessions(max_age=15.0):
-    """Claude Code's own list of running sessions (`claude agents --json`): {session_id: {name, status, cwd, kind}}.
+    """Claude Code's own list of sessions (`claude agents --json --all`): {session_id: {name, status, state, waiting_for,
+    alive, started, cwd, kind}}, or None when it couldn't be read (never {} then: that would mean "all closed").
 
+    `status` (busy / waiting / idle) exists only while the process runs; `state` (working / blocked / done / failed /
+    stopped) only for background sessions, which stay listed after their process ended.
     The hook file can be stale (a closed window never sends Stop); this list is what is really running now."""
-    import time
-
-    cached = _LIVE_CACHE.get("value")
-    if cached is not None and time.monotonic() - _LIVE_CACHE.get("at", 0) < max_age:
-        return cached
-    live = {}
+    if "at" in _LIVE_CACHE and time.monotonic() - _LIVE_CACHE["at"] < max_age:
+        return _LIVE_CACHE["value"]  # None too: a list that can't be read isn't asked for every 2 seconds
+    live, asked = {}, time.time()
     try:
-        result = subprocess.run([*_claude_command(), "agents", "--json"], capture_output=True, text=True, encoding="utf-8",
-                                errors="replace", timeout=15, stdin=subprocess.DEVNULL,
+        result = subprocess.run([*_claude_command(), "agents", "--json", "--all"], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=15, stdin=subprocess.DEVNULL,
                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        for item in json.loads(result.stdout or "[]"):
+        listed = json.loads(result.stdout) if result.returncode == 0 else None
+        if not isinstance(listed, list):
+            raise ValueError("no session list")
+        for item in listed:
             if isinstance(item, dict) and item.get("sessionId"):
-                live[item["sessionId"]] = {"name": item.get("name", ""), "status": item.get("status", ""),
-                                           "cwd": item.get("cwd", ""), "kind": item.get("kind", "")}
-    except (OSError, ValueError, subprocess.SubprocessError, RuntimeError, FileNotFoundError):
+                live[item["sessionId"]] = {
+                    "name": item.get("name") or "", "status": item.get("status") or "", "state": item.get("state") or "",
+                    "waiting_for": item.get("waitingFor") or "", "alive": bool(item.get("pid")),
+                    "started": item.get("startedAt") or 0, "cwd": item.get("cwd") or "", "kind": item.get("kind") or ""}
+    except (OSError, ValueError, subprocess.SubprocessError, RuntimeError):
         live = None  # unknown: fall back to the hook file alone
-    _LIVE_CACHE.update(value=live, at=time.monotonic())
+    _LIVE_CACHE.update(value=live, at=time.monotonic(), asked=asked)
     return live
+
+
+def session_label(session_id, project=""):
+    """What to call a session: its title in Claude Code, else its folder. Uses the list already at hand (no new run)."""
+    return ((_LIVE_CACHE.get("value") or {}).get(session_id) or {}).get("name") or project
+
+
+def _hook_entries():
+    """{session_id: entry} written by claude_code_hook.py: one file per session, plus the old shared file."""
+    entries = {}
+    try:
+        old = json.loads((state.ROOT / "claude-code-status.json").read_text(encoding="utf-8"))
+        entries.update({key: value for key, value in old.items() if isinstance(value, dict)})
+    except (OSError, ValueError, AttributeError):
+        pass
+    for path in (state.ROOT / "claude-code-sessions").glob("*.json"):
+        for attempt in range(3):
+            try:
+                entry = json.loads(path.read_text(encoding="utf-8"))
+                entries[str(entry.get("session_id") or path.stem)] = entry
+                break
+            except (OSError, ValueError, AttributeError):  # being replaced right now
+                time.sleep(0.01 * (attempt + 1))
+    return entries
+
+
+RECENT = 12 * 3600       # a session the hooks heard from within this time is not a leftover
+ENDED_SHOWN = 3600       # a background task that ended stays listed this long
+# Recorded as "what you asked" by hooks from before 2026-12-27 (claude_code_hook.MACHINE_PROMPT; not imported: the
+# installed app doesn't ship that file).
+MACHINE_TEXT = re.compile(r"\s*<(?:task-notification|agent-message|cross-session-message|teammate-message|system-reminder)\b")
+SETTLE = 3               # seconds until Claude Code's list shows what a hook just reported
+WAITING_WORDS = {"permission prompt": "Claude needs your permission", "input needed": "Claude is asking you a question",
+                 "sandbox request": "Claude needs your permission", "worker request": "A helper needs your answer",
+                 "dialog open": "A dialog is open in that session"}
+
+
+_WAITING_SEEN = {}       # session id -> the prompt (its hook time) Claude Code's list also called "waiting"
+
+
+def _session_state(entry, running, listed, age, now):
+    """(state, needs) for one session, from the last hook event and Claude Code's own list (None = not in it)."""
+    name, needs = entry.get("state", "unknown"), entry.get("needs", "")
+    if not listed:
+        # No live list: a "working" session silent for 15+ minutes was most likely closed.
+        return ("quiet" if name == "working" and age is not None and age > 900 else name), needs
+    if running is None:
+        return "closed", needs  # not running any more: a message would resume it in the background
+    recent = age is not None and age < RECENT
+    status, job = running.get("status", ""), running.get("state", "")
+    if job and not running.get("alive", True):  # a background task whose process has ended
+        if job == "blocked":
+            if recent or (not entry and now - float(running.get("started") or 0) / 1000 < RECENT):
+                return "needs_you", needs or "Waiting for your answer"
+            return "quiet", "Left unfinished: open it on the PC to answer or close it"
+        if job in ("done", "failed") and age is not None and age < ENDED_SHOWN:
+            return ("needs_you", needs or "The task ended with an error") if job == "failed" else ("idle", "")
+        return ("quiet", needs) if job == "working" else ("closed", needs)
+    heard = float(entry.get("updated_ts") or 0)
+    if status == "waiting" and name == "needs_you":
+        _WAITING_SEEN[entry.get("session_id")] = heard
+    if heard + SETTLE > float(_LIVE_CACHE.get("asked") or 0) > 0:
+        # The hooks heard from it after the list was made (or just before). Only "finished" waits for the list: a reply
+        # can end while the session stays busy with work in the background (seen 2026-12-27, for hours).
+        return ("working", "") if name == "idle" and status == "busy" else (name, needs)
+    if status == "waiting" or job == "blocked":
+        words = WAITING_WORDS.get(running.get("waiting_for", ""), "Claude is waiting for you")
+        return "needs_you", (needs if name == "needs_you" else "") or words
+    if status == "busy" or job == "working":
+        if name == "needs_you" and _WAITING_SEEN.get(entry.get("session_id")) != heard:
+            return name, needs  # never seen waiting in the list: only a hook can say this prompt was answered
+        return "working", ""  # also after a prompt was answered at the PC: no hook says so
+    if name == "needs_you" and entry.get("error"):
+        return name, needs
+    return "idle", needs if name == "idle" else ""
 
 
 def claude_code_sessions():
     """Claude Code sessions on this PC, most recent first: hook events (claude_code_hook.py) for what each is doing,
-    corrected by Claude Code's live list for whether it is really running and busy or idle."""
+    corrected by Claude Code's live list for whether it is really running and busy, waiting or idle."""
     from datetime import datetime
 
-    try:
-        sessions = json.loads((state.ROOT / "claude-code-status.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        sessions = {}
-    live = live_claude_sessions()
+    entries = _hook_entries()
+    asked = float(_LIVE_CACHE.get("asked") or 0)
+    just_ended = any(entry.get("state") == "idle" and float(entry.get("updated_ts") or 0) > asked for entry in entries.values())
+    live = live_claude_sessions(max_age=2.0 if just_ended else 15.0)  # really finished? ask now, not in 15 seconds
     now = datetime.now(state.IST)
     rows = []
-    for key, entry in sessions.items():
-        if not isinstance(entry, dict):
-            continue
+    for key in [*entries, *(key for key in live or {} if key not in entries)]:
+        entry, running = entries.get(key, {}), (live or {}).get(key)
         try:
-            age = int((now - datetime.fromisoformat(entry["updated"])).total_seconds())
-        except (KeyError, ValueError):
+            age = max(0, int((now - datetime.fromisoformat(entry["updated"])).total_seconds()))
+        except (KeyError, TypeError, ValueError):
             age = None
-        state_name = entry.get("state", "unknown")
-        running = live.get(key) if live is not None else None
-        if live is not None and running is None:
-            state_name = "closed"  # not running any more: a message would resume it in the background
-        elif running and state_name != "needs_you":
-            state_name = "working" if running["status"] == "busy" else "idle"
-        elif state_name == "working" and age is not None and age > 900:
-            # Without the live list: a "working" session silent for 15+ minutes was most likely closed.
-            state_name = "quiet"
-        rows.append({"session": key[:8], "session_id": key, "folder": entry.get("folder", ""),
-                     "project": entry.get("project", ""), "state": state_name,
-                     "name": (running or {}).get("name", ""),
-                     "needs": entry.get("needs", ""), "prompt": entry.get("prompt", ""),
-                     "tool": entry.get("tool", ""), "detail": entry.get("detail", ""),
+        if entry and running is None and age is not None and age > RECENT:
+            continue
+        state_name, needs = _session_state(entry, running, live is not None, age, now.timestamp())
+        if state_name == "closed" and not entry:
+            continue  # an old background task that ended
+        folder = entry.get("folder") or (running or {}).get("cwd", "")
+        busy, prompt = state_name in ("working", "needs_you"), str(entry.get("prompt") or "")
+        rows.append({"session": key[:8], "session_id": key, "folder": folder,
+                     "project": entry.get("project") or Path(folder).name or folder, "state": state_name,
+                     "name": (running or {}).get("name", ""), "needs": needs, "prompt": "" if MACHINE_TEXT.match(prompt) else prompt,
+                     "tool": entry.get("tool", "") if busy else "", "detail": entry.get("detail", "") if busy else "",
                      "steps": entry.get("steps", 0), "updated": entry.get("updated", ""), "seconds_ago": age})
-    known = {row["session_id"] for row in rows}
-    for key, running in (live or {}).items():  # running sessions the hooks haven't reported yet
-        if key not in known:
-            rows.append({"session": key[:8], "session_id": key, "folder": running["cwd"],
-                         "project": Path(running["cwd"]).name or running["cwd"], "name": running["name"],
-                         "state": "working" if running["status"] == "busy" else "idle", "needs": "", "prompt": "",
-                         "tool": "", "detail": "", "steps": 0, "updated": "", "seconds_ago": None})
     order = {"needs_you": 0, "working": 1, "idle": 2, "quiet": 3, "closed": 4}
     rows.sort(key=lambda row: (order.get(row["state"], 5),
                                row["seconds_ago"] if row["seconds_ago"] is not None else 1e9))
@@ -142,7 +210,7 @@ def find_claude_session(target=""):
 def _claude_command():
     """The Claude Code command as an argument list that never goes through cmd.exe (security audit L5): task text
     passed to a .cmd/.bat shim (npm's install) would be read by cmd.exe, where & | > run other commands. For a shim,
-    the script it starts (node + cli.js) or the native claude.exe is used instead; otherwise Jarvis refuses."""
+    the script it starts (node + cli.js) or the native claude.exe is used instead; otherwise Iris refuses."""
     found = shutil.which("claude")
     native = Path.home() / ".local/bin/claude.exe"
     if found and Path(found).suffix.casefold() not in (".cmd", ".bat"):
@@ -231,7 +299,7 @@ HOME_IDLE_HELP = ("This session is idle and was started in your home folder. Cla
                   f"sessions inside a project folder (cd into it first); then {ASSISTANT_NAME} can message them even when idle. "
                   "Busy sessions get messages wherever they run.")
 
-# Folder trust is Claude Code's own human-oversight check. Jarvis never sets it and never opens windows for it on
+# Folder trust is Claude Code's own human-oversight check. Iris never sets it and never opens windows for it on
 # its own; the user answers it once in Claude Code.
 TRUST_HELP = ("A background copy can't start because Claude Code hasn't been trusted in {folder} yet; only the user "
               "can answer that (once, in Claude Code). Tell the user this, and that 'deliver when it next replies' "
@@ -292,7 +360,7 @@ def claude_app_window():
     return None
 
 
-# A Claude Code tab in the Claude app's Terminal panel: "Terminal 2 , ◐ Jarvis live microphone voice check , Running".
+# A Claude Code tab in the Claude app's Terminal panel: "Terminal 2 , ◐ Iris live microphone voice check , Running".
 # Claude Code puts its status mark (✳ idle, a spinner while working) and its session title in the tab's title only
 # while it runs there, so a tab without the mark is a plain PowerShell prompt and is never typed into.
 TERMINAL_TAB = re.compile(r"^Terminal \d+ , (\S) (.+?) , \w+$")
@@ -368,7 +436,7 @@ def claude_app_has(row):
 @screen_lock.exclusive(wait=20.0)
 def claude_app_type(row, message):
     """Open this session in the Claude desktop app, type the message into its Prompt box and press Enter, like the
-    user would at the PC. Only ever the app's own Prompt box: Jarvis still never types into terminals."""
+    user would at the PC. Only ever the app's own Prompt box: Iris still never types into terminals."""
     from . import strict_local
 
     strict_local.guard("external_ai", "claude_code")
@@ -430,13 +498,13 @@ def claude_app_type(row, message):
             "session_name": name, "note": "Sent in the Claude app on the PC, as if typed there."}
 TASK_PREFIX = ("Task from the user, sent from their phone through " + ASSISTANT_NAME + " (they approved it):\n\n{task}\n\n"
                "{extra}When you finish, end with a short summary of what changed and how you verified it.")
-JARVIS_EXTRA = (f"This is the local {ASSISTANT_NAME} project. Read AGENTS.md and IMPLEMENTATION_STATUS.md first, keep the "
+IRIS_EXTRA = (f"This is the local {ASSISTANT_NAME} project. Read AGENTS.md and IMPLEMENTATION_STATUS.md first, keep the "
                 "security rules (local-only AI, permission broker, approvals), run .\\scripts\\verify.ps1 before "
                 "finishing, and update IMPLEMENTATION_STATUS.md. ")
 
 
 def _task_folder(folder):
-    if folder.strip().casefold() in ("", "jarvis", "local-jarvis", "yourself", "this project"):
+    if folder.strip().casefold() in ("", "iris", "jarvis", "local-jarvis", "yourself", "this project"):
         return PROJECT
     from .tools_files import resolve_path
 
@@ -444,6 +512,30 @@ def _task_folder(folder):
     if not target.is_dir():
         raise ValueError("Choose a project folder")
     return target
+
+
+def _json_file(path):
+    try:
+        found = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return found if isinstance(found, dict) else {}
+
+
+def _undecided_mcp_servers(target, home=None):
+    """The MCP servers a project's .mcp.json names and the user has not approved in Claude Code. It asks about them before it
+    reads the task, in a window nobody sees: a task started from the phone waited there for good (2026-12-29)."""
+    home, target = Path(home or Path.home()), Path(target)
+    places = [target, *target.parents]
+    named = {name for place in places for name in (_json_file(place / ".mcp.json").get("mcpServers") or {})}
+    if not named:
+        return []
+    projects = _json_file(home / ".claude.json").get("projects") or {}
+    said = [value for key, value in projects.items() if isinstance(value, dict) and Path(key) in places]
+    said += [_json_file(place / ".claude" / name) for place in (home, *places) for name in ("settings.json", "settings.local.json")]
+    if any(entry.get("enableAllProjectMcpServers") is True for entry in said):
+        return []
+    return sorted(named - {name for entry in said for name in entry.get("enabledMcpjsonServers") or []})
 
 
 def claude_code_start(task, folder="jarvis"):
@@ -457,8 +549,10 @@ def claude_code_start(task, folder="jarvis"):
             f"Claude Code hasn't been trusted in {target} yet, and only the user can do that, once. Tell the user: "
             f"run `claude` in that folder on the PC and press Enter on \"Yes, proceed\" (or ask me to open that "
             "window). Do not open any window unless the user asks.")}
-    prompt = TASK_PREFIX.format(task=task, extra=JARVIS_EXTRA if target == PROJECT else "")
-    result = subprocess.run([*_claude_command(), "--bg", prompt], cwd=str(target), capture_output=True, text=True,
+    prompt = TASK_PREFIX.format(task=task, extra=IRIS_EXTRA if target == PROJECT else "")
+    undecided = _undecided_mcp_servers(target)      # this session goes without them: a "no", never a "yes", for the user
+    without = ["--settings", json.dumps({"disabledMcpjsonServers": undecided})] if undecided else []
+    result = subprocess.run([*_claude_command(), "--bg", *without, prompt], cwd=str(target), capture_output=True, text=True,
                             encoding="utf-8", errors="replace", timeout=90, stdin=subprocess.DEVNULL,
                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     output = (result.stdout + result.stderr).strip()
@@ -817,10 +911,10 @@ def youtube_search(query):
     try:
         from .tools_browser import browser_open
 
-        result = browser_open(url)  # Jarvis's own browser, so "play the first video" can follow
+        result = browser_open(url)  # Iris's own browser, so "play the first video" can follow
         return {**result, "note": f"YouTube results are open in {ASSISTANT_NAME}'s browser. To actually play something, call "
                                   "play_on_youtube (it opens the top video and confirms it is playing)."}
-    except Exception:  # noqa: BLE001 - if Jarvis's browser can't start, still show the results
+    except Exception:  # noqa: BLE001 - if Iris's browser can't start, still show the results
         return {"ok": True, "opened": url, "detail": open_url(url),
                 "note": "YouTube search results are open in the default browser."}
 
@@ -883,7 +977,7 @@ def unload_model(model):
 
 
 # Downloading a model: the AI Hub's download manager (jarvis_core/model_downloads.py, 2026-12-02) - only models in
-# Jarvis's catalog, confirmed, one at a time, with progress, speed, cancel and a disk-space check. These keep the
+# Iris's catalog, confirmed, one at a time, with progress, speed, cancel and a disk-space check. These keep the
 # original API (/api/v1/models/install and the Models page).
 def installable_models():
     from . import model_catalog

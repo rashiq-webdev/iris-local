@@ -1,4 +1,4 @@
-"""Jarvis Companion personalization: preferences, memory, monitoring rules, briefings, the tick and the routes."""
+"""Iris Companion personalization: preferences, memory, monitoring rules, briefings, the tick and the routes."""
 import json
 import math
 import sys

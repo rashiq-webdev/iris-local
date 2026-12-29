@@ -103,7 +103,7 @@ class OrbConfigTest {
     private fun savedName(name: String?) = OrbConfig.fromJson(
         "{\"enabled\":true" + (if (name != null) ",\"name\":\"$name\"" else "") + "}").name
 
-    @Test fun legacyJarvisNameMigratesToTheAssistantName() {
+    @Test fun theOldNameMigratesToTheAssistantName() {
         assertEquals(Branding.ASSISTANT, savedName("Jarvis"))
         assertEquals(Branding.ASSISTANT, savedName("jarvis"))
         assertEquals(Branding.ASSISTANT, savedName("  JARVIS  "))

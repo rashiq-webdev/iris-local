@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import Models from "./Models";
 import { BRAND } from "../branding";
 
@@ -19,7 +19,7 @@ function renderBrains(loaded: { name: string; vram_gib?: number }[] = [], extraP
     deepBrain: async () => ({ configured: false, running: false }),
     request: async () => ({ selected: "qwen3.5:9b", options: [] }),  // the everyday-model card (ModelChoice)
     unloadModel,
-  } as unknown as JarvisClient;
+  } as unknown as IrisClient;
   render(<Models client={client} />);
   return unloadModel;
 }

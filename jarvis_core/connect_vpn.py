@@ -1,8 +1,8 @@
-"""The private-VPN connection for Jarvis (a third listener next to Tailscale Serve and the home-network listener).
+"""The private-VPN connection for Iris (a third listener next to Tailscale Serve and the home-network listener).
 
 The owner's phone and this PC are peers of a private WireGuard network (the PC and the phone each have an address
 there; a shared hub forwards only between peers). This listener answers on the PC's VPN address only, with a real
-certificate for the owner's VPN domain, so the phone reaches Jarvis without Tailscale. OFF by default
+certificate for the owner's VPN domain, so the phone reaches Iris without Tailscale. OFF by default
 (setting connect_vpn_enabled); turn it on with `iris-settings vpn on`. Tailscale keeps working unchanged.
 
 The hub is treated as untrusted: a source address is NOT proof of identity (a hub can forge one). So, default-deny:
@@ -38,7 +38,8 @@ MAIN_PORT = 8765
 RETRY_SECONDS = 15
 # Never answered on the VPN: web sign-ins, the desktop app's session and helpers (this PC only), pairing and
 # registration (pairing is Tailscale / home network only). /app/login is open on purpose: it needs a signed device key.
-CLOSED = ("/login", "/local-login", "/app/register", "/connect/pair", "/connect/pair/begin", "/api/v1/session", "/api/v1/events", "/helper/")
+CLOSED = ("/login", "/local-login", "/app/register", "/connect/pair", "/connect/pair/begin", "/api/v1/session", "/api/v1/events", "/helper/",
+          "/api/v1/connect/pcs", "/api/v1/connect/pcs/")  # other PCs (pc_link): a phone never reaches them through this one
 OPEN = {("GET", "/api/v1/health")}  # no credential needed (answers peers only)
 # Header names that are refused outright, and prefixes of them (X-Forwarded-*, Tailscale-*, anything that looks like a
 # transport marker). The server never reads them for the VPN; refusing them says "someone is trying something".
@@ -155,7 +156,7 @@ def check_cert(config):
 
 
 def public_origin(config=None):
-    """https://<domain>[:port]: where the phone reaches this listener (and the wss:// base for Jarvis Live)."""
+    """https://<domain>[:port]: where the phone reaches this listener (and the wss:// base for Iris Live)."""
     config = config or settings()
     port = "" if config["port"] == 443 else f":{config['port']}"
     return f"https://{config['domain']}{port}" if config["domain"] else ""
@@ -494,7 +495,7 @@ def _set_error(message):
 
 async def supervise(server, app_factory):
     """Run `apply` now and every RETRY_SECONDS until the main `server` exits: the listener starts once the VPN
-    address exists (the tunnel may come up after Jarvis), follows `iris-settings vpn on|off` without a restart,
+    address exists (the tunnel may come up after Iris), follows `iris-settings vpn on|off` without a restart,
     and is stopped with the main server."""
     try:
         while not server.started:

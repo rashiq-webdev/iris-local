@@ -1,7 +1,7 @@
-"""Act on the Windows account the user is looking at, not only the one Jarvis runs in.
+"""Act on the Windows account the user is looking at, not only the one Iris runs in.
 
-Jarvis's server runs in one Windows session (the account it is installed in). When the user switches to another
-account, that session is disconnected: its screen is no longer shown and input sent there goes nowhere, so Jarvis
+Iris's server runs in one Windows session (the account it is installed in). When the user switches to another
+account, that session is disconnected: its screen is no longer shown and input sent there goes nowhere, so Iris
 looked "locked"/offline. A small helper (session_agent.py) runs inside every signed-in account. The server asks
 Windows which session is on the console, and when that isn't its own, it sends screen and desktop work to that
 session's helper.
@@ -9,7 +9,7 @@ session's helper.
 Approval is unchanged: the broker approves each call in the server first; the helper only runs calls the server
 sends, for the tools listed in SESSION_TOOLS. The helper connects out to the server over 127.0.0.1 and signs every
 request with its own account's secret; the server signs every reply and checks that the session a helper claims
-really belongs to that account (Jarvis 2.0 milestone 2.2; before, one token readable by every account was used).
+really belongs to that account (Iris 2.0 milestone 2.2; before, one token readable by every account was used).
 """
 import ctypes
 import os
@@ -116,7 +116,7 @@ def sessions_of(user):
 
 
 # ------------------------------------------------------------------ helper authentication (v2 2.2, finding H2) ---
-# Each account has its own secret in tokens\<account>.token, readable only by that account and the Jarvis account
+# Each account has its own secret in tokens\<account>.token, readable only by that account and the Iris account
 # (scripts/secure-shared.ps1). Helpers never send it: they sign each request (user, time, nonce, body) and the server
 # signs each reply, so a process in another account can neither pose as a helper nor as the server.
 SIGN_WINDOW = 60  # seconds a signed request stays valid
@@ -325,7 +325,7 @@ def deliver(command_id, ok, value=None, error=None, user=None):
 
 
 def view():
-    """For the HUD: which account is on screen and whether Jarvis can act there."""
+    """For the HUD: which account is on screen and whether Iris can act there."""
     remote = remote_session()
     if remote is None:
         return {"remote": False}
@@ -333,7 +333,7 @@ def view():
         agent = _agent(remote)
         if agent is None and not session_user(remote):
             # Nobody signed in on screen (the sign-in screen after power-on): treat it as locked, so the phone offers
-            # its Switch/sign-in buttons. (Jarvis then runs in the background; see voice_call_server --background.)
+            # its Switch/sign-in buttons. (Iris then runs in the background; see voice_call_server --background.)
             return {"remote": True, "session": remote, "helper": False, "user": None, "locked": True,
                     "signin": True}
         return {"remote": True, "session": remote, "helper": agent is not None,
@@ -349,7 +349,7 @@ def multi_account_ready():
 
 
 def sync_app():
-    """Copy Jarvis's Python code to %ProgramData%\\JarvisShared\\app, where every account's helper can read it.
+    """Copy Iris's Python code to %ProgramData%\\JarvisShared\\app, where every account's helper can read it.
     Only where the other-account helper is set up (multi_account_ready); returns how many files were copied."""
     if not multi_account_ready():
         return 0

@@ -1,13 +1,13 @@
-# Jarvis Connect: product requirements
+# Iris Connect: product requirements
 
 ## Goal
 
-Inside Jarvis Desktop and the Jarvis Android app, the owner's devices work as one system:
+Inside Iris Desktop and the Iris Android app, the owner's devices work as one system:
 - see and control the PC from the phone, privately;
 - move files both ways;
 - share clipboard and notifications;
 - mirror the phone on the PC;
-- let the Jarvis assistant act across devices under the same approval rules.
+- let the Iris assistant act across devices under the same approval rules.
 
 It must be local-first:
 - no vendor account, no cloud service, no paid API;
@@ -51,5 +51,5 @@ Reference for parity: OPPO O+ Connect (FEATURE_PARITY_MATRIX).
 |---|---|
 | Remote desktop | 1080p up to 60 fps on LAN where the hardware and network allow; adaptive on Tailscale |
 | Input latency on LAN | under 100 ms |
-| File transfer on LAN | limited by Wi-Fi, not by Jarvis |
+| File transfer on LAN | limited by Wi-Fi, not by Iris |
 | Running alongside the assistant | Streaming must not starve the local model or speech (GPU budget) |

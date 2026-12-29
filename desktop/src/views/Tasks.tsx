@@ -1,7 +1,7 @@
 import "./Tasks.css";
 import Loading from "../ui/Loading";
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { clock, relative } from "../time";
 import type { Task, TaskEvent } from "../types";
 import { confirmAsk } from "../ui/ask";
@@ -73,7 +73,7 @@ function TaskIcon({ name }: { name: keyof typeof ICON_PATHS }) {
   );
 }
 
-export default function Tasks({ client, visible }: { client: JarvisClient; visible: boolean }) {
+export default function Tasks({ client, visible }: { client: IrisClient; visible: boolean }) {
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [filter, setFilter] = useState<Filter>("active");
   const [open, setOpen] = useState<string | null>(null);

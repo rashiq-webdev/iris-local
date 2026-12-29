@@ -190,8 +190,12 @@ def main(device):
                     # What the PC's speakers play (e.g. the phone's voice with Talk through PC) is removed from the
                     # microphone, so the phone doesn't hear itself (owner, 2026-12-02).
                     try:
-                        source = echo_cancel.EchoCancelled(source, audio.Loopback(stack))
-                    except Exception:  # noqa: BLE001 - no output to listen to: the plain microphone as before
+                        speakers = audio.Loopback(stack)
+                    except Exception:  # noqa: BLE001 - no output to listen to: noise and loudness are still improved
+                        speakers = None
+                    try:
+                        source = echo_cancel.EchoCancelled(source, speakers)
+                    except Exception:  # noqa: BLE001 - the plain microphone as before
                         pass
                 audio.serve(source, encoder, wanted, threading.Event(), sys.stdout.buffer)
         finally:

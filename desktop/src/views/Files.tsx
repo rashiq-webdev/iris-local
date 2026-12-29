@@ -2,7 +2,7 @@ import "./Files.css";
 import { useEffect, useState } from "react";
 import Loading from "../ui/Loading";
 import RefreshButton from "../ui/RefreshButton";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { FileShares } from "../types";
 import { relative } from "../time";
 import { confirmAsk } from "../ui/ask";
@@ -18,10 +18,10 @@ const QUICK: { label: string; path: string }[] = [
 // What is still missing after a folder is shared: the phone's own switch (the server's label for files.read).
 const NEXT = "Next: in My devices, turn on \u201cBrowse and download shared PC files\u201d for your phone.";
 
-/** Shared folders for your phone (Jarvis Connect C5): only what you share here is reachable, read-only unless you
+/** Shared folders for your phone (Iris Connect C5): only what you share here is reachable, read-only unless you
  *  make it writable. A device also needs its own "Browse and download" / "Upload, rename and delete" switches in
  *  My devices. */
-export default function Files({ client }: { client: JarvisClient }) {
+export default function Files({ client }: { client: IrisClient }) {
   const [data, setData] = useState<FileShares | null>(null);
   const [path, setPath] = useState("");
   const [note, setNote] = useState("");

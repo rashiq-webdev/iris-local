@@ -1,8 +1,8 @@
-"""Model providers (Jarvis 2.0 milestones 3.6 + 5.4): the local Ollama brain and the optional cloud brains.
+"""Model providers (Iris 2.0 milestones 3.6 + 5.4): the local Ollama brain and the optional cloud brains.
 
 One place for what used to be spread over runtime.py:
 - the catalog: which models each provider offers, their labels, and the request settings each needs;
-- the engines: Ollama on Jarvis's own listener (single owner: ollama_runtime.ensure_running), Groq, and Claude
+- the engines: Ollama on Iris's own listener (single owner: ollama_runtime.ensure_running), Groq, and Claude
   through the Anthropic Messages API (directly or through the user's local proxy);
 - PROVIDERS: a small registry (local or cloud, which Credential Manager key it needs, whether it's usable now), so
   a new provider (an optional llama.cpp one, 5.3) is one entry here;
@@ -117,7 +117,7 @@ def make_claude_engine(model):
         engine_id = "claude"
 
         def __init__(self):
-            # Explicit settings so stray ANTHROPIC_* environment variables can't redirect Jarvis.
+            # Explicit settings so stray ANTHROPIC_* environment variables can't redirect Iris.
             if base_url:  # a local Anthropic-compatible proxy: token sent as a bearer token (ANTHROPIC_AUTH_TOKEN)
                 self._client = anthropic.Anthropic(auth_token=key, api_key=None, base_url=base_url, timeout=60.0,
                                                    max_retries=1)
@@ -407,7 +407,7 @@ def _local_engine(profile, num_ctx=None, think=None, keep_alive=None):
         settings["num_ctx"] = num_ctx
 
     class StreamingClient(httpx.Client):
-        """Streams the reply when this request asked for it (Jarvis Desktop's chat, launch brief B5): the request
+        """Streams the reply when this request asked for it (Iris Desktop's chat, launch brief B5): the request
         token carries an `on_text` sink. Everything else (voice, the phone, JSON-mode turns) is posted as before."""
 
         def post(self, url, *args, **kwargs):
@@ -732,7 +732,7 @@ def make_llamacpp_engine(settings, profile="balanced"):
 
 # ---------------------------------------------------------------- optional Colibri deep brain (launch brief B1)
 # Colibri (github.com/JustVugg/colibri, Apache-2.0) runs large Mixture-of-Experts models from RAM and disk, with the
-# GPU optional. Jarvis talks to its OpenAI-compatible server (`coli serve`) on this PC only, with an API key Jarvis
+# GPU optional. Iris talks to its OpenAI-compatible server (`coli serve`) on this PC only, with an API key Iris
 # keeps in Credential Manager, one pinned model, and max_tokens on every request (upstream #2900: qwen36 on 8 GB cards
 # stalls without it). It is the deep brain, not the local brain: off unless chosen, and when it fails the request fails
 # with that reason; it never falls back to another brain by itself.
@@ -764,7 +764,7 @@ def deep_brain_ready(settings):
 
 
 def colibri_key(create=False):
-    """The API key Jarvis starts Colibri with and sends to it (Credential Manager). create: make one if missing."""
+    """The API key Iris starts Colibri with and sends to it (Credential Manager). create: make one if missing."""
     import secrets
 
     from .secret_store import get_secret, set_secret
@@ -790,7 +790,7 @@ def colibri_models(settings, key=None):
 
 
 def make_colibri_engine(settings, max_tokens=None):
-    """Colibri's OpenAI-compatible server, pinned to this PC, to the one model chosen, and to Jarvis's key."""
+    """Colibri's OpenAI-compatible server, pinned to this PC, to the one model chosen, and to Iris's key."""
     import httpx
     from openjarvis.engine._openai_compat import _OpenAICompatibleEngine
 

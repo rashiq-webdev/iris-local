@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, JarvisClient } from "./api";
+import { ApiError, IrisClient } from "./api";
 
 type Call = { url: string; init?: RequestInit };
 
@@ -15,7 +15,7 @@ function fakeServer(routes: Record<string, (init?: RequestInit) => { status: num
   return { calls, fetcher };
 }
 
-describe("JarvisClient", () => {
+describe("IrisClient", () => {
   it("trades the local token for a session and sends it as a bearer header", async () => {
     let sessions = 0;
     const { calls, fetcher } = fakeServer({
@@ -26,7 +26,7 @@ describe("JarvisClient", () => {
       },
       "/api/v1/status": () => ({ status: 200, body: { busy: false, steps: [], paused: false, mode: "assistant" } }),
     });
-    const client = new JarvisClient(undefined, async () => "local-token", fetcher);
+    const client = new IrisClient(undefined, async () => "local-token", fetcher);
     const status = await client.status();
     expect(status.mode).toBe("assistant");
     const headers = new Headers(calls[1].init?.headers);
@@ -43,7 +43,7 @@ describe("JarvisClient", () => {
         return { status: 401, body: { error: "Not signed in." } };
       },
     });
-    const client = new JarvisClient(undefined, async () => "t", fetcher);
+    const client = new IrisClient(undefined, async () => "t", fetcher);
     await expect(client.status()).rejects.toBeInstanceOf(ApiError);
     expect(statusCalls).toBe(2);
   });
@@ -52,7 +52,7 @@ describe("JarvisClient", () => {
     const { fetcher } = fakeServer({
       "/api/v1/session": () => ({ status: 403, body: { error: "The desktop sign-in only works on the PC itself." } }),
     });
-    const client = new JarvisClient(undefined, async () => "t", fetcher);
+    const client = new IrisClient(undefined, async () => "t", fetcher);
     await expect(client.signIn()).rejects.toThrow("only works on the PC itself");
     expect(client.signedIn).toBe(false);
   });
@@ -62,7 +62,7 @@ describe("JarvisClient", () => {
       "/api/v1/session": () => ({ status: 200, body: { session: "s" } }),
       "/api/v1/approve": () => ({ status: 200, body: { ok: true } }),
     });
-    const client = new JarvisClient(undefined, async () => "t", fetcher);
+    const client = new IrisClient(undefined, async () => "t", fetcher);
     await client.approve("abc123", false);
     expect(JSON.parse(String(calls[1].init?.body))).toEqual({ id: "abc123", allow: false });
   });
@@ -73,7 +73,7 @@ describe("JarvisClient", () => {
       "/api/v1/claude/send": () => ({ status: 200, body: { ok: true } }),
       "/api/v1/agents/answer": () => ({ status: 200, body: { ok: true } }),
     });
-    const client = new JarvisClient(undefined, async () => "t", fetcher);
+    const client = new IrisClient(undefined, async () => "t", fetcher);
     await client.claudeSend("c4a56bd2", "run the tests", "wait");
     expect(JSON.parse(String(calls[1].init?.body))).toEqual({
       session: "c4a56bd2", message: "run the tests", idle_action: "wait", confirmed: true,

@@ -1,6 +1,6 @@
-"""The task engine: persistent, resumable work (Jarvis 2.0 Phase 4, milestones 4.1-4.3).
+"""The task engine: persistent, resumable work (Iris 2.0 Phase 4, milestones 4.1-4.3).
 
-A task is a piece of work Jarvis does over time (a retry after an API error, a reminder, a multi-step job). It lives in
+A task is a piece of work Iris does over time (a retry after an API error, a reminder, a multi-step job). It lives in
 the SQLite database (jarvis_core/storage.py), so it survives a restart, a crash or a reboot.
 
     engine = tasks.Engine()
@@ -19,7 +19,7 @@ queued for a retry. Inside a handler, `ctx`:
     ctx.cancelled / ctx.emit(kind, **data)
 Raise tasks.RetryLater (or any exception) to retry after the backoff (doubled each attempt) until max_attempts.
 A task runs with its own state.CancelToken bound to the thread, so Stop/cancel also kills its commands
-(tools_terminal.run_stoppable) and declines its approvals. Leases (lease_until) let a restarted Jarvis recover tasks
+(tools_terminal.run_stoppable) and declines its approvals. Leases (lease_until) let a restarted Iris recover tasks
 a crashed one was running.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -203,7 +203,7 @@ class Engine:
         self.owner = f"{os.getpid()}-{uuid.uuid4().hex[:6]}"
         self.poll = poll
         self.listeners = []  # callables(task_id, kind, data): events to the HUD / phone
-        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="jarvis-task")
+        self._pool = ThreadPoolExecutor(max_workers=workers, thread_name_prefix="iris-task")
         self._tokens = {}
         self._lock = threading.Lock()
 
@@ -374,7 +374,7 @@ class Engine:
                 except Exception:  # noqa: BLE001 - the next renewal tries again
                     pass
 
-        threading.Thread(target=keep_lease, daemon=True, name="jarvis-task-lease").start()
+        threading.Thread(target=keep_lease, daemon=True, name="iris-task-lease").start()
         started = _now()
         try:
             result = self.handlers[task["kind"]](Context(self, task, token))

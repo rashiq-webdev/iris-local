@@ -1,8 +1,4 @@
 {
- "android/app/src/main/java/com/jarvis/local/AiModel.kt": 1,
- "android/app/src/main/java/com/jarvis/local/Jarvis.kt": 1,
- "android/app/src/main/java/com/jarvis/local/JarvisService.kt": 1,
- "android/app/src/main/java/com/jarvis/local/MainActivity.kt": 3,
  "dashboard.py": 1,
  "desktop/src-tauri/installer-hooks.nsh": 10,
  "jarvis_core/connect_files.py": 1,

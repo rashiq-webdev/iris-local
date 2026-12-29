@@ -22,9 +22,9 @@ class AiModelTest {
 
     @Test
     fun aKeptChatBecomesTheConversationAndCanBeContinued() {
-        val resumed = AiState.resumed(listOf("you" to "  What is the weather? ", "jarvis" to "Sunny.", "note" to "a note", "jarvis" to "  ", "you" to "And tomorrow?"))
+        val resumed = AiState.resumed(listOf(ChatLine("you", "  What is the weather? "), ChatLine("jarvis", "Sunny."), ChatLine("note", "a note"), ChatLine("jarvis", "  "), ChatLine("you", "And tomorrow?", "a photo")))
         assertEquals(
-            listOf(AiMessage.User("What is the weather?"), AiMessage.Jarvis("Sunny.", null, null, emptyList()), AiMessage.User("And tomorrow?")),
+            listOf(AiMessage.User("What is the weather?"), AiMessage.Iris("Sunny.", null, null, emptyList()), AiMessage.User("And tomorrow?", label = "a photo")),
             resumed.messages,
         )
         assertFalse(resumed.sending)
@@ -32,7 +32,7 @@ class AiModelTest {
         val next = resumed.addUserMessage("Thanks")  // a new message goes on after the old ones
         assertEquals(4, next.messages.size)
         assertTrue(next.sending)
-        assertEquals(50, AiState.resumed(List(80) { "you" to "m$it" }).messages.size)  // the same 50-message window as a live chat
+        assertEquals(50, AiState.resumed(List(80) { ChatLine("you", "m$it") }).messages.size)  // the same 50-message window as a live chat
     }
 
     @Test
@@ -44,7 +44,7 @@ class AiModelTest {
         )
         val completed = sending.applyReply(reply)
         assertEquals(
-            listOf(AiMessage.User("Hello"), AiMessage.Jarvis("Hi!", "Local", 1.25, listOf("weather"))),
+            listOf(AiMessage.User("Hello"), AiMessage.Iris("Hi!", "Local", 1.25, listOf("weather"))),
             completed.messages,
         )
         assertFalse(completed.sending)
@@ -63,10 +63,19 @@ class AiModelTest {
     }
 
     @Test
+    fun aProblemOnThePcIsNamedInsteadOfBlamingTheConnection() {
+        val sending = AiState().addUserMessage("Hello")
+        assertEquals("The AI model isn't installed.", sending.applyError(500, "The AI model isn't installed.").error)
+        assertFalse(sending.applyError(500).error!!.contains("connected"))
+        assertTrue(sending.applyError().error!!.contains("connected"))
+        assertEquals("Hello", sending.applyError(500).retryText)
+    }
+
+    @Test
     fun acceptsMissingMetadataAndHandlesMissingReply() {
         val sending = AiState().addUserMessage("Hello")
         assertEquals(
-            AiMessage.Jarvis("Hi!", null, null, emptyList()),
+            AiMessage.Iris("Hi!", null, null, emptyList()),
             sending.applyReply(JSONObject("""{"reply":"Hi!"}""")).messages.last(),
         )
         val failed = sending.applyReply(JSONObject("""{"reply":null}"""))
@@ -82,6 +91,24 @@ class AiModelTest {
         }
         assertEquals(50, state.messages.size)
         assertEquals(AiMessage.User("Question 2"), state.messages.first())
-        assertEquals(AiMessage.Jarvis("Answer 26", null, null, emptyList()), state.messages.last())
+        assertEquals(AiMessage.Iris("Answer 26", null, null, emptyList()), state.messages.last())
+    }
+
+    @Test
+    fun anAnsweredApprovalStaysInTheChatAndTheAnswerIsStillAwaited() {
+        val asked = HomeApproval("a1", "Delete old.txt\nIt goes to the Recycle Bin.")
+        val waiting = AiState().addUserMessage("Delete old.txt").answered(asked, true)
+        assertEquals(AiMessage.Note("You approved: Delete old.txt"), waiting.messages.last())
+        assertTrue(waiting.sending)
+        val done = waiting.applyReply(JSONObject("""{"reply":"Deleted."}"""))
+        assertEquals(3, done.messages.size)
+        assertFalse(done.sending)
+        assertEquals("You said no to: Delete old.txt", AiState().answered(asked, false).messages.last().text)
+    }
+
+    @Test
+    fun retryStillFindsTheQuestionAfterAnAnsweredApproval() {
+        val failed = AiState().addUserMessage("Delete old.txt").answered(HomeApproval("a1", null), true).applyError()
+        assertEquals("Delete old.txt", failed.retryText)
     }
 }

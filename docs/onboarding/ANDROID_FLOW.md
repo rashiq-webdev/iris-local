@@ -14,9 +14,9 @@ Base commit `4864226`, 2026-12-07. Legend: **Exists**, **Partial**, **Missing**.
 | 5 | Connect by QR or code | Partial | Pairing link parsing `PairLink.kt`; owner confirmation and 6-digit dialog `MainActivity.kt:554-606,718`; typed PC address step `Step.PC_ADDRESS` | The user must know and type the PC address before pairing; no in-app QR scanner (no camera permission), the QR is opened by the system camera app | Keep the system-camera route (it avoids a camera permission); put "Scan with your camera app, or enter the 6-digit code" and the address hint in one screen; if the link carries the PC name, prefill |
 | 6 | Verify | Partial | Status poll `/api/v1/status` (`AppShellActivity.kt`), device key present check `Jarvis.deviceKey` | No explicit success screen | After pairing show PC name, reachable or not, and which grants the owner gave (existing `DeviceSnapshot`) |
 | 7 | Feature-specific permissions | Partial | `SetupGuide` asks Microphone, Notifications, Notification access, Phone control, Overlay, Background in one list with Skip on optional ones; states read live (`SetupActivity.refreshPermissions`) | All asked up front; not tied to chosen features | Generate the steps from the chosen features' `Capability.permissions` and `access`; keep the existing "already allowed, move on" behaviour |
-| 8 | Voice | Partial | Microphone step; LiveKit wake model in public builds; personal wake training only in debug builds (`WakeDetector.kt:15-21`) | No "try saying the wake phrase" check; no mic test | Voice step with a level meter and one real utterance to the PC when paired; claims only "Hey Jarvis" (WAKE_WORD_TEST_REPORT.md) |
+| 8 | Voice | Partial | Microphone step; LiveKit wake model in public builds; personal wake training only in debug builds (`WakeDetector.kt:15-21`) | No "try saying the wake phrase" check; no mic test | Voice step with a level meter and one real utterance to the PC when paired; claims only "Hey Iris" (HEY_IRIS_STATUS.md) |
 | 9 | Floating Companion | Exists | `companion/ui/CompanionSetupActivity.kt` (explanation, what it does not do, overlay permission, appearance) | Not linked from setup | Offered only if the user selected the companion feature, deep-linking to this activity |
-| 10 | First successful action | Missing | Actions exist (`PhoneActions.kt`, quick actions `companion/ui/QuickActions.kt`, Ask Jarvis tab) | | One suggested action by capability: with a PC, ask a question; phone-only, a local phone action such as setting a timer or opening an app; success is the action's real result |
+| 10 | First successful action | Missing | Actions exist (`PhoneActions.kt`, quick actions `companion/ui/QuickActions.kt`, Ask Iris tab) | | One suggested action by capability: with a PC, ask a question; phone-only, a local phone action such as setting a timer or opening an app; success is the action's real result |
 | 11 | Tour | Missing | Five tabs in `AppShellActivity` (Home, AI, Devices, Activity, Settings) | | Four coach marks on the real tabs; skippable; replay from Settings |
 
 ## "I haven't installed IRIS on my computer yet" path
@@ -35,7 +35,7 @@ Today the app is unusable for most features without a PC; the guide presumes one
 - Wake word and overlay card (public build: LiveKit model only).
 - Features registered without a PC requirement: `ask_jarvis`, `chat_history`, `network_status`, `reminders` (experimental),
   `pause_jarvis`, `emergency_stop`, `mute_assistant`, `stop_request`, `privacy_settings` (all `Capability.LOCAL`) and
-  `voice_assistant` (microphone only). Whether Ask Jarvis can answer without a PC depends on the phone brain (cloud key or local
+  `voice_assistant` (microphone only). Whether Ask Iris can answer without a PC depends on the phone brain (cloud key or local
   command model) and was not tested here.
 The other registry entries are `needsPc = true` (`FeatureRegistry.kt:86-90`: `PC` and `pc(...)`). `voice_assistant` needs only the microphone permission.
 

@@ -1,6 +1,6 @@
-"""Pairing a new device with this PC (Jarvis Connect C2), without the call PIN.
+"""Pairing a new device with this PC (Iris Connect C2), without the call PIN.
 
-The owner starts a pairing in Jarvis Desktop (this PC only, never while Jarvis is paused). That makes one pairing at a
+The owner starts a pairing in Iris Desktop (this PC only, never while Iris is paused). That makes one pairing at a
 time, valid for CODE_SECONDS:
 - a 6-digit code to type into the phone, and
 - a long random secret carried in the QR code (jarvis-connect://pair?...).

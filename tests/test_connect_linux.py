@@ -104,14 +104,18 @@ class ContinuityTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             cont.press_media("format_disk")
 
-    def test_open_link_fails_closed_without_startfile(self):
-        from jarvis_core import connect_continuity as cont
+    def test_open_link_uses_xdg_open_on_linux_and_is_refused_without_an_opener(self):
+        from jarvis_core import connect_continuity as cont, linux_system
 
-        with without(os, "startfile"), \
-                mock.patch.object(cont, "check_url", return_value=("https://example.com/", "example.com")):
-            with self.assertRaises(OSError) as raised:
-                cont.open_on_pc("https://example.com/")
-        self.assertIn("Linux", str(raised.exception))
+        checked = mock.patch.object(cont, "check_url", return_value=("https://example.com/", "example.com"))
+        with without(os, "startfile"), checked, mock.patch.object(sys, "platform", "linux"):
+            with mock.patch.object(linux_system, "open_link") as opened:
+                self.assertEqual(cont.open_on_pc("https://example.com/"), "example.com")
+            opened.assert_called_once_with("https://example.com/")
+            with mock.patch.object(linux_system.shutil, "which", return_value=None), self.assertRaises(OSError):
+                linux_system.open_link("https://example.com/", which=linux_system.shutil.which)
+        with without(os, "startfile"), checked, mock.patch.object(sys, "platform", "freebsd"), self.assertRaises(OSError):
+            cont.open_on_pc("https://example.com/")
 
 
 class PrivacyTests(unittest.TestCase):

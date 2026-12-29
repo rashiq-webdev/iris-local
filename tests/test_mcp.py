@@ -1,4 +1,4 @@
-"""MCP servers as tools, with consent, pinning and untrusted output (Jarvis 2.0 milestone 7.2: mcp_client.py)."""
+"""MCP servers as tools, with consent, pinning and untrusted output (Iris 2.0 milestone 7.2: mcp_client.py)."""
 import json
 import os
 from pathlib import Path
@@ -58,7 +58,7 @@ class McpTests(unittest.TestCase):
         self.assertIn("external", echo.description)
         self.assertEqual(echo.handler(text="hi"), "echo: hi")
         self.assertEqual(tools["mcp_fake_fail"].handler(), {"ok": False, "error": "it broke"})
-        self.assertEqual(tools["mcp_fake_ask"].handler(), "client said: -32601")   # Jarvis offers no sampling
+        self.assertEqual(tools["mcp_fake_ask"].handler(), "client said: -32601")   # Iris offers no sampling
 
     def test_a_changed_tool_is_refused_until_approved_again(self):
         self.add()
@@ -229,7 +229,7 @@ class McpTests(unittest.TestCase):
     def test_follow_ups_keep_mcp_tools(self):
         self.assertEqual(runtime.followup_groups(["mcp:fake", "web", "made-up"]), ["mcp:fake", "web"])
 
-    def test_jarvis_file_tools_cannot_write_the_approval_records(self):
+    def test_iris_file_tools_cannot_write_the_approval_records(self):
         from jarvis_core import tools_files
 
         for target in (state.ROOT / "mcp" / "servers.json", state.ROOT / "skills" / "installed.json"):

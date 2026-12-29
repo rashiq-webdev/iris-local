@@ -95,7 +95,7 @@ class DeepBrainRouteTests(IsolatedState):
     def test_paired_phone_cannot_read_or_control_colibri(self):
         key = app_devices.register("Pixel")
         headers = {"X-Jarvis-Device": key}
-        with TestClient(self.desk.app, base_url="https://jarvis-pc.example.ts.net") as phone:
+        with TestClient(self.desk.app, base_url="https://iris-pc.example.ts.net") as phone:
             self.assertIn(phone.get(self.route, headers=headers).status_code, (401, 403))
             for action in ("start", "stop"):
                 with self.subTest(action=action):

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { LiveJob, LiveSetupStatus } from "../liveSetup";
 import { confirmAsk } from "../ui/ask";
 import LiveSetup from "./LiveSetup";
@@ -32,7 +32,7 @@ function client(replies: (LiveSetupStatus | Error)[]) {
     if (next instanceof Error) throw next;
     return structuredClone(next);
   });
-  return { request, jarvis: { request } as unknown as JarvisClient };
+  return { request, iris: { request } as unknown as IrisClient };
 }
 
 const posts = (request: ReturnType<typeof vi.fn>) =>
@@ -43,8 +43,8 @@ beforeEach(() => vi.mocked(confirmAsk).mockResolvedValue(true));
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.resetAllMocks(); });
 
 it("says what will be downloaded, the licences and that the server is unsigned, and that it is optional", async () => {
-  const { jarvis } = client([status()]);
-  render(<LiveSetup client={jarvis} />);
+  const { iris } = client([status()]);
+  render(<LiveSetup client={iris} />);
   expect(await screen.findByText(/about 20 MB/)).toBeTruthy();
   expect(screen.getByText(/not code-signed by LiveKit/)).toBeTruthy();
   expect(screen.getByText("LiveKit server: Apache-2.0")).toBeTruthy();
@@ -54,8 +54,8 @@ it("says what will be downloaded, the licences and that the server is unsigned, 
 });
 
 it("downloads nothing until the user confirms; declining sends nothing", async () => {
-  const { jarvis, request } = client([status()]);
-  render(<LiveSetup client={jarvis} />);
+  const { iris, request } = client([status()]);
+  render(<LiveSetup client={iris} />);
   const button = await screen.findByRole("button", { name: `Set up ${BRAND.live}` });
   vi.mocked(confirmAsk).mockResolvedValueOnce(false);
   await act(async () => { fireEvent.click(button); });
@@ -72,8 +72,8 @@ it("polls while running, shows progress, and stops polling when done", async () 
       { id: "packages", label: "Installing the voice packages", state: "running" }] });
   const done = status({ phase: "done", steps: [{ id: "download", label: "Downloading the LiveKit server", state: "done" }] },
     { ready: true, removable: true });
-  const { jarvis, request } = client([running, running, done]);
-  render(<LiveSetup client={jarvis} />);
+  const { iris, request } = client([running, running, done]);
+  render(<LiveSetup client={iris} />);
   await act(async () => { await vi.advanceTimersByTimeAsync(10); });
   expect(screen.getByRole("progressbar", { name: `${BRAND.live} setup progress` }).getAttribute("aria-valuenow")).toBe("40");
   expect(screen.getByText("Installing the voice packages…")).toBeTruthy();
@@ -88,16 +88,16 @@ it("polls while running, shows progress, and stops polling when done", async () 
 });
 
 it("Cancel sends an unconfirmed cancel", async () => {
-  const { jarvis, request } = client([status({ phase: "running", percent: 5 })]);
-  render(<LiveSetup client={jarvis} />);
+  const { iris, request } = client([status({ phase: "running", percent: 5 })]);
+  render(<LiveSetup client={iris} />);
   const cancel = await screen.findByRole("button", { name: "Cancel" });
   await act(async () => { fireEvent.click(cancel); });
   expect(posts(request)).toEqual([{ action: "cancel", confirmed: false }]);
 });
 
 it("Remove asks first and sends a confirmed remove", async () => {
-  const { jarvis, request } = client([status({}, { removable: true, ready: true })]);
-  render(<LiveSetup client={jarvis} />);
+  const { iris, request } = client([status({}, { removable: true, ready: true })]);
+  render(<LiveSetup client={iris} />);
   const remove = await screen.findByRole("button", { name: "Remove" });
   vi.mocked(confirmAsk).mockResolvedValueOnce(false);
   await act(async () => { fireEvent.click(remove); });
@@ -107,31 +107,31 @@ it("Remove asks first and sends a confirmed remove", async () => {
 });
 
 it("shows a failed setup in plain words and a status read error", async () => {
-  const { jarvis } = client([status({ phase: "error", error: "The download took too long and was stopped." })]);
-  render(<LiveSetup client={jarvis} />);
+  const { iris } = client([status({ phase: "error", error: "The download took too long and was stopped." })]);
+  render(<LiveSetup client={iris} />);
   expect((await screen.findByRole("alert")).textContent).toContain("took too long");
   cleanup();
   const broken = client([new Error(`${BRAND.assistant} returned 500.`)]);
-  render(<LiveSetup client={broken.jarvis} />);
+  render(<LiveSetup client={broken.iris} />);
   expect((await screen.findByRole("alert")).textContent).toContain(`${BRAND.assistant} returned 500.`);
 });
 
 it("shows an error when starting is refused", async () => {
-  const { jarvis, request } = client([status()]);
+  const { iris, request } = client([status()]);
   request.mockImplementation(async (_path: string, init: RequestInit = {}) => {
     if (init.method === "POST") throw new Error(`${BRAND.assistant} is paused. Tap Resume first.`);
     return status();
   });
-  render(<LiveSetup client={jarvis} />);
+  render(<LiveSetup client={iris} />);
   const begin = await screen.findByRole("button", { name: `Set up ${BRAND.live}` });
   await act(async () => { fireEvent.click(begin); });
   expect((await screen.findByRole("alert")).textContent).toContain("paused");
 });
 
 it("onboarding: Skip works, never downloads, and the step is clearly optional", async () => {
-  const { jarvis, request } = client([status()]);
+  const { iris, request } = client([status()]);
   const onDone = vi.fn();
-  render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: jarvis, onDone }} />);
+  render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: iris, onDone }} />);
   expect(await screen.findByText("Optional")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Skip for now" }));
   expect(onDone).toHaveBeenCalledTimes(1);
@@ -141,11 +141,11 @@ it("onboarding: Skip works, never downloads, and the step is clearly optional", 
 it(`onboarding: Skip still works when ${BRAND.assistant} cannot be asked, and a finished setup says Continue`, async () => {
   const broken = client([new Error("Failed to fetch")]);
   const onDone = vi.fn();
-  render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: broken.jarvis, onDone }} />);
+  render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: broken.iris, onDone }} />);
   fireEvent.click(await screen.findByRole("button", { name: "Skip for now" }));
   expect(onDone).toHaveBeenCalled();
   cleanup();
   const ready = client([status({ phase: "done" }, { ready: true, removable: true })]);
-  render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: ready.jarvis, onDone }} />);
+  render(<Onboarding checks={[]} onRetry={vi.fn()} liveSetup={{ client: ready.iris, onDone }} />);
   expect(await screen.findByRole("button", { name: "Continue" })).toBeTruthy();
 });

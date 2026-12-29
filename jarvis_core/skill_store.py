@@ -1,4 +1,4 @@
-"""Installing and removing skills (Jarvis 2.0 milestone 7.1: versioned skills, permissions, consent, uninstall).
+"""Installing and removing skills (Iris 2.0 milestone 7.1: versioned skills, permissions, consent, uninstall).
 
 Built-in skills live in the repo (jarvis_skills/). Skills the user adds are installed into
 %LOCALAPPDATA%\\OpenJarvisLocal\\skills\\<name>\\SKILL.md:
@@ -9,9 +9,9 @@ Built-in skills live in the repo (jarvis_skills/). Skills the user adds are inst
 
 A skill file's front matter may add:
     version: 1.2.0                 (shown, and a reinstall says what changes)
-    requires: jarvis>=2.0          (refused when this Jarvis is older)
+    requires: jarvis>=2.0          (refused when this Iris is older)
 
-Install shows what the skill can do (its tools and their risk, computed by Jarvis from the tools themselves, not
+Install shows what the skill can do (its tools and their risk, computed by Iris from the tools themselves, not
 taken from the skill's own words), and installs only after an explicit yes. The file's SHA-256 is recorded with the
 consent: if the installed file changes afterwards (edited, or replaced by something else on this PC), it is not
 loaded until it's approved again. A skill can never add permissions; every tool call still goes through the broker.
@@ -74,12 +74,12 @@ def _version(text):
 
 
 def compatible(requires):
-    """Whether this Jarvis meets 'jarvis>=X.Y' (missing = yes)."""
+    """Whether this Iris meets 'jarvis>=X.Y' (missing = yes)."""
     found = re.match(r"^\s*jarvis\s*>=\s*([\d.]+)\s*$", requires or "", re.I)
     if not requires:
         return True
     if not found:
-        return False  # a requirement Jarvis can't read: refuse rather than guess
+        return False  # a requirement Iris can't read: refuse rather than guess
     return JARVIS_VERSION >= _version(found.group(1))
 
 

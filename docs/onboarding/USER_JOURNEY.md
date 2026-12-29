@@ -38,7 +38,7 @@ what happens now. See WINDOWS_FLOW.md and ANDROID_FLOW.md for step-by-step mappi
 
 ## J3. Existing user upgrades
 
-No onboarding. A single card "What's new" with the name change and one line saying Hey Jarvis still works. Settings >
+No onboarding. A single card "What's new" with the name change and one line saying the wake phrase is now Hey Iris and Hey Jarvis no longer works. Settings >
 About > "Run setup again" is available.
 
 ## J4. Android, with a computer

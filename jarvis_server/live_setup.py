@@ -1,4 +1,4 @@
-"""Jarvis Live's optional one-step setup (jarvis_core/livekit_setup.py): read the status, start, cancel or remove."""
+"""Iris Live's optional one-step setup (jarvis_core/livekit_setup.py): read the status, start, cancel or remove."""
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import JSONResponse
 from starlette.routing import Route

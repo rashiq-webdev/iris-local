@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { AgentDetail, AgentSummary } from "../agentApi";
 import AiWorkspace, { controls, currentAction, duration, feedLine, NOT_WIRED_TEXT, OFF_TEXT } from "./AiWorkspace";
 
@@ -34,7 +34,7 @@ function setup(answers: Record<string, unknown>) {
     const key = Object.keys(answers).find((prefix) => path.startsWith(prefix));
     return key ? answers[key] : { ok: true };
   });
-  render(<AiWorkspace client={{ request } as unknown as JarvisClient} visible onOpen={vi.fn()} />);
+  render(<AiWorkspace client={{ request } as unknown as IrisClient} visible onOpen={vi.fn()} />);
   return calls;
 }
 

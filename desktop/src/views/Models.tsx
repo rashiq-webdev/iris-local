@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import Loading from "../ui/Loading";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { DeepBrainStatus, ModelInfo } from "../types";
 import { confirmAsk } from "../ui/ask";
 import BrainProfiles from "./BrainProfiles";
@@ -8,9 +8,9 @@ import ModelChoice from "./ModelChoice";
 import { BRAND } from "../branding";
 
 /** The AI Hub's "Brains" tab (2026-12-02: the separate Models page was folded into the AI Hub; its hardware advice and
- *  install button were replaced by the Hub's recommendations and downloads). Which model Jarvis uses every day, the
+ *  install button were replaced by the Hub's recommendations and downloads). Which model Iris uses every day, the
  *  models in memory now (Unload), the brains it can use (local and optional cloud) and the Colibri deep brain. */
-export default function Models({ client }: { client: JarvisClient }) {
+export default function Models({ client }: { client: IrisClient }) {
   const [models, setModels] = useState<ModelInfo | null>(null);
   const [note, setNote] = useState("");
   const [deep, setDeep] = useState<DeepBrainStatus | null>(null);

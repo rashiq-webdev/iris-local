@@ -1,4 +1,4 @@
-"""Jarvis Live warms its voice models once at start, best effort, timings only in the audit (2026-11-30)."""
+"""Iris Live warms its voice models once at start, best effort, timings only in the audit (2026-11-30)."""
 import sys
 import threading
 import types

@@ -25,7 +25,7 @@ Only these, and only when you use or turn on the feature:
 | Phone notifications ("Iris calls you") | Your browser's push service | Only if you enable them |
 | Remote access between your devices | Your own Tailscale network (end-to-end encrypted), your home Wi-Fi (off by default) or your own WireGuard VPN (experimental, off by default) | When you pair and connect devices |
 | Other ways to connect (optional, advanced) | DuckDNS (your public IP address and your own name and token, every 5 minutes while the updater is on), plain DNS questions to DuckDNS, 1.1.1.1, 8.8.8.8 and OpenDNS (to find your public address), and a connection test to an address you add | Only after you set up the guided WireGuard + DuckDNS option and turn the updater on, or press Check. The token stays in Windows Credential Manager. |
-| Check for updates | GitHub Releases (release metadata request with a generic `Jarvis-Desktop` User-Agent) | When you press Check for updates in Iris Desktop |
+| Check for updates | GitHub Releases (release metadata request with a generic `Iris-Desktop` User-Agent) | When you press Check for updates in Iris Desktop |
 | Downloads | Model and engine sites (Hugging Face, Ollama, GitHub) | When you install a model or engine |
 | YouTube, apps, sites you ask to open | That site | When you ask |
 

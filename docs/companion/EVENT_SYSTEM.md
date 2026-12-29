@@ -1,4 +1,4 @@
-# Jarvis Companion: the PC-side event feed
+# Iris Companion: the PC-side event feed
 
 The Companion (the optional floating assistant on the phone) learns what is happening on this PC from one
 authenticated feed. This page is the contract the Android client is written against, where each event comes from,
@@ -50,7 +50,7 @@ asking device comes from the request (`web.caller`). Responses are `Cache-Contro
 | `POST /api/v1/companion/events/snooze` `{id, until}` | `{enabled, snoozed}` (`until`: ISO time or epoch seconds, within a week) |
 | `POST /api/v1/companion/events/dismiss` `{ids}` | `{enabled, changed}` |
 | `GET /api/v1/companion/status` | `{enabled, unread}` |
-| `POST /api/v1/companion/events/clear` | this PC only (Jarvis Desktop / the HUD on this PC): `{ok, removed}` |
+| `POST /api/v1/companion/events/clear` | this PC only (Iris Desktop / the HUD on this PC): `{ok, removed}` |
 
 Errors: not signed in 401; not paired or no grant 403; body not a JSON object 400; body over 8 KB 413; `clear` from
 another machine 403. A body is read with `web.read_limited` (bounded, fail closed) and must be a JSON object, whatever
@@ -98,7 +98,7 @@ lock, so concurrent sources are safe and it survives a restart together with eve
 ## Authorization model
 
 * Not signed in: 401, no information (not even whether the feature is on).
-* Paired device: its key must be valid and the device must hold the `assistant` capability (owner changes it in Jarvis
+* Paired device: its key must be valid and the device must hold the `assistant` capability (owner changes it in Iris
   Desktop > Devices); a removed, expired or forged key is refused. Over the VPN/LAN listener the request must also carry
   the device's signature, exactly as for every other route.
 * Visibility: `device == ""` events go to every authorized device and to this PC's own pages; an event with a device id
@@ -114,7 +114,8 @@ lock, so concurrent sources are safe and it survives a restart together with eve
   `password: ...` shapes and long opaque strings replaced. Event text is data: braces, markup and "instructions" in it are
   stored as plain text and never interpreted.
 * Never in an event: approval payloads (the command, file, plan or question), the user's chat text or the assistant's
-  reply, file names, audit details, keys. Approval events say who is asking, what kind of prompt it is, and the project.
+  reply, file names, audit details, keys. Approval events say who is asking, what kind of prompt it is, and the
+  session: its title in Claude Code (as in its tab), or the folder when it has none.
 * `private: true` marks text the user wrote (reminders). Its body is stored as the generic public text ("A reminder is
   due.") unless `companion_private_bodies` is on; even then secrets are scrubbed. The client should still hide private
   bodies on a locked screen.
@@ -131,7 +132,7 @@ was added; two ride existing ticks.
 | Reminder fired, watch alert, Claude status change | `jarvis_push.py` `Watcher._history` (the reminder/alert history rows) | `reminder` (reminder, private), `watch_alert` (task, or pc_health for battery/disk watches), `claude_status` (dev) |
 | Codex needs you / finished | `voice_call_server.py` `codex_loop` (existing 10 s loop) | `codex_needs_you`, `codex_finished` (dev) |
 | Claude Code / Codex approvals, questions, plans | `voice_call_server.py` `codex_loop` (reads `claude_approvals()` there) | `agent_approval` (approval, 3), then `approval_resolved` |
-| Jarvis asks you to approve | `voice_call_server.py` `phone_confirm` (asked / finished) | `jarvis_approval` (approval, 3), then `approval_resolved` |
+| Iris asks you to approve | `voice_call_server.py` `phone_confirm` (asked / finished) | `jarvis_approval` (approval, 3), then `approval_resolved` |
 | Long chat task finished | `voice_call_server.py` request path, beside the existing "finished your task" push | `task_finished` (task) |
 | Background / scheduled tasks | `jarvis_core/tasks.py` `Engine._notify` | `task_approval` (approval, 3), `task_done`, `task_failed` (task); one row per task |
 | PC battery, storage, GPU temperature | `jarvis_core/companion_sources.py` `tick` → `pc_health`, called from `Watcher.check`; uses `tools_system.overview()` at most every 3 minutes | `pc_battery_low/ok`, `pc_storage_low/ok`, `pc_temp_high/ok` (pc_health); alerts once per crossing, recovery updates the same row |

@@ -1,4 +1,4 @@
-"""Reproducible baseline for Jarvis's remote-desktop video worker (the Python worker the Rust work is measured against).
+"""Reproducible baseline for Iris's remote-desktop video worker (the Python worker the Rust work is measured against).
 
     python scripts/native_baseline.py video --mode synthetic --seconds 10
     python scripts/native_baseline.py video --mode screen   --seconds 10 [--monitor 0]
@@ -7,7 +7,7 @@
 What is measured (per frame, wall clock, milliseconds): capture, convert_scale, change_check, encode and the whole
 frame call, as p50/p95/p99 and mean; frames per second actually produced; payload bytes per frame; the process's CPU
 use (CPU seconds / wall seconds, in percent of ONE core) and peak memory; the whole GPU's utilisation and memory (the
-GPU is shared with Jarvis's own models, so these are context, not the worker's own figures).
+GPU is shared with Iris's own models, so these are context, not the worker's own figures).
 
 Modes: `synthetic` is a moving test picture through the production reformat + encoder (no screen capture, so it
 isolates conversion and encoding); `screen` is the real DXGI duplication through FFmpeg ddagrab. A still screen

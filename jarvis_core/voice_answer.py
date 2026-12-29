@@ -1,4 +1,4 @@
-"""A spoken answer to an approval ("Jarvis wants to ... Say yes or no"): yes, no, or not clear.
+"""A spoken answer to an approval ("Iris wants to ... Say yes or no"): yes, no, or not clear.
 
 The whole utterance must be one of a short list of answers, so a sentence that merely contains "yes" ("yes, but
 first tell me ...") or a recogniser's guess from noise doesn't approve anything. "OK"/"okay" are left out on
@@ -25,9 +25,9 @@ def normalise(text):
     text = re.sub(r"['’`]", "", text)          # "don't" -> "dont"
     text = re.sub(r"[.,!?;:\"]+", " ", text)
     words = text.split()
-    while words and words[-1] in {"jarvis", "please"} and len(words) > 1:  # "yes jarvis", "allow please"
+    while words and words[-1] in {"iris", "jarvis", "please"} and len(words) > 1:  # "yes iris" (or the old name), "allow please"
         words.pop()
-    while words and words[0] in {"jarvis", "hey"} and len(words) > 1:
+    while words and words[0] in {"iris", "jarvis", "hey"} and len(words) > 1:
         words.pop(0)
     return " ".join(words)
 

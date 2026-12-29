@@ -27,7 +27,7 @@ class InputSharingTests(unittest.IsolatedAsyncioTestCase):
         sessions.entry.side_effect = lambda token: {"desktop": {"device": "desktop", "exp": time.time() + 60},
                                                     "cookie": {"exp": time.time() + 60}}.get(token)
         app_devices.mark_seen("phone", "lan")
-        # A healthy emergency hotkey (Jarvis Desktop running with Ctrl+Alt+Shift+J registered): sharing needs one.
+        # A healthy emergency hotkey (Iris Desktop running with Ctrl+Alt+Shift+J registered): sharing needs one.
         self.pause_dispatcher = lambda: None
         self.enterContext(patch.object(input_share, "_emergency_probe", lambda: self.pause_dispatcher))
         self.addCleanup(input_share.emergency_stop)

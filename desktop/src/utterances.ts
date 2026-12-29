@@ -69,7 +69,7 @@ export class Utterances {
     return out;
   }
 
-  /** Forget the current sentence and the pre-roll (Jarvis is thinking or speaking: nothing it hears counts). */
+  /** Forget the current sentence and the pre-roll (Iris is thinking or speaking: nothing it hears counts). */
   reset() {
     this.recording = false;
     this.speechMs = 0;

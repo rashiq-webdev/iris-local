@@ -8,34 +8,9 @@ import android.media.MediaCodec
 import android.media.MediaFormat
 import android.os.Handler
 import android.os.Looper
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -46,15 +21,9 @@ import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
 /** The two things the PC can send as sound. Each is its own WebSocket route and its own per-phone grant. */
-internal enum class PcAudioKind(val path: String, val title: String, val what: String, val intro: String, val cap: String, val idleHint: String) {
-    MIC("api/v1/connect/mic", "PC microphone", "PC microphone",
-        "Hear what the PC's microphone picks up, live on this phone. The PC shows a notice while you listen.",
-        "Listening ends by itself after 30 minutes.",
-        "Allow PC microphone must be switched on at the PC, and this phone needs the microphone grant."),
-    SOUND("api/v1/connect/audio", "PC system sound", "PC sound",
-        "Hear what the PC is playing, live on this phone.",
-        "Listening ends by itself after 15 minutes.",
-        "Allow PC sound must be switched on at the PC, and this phone needs the PC sound grant."),
+internal enum class PcAudioKind(val path: String, val title: String, val what: String) {
+    MIC("api/v1/connect/mic", "PC microphone", "PC microphone"),
+    SOUND("api/v1/connect/audio", "PC system sound", "PC sound"),
 }
 
 /**
@@ -72,21 +41,22 @@ internal class PcAudioStream(private val context: Context, private val kind: PcA
     override var ended: String? = null; private set
     var packets = 0; private set
 
+    private val link = SocketRoutes(context, "the ${kind.what}", client)
+    private var tries = 0
+    private var worked = false        // it has carried something since the owner pressed Start
+
     override fun start() {
+        tries = 0; worked = false; link.reset()
+        connect()
+    }
+
+    private fun connect() {
         stop()
         val mine = ++generation
-        running = true; ended = null; status = "Connecting…"; packets = 0
-        val key = Jarvis.deviceKey(context)
-        if (key == null) { fail(mine, "This phone isn't paired with a PC."); return }
+        running = true; ended = null; status = if (worked) "Reconnecting…" else "Connecting…"; packets = 0
+        if (Iris.deviceKey(context) == null) { fail(mine, "This phone isn't paired with a PC."); return }
         try {
-            Jarvis.requireSystemTrust(Jarvis.base)
-            val base = Jarvis.base.toHttpUrl()
-            require(base.isHttps)
-            val url = base.newBuilder().addPathSegments(kind.path).build()
-            val builder = Request.Builder().url(url).header("X-Jarvis-Device", key)
-            Jarvis.vpnSignature(url.toString(), "GET", url.encodedPath + (url.encodedQuery?.let { "?$it" } ?: ""))
-                .forEach { (name, value) -> builder.header(name, value) }
-            socket = client.newWebSocket(builder.build(), object : WebSocketListener() {
+            socket = link.open("/" + kind.path, object : WebSocketListener() {
                 override fun onMessage(webSocket: WebSocket, text: String) {
                     if (generation != mine) return
                     if (playback != null || PcAudioCodec.parseConfig(text) == null) { failFrom(webSocket, mine, "The PC sent audio this phone can't play."); return }
@@ -105,7 +75,7 @@ internal class PcAudioStream(private val context: Context, private val kind: PcA
                     if (pb == null || packet == null) { failFrom(webSocket, mine, "The PC sent audio this phone can't play."); return }
                     pb.offer(packet.opus)
                     webSocket.send(PcAudioCodec.ack(packet.seq))   // after queueing: the PC sends the next only when this arrives
-                    main.post { if (generation == mine) packets++ }
+                    main.post { if (generation == mine) { packets++; worked = true; tries = 0 } }
                 }
 
                 override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -117,8 +87,8 @@ internal class PcAudioStream(private val context: Context, private val kind: PcA
                     finish(mine, response?.code ?: -1, "")
                 }
             })
-        } catch (_: Exception) {
-            fail(mine, "Couldn't reach your PC.")
+        } catch (e: Exception) {
+            fail(mine, (e as? SocketRoutes.Problem)?.message ?: "Couldn't reach your PC.")
         }
     }
 
@@ -149,8 +119,17 @@ internal class PcAudioStream(private val context: Context, private val kind: PcA
         generation++
         socket = null
         playback?.close(); playback = null
+        if (link.moveOn(code, SenseRetry.leaveHome(code, heard, reason))) { connect(); onChange(); return@post }
+        val wait = SenseRetry.waitFor(code, worked, tries)
+        if (wait != null) {      // still "running": Stop and leaving the app end the wait too
+            tries++; status = "Reconnecting…"
+            val waiting = generation
+            main.postDelayed({ if (generation == waiting && running) { connect(); onChange() } }, wait)
+            onChange()
+            return@post
+        }
         running = false; status = "Stopped"
-        ended = PcAudioCodec.endMessage(code, reason, kind.what, heard)
+        ended = link.problem ?: PcAudioCodec.endMessage(code, reason, kind.what, heard || worked)
         onChange()
     }
 
@@ -270,40 +249,5 @@ internal class PcAudioStream(private val context: Context, private val kind: PcA
     private companion object {
         val client: OkHttpClient = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
             .retryOnConnectionFailure(false).readTimeout(0, TimeUnit.MILLISECONDS).build()
-    }
-}
-
-/** Listen to the PC's microphone or system sound: Start/Stop, what is happening, and the PC's own words when it says no. */
-@Composable
-internal fun PcAudioScreen(kind: PcAudioKind, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    val senses = rememberPcSenses()
-    val sense = if (kind == PcAudioKind.MIC) PcSenseKind.MIC else PcSenseKind.SOUND
-    val stream = senses.sense(sense)
-    // The stream belongs to the app, not this screen: it keeps running when you leave; the activity stops everything when the app goes to the background.
-    BackHandler { onBack() }
-    Column(modifier.fillMaxSize().background(JColors.Ground)) {
-        IrisHeader(onBack = onBack)
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            Column {
-                Text(kind.title, style = JType.HeadlineXl, color = JColors.Text, modifier = Modifier.semantics { heading() })
-                Text(kind.intro, style = JType.BodyMd, color = JColors.TextMuted)
-            }
-            Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), color = JColors.Card, border = BorderStroke(1.dp, JColors.Line)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (stream.running) SecondaryButton("Stop", { senses.stop(sense) }, Modifier.fillMaxWidth(), danger = true)
-                    else PrimaryButton("Start listening", { senses.start(sense) }, Modifier.fillMaxWidth())
-                    Text(stream.status, style = JType.BodyMd, color = if (stream.running) JColors.Green else JColors.TextMuted,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite })
-                    stream.ended?.let { Text(it, style = JType.BodyMd, color = JColors.Amber,
-                        modifier = Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite }) }
-                    if (kind == PcAudioKind.SOUND) senses.echoWarning()?.let { Text(it, style = JType.BodyMd, color = JColors.Amber) }
-                    Text(kind.cap, style = JType.BodySm, color = JColors.TextFaint)
-                    Text(kind.idleHint, style = JType.BodySm, color = JColors.TextFaint)
-                }
-            }
-        }
     }
 }

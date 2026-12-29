@@ -1,5 +1,7 @@
 package com.jarvis.local
 
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.AlertDialog
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,7 +81,12 @@ internal fun HomeScreen(
     route: RoutePlan.Status? = null,
     onRetryRoute: () -> Unit = {},
     onConnect: () -> Unit = {},
+    task: TaskView? = null,  // the multi-step task being done on the PC, or one that ended while Home was open
+    taskActions: TaskActions = TaskActions(),
+    prompts: List<AgentPrompt> = emptyList(),
+    onAnswer: (org.json.JSONObject, (SendOutcome) -> Unit) -> Unit = { _, _ -> },
 ) {
+    var confirmPause by remember { mutableStateOf(false) }
     val ready = state as? HomeState.Ready
     Column(modifier.fillMaxSize().background(JColors.Ground)) {
         HomeHeader()
@@ -90,6 +98,10 @@ internal fun HomeScreen(
                 Text("Welcome back", style = JType.HeadlineXl, color = JColors.Text)
                 Text(greetingLine(state, route), style = JType.BodyLg, color = JColors.TextMuted)
             }
+
+            // Claude Code or Codex waits for an answer: its choices come first, whichever way the app was opened.
+            for (prompt in prompts) key(prompt.id) { PromptCard(prompt, onAnswer) }
+            task?.let { key(it.id) { TaskCard(it.id, it, taskActions) } }
 
             // Not paired yet: pairing is the one thing to do first, so it is the filled action instead of Ask.
             val notPaired = route?.label == "Not paired"
@@ -114,12 +126,21 @@ internal fun HomeScreen(
 
             if (ready != null) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    // Pausing stops everything on the PC, and this sits in a row of small buttons: a touch meant for "PC screen"
+                    // paused Iris more than once. So it asks first, and the two are no longer neighbours. Resuming is one tap.
                     QuietAction(if (ready.paused) "Resume Iris" else "Pause Iris",
                         if (ready.paused) Icons.Outlined.PlayCircle else Icons.Outlined.PauseCircle,
-                        { onSetPaused(!ready.paused) }, Modifier.weight(1f))
-                    QuietAction("PC screen", Icons.Outlined.DesktopWindows, onPcScreen, Modifier.weight(1f))
+                        { if (ready.paused) onSetPaused(false) else confirmPause = true }, Modifier.weight(1f))
                     QuietAction("Refresh", Icons.Outlined.Refresh, onRefresh, Modifier.weight(1f))
+                    QuietAction("PC screen", Icons.Outlined.DesktopWindows, onPcScreen, Modifier.weight(1f))
                 }
+                if (confirmPause) AlertDialog(
+                    onDismissRequest = { confirmPause = false },
+                    title = { Text("Pause Iris?") },
+                    text = { Text("Iris stops what it is doing on your PC and does nothing until you tap Resume Iris.") },
+                    confirmButton = { TextButton({ confirmPause = false; onSetPaused(true) }) { Text("Pause") } },
+                    dismissButton = { TextButton({ confirmPause = false }) { Text("Not now") } },
+                )
             }
         }
     }
@@ -222,12 +243,12 @@ private fun QuickAction(
 }
 
 /**
- * The waiting request with Approve and Deny. After a tap both buttons rest and a line says the answer is on its way; the
+ * The waiting request with Approve and Deny, on Home and inside the chat that waits for it. After a tap both buttons rest and a line says the answer is on its way; the
  * card leaves when the PC's next status no longer has the request. If it is still here after [APPROVAL_WAIT_MS] the
  * buttons come back with a line saying to tap again. The request sent is unchanged: one tap, one answer.
  */
 @Composable
-private fun ApprovalCard(pending: HomeApproval, onApprove: (id: String, allow: Boolean) -> Unit) {
+internal fun ApprovalCard(pending: HomeApproval, onApprove: (id: String, allow: Boolean) -> Unit) {
     var sent by remember(pending.id) { mutableStateOf<Boolean?>(null) }
     var timedOut by remember(pending.id) { mutableStateOf(false) }
     LaunchedEffect(pending.id, sent) {
@@ -238,13 +259,14 @@ private fun ApprovalCard(pending: HomeApproval, onApprove: (id: String, allow: B
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
             Icon(Icons.Outlined.Security, null, Modifier.size(20.dp), tint = JColors.Violet)
             Text(
-                pending.summary ?: "Iris needs your permission to continue.",
+                pending.title,
                 style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.weight(1f),
             )
             Box(Modifier.clip(CircleShape).background(JColors.VioletTint).padding(horizontal = 10.dp, vertical = 4.dp)) {
                 Text("Approval", style = JType.Label, color = JColors.Violet, maxLines = 1)
             }
         }
+        pending.details?.let { Text(it, style = JType.BodyMd, color = JColors.TextMuted) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PrimaryButton("Approve", { answer(true) }, Modifier.weight(1f), enabled = sent == null)
             SecondaryButton("Deny", { answer(false) }, Modifier.weight(1f), enabled = sent == null)

@@ -19,7 +19,7 @@ const working = document.getElementById("working");
 const stepList = document.getElementById("steps");
 let waiting = null;  // the approval shown now: {id, summary}
 
-// An action Jarvis wants to do on the PC waits for a tap here (the same rule as the rest of the phone app).
+// An action Iris wants to do on the PC waits for a tap here (the same rule as the rest of the phone app).
 async function checkApproval(call) {
   if (active !== call || call.polling) return;
   call.polling = true;
@@ -66,7 +66,7 @@ async function answerApproval(allow) {
   if (waiting === shown) showApproval(null);
 }
 
-// Inside the Jarvis app the call sounds like a phone call: earpiece first (screen off at your ear), Speaker on request.
+// Inside the Iris app the call sounds like a phone call: earpiece first (screen off at your ear), Speaker on request.
 const app = window.JarvisApp && typeof window.JarvisApp.callAudio === "function" ? window.JarvisApp : null;
 let onSpeaker = false;
 

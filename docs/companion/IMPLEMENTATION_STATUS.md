@@ -1,4 +1,4 @@
-# Jarvis Companion: implementation status
+# Iris Companion: implementation status
 
 Created 2026-12-06 by the companion-docs lane. Updated 2026-12-07: statuses reflect the code on main and the evidence in EMULATOR_TEST_REPORT.md and DEVICE_TEST_REPORT.md. Rows marked "real phone" were exercised on the owner's phone in the Phase 1 device run (DEVICE_TEST_REPORT.md); unmarked "emulator only" rows were not covered on the phone. The integrator updates Status and Evidence (commit SHA, test id from TEST_PLAN.md, measurement file). Allowed statuses: Not started, In progress, Implemented (unverified), Verified (evidence linked), Blocked, Dropped. "Verified" needs evidence; code on a branch is at most "Implemented (unverified)".
 

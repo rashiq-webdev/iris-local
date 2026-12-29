@@ -429,7 +429,7 @@ def _session(model_id):
             if was_loaded:
                 from ollama_runtime import request_keep_alive
 
-                keep_alive = request_keep_alive()  # don't shorten Jarvis's own expiry
+                keep_alive = request_keep_alive()  # don't shorten Iris's own expiry
             else:
                 keep_alive = "5m"  # unloaded at the end anyway
                 try:

@@ -1,4 +1,4 @@
-"""Jarvis Connect C5: shared folders and transfers (real files in a temporary folder; a real junction)."""
+"""Iris Connect C5: shared folders and transfers (real files in a temporary folder; a real junction)."""
 import sys as _sys
 import unittest as _unittest
 
@@ -31,7 +31,7 @@ class Base(IsolatedState):
     def setUp(self):
         super().setUp()
         self.home = self.root / "home"
-        self.data = self.root / "jarvis-data"              # stands in for %LOCALAPPDATA%\OpenJarvisLocal
+        self.data = self.root / "iris-data"              # stands in for %LOCALAPPDATA%\OpenJarvisLocal
         self.shared = self.home / "Shared"
         (self.shared / "docs").mkdir(parents=True)
         (self.shared / "docs" / "notes.txt").write_text("hello notes", encoding="utf-8")
@@ -53,8 +53,8 @@ class Base(IsolatedState):
 
 
 class ShareRootTests(Base):
-    def test_jarvis_data_and_protected_folders_cant_be_shared(self):
-        # A folder holding Jarvis's data may be shared now (owner, 2026-12-02: "all folders"), but the data inside
+    def test_iris_data_and_protected_folders_cant_be_shared(self):
+        # A folder holding Iris's data may be shared now (owner, 2026-12-02: "all folders"), but the data inside
         # stays out of reach on every access.
         parent = connect_files.add_share(str(self.root), "Parent")
         with self.assertRaises(PermissionError):
@@ -113,8 +113,8 @@ class ShareRootTests(Base):
                 connect_files.resolve(self.sid, Path(short_inside).name)     # PROTEC~1 is still the protected folder
         long_data_parent = self.data.parent
         (self.data / "connect").mkdir(exist_ok=True)
-        parent = connect_files.add_share(short(long_data_parent), "Parent")  # a short spelling of Jarvis's parent
-        with self.assertRaises(PermissionError):                             # ...still never reaches Jarvis's data
+        parent = connect_files.add_share(short(long_data_parent), "Parent")  # a short spelling of Iris's parent
+        with self.assertRaises(PermissionError):                             # ...still never reaches Iris's data
             connect_files.resolve(parent["id"], Path(short(self.data)).name)
 
     def test_a_junction_is_never_followed(self):
@@ -206,7 +206,7 @@ class UploadTests(Base):
     def test_staging_stays_out_of_synced_folders(self):
         started = connect_files.start_upload(self.sid, "docs", "s.bin", 3, "", "dev1")
         meta = connect_files._load_meta(started["id"])  # noqa: SLF001
-        self.assertTrue(Path(meta["part"]).is_relative_to(connect_files.UPLOADS))  # same drive: Jarvis's folder
+        self.assertTrue(Path(meta["part"]).is_relative_to(connect_files.UPLOADS))  # same drive: Iris's folder
 
     def test_read_only_takes_effect_for_uploads_in_flight(self):
         started = connect_files.start_upload(self.sid, "docs", "r.bin", 6, "", "dev1")
@@ -266,7 +266,7 @@ class RouteTests(Base):
         self.server = server
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
 
     def grant(self, *grants):

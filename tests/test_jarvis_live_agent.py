@@ -154,7 +154,7 @@ class PrewarmTests(unittest.TestCase):
 
 
 class LanguageTests(unittest.TestCase):
-    def test_jarvis_answers_in_the_language_just_spoken(self):
+    def test_iris_answers_in_the_language_just_spoken(self):
         self.assertEqual(agent.next_language("en", "ta"), "ta")
         self.assertEqual(agent.next_language("ta", "en"), "en")
         for unknown in (None, "", "fr", 3):

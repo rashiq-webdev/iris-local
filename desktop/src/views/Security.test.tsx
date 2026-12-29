@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { SecurityReport } from "../types";
 import Security, { plainAudit } from "./Security";
 
@@ -25,7 +25,7 @@ it("says an audit record in plain words and drops no field that has a value", ()
 });
 
 it("shows every record in plain words, and the raw record on request", async () => {
-  render(<Security client={{ security: async () => report } as unknown as JarvisClient} />);
+  render(<Security client={{ security: async () => report } as unknown as IrisClient} />);
   expect((await screen.findByLabelText("Recent activity")).querySelectorAll("li")).toHaveLength(2);
   expect(screen.getByText(/onboarding status · from the app on this PC/)).toBeTruthy();
   expect(screen.queryByText("direct_action")).toBeNull();

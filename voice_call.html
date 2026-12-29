@@ -10,7 +10,7 @@
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <title>@@ASSISTANT@@</title>
 <style>
-  /* The Stitch redesign, "Obsidian Cyan Precision" (2026-12-01): the same tokens as the native app and Jarvis Desktop. */
+  /* The Stitch redesign, "Obsidian Cyan Precision" (2026-12-01): the same tokens as the native app and Iris Desktop. */
   @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-Regular.woff2") format("woff2"); font-weight:400; font-display:swap; }
   @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-Medium.woff2") format("woff2"); font-weight:500; font-display:swap; }
   @font-face { font-family:"Inter"; src:url("/static/fonts/Inter-SemiBold.woff2") format("woff2"); font-weight:600; font-display:swap; }
@@ -378,7 +378,7 @@
   .announce h2 { font:600 13px var(--font); letter-spacing:0; color:var(--accent); }
   #login input { font:600 20px var(--font); letter-spacing:.4em; }
   .boot { font:500 13px var(--font); letter-spacing:.04em; color:var(--accent); }
-  /* In the Jarvis app the native screens are the app: this page shows only the one panel they asked for, under a
+  /* In the Iris app the native screens are the app: this page shows only the one panel they asked for, under a
      header with Back (owner, 2026-12-02: "always use this new design"). */
   #focusBar[hidden] { display:none; }
   #focusBar { position:sticky; top:0; z-index:950; display:flex; align-items:center; gap:12px; margin:-14px -16px 12px;
@@ -987,7 +987,7 @@ function render(live) {
     pill.textContent += account.helper ? ` · ON ${(account.user || "OTHER ACCOUNT").toUpperCase()}'S SCREEN`
                                        : " · HELPER OFF IN THE ACCOUNT ON SCREEN";
     if (!account.helper) pill.className += " paused";
-    // Just after switching accounts, Jarvis's helper there takes a few seconds to start; the stream waits for it.
+    // Just after switching accounts, Iris's helper there takes a few seconds to start; the stream waits for it.
     try {  // try: liveOn/liveSocket are declared further down (a status that arrives early must not throw)
       if (!account.helper && liveOn && liveSocket) $("liveInfo").textContent = "● WAITING FOR @@ASSISTANT_UPPER@@ IN THE ACCOUNT ON SCREEN…";
     } catch (_) {}
@@ -1086,7 +1086,7 @@ function ago(seconds) {
   if (seconds < 3600) return `${Math.round(seconds / 60)} min ago`;
   return `${Math.round(seconds / 3600)} h ago`;
 }
-// Codex (OpenAI) sessions on this PC, from every Windows account with a Jarvis helper.
+// Codex (OpenAI) sessions on this PC, from every Windows account with an Iris helper.
 let codexNeeds = new Set(), codexRows = [];
 function renderCodex(rows) {
   codexRows = rows;
@@ -1826,7 +1826,7 @@ async function loadDevices() {
 setTimeout(loadDevices, 0);
 
 // ---- phone layout: one screen per tab with a bottom navigation bar (the Android app and narrow screens)
-// Every section must be listed here: one that isn't would show on every tab (the Jarvis Connect sections did,
+// Every section must be listed here: one that isn't would show on every tab (the Iris Connect sections did,
 // 2026-11-28). tests/test_phone_page.py checks the list against the page.
 const TAB_OF = { "@@ASSISTANT@@ core": "home", "Conversation": "home", "PC screen": "screen", "Claude Code": "agents",
   "Codex": "agents", "What @@ASSISTANT@@ is doing": "agents", "PC systems": "pc", "Controls": "pc", "PC files": "pc",
@@ -1926,7 +1926,7 @@ function stopSocket() {
   if (liveSocket) { const s = liveSocket; liveSocket = null; s.onclose = null; try { s.close(); } catch (_) {} }
   stopDecoder(); videoMonitor = null;
 }
-// Remote desktop v2 (Jarvis Connect C3): the screen as H.264 video, decoded here with WebCodecs (hardware decoding
+// Remote desktop v2 (Iris Connect C3): the screen as H.264 video, decoded here with WebCodecs (hardware decoding
 // where the phone has it). Every frame is acknowledged as soon as it reaches the decoder (a hardware decoder may hold
 // a few before showing any), so the PC never runs ahead. After any decoder problem, frames are skipped until the next
 // keyframe, which is asked for. Falls back to the tile stream when the phone can't decode it or the PC says so (4010).
@@ -2043,7 +2043,7 @@ function startVideo(quality) {
   videoPcMs = null;
   videoInfo = "";
   liveFrames = []; liveBytes = [];
-  window.jarvisVideoStats = null;
+  window.irisVideoStats = null;
   let got = false;
   socket.onmessage = (event) => {
     if (liveSocket !== socket) return;
@@ -2053,7 +2053,7 @@ function startVideo(quality) {
       try { report = JSON.parse(data); } catch (_) { return; }
       if (report?.type === "pong") { measure.pong(report.t); return; }
       if (report?.type === "stats") {
-        window.jarvisVideoStats = report;
+        window.irisVideoStats = report;
         showVideoInfo();
       }
       return;
@@ -2142,7 +2142,7 @@ function showVideoInfo() {
   const seconds = Math.min(3000, Math.max(1, now - videoStartedAt)) / 1000;
   const fps = liveFrames.filter((t) => now - t < 3000).length / seconds;
   const rate = liveBytes.reduce((sum, [t, bytes]) => sum + (now - t < 3000 ? bytes : 0), 0) / seconds / 1024;
-  const linkMs = window.jarvisVideoStats?.stages_ms?.ack_wait?.p50;
+  const linkMs = window.irisVideoStats?.stages_ms?.ack_wait?.p50;
   const ms = (value) => Number.isFinite(value) ? `${Math.round(value)} ms` : "—";
   const pill = $("liveInfo");
   pill.style.whiteSpace = "normal";
@@ -2223,7 +2223,7 @@ async function liveLoop() {
   }
 }
 $("liveBtn").addEventListener("click", () => setLive(!liveOn, "Live view stopped."));
-// ============================================================ PC files (Jarvis Connect C5)
+// ============================================================ PC files (Iris Connect C5)
 // Folders the owner shared at the PC. Names come from the PC, so they only ever go in as text (never HTML): this
 // window has the app's bridges. Downloads are attachments; uploads go in chunks and resume after a dropped link.
 const files = { shares: [], share: null, path: "", write: false };
@@ -2263,7 +2263,7 @@ function fileRow(item, path) {
   const add = (text, fn) => { const b = document.createElement("button"); b.className = "small-button"; b.textContent = text; b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); actions.appendChild(b); };
   add("Download", () => {
     const url = fileUrl("download", { share: files.share, path: full });
-    // In the Jarvis app a link's download attribute does nothing (WebView): the app downloads it (found on the phone).
+    // In the Iris app a link's download attribute does nothing (WebView): the app downloads it (found on the phone).
     if (window.JarvisApp && window.JarvisApp.download) { window.JarvisApp.download(url, item.name); fileSay(`Downloading ${item.name}…`); return; }
     const a = document.createElement("a"); a.href = url; a.download = item.name; document.body.appendChild(a); a.click(); a.remove();
   });
@@ -2388,7 +2388,7 @@ function setSwitch(el, label, on) {
   el.setAttribute("aria-checked", String(!!on));
   el.classList.add("switch");
 }
-// ---- Phone notifications on the PC (Connect C6): only in the Jarvis app on the phone (the switch lives there)
+// ---- Phone notifications on the PC (Connect C6): only in the Iris app on the phone (the switch lives there)
 function notifyRefresh() {
   if (!window.JarvisApp || !window.JarvisApp.notificationState) return;
   let st = {};
@@ -2812,7 +2812,7 @@ if (window.JarvisApp && window.JarvisApp.sendClipboardToPc) {
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) notifyRefresh(); });
 notifyRefresh();
-// ---- Privacy Mode (Jarvis Connect C4): the PC's own screens are detached (dark) while you control it from here;
+// ---- Privacy Mode (Iris Connect C4): the PC's own screens are detached (dark) while you control it from here;
 // only the virtual monitor stays on and is what you see. Turning it off brings the screens back and locks the PC.
 // Shown only when the PC supports it and this device has the "Privacy Mode" permission.
 let privacyOn = false;

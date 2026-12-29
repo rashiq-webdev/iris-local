@@ -1,4 +1,4 @@
-# Jarvis Connect: changelog
+# Iris Connect: changelog
 
 ## Unreleased (branch `jarvis-connect-v1`)
 

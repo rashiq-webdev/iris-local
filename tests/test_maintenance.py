@@ -1,4 +1,4 @@
-"""Backup, restore, update, rollback and uninstall helpers (Jarvis 2.0 milestone 8.6: jarvis_core/maintenance.py)."""
+"""Backup, restore, update, rollback and uninstall helpers (Iris 2.0 milestone 8.6: jarvis_core/maintenance.py)."""
 import json
 from pathlib import Path
 import sqlite3
@@ -192,7 +192,7 @@ class UpdateTests(Isolated):
 
 
 class UninstallHelperTests(Isolated):
-    def test_only_jarvis_hooks_are_removed(self):
+    def test_only_iris_hooks_are_removed(self):
         path = self.base / "settings.json"
         settings = {"model": "opus", "hooks": {
             "Stop": [{"hooks": [{"type": "command", "command": "pyw -3.11 -I C:/x/claude_code_hook.py"},

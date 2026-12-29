@@ -4,18 +4,18 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * The phone's calls to the Jarvis server on the PC (Jarvis 2.0 milestone 3.8: moved out of JarvisService). Network
+ * The phone's calls to the Iris server on the PC (Iris 2.0 milestone 3.8: moved out of JarvisService). Network
  * only: what to show on screen stays in the service. Reading the PC's answers is done by plain functions in the
  * companion, tested on the JVM with the JSON the server sends.
  */
 class PcClient(private val key: () -> String?, private val http: Http = Http.DEFAULT) {
-    /** One HTTP request to the PC (Jarvis.call); replaceable in tests. */
+    /** One HTTP request to the PC (Iris.call); replaceable in tests. */
     fun interface Http {
-        fun call(path: String, method: String, body: ByteArray?, deviceKey: String, timeoutMs: Int): Jarvis.Reply
+        fun call(path: String, method: String, body: ByteArray?, deviceKey: String, timeoutMs: Int): Iris.Reply
 
         companion object {
             val DEFAULT = Http { path, method, body, deviceKey, timeoutMs ->
-                Jarvis.call(path, method, body, "application/json", deviceKey = deviceKey, timeoutMs = timeoutMs)
+                Iris.call(path, method, body, "application/json", deviceKey = deviceKey, timeoutMs = timeoutMs)
             }
         }
     }

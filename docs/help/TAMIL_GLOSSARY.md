@@ -8,7 +8,7 @@ speaker has checked a string, set the flag for that item in the same commit that
 
 ## Rules used for the draft
 
-1. Product names stay in Latin script: Iris, IRIS Local, Windows, PC, AI, QR, Wi-Fi, Privacy Mode keeps its Tamil name below. "Hey Jarvis" is a spoken phrase and is never translated or respelled.
+1. Product names stay in Latin script: Iris, IRIS Local, Windows, PC, AI, QR, Wi-Fi, Privacy Mode keeps its Tamil name below. "Hey Iris" is a spoken phrase and is never translated or respelled.
 2. Buttons are short imperative verbs (the plain "-u" form, for example "தொடங்கு"); sentences address the reader politely ("நீங்கள்").
 3. Keep screen names equal to what the Windows app shows. Where the screen is English-only today (for example "AI Hub"), the Tamil text names it in English so the user can find it.
 4. Numbers use Western digits.

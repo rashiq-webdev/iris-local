@@ -53,7 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <main id="main" tabIndex={-1} className="outline-none mx-auto max-w-6xl px-4 py-10 sm:py-14">{children}</main>
         <footer className="mt-10 border-t border-line bg-panel">
           <div className="mx-auto grid max-w-6xl grid-cols-2 gap-8 px-4 py-10 text-sm sm:grid-cols-[minmax(0,1.6fr)_repeat(3,minmax(0,1fr))]">
-            <p className="col-span-2 max-w-xs text-muted sm:col-span-1">{BRAND.product} · free and open source (Apache-2.0). The name is a working name and has not been legally cleared.</p>
+            <p className="col-span-2 max-w-xs text-muted sm:col-span-1">{BRAND.product} is free and open source (Apache-2.0). The name is a working name and has not been legally cleared.</p>
             {FOOTER.map(({ title, links }) => (
               <nav key={title} aria-label={title}>
                 <p className="mb-1 font-semibold">{title}</p>

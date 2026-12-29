@@ -27,7 +27,7 @@ class ProfileTests(IsolatedState):
             self.assertEqual(bp.resolve(spoken=True).model, "qwen3.5:4b")
             self.assertEqual(bp.resolve("auto").profile, "balanced")
         with mock.patch.object(bp, "_installed_or_none", return_value=INSTALLED - {"qwen3.5:4b"}):
-            fallback = bp.resolve(spoken=True)  # not installed: Jarvis keeps talking with the everyday model
+            fallback = bp.resolve(spoken=True)  # not installed: Iris keeps talking with the everyday model
             self.assertNotEqual(fallback.model, "qwen3.5:4b")
 
     def test_auto_routes_by_request(self):
@@ -217,7 +217,7 @@ class BrainRouteTests(SignedIn):
 
         key = app_devices.register("Pixel")
         app_devices.update(app_devices.devices()[0]["id"], grants=list(app_devices.CAPABILITIES))
-        phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         headers = {"X-Jarvis-Device": key}
         self.assertEqual(phone.get(self.URL, headers=headers).status_code, 200)
         for body in ({"action": "activate", "profile": "lite"},

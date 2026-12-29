@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -78,7 +79,7 @@ private fun t(@StringRes id: Int): String =
 
 @Composable
 internal fun SetupRoot(host: SetupHost, addressVersion: Int) {
-    Column(Modifier.fillMaxSize().background(JColors.Ground).systemBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(JColors.Ground).systemBarsPadding().imePadding()) {  // the keyboard never covers Pair
         if (host.mode == SetupMode.STATUS) {
             StatusScreen(host)
         } else {
@@ -122,7 +123,7 @@ private fun StepScaffold(
     val focused = host.mode == SetupMode.FOCUS
     Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        JarvisCore(28.dp)
+        IrisCore(28.dp)
         Spacer(Modifier.width(10.dp))
         Text(t(R.string.setup_title), style = JType.HeadlineMd, color = JColors.Text, modifier = Modifier.weight(1f))
         TextButton(onClick = host::close, modifier = Modifier.heightIn(min = 48.dp)) {
@@ -279,8 +280,8 @@ private fun GoalsStep(host: SetupHost) {
 private fun ConnectStep(host: SetupHost, addressVersion: Int) {
     val paired = host.facts.paired
     val hasAddress = host.hasAddress
-    var editing by rememberSaveable(addressVersion) { mutableStateOf(!hasAddress) }
-    var draft by rememberSaveable { mutableStateOf(host.address) }
+    var editing by rememberSaveable(addressVersion) { mutableStateOf(!hasAddress || (host.adding && paired)) }
+    var draft by rememberSaveable { mutableStateOf(if (host.adding && paired) "" else host.address) }
     var invalid by rememberSaveable { mutableStateOf(false) }
     var code by rememberSaveable { mutableStateOf("") }
     var working by rememberSaveable { mutableStateOf(false) }
@@ -313,26 +314,26 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
         return
     }
     StepScaffold(
-        host, Step.CONNECT, t(R.string.setup_connect_title),
+        host, Step.CONNECT, t(if (host.adding) R.string.setup_add_pc_title else R.string.setup_connect_title),
         actions = {
             when {
-                paired && !again -> {
+                paired && !again && !host.adding -> {
                     Wide(t(R.string.setup_continue)) { host.advance(Step.CONNECT, skipped = false) }
                     WideSecondary(t(R.string.setup_pair_again)) { again = true; message = 0 }
                 }
                 !editing && hasAddress -> {
                     Wide(t(R.string.setup_connect_pair), enabled = SetupPairing.looksLikeCode(code) && !working) { pairNow(null) }
-                    WideSecondary(t(R.string.setup_connect_none_btn)) { host.continueWithoutPc() }
+                    NoPcButton(host)
                 }
                 else -> {
                     Wide(t(R.string.setup_connect_address_save), enabled = draft.isNotBlank()) { saveAddress() }
-                    WideSecondary(t(R.string.setup_connect_none_btn)) { host.continueWithoutPc() }
+                    NoPcButton(host)
                 }
             }
         },
     ) {
-        Body(t(R.string.setup_connect_body))
-        val connecting = !paired || again
+        Body(t(if (host.adding) R.string.setup_add_pc_body else R.string.setup_connect_body))
+        val connecting = !paired || again || host.adding
         if (connecting) {
             TailscaleCard(host)
             JCard(Modifier.fillMaxWidth()) {
@@ -387,6 +388,13 @@ private fun ConnectStep(host: SetupHost, addressVersion: Int) {
             }
         }
     }
+}
+
+/** Setup: go on without a PC. Adding another PC: go back to the one in use. */
+@Composable
+private fun NoPcButton(host: SetupHost) {
+    if (host.adding) WideSecondary(t(R.string.setup_add_pc_keep)) { host.close() }
+    else WideSecondary(t(R.string.setup_connect_none_btn)) { host.continueWithoutPc() }
 }
 
 /** Whether Tailscale is ready on this phone, with the button for what is missing. */
@@ -658,7 +666,7 @@ private fun StatusScreen(host: SetupHost) {
     val attention = SetupGuide.needsAttention(items)
     Column(Modifier.fillMaxSize()) {
     Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        JarvisCore(28.dp)
+        IrisCore(28.dp)
         Spacer(Modifier.width(10.dp))
         Text(stringResource(R.string.setup_status_title, Branding.ASSISTANT), style = JType.HeadlineMd, color = JColors.Text,
             modifier = Modifier.weight(1f).semantics { heading() })

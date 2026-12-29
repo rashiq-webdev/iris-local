@@ -1,4 +1,4 @@
-"""Jarvis Live signalling relay for the phone (HTTPS page -> wss on Jarvis's own address -> LiveKit on this PC)."""
+"""Iris Live signalling relay for the phone (HTTPS page -> wss on Iris's own address -> LiveKit on this PC)."""
 import asyncio
 import json
 import threading

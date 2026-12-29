@@ -104,15 +104,15 @@ internal class IrisLiveCall(private val context: Context, private val onChange: 
         scope = job
         job.launch {
             try {
-                val key = Jarvis.deviceKey(context) ?: return@launch fail("This phone isn't paired with a PC.")
+                val key = Iris.deviceKey(context) ?: return@launch fail("This phone isn't paired with a PC.")
                 val reply = withContext(Dispatchers.IO) {
-                    try { Jarvis.call("/api/v1/live/session", "POST", "{}".toByteArray(), deviceKey = key, timeoutMs = 30_000) } catch (_: java.io.IOException) { null }
+                    try { Iris.call("/api/v1/live/session", "POST", "{}".toByteArray(), deviceKey = key, timeoutMs = 30_000) } catch (_: java.io.IOException) { null }
                 }
                 when {
                     reply == null -> return@launch fail("Can't reach your PC. Check that the VPN or Wi-Fi to it is on.")
                     reply.status == 503 -> return@launch fail("Iris Live is off.")
                     reply.status == 403 -> return@launch fail("Allow Iris Live calls from this phone in ${Branding.DESKTOP_APP}.")
-                    reply.status !in 200..299 -> return@launch fail(CANT_CONNECT + " (PC answered ${reply.status}: ${reply.body.take(120)})")
+                    reply.status !in 200..299 -> return@launch fail(CANT_CONNECT + " " + PcProblem.reason(reply.body, reply.status))
                 }
                 val json = JSONObject(reply!!.body)
                 val url = json.optString("url"); val token = json.optString("token")
@@ -149,9 +149,9 @@ internal class IrisLiveCall(private val context: Context, private val onChange: 
 
     private suspend fun pollPending(live: Room) {
         val name = live.name ?: return
-        val key = Jarvis.deviceKey(context) ?: return
+        val key = Iris.deviceKey(context) ?: return
         val reply = withContext(Dispatchers.IO) {
-            try { Jarvis.call("/api/v1/live/pending?room=" + android.net.Uri.encode(name), deviceKey = key, timeoutMs = 4_000) } catch (_: java.io.IOException) { null }
+            try { Iris.call("/api/v1/live/pending?room=" + android.net.Uri.encode(name), deviceKey = key, timeoutMs = 4_000) } catch (_: java.io.IOException) { null }
         } ?: return
         if (reply.status !in 200..299 || room !== live) return
         val json = try { JSONObject(reply.body) } catch (_: Exception) { return }
@@ -217,9 +217,9 @@ internal class IrisLiveCall(private val context: Context, private val onChange: 
         val shown = pending ?: return
         pending = null
         scope?.launch {
-            val key = Jarvis.deviceKey(context) ?: return@launch
+            val key = Iris.deviceKey(context) ?: return@launch
             val reply = withContext(Dispatchers.IO) {
-                try { Jarvis.call("/api/v1/approve", "POST", JSONObject().put("id", shown.id).put("allow", allow).toString().toByteArray(), deviceKey = key, timeoutMs = 10_000) } catch (_: java.io.IOException) { null }
+                try { Iris.call("/api/v1/approve", "POST", JSONObject().put("id", shown.id).put("allow", allow).toString().toByteArray(), deviceKey = key, timeoutMs = 10_000) } catch (_: java.io.IOException) { null }
             }
             if (reply == null || reply.status !in 200..299) { error = "Couldn't send your answer. Try again."; pending = shown }
         }
@@ -252,7 +252,7 @@ internal class IrisLiveCall(private val context: Context, private val onChange: 
 
     /** Tells the listening service the microphone is in use (it steps aside), like the web page's micInUse. */
     private fun pageMic(on: Boolean) {
-        if (Jarvis.deviceKey(context) == null || ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
+        if (Iris.deviceKey(context) == null || ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return
         ContextCompat.startForegroundService(context, Intent(context, JarvisService::class.java).setAction(
             if (on) JarvisService.PAGE_MIC_ON else JarvisService.PAGE_MIC_OFF))
     }

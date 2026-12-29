@@ -34,7 +34,8 @@ def changes(previous, current):
     old_incidents = {item["id"]: item for item in previous.get("incidents", []) if item["id"]}
     new_incidents = {item["id"]: item for item in current["incidents"] if item["id"]}
     for key, item in new_incidents.items():
-        if old_incidents.get(key) != item:
+        old = old_incidents.get(key, {})  # a reworded update of the same incident is not news
+        if any(old.get(field) != item.get(field) for field in ("name", "status", "impact")):
             alerts.append(f"{item['name']}: {item['status']} ({item['impact']})")
     for key in sorted(old_incidents.keys() - new_incidents.keys()):
         alerts.append(f"{old_incidents[key]['name']}: no longer listed as active")

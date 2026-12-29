@@ -14,14 +14,14 @@ class ActionReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        Jarvis.appContext = context.applicationContext  // the saved PC address and key, even in a fresh process
+        Iris.appContext = context.applicationContext  // the saved PC address and key, even in a fresh process
         if (intent.action != ANSWER) return
         val id = intent.getStringExtra("id") ?: return
         val decision = intent.getStringExtra("decision")
         val question = intent.getStringExtra("question")
         val answer = intent.getStringExtra("answer")
         if (decision == null && (question == null || answer == null)) return
-        val key = Jarvis.deviceKey(context) ?: return
+        val key = Iris.deviceKey(context) ?: return
         val pending = goAsync()
         thread {
             try {
@@ -29,7 +29,7 @@ class ActionReceiver : BroadcastReceiver() {
                 val body = (if (decision != null) JSONObject().put("id", id).put("decision", decision)
                             else JSONObject().put("id", id).put("answers", JSONObject().put(question!!, answer)))
                     .toString().toByteArray()
-                Jarvis.call("/claude/approve", "POST", body, deviceKey = key)
+                Iris.call("/claude/approve", "POST", body, deviceKey = key)
             } catch (_: Exception) {
             } finally {
                 context.getSystemService(NotificationManager::class.java).cancel(id.hashCode())

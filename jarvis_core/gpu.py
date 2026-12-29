@@ -1,4 +1,4 @@
-"""GPU memory budget (Jarvis 2.0 milestone 4.4, finding B9).
+"""GPU memory budget (Iris 2.0 milestone 4.4, finding B9).
 
 The RTX 4070 Laptop has 8 GB. Measured 2026-11-27: the local model (qwen3.5:9b, 4k context) needs ~5.9 GB, English
 Whisper 1.1 GB, Tamil Whisper 0.8 GB, the Kokoro voice 0.66 GB: together more than the card, so Ollama put only 83%

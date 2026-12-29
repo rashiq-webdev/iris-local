@@ -1,4 +1,4 @@
-"""Typing into a Claude Code session's tab, wherever it is open: one implementation (Jarvis 2.0 3.5, B7).
+"""Typing into a Claude Code session's tab, wherever it is open: one implementation (Iris 2.0 3.5, B7).
 
 Claude Code sessions run in tabs of the Claude desktop app's Terminal panel, or in Windows Terminal (2026-11-27: the
 owner moved sessions there and the retry kept saying "the Claude app isn't open"). Both show the session's title in
@@ -56,7 +56,7 @@ def _norm(text):
     return norm(text)
 
 
-# A Windows Terminal tab running Claude Code: its status mark, then the session title ("◑ Jarvis live microphone").
+# A Windows Terminal tab running Claude Code: its status mark, then the session title ("◑ Iris live microphone").
 # A tab without the mark (a plain PowerShell) is never matched, so text never lands in a shell.
 WT_TAB = re.compile(r"^(\S) (.+)$")
 

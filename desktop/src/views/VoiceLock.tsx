@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { Recorder } from "../audio";
 import { confirmAsk } from "../ui/ask";
 import { BRAND } from "../branding";
@@ -21,7 +21,7 @@ export interface VoiceStatus {
   desktop?: { clips: number; created: string } | null;
 }
 
-export default function VoiceLock({ client }: { client: JarvisClient }) {
+export default function VoiceLock({ client }: { client: IrisClient }) {
   const [status, setStatus] = useState<VoiceStatus | null>(null);
   const [step, setStep] = useState<number | null>(null);   // the phrase being taught, or null
   const [recording, setRecording] = useState(false);

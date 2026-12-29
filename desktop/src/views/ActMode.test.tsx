@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import ActMode, { describe as explain, type ActModeStatus } from "./ActMode";
 
 vi.mock("../ui/ask", () => ({ confirmAsk: vi.fn() }));
@@ -24,7 +24,7 @@ function client(status: ActModeStatus = base) {
   return {
     actMode: vi.fn().mockResolvedValue(status),
     setActMode: vi.fn().mockImplementation(async (mode: ActModeStatus["act_mode"]) => ({ ...status, act_mode: mode, effective: mode })),
-  } as unknown as JarvisClient & { actMode: ReturnType<typeof vi.fn>; setActMode: ReturnType<typeof vi.fn> };
+  } as unknown as IrisClient & { actMode: ReturnType<typeof vi.fn>; setActMode: ReturnType<typeof vi.fn> };
 }
 
 describe("ActMode", () => {

@@ -1,4 +1,4 @@
-"""The Jarvis Live setup routes: signed in to read, this PC only and confirmed to change."""
+"""The Iris Live setup routes: signed in to read, this PC only and confirmed to change."""
 from unittest import mock
 
 from jarvis_core import app_devices, livekit_setup, state
@@ -70,7 +70,7 @@ class LiveSetupRouteTests(SignedIn):
         key = app_devices.register("Pixel")
         device = app_devices.devices()[0]["id"]
         app_devices.update(device, grants=list(app_devices.CAPABILITIES))
-        phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         headers = {"X-Jarvis-Device": key}
         for action in ("start", "remove", "cancel"):
             with self.subTest(action=action):
@@ -87,5 +87,5 @@ class LiveSetupRouteTests(SignedIn):
         key = app_devices.register("Pixel")
         device = app_devices.devices()[0]["id"]
         app_devices.update(device, grants=[])
-        phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.assertEqual(phone.get(ROUTE, headers={"X-Jarvis-Device": key}).status_code, 403)

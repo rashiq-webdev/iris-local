@@ -137,7 +137,7 @@ STOPPED = {"ok": False, "stopped": True, "error": f"Stopped: you stopped this re
 
 
 def run_stoppable(argv, cwd, timeout_seconds, env=None):
-    """Run a command and wait for it, like subprocess.run, but stop it and everything it started as soon as Jarvis is
+    """Run a command and wait for it, like subprocess.run, but stop it and everything it started as soon as Iris is
     paused or the request is stopped (v2 M8/M9). Returns (status, returncode, stdout, stderr) with status
     "done" | "timeout" | "stopped"."""
     from process_tree import ProcessTree

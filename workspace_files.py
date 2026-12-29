@@ -1,4 +1,4 @@
-"""Manage small text files inside the dedicated Jarvis workspace."""
+"""Manage small text files inside the dedicated Iris workspace."""
 from jarvis_core.data_root import data_root
 import argparse
 import hashlib

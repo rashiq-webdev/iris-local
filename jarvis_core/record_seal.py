@@ -153,7 +153,7 @@ class Seal:
         if gen is not None and (not isinstance(gen, int) or isinstance(gen, bool) or gen < 1):
             return Loaded("tampered", message="the record file does not match its protection")
         if gen is None and cred_gen == 0:
-            # Sealed by a Jarvis that had no generations: accepted this once, and re-sealed as generation 1 now.
+            # Sealed by an Iris that had no generations: accepted this once, and re-sealed as generation 1 now.
             self._migrate(path, saved, key)
             return Loaded("verified", saved, generation=1)
         if gen is None or gen < cred_gen:

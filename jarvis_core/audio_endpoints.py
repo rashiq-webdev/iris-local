@@ -1,7 +1,7 @@
 """Is Windows' default speaker or microphone muted? (Core Audio IAudioEndpointVolume, read only.)
 
 PC microphone and Talk through PC streamed perfectly while Windows had the microphone and the speakers muted: the
-owner heard nothing and saw no reason (2026-12-02). They now say so before starting. Reading only: Jarvis never
+owner heard nothing and saw no reason (2026-12-02). They now say so before starting. Reading only: Iris never
 unmutes on its own.
 """
 import ctypes

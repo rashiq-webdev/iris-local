@@ -33,6 +33,7 @@ from . import retrieval
 
 MIN_TRUNCATE = 20            # a truncated item must keep at least this many tokens, else it is dropped
 RECENT_TURNS = 4
+MORE_TURNS = 10              # up to this many (memory_v2.WINDOW_KEEP) while short ones still fit in the "recent" share
 FOLLOW_UP_TERMS = 3          # a request with at most this many content words may lean on the turn before it
 TURN_USER_CHARS, TURN_REPLY_CHARS = 500, 300
 SHARES = {"recent": 0.35, "checkpoint": 0.10, "scoped": 0.15, "retrieved": 0.20, "summary": 0.20}
@@ -233,6 +234,13 @@ def build_context(request, *, budget_tokens, turns=(), summary=None, memories=()
 
     turns = [turn for turn in turns if isinstance(turn, dict)]
     split = max(0, len(turns) - max(0, int(recent_turns)))
+    if recent_turns == RECENT_TURNS:   # a price said five short messages ago must not be gone when there is room for it
+        spare = SHARES["recent"] * available - sum(estimator(_turn_lines(turn)) + 1 for turn in turns[split:])
+        while split and len(turns) - split < MORE_TURNS:
+            spare -= estimator(_turn_lines(turns[split - 1])) + 1
+            if spare < 0:
+                break
+            split -= 1
     older, recent = turns[:split], turns[split:]
 
     # (b) the rolling summary of older turns

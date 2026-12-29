@@ -7,7 +7,7 @@ import org.junit.Test
 
 /**
  * The wake decision replayed on score traces logged on the owner's phone (2026-11-26 18:10-18:11, logcat
- * JarvisWake): (personal model score, LiveKit second-check peak) every 100 ms, personal threshold 0.95.
+ * IrisWake): (personal model score, LiveKit second-check peak) every 100 ms, personal threshold 0.95.
  */
 class WakeDecisionTest {
     private val threshold = 0.95f
@@ -29,14 +29,14 @@ class WakeDecisionTest {
         assertTrue(WakeDecision.refreshDue(start + 30_000, start + 28_000, start, inConversation = false))
         // Not yet 30 s.
         assertFalse(WakeDecision.refreshDue(start + 29_000, start, start, inConversation = false))
-        // Someone is talking (loud half a second ago): wait, a "Hey Jarvis" may be starting.
+        // Someone is talking (loud half a second ago): wait, a "Hey Iris" may be starting.
         assertFalse(WakeDecision.refreshDue(start + 40_000, start + 39_500, start, inConversation = false))
         // Never during a conversation.
         assertFalse(WakeDecision.refreshDue(start + 40_000, start, start, inConversation = true))
     }
 
     @Test
-    fun theOwnersHeyJarvisWakesWhenTheSecondCheckCatchesUp() {
+    fun theOwnersWakePhraseWakesWhenTheSecondCheckCatchesUp() {
         // 18:10:07.774 - 18:10:08.080: the personal model is sure at once, LiveKit agrees ~0.3 s later.
         val trace = listOf(0.982f to 0.157f, 0.9996f to 0.157f, 0.99999f to 0.157f, 0.99997f to 0.739f)
         assertEquals(3, replay(trace))
@@ -58,7 +58,7 @@ class WakeDecisionTest {
 
     @Test
     fun aClearLiveKitWakesWithTheOwnersBriefPersonalScore() {
-        // 2026-11-28, misses under the old rule (logcat JarvisWake): the personal model high for one moment, or
+        // 2026-11-28, misses under the old rule (logcat IrisWake): the personal model high for one moment, or
         // just under its threshold, while LiveKit was sure.
         assertEquals(0, replay(listOf(0.9753f to 0.9317f)))                       // 14:43:53
         assertEquals(1, replay(listOf(0.9373f to 0.4974f, 0.8473f to 0.7499f)))  // 14:44:59

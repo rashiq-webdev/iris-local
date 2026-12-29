@@ -1,4 +1,4 @@
-"""What this PC can run, and the matching setup (Jarvis 2.0 milestone 5.1).
+"""What this PC can run, and the matching setup (Iris 2.0 milestone 5.1).
 
     iris-settings hardware          # shows the hardware, the tier and what it recommends
 

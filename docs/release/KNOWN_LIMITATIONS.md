@@ -9,7 +9,7 @@ State of 2026-12-15. Beta 1 is published as a GitHub pre-release (`v2.0.0-beta.1
   No trademark claim is made anywhere.
 - **Hey Iris is the only wake phrase.** "Hey Jarvis" no longer wakes anything. The "Hey Iris" wake model is built from the owner's own voice and is not part of public downloads, so a build without it has no phone wake word and you tap Talk instead. It was measured on one phone with one speaker only; a real-room test with other voices is still open.
 - The rename is mostly done. Some internal names are unchanged on purpose so installed copies and paired phones keep working: the data folder `OpenJarvisLocal`, the Android application ID `com.jarvis.local`, and a few internal file and setting names. The Beta 1 installer as published is named `Jarvis_2.0.0_x64-setup.exe`; Beta 2 builds are named `Iris_2.0.0_x64-setup.exe`.
-- The website domain (`jarvis-local-ai.duckdns.org`) and host are unchanged until the owner decides (gate G3).
+- The website is https://openiris.in.
 
 ## Distribution
 

@@ -1,7 +1,7 @@
-import type { JarvisClient } from "./api";
+import type { IrisClient } from "./api";
 import { BRAND } from "./branding";
 
-type Client = Pick<JarvisClient, "request">;
+type Client = Pick<IrisClient, "request">;
 export type Purpose = "voice" | "balanced" | "lite" | "coding" | "deep";
 export type Capability = "tools" | "reasoning" | "vision" | "coding";
 export type Placement = "gpu" | "hybrid" | "cpu" | null;
@@ -97,7 +97,7 @@ export interface HubModel {
   };
 }
 
-/** A model in Ollama that Jarvis's catalog does not list. The server names it `tag` (the hardware inventory uses `name`). */
+/** A model in Ollama that Iris's catalog does not list. The server names it `tag` (the hardware inventory uses `name`). */
 export interface OtherInstalledModel {
   tag: string;
   size_gb: number;

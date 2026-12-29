@@ -43,9 +43,9 @@ class ConnectActionsTest {
     }
 
     @Test fun malformedOrEmptyErrorBodiesGiveAGenericLine() {
-        assertEquals("The PC couldn't do it (error 500).", ConnectActions.refusal("<html>boom</html>", 500))
-        assertEquals("The PC couldn't do it (error 502).", ConnectActions.refusal("", 502))
-        assertEquals("The PC couldn't do it (error 400).", ConnectActions.refusal("""{"error":""}""", 400))
+        assertEquals(com.jarvis.local.PcProblem.of(500), ConnectActions.refusal("<html>boom</html>", 500))
+        assertEquals(com.jarvis.local.PcProblem.of(502), ConnectActions.refusal("", 502))
+        assertEquals(com.jarvis.local.PcProblem.of(400), ConnectActions.refusal("""{"error":""}""", 400))
     }
 
     @Test fun hostileRefusalTextIsPlainAndBounded() {

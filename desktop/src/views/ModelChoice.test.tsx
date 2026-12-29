@@ -2,12 +2,12 @@
 import { createRoot } from "react-dom/client";
 import { act } from "react-dom/test-utils";
 import { describe, expect, it, vi } from "vitest";
-import { JarvisClient } from "../api";
+import { IrisClient } from "../api";
 import ModelChoice from "./ModelChoice";
 
 describe("ModelChoice", () => {
   it("shows the selection and estimated memory, then selects and loads independently", async () => {
-    const client = new JarvisClient();
+    const client = new IrisClient();
     const name = "qwen3.5:4b";
     const initial = "qwen3.5:9b";
     let selected = initial;

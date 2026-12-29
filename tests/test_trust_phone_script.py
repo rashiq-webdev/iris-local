@@ -1,5 +1,5 @@
 """scripts/trust-phone.ps1: the admin step that enrols a phone for lock-screen control. Its functions are run (not elevated) in
-PowerShell, and checked against Python: the fingerprint must equal the one Jarvis shows, and the list it writes must be read
+PowerShell, and checked against Python: the fingerprint must equal the one Iris shows, and the list it writes must be read
 correctly by the SYSTEM helper's own parser."""
 import base64
 import importlib.util
@@ -38,7 +38,7 @@ class TrustPhoneScript(unittest.TestCase):
         code, out, err = ps("'ok'")
         self.assertEqual((code, out), (0, "ok"), err)
 
-    def test_the_fingerprint_is_the_one_jarvis_shows(self):
+    def test_the_fingerprint_is_the_one_iris_shows(self):
         from jarvis_core import connect_identity
 
         for _ in range(5):

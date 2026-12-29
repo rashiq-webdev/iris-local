@@ -35,7 +35,7 @@ class ConnectPickerActivity : Activity() {
         }
         val app = applicationContext
         Toast.makeText(app, "Sending…", Toast.LENGTH_SHORT).show()
-        thread(name = "jarvis-quick-send-file") {
+        thread(name = "iris-quick-send-file") {
             val result = try { picked.runWithFile(app, uri) } catch (e: Exception) {
                 QuickResult("Couldn't send the file: ${UntrustedText.sanitize(e.message, 100).ifEmpty { "unknown error" }}")
             }.bounded()

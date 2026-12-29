@@ -1,4 +1,4 @@
-"""Privacy Mode hardware check (Jarvis Connect C4), run only with the owner watching the PC's screen.
+"""Privacy Mode hardware check (Iris Connect C4), run only with the owner watching the PC's screen.
 
 Makes the virtual monitor the only display for SECONDS seconds, captures what it shows (DXGI, then GDI), then
 restores the saved layout, whatever happens (finally + a second restore attempt + DisplaySwitch as a last resort).

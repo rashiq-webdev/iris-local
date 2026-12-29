@@ -1,4 +1,4 @@
-# Jarvis Companion: access from outside the app
+# Iris Companion: access from outside the app
 
 Status: built on branch `companion-access`. Everything here is opt-in: the share target, tile and widgets are declared
 `android:enabled="false"` and are switched on by `CompanionAccess.sync(context, true)` when the user turns the companion
@@ -11,10 +11,10 @@ Code: `android/app/src/main/java/com/jarvis/local/companion/access/`.
 
 | Entry point | Behaviour | Where it is handled |
 |---|---|---|
-| Share sheet "Ask Jarvis" (text, images) | Summarize, Translate (English/Tamil), Explain this error, Ask a question, Create reminder, Save link (local list), Send file to PC (existing `ShareActivity`) | Windows PC through `/text`; cloud assistant on the phone only after a separate tap, never automatic |
+| Share sheet "Ask Iris" (text, images) | Summarize, Translate (English/Tamil), Explain this error, Ask a question, Create reminder, Save link (local list), Send file to PC (existing `ShareActivity`) | Windows PC through `/text`; cloud assistant on the phone only after a separate tap, never automatic |
 | Quick Settings tile | Show/hide the orb through `CompanionController`; opens the enable screen when off or when overlay permission is missing | Phone |
 | Widgets (small, wide) | Unread count and 3 or 4 shortcut buttons; redrawn only on unread/favorites/opt-in change; `updatePeriodMillis=0` | Phone |
-| App shortcuts | Static: Ask Jarvis, Voice, Remote desktop, Approvals, Pause Jarvis (emergency stop). Dynamic: mirror favorites, max 4, rate limited | Phone, Pause goes to the PC's own `/control` pause route |
+| App shortcuts | Static: Ask Iris, Voice, Remote desktop, Approvals, Pause Iris (emergency stop). Dynamic: mirror favorites, max 4, rate limited | Phone, Pause goes to the PC's own `/control` pause route |
 
 ### Share content is untrusted data
 `ShareRequestBuilder` (pure Kotlin, JVM tested) caps and cleans the shared text, strips control characters, quotes every
@@ -69,7 +69,7 @@ would duplicate Mute. It is built in `:listener`, a different process from the o
 ### Conversation bubbles
 Docs: [Bubbles](https://developer.android.com/develop/ui/compose/notifications/bubbles),
 [Conversations](https://developer.android.com/guide/topics/ui/conversations).
-- Feasibility: possible as a way to chat with Jarvis in a floating window without our own overlay. Needs a notification
+- Feasibility: possible as a way to chat with Iris in a floating window without our own overlay. Needs a notification
   with `BubbleMetadata`, a resizable, embeddable activity (`allowEmbedded`, `resizeableActivity`), and (target 30+) a
   long-lived sharing shortcut plus conversation (MessagingStyle/Person) requirements.
 - Permissions: none beyond notifications (`POST_NOTIFICATIONS`, already requested); the user opts in per conversation or
@@ -81,10 +81,10 @@ Docs: [Bubbles](https://developer.android.com/develop/ui/compose/notifications/b
 ### Android assistant role (VoiceInteractionService / ROLE_ASSISTANT)
 Docs: [VoiceInteractionService](https://developer.android.com/reference/android/service/voice/VoiceInteractionService),
 [RoleManager](https://developer.android.com/reference/android/app/role/RoleManager).
-- Feasibility: possible; makes Jarvis the digital assistant (power-button/corner-swipe launch, assist screenshot and
+- Feasibility: possible; makes Iris the digital assistant (power-button/corner-swipe launch, assist screenshot and
   context via `onHandleAssist`). The user chooses it in Settings > Default apps; an app cannot grant itself the role.
 - Permissions: the service requires `BIND_VOICE_INTERACTION` (held by the system, not requested). Always-on hotword
-  detection by third parties is restricted to privileged/system paths, so "Hey Jarvis" would stay in our existing
+  detection by third parties is restricted to privileged/system paths, so "Hey Iris" would stay in our existing
   foreground listener rather than moving here.
 - Risks: while selected, the system keeps the service running and hands it screen text/screenshots on assist, which is a
   large privacy step; requires an opt-in screen, per-invocation consent for screen context, and replaces the user's

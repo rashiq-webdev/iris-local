@@ -1,16 +1,16 @@
-"""Clipboard between the phone and the PC (Jarvis Connect C7): text and links; images go as files (C5).
+"""Clipboard between the phone and the PC (Iris Connect C7): text and links; images go as files (C5).
 
 - Per device: the device's "clipboard" grant, and, for the PC sending its own copies to the phone by itself, a
   second switch at the PC (off by default). Otherwise only on request: the phone sends its clipboard, or asks for
   the PC's.
 - Never leaves the PC: anything a password manager marked as excluded from clipboard history or monitoring, a
   copied file list, more than TEXT_MAX characters, or text that looks like a password, a one-time code or a card
-  number (held back, best effort). Never while the PC is locked, Jarvis is paused, or the other Windows account is
+  number (held back, best effort). Never while the PC is locked, Iris is paused, or the other Windows account is
   on screen.
 - Text from the phone is put on the PC's clipboard marked "not for clipboard history or cloud clipboard", so Windows
-  doesn't keep it; and Jarvis ignores its own writes (by clipboard sequence number), so nothing bounces back.
+  doesn't keep it; and Iris ignores its own writes (by clipboard sequence number), so nothing bounces back.
 - Sending by itself is "latest only": one pending item per device, expiring after PENDING_SECONDS, only to a device
-  that is online; the PC is watched only while some device has it on and Jarvis isn't paused.
+  that is online; the PC is watched only while some device has it on and Iris isn't paused.
 - History: memory only, what crossed between devices (no content for anything held back), RETENTION_SECONDS.
 """
 from collections import deque
@@ -29,7 +29,7 @@ SETTING = "connect_clipboard_auto"  # device ids the PC sends its copies to by i
 _lock = threading.Lock()
 _history = deque(maxlen=20)
 _pending = {}            # device id -> {"text", "time"}
-_own = {"sequence": -1}  # the clipboard sequence number after Jarvis's own last write
+_own = {"sequence": -1}  # the clipboard sequence number after Iris's own last write
 _watch = {"thread": None, "stop": threading.Event()}
 
 
@@ -265,7 +265,7 @@ def _watch_loop(stop):
             continue
         last = current
         if current == _own["sequence"] or state.paused():
-            continue  # Jarvis's own write (from a phone), or paused
+            continue  # Iris's own write (from a phone), or paused
         import voice_call_server as srv
         from . import sessions
 
@@ -293,5 +293,5 @@ def start_watch():
         return
     stop = threading.Event()
     _watch.update(stop=stop, thread=threading.Thread(target=_watch_loop, args=(stop,), daemon=True,
-                                                     name="jarvis-clipboard-watch"))
+                                                     name="iris-clipboard-watch"))
     _watch["thread"].start()

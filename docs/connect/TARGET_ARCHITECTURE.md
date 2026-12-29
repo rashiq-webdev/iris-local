@@ -1,11 +1,11 @@
-# Jarvis Connect: target architecture
+# Iris Connect: target architecture
 
-Connect is a module inside the existing Jarvis: the same Starlette server, SQLite storage, permission engine, task
+Connect is a module inside the existing Iris: the same Starlette server, SQLite storage, permission engine, task
 engine, desktop app and Android app. No new services. Native code is added only where Python can't do the job
 efficiently or safely; for example a signed display driver, if the owner chooses one.
 
 ```text
-            Android app (Kotlin)                        Jarvis Desktop (Tauri + React)
+            Android app (Kotlin)                        Iris Desktop (Tauri + React)
   pairing · files · clipboard · notifications      devices · remote desktop · files · transfers
   MediaProjection mirroring · NSD discovery         clipboard · notifications · privacy toolbar
                  │  TLS (LAN) / Tailscale / USB(ADB)          │ 127.0.0.1 bearer

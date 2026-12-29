@@ -1,4 +1,4 @@
-"""The PC microphone's own voiceprint for Jarvis Desktop (parity follow-up to v2 6.6: voice-lock enrolment)."""
+"""The PC microphone's own voiceprint for Iris Desktop (parity follow-up to v2 6.6: voice-lock enrolment)."""
 import json
 import os
 from pathlib import Path

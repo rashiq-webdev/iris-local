@@ -1,4 +1,4 @@
-"""Jarvis: local OpenJarvis orchestrator with governed Windows and Android tools."""
+"""Iris: local OpenJarvis orchestrator with governed Windows and Android tools."""
 import argparse
 import json
 import os
@@ -34,7 +34,7 @@ def android():
 
 
 def emergency_stop():
-    """Pause all execution and stop processes Jarvis started. Completed actions are not reversed."""
+    """Pause all execution and stop processes Iris started. Completed actions are not reversed."""
     state.pause()
     try:  # keyboard/mouse sharing (C11): take input back at once (its own poll would also end it within ms)
         from jarvis_server import input_share
@@ -172,13 +172,18 @@ def _run_request(prompt, model, channel, *, cancel, mode=None, language="en", co
                 info.update({"brain": "local", "model": "fast command", "label": "fast command",
                              "provider": ASSISTANT_NAME, "unfinished": False})
             return reply, trace, ["fast"]
-    if not dry_run and state.load_settings().get("agent_loop") is True:
+    if not dry_run and not _continuations and state.load_settings().get("agent_loop") is True:
+        # Never for an automatic retry: its prompt carries a note about the failure, which made a simple request look complex
+        # and became the task's goal, and the user was told a new "multi-step" task had started (2026-12-29).
         # Intelligence 2.0 M2 (flag "agent_loop", default off): a complex request may run as a persistent agent task; its
         # streamed tool lines (stream_actions) go through the loop's guard and the Broker. None: carry on as before.
         from jarvis_core.agent import loop as agent_loop
 
         started = agent_loop.maybe_start(prompt, channel=channel, mode=mode)
         if started is not None:
+            if info is not None:  # the chat follows this task: its steps, questions and result
+                info.update({"brain": "local", "model": "", "label": "", "provider": ASSISTANT_NAME, "unfinished": False,
+                             "task": started["task_id"]})
             return started["message"], [], ["agent_loop"]
     prior, last_brain = None, None
     if remember:

@@ -1,4 +1,4 @@
-"""Jarvis Connect C6: phone notifications on the PC (redaction shared with the Android app, memory only, who may
+"""Iris Connect C6: phone notifications on the PC (redaction shared with the Android app, memory only, who may
 read them, dismiss commands, toasts)."""
 import json
 from pathlib import Path
@@ -119,7 +119,7 @@ class RouteTests(Clean):
         self.server = server
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")
@@ -160,7 +160,7 @@ class RouteTests(Clean):
         feed = self.phone.get(f"/app/events?since={latest}", headers=self.headers).json()
         self.assertLess(time.monotonic() - started, 5)                     # woken, not the 25 s timeout
         self.assertEqual(feed["commands"], [{"type": "dismiss", "key": "k1"}])
-        self.assertEqual((feed["events"], feed["approvals"]), ([], []))    # no Jarvis alerts without that grant
+        self.assertEqual((feed["events"], feed["approvals"]), ([], []))    # no Iris alerts without that grant
 
     def test_only_the_pc_manages_them(self):
         app_devices.update(self.device_id, grants=["notifications", "assistant"])

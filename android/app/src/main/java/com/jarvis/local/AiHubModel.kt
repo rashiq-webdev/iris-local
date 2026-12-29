@@ -19,7 +19,7 @@ internal data class AiHubState(
     val freeGb: Double? = null,
     val canManage: Boolean = false,
 ) {
-    /** The GPU memory Jarvis budgets for models (every fit carries the same figure). */
+    /** The GPU memory Iris budgets for models (every fit carries the same figure). */
     val gpuBudgetGb: Double? get() = models.firstNotNullOfOrNull { it.fit.gpuBudgetGb }
 
     val selectedEntry: AiHubEntry? get() = selected?.let { tag -> models.firstOrNull { it.tag == tag } }

@@ -6,21 +6,21 @@ import org.junit.Test
 
 /**
  * The app's window gives its JarvisApp / JarvisPhone bridges (ask, keys, contacts, phone control) to every page it
- * shows, so it may only show the PC's pages and its own (Jarvis 2.0 milestone 2.8, finding M20).
+ * shows, so it may only show the PC's pages and its own (Iris 2.0 milestone 2.8, finding M20).
  */
 class TrustedPageTest {
-    private val pc = Jarvis.base
+    private val pc = Iris.base
 
     @Test
     fun thePcAndTheAppsOwnPagesAreTrusted() {
-        assertTrue(Jarvis.trustedPage("file:///android_asset/offline.html"))
+        assertTrue(Iris.trustedPage("file:///android_asset/offline.html"))
         if (pc.isNotEmpty()) {
             for (url in listOf(pc, "$pc/", "$pc?app=1", "$pc/?app=1", "$pc/app/login")) {
-                assertTrue(url, Jarvis.trustedPage(url))
+                assertTrue(url, Iris.trustedPage(url))
             }
         } else {
             for (url in listOf("/", "?app=1", "/app/login")) {
-                assertFalse(url, Jarvis.trustedPage(url))
+                assertFalse(url, Iris.trustedPage(url))
             }
         }
     }
@@ -35,6 +35,6 @@ class TrustedPageTest {
             "${pc}@evil.example/",                    // user-info trick
             "file:///sdcard/Download/page.html",      // a downloaded file, not the app's own asset
             "javascript:alert(1)", "data:text/html,<script>JarvisPhone.ask('x')</script>",
-        )) assertFalse(url.toString(), Jarvis.trustedPage(url))
+        )) assertFalse(url.toString(), Iris.trustedPage(url))
     }
 }

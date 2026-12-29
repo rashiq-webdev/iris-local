@@ -26,7 +26,7 @@ DESKTOP_SECTION_LABELS = {
 }
 AI_HUB_TABS = ("overview", "explore", "installed", "downloads", "brains", "community")
 SETTINGS_TABS = ("general", "brain", "voice", "startup", "about")
-DEVICES_TABS = ("devices", "pair", "privacy")
+DEVICES_TABS = ("devices", "pair", "pcs", "privacy")
 TABS_BY_SCREEN = {"ai-hub": AI_HUB_TABS, "settings": SETTINGS_TABS, "devices": DEVICES_TABS}
 
 # Guided-tour anchors: the ONLY elements a tour may point at. Each is a `data-tour="<id>"` attribute on a real element of
@@ -61,8 +61,8 @@ ANDROID_FEATURES = {
     "file_transfer": (True, "tab", "devices"), "clipboard_sharing": (True, "tab", "devices"),
     "keyboard_mouse_sharing": (True, "tab", "devices"), "notification_sync": (True, "screen", "this_phone"),
     "media_controls": (True, "tab", "devices"), "network_status": (True, "tab", "devices"),
-    "claude_activity": (True, "tab", "activity"), "codex_activity": (True, "tab", "activity"),
-    "developer_approvals": (True, "tab", "activity"), "running_tasks": (True, "tab", "activity"),
+    "claude_activity": (True, "screen", "claude_codex"), "codex_activity": (True, "screen", "claude_codex"),
+    "developer_approvals": (True, "screen", "claude_codex"), "running_tasks": (True, "tab", "activity"),
     "scheduled_tasks": (False, "tab", "activity"), "reminders": (False, "tab", "activity"),
     "download_progress": (True, "screen", "ai_hub"), "personal_updates": (False, "tab", "activity"),
     "pause_jarvis": (True, "local", "pause_jarvis"), "emergency_stop": (True, "local", "emergency_stop"),

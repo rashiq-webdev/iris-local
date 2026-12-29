@@ -1,4 +1,4 @@
-"""Read and briefly cache the Windows AC line status. On battery Jarvis stops keeping the local model loaded
+"""Read and briefly cache the Windows AC line status. On battery Iris stops keeping the local model loaded
 (no pre-load at start or per call, 2-minute keep-alive): the owner chose "Save power on battery" (2026-12-01)."""
 import ctypes
 import sys

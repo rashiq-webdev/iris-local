@@ -1,7 +1,7 @@
 """Tamil Whisper on the GPU versus the CPU: load time, transcribe time and error rate (local only, no server, no network).
 
 Uses the same isolated data folder as scripts/tamil_stt_eval.py (junctions to the installed models, the owner's data
-is never written) and Jarvis's own MMS Tamil voice for the phrases. Take %TEMP%\\jarvis-bench.lock around a run:
+is never written) and Iris's own MMS Tamil voice for the phrases. Take %TEMP%\\jarvis-bench.lock around a run:
 other benchmarks share this GPU.
 
     python scripts/tamil_device_bench.py [--out results.json] [--repeat 3]

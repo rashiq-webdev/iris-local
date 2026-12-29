@@ -1,9 +1,7 @@
 package com.jarvis.local
 
 import android.content.Context
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
-import okhttp3.Request
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
@@ -30,7 +28,7 @@ import java.util.concurrent.TimeUnit
  * sends it straight to the PC's address, as before. One call at a time; [stop] ends everything.
  */
 internal class LiveRelay(private val context: Context) {
-    private var server: ServerSocket? = null
+    @Volatile private var server: ServerSocket? = null
     private val sockets = java.util.Collections.synchronizedSet(mutableSetOf<Socket>())
     private val upstreams = java.util.Collections.synchronizedSet(mutableSetOf<WebSocket>())
     private val trail = java.util.concurrent.ConcurrentLinkedQueue<String>()
@@ -39,7 +37,7 @@ internal class LiveRelay(private val context: Context) {
 
     /** Starts listening; returns the loopback port the SDK should connect to ("ws://127.0.0.1:port"). */
     fun start(): Int {
-        Jarvis.requireSystemTrust(Jarvis.base)
+        Iris.requireSystemTrust(Iris.base)
         val listener = ServerSocket(0, 8, InetAddress.getByName("127.0.0.1"))
         server = listener
         Thread({
@@ -81,9 +79,6 @@ internal class LiveRelay(private val context: Context) {
             output.write("HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); output.flush(); return
         }
         note("ws " + path)
-        val deviceKey = Jarvis.deviceKey(context)
-        if (deviceKey == null) { output.write("HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); output.flush(); return }
-
         val accept = Base64.getEncoder().encodeToString(MessageDigest.getInstance("SHA-1").digest((key + GUID).toByteArray()))
         // The SDK may send its join token as "Authorization: Bearer ..."; the PC's relay wants it as access_token in the URL, and
         // a bearer header would be read there as the desktop app's sign-in, so it is moved into the query and never forwarded.
@@ -92,19 +87,13 @@ internal class LiveRelay(private val context: Context) {
         if (!bearer.isNullOrEmpty() && !query.split('&').any { it.startsWith("access_token=") })
             query += (if (query.isEmpty()) "" else "&") + "access_token=" + java.net.URLEncoder.encode(bearer, "UTF-8")
         note("keys " + query.split('&').map { it.substringBefore('=') }.filter { it.isNotEmpty() }.joinToString(",") + (if (bearer.isNullOrEmpty()) "" else " (bearer moved)"))
-        val upstreamUrl = Jarvis.base.toHttpUrl().newBuilder().addPathSegments("livekit" + path).encodedQuery(query.ifEmpty { null }).build()
-        val request = Request.Builder().url(upstreamUrl).header("X-Jarvis-Device", deviceKey).also { builder ->
-            Jarvis.vpnSignature(upstreamUrl.toString(), "GET", upstreamUrl.encodedPath + (upstreamUrl.encodedQuery?.let { "?$it" } ?: ""))
-                .forEach { (name, value) -> builder.header(name, value) }
-        }.build()
+        val upstreamPath = "/livekit" + path + (if (query.isEmpty()) "" else "?$query")
 
-        val opened = java.util.concurrent.CountDownLatch(1)
-        var failed: Response? = null
-        var failure: Throwable? = null
+        class Dial { val done = java.util.concurrent.CountDownLatch(1); @Volatile var status = 0; @Volatile var failed = false }
         val write = Any()
         fun send(opcode: Int, payload: ByteArray) = synchronized(write) { writeFrame(output, opcode, payload) }
-        val upstream = client.newWebSocket(request, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) { opened.countDown() }
+        fun dial(routes: SocketRoutes, dial: Dial) = routes.open(upstreamPath, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) { dial.done.countDown() }
             override fun onMessage(webSocket: WebSocket, text: String) { try { send(1, text.toByteArray()) } catch (_: IOException) { webSocket.cancel(); close(socket) } }
             override fun onMessage(webSocket: WebSocket, bytes: ByteString) { try { send(2, bytes.toByteArray()) } catch (_: IOException) { webSocket.cancel(); close(socket) } }
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
@@ -112,16 +101,27 @@ internal class LiveRelay(private val context: Context) {
                 webSocket.close(code, null); close(socket)
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                failed = response; failure = t; note(response?.let { "PC answered ${it.code}" } ?: ("PC " + t.javaClass.simpleName + " " + t.message))
-                opened.countDown(); close(socket)
+                note(response?.let { "PC answered ${it.code}" } ?: ("PC " + t.javaClass.simpleName + " " + t.message))
+                val connected = dial.done.count == 0L
+                dial.status = response?.code ?: -1; dial.failed = true
+                dial.done.countDown()
+                if (connected) close(socket)   // before that, serve() answers the SDK or tries the next address
             }
         })
-        upstreams.add(upstream)
-        if (!opened.await(15, TimeUnit.SECONDS) || failure != null) {
-            upstream.cancel()
-            val status = failed?.code ?: 502
-            output.write("HTTP/1.1 $status Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); output.flush()
-            return
+        // The SDK hears nothing until one address let the phone in, so trying the next one repeats nothing.
+        val routes = SocketRoutes(context, "Iris Live", client, useHome = false)
+        var upstream: WebSocket
+        while (true) {
+            val dial = Dial()
+            upstream = try { dial(routes, dial) } catch (e: SocketRoutes.Problem) { note(e.message ?: "no PC"); refuse(output, 502); return }
+            upstreams.add(upstream)
+            if (dial.done.await(15, TimeUnit.SECONDS) && !dial.failed) break
+            upstream.cancel(); upstreams.remove(upstream)
+            if (server == null || !dial.failed || !routes.moveOn(dial.status, leaveHome = false)) {
+                routes.problem?.let(::note)
+                refuse(output, dial.status.takeIf { it > 0 } ?: 502)
+                return
+            }
         }
         note("PC accepted")
         output.write(("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: $accept\r\n\r\n").toByteArray())
@@ -159,6 +159,10 @@ internal class LiveRelay(private val context: Context) {
         }
         upstream.cancel()
         upstreams.remove(upstream)
+    }
+
+    private fun refuse(output: OutputStream, status: Int) {
+        output.write("HTTP/1.1 $status Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray()); output.flush()
     }
 
     private fun readHead(input: DataInputStream): String? {

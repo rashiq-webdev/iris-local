@@ -1,4 +1,4 @@
-# Jarvis Companion: UI and UX design
+# Iris Companion: UI and UX design
 
 Status: draft, 2026-12-06 (companion-docs lane). Tokens below were read from `android/app/src/main/java/com/jarvis/local/JarvisDesign.kt` and `Overlay.kt` today. Anything not in those files is marked **proposal**. Android behaviour cited with [R] is sourced in ANDROID_PERMISSIONS.md.
 
@@ -76,8 +76,8 @@ stateDiagram-v2
 
 | Gesture | Action | Alternative without that gesture |
 |---|---|---|
-| Tap | expand / collapse | accessibility action "Open Jarvis"; tile; shortcut |
-| Double-tap | start voice | accessibility action "Talk to Jarvis"; voice button in expanded view; tile; wake word |
+| Tap | expand / collapse | accessibility action "Open Iris"; tile; shortcut |
+| Double-tap | start voice | accessibility action "Talk to Iris"; voice button in expanded view; tile; wake word |
 | Long-press | customise | accessibility action "Customize orb"; Companion settings in the app |
 | Drag, snap to edge, drag to dismiss | move / hide | "Move to left/right/top/bottom" accessibility actions; position picker in settings; "Hide orb" action and a switch |
 | Swipe to edge | minimise | "Minimise" accessibility action |
@@ -125,7 +125,7 @@ _Written by the overlay lane (branch `companion-overlay`). Sizes below are code 
 - Position is an edge plus a fraction of the free vertical range, stored separately for portrait and landscape; re-clamped on every configuration change (`ComponentCallbacks`), and the minimized orb hangs 55% off the edge. Usable area = display bounds minus system-bar and cutout insets (`WindowMetrics` on API 30+, status/nav bar resources before) minus an 8 dp margin. Panels on wide screens are capped at 340 dp.
 
 **Accessibility**
-- The orb has a live-region content description ("Jarvis, Listening. 2 unread updates...") that changes with the real state, `performClick` opens the shortcut menu, and the screen-reader actions menu offers: Open shortcuts, Talk, Open chat, Open updates, Customize, Minimize. Every panel control is at least 44-48 dp with a content description. Status messages use a polite live region. There is no `announceForAccessibility`.
+- The orb has a live-region content description ("Iris, Listening. 2 unread updates...") that changes with the real state, `performClick` opens the shortcut menu, and the screen-reader actions menu offers: Open shortcuts, Talk, Open chat, Open updates, Customize, Minimize. Every panel control is at least 44-48 dp with a content description. Status messages use a polite live region. There is no `announceForAccessibility`.
 
 **Motion**
 - No animator runs while idle, done, error, offline, silent, hidden or when the system animator scale is 0 or "Reduce motion" is on. The orb animates only while listening (level-driven), thinking (breathe), executing (arc) or waiting for approval, scaled by the animation intensity; it stops on visibility loss and on detach.

@@ -1,7 +1,7 @@
 # Architecture
 
 ```
- Dashboard (Tk + tray + hotkey)   Terminal (jarvis.ps1)   Voice (mic / phone call over Tailscale)
+ Dashboard (Tk + tray + hotkey)   Terminal (iris.ps1)     Voice (mic / phone call over Tailscale)
             │ child process                │                         │
             └──────────────► assistant.run_request(prompt, channel) ◄┘
                                     │
@@ -30,7 +30,7 @@
 | `jarvis_core/runtime.py` | Local engine, keyword tool routing, agent construction |
 | `jarvis_core/tools_*.py` | 120 structured tools, counted at runtime by `scripts/count_tools.py` on 2026-12-07 (see CAPABILITIES.md) |
 | `dashboard.py` | Assistant, System, Tasks, Memory, Security tabs; tray; global emergency hotkey |
-| `voice_call_server.py` + `voice_call.html` | Phone voice calls: Whisper STT → Jarvis → TTS, via `jarvis_core/speech.py` (Whisper large-v3-turbo on GPU, Kokoro English, MMS Tamil, old engines as fallback) |
+| `voice_call_server.py` + `voice_call.html` | Phone voice calls: Whisper STT → Iris → TTS, via `jarvis_core/speech.py` (Whisper large-v3-turbo on GPU, Kokoro English, MMS Tamil, old engines as fallback) |
 | `reminders.py`, `notify.py`, `personal_memory.py` | Standard-library scheduler, toasts, preference store |
 | `settings.py` | Trusted settings CLI |
 | `skills/claude-status`, `skills/android-adb-caller` | Status checker/monitor and the interactive call CLI |

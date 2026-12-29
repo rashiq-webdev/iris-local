@@ -20,7 +20,7 @@ def _error(message, status):
 
 
 def _access_error(request):
-    """Jarvis Desktop on this PC, or a paired phone (its "models" grant is checked by the permission broker, or by
+    """Iris Desktop on this PC, or a paired phone (its "models" grant is checked by the permission broker, or by
     _phone_reads for reads). Tailscale browser pages without a device can't manage models."""
     if not web.authorized(request):
         return web.denied()

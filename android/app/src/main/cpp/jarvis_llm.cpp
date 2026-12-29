@@ -1,4 +1,4 @@
-// Jarvis's on-phone model (Qwen3 1.7B, GGUF) through llama.cpp v1.0.0: turns a spoken command into one action.
+// Iris's on-phone model (Qwen3 1.7B, GGUF) through llama.cpp v1.0.0: turns a spoken command into one action.
 // The fixed instructions (the "prefix") are processed once and kept in the cache; each command only processes its
 // own few words, and the reply is held to a grammar (always valid JSON), so a command takes about a second.
 #include <jni.h>
@@ -8,7 +8,7 @@
 #include <mutex>
 #include "llama.h"
 
-#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "JarvisLLM", __VA_ARGS__)
+#define LOG(...) __android_log_print(ANDROID_LOG_INFO, "IrisLLM", __VA_ARGS__)
 
 struct Engine {
     llama_model *model = nullptr;

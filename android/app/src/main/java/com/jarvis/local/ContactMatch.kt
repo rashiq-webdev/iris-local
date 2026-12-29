@@ -1,7 +1,7 @@
 package com.jarvis.local
 
 /**
- * Who to call or message (Jarvis 2.0 milestone 3.8, moved out of PhoneActions unchanged): a number said aloud wins;
+ * Who to call or message (Iris 2.0 milestone 3.8, moved out of PhoneActions unchanged): a number said aloud wins;
  * otherwise the contact whose name matches exactly, then one that starts with the words, then one that contains
  * them. Pure Kotlin, so it is unit tested on the JVM.
  */

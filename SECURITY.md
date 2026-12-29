@@ -101,7 +101,7 @@ commands are not grantable. The call PIN is never written to the audit log.
 
 ## Emergency stop
 
-Dashboard button, tray menu, Ctrl+Alt+Shift+J (global), `jarvis.ps1 --pause`, saying "Stop everything", or the
+Dashboard button, tray menu, Ctrl+Alt+Shift+J (global), `iris.ps1 --pause`, saying "Stop everything", or the
 phone-call Stop button. It creates the `paused` flag (checked by the engine, broker, adapters and monitor),
 cancels the active dashboard request's whole process tree, and stops processes Iris started. It does not undo
 actions that already completed. Resume is explicit.
@@ -176,7 +176,7 @@ refuse.
 Codex (OpenAI) uses the same flow (added 2026-11-23): Iris adds a `PermissionRequest` hook to each account's
 `~/.codex/hooks.json` (existing hooks kept, a backup made once). Codex itself runs it only after you review and trust it
 in Codex (`/hooks`). Because Codex runs in another Windows account, pending requests, decisions and the phone-active
-marker live in `%ProgramData%\JarvisSharedpprovals`, which every local account can write: on a PC whose accounts
+marker live in `%ProgramData%\JarvisShared\approvals`, which every local account can write: on a PC whose accounts
 are all yours this is fine; another local user could also answer a pending request.
 
 ## Voice lock (added 2026-11-23)
@@ -198,7 +198,7 @@ segments), is also dropped and never saved to conversation memory.
 With `tamil-voice gemini` / `english-voice gemini`, the text of replies in that language (only that, after markdown
 and links are stripped) is sent to Google's Gemini TTS (`gemini-3.8-flash-tts`) to be spoken. Speech recognition
 and everything else stay local. Replies can contain personal details (file names, reminders, email summaries); with
-both switches on, all spoken replies reach Google. The Google key is in Windows Credential Manager (`local-jarvis/google`). If Gemini fails, the local Tamil
+both switches on, all spoken replies reach Google. The Google key is in Windows Credential Manager (`iris/google`). If Gemini fails, the local Tamil
 voice speaks instead; each Gemini use is in the audit log (character count only). `tamil-voice local` / `english-voice local` turn it off.
 
 ## Skills

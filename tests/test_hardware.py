@@ -1,4 +1,4 @@
-"""Hardware tiers and what they recommend (Jarvis 2.0 milestone 5.1: jarvis_core/hardware.py)."""
+"""Hardware tiers and what they recommend (Iris 2.0 milestone 5.1: jarvis_core/hardware.py)."""
 from pathlib import Path
 import sys
 import unittest

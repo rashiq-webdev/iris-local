@@ -1,4 +1,4 @@
-//! Shared, dependency-free helpers for the Jarvis native workers: latency statistics and the length-prefixed
+//! Shared, dependency-free helpers for the Iris native workers: latency statistics and the length-prefixed
 //! message framing the supervised workers use on stdin/stdout (the same shape as the Python video worker).
 
 use std::io::{self, Read, Write};

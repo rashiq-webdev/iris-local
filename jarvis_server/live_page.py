@@ -1,4 +1,4 @@
-"""The paired phone's Jarvis Live call page."""
+"""The paired phone's Iris Live call page."""
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
 

@@ -12,8 +12,8 @@ class PcClientTest {
     fun theSpokenReplyOrAPlainExplanation() {
         assertEquals("It's 8:03 AM.", PcClient.replyText(200, """{"reply": "It's 8:03 AM."}"""))
         assertEquals("Done.", PcClient.replyText(200, """{"reply": ""}"""))
-        assertEquals("Jarvis is paused. Tap Resume first.",
-            PcClient.replyText(409, """{"error": "Jarvis is paused. Tap Resume first."}"""))
+        assertEquals("Iris is paused. Tap Resume first.",
+            PcClient.replyText(409, """{"error": "Iris is paused. Tap Resume first."}"""))
         assertEquals("Your PC couldn't do that.", PcClient.replyText(502, "<html>Bad gateway</html>"))
     }
 
@@ -35,9 +35,9 @@ class PcClientTest {
         assertEquals("", working.approvalId)
         val thinking = PcClient.progress(JSONObject("""{"busy": true, "request": "hi", "steps": []}"""))
         assertEquals("Thinking…", thinking.card!!.status)
-        val heard = PcClient.progress(JSONObject("""{"busy": false, "heard": "hey jarvis what's up"}"""))
+        val heard = PcClient.progress(JSONObject("""{"busy": false, "heard": "hey iris what's up"}"""))
         assertEquals("${Branding.ASSISTANT} heard you", heard.card!!.title)
-        assertNull(PcClient.progress(JSONObject("""{"busy": false}""")).card)  // not sure it was for Jarvis yet
+        assertNull(PcClient.progress(JSONObject("""{"busy": false}""")).card)  // not sure it was for Iris yet
     }
 
     @Test
@@ -55,7 +55,7 @@ class PcClientTest {
         val calls = mutableListOf<String>()
         val client = PcClient({ "device-key" }) { path, method, _, key, _ ->
             calls += "$method $path $key"
-            if (path == "/text") throw java.io.IOException("unreachable") else Jarvis.Reply(401, "")
+            if (path == "/text") throw java.io.IOException("unreachable") else Iris.Reply(401, "")
         }
         assertEquals("I can't reach your PC right now.", client.ask("lock the PC"))
         assertTrue(client.events(5)!!.revoked)  // the PC no longer knows this phone

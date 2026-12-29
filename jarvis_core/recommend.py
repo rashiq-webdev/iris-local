@@ -5,7 +5,7 @@ from math import isfinite
 from .model_catalog import estimate_gb
 from .branding import ASSISTANT_NAME
 
-# Windows and Jarvis keep more RAM on machines with at least 32 GB.
+# Windows and Iris keep more RAM on machines with at least 32 GB.
 RAM_RESERVE_GB = 4.0
 LARGE_RAM_THRESHOLD_GB = 32.0
 LARGE_RAM_RESERVE_GB = 6.0
@@ -190,7 +190,7 @@ def recommend(entries, hw, *, purpose, workload=None, installed=(), measured=Non
         )
         if not allow_noncommercial and not entry["license"]["commercial"]:
             continue
-        # Voice and Lite run Jarvis's commands, so they need tool calling (Gemma 3 has none).
+        # Voice and Lite run Iris's commands, so they need tool calling (Gemma 3 has none).
         if purpose in ("voice", "lite") and (entry.get("capabilities") or {}).get("tools") is not True:
             continue
         kind = result["class"]
@@ -198,7 +198,7 @@ def recommend(entries, hw, *, purpose, workload=None, installed=(), measured=Non
             continue
         quality = _active(entry) if purpose in ("lite", "voice") else -entry["params_b"]
         tested = entry["status"] != "supported"
-        # Voice: a model proven in Jarvis Live calls ("good") stays first until another one proves better (spec 13).
+        # Voice: a model proven in Iris Live calls ("good") stays first until another one proves better (spec 13).
         voice = {"good": 0, "untested": 1}.get((entry.get("capabilities") or {}).get("voice_conversation"), 2)
         rank = (
             _PLACEMENT_ORDER[result["placement"]],

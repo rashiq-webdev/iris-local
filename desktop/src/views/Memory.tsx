@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { MemoryHit, MemoryOverview } from "../types";
 import Preferences from "./Preferences";
 import { confirmAsk } from "../ui/ask";
@@ -9,7 +9,7 @@ function reason(error: unknown) {
   return error instanceof Error ? error.message : String(error);
 }
 
-export default function Memory({ client }: { client: JarvisClient }) {
+export default function Memory({ client }: { client: IrisClient }) {
   const [data, setData] = useState<MemoryOverview | null>(null);
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<MemoryHit[] | null>(null);

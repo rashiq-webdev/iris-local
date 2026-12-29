@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { JarvisClient } from "../api";
+import { IrisClient } from "../api";
 import type { UpdateCheck } from "../types";
 import { VERSION } from "../version";
 import About from "./About";
@@ -10,7 +10,7 @@ import About from "./About";
 afterEach(cleanup);
 
 async function checked(result: Partial<UpdateCheck>) {
-  const client = new JarvisClient();
+  const client = new IrisClient();
   vi.spyOn(client, "health").mockResolvedValue({ ok: true, api: 1, version: "2.0.0-beta.4", build: "test-build" });
   const check = vi.spyOn(client, "checkUpdates")
     .mockResolvedValue({ current: "2.0.0-beta.4", known: true, latest: null, newer: false, url: null, assets: [], ...result });
@@ -58,7 +58,7 @@ import { freshStatus } from "./setupFixture";
 
 function withSetup(status: ReturnType<typeof freshStatus>) {
   const calls: string[] = [];
-  const client = new JarvisClient();
+  const client = new IrisClient();
   vi.spyOn(client, "health").mockResolvedValue({ ok: true, api: 1, build: "b" });
   vi.spyOn(client, "request").mockImplementation((async (path: string, init?: RequestInit) => {
     calls.push(`${init?.method ?? "GET"} ${path} ${init?.body ?? ""}`.trim());

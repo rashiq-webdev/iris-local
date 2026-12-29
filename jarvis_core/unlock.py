@@ -138,7 +138,7 @@ def accounts(home=None):
         names = list(json.loads((home / "accounts.json").read_text(encoding="utf-8")).get("accounts", []))
     except (OSError, ValueError, AttributeError):
         names = []
-    # The first PIN (pin.dat) was saved for this account (the one Jarvis runs in) before PINs were named.
+    # The first PIN (pin.dat) was saved for this account (the one Iris runs in) before PINs were named.
     me = getpass.getuser()
     if (home / "pin.dat").exists() and me.casefold() not in [name.casefold() for name in names]:
         names.append(me)

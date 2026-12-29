@@ -89,11 +89,11 @@ class BrandingTest {
         assertEquals("jarvis-brain-key", Branding.Compat.KEYSTORE_BRAIN_ALIAS)
         assertTrue(text("src/main/java/com/jarvis/local/DeviceIdentity.kt").contains(Branding.Compat.KEYSTORE_IDENTITY_ALIAS))
         assertTrue(text("src/main/java/com/jarvis/local/Secrets.kt").contains(Branding.Compat.KEYSTORE_BRAIN_ALIAS))
-        assertTrue(text("src/main/java/com/jarvis/local/Jarvis.kt").contains(Branding.Compat.DEVICE_HEADER))
+        assertTrue(text("src/main/java/com/jarvis/local/Iris.kt").contains(Branding.Compat.DEVICE_HEADER))
     }
 
     @Test
-    fun noUserVisibleJarvisInTheCompanionStrings() {
+    fun theOldNameIsNotVisibleInTheCompanionStrings() {
         val res = module("src/main/res")
         val xmls = res.walkTopDown().filter { it.isFile && it.extension == "xml" && (it.name.startsWith("companion_") || it.name == "branding.xml" || it.name == "phone_control.xml") }.toList()
         assertTrue(xmls.isNotEmpty())
@@ -125,7 +125,7 @@ class BrandingTest {
     }
 
     @Test
-    fun noUserVisibleJarvisInTheCompanionKotlinText() {
+    fun theOldNameIsNotVisibleInTheCompanionKotlinText() {
         // A string literal with the old name in it that is not an identifier (a class or log tag) is text a person could see.
         val root = module("src/main/java/com/jarvis/local/companion")
         val identifier = Regex("[A-Za-z0-9_.$:/-]+")

@@ -1,4 +1,4 @@
-"""Run local acceptance checks for a Jarvis release candidate."""
+"""Run local acceptance checks for an Iris release candidate."""
 
 import argparse
 import json

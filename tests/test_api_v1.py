@@ -1,4 +1,4 @@
-"""/api/v1 for Jarvis Desktop (Jarvis 2.0 milestones 3.4 + 6.1: jarvis_server/api_v1.py)."""
+"""/api/v1 for Iris Desktop (Iris 2.0 milestones 3.4 + 6.1: jarvis_server/api_v1.py)."""
 from pathlib import Path
 import sys
 import time
@@ -74,10 +74,10 @@ class ApiV1Tests(IsolatedState):
     def test_chat_runs_a_turn_with_the_same_rules(self):
         headers = self.sign_in()
         with mock.patch.object(self.server, "ensure_ollama"), \
-                mock.patch.object(self.server, "run_turn", return_value=("Hello from Jarvis", [], None, None)) as turn:
+                mock.patch.object(self.server, "run_turn", return_value=("Hello from Iris", [], None, None)) as turn:
             reply = self.local.post("/api/v1/chat", json={"text": "hello"}, headers=headers)
         self.assertEqual(reply.status_code, 200)
-        self.assertEqual(reply.json()["reply"], "Hello from Jarvis")
+        self.assertEqual(reply.json()["reply"], "Hello from Iris")
         self.assertEqual(turn.call_args.args[0], "hello")
         self.assertEqual(self.local.post("/api/v1/approve", json={"id": "x", "allow": True},
                                          headers=headers).status_code, 409)  # nothing waiting
@@ -201,10 +201,10 @@ class ApiV1Tests(IsolatedState):
         self.assertTrue(forgot.json()["forgotten"])
         refused = self.local.post("/api/v1/memory/folders", json={"action": "add", "path": str(state.ROOT)},
                                   headers=headers)
-        self.assertEqual(refused.status_code, 400)                               # Jarvis's own data is never indexed
+        self.assertEqual(refused.status_code, 400)                               # Iris's own data is never indexed
         import tempfile
 
-        outside = tempfile.TemporaryDirectory()                                  # not inside Jarvis's data folder
+        outside = tempfile.TemporaryDirectory()                                  # not inside Iris's data folder
         self.addCleanup(outside.cleanup)
         docs = Path(outside.name) / "docs"
         docs.mkdir()
@@ -252,7 +252,7 @@ class ApiV1Tests(IsolatedState):
         post("/api/v1/preferences/enabled", {"on": True})
         self.assertTrue(post("/api/v1/preferences/forget", {"name": "editor"}).json()["removed"])
 
-        # Extra approved folders: never Jarvis's data, Windows or a drive root; an existing folder is fine.
+        # Extra approved folders: never Iris's data, Windows or a drive root; an existing folder is fine.
         for bad in (str(state.ROOT), os.environ.get("SystemRoot", r"C:\Windows"), "C:\\", "\\\\server\\share"):
             self.assertEqual(post("/api/v1/settings/roots", {"action": "add", "path": bad}).status_code, 400, bad)
         outside = tempfile.TemporaryDirectory()

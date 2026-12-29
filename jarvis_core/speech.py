@@ -1,4 +1,4 @@
-"""Local speech for Jarvis: Whisper large-v3-turbo recognition, Kokoro (English) and Meta MMS (Tamil) voices.
+"""Local speech for Iris: Whisper large-v3-turbo recognition, Kokoro (English) and Meta MMS (Tamil) voices.
 
 Everything runs on this PC from model files in %LOCALAPPDATA%\\OpenJarvisLocal (loaded with local files only).
 Models load lazily, once, and stay cached. If a new model is missing or fails, the old engines (Whisper base,
@@ -245,7 +245,7 @@ def warm_tamil_async():
         except Exception as error:  # noqa: BLE001 - best effort
             state.audit("speech", "tamil_warm_failed", {"error": str(error)[:200]})
 
-    threading.Thread(target=load, name="jarvis-tamil-warm", daemon=True).start()
+    threading.Thread(target=load, name="iris-tamil-warm", daemon=True).start()
     return True
 
 
@@ -379,7 +379,7 @@ def _kokoro():
 
 
 # Loading the Tamil voice (~21 s at start-up) has its own lock: under _lock it held up every English sentence, and the
-# first Jarvis Live reply after a restart waited 20-27 s for it (2026-11-30). Tamil synthesis still runs under _lock.
+# first Iris Live reply after a restart waited 20-27 s for it (2026-11-30). Tamil synthesis still runs under _lock.
 _mms_lock = threading.Lock()
 
 
@@ -649,7 +649,7 @@ def synthesize(text, language="en", local=False):
     try:
         with _lock:  # one synthesis at a time: the models are shared and CPU-heavy
             return tamil_wav(spoken) if language == "ta" else english_wav(spoken)
-    except Exception as error:  # noqa: BLE001 - a missing model must not silence Jarvis
+    except Exception as error:  # noqa: BLE001 - a missing model must not silence Iris
         state.audit("speech", "fallback", {"language": language, "error": str(error)[:200]})
         return _legacy_wav(spoken, language)
 

@@ -1,6 +1,6 @@
 # Security review (native workers)
 
-Status: only the capture proof of concept exists, and it is a standalone benchmark that is not connected to Jarvis.
+Status: only the capture proof of concept exists, and it is a standalone benchmark that is not connected to Iris.
 
 - Unsafe code is confined to COM calls in `jarvis-capture/src/main.rs` (one `unsafe` block, invariants commented). The
   only raw-pointer arithmetic is the row copy, bounded by `RowPitch` and the buffer size.

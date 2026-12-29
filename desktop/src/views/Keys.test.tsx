@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { KeysStatus } from "../types";
 import { confirmAsk } from "../ui/ask";
 import Keys from "./Keys";
@@ -20,10 +20,10 @@ const initialStatus: KeysStatus = {
 
 async function renderKeys() {
   const client = {
-    keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue(initialStatus),
-    changeKeys: vi.fn<JarvisClient["changeKeys"]>(),
+    keys: vi.fn<IrisClient["keys"]>().mockResolvedValue(initialStatus),
+    changeKeys: vi.fn<IrisClient["changeKeys"]>(),
   };
-  const { container } = render(<Keys client={client as unknown as JarvisClient} />);
+  const { container } = render(<Keys client={client as unknown as IrisClient} />);
   const claude = within(await screen.findByRole("group", { name: "Claude" }));
   const groq = within(screen.getByRole("group", { name: "Groq" }));
   const google = within(screen.getByRole("group", { name: "Google" }));
@@ -99,7 +99,7 @@ describe("Keys", () => {
 
   it("lists every provider the server sends, with its note, so new ones need no app change", async () => {
     const client = {
-      keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({
+      keys: vi.fn<IrisClient["keys"]>().mockResolvedValue({
         keys: [
           ...initialStatus.keys,
           { name: "openrouter", label: "OpenRouter", stored: false, note: "Models ending in :free cost nothing." },
@@ -109,9 +109,9 @@ describe("Keys", () => {
         claude_endpoint: "",
         custom_endpoint: { base_url: "", model: "", tools: false },
       }),
-      changeKeys: vi.fn<JarvisClient["changeKeys"]>(),
+      changeKeys: vi.fn<IrisClient["changeKeys"]>(),
     };
-    render(<Keys client={client as unknown as JarvisClient} />);
+    render(<Keys client={client as unknown as IrisClient} />);
     const openrouter = within(await screen.findByRole("group", { name: "OpenRouter" }));
     expect(openrouter.getByText("Models ending in :free cost nothing.")).toBeTruthy();
     expect(openrouter.getByText("Not set")).toBeTruthy();
@@ -125,13 +125,13 @@ describe("Keys", () => {
 
   it("confirms the custom endpoint before sending it, and shows a refusal", async () => {
     const client = {
-      keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({
+      keys: vi.fn<IrisClient["keys"]>().mockResolvedValue({
         ...initialStatus, custom_endpoint: { base_url: "", model: "", tools: false },
       }),
-      changeKeys: vi.fn<JarvisClient["changeKeys"]>().mockRejectedValue(new Error("That host name isn't a public internet address")),
+      changeKeys: vi.fn<IrisClient["changeKeys"]>().mockRejectedValue(new Error("That host name isn't a public internet address")),
     };
     vi.mocked(confirmAsk).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
-    render(<Keys client={client as unknown as JarvisClient} />);
+    render(<Keys client={client as unknown as IrisClient} />);
     const custom = within(await screen.findByRole("group", { name: "Custom endpoint" }));
     fireEvent.change(custom.getByLabelText("Custom endpoint URL"), { target: { value: "https://llm.example.org/v1" } });
     fireEvent.change(custom.getByLabelText("Custom endpoint model"), { target: { value: "my-model" } });

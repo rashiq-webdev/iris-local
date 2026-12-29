@@ -27,7 +27,7 @@ data class AssistantSignals(
 )
 
 object OrbStateMapper {
-    /** Priority: an approval always wins, then what Jarvis is saying/hearing/doing, then results, then connection. */
+    /** Priority: an approval always wins, then what Iris is saying/hearing/doing, then results, then connection. */
     fun map(s: AssistantSignals, now: Long): OrbState = when {
         s.approvalPending || s.agentPending || s.phase == Phase.WAITING_APPROVAL -> OrbState.WAITING_APPROVAL
         s.speaking -> OrbState.SPEAKING

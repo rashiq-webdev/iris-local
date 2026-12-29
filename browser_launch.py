@@ -17,5 +17,10 @@ def open_url(url):
 
         macos_system.open_link(url)
         return "macOS accepted the request to open the site in your default browser."
+    if sys.platform.startswith("linux"):
+        from jarvis_core import linux_system
+
+        linux_system.open_link(url)
+        return "Your default browser was asked to open the site."
     os.startfile(url)
     return "Windows accepted the request to open the site in your default browser."

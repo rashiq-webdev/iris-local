@@ -33,9 +33,9 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * A Gemini-style card over whatever app is on screen: what you asked, what Jarvis is doing, and its answer.
+ * A Gemini-style card over whatever app is on screen: what you asked, what Iris is doing, and its answer.
  * Animated: a glowing edge that circles the card, a breathing orb, sound bars that follow the voice, and text that
- * fades in. ✕ closes it (onClosed); Stop (while thinking or speaking) silences Jarvis but keeps the answer (onStop).
+ * fades in. ✕ closes it (onClosed); Stop (while thinking or speaking) silences Iris but keeps the answer (onStop).
  * Needs "Display over other apps"; without it nothing is shown. All calls are safe from any thread.
  */
 class Overlay(
@@ -77,7 +77,7 @@ class Overlay(
         main.post {
             if (fresh) dismissed = false
             if (dismissed) return@post
-            if (!allowed()) { android.util.Log.w("JarvisWake", "card: display over other apps is off"); return@post }
+            if (!allowed()) { android.util.Log.w("IrisWake", "card: display over other apps is off"); return@post }
             if (root == null && !create()) return@post
             you?.let { set(youText, it) }
             status?.let { set(statusText, it) }
@@ -90,7 +90,7 @@ class Overlay(
     }
 
     /**
-     * Jarvis needs your OK for an action (the same approval as in the app): shows what it wants to do with Allow and
+     * Iris needs your OK for an action (the same approval as in the app): shows what it wants to do with Allow and
      * Deny buttons; `onAnswer` gets the tap. summary = null removes the question (answered or expired elsewhere).
      */
     fun approval(summary: String?, onAnswer: (Boolean) -> Unit = {}) {
@@ -124,7 +124,7 @@ class Overlay(
         answer(allow)
     }
 
-    /** Jarvis is speaking: the bars move with the voice and Stop is shown. */
+    /** Iris is speaking: the bars move with the voice and Stop is shown. */
     fun speaking(on: Boolean) {
         com.jarvis.local.companion.ui.CompanionSignalHub.shared.onSpeaking(on)
         main.post { speaking = on; if (root != null) refreshState() }
@@ -171,7 +171,7 @@ class Overlay(
             background = glow
             setPadding(dp(20f), dp(16f), dp(20f), dp(18f))
             elevation = dp(14f).toFloat()
-            // No tap-to-open: opening the window from the card and then swiping it away made ColorOS close Jarvis
+            // No tap-to-open: opening the window from the card and then swiping it away made ColorOS close Iris
             // completely, so it stopped listening (2026-11-25). ✕ and Stop are the card's only actions.
         }
         val header = LinearLayout(context).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
@@ -205,7 +205,7 @@ class Overlay(
         }
         listOf(youText, statusText, replyText).forEach { it.visibility = View.GONE; card.addView(it) }
 
-        // Approval: what Jarvis wants to do, then Deny / Allow (finger-sized).
+        // Approval: what Iris wants to do, then Deny / Allow (finger-sized).
         approvalBox = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL; visibility = View.GONE
             setPadding(dp(14f), dp(12f), dp(14f), dp(12f))
@@ -270,7 +270,7 @@ class Overlay(
             startAnimations()
             true
         } catch (error: Exception) {
-            android.util.Log.e("JarvisWake", "card could not be shown", error)
+            android.util.Log.e("IrisWake", "card could not be shown", error)
             false  // permission withdrawn meanwhile
         }
     }
@@ -355,7 +355,7 @@ class Overlay(
         override fun getOpacity() = PixelFormat.TRANSLUCENT
     }
 
-    /** Five rounded bars: follow the microphone while listening, pulse like speech while Jarvis talks. */
+    /** Five rounded bars: follow the microphone while listening, pulse like speech while Iris talks. */
     private class WaveBars(context: Context) : View(context) {
         var mode = IDLE
         var input = 0f
@@ -399,7 +399,7 @@ class Overlay(
         }
     }
 
-    /** The Jarvis core (as JarvisCore in the app): a soft disc, a cyan ring and a dot. */
+    /** The Iris core (as IrisCore in the app): a soft disc, a cyan ring and a dot. */
     private class CoreView(context: Context) : View(context) {
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         override fun onDraw(canvas: Canvas) {
@@ -419,7 +419,7 @@ class Overlay(
         androidx.core.content.res.ResourcesCompat.getFont(context, id) ?: Typeface.DEFAULT_BOLD
 
     private companion object {
-        // The redesign's palette (JColors in JarvisDesign.kt), as ints for these classic views.
+        // The redesign's palette (JColors in IrisDesign.kt), as ints for these classic views.
         val CARD_BODY = 0xF50E1627.toInt()
         val CARD_HIGH = 0xFF152033.toInt()
         val LINE = 0xFF1C2842.toInt()

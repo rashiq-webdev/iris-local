@@ -10,8 +10,7 @@ export const metadata: Metadata = {
 export default function AiHub() {
   return (
     <>
-      <p className="eyebrow">AI Hub</p>
-      <h1 className="mt-4 max-w-4xl text-4xl font-bold leading-tight sm:text-5xl">
+      <h1 className="max-w-4xl text-4xl font-bold leading-tight sm:text-5xl">
         Local model discovery, hardware-aware sizing, and your own tests.
       </h1>
       <p className="mt-4 max-w-2xl text-lg text-muted">

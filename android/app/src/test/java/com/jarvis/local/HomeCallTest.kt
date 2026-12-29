@@ -49,7 +49,7 @@ class HomeCallTest {
     }
 
     @Test fun otherErrorsAreRouteFailuresAtOnce() {
-        val unreachable = Jarvis.LanUnreachable(SocketTimeoutException("connect timed out"))
+        val unreachable = Iris.LanUnreachable(SocketTimeoutException("connect timed out"))
         assertSame(unreachable, assertThrows(IOException::class.java) { run("GET", true, unreachable) })
         tries = 0
         val reset = ConnectException("reset")

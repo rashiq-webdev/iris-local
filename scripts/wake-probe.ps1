@@ -1,4 +1,4 @@
-# Wake-on-Wi-Fi feasibility test (not part of Jarvis yet): lets the PC's Wi-Fi adapter wake the PC from sleep, so a magic packet
+# Wake-on-Wi-Fi feasibility test (not part of Iris yet): lets the PC's Wi-Fi adapter wake the PC from sleep, so a magic packet
 # from a phone on the same Wi-Fi can be tried. Run from a normal PowerShell; it asks for administrator approval once.
 #   .\wake-probe.ps1          arm the adapter (Windows: "Allow this device to wake the computer") and show what to test
 #   .\wake-probe.ps1 -Undo    put it back

@@ -534,7 +534,7 @@ class SourceTests(On):
         rows = self.feed()["events"]
         self.assertEqual([(e["title"], e["priority"]) for e in rows], [("Approval handled", 0)])  # not urgent any more
 
-    def test_jarvis_approval_site_in_the_server(self):
+    def test_iris_approval_site_in_the_server(self):
         import voice_call_server as srv
 
         with mock.patch("jarvis_push.send"), mock.patch.object(srv, "APPROVAL_SECONDS", 5):
@@ -598,7 +598,7 @@ class SourceTests(On):
         state.audit("connect_device", "key_offered", {"id": "abc123", "key": "fp"})
         state.audit("connect_vpn", "failed", {"error": "boom secret"})
         state.audit("app_device", "revoked", {"id": "abc123"})
-        state.audit("direct_action", "refused", {"action": "x", "why": "Jarvis is paused. Tap Resume first."})  # not security
+        state.audit("direct_action", "refused", {"action": "x", "why": "Iris is paused. Tap Resume first."})  # not security
         state.audit("direct_action", "refused", {"action": "x", "why": "This device isn't allowed to: files"})
         state.audit("direct_action", "allowed", {"action": "x"})
         by = {e["title"]: e for e in self.feed()["events"]}

@@ -334,7 +334,7 @@ internal fun SettingsScreen(
                             color = JColors.TextFaint,
                         )
                     } else if (section.title.equals(Branding.WAKE_PHRASE, ignoreCase = true)) {
-                        JarvisCore(size = 18.dp)
+                        IrisCore(size = 18.dp)
                     }
                 },
             ) {
@@ -388,7 +388,7 @@ internal fun SettingsScreen(
                 title = Branding.MOBILE_APP,
                 detail = "Version $appVersion",
                 singleLineDetail = false,
-                leading = { SettingsIconWell { JarvisCore(size = 24.dp) } },
+                leading = { SettingsIconWell { IrisCore(size = 24.dp) } },
             )
             aboutSections.forEach { section ->
                 section.rows.forEach { row ->

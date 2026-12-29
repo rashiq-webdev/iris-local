@@ -1,4 +1,4 @@
-"""Routes for the phone screen on the PC (Jarvis Connect C8); the rules are in jarvis_core/connect_mirror.py.
+"""Routes for the phone screen on the PC (Iris Connect C8); the rules are in jarvis_core/connect_mirror.py.
 
 - /app/mirror (WebSocket): the phone, with its device key and the "mirror" grant, sends a hello ({"control": the
   phone's own switch}) and then H.264 frames (4-byte header length, JSON header, Annex B payload). It gets commands
@@ -6,9 +6,9 @@
   {"type": "ack", "frames": n} every ACK_EVERY frames, so the phone knows how far behind the link is (2026-11-28: over
   a slow link the network's own buffers filled, the keep-alive ping waited behind seconds of video and the phone gave
   up after 20 s; the phone's send queue alone can't see that).
-- /api/v1/connect/mirror/view (WebSocket): Jarvis Desktop on this PC only (a desktop session, sent as the first
+- /api/v1/connect/mirror/view (WebSocket): Iris Desktop on this PC only (a desktop session, sent as the first
   message, like /api/v1/events), watching one phone and sending control input.
-- Every two seconds both ends re-check: the grant, Jarvis paused. Ending either closes the other.
+- Every two seconds both ends re-check: the grant, Iris paused. Ending either closes the other.
 """
 import asyncio
 import json
@@ -143,7 +143,7 @@ async def phone_mirror(websocket):
 
 
 async def mirror_view(websocket):
-    """Jarvis Desktop watches one phone: {"session", "device"} first, then frames out and control input in."""
+    """Iris Desktop watches one phone: {"session", "device"} first, then frames out and control input in."""
     from jarvis_core import app_devices, connect_mirror, remote_screen
     from jarvis_server import api_v1
 
@@ -231,7 +231,7 @@ async def mirror_view(websocket):
 
 
 async def mirror_status(request):
-    """Which phones are mirroring now (Jarvis Desktop on this PC only)."""
+    """Which phones are mirroring now (Iris Desktop on this PC only)."""
     if not web.authorized(request):
         return web.denied()
     if not web.caller(request).this_pc:

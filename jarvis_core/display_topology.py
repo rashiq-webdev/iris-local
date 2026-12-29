@@ -1,5 +1,5 @@
 """The PC's display layout through Windows' Connecting and Configuring Displays API (QueryDisplayConfig /
-SetDisplayConfig), for Privacy Mode (Jarvis Connect C4).
+SetDisplayConfig), for Privacy Mode (Iris Connect C4).
 
 paths() describes every active display path: which monitor (friendly name, device path), whether it is the virtual
 monitor of the signed Virtual Display Driver, its source (desktop position and size) and whether it is a clone.

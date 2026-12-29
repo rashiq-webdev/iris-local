@@ -1,10 +1,10 @@
-"""Shared folders and transfers for Jarvis Connect (C5).
+"""Shared folders and transfers for Iris Connect (C5).
 
 Only folders the owner shares at the PC are reachable, each read-only or writable. Every path is resolved inside its
 share and checked on every access:
 - no `..`, drive letters, alternate data streams or device names;
 - no junctions or symbolic links anywhere on the way (OneDrive's cloud placeholders are allowed: they are files);
-- nothing inside Jarvis's own program, data or PowerShell-profile folders (tools_files.protected_dirs plus
+- nothing inside Iris's own program, data or PowerShell-profile folders (tools_files.protected_dirs plus
   state.ROOT);
 - nothing private on the PC, on every access (_private): Windows, program folders, ProgramData, AppData, other
   Windows accounts, dot-files and dot-folders (.ssh, .codex, .claude, .env...), $-folders, page/hibernation files, and
@@ -98,7 +98,7 @@ def canon(path):
 
 
 def _guarded():
-    """Folders nothing here may touch: Jarvis's program/data folders and the PowerShell profiles."""
+    """Folders nothing here may touch: Iris's program/data folders and the PowerShell profiles."""
     return [canon(p) for p in (*tools_files.protected_dirs(), state.ROOT)]
 
 
@@ -120,7 +120,7 @@ SEARCH_SECONDS = 10
 
 
 def _private_places():
-    """Folders holding secrets as files on this PC: AppData (browsers, CLI tokens, Jarvis's data), the other Windows
+    """Folders holding secrets as files on this PC: AppData (browsers, CLI tokens, Iris's data), the other Windows
     accounts, a "keys" folder, the Android signing key folder, and the owner's own list (setting
     connect_private_folders: kept in the local settings, so no personal folder names are in the code)."""
     home = Path(os.environ.get("USERPROFILE") or Path.home())
@@ -367,7 +367,7 @@ def listing(share_id, rel=""):
                 if is_link(item.path) or item.name.startswith(".jarvis-upload-"):
                     continue  # links and junctions (incl. legacy "Application Data") are skipped, not followed
                 if _private(item.path, fence):
-                    continue  # Jarvis's own folders and private places inside a share: not shown
+                    continue  # Iris's own folders and private places inside a share: not shown
                 items.append(_entry(item))
             except OSError:
                 continue
@@ -578,7 +578,7 @@ def start_upload(share_id, rel_dir, name, size, digest, device):
         raise OSError("There isn't enough free space on that drive (counting the uploads already in progress).")
     upload_id = secrets.token_hex(12)
     # Staged where finishing is a rename on the same drive, and outside OneDrive when possible (a growing file in a
-    # synced folder would upload again and again): Jarvis's own folder if it is on that drive, else beside the target.
+    # synced folder would upload again and again): Iris's own folder if it is on that drive, else beside the target.
     same_drive = _drive(canon(folder)) == _drive(canon(UPLOADS))
     part = (UPLOADS / f"{upload_id}.part") if same_drive else folder / f".jarvis-upload-{upload_id}.part"
     part.write_bytes(b"")

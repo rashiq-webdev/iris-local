@@ -1,7 +1,7 @@
 """Phone access over the user's own Tailscale network: what is set up, and this PC's address for the phone's setup.
 
 Read-only. Nothing here installs Tailscale, signs in or publishes the server: those stay explicit steps the user runs
-(`scripts/remote-call.ps1 Install | Enable`), because they open this PC to the user's other devices. Jarvis ships no
+(`scripts/remote-call.ps1 Install | Enable`), because they open this PC to the user's other devices. Iris ships no
 tailnet of its own; every value comes from the user's Tailscale at the time of the check.
 """
 import json
@@ -127,7 +127,7 @@ def served_hosts():
     return found
 
 
-def serves_jarvis(serve, host):
+def serves_iris(serve, host):
     """True when `tailscale serve` sends https://<host>/ to this server."""
     handlers = ((serve or {}).get("Web") or {}).get(f"{host}:443", {}).get("Handlers") or {}
     return str((handlers.get("/") or {}).get("Proxy", "")).rstrip("/") == SERVER
@@ -149,7 +149,7 @@ def status():
         found["certificates"] = bool(host) and host in [str(name).rstrip(".").lower()
                                                         for name in state.get("CertDomains") or []]
         if found["running"] and host:
-            found["serving"] = serves_jarvis(_json(exe, "serve", "status"), host)
+            found["serving"] = serves_iris(_json(exe, "serve", "status"), host)
             if found["serving"]:
                 found["address"] = f"https://{host}"
     except (OSError, subprocess.SubprocessError, ValueError, RuntimeError) as error:

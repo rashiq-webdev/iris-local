@@ -1,6 +1,6 @@
 package com.jarvis.local.companion.ui
 
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,7 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ProductivityActionsTest {
-    private fun reply(status: Int, body: String) = Jarvis.Reply(status, body)
+    private fun reply(status: Int, body: String) = Iris.Reply(status, body)
     private fun run(query: PcQuery, status: Int, body: String, parse: (JSONObject) -> QuickResult, key: String? = "k") =
         QuickPc.run(key, query, { reply(status, body) }, parse)
     private fun ok(query: PcQuery, body: String, parse: (JSONObject) -> QuickResult) = run(query, 200, body, parse)
@@ -71,15 +71,15 @@ class ProductivityActionsTest {
     }
 
     @Test fun pcRefusalIsShownAsTheReasonItGave() {
-        val r = run(ProductivityQueries.status, 403, """{"error":"This device isn't allowed to: assistant. Change it in Jarvis Desktop > Devices."}""", ProductivityParsers::claudeActivity)
-        assertEquals("This device isn't allowed to: assistant. Change it in Jarvis Desktop > Devices.", r.message)
+        val r = run(ProductivityQueries.status, 403, """{"error":"This device isn't allowed to: assistant. Change it in Iris Desktop > Devices."}""", ProductivityParsers::claudeActivity)
+        assertEquals("This device isn't allowed to: assistant. Change it in Iris Desktop > Devices.", r.message)
         assertEquals("Iris is paused. Tap Resume first.", run(ProductivityQueries.addReminder("in 1 hour"), 409, """{"error":"Iris is paused. Tap Resume first."}""", ProductivityParsers::reminderAdded).message)
     }
 
     @Test fun refusalWithoutJsonOrWithHostileTextIsGenericOrBounded() {
-        assertEquals("The PC couldn't do it (error 500).", run(ProductivityQueries.tasks, 500, "<html>boom</html>", ProductivityParsers::runningTasks).message)
-        assertEquals("The PC couldn't do it (error 502).", run(ProductivityQueries.tasks, 502, "", ProductivityParsers::runningTasks).message)
-        assertEquals("The PC couldn't do it (error 400).", run(ProductivityQueries.tasks, 400, "[1,2]", ProductivityParsers::runningTasks).message)
+        assertEquals(com.jarvis.local.PcProblem.of(500), run(ProductivityQueries.tasks, 500, "<html>boom</html>", ProductivityParsers::runningTasks).message)
+        assertEquals(com.jarvis.local.PcProblem.of(502), run(ProductivityQueries.tasks, 502, "", ProductivityParsers::runningTasks).message)
+        assertEquals(com.jarvis.local.PcProblem.of(400), run(ProductivityQueries.tasks, 400, "[1,2]", ProductivityParsers::runningTasks).message)
         val r = run(ProductivityQueries.tasks, 403, JSONObject().put("error", hostile + "x".repeat(500)).toString(), ProductivityParsers::runningTasks)
         assertTrue(r.message.length <= 160); assertFalse(r.message.any { it.isISOControl() || it == '\u202e' })
     }
@@ -117,10 +117,10 @@ class ProductivityActionsTest {
     }
 
     @Test fun codexActivityLines() {
-        val body = """{"codex":[{"project":"jarvis","state":"working","step":"running tests"},{"project":"x","state":"unknown","request":"add a button"}]}"""
+        val body = """{"codex":[{"project":"iris","state":"working","step":"running tests"},{"project":"x","state":"unknown","request":"add a button"}]}"""
         val r = ok(ProductivityQueries.status, body, ProductivityParsers::codexActivity)
         assertEquals("Codex: 2 sessions, 1 working.", r.message)
-        assertEquals(listOf("jarvis: working - running tests", "x: idle - add a button"), r.lines)
+        assertEquals(listOf("iris: working - running tests", "x: idle - add a button"), r.lines)
         assertEquals("Codex isn't running on the PC.", ok(ProductivityQueries.status, "{}", ProductivityParsers::codexActivity).message)
     }
 
@@ -146,10 +146,10 @@ class ProductivityActionsTest {
           {"id":"a1","agent":"claude","project":"portal","tool":"Bash","action":"rm -rf C:\\data --password hunter2","kind":"permission"},
           {"id":"a2","project":"docs","tool":"","action":"","kind":"plan"},
           {"id":"a3","project":"p","tool":"Ask","kind":"<script>"}],
-          "codex":[{"project":"jarvis","state":"needs_you","needs":"x"},{"project":"q","state":"working"}]}"""
+          "codex":[{"project":"iris","state":"needs_you","needs":"x"},{"project":"q","state":"working"}]}"""
         val r = ok(ProductivityQueries.status, body, ProductivityParsers::approvals)
         assertEquals("4 waiting: 3 from Claude Code, 1 from Codex. Answer from the orb's approvals.", r.message)
-        assertEquals(listOf("Claude Code permission · Bash · portal", "Claude Code plan · docs", "Claude Code request · Ask · p", "Codex needs you · jarvis"), r.lines)
+        assertEquals(listOf("Claude Code permission · Bash · portal", "Claude Code plan · docs", "Claude Code request · Ask · p", "Codex needs you · iris"), r.lines)
         assertFalse(r.lines.joinToString().contains("hunter2"))
     }
 
@@ -252,8 +252,8 @@ class ProductivityActionsTest {
         assertEquals(listOf("Installed: 2", "• qwen3:8b (in use)", "• gemma3:4b", "Change it in AI Hub."), r.lines)
         assertTrue(ProductivityActions.all.none { it.id.contains("switch") })
         assertEquals("No everyday brain is chosen on the PC.", ok(ProductivityQueries.modelChoice, "{}", ProductivityParsers::currentModel).message)
-        assertEquals("This device isn't allowed to manage AI models. Change it in Jarvis Desktop > Devices.",
-            run(ProductivityQueries.modelChoice, 403, """{"error":"This device isn't allowed to manage AI models. Change it in Jarvis Desktop > Devices."}""", ProductivityParsers::currentModel).message)
+        assertEquals("This device isn't allowed to manage AI models. Change it in Iris Desktop > Devices.",
+            run(ProductivityQueries.modelChoice, 403, """{"error":"This device isn't allowed to manage AI models. Change it in Iris Desktop > Devices."}""", ProductivityParsers::currentModel).message)
     }
 
     @Test fun shortStampHandlesGarbage() {

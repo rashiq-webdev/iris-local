@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, type JarvisClient } from "../api";
+import { ApiError, type IrisClient } from "../api";
 import type { PinAccess } from "../types";
 import PinSignIn from "./PinSignIn";
 
@@ -19,7 +19,7 @@ function open(access: PinAccess | Error) {
     newPin: vi.fn(async () => ({ ok: true, pin: "48291637" })),
     setPinAccess: vi.fn(async (change: Partial<PinAccess>) => ({ ...(access as PinAccess), ...change })),
   };
-  render(<PinSignIn client={client as unknown as JarvisClient} />);
+  render(<PinSignIn client={client as unknown as IrisClient} />);
   return client;
 }
 

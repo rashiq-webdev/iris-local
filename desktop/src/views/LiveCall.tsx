@@ -4,7 +4,7 @@ import {
   ConnectionQuality, Room, RoomEvent, Track, createLocalAudioTrack,
   type LocalAudioTrack, type RemoteTrack,
 } from "livekit-client";
-import { ApiError, type JarvisClient } from "../api";
+import { ApiError, type IrisClient } from "../api";
 import { answerLiveApproval, requestLiveSession, requestLiveStatus, type LiveStatus } from "../liveApi";
 import Visualizer, { type CallStatus } from "../ui/Visualizer";
 import { BRAND } from "../branding";
@@ -103,7 +103,7 @@ function useDevices(micOpen: boolean) {
   return devices;
 }
 
-export default function LiveCall({ client }: { client: Pick<JarvisClient, "request"> }) {
+export default function LiveCall({ client }: { client: Pick<IrisClient, "request"> }) {
   const current = useRef<Call | null>(null);
   const playback = useRef<HTMLDivElement>(null);
   const [phase, setPhase] = useState<Phase>("Ready");

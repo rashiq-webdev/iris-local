@@ -1,6 +1,6 @@
 # Companion overlay: audit (lane `companion-overlay`)
 
-Scope: what the Android app already has that the floating orb ("Jarvis Companion") can reuse, what it adds, and the risks.
+Scope: what the Android app already has that the floating orb ("Iris Companion") can reuse, what it adds, and the risks.
 Files read: Overlay.kt, JarvisService.kt, Jarvis.kt, AppShellActivity.kt, MainActivity.kt (overlay permission ask),
 JarvisDesign.kt, ListenPolicy.kt, PhoneBrain.kt, JarvisNotifications.kt, ActionReceiver.kt, ActivityModel.kt, PcClient.kt,
 PcRouting.kt, LocalOnly.kt, SettingsScreen.kt, AndroidManifest.xml, and the PC's `/control` handler (`jarvis_server/control.py`).
@@ -42,11 +42,11 @@ Merged into this branch: `companion-core` (fc657f0, contracts the overlay adapts
 
 1. **Mic**: the orb never records. Voice = the service's own `talkRequested` queue (`companionTalk`, same checks as the TALK intent); the visible orb does not keep the mic on. Mute/unmute use the service's `muted` flag directly, not a `startService` round trip, so the foreground-microphone service is never re-entered or restarted from the orb.
 2. **Two processes**: enable flag, customization and positions live in `filesDir/companion-overlay.json` (read fresh, fail closed to *disabled*); the setup screen pokes the service with a package-scoped, non-exported broadcast. Core's events file is re-read on change (FileObserver) and "mark read" goes to core's own receiver in the app process; the orb never writes core's files.
-3. **Opt-in does not start the service** (that would turn the mic on). The orb exists only while Jarvis is already running; the explanation screen says so.
+3. **Opt-in does not start the service** (that would turn the mic on). The orb exists only while Iris is already running; the explanation screen says so.
 4. **Permission revoked at runtime**: every `addView`/`updateViewLayout` is wrapped; the controller re-checks on each service start command and through an `AppOpsManager` watch (no polling); on failure it removes all windows and resets state. A released controller is dropped and rebuilt on the next service start.
 5. **Focus and IME**: orb and panels are `NOT_FOCUSABLE | ALT_FOCUSABLE_IM`; only the chat window with an active field is focusable. IME inset delivery under `ADJUST_NOTHING` is unverified (see device checklist).
 6. **Untrusted text**: update, notification and agent-prompt text is rendered as plain, length-limited, control/bidi-stripped text (`UntrustedText`) in plain TextViews, never fed to chat, routing or actions. A locked phone shows "Unlock your phone to read it."
-7. **Approvals**: two sources, both shown in the approval panel and both answered exactly once. (a) The card flow (`Overlay.approval`, the phone-side `askApproval` and the PC's `/live` pending approval): one shared answer-once wrapper, so the card and the orb cannot both answer. (b) Claude Code / Codex prompts from the PC feed (`feed.approvals`, same payload as `Notifier.approval`): buttons are the prompt's own options (at most 4), answered through `ActionReceiver` exactly as the notification buttons do; anything more complex (multi-select, several questions, more than 4 choices) shows "Open in Jarvis".
+7. **Approvals**: two sources, both shown in the approval panel and both answered exactly once. (a) The card flow (`Overlay.approval`, the phone-side `askApproval` and the PC's `/live` pending approval): one shared answer-once wrapper, so the card and the orb cannot both answer. (b) Claude Code / Codex prompts from the PC feed (`feed.approvals`, same payload as `Notifier.approval`): buttons are the prompt's own options (at most 4), answered through `ActionReceiver` exactly as the notification buttons do; anything more complex (multi-select, several questions, more than 4 choices) shows "Open in Iris".
 8. **No cloud auto-switch**: the orb sends typed text via the service's `askPhone` path, so `LocalOnly` and `PcRouting` decide exactly as for voice. The destination label is informational.
 9. **Typed replies**: the existing path also raises the bottom card and speaks the reply. Open issue; a "silent reply" flag in the service would fix it.
 10. Dark-only design system: light/AMOLED are proposals, not offered.

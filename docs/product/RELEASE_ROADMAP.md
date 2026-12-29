@@ -9,9 +9,9 @@ or an action only the owner can take.
 | # | Work | Notes |
 |---|---|---|
 | A1 | Finish phone verification: C5 share sheet, C7 clipboard, C9 PC→phone media keys, C10 calls/replies | needs the owner at the phone; calls only to numbers the owner picks |
-| A2 | Privacy Mode control in Jarvis Desktop; test lock on disconnect, multi-monitor, local audio mute, crash/network recovery on the real PC | physical monitors observed before "release ready" |
+| A2 | Privacy Mode control in Iris Desktop; test lock on disconnect, multi-monitor, local audio mute, crash/network recovery on the real PC | physical monitors observed before "release ready" |
 | A3 | Correct the stale older docs (contradictions listed in IMPLEMENTATION_STATUS.md) | |
-| A4 | CI: **Owner** checks GitHub billing (every run is `startup_failure`, 0 jobs); then make the pipeline green. Jobs: Python (tests + security), Jarvis Desktop (tsc + vitest, added 2026-11-28). Android needs llama.cpp fetched in CI first (its source is outside the repo); THIRD_PARTY_NOTICES --check needs Rust in CI | |
+| A4 | CI: **Owner** checks GitHub billing (every run is `startup_failure`, 0 jobs); then make the pipeline green. Jobs: Python (tests + security), Iris Desktop (tsc + vitest, added 2026-11-28). Android needs llama.cpp fetched in CI first (its source is outside the repo); THIRD_PARTY_NOTICES --check needs Rust in CI | |
 | A5 | Open security items: M14 DevTools port auth, `read_webpage` DNS rebinding, L2/L3 and the rest of docs/v2/SECURITY_AUDIT.md; "Open on PC" public-DNS bypass | |
 | A6 | ~~Parameterise personal values now, in the private repo~~ Done 2026-11-28 (app URL via `local.properties`; getting it from pairing moves to onboarding C6) | no behaviour change for the owner |
 
@@ -23,7 +23,7 @@ or an action only the owner can take.
 | B2 | Benchmark script (first token, tokens/s, tool-call accuracy) for Ollama vs Colibri on the dev PC (RTX 4070 Laptop GPU, 8 GB VRAM; i9-14900HX; 32 GB RAM), CPU-only and iGPU where available | numbers published only as measured |
 | B3 | Deep-brain routing: only "deep"/planning requests, reduced tool set and short prompts (Colibri's prefill is slow on CPU paths) | enable by default only if B2 justifies it |
 | B4 | Model Manager: hardware detection (exists: `hardware.py`, `gpu.py`) → recommendation with download size → consent install/pull → load/unload, VRAM reservations | |
-| B5 | Streaming chat replies + Stop/Retry in Jarvis Desktop | |
+| B5 | Streaming chat replies + Stop/Retry in Iris Desktop | |
 | B6 | Coding brain (local coding model via Ollama) | |
 
 Colibri candidate model: Qwen3.6-35B-A3B (23 GB download; tool calling). Known upstream Windows issues (CUDA hangs,

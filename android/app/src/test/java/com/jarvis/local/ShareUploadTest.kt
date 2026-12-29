@@ -52,7 +52,7 @@ class ShareUploadTest {
 
     @Test
     fun aCertificateRefusalKeepsItsWarningAndIsNeverCalledALostConnection() {
-        val pin = Jarvis.PinMismatch("my-pc.example.ts.net")
+        val pin = Iris.PinMismatch("my-pc.example.ts.net")
         val tls = javax.net.ssl.SSLHandshakeException("handshake failed")
         val wrapped = java.io.IOException("send failed", java.security.cert.CertificateException("not the paired PC"))
         assertEquals(pin.message, ShareUpload.failureText(pin))

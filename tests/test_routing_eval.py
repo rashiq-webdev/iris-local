@@ -1,6 +1,6 @@
-"""Agent routing eval (Jarvis 2.0 milestone 8.2), offline: no model, no network, runs in CI.
+"""Agent routing eval (Iris 2.0 milestone 8.2), offline: no model, no network, runs in CI.
 
-For each natural request it checks what Jarvis decides before any model runs:
+For each natural request it checks what Iris decides before any model runs:
 - the tool that should do the job is among the tools offered to the model;
 - requests touching personal data stay on the local brain when the optional cloud brain is on (privacy guard);
 - groups that must not appear don't (a regression guard for keyword changes).
@@ -64,7 +64,7 @@ CASES = [
 
 
 def route(prompt):
-    """(offered tool names, brain, groups) as Jarvis decides them, with the cloud brain on in "safe" scope."""
+    """(offered tool names, brain, groups) as Iris decides them, with the cloud brain on in "safe" scope."""
     settings = {"cloud_brain": True, "cloud_scope": "safe", "cloud_provider": "groq"}
     with mock.patch.object(runtime, "cloud_ready", return_value=True):
         groups, matched = runtime.select_groups_info(prompt, "assistant")

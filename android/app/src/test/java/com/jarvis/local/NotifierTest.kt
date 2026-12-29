@@ -8,6 +8,26 @@ import org.junit.Test
 /** What the phone shows for Claude Code / Codex prompts and in its status line. */
 class NotifierTest {
     @Test
+    fun anAlertWithoutButtonsNeverCoversThePromptItRepeats() {
+        val waiting = listOf("Advisor Fable")
+        assertTrue(Notifier.repeatsPrompt("Claude Code needs you · Advisor Fable", waiting))
+        assertFalse(Notifier.repeatsPrompt("Claude Code needs you · Another session", waiting))
+        assertFalse(Notifier.repeatsPrompt("Claude Code needs you · Advisor Fable", emptyList()))   // no prompt shown: keep it
+        assertFalse(Notifier.repeatsPrompt("Claude Code finished · Advisor Fable", waiting))
+        assertFalse(Notifier.repeatsPrompt("Claude Code needs you", listOf("")))
+        // The PC cuts the title at 80 characters; the prompt keeps the whole name.
+        val long = "A very long session name that goes on and on until the title has no room left for it"
+        assertTrue(Notifier.repeatsPrompt(("Claude Code needs you · " + long).take(80), listOf(long)))
+    }
+
+    @Test
+    fun alertsAboutClaudeAndCodexOpenTheirScreen() {
+        assertTrue(Notifier.aboutAgents("Claude Code needs you · Advisor Fable"))
+        assertTrue(Notifier.aboutAgents("Codex needs you · site"))
+        assertFalse(Notifier.aboutAgents("Reminder: call home"))
+    }
+
+    @Test
     fun noIsAlwaysOfferedAndAtMostThreeButtons() {
         // Claude Code's permission dialog: Yes, two "don't ask again" rules, No.
         val options = listOf("allow" to "Yes", "always-0" to "Yes, and don't ask again for npm test in this project",
@@ -29,7 +49,7 @@ class NotifierTest {
     @Test
     fun onlySimpleQuestionsAreAnsweredFromTheNotification() {
         assertTrue(Notifier.questionFits(1, false, 3))
-        assertFalse(Notifier.questionFits(1, false, 4))   // too many options: open Jarvis
+        assertFalse(Notifier.questionFits(1, false, 4))   // too many options: open Iris
         assertFalse(Notifier.questionFits(1, true, 2))    // several can be picked
         assertFalse(Notifier.questionFits(2, false, 2))   // two questions at once
     }

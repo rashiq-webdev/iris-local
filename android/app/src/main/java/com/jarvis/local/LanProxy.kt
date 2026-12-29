@@ -23,7 +23,7 @@ import javax.net.ssl.SSLSocket
  *  - every request needs this launch's random secret, held in an HttpOnly cookie the proxy sets on one `/__start/<secret>`
  *    request (the page builds its socket URLs from location, so a path prefix could not carry it), and the exact `Host`
  *    and (when sent) `Origin` of the proxy;
- *  - only an allow-list of request headers is forwarded (no Cookie, Authorization, forwarded or Jarvis headers from the
+ *  - only an allow-list of request headers is forwarded (no Cookie, Authorization, forwarded or Iris headers from the
  *    caller: the proxy adds its own device key and fresh signature), one request per connection, `Content-Length` bodies
  *    only, a capped head and body, a capped number of connections.
  */

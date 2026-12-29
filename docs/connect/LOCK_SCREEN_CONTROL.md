@@ -14,12 +14,12 @@ prompt's field, typing a PIN), so the helper itself must refuse input that a pai
 ## Trust model
 - **Trust list:** `C:\ProgramData\JarvisUnlock\phones.json`, writable only by SYSTEM and administrators (same ACL as the helper's
   folder). Each entry: device id, ECDSA P-256 public key (the one the phone pinned at pairing, `app_devices` `public_key`), a label,
-  an enrolment time. The Jarvis account cannot add to it.
-- **Enrolment:** an elevated step, `C:\ProgramData\JarvisUnlock	rust-phone.ps1` (an admin-only copy that `setup-unlock.ps1 -Update`
+  an enrolment time. The Iris account cannot add to it.
+- **Enrolment:** an elevated step, `C:\ProgramData\JarvisUnlock\trust-phone.ps1` (an admin-only copy that `setup-unlock.ps1 -Update`
   installs; the script refuses to run from anywhere a normal account can edit), approved with UAC. It lists paired phones by name and
   model but never prints a fingerprint: the owner types the fingerprint the PHONE shows, the script finds the matching phone, names it
   and asks yes/no. It also refuses if ordinary users can write the folder or the list. Revocation: `trust-phone.ps1 -Remove`; the helper
-  re-reads the list on every request. Removing a phone in Jarvis does not remove its enrolment: run `-Remove` too.
+  re-reads the list on every request. Removing a phone in Iris does not remove its enrolment: run `-Remove` too.
 - **Signature:** the phone signs, with its Android Keystore key, the canonical text
   `jarvis-lock-control-v1 \n device_id \n nonce \n unix_time \n action \n canonical_json(payload)`.
   The helper checks: device is on the list, the signature verifies, time within 10 s, nonce never seen (kept 120 s), and the payload

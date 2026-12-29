@@ -11,7 +11,7 @@ The manifest URL comes from `--manifest`, else `$IRIS_UPDATE_MANIFEST`, else the
 `DATA/settings.json`. **There is no default.** With none of them set the script says so and exits 0 without any network call.
 
 Manifest (JSON, at most 64 KiB): `{"version": "2.1.0", "url": "iris-2.1.0.tar.gz", "sha256": "<64 hex>", "notes": "..."}`.
-`url` may be relative to the manifest. Allowed: `https://`, `file://`, and `http://` only to localhost (tests).
+A beta is written `2.0.0-beta.6`; the order is the one in `jarvis_core/version.py`. `url` may be relative to the manifest. Allowed: `https://`, `file://`, and `http://` only to localhost (tests).
 
 `download` fetches the archive (at most 1 GiB) to `DATA/updates/`, computes its SHA-256 and compares it to the manifest.
 On a mismatch it deletes the file and exits 3. It never installs. The checksum protects against a damaged or tampered

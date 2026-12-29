@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, type JarvisClient } from "../api";
+import { ApiError, type IrisClient } from "../api";
 import type { BenchRun, Download, HubView } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
 import AiHub from "./AiHub";
@@ -47,7 +47,7 @@ function setup(options: {
     }
     throw new Error(`Unexpected ${init.method} ${path}`);
   });
-  render(<AiHub client={{ request } as unknown as JarvisClient} />);
+  render(<AiHub client={{ request } as unknown as IrisClient} />);
   return request;
 }
 
@@ -321,7 +321,7 @@ it("opens the inner tab Help asked for and follows a later request", async () =>
     if (path === root && init.method === "GET") return structuredClone(HUB);
     return { download: structuredClone(HUB.download), history: [] };
   });
-  const client = { request } as unknown as JarvisClient;
+  const client = { request } as unknown as IrisClient;
   const view = render(<AiHub client={client} requestedTab={{ tab: "installed", nonce: 1 }} />);
   await waitFor(() => expect(screen.getByRole("tab", { name: /^Installed/ }).getAttribute("aria-selected")).toBe("true"));
   view.rerender(<AiHub client={client} requestedTab={{ tab: "made-up", nonce: 2 }} />);

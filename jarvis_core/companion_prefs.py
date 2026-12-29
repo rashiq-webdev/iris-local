@@ -1,8 +1,8 @@
-"""Jarvis Companion personalization: structured preferences, kept per owner on this PC (docs/companion/PERSONALIZATION.md).
+"""Iris Companion personalization: structured preferences, kept per owner on this PC (docs/companion/PERSONALIZATION.md).
 
 One small JSON document per owner in `<data folder>\\companion\\personal\\<hash of the owner>.json`:
 {version, owner, prefs, memory, rules, state}. The owner key is the one chat history uses (chat_sessions.owner_of): "pc" for this PC
-(Jarvis Desktop and the HUD at the PC) or "phone:<device id>" for one paired phone. A phone reads and edits only its own document;
+(Iris Desktop and the HUD at the PC) or "phone:<device id>" for one paired phone. A phone reads and edits only its own document;
 this PC can see and manage every one (and delete the document of a phone that was removed).
 
 Everything here is OFF until the owner turns the Companion on (setting `companion_enabled`, default false): while it is off nothing
@@ -33,7 +33,7 @@ PRIORITIES = ("high", "normal", "low")
 # What may arrive on the phone as a companion update. "briefing" is the scheduled briefing itself.
 UPDATE_CATEGORIES = ("development", "tasks", "reminders", "pc_health", "downloads", "approvals", "notifications",
                      "briefing", "monitoring")
-# What Jarvis may read to build a briefing or evaluate a rule for this owner. The phone user grants these; the PC cannot.
+# What Iris may read to build a briefing or evaluate a rule for this owner. The phone user grants these; the PC cannot.
 SOURCES = ("tasks", "reminders", "development", "claude_codex", "pc", "approvals", "downloads", "notifications")
 SECTIONS = ("tasks", "reminders", "development", "claude_codex", "pc", "approvals", "downloads", "notifications")
 MAX_PROJECTS = 10

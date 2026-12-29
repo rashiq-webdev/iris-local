@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "compact",
-  "description": "Core permissions for the compact Jarvis window.",
+  "description": "Core permissions for the compact Iris window.",
   "windows": ["compact"],
   "permissions": ["core:default"]
 }

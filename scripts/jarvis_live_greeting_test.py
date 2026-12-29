@@ -1,4 +1,4 @@
-"""Headless Jarvis Live check: Jarvis speaks first. Times agent-joined -> first greeting audio and transcribes it.
+"""Headless Iris Live check: Iris speaks first. Times agent-joined -> first greeting audio and transcribes it.
 
 Run with the LiveKit venv. Same-PC only; no microphone."""
 import asyncio

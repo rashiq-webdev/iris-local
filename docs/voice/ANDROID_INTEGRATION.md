@@ -1,4 +1,4 @@
-# Jarvis Live Android integration
+# Iris Live Android integration
 
 Plan to use LiveKit Android SDK 2.31.0 (Apache-2.0) in the existing Kotlin/Compose app. SDK integration and hardware validation are pending.
 
@@ -19,7 +19,7 @@ Plan to use LiveKit Android SDK 2.31.0 (Apache-2.0) in the existing Kotlin/Compo
 ## Private connectivity
 
 - Evaluate Tailscale for access to the home PC. Define a TLS signaling endpoint and a reachable RTC node address. Restrict them to authorized tailnet clients with both tailnet policy and Windows Firewall.
-- Verify token validity and room grants independently of network reachability. Keep the Jarvis HTTP service and worker bridge local to the PC.
+- Verify token validity and room grants independently of network reachability. Keep the Iris HTTP service and worker bridge local to the PC.
 
 ## Integration notes
 

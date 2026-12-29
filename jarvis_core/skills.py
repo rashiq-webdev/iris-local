@@ -1,4 +1,4 @@
-"""Teachable skills: instruction files that make Jarvis better at a kind of task.
+"""Teachable skills: instruction files that make Iris better at a kind of task.
 
 Each skill is `jarvis_skills/<name>/SKILL.md`:
 
@@ -9,9 +9,9 @@ Each skill is `jarvis_skills/<name>/SKILL.md`:
     tools: save_prompt, list_prompts, claude_code_start      (existing tool names only)
     exclusive: yes                                            (optional: when it matches, other skills step aside)
     ---
-    Instructions Jarvis follows while the skill is active.
+    Instructions Iris follows while the skill is active.
 
-When a request matches a skill's triggers, its instructions are added to Jarvis's system prompt and its tools are
+When a request matches a skill's triggers, its instructions are added to Iris's system prompt and its tools are
 made available for that request. Skills cannot add permissions: every tool call still goes through the broker, and
 a skill whose tools can touch personal data keeps the request on the local brain.
 """

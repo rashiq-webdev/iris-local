@@ -1,4 +1,4 @@
-# Jarvis test report: template
+# Iris test report: template
 
 Copy this file to `TEST_REPORT_<version>.md` for each candidate. Record only what you ran and saw. Write `NOT TESTED`
 for anything you did not run; never leave a guess in a Result cell.

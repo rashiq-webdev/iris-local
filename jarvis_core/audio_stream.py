@@ -16,6 +16,12 @@ MIC_LIMIT_SECONDS = None  # no time limit (owner decision 2026-12-20); a number 
 # phone's 120 ms playback cushion plus a ~100-200 ms round trip through the Tailscale relay: with 6 the worker
 # discarded ~40% of the audio on the owner's phone (30 of 50 packets/s arrived, 2026-12-01) and it sounded unclear.
 WINDOW = 16
+# How long one step of a live stream (a permission check, one packet or picture to the phone, the next one from the worker) may
+# take before the stream ends. It was 0.2 to 2 seconds, and one busy moment of the PC or the Wi-Fi ended the owner's microphone
+# after 97 to 555 seconds (2026-12-26). Waiting is safe: nothing is sent without a check that has just passed, and the worker
+# discards what nobody asked for, so no old sound is played afterwards.
+PATIENCE_SECONDS = 10
+ACK_SECONDS = 15      # no answer from the phone for this long: it is gone, and the next listener may start
 
 
 def write_record(pipe, data):

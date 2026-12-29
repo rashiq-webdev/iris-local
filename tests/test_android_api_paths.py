@@ -10,7 +10,7 @@ PREFIXES = {"/api/v1/companion"}  # base paths the app extends with a suffix at 
 
 def served_routes():
     routes = set()
-    for source in (ROOT / "jarvis_server").glob("*.py"):
+    for source in [*(ROOT / "jarvis_server").glob("*.py"), ROOT / "voice_call_server.py"]:
         text = source.read_text(encoding="utf-8")
         for match in re.finditer(r'Route\(\s*(ROOT\s*\+\s*)?"([^"]*)"', text):
             routes.add(("/api/v1/live" if match.group(1) else "") + match.group(2))

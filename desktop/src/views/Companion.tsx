@@ -1,7 +1,7 @@
 import "./Companion.css";
 import Loading from "../ui/Loading";
 import { useEffect, useState } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import {
   addCompanionRule, clearCompanionHistory, companionHistory, companionOverview, deleteCompanionMemory, removeCompanionRule,
   saveCompanionPrefs, setCompanionEnabled,
@@ -72,7 +72,7 @@ function RuleAdder({ vocabulary, onAdd }: { vocabulary: CompanionVocabulary; onA
 }
 
 function DeviceCard({ device, vocabulary, enabled, client, onChanged, onNote }: {
-  device: CompanionDevice; vocabulary: CompanionVocabulary; enabled: boolean; client: JarvisClient;
+  device: CompanionDevice; vocabulary: CompanionVocabulary; enabled: boolean; client: IrisClient;
   onChanged: () => Promise<void>; onNote: (text: string) => void;
 }) {
   const prefs = device.prefs;
@@ -214,9 +214,9 @@ function DeviceCard({ device, vocabulary, enabled, client, onChanged, onNote }: 
   );
 }
 
-/** Jarvis Companion on this PC (docs/companion/PERSONALIZATION.md): the on/off switch, and each paired phone's shared
+/** Iris Companion on this PC (docs/companion/PERSONALIZATION.md): the on/off switch, and each paired phone's shared
  *  preferences. Overlay, microphone and notification permissions are the phone user's own switches. */
-export default function Companion({ client }: { client: JarvisClient }) {
+export default function Companion({ client }: { client: IrisClient }) {
   const [data, setData] = useState<CompanionOverview | null>(null);
   const [note, setNote] = useState("");
 

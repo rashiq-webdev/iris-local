@@ -1,6 +1,6 @@
-"""The Jarvis Companion's PC-side event store (docs/companion/EVENT_SYSTEM.md).
+"""The Iris Companion's PC-side event store (docs/companion/EVENT_SYSTEM.md).
 
-The optional floating assistant on the phone asks this PC "what happened since cursor N?". Existing parts of Jarvis
+The optional floating assistant on the phone asks this PC "what happened since cursor N?". Existing parts of Iris
 (Claude Code watcher, tasks, reminders, system stats, pairing, audit, ...) hand one small `publish(kind, ...)` call to
 this module at the place the thing already happens; nothing here polls, nothing here calls an AI model, and nothing
 here ever executes anything an event says.

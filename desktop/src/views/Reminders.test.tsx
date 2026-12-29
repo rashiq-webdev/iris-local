@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import Reminders, { dueText } from "./Reminders";
 import Tasks from "./Tasks";
 
@@ -11,7 +11,7 @@ const empty = { reminders: [], watches: [], notifications: [] };
 
 it("has labelled fields and confirms a reminder that was added", async () => {
   const addReminder = vi.fn(async () => ({ ok: true }));
-  const client = { reminders: vi.fn(async () => empty), addReminder } as unknown as JarvisClient;
+  const client = { reminders: vi.fn(async () => empty), addReminder } as unknown as IrisClient;
   render(<Reminders client={client} visible />);
   fireEvent.change(screen.getByLabelText("Remind me to"), { target: { value: "call home" } });
   fireEvent.change(screen.getByLabelText("When"), { target: { value: "6 pm" } });
@@ -23,7 +23,7 @@ it("has labelled fields and confirms a reminder that was added", async () => {
 
 it("shows the server's reason and no confirmation when a reminder could not be added", async () => {
   const addReminder = vi.fn(async () => { throw new Error("I couldn't understand that time."); });
-  const client = { reminders: vi.fn(async () => empty), addReminder } as unknown as JarvisClient;
+  const client = { reminders: vi.fn(async () => empty), addReminder } as unknown as IrisClient;
   render(<Reminders client={client} visible />);
   fireEvent.change(screen.getByLabelText("Remind me to"), { target: { value: "call home" } });
   fireEvent.change(screen.getByLabelText("When"), { target: { value: "soonish" } });
@@ -40,7 +40,7 @@ it("writes a due time as a date, and leaves text that is not a date alone", () =
 });
 
 it("shows one calm line instead of filters and an empty table when nothing ever ran", async () => {
-  const client = { tasks: vi.fn(async () => []), reminders: vi.fn(async () => empty) } as unknown as JarvisClient;
+  const client = { tasks: vi.fn(async () => []), reminders: vi.fn(async () => empty) } as unknown as IrisClient;
   render(<Tasks client={client} visible />);
   await waitFor(() => expect(screen.getByText(/Nothing is running in the background/)).toBeTruthy());
   expect(screen.queryByRole("tablist")).toBeNull();

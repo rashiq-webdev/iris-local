@@ -5,7 +5,7 @@
     POST /api/v1/companion/events/snooze   {"id", "until"}
     POST /api/v1/companion/events/dismiss  {"ids": [...]}
     GET  /api/v1/companion/status          {"enabled", "unread"}
-    POST /api/v1/companion/events/clear    this PC only (Jarvis Desktop / the HUD on this PC)
+    POST /api/v1/companion/events/clear    this PC only (Iris Desktop / the HUD on this PC)
 
 Signed in, and a paired device needs the "assistant" grant (the same one as chat and status). Which device is asking
 comes from the request itself (web.caller): read, snooze and dismiss marks are kept per device. While the companion

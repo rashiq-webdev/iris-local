@@ -1,4 +1,4 @@
-"""Loading the Tamil voice must not hold up English speech (first Jarvis Live reply waited 20-27 s, 2026-11-30)."""
+"""Loading the Tamil voice must not hold up English speech (first Iris Live reply waited 20-27 s, 2026-11-30)."""
 import sys
 import threading
 import types

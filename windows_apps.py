@@ -18,8 +18,8 @@ PACKAGED_APPS = {
 }
 
 
-def requested_app(prompt):
-    match = re.fullmatch(r"(?:(?:hey )?jarvis[, ]+)?(?:please )?(?:open|start|launch) (?:the )?(.+?)[.!]?", prompt.strip(), re.I)
+def requested_app(prompt):  # some people still say the old name
+    match = re.fullmatch(r"(?:(?:hey )?(?:iris|jarvis)[, ]+)?(?:please )?(?:open|start|launch) (?:the )?(.+?)[.!]?", prompt.strip(), re.I)
     name = match.group(1).casefold() if match else None
     return name if name in APPS else None
 

@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-TEMP = Path(tempfile.mkdtemp(prefix="jarvis-reindex-"))
+TEMP = Path(tempfile.mkdtemp(prefix="iris-reindex-"))
 os.environ["LOCALAPPDATA"] = str(TEMP / "local")
 (TEMP / "local" / "OpenJarvisLocal").mkdir(parents=True)
 sys.path.insert(0, str(ROOT))

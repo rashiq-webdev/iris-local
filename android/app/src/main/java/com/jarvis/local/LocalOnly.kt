@@ -76,9 +76,11 @@ object LocalOnly {
     /** Ask the PC now (a few seconds at most). On any failure the stored value stays. Returns the value to obey. */
     fun refresh(context: Context, deviceKey: String?): Boolean {
         if (deviceKey == null) return isOn(context)
+        val turn = Iris.book(context).turn()
         return try {
-            val reply = Jarvis.call("/app/connect-info", deviceKey = deviceKey, timeoutMs = 3_000)
-            if (reply.status == 200) learnFrom(context, reply.body) else isOn(context)
+            val reply = Iris.call("/app/connect-info", deviceKey = deviceKey, timeoutMs = 3_000)
+            if (reply.status == 200) Iris.ifStill(context, turn) { learnFrom(context, reply.body) }
+            isOn(context)
         } catch (_: Exception) { isOn(context) }
     }
 }

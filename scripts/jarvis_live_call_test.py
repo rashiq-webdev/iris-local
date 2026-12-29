@@ -1,4 +1,4 @@
-"""Headless Jarvis Live call test: speak a question into a fresh room, time the agent's first reply audio.
+"""Headless Iris Live call test: speak a question into a fresh room, time the agent's first reply audio.
 Run with the LiveKit venv. No microphone; nothing recorded beyond a temp WAV of the reply for this test."""
 import asyncio
 import json
@@ -15,7 +15,7 @@ BASE = "http://127.0.0.1:8765/api/v1"
 DATA = os.path.join(os.environ["LOCALAPPDATA"], "OpenJarvisLocal")
 QUESTION = sys.argv[1] if len(sys.argv) > 1 else "What time is it?"
 LANG = sys.argv[2] if len(sys.argv) > 2 else "en"  # "ta": the question is spoken in Tamil
-# Optional third argument: a 16-bit WAV of REAL speech (any rate, mono or stereo) spoken instead of Jarvis's own voice,
+# Optional third argument: a 16-bit WAV of REAL speech (any rate, mono or stereo) spoken instead of Iris's own voice,
 # e.g.  python jarvis_live_call_test.py "" ta my_tamil_question.wav   (synthetic Tamil is not what a person says)
 WAV = sys.argv[3] if len(sys.argv) > 3 else ""
 
@@ -87,7 +87,7 @@ async def main():
         stream = rtc.AudioStream(track, sample_rate=48000, num_channels=1)
         async for event in stream:
             samples = np.frombuffer(event.frame.data, dtype="<i2")
-            # Only Jarvis's answer counts: the greeting it says on joining plays before the question.
+            # Only Iris's answer counts: the greeting it says on joining plays before the question.
             asking = speaking["since"] is not None
             if asking and not first_audio.done() and samples.size and \
                     np.sqrt(np.mean(samples.astype(float) ** 2)) > 300:
@@ -141,7 +141,7 @@ async def main():
         while time.monotonic() < end:
             await source.capture_frame(rtc.AudioFrame(silence, 48000, 1, step))
         audio = np.concatenate(reply) if reply else np.zeros(0, dtype="<i2")
-        pcm16 = resample(audio, 48000, 16000).tobytes()  # 48 kHz -> 16 kHz (filtered) for Jarvis's recognizer
+        pcm16 = resample(audio, 48000, 16000).tobytes()  # 48 kHz -> 16 kHz (filtered) for Iris's recognizer
         heard = call("/live/stt", bearer=desk, data=pcm16, query="?lang=" + LANG) if len(pcm16) > 3200 else {}
         result["reply_heard_back"] = heard.get("text", "")[:200]
     else:

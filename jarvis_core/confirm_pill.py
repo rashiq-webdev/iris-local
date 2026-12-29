@@ -3,7 +3,7 @@
 Behind the setting `confirm_pill` (default off). Used only when ALL of these hold; otherwise the existing confirmer
 (modal box, phone card, terminal) runs exactly as before:
   * the request was typed in the Iris desktop app on this PC (state.CancelToken.desktop_pc, set by jarvis_server/voice.py
-    from the signed-in caller; voice, phone, mcp, terminal, unattended and Jarvis Live requests never have it);
+    from the signed-in caller; voice, phone, mcp, terminal, unattended and Iris Live requests never have it);
   * the tier is routine or consequential (advanced, and anything the Broker marked must-ask, keep the modal box);
   * the desktop pill window is reading the feed right now (pill.STORE.viewer_fresh), so someone can actually see it.
 Outcomes: Now = approve; Cancel = deny; running out of time = deny, except for a routine action, which goes ahead.

@@ -20,7 +20,7 @@ from jarvis_core import app_devices, connect_identity, connect_lan, connect_vpn,
 from tests.test_connect_pairing import new_key, sign2  # noqa: E402
 from tests.test_core import IsolatedState  # noqa: E402
 
-DOMAIN = "jarvis-vpn.example.org"
+DOMAIN = "iris-vpn.example.org"
 PHONE = ("10.77.0.3", 50555)
 BIND = "10.77.0.2"
 TAILNET_HEADERS = {"Tailscale-User-Login": "owner@example.com"}
@@ -77,7 +77,7 @@ class VpnBase(IsolatedState):
 
     def tailnet(self):
         """The same app as Tailscale Serve reaches it (no guard)."""
-        return self.TestClient(self.server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        return self.TestClient(self.server.build_app(), base_url="https://iris-pc.example.ts.net")
 
     def signed(self, path, method="GET", key=None, private=None, body=None):
         body = (b"{}" if method == "POST" else b"") if body is None else body  # what the client sends for json={}
@@ -471,7 +471,7 @@ class LiveTests(VpnBase):
             reply = self.tailnet().post("/api/v1/live/session", json={}, headers={
                 "X-Jarvis-Device": self.key, "Tailscale-User-Login": "o@example.com"})
         self.assertEqual(reply.status_code, 200, reply.text)
-        self.assertEqual(reply.json()["url"], "wss://jarvis-pc.example.ts.net/livekit")
+        self.assertEqual(reply.json()["url"], "wss://iris-pc.example.ts.net/livekit")
 
     def test_the_relay_accepts_a_vpn_session_only(self):
         from jarvis_server import live_relay

@@ -205,6 +205,10 @@ def draft_email(subject, body, to=""):
         from . import macos_system
 
         macos_system.open_link(url)
+    elif sys.platform.startswith("linux"):
+        from . import linux_system
+
+        linux_system.open_link(url)
     else:
         os.startfile(url)
     return {"ok": True, "draft_opened_for": to or "(no recipient)", "sent": False,

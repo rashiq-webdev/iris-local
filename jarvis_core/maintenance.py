@@ -1,6 +1,6 @@
-"""Backup, restore, update and rollback (Jarvis 2.0 milestone 8.6).
+"""Backup, restore, update and rollback (Iris 2.0 milestone 8.6).
 
-    iris-settings backup [--with-recordings]      # a zip of your Jarvis data in ...\\OpenJarvisLocal\\backups
+    iris-settings backup [--with-recordings]      # a zip of your Iris data in ...\\OpenJarvisLocal\\backups
     iris-settings restore <zip>                   # asks first; your current data is backed up before anything changes
     iris-settings update                          # shows what's new, asks, backs up, updates, checks, rolls back on failure
     iris-settings rollback                        # back to the version before the last update (code and data)
@@ -271,7 +271,7 @@ def claude_settings_path():
 
 
 def remove_claude_hooks(apply=False, path=None):
-    """Jarvis's hook entries in Claude Code's settings (commands running claude_code_hook.py). Returns how many;
+    """Iris's hook entries in Claude Code's settings (commands running claude_code_hook.py). Returns how many;
     with apply=True removes them, keeping every other setting and hook, after saving a copy of the file."""
     path = Path(path) if path else claude_settings_path()
     if not path.is_file():
@@ -302,7 +302,7 @@ def remove_claude_hooks(apply=False, path=None):
 
 
 def remove_credentials(apply=False):
-    """Jarvis's API keys in Windows Credential Manager (names only are returned, never values)."""
+    """Iris's API keys in Windows Credential Manager (names only are returned, never values)."""
     import win32cred
 
     from .secret_store import LEGACY_PREFIX, PREFIX

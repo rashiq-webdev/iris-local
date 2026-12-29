@@ -7,7 +7,7 @@ import android.os.PersistableBundle
 import org.json.JSONObject
 
 /**
- * The phone's side of the shared clipboard (Jarvis Connect C7). Content never passes through the app's web page:
+ * The phone's side of the shared clipboard (Iris Connect C7). Content never passes through the app's web page:
  * the page only asks, and gets back a short status. Copies from the PC are marked sensitive, so Android doesn't
  * show a preview of them on screen.
  */
@@ -29,8 +29,8 @@ object PhoneClipboard {
 
     /** Send text to the PC's clipboard. Returns a short status for the person (never the text). */
     fun sendToPc(context: Context, text: String): String {
-        val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired."
-        val reply = Jarvis.call("/api/v1/connect/clipboard/pc", "POST",
+        val key = Iris.deviceKey(context) ?: return "This phone isn't paired."
+        val reply = Iris.call("/api/v1/connect/clipboard/pc", "POST",
             JSONObject().put("text", text.take(20_000)).toString().toByteArray(), deviceKey = key, timeoutMs = 15_000)
         return if (reply.status == 200) "Copied to the PC." else errorOf(reply.body, reply.status)
     }
@@ -39,12 +39,12 @@ object PhoneClipboard {
      *  reach the PC" although the PC had answered, 2026-12-02). */
     internal fun errorOf(body: String, status: Int): String =
         try { JSONObject(body.ifEmpty { "{}" }).optString("error") } catch (_: org.json.JSONException) { "" }
-            .ifBlank { "The PC couldn't do it (error $status)." }
+            .ifBlank { PcProblem.of(status) }
 
     /** Copy the PC's clipboard onto the phone. Returns a short status (never the text). */
     fun getFromPc(context: Context): String {
-        val key = Jarvis.deviceKey(context) ?: return "This phone isn't paired."
-        val reply = Jarvis.call("/api/v1/connect/clipboard/pc", deviceKey = key, timeoutMs = 15_000)
+        val key = Iris.deviceKey(context) ?: return "This phone isn't paired."
+        val reply = Iris.call("/api/v1/connect/clipboard/pc", deviceKey = key, timeoutMs = 15_000)
         if (reply.status != 200) return errorOf(reply.body, reply.status)
         val body = JSONObject(reply.body.ifEmpty { "{}" })
         val text = body.optString("text")

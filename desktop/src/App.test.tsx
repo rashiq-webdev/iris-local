@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// A stand-in JarvisClient: health and sign-in succeed, the event feed reports `status`, and every other call stays
+// A stand-in IrisClient: health and sign-in succeed, the event feed reports `status`, and every other call stays
 // pending (each view then shows its loading state), so only the shell's own behaviour is under test.
 const status = {
   busy: false, steps: [], pending: null as null | { id: string; summary: string },
@@ -14,7 +14,7 @@ const server = { handler: null as null | ((path: string, init?: RequestInit) => 
 
 vi.mock("./api", () => {
   class ApiError extends Error {}
-  class JarvisClient {
+  class IrisClient {
     constructor() {
       return new Proxy(this, {
         get(_target, name) {
@@ -37,7 +37,7 @@ vi.mock("./api", () => {
       });
     }
   }
-  return { ApiError, JarvisClient };
+  return { ApiError, IrisClient };
 });
 
 const live = { flags: { setup_live: false }, request: null as null | (() => void) };

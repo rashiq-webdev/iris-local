@@ -1,4 +1,4 @@
-"""Jarvis Connect C10: calls and replies from the PC (no real calls or messages: the phone side is simulated)."""
+"""Iris Connect C10: calls and replies from the PC (no real calls or messages: the phone side is simulated)."""
 import json
 from pathlib import Path
 import sys
@@ -50,7 +50,7 @@ class RouteTests(IsolatedState):
         self.addCleanup(device_commands.clear)
         self.key = app_devices.register("Pixel")
         self.device = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
         token_file = self.root / "local-hud-token"
         token_file.write_text("t0ken", encoding="utf-8")

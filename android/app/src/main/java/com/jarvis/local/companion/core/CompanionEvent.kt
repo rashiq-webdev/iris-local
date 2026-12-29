@@ -60,7 +60,7 @@ data class CompanionEvent(
                     val target = o.optString("target")
                     val label = o.optString("label").trim().take(30)
                     // an action must open a known feature: anything else (a command, a URL) is dropped
-                    if (label.isEmpty() || !FeatureRegistry.isFeatureId(target)) null else EventAction(o.optString("id").take(40), label, target)
+                    if (label.isEmpty() || FeatureRegistry.alertTarget(target) == null) null else EventAction(o.optString("id").take(40), label, target)
                 }.take(MAX_ACTIONS)
             } ?: emptyList()
             return CompanionEvent(

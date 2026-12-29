@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from starlette.websockets import WebSocketDisconnect
 
 from jarvis_core import app_devices, cam_stream, permissions, state
+from jarvis_core.audio_stream import PATIENCE_SECONDS
 from jarvis_server import web
 from jarvis_server.mic import _environment  # paused, safe mode, locked / other session, Privacy Mode: the same checks
 from jarvis_core.branding import ASSISTANT_NAME
@@ -118,7 +119,7 @@ async def _stream(ws, session, device, epochs, started):
             return 1002, "Unexpected camera message."
 
     async def access():
-        code, reason, _ = await asyncio.wait_for(asyncio.to_thread(_access, ws, device, epochs), 1)
+        code, reason, _ = await asyncio.wait_for(asyncio.to_thread(_access, ws, device, epochs), PATIENCE_SECONDS)
         return code, reason
 
     async def guard():
@@ -137,18 +138,18 @@ async def _stream(ws, session, device, epochs, started):
         if result[0]:
             return result
         started()
-        await asyncio.wait_for(ws.send_json(config), 1)
+        await asyncio.wait_for(ws.send_json(config), PATIENCE_SECONDS)
         interval = 1 / cam_stream.FPS
         while True:
             began = time.monotonic()
-            frame = await asyncio.wait_for(asyncio.to_thread(session.next), 4)
+            frame = await asyncio.wait_for(asyncio.to_thread(session.next), PATIENCE_SECONDS)
             if frame:
                 result = await access()  # drop an already-read frame if access changed
                 if result[0]:
                     return result
                 if session.process.poll() is not None:
                     return WORKER_EXIT.get(session.process.returncode, (1011, "Camera worker stopped."))
-                await asyncio.wait_for(ws.send_bytes(frame), 1)
+                await asyncio.wait_for(ws.send_bytes(frame), PATIENCE_SECONDS)
             await asyncio.sleep(max(0, interval - (time.monotonic() - began)))
 
     tasks = [asyncio.create_task(fn()) for fn in (receive, guard, send)]

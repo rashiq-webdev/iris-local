@@ -1,4 +1,4 @@
-"""Jarvis Connect C2: the local-network listener (default-deny guard, signed device requests, TLS with a pinned
+"""Iris Connect C2: the local-network listener (default-deny guard, signed device requests, TLS with a pinned
 certificate, off by default)."""
 import asyncio
 import hashlib
@@ -398,7 +398,7 @@ class StartupTests(LanBase):
 
 class ToggleTests(LanBase):
     def test_only_this_pc_turns_it_on_and_while_paused_only_off(self):
-        tailnet = self.TestClient(self.server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        tailnet = self.TestClient(self.server.build_app(), base_url="https://iris-pc.example.ts.net")
         refused = tailnet.post("/api/v1/connect/lan", json={"enabled": True}, headers={"X-Jarvis-Device": self.key})
         self.assertIn(refused.status_code, (401, 403))
         self.assertFalse(connect_lan.settings()["enabled"])
@@ -414,7 +414,7 @@ class ToggleTests(LanBase):
             self.assertEqual(desk.post("/api/v1/connect/lan", json={"enabled": False}, headers=auth).status_code, 200)
             state.resume()
             on = desk.post("/api/v1/connect/lan", json={"enabled": True, "port": 8765}, headers=auth)
-            self.assertEqual(on.status_code, 400)                                     # not Jarvis's own port
+            self.assertEqual(on.status_code, 400)                                     # not Iris's own port
             on = desk.post("/api/v1/connect/lan", json={"enabled": True}, headers=auth)
             self.assertEqual(on.status_code, 200, on.text)
             self.assertTrue(connect_lan.settings()["enabled"])

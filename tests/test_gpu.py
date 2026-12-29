@@ -1,4 +1,4 @@
-"""GPU memory budget (Jarvis 2.0 milestone 4.4: jarvis_core/gpu.py), with the sizes measured on the owner's PC."""
+"""GPU memory budget (Iris 2.0 milestone 4.4: jarvis_core/gpu.py), with the sizes measured on the owner's PC."""
 from pathlib import Path
 import sys
 import tempfile

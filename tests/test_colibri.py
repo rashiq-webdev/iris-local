@@ -121,7 +121,7 @@ class ColibriTests(IsolatedState):
         self.assertEqual(models.label_of(MODEL, self.settings()), (MODEL, "Colibri"))
         self.assertEqual(models.local_provider(self.settings()), "ollama")  # the local brain is unchanged
 
-    def test_paused_jarvis_sends_nothing(self):
+    def test_paused_iris_sends_nothing(self):
         from jarvis_core import state
 
         engine = models.make_colibri_engine(self.settings())

@@ -1,4 +1,4 @@
-/* Jarvis service worker: shows Jarvis "calls" (encrypted Web Push) even when the page is closed. */
+/* Iris service worker: shows Iris "calls" (encrypted Web Push) even when the page is closed. */
 const RING = [600, 250, 600, 250, 600, 900, 600, 250, 600, 250, 600];
 
 self.addEventListener("install", () => self.skipWaiting());
@@ -10,7 +10,7 @@ self.addEventListener("push", (event) => {
   const title = data.title || "Iris";
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    // If Jarvis is open and visible, let the page announce it instead of a system notification.
+    // If Iris is open and visible, let the page announce it instead of a system notification.
     const visible = windows.find((client) => client.visibilityState === "visible");
     if (visible) { visible.postMessage({ type: "jarvis-call", data }); }
     await self.registration.showNotification(title, {

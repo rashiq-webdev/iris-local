@@ -12,7 +12,7 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import com.jarvis.local.JarvisNotifications
 import java.io.File
 import java.security.MessageDigest
@@ -40,7 +40,7 @@ class CompanionRuntime private constructor(private val appContext: Context) {
     private val limiter = RateLimiter(kv)
     /** Replace to plug in a local summarizer later; nothing calls a model today. */
     @Volatile var summaries: SummaryProvider = SummaryProvider.NONE
-    val sync = EventSync(store, queue, PcEventApi({ Jarvis.deviceKey(appContext) }))
+    val sync = EventSync(store, queue, PcEventApi({ Iris.deviceKey(appContext) }))
     private val engine = NotifyEngine(store, { prefs.current }, ::policyEnv, limiter, notifier, kv, SummaryProvider { r -> summaries.summarize(r) })
 
     init {
@@ -61,11 +61,11 @@ class CompanionRuntime private constructor(private val appContext: Context) {
     }
 
     /** Whether the Companion should do anything at all: switched on by the user AND this phone is paired. */
-    fun active() = prefs.current.enabled && Jarvis.deviceKey(appContext) != null
+    fun active() = prefs.current.enabled && Iris.deviceKey(appContext) != null
 
     private fun ownerId(): String {
-        val key = Jarvis.deviceKey(appContext) ?: return ""
-        val digest = MessageDigest.getInstance("SHA-256").digest((Jarvis.base + "|" + key).toByteArray())
+        val key = Iris.deviceKey(appContext) ?: return ""
+        val digest = MessageDigest.getInstance("SHA-256").digest((Iris.base + "|" + key).toByteArray())
         return digest.take(8).joinToString("") { "%02x".format(it) }
     }
 
@@ -113,6 +113,7 @@ class CompanionRuntime private constructor(private val appContext: Context) {
 
 /** Entry points for the rest of the app. */
 object CompanionHooks {
+    // WorkManager keeps scheduled work under these names across updates: a new name would leave the old work running too.
     private const val UNIQUE_NOW = "jarvis-companion-sync-now"
 
     /**
@@ -230,7 +231,7 @@ object CompanionState {
         val switches = HashSet<String>()
         if (JarvisNotifications.enabled(context)) switches.add("notifications-to-pc")
         if (com.jarvis.local.Continuity.ringAndMediaAllowed(context)) switches.add("ring_media")
-        val paired = Jarvis.deviceKey(context) != null
+        val paired = Iris.deviceKey(context) != null
         // Grants the PC told this phone in its last sync (null = unknown: tiles stay usable and the PC decides).
         val known = grants ?: if (paired) DeviceGrants.load(DeviceGrants.file(context)) else null
         return DeviceSnapshot(paired, pcReachable, known, granted, access, switches)

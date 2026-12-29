@@ -16,7 +16,6 @@ import json
 import os
 import re
 import sys
-import tomllib
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -24,7 +23,8 @@ from pathlib import Path
 MAX_MANIFEST = 64 * 1024
 MAX_ARCHIVE = 1024 * 1024 * 1024
 TIMEOUT = 30
-VERSION = re.compile(r"^\d+(\.\d+){0,3}$")
+# the order of jarvis_core/version.py (tests compare the two): beta.4 < beta.4.1 < beta.5 < the finished version
+VERSION = re.compile(r"v?([0-9]+(?:\.[0-9]+){0,3})(?:-beta\.([0-9]+)(?:\.([0-9]+))?)?")
 
 
 class UpdateError(Exception):
@@ -86,18 +86,27 @@ def fetch(url, limit, opener=safe_urlopen):
 
 
 def parse_version(text):
-    if not VERSION.match(str(text or "")):
+    found = VERSION.fullmatch(str(text or ""))
+    if not found:
         raise UpdateError(f"Not a version number: {str(text)[:40]!r}")
-    return tuple(int(part) for part in str(text).split("."))
+    numbers = [int(part) for part in found.group(1).split(".")]
+    beta = found.group(2)
+    return (*numbers, *[0] * (4 - len(numbers)), 0 if beta else 1, int(beta or 0), int(found.group(3) or 0))
 
 
 def current_version():
-    """The installed version from the app's pyproject.toml, or "" when unknown."""
-    for candidate in (data_dir() / "app" / "pyproject.toml", Path(__file__).resolve().parents[2] / "pyproject.toml"):
-        try:
-            return tomllib.loads(candidate.read_text(encoding="utf-8"))["project"]["version"]
-        except (OSError, KeyError, ValueError):
+    """The installed version from the app's VERSION and PRERELEASE files, or "" when unknown. The first betas have no
+    PRERELEASE file and call themselves 2.0.0: that is not taken for the finished version."""
+    for root in (data_dir() / "app", Path(__file__).resolve().parents[2]):
+        if not (root / "VERSION").is_file() and not (root / "pyproject.toml").is_file():
             continue
+        try:
+            base, pre = ((root / name).read_text(encoding="utf-8").strip() for name in ("VERSION", "PRERELEASE"))
+            text = base if pre == "final" else f"{base}-{pre}"
+            parse_version(text)
+            return text
+        except (OSError, ValueError, UpdateError):
+            return ""
     return ""
 
 

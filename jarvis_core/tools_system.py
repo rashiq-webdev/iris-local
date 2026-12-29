@@ -13,7 +13,7 @@ from .branding import ASSISTANT_NAME
 from .winapi import system_name
 
 SYSTEM32 = Path(os.environ.get("SystemRoot", "")) / "System32"  # Windows only; on Linux these tools report "not available"
-# Jarvis often runs without a console (pythonw, the call server, the dashboard). Without this flag every
+# Iris often runs without a console (pythonw, the call server, the dashboard). Without this flag every
 # console tool it starts opens a visible Windows Terminal window.
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 SETTINGS_PAGES = {
@@ -269,7 +269,7 @@ class KeepAwake:
         with self._lock:
             self._until = time.monotonic() + hours * 3600
             if self._thread is None or not self._thread.is_alive():
-                self._thread = threading.Thread(target=self._run, daemon=True, name="jarvis-keep-awake")
+                self._thread = threading.Thread(target=self._run, daemon=True, name="iris-keep-awake")
                 self._thread.start()
         return self.status()
 

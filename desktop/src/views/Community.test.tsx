@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { ApiError, type JarvisClient } from "../api";
+import { ApiError, type IrisClient } from "../api";
 import { confirmAsk } from "../ui/ask";
 import AiHub from "./AiHub";
 import Community from "./Community";
@@ -51,7 +51,7 @@ function setup(options: Options = {}, wrap: "community" | "hub" = "community") {
     }
     throw new Error(`Unexpected ${init.method} ${path}`);
   });
-  const client = { request } as unknown as JarvisClient;
+  const client = { request } as unknown as IrisClient;
   const poll = { download: 10, import: 10, lab: 10 };
   render(wrap === "hub" ? <AiHub client={client} /> : <Community client={client} poll={poll} />);
   return request;

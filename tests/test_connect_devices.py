@@ -1,4 +1,4 @@
-"""Jarvis Connect C1: device registry, per-device permission grants, and their enforcement on real routes."""
+"""Iris Connect C1: device registry, per-device permission grants, and their enforcement on real routes."""
 import json
 from pathlib import Path
 import sys
@@ -109,7 +109,7 @@ class EnforcementTests(IsolatedState):
         self.server = server
         self.key = app_devices.register("Pixel")
         self.device_id = app_devices.devices()[0]["id"]
-        self.phone = TestClient(server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        self.phone = TestClient(server.build_app(), base_url="https://iris-pc.example.ts.net")
         self.headers = {"X-Jarvis-Device": self.key}
 
     def grant(self, *grants):
@@ -212,9 +212,9 @@ class EnforcementTests(IsolatedState):
         open_on_purpose = {
             "/", "/hud.js", "/sw.js", "/manifest.webmanifest", "/status", "/push/key",  # page shell, sign-in state
             "/live",                                         # checks its own grant inside (assistant)
-            "/app/live", "/app/live.js",                     # Jarvis Live page shell: signed-in only, no data
-            "/api/v1/live/pending",                          # Jarvis Live: sign-in + live.session inside (approval summary)
-            "/livekit/rtc", "/livekit/rtc/v1",               # Jarvis Live signalling relay: signed-in only, LiveKit's room token inside
+            "/app/live", "/app/live.js",                     # Iris Live page shell: signed-in only, no data
+            "/api/v1/live/pending",                          # Iris Live: sign-in + live.session inside (approval summary)
+            "/livekit/rtc", "/livekit/rtc/v1",               # Iris Live signalling relay: signed-in only, LiveKit's room token inside
             "/livekit/rtc/validate", "/livekit/rtc/v1/validate",  # LiveKit's connection check (same relay)
             "/screen", "/screen/stream", "/screen/ws",       # check screen.view inside
             "/screen/video",                                 # checks screen.view inside (and again every 2 s)
@@ -238,12 +238,12 @@ class EnforcementTests(IsolatedState):
             "/api/v1/connect/notifications",                 # this PC only (checked inside): the phones' notifications
             "/api/v1/connect/clipboard",                     # this PC only (checked inside): clipboard history
             "/app/mirror",                                   # checks the device and its "mirror" grant inside
-            "/api/v1/connect/mirror/view",                   # Jarvis Desktop only (desktop session)
+            "/api/v1/connect/mirror/view",                   # Iris Desktop only (desktop session)
             "/api/v1/connect/mirror",                        # this PC only (checked inside)
             "/app/outbox/{token}",                           # a one-time token for one device, 10 minutes (C9)
             "/api/v1/connect/calls",                         # this PC only (checked inside): call states
             "/api/v1/health",                                # no data
-            "/api/v1/events",                                # Jarvis Desktop only (desktop session)
+            "/api/v1/events",                                # Iris Desktop only (desktop session)
             "/api/v1/help/categories",  # help: public product text, sign-in checked inside, no user data
             "/api/v1/help/search",  # help: public product text, sign-in checked inside, no user data
             "/api/v1/help/context",  # help: public product text, sign-in checked inside, no user data
@@ -253,6 +253,9 @@ class EnforcementTests(IsolatedState):
             "/api/v1/help/tours", "/api/v1/help/tour/{tour_id}",  # help: public product text, sign-in checked inside, no user data
             "/api/v1/setup/status",                          # this PC only (checked inside): setup progress
             "/api/v1/guide/events",                          # this PC only (checked inside, rule guide.read): overlay drawings
+            "/api/v1/connect/pcs", "/api/v1/connect/pcs/find",  # this PC only (checked inside): the other PCs this one is paired with
+            "/api/v1/connect/pcs/{pc_id}", "/api/v1/connect/pcs/{pc_id}/files",  # this PC only (checked inside)
+            "/api/v1/connect/pcs/{pc_id}/screen",            # this PC only (checked inside), with the app session
             "/api/v1/guide/pill",                            # this PC only (checked inside): confirmation pill events
         }
         missed = []

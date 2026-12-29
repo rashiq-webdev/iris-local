@@ -1,4 +1,4 @@
-"""Jarvis Live worker supervision with fake children and a simulated clock."""
+"""Iris Live worker supervision with fake children and a simulated clock."""
 import io
 import subprocess
 import sys

@@ -1,4 +1,4 @@
-"""Spoken approvals from Jarvis Desktop's Live call: only the owner's clear yes/no answers the approval waiting."""
+"""Spoken approvals from Iris Desktop's Live call: only the owner's clear yes/no answers the approval waiting."""
 from pathlib import Path
 import sys
 import threading
@@ -17,11 +17,11 @@ PCM = b"\x10\x00" * 16000  # 1 s; the voice checks are mocked
 
 class MatchTests(unittest.TestCase):
     def test_only_a_whole_clear_answer_counts(self):
-        for said in ("Yes.", "yes, Jarvis", "Allow it!", "Go ahead", "ஆமா"):
+        for said in ("Yes.", "yes, Iris", "Iris, yes", "yes, Jarvis", "Allow it!", "Go ahead", "ஆமா"):
             self.assertEqual(voice_answer.classify(said), "yes", said)
         for said in ("No.", "Don't.", "No, don't", "Cancel", "வேண்டாம்"):
             self.assertEqual(voice_answer.classify(said), "no", said)
-        for said in ("OK", "okay", "yes but first open chrome", "say yes or no", "", "I guess", "no yes"):
+        for said in ("OK", "okay", "yes but first open chrome", "Iris", "say yes or no", "", "I guess", "no yes"):
             self.assertIsNone(voice_answer.classify(said), said)
 
 
@@ -121,12 +121,12 @@ class RouteTests(IsolatedState):
         self.assertEqual(big.status_code, 413)
         self.assertFalse(self.pending["event"].is_set())
 
-    def test_only_jarvis_desktop_on_this_pc(self):
+    def test_only_iris_desktop_on_this_pc(self):
         from tests.web_client import TestClient
 
         key = app_devices.register("Pixel")
         app_devices.update(app_devices.devices()[0]["id"], grants=["assistant"])
-        phone = TestClient(self.server.build_app(), base_url="https://jarvis-pc.example.ts.net")
+        phone = TestClient(self.server.build_app(), base_url="https://iris-pc.example.ts.net")
         reply = phone.post("/api/v1/approve/voice?id=abc123", content=PCM, headers={"X-Jarvis-Device": key})
         self.assertIn(reply.status_code, (401, 403))
         self.assertFalse(self.pending["event"].is_set())

@@ -48,7 +48,7 @@ const modules = import.meta.glob<string>(["./**/*.ts", "./**/*.tsx", "!./**/*.te
   query: "?raw", import: "default", eager: true,
 });
 
-// A standalone display word, not an identifier (JarvisClient, Jarvis-Server, Jarvis.kt) and not the wake phrase.
+// A standalone display word, not an identifier (IrisClient, Jarvis-Server, Jarvis.kt) and not the wake phrase.
 const LEGACY = /(?<![\w\-./$@])Jarvis(?![\w\-]|\.\w|::)/;
 // Spoken text and the voice-lock enrolment phrase are P2a (prompts and spoken text): listed, not forgotten.
 const ALLOWED = [

@@ -68,7 +68,7 @@ class HeyIrisModelTest {
     }
 
     @Test
-    fun noHeyJarvisWakeModelOrSettingIsLeftInTheApp() {
+    fun noOldWakeModelOrSettingIsLeftInTheApp() {
         assertFalse(module("src/main/assets/wakeword/livekit_hey_jarvis.onnx").exists())
         assertFalse(module("src/main/java/com/jarvis/local/PersonalWake.kt").exists())
         assertFalse(module("src/main/java/com/jarvis/local/WakeTraining.kt").exists())

@@ -1,6 +1,6 @@
-"""What Jarvis is doing right now (/live), tap approvals and the emergency stop
+"""What Iris is doing right now (/live), tap approvals and the emergency stop
 
-Moved out of voice_call_server.build_app() unchanged (Jarvis 2.0 milestone 3.7). Server state and helpers
+Moved out of voice_call_server.build_app() unchanged (Iris 2.0 milestone 3.7). Server state and helpers
 are reached through `srv` (the voice_call_server module) at call time, so tests that patch server.X still
 apply.
 """
@@ -25,6 +25,21 @@ def _secure_screen_status():
         return {"on": False, "installed": False, "control": False}
 
 
+def sendable(value):
+    """The same data without half characters: one of them in a session's text made the whole status fail (HTTP 500), and
+    the phone then said Iris must be restarted (2026-12-28)."""
+    if isinstance(value, str):
+        return value.encode("utf-8", "replace").decode("utf-8")
+    if isinstance(value, dict):
+        return {sendable(key): sendable(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [sendable(item) for item in value]
+    return value
+
+
+MAX_SESSIONS = 12  # needs-you and working ones come first, leftovers last (4 hid open sessions, 2026-12-27)
+
+
 def snapshot():
     """Everything the HUD, the phone and the desktop app show (also streamed by /api/v1/events)."""
     # Everything here can block (claude agents --json up to 15 s, Win32 session calls, Credential Manager,
@@ -37,6 +52,7 @@ def snapshot():
                     "stage": srv.LIVE["stage"], "heard": srv.LIVE["heard"], "turns": list(srv.LIVE["turns"]),
                     "last_reply": srv.LIVE["last_reply"],
                     "pending": {"id": pending["id"], "summary": pending["summary"]} if pending else None}
+    snapshot["agent_task"] = srv.active_agent_task()
     try:
         notices = reminders.history(state.ROOT, 5)
     except Exception:  # noqa: BLE001
@@ -44,25 +60,25 @@ def snapshot():
     from jarvis_core.tools_misc import claude_code_sessions, folder_trusted, session_home
 
     try:
-        claude_code = [row for row in claude_code_sessions() if row["state"] != "closed"][:4]
+        claude_code = [row for row in claude_code_sessions() if row["state"] != "closed"][:MAX_SESSIONS]
         for row in claude_code:  # can an idle session be continued in the background? (not from the home folder)
             home = Path(session_home(row["session_id"], row["folder"]) or row["folder"] or ".")
             row["can_continue"] = home.resolve() != Path.home().resolve() and folder_trusted(home)
     except Exception:  # noqa: BLE001
         claude_code = []
     settings_now = state.load_settings()
-    return {**snapshot, "paused": state.paused(), "mode": settings_now["mode"], "build": srv.page_build(),
+    return sendable({**snapshot, "paused": state.paused(), "mode": settings_now["mode"], "build": srv.page_build(),
                          "microphone_muted": state.microphone_muted(), "notifications": notices,
                          "claude_code": claude_code, "claude_approvals": srv.claude_approvals(), "codex": srv.CODEX["rows"], "locked": srv.pc_locked(), "unlock_ready": srv._unlock_ready(), "secure_screen": _secure_screen_status(), "auto_sign_in": srv.AUTO_SIGN_IN.exists(), "switch": srv._switch_info(), "screen_account": srv.screen_account(), "wake_word": bool(settings_now.get("wake_word")), "keep_awake": srv.keep_awake().status(),
                          "cloud": srv._cloud_status(settings_now), "local_only_mode": bool(settings_now.get("local_only_mode")),
                          "pc": srv._metrics["data"],
-                         "pc_age_seconds": round(time.monotonic() - srv._metrics["time"]) if srv._metrics["time"] else None}
+                         "pc_age_seconds": round(time.monotonic() - srv._metrics["time"]) if srv._metrics["time"] else None})
 
 
 async def live(request):
     if not web.authorized(request):
         return web.denied()
-    refused = web.capability_refused(request, "assistant")  # Jarvis Connect C1: device grants
+    refused = web.capability_refused(request, "assistant")  # Iris Connect C1: device grants
     if refused:
         return refused
     srv._metrics["wanted"] = time.monotonic()
@@ -98,7 +114,7 @@ MAX_ANSWER_BYTES = 8 * 32000  # 8 s of 16 kHz 16-bit audio: "yes" or "no", not a
 
 
 async def approve_voice(request):
-    """A spoken answer to the approval that is waiting, from Jarvis Desktop's Live call (this PC only).
+    """A spoken answer to the approval that is waiting, from Iris Desktop's Live call (this PC only).
 
     POST /api/v1/approve/voice?id=<pending id>&lang=en|ta|auto, body: 16 kHz 16-bit PCM. It answers only when all of
     these hold, otherwise the approval stays waiting (the Allow / Deny buttons always work):

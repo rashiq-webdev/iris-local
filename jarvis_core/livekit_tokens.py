@@ -39,7 +39,7 @@ def room_token(key, secret, room, identity, name, *, ttl=600, can_publish=True,
 
 
 def dispatch_token(key, secret, room):
-    """Short-lived server-to-server grant to send the Jarvis Live agent into one room (AgentDispatchService)."""
+    """Short-lived server-to-server grant to send the Iris Live agent into one room (AgentDispatchService)."""
     return _sign(key, secret, 30, video={"room": room, "roomAdmin": True})
 
 

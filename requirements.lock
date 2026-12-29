@@ -1,4 +1,4 @@
-# Exact versions of the working install (Jarvis 2.0 baseline, 2026-11-26; Python 3.11.9, Windows 11).
+# Exact versions of the working install (Iris 2.0 baseline, 2026-11-26; Python 3.11.9, Windows 11).
 # Install into a fresh venv WITHOUT dependency resolution, or a dependency pulls in the CPU-only onnxruntime over
 # onnxruntime-gpu (see AGENTS.md):
 #   python -m pip install --no-deps -r requirements.lock --extra-index-url https://download.pytorch.org/whl/cpu

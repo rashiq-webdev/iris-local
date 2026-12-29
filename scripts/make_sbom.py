@@ -1,4 +1,4 @@
-"""Write a CycloneDX 1.5 JSON SBOM for Jarvis from its lockfiles and catalogs (release-candidate prep).
+"""Write a CycloneDX 1.5 JSON SBOM for Iris from its lockfiles and catalogs (release-candidate prep).
 
     python scripts/make_sbom.py [--out FILE] [--python VENV_PYTHON] [--root DIR] [--no-cargo-metadata] [--no-dev]
                                 [--gradle-deps TREE.txt] [--gradle-cache DIR]
@@ -158,7 +158,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--out")
     parser.add_argument("--root", default=str(ROOT))
-    parser.add_argument("--python", help="interpreter of the Jarvis venv, to read Python licences (run with -I)")
+    parser.add_argument("--python", help="interpreter of the Iris venv, to read Python licences (run with -I)")
     parser.add_argument("--no-cargo-metadata", action="store_true")
     parser.add_argument("--gradle-deps", help="saved output of `gradlew --offline :app:dependencies --configuration releaseRuntimeClasspath`")
     parser.add_argument("--gradle-cache", help="Gradle files-2.1 cache folder for POM licences (default: ~/.gradle)")

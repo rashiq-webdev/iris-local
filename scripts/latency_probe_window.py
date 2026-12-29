@@ -22,7 +22,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     root = tk.Tk()
-    root.title("Jarvis latency probe (Esc closes)")
+    root.title("Iris latency probe (Esc closes)")
     root.attributes("-fullscreen", True)
     root.attributes("-topmost", True)
     canvas = tk.Canvas(root, bg="black", highlightthickness=0, cursor="crosshair")

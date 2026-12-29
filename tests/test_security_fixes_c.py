@@ -58,7 +58,7 @@ class AuditAndDialogTests(IsolatedState):
         summary = tool.assess({"device": "phone-id-of-64-characters".ljust(64, "x"),
                                "text": "y" * tools_connect.TEXT_MAX}).summary
         why = "\n\nAsked because: " + "z" * 400
-        self.assertLess(len(f"{summary}{why}\n\nAllow Jarvis to do this?"), broker.DIALOG_MAX)
+        self.assertLess(len(f"{summary}{why}\n\nAllow Iris to do this?"), broker.DIALOG_MAX)
 
 
 class PausedPhoneCommandTests(IsolatedState):

@@ -1,4 +1,4 @@
-# Jarvis Companion: architecture
+# Iris Companion: architecture
 
 Status: draft, 2026-12-06 (companion-docs lane). Class and file names for **new** code are proposals owned by the lane that writes them; names of **existing** code were read from this repository today. Where a lane's real design differs, that lane's file (OUTSIDE_APP_ACCESS.md, EVENT_SYSTEM.md, PERSONALIZATION.md, OVERLAY_AUDIT.md) wins and this file should be corrected by the integrator.
 
@@ -18,7 +18,7 @@ Reused existing code (do not fork it):
 | Existing | Path under `android/app/src/main/java/com/jarvis/local/` | What the companion uses it for |
 |---|---|---|
 | `JarvisService` | `JarvisService.kt` (process `:listener`, FGS type `microphone`) | the one owner of the microphone; the in-process home of the PC event long-poll; the place that already knows "busy" |
-| `Overlay` | `Overlay.kt` | the existing Gemini-style answer card shown after "Hey Jarvis". The orb is a **separate** window with its own lifecycle; the two must not fight over the same screen area (see OVERLAY_AUDIT.md for the overlay lane's findings) |
+| `Overlay` | `Overlay.kt` | the existing Gemini-style answer card shown after "Hey Iris". The orb is a **separate** window with its own lifecycle; the two must not fight over the same screen area (see OVERLAY_AUDIT.md for the overlay lane's findings) |
 | `PcClient` | `PcClient.kt` | `ask`, `live`, `approve(id, allow)`, `cancel()`, `events(since)` (long-poll `/app/events`, returns `Feed.REVOKED` on 401). All PC traffic goes through it |
 | `PhoneBrain` | `PhoneBrain.kt` | on-phone brain with a `confirm` callback and a `RISKY` regex that forces confirmation for send/pay/delete/call etc. |
 | `ListenPolicy` | `ListenPolicy.kt` | when listening pauses (muted, battery saver, screen off and not charging and not busy). The orb's "microphone on" state is derived from it, never the other way round |
@@ -31,7 +31,7 @@ Reused existing code (do not fork it):
 
 ```mermaid
 flowchart LR
-  subgraph PC["Windows PC (Jarvis server, the source of truth)"]
+  subgraph PC["Windows PC (Iris server, the source of truth)"]
     BRK["Permission broker\npermissions.py + run_request(channel)"]
     SRC["Event sources\nClaude/Codex monitor, reminders,\nsystem metrics, transfers, pairing"]
     FEED["/app/events feed\n(ids, priority, expiry)"]

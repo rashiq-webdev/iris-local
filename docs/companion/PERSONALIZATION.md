@@ -1,15 +1,15 @@
-# Jarvis Companion: personalization
+# Iris Companion: personalization
 
 The Companion (the optional floating assistant on a paired Android phone) can be personalized with a few **structured preferences**,
 a short **memory**, scheduled **briefings** and simple **monitoring rules**. All of it lives on this PC, is off until you turn the
 Companion on, and is yours to inspect, export and delete.
 
 Code: `jarvis_core/companion_prefs.py`, `companion_memory.py`, `companion_rules.py`, `companion_briefing.py`,
-`jarvis_server/companion_personal.py`. Screen: Jarvis Desktop > Companion.
+`jarvis_server/companion_personal.py`. Screen: Iris Desktop > Companion.
 
 ## Off by default
 
-The setting `companion_enabled` is `false` until you turn it on **at this PC** (Jarvis Desktop > Companion; never from a phone).
+The setting `companion_enabled` is `false` until you turn it on **at this PC** (Iris Desktop > Companion; never from a phone).
 While it is off:
 
 - reads (`GET prefs / memory / rules`) answer `enabled: false` (what is stored is still visible, so you can inspect and delete it);
@@ -19,7 +19,7 @@ While it is off:
 
 ## Data model and where it is stored
 
-One JSON document per owner in `<Jarvis data folder>\companion\personal\<32-hex hash>.json`, written atomically, at most 200 KB:
+One JSON document per owner in `<Iris data folder>\companion\personal\<32-hex hash>.json`, written atomically, at most 200 KB:
 
 ```
 { "version": 1, "owner": "pc" | "phone:<device id>",
@@ -73,7 +73,7 @@ Owner keys follow chat history (`chat_sessions.owner_of`): `pc` or `phone:<devic
 
 - A paired phone reads and edits **only its own** data; naming another device is refused (403) on every route, including export and
   delete. A phone that did not identify itself, and a browser from another machine, get nothing.
-- **This PC** (Jarvis Desktop, the HUD at the PC) sees and manages every device, including leftovers of a phone that was removed.
+- **This PC** (Iris Desktop, the HUD at the PC) sees and manages every device, including leftovers of a phone that was removed.
 - The PC **cannot** change a phone's private choices: it may set only `update_categories`, `notification_frequency`, `briefings`
   (not `speak` or `polish`) and monitoring rules. Preferred name, language, hours, projects, priorities, `authorized_sources`, memory
   and spoken delivery change only from that phone.
@@ -94,7 +94,7 @@ notification grant, the rest the assistant grant):
 
 | Section | Built from |
 |---|---|
-| `tasks` | Jarvis task engine: queued, running and waiting tasks (count) |
+| `tasks` | Iris task engine: queued, running and waiting tasks (count) |
 | `reminders` | reminders due in the next 24 h (text and time) |
 | `development` | managed dev processes (running / finished) |
 | `claude_codex` | Claude Code and Codex session states |
@@ -126,7 +126,7 @@ discarded for the plain text if it adds a number, is empty or is much longer. It
 | `claude_needs_you` | above | 0-20 |
 | `codex_needs_you` | above | 0-20 |
 
-Evaluated by the same 30 s tick from values Jarvis already measures (probes run only for metrics some enabled rule uses, once per tick
+Evaluated by the same 30 s tick from values Iris already measures (probes run only for metrics some enabled rule uses, once per tick
 for all devices). **Edge triggered**: an alert (`monitoring` event to that phone, dedupe key per rule) goes out when the condition
 turns true, and again only after it was seen false. An unreadable value is *unknown*: no alert, no re-arm. The firing state is stored,
 so a restart does not repeat an alert; a failed delivery is retried on the next tick.

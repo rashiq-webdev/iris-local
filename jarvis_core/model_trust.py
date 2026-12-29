@@ -1,9 +1,9 @@
 """What a local model may do, decided outside the model.
 
-The official models (the bundled catalog) keep the behavior Jarvis always had. Every other local model (the
-experimental community catalog, imported files, anything Ollama has that Jarvis did not list) starts CHAT-ONLY: it is
+The official models (the bundled catalog) keep the behavior Iris always had. Every other local model (the
+experimental community catalog, imported files, anything Ollama has that Iris did not list) starts CHAT-ONLY: it is
 never offered a tool. Tools for such a model need both
-  * evidence from tests Jarvis ran itself (structured tool calls, argument schemas, tool selection, instruction
+  * evidence from tests Iris ran itself (structured tool calls, argument schemas, tool selection, instruction
     following, prompt-injection resistance, approval enforcement, cancellation, session isolation), recorded by code
     for the exact build (digest) that was tested; and
   * the user's explicit authorization for that exact build.
@@ -39,7 +39,7 @@ REQUIRED_CHECKS = (
     "structured_tool_calls", "argument_schemas", "tool_selection", "instruction_following",
     "prompt_injection_resistance", "approval_enforcement", "cancellation", "session_isolation",
 )
-# Two of the required checks run Jarvis's own broker and cancel path with a mock call. They pass for any model that
+# Two of the required checks run Iris's own broker and cancel path with a mock call. They pass for any model that
 # returns a reply, so they are a check that THIS PLATFORM still enforces approval and cancellation, not a signal about the
 # model (phase 6 review F5). They still gate (never weaker); screens label them "platform checks".
 PLATFORM_CHECKS = ("approval_enforcement", "cancellation")
@@ -273,7 +273,7 @@ def level(tag, digest=None) -> str:
     if is_official(tag):
         return STANDARD
     if isinstance(tag, str) and tag.startswith(LLAMACPP_PREFIX):
-        return CHAT_ONLY  # a llama.cpp server gives Jarvis no way to verify what it is running: never tools
+        return CHAT_ONLY  # a llama.cpp server gives Iris no way to verify what it is running: never tools
     if digest is None:
         digest = current_digest(tag)
     record = _read()["grants"].get(tag)

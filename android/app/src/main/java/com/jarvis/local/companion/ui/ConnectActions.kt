@@ -3,16 +3,16 @@ package com.jarvis.local.companion.ui
 import android.content.Context
 import android.net.Uri
 import com.jarvis.local.Branding
-import com.jarvis.local.Jarvis
+import com.jarvis.local.Iris
 import com.jarvis.local.ShareUpload
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
 
 /**
- * One-tap panel actions for the Jarvis Connect group: send a file to the PC, how this phone reaches the PC, paired
+ * One-tap panel actions for the Iris Connect group: send a file to the PC, how this phone reaches the PC, paired
  * devices, what this phone is allowed to do, and the notification-sync switch. Each is an explicit tap; PC calls use
- * this phone's device key through [Jarvis.call], so the PC's permission broker decides (nothing here grants anything).
+ * this phone's device key through [Iris.call], so the PC's permission broker decides (nothing here grants anything).
  * Text that comes from the PC is untrusted: shown as bounded plain lines through [UntrustedText].
  *
  * Not built here (no PC route a phone may call, or they need a screen): ringing the PC (the PC's /connect/continuity/pc
@@ -37,9 +37,9 @@ object ConnectActions {
 
     private class DeviceHttp(private val context: Context) : PcHttp {
         override fun call(path: String, method: String, body: ByteArray?, timeoutMs: Int): Reply {
-            Jarvis.appContext = context.applicationContext  // the orb's process may not have set it
-            val key = Jarvis.deviceKey(context) ?: throw NotPaired()
-            val reply = Jarvis.call(path, method, body, deviceKey = key, timeoutMs = timeoutMs)
+            Iris.appContext = context.applicationContext  // the orb's process may not have set it
+            val key = Iris.deviceKey(context) ?: throw NotPaired()
+            val reply = Iris.call(path, method, body, deviceKey = key, timeoutMs = timeoutMs)
             return Reply(reply.status, reply.body)
         }
     }
@@ -66,7 +66,7 @@ object ConnectActions {
     fun refusal(body: String, status: Int): String {
         val reason = try { JSONObject(body.ifBlank { "{}" }).optString("error") } catch (_: JSONException) { "" }
         val clean = UntrustedText.sanitize(reason, 160)
-        return clean.ifEmpty { "The PC couldn't do it (error $status)." }
+        return clean.ifEmpty { com.jarvis.local.PcProblem.of(status) }
     }
 
     private fun json(body: String): JSONObject? = try { JSONObject(body) } catch (_: JSONException) { null }
@@ -103,7 +103,7 @@ object ConnectActions {
         override val feature = "file_transfer"; override val foreground = true
         override fun run(context: Context) = QuickResult("Choose a file to send.")
         override fun runWithFile(context: Context, uri: Uri): QuickResult {
-            Jarvis.appContext = context.applicationContext
+            Iris.appContext = context.applicationContext
             val (name, size) = ShareUpload.describe(context, uri)
             if (size == 0L) return QuickResult("That file is empty.")
             return sendFile(DeviceHttp(context), name) { target -> ShareUpload.upload(context, uri, target) { _, _ -> } }
@@ -173,12 +173,12 @@ object ConnectActions {
         override fun run(context: Context): QuickResult {
             val http = DeviceHttp(context)
             val health = request(http, "/api/v1/health", timeoutMs = 6_000)
-            val paired = try { Jarvis.deviceKey(context) != null } catch (_: Exception) { false }
+            val paired = try { Iris.deviceKey(context) != null } catch (_: Exception) { false }
             val lanKnown = com.jarvis.local.LanClient.known() != null
             // After the call: a home-network attempt that failed has marked the endpoint down, so this is the route used.
             val lanWorking = com.jarvis.local.LanClient.current(context) != null
             val net = phoneNetwork(context)
-            return describeNetwork(NetFacts(paired, classify(Jarvis.base, lanWorking), lanKnown, lanWorking, net.first, net.second,
+            return describeNetwork(NetFacts(paired, classify(Iris.base, lanWorking), lanKnown, lanWorking, net.first, net.second,
                 health is Outcome.Ok, (health as? Outcome.Failed)?.message))
         }
 
@@ -229,7 +229,7 @@ object ConnectActions {
 
     data class PhoneStates(val overlay: Boolean, val mic: Boolean, val notifications: Boolean, val notificationAccess: Boolean)
 
-    /** The two PC grants a harmless read can reveal (the PC has no "my grants" route): Talk to Jarvis (assistant) and
+    /** The two PC grants a harmless read can reveal (the PC has no "my grants" route): Talk to Iris (assistant) and
      *  shared files (files.read). null = could not check. */
     fun describeAllowed(phone: PhoneStates, talk: Outcome, files: Outcome): QuickResult {
         fun grant(label: String, o: Outcome) = "$label: " + when (o) {
@@ -288,7 +288,7 @@ object ConnectActions {
         override val confirm: String? = "This changes whether this phone's notifications are shown on the PC."
         override fun run(context: Context): QuickResult {
             val on = com.jarvis.local.JarvisNotifications.enabled(context)
-            val paired = try { Jarvis.deviceKey(context) != null } catch (_: Exception) { false }
+            val paired = try { Iris.deviceKey(context) != null } catch (_: Exception) { false }
             return when (val d = decideNotificationToggle(paired, on, com.jarvis.local.JarvisNotifications.accessGranted(context))) {
                 is Toggle.Blocked -> QuickResult(d.message)
                 Toggle.TurnOff -> { com.jarvis.local.JarvisNotifications.setEnabled(context, false); QuickResult("Notification sync is off. Nothing more leaves this phone.") }

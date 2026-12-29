@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { confirmAsk } from "../ui/ask";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { BRAND } from "../branding";
 
 export type SecureScreenStatus = { on: boolean; installed: boolean; control?: boolean; helper?: "running" | "stopped" | "missing";
@@ -25,7 +25,7 @@ export function describeControl(status: SecureScreenStatus) {
     : "Off. No phone can tap or type on the lock screen.";
 }
 
-export default function SecureScreen({ client }: { client: JarvisClient }) {
+export default function SecureScreen({ client }: { client: IrisClient }) {
   const [status, setStatus] = useState<SecureScreenStatus | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);

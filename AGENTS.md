@@ -22,10 +22,10 @@
 - Don't edit source files with Windows PowerShell `Get-Content -Raw` + `Set-Content`: it reads UTF-8 as ANSI and
   corrupts characters such as — · … (this happened once; fixed 2026-11-22). Use a proper editor or Python with
   `encoding="utf-8"`.
-- Always pass `creationflags=subprocess.CREATE_NO_WINDOW` to subprocess calls: Jarvis runs windowless and console
+- Always pass `creationflags=subprocess.CREATE_NO_WINDOW` to subprocess calls: Iris runs windowless and console
   tools otherwise pop up Windows Terminal windows.
 - Update docs/v2/IMPLEMENTATION_STATUS.md (with evidence) when a milestone changes state; the root IMPLEMENTATION_STATUS.md is 1.x history.
-- Jarvis 2.0 work happens on branch jarvis-v2 in a separate worktree; the OneDrive folder is the live install (server and Claude Code hooks run from it) and stays on main.
+- Iris 2.0 work happens on branch jarvis-v2 in a separate worktree; the OneDrive folder is the live install (server and Claude Code hooks run from it) and stays on main.
 - Phone builds (2026-12-03, battery): install `assembleFast`, not `assembleDebug`, on the owner's phone. The debug build is
   debuggable, and Android never fully compiles a debuggable app: the listening process used 56% of a CPU core
   half-compiled (JIT + garbage collection running all the time) and 25% compiled. After `adb install -r`, run

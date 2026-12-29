@@ -2,7 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { VERSION } from "../version";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { SecurityReport } from "../types";
 import Settings from "./Settings";
 import { BRAND } from "../branding";
@@ -35,16 +35,16 @@ const report: SecurityReport = {
 async function renderSettings(extra: Record<string, unknown> = {}, current?: () => SecurityReport, requestedTab?: { tab: string; nonce: number }) {
   let currentReport = report;
   const client = {
-    keys: vi.fn<JarvisClient["keys"]>().mockResolvedValue({ keys: [], claude_endpoint: "" }),
-    security: vi.fn<JarvisClient["security"]>().mockImplementation(async () => current ? current() : currentReport),
-    health: vi.fn<JarvisClient["health"]>().mockResolvedValue({ ok: true, api: 1, build: "abc123" }),
-    setMode: vi.fn<JarvisClient["setMode"]>().mockImplementation(async (mode) => {
+    keys: vi.fn<IrisClient["keys"]>().mockResolvedValue({ keys: [], claude_endpoint: "" }),
+    security: vi.fn<IrisClient["security"]>().mockImplementation(async () => current ? current() : currentReport),
+    health: vi.fn<IrisClient["health"]>().mockResolvedValue({ ok: true, api: 1, build: "abc123" }),
+    setMode: vi.fn<IrisClient["setMode"]>().mockImplementation(async (mode) => {
       currentReport = { ...currentReport, mode };
       return { ok: true, mode };
     }),
     ...extra,
   };
-  render(<Settings client={client as unknown as JarvisClient} status={null} requestedTab={requestedTab} />);
+  render(<Settings client={client as unknown as IrisClient} status={null} requestedTab={requestedTab} />);
   await screen.findByRole("tablist", { name: "Settings sections" });
   return client;
 }

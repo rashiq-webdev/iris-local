@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import type { ChatStreamEvent, Status, TurnResult } from "../types";
 import Compact from "./Compact";
 import { BRAND } from "../branding";
@@ -35,7 +35,7 @@ it("renders Quick ask, streams a reply and stops the current turn", async () => 
   });
   const stopChat = vi.fn(async () => ({ ok: true, stopped: true }));
   const session = mockSession();
-  const client = { ...session, chatStream, stopChat } as unknown as JarvisClient;
+  const client = { ...session, chatStream, stopChat } as unknown as IrisClient;
   render(<Compact client={client} />);
   expect(screen.getByRole("heading", { name: "Quick ask" })).toBeTruthy();
   const input = screen.getByRole<HTMLInputElement>("textbox", { name: `Message ${BRAND.assistant}` });
@@ -62,7 +62,7 @@ it("renders Quick ask, streams a reply and stops the current turn", async () => 
 it("shows a pending approval and sends its ID when Allow is clicked", async () => {
   const session = mockSession();
   const approve = vi.fn(async () => ({}));
-  const client = { ...session, approve } as unknown as JarvisClient;
+  const client = { ...session, approve } as unknown as IrisClient;
   render(<Compact client={client} />);
   await waitFor(() => expect(session.events).toHaveBeenCalledTimes(1));
   act(() => session.emitStatus({ pending: { id: "approval-1", summary: "Open a test file" } } as Status));

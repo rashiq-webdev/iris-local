@@ -3,7 +3,7 @@ import Loading from "../ui/Loading";
 import RefreshButton from "../ui/RefreshButton";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import type { JarvisClient } from "../api";
+import type { IrisClient } from "../api";
 import { changeDownload, deleteModel, getDownloads, getHub, runBenchmark } from "../aiHub";
 import type { Capability, FitClass, HistoryItem, HubModel, HubView, Placement, Purpose, ToolTest } from "../aiHub";
 import { confirmAsk } from "../ui/ask";
@@ -438,7 +438,7 @@ function Explore({ view, actions }: ContentProps) {
 
 const HUB_TAB_IDS = ["overview", "explore", "installed", "downloads", "brains", "community"];
 
-export default function AiHub({ client, requestedTab }: { client: JarvisClient; requestedTab?: TabRequest | null }) {
+export default function AiHub({ client, requestedTab }: { client: IrisClient; requestedTab?: TabRequest | null }) {
   const [view, setView] = useState<HubView | null>(null);
   const [tab, setTab] = useState(() => (requestedTab && HUB_TAB_IDS.includes(requestedTab.tab) ? requestedTab.tab : "overview"));
   useEffect(() => { // Help asked for a tab (a fixed registry id): same effect as clicking it
